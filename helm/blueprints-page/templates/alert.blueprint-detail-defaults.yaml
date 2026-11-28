@@ -1,9 +1,10 @@
 {{/* A blueprint's form defaults differ from its chart's values (core-provider 2.13.137, portal#576): */}}
 {{/* ONE neutral (info) notice under the header, never an alert or an incident, for everyone who can open */}}
 {{/* the page. The action sentence is core-provider's own words, from the generated reason table for */}}
-{{/* SchemaDefaultsDiffer (_reason-actions.tpl), built by blueprint-detail's schemaDefaults. The rows sit */}}
-{{/* under it in the Collapse beside this Alert. Mounted by blueprint-detail-defaults only when */}}
-{{/* status.schemaDefaults is present. Approved mockup: https://claude.ai/artifact/WmME7NoHKtz4LE78EVPk35 */}}
+{{/* SchemaDefaultsDiffer (_reason-actions.tpl), built by blueprint-detail's schemaDefaults. The fields */}}
+{{/* are the Alert's own `rows` (frontend 1.8.125), monospace; above 3 they sit under a disclosure */}}
+{{/* "Show the N fields" (rowsFold), 3 or fewer are drawn open. Mounted by page-blueprint-detail only */}}
+{{/* when status.schemaDefaults is present. Approved mockup: https://claude.ai/artifact/WmME7NoHKtz4LE78EVPk35 */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,6 +19,7 @@ spec:
     title: ""
     type: info
     showIcon: true
+    rowsMonospace: true
   apiRef:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
@@ -26,5 +28,9 @@ spec:
       expression: '${ .schemaDefaults.title // "" }'
     - forPath: description
       expression: '${ .schemaDefaults.action // "" }'
+    - forPath: rows
+      expression: '${ .schemaDefaults.rows // [] }'
+    - forPath: rowsFold
+      expression: '${ .schemaDefaults.rowsFold }'
   resourcesRefs:
     items: []

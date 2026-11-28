@@ -32,22 +32,22 @@ spec:
     gap: middle
     allowedResources:
       - pageheaders
-      - flexes
+      - alerts
       - rows
       - cards
     items:
       - resourceRefId: blueprint-detail-page-header
       - resourceRefId: blueprint-detail-grid
   {{/* Between them, only when core-provider reports status.schemaDefaults (portal#576), the neutral notice */}}
-{{/* "Form defaults differ from the chart's values"; absent field, no notice. */}}
-{{/* `.to` is the raw URL query param (extras merge is non-overwriting, and blueprint-detail's */}}
+  {{/* "Form defaults differ from the chart's values"; absent field, no notice. */}}
+  {{/* `.to` is the raw URL query param (extras merge is non-overwriting, and blueprint-detail's */}}
   {{/* filter emits no `to` key, so the extras value survives); `.currentVersion` comes from the */}}
   {{/* RA. Equal / absent / cleared ⇒ the impact card is not mounted and never fetched. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
-        + (if (.schemaDefaults // null) != null then [ { resourceRefId: "blueprint-detail-defaults" } ] else [] end)
+        + (if (.schemaDefaults // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults" } ] else [] end)
         + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
   resourcesRefs:
@@ -58,11 +58,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
-      - id: blueprint-detail-defaults
+      - id: alert-blueprint-detail-defaults
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-defaults
+        name: alert-blueprint-detail-defaults
         namespace: {{ $.Values.namespace }}
-        resource: flexes
+        resource: alerts
         verb: GET
       - id: blueprint-detail-grid
         apiVersion: widgets.templates.krateo.io/v1beta1

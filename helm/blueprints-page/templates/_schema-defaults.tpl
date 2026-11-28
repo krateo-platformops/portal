@@ -14,9 +14,9 @@
     kind valuesValueInvalid           "path: chart value <values> isn't valid for the form"
 
   schemaDefaultsNotice($sd; $action) -> null, or
-    { title, action, total, folded, label, rows: [{line}] }
-  total is differ.length + dropped; above 3 the rows are folded under "Show the <total> fields",
-  3 or fewer stay open. "+N more" is the last row, from `dropped`, only when it is above 0. The action
+    { title, action, total, rows: [line], rowsFold: {label} | null }
+  total is differ.length + dropped; above 3 the rows are folded under "Show the <total> fields"
+  (rowsFold), 3 or fewer carry no rowsFold and are drawn open. "+N more" is the last row, from `dropped`, only when it is above 0. The action
   sentence is the caller's: blueprint-detail takes it from the generated reason table
   (_reason-actions.tpl), never from a string here.
 
@@ -39,9 +39,8 @@ def schemaDefaultsNotice($sd; $action):
         title: "Form defaults differ from the chart's values",
         action: $action,
         total: $total,
-        folded: ($total > 3),
-        label: (if $total > 3 then "Show the " + ($total | tostring) + " fields" elif $total == 1 then "1 field" else ($total | tostring) + " fields" end),
-        rows: ([ $differ[] | { line: sdRow } ] + (if $dropped > 0 then [ { line: ("+" + ($dropped | tostring) + " more") } ] else [] end))
+        rows: ([ $differ[] | sdRow ] + (if $dropped > 0 then [ "+" + ($dropped | tostring) + " more" ] else [] end)),
+        rowsFold: (if $total > 3 then { label: ("Show the " + ($total | tostring) + " fields") } else null end)
       } end
   end;
 {{- end -}}
