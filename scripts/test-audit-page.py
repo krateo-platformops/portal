@@ -19,7 +19,7 @@ So this renders the chart and resolves each RESTAction the way snowplow does:
   - every ClickHouse request is DECODED ONCE and EXECUTED against fixture rows in sqlite (a few
     ClickHouse functions translated, see FakeClickHouse), so what a reader sees is what the query
     selects, not what a fixture was told to return.
-Then the widgets' own jq runs over the result, and with --crds/--pinned every widget, as rendered and
+Then the widgets' own jq runs over the result, and with --crds/--floor every widget, as rendered and
 as resolved, is validated against the frontend-crds chart the installer pins.
 
 THE ACCEPTANCE TEST (installer#415): a non-admin granted `list` on auditrecords.audit.krateo.io in
@@ -40,7 +40,7 @@ demo-system and nowhere else, read off the rendered RoleBindings and run through
 
 Uses the `jq` binary (JQ=gojq runs the same checks on it). Needs `go` and `git` for snowplow's path
 renderer (SNOWPLOW_SRC=<checkout> skips the clone of the pinned tag).
-Usage: test-audit-page.py [--crds DIR | --pinned] [--print-sql]. Exit code = failed checks.
+Usage: test-audit-page.py [--crds DIR | --floor] [--print-sql]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -1594,14 +1594,10 @@ def main():
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
         source = crds_dir
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        source = f'frontend-crds {version} ({why})'
+        version, crds_dir = pinned.floor_crds('audit-page')
+        source = f'frontend-crds {version} (the floor audit-page declares)'
     c = render()
     if '--print-sql' in args:
         print_sql(c)
@@ -1658,7 +1654,7 @@ def main():
         failed += bool(problems)
     print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}; paths rendered by snowplow '
           f'{spath.renderer().source}'
-          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --pinned)"})')
+          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 
