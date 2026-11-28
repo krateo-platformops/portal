@@ -50,6 +50,10 @@
 {{/* NotReady; a failed one (Unavailable, RemoteChartUnreachable, SchemaDefaultContradiction) reads */}}
 {{/* NotReady; Synced=False/ReconcilePaused reads Paused (gray), as a paused composition's header does. */}}
 {{/* */}}
+{{/* A FAILURE READ FROM READY=FALSE PRINTS NotReady (red), the condition's own word, as the approved */}}
+{{/* "cannot be served" board shows it above its error Alert (portal#542, mockup revision 3). A failure */}}
+{{/* read from Synced=False alone (Ready not False) is not that board's and still reads NotSynced. */}}
+{{/* */}}
 {{/* keyExtras is the UNION: the Tag declared [name, namespace, status] where the others declared */}}
 {{/* [name, namespace]. Union is the safe direction — an extra key that never arrives partitions */}}
 {{/* consistently, while a missing one serves another blueprint's header from this one's cache cell. */}}
