@@ -30,8 +30,8 @@ shaped like krateo-057's Incidents by the model in test-platform-review.py — e
 step's errorKey entry can be a Status object as well as a string — and the widgets are evaluated over
 its output. service-desk-page is rendered too, for the raise form the links open.
 
-With --crds DIR or --pinned, every widget resolved here is validated against its CRD.
-Usage: test-incident-tickets.py [--crds DIR | --pinned]. INCIDENTS_CHART / SERVICE_DESK_CHART=<dir>
+With --crds DIR or --floor, every widget resolved here is validated against its CRD.
+Usage: test-incident-tickets.py [--crds DIR | --floor]. INCIDENTS_CHART / SERVICE_DESK_CHART=<dir>
 render other copies (the control run against main). Exit code = failed checks.
 """
 import copy
@@ -489,14 +489,10 @@ def main():
     crds_dir = None
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        print(f'validating against the pinned frontend-crds {version}')
+        version, crds_dir = pinned.floor_crds('incidents-page', 'service-desk-page')
+        print(f'validating against frontend-crds {version}, the higher floor of incidents-page and service-desk-page')
     chart = tbi.Chart(tbi.render(INCIDENTS_DIR))
     desk_chart = tbi.Chart(tbi.render(DESK_DIR))
     # The served apiVersion, from service-desk-page's one define; the copy in incidents-page must
@@ -529,7 +525,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --pinned)"})')
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 

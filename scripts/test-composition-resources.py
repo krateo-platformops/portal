@@ -667,10 +667,10 @@ found_paused = jq(found_prog, {'found': {'items': [{'metadata': {'name': 'p', 'n
     'extras': {'name': 'p', 'namespace': 'ns'}})
 check('found: the composition\'s Ready and Synced ride on its rows, nothing else', [c['type'] for c in found_paused[0].get('_conds', [])], ['Ready', 'Synced'])
 
-# --pinned: the relations widget must validate against the frontend-crds the installer PINS. The
-# `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is live has its
-# widget refused by snowplow (400), so this keeps the order: frontend line first, then portal.
-if '--pinned' in sys.argv[1:]:
+# --floor: the relations widget must validate against the frontend-crds compositions-page declares as
+# its floor. The `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is
+# live has its widget refused by snowplow (400), so this keeps the order: frontend line first, then portal.
+if '--floor' in sys.argv[1:]:
     import importlib.util as _ilu
     def _load(name, file):
         spec = _ilu.spec_from_file_location(name, os.path.join(HERE, file))
@@ -678,14 +678,11 @@ if '--pinned' in sys.argv[1:]:
         spec.loader.exec_module(mod)
         return mod
     _pinned = _load('pinned', 'lint-pinned-crds.py')
-    _version, _why = _pinned.pinned_version()
-    if not _version:
-        failures.append(f'cannot determine the pinned frontend-crds version: {_why}')
-    else:
-        _tbi = _load('gates', 'test-ra-input-gates.py').tbi
-        _tbi.RESOLVED.append(('authored list-composition-detail-relations', relations))
-        failures.extend(f'pinned frontend-crds {_version}: {p}' for p in _tbi.validate_resolved(_pinned.unpack(_version)))
-        print(f'relations widget checked against frontend-crds {_version} ({_why})')
+    _version, _crds = _pinned.floor_crds('compositions-page')
+    _tbi = _load('gates', 'test-ra-input-gates.py').tbi
+    _tbi.RESOLVED.append(('authored list-composition-detail-relations', relations))
+    failures.extend(f'frontend-crds {_version} (compositions-page floor): {p}' for p in _tbi.validate_resolved(_crds))
+    print(f'relations widget checked against frontend-crds {_version}, the floor compositions-page declares')
 
 # The two upstream steps carry what the arm reads: the child's deletionTimestamp, the composition's own.
 check('resources step: deletionTimestamp passed through',
