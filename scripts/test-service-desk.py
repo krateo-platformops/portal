@@ -38,8 +38,8 @@ not list is snowplow's refilter against a live apiserver. This file covers the c
 the page SAYS about what it got back. The fixtures follow the field list of zendesk-kog 0.2.1; the
 CRD was not served on krateo-057 when they were written.
 
-With --crds DIR or --pinned, every widget resolved here is validated against its CRD.
-Usage: test-service-desk.py [--crds DIR | --pinned]. SERVICE_DESK_CHART=<dir> renders another copy
+With --crds DIR or --floor, every widget resolved here is validated against its CRD.
+Usage: test-service-desk.py [--crds DIR | --floor]. SERVICE_DESK_CHART=<dir> renders another copy
 of the chart (the control run against main's templates). Exit code = failed checks.
 """
 import copy
@@ -63,6 +63,7 @@ def _load(mod, file):
 
 
 tbi = _load('tbi', 'test-builder-install.py')
+counts = _load('counts', 'chart-counts.py')     # the count charts' shared rules (CHART-3)
 CHART_DIR = os.environ.get('SERVICE_DESK_CHART') or os.path.join(REPO, 'helm', 'service-desk-page')
 GROUP = 'zendesk.ogen.krateo.io'
 # The served apiVersions are read FROM THE CHART (servicedesk.zendeskRequestAPIVersion and
@@ -382,6 +383,12 @@ def check_dashboard(chart):
            (len(out['trend']), sum(p_['v'] for p_ in out['trend'] if p_['series'] == 'Opened'), out['trendUnit']), (14, 3, 'day'))
     out24, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '24h'})
     expect(f, '?range=24h: per hour', (len(out24['trend']), out24['trendUnit']), (48, 'hour'))
+    for label, o, unit in (('7d', out, 'day'), ('24h', out24, 'hour')):
+        bars = widget(chart, 'BarChart', 'service-desk-trend', o, ex, f'service-desk-trend ({label})')
+        expect(f, f'{label}: the bars label {unit}s', bars['xTimeUnit'], unit)
+        f += counts.problems(f'{label}: Requests opened and solved', bars, title='requests', colors={'Opened': 'blue', 'Solved': 'gray'},
+                             resolve_rows=lambda rows, o=o, label=label: widget(chart, 'BarChart', 'service-desk-trend', dict(o, trend=rows), ex,
+                                                                               f'service-desk-trend ({label}, counts)'))
     expect(f, 'the range chips keep the state and the view, 7d left out',
            [(c['label'], c['active'], c['route']) for c in resolve(chart, 'zendesk-requests', {'requests': {'items': items}},
                                                                      {'username': 'x', 'state': 'mine', 'range': '24h', 'view': 'table'})[0]['rangeChips']],
@@ -1027,14 +1034,10 @@ def main():
     crds_dir = None
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        print(f'validating against the pinned frontend-crds {version}')
+        version, crds_dir = pinned.floor_crds('service-desk-page')
+        print(f'validating against frontend-crds {version}, the floor service-desk-page declares')
     chart = tbi.Chart(tbi.render(CHART_DIR))
     global ZAPI, ZCFG
     try:
@@ -1059,7 +1062,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --pinned)"})')
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 

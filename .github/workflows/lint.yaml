@@ -574,7 +574,7 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-incident-tickets.py --crds "$RUNNER_TEMP/crds/frontend-crds"
-          python3 scripts/test-incident-tickets.py --pinned
+          python3 scripts/test-incident-tickets.py --floor
       # Its own step, run even when the one above fails: incident-tickets follows the raise link into
       # service-desk-page's form, which is red by design until frontend-crds declares `textareas`,
       # and that must not hide the incident page's own layout checks.
@@ -584,7 +584,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-incident-page.py --crds "$RUNNER_TEMP/crds/frontend-crds"
-          python3 scripts/test-incident-page.py --pinned
+          python3 scripts/test-incident-page.py --floor
 
   # The service desk on Zendesk: a request's state from condition status and reason (an unknown
   # reason never drawn as progress), the chips, the one unreachable-organisation warning, a cluster
@@ -615,7 +615,7 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-service-desk.py --crds "$RUNNER_TEMP/crds/frontend-crds"
-          python3 scripts/test-service-desk.py --pinned
+          python3 scripts/test-service-desk.py --floor
 
   incident-reanalyze:
     runs-on: ubuntu-latest
@@ -717,7 +717,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/test-composition-resources.py --pinned
+          python3 scripts/test-composition-resources.py --floor
 
       # A composition still Creating must not read as broken, and a paused one must not read as
       # healthy. Runs the chart's own jq against the reasons core-provider really emits.
@@ -861,8 +861,11 @@ jobs:
 
       # The blueprint header's pill reads Degraded from Ready=False only: a CompositionDefinition's
       # other conditions (AuthnMappingApplied, ControllerActive, ...) can be False on a healthy one.
-      # Runs the chart's own jq, with a control that the old "any False" rule fails the test.
-      - name: Blueprint header pill, over the chart's own jq
+      # Runs the chart's own jq, with a control that the old "any False" rule fails the test. Under the
+      # header, the one red Alert for a failed Ready reason (portal#542): its title, core-provider's
+      # action, the reason and the message under Details; nothing for Ready=True, a converging or a
+      # reasonless Ready=False, or a paused definition. Controls drop the titles, the guard and the gate.
+      - name: Blueprint header pill and error Alert, over the chart's own jq
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
@@ -1110,12 +1113,26 @@ jobs:
           go-version: "1.26"
           cache: false
 
-      - name: Traces tab and trace page, evaluated and validated against the pinned CRDs
+      - name: Traces tab and trace page, evaluated and validated against the CRDs at the chart's declared floor
         run: |
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
-          python3 scripts/test-observability-traces.py --pinned
+          python3 scripts/test-observability-traces.py --floor
+
+      # The A4 tabs over the chart's own jq, and the time slots of their charts (CHART-1): every
+      # reconcile slot drawn, no data apart from a zero, the slot still filling marked.
+      - name: Observability tabs and chart slots, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/test-observability-a4.py
+
+      # The A4 tabs over the chart's own jq, and the time slots of their charts (CHART-1): every
+      # reconcile slot drawn, no data apart from a zero, the slot still filling marked.
+      - name: Observability tabs and chart slots, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/test-observability-a4.py
 
       - name: Observability page widgets validate against frontend-crds at the chart's declared floor
         run: |
@@ -1131,11 +1148,11 @@ jobs:
           python3 scripts/test-obs-counter-series.py
 
       # The Reconcile latency card's By composition | By controller switch (Diego, 2026-11-15):
-      # views, chips, the exact-span query, the coverage note, validated against the pinned CRDs.
+      # views, chips, the exact-span query, the coverage note, validated against the CRDs at the chart's declared floor.
       - name: Reconcile latency, by composition or by controller
         run: |
           set -euo pipefail
-          python3 scripts/test-obs-latency-by-controller.py --pinned
+          python3 scripts/test-obs-latency-by-controller.py --floor
 
       # The SLOs tab (Diego, 2026-11-16). Its statements are vendored byte-exact from observability's
       # sli-span-metrics.sql (the alerts' and HyperDX's source) at the commit in files/slo/SOURCE: a
@@ -1146,11 +1163,11 @@ jobs:
           python3 scripts/vendor-sli-sql.py --check
 
       # Each stage sends its statement verbatim; the filter over krateo-057's real responses gives the
-      # mockup's figures and the SQL file's rules; widgets validated against the pinned CRDs.
+      # mockup's figures and the SQL file's rules; widgets validated against the CRDs at the chart's declared floor.
       - name: SLOs tab, over the chart's own jq
         run: |
           set -euo pipefail
-          python3 scripts/test-obs-slo.py --pinned
+          python3 scripts/test-obs-slo.py --floor
 
   # The /audit page (AUDIT-9, installer#415) reads an audit trail, so a row in the wrong reader's table
   # is a disclosure. This resolves audit-records and audit-facets as a team member, an admin and a
@@ -1181,12 +1198,12 @@ jobs:
           go-version: "1.26"
           cache: false
 
-      - name: Audit page, resolved per caller and validated against the pinned CRDs
+      - name: Audit page, resolved per caller and validated against the CRDs at the chart's declared floor
         run: |
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
-          python3 scripts/test-audit-page.py --pinned
+          python3 scripts/test-audit-page.py --floor
 
   # The Controller Builder's preview (controller-render-draft) answers with blueprint-render-draft's
   # `objects`/`error`, so the frontend's verdict handling reads it unchanged. Every way it can go —

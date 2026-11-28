@@ -44,13 +44,13 @@ snowplow-path.py), runs the widgets' own jq over the result, and checks what a r
     pod states), each "" when there is nothing read to ask about.
 
 With --crds DIR every widget, as rendered and as resolved, is validated against that frontend-crds
-chart; --pinned pulls the version the installer pins (lint-pinned-crds.py reads it), which is what
-the cluster serves. Widget CRDs are strict, so a field the CRD lacks is refused by the apiserver
+chart; --floor pulls the version observability-page declares as its floor (krateo.io/requires-frontend-crd,
+the one lint-pinned-crds.py checks), the oldest frontend-crds the chart must work with. Widget CRDs are strict, so a field the CRD lacks is refused by the apiserver
 (authored) or by snowplow (resolved).
 
 Uses the `jq` binary; JQ=gojq runs the same checks on it. Needs `go` and `git` for snowplow's path
 renderer (SNOWPLOW_SRC=<checkout> skips the clone of the pinned tag).
-Usage: test-observability-traces.py [--crds DIR | --pinned]. Exit code = failed checks.
+Usage: test-observability-traces.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -1076,14 +1076,10 @@ def main():
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
         source = crds_dir
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        source = f'frontend-crds {version} ({why})'
+        version, crds_dir = pinned.floor_crds('observability-page')
+        source = f'frontend-crds {version} (the floor observability-page declares)'
     c, with_console = render(), render(CONSOLE)
     checks = [
         ('span list is newest first and bounded', lambda: check_span_list_is_newest_first_and_bounded(c)),
@@ -1130,7 +1126,7 @@ def main():
         failed += bool(problems)
     print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}; paths rendered by snowplow '
           f'{gates.spath.renderer().source}'
-          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --pinned)"})')
+          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 
