@@ -22,6 +22,8 @@ And UNINSTALL'S PLACE AND WORDS (UX audit BP-4, approved mockup): Uninstall is u
 their state and a link, none when there are none, and "could not be listed" when they were not read.
 The Details card has no Ready or Synced row (the header's pill reads both).
 BLUEPRINTS_CHART=<origin/main's chart> is the control: those checks fail there.
+And the /blueprints header's words (UX audit BP-3): the page's verb is Create, never the
+Marketplace's Install; every blueprint on it is installed already.
 
 Uses `helm` and `jq`. Exit code = number of failures.
 """
@@ -195,6 +197,9 @@ def main():
             f.append(f'right column, {label}: {jq(right, out)} — the contents card, then the update flow, must stay')
 
     f.extend(confirmation_failures(docs, ra))
+    subtitle = get(docs, 'PageHeader', 'blueprints-page-header')['spec']['widgetData']['subtitle']
+    if 'install a blueprint' in subtitle.lower() or 'Create a composition' not in subtitle:
+        f.append(f'/blueprints subtitle: {subtitle!r} — the page creates compositions; installing is the Marketplace\'s')
 
     for x in f:
         print(f'FAIL  {x}')
