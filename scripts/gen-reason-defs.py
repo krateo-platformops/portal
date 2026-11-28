@@ -52,9 +52,9 @@ import sys
 import tempfile
 import urllib.request
 
-# core-provider main after #679 (the reason tables as JSON). Switch to the first tag that carries
-# them, 2.13.134, once it is cut.
-CORE_PROVIDER_REF = '2.13.134'
+# core-provider 2.13.139: the first installable tag that carries the ApiRefRBACComplete rows
+# (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
+CORE_PROVIDER_REF = '2.13.139'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
