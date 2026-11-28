@@ -23,7 +23,10 @@ annotations:
   # A Descriptions item's `href` (frontend 1.8.74): the Details "Inputs" line links a follower's owner.
   # Before it, the Form's `notices` (frontend 1.8.68): the inferred-inputs notice on the Create form.
   # Now the PageHeader's `note` (frontend#795, 1.8.97): the header's older-spec note.
+  # And a Button rest action's `confirmation` (frontend feat/rest-action-confirmation): Uninstall's
+  # confirmation in the page's words (UX audit BP-4), 1.8.119.
   # And the Alert's `tag` and `details` (the blueprint's error Alert, portal#542): 1.8.118.
   # Now the Alert's `rows`, `rowsMonospace` and `rowsFold` (frontend 1.8.125): the "Form defaults differ" notice (portal#576).
+  # And the Form's `submitDisabled` (the Create form, when the caller may create in no namespace): 1.8.124.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.125"

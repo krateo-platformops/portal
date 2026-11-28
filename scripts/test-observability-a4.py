@@ -23,6 +23,11 @@ in the window or none for 5 min; unreadable or empty traces date nothing and fla
 full list's columns follow the data.
 TELEMETRY (obs-error-log-digest, obs-log-stream, obs-resource-usage): the grouped errors as cards,
 the stream as the full list, errors by service and the pods with the most memory beside them.
+RESOURCE USAGE (charts mockup, CHART-4): CPU (cores) and Memory (GiB) are two charts in one card, one
+series and one unit each; a bucket's total is the mean of the per-scrape totals, so a pod replaced
+inside the bucket is counted once (obs-resource-usage-series EXECUTED in a sqlite stand-in against a
+roll; main's query, run on the same rows, counts it twice); the window starts on a bucket boundary and
+the bucket holding now is partial. AXES: every chart on the page names its unit on the y axis.
 COMPONENTS (obs-components): Ready, Not ready, Scaled to zero; the runtime table and the declared
 pins as the full list.
 TRACES (obs-traces): spans, errors, services, users; the status chips in the list card.
@@ -31,8 +36,10 @@ Components Ready, Not ready, Scaled to zero; Traces Errors) routes exactly as it
 other param kept; totals, metrics (every Telemetry figure) and failed reads route "" (plain tiles).
 
 SLOs and the snowplow SLI tabs keep their own layout (charts and cards only): test-obs-slo.py.
-No trend is bucketed here: the line charts on these tabs (reconcile throughput, resource usage) are
-bucketed by ClickHouse and guarded by their own tests.
+TIME SLOTS (charts mockup, CHART-1): Reconcile throughput draws every 10-minute slot of the window,
+from a slot boundary: a slot with no spans at all is no data (null, `missing`), 0 reconciles among
+spans a measured zero, the slot holding now `partial`; a failed read draws nothing. Every SP chart
+marks the bucket holding now `partial`, and only it. The buckets themselves are ClickHouse's.
 
 THE FLOOR: --floor validates every widget (rendered and resolved, every flag on) against
 frontend-crds AT the version observability-page declares in krateo.io/requires-frontend-crd, pulled
@@ -47,7 +54,10 @@ import copy
 import importlib.util
 import json
 import os
+import re
+import sqlite3
 import sys
+import time
 from urllib.parse import unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -817,6 +827,139 @@ def check_unchanged_tabs(c, on):
     return f
 
 
+# ---------------------------------------------------------------------------------------------
+# Resource usage (charts mockup, CHART-4): CPU and Memory, each its own chart, each pod counted once
+# ---------------------------------------------------------------------------------------------
+
+UNIT_S = {'MINUTE': 60, 'HOUR': 3600, 'DAY': 86400}
+
+
+def gauge_sql_to_sqlite(sql, now):
+    """The ClickHouse spellings obs-resource-usage-series uses, in sqlite (TimeUnix in seconds).
+    Anything else is sent as written, so a query this cannot translate fails here rather than passing
+    on a guess."""
+    assert sql.endswith(' FORMAT JSON'), sql
+    q = sql[:-len(' FORMAT JSON')]
+    q = re.sub(r'now\(\) - INTERVAL (\d+) (MINUTE|HOUR|DAY)', lambda m: f'({now} - {int(m.group(1)) * UNIT_S[m.group(2)]})', q)
+    q = re.sub(r'now\(\)-INTERVAL (\d+) (MINUTE|HOUR|DAY)', lambda m: f'({now} - {int(m.group(1)) * UNIT_S[m.group(2)]})', q)
+    for _ in range(2):      # toStartOfInterval(x, INTERVAL n U), the inner one first
+        q = re.sub(r'toStartOfInterval\(([^()]*(?:\([^()]*\))?[^()]*), INTERVAL (\d+) (MINUTE|HOUR|DAY)\)',
+                   lambda m: f'(({m.group(1)}) / {int(m.group(2)) * UNIT_S[m.group(3)]} * {int(m.group(2)) * UNIT_S[m.group(3)]})', q)
+    q = q.replace('toStartOfMinute(TimeUnix)', '(TimeUnix / 60 * 60)')
+    q = re.sub(r'toUnixTimestamp\((\w+)\)', r'\1', q)
+    q = re.sub(r"ResourceAttributes\['([^']*)'\]", r"""json_extract(ResourceAttributes, '$."\1"')""", q)
+    q = q.replace("multiIf(MetricName='k8s.pod.cpu.usage','cpu','mem')", "CASE WHEN MetricName='k8s.pod.cpu.usage' THEN 'cpu' ELSE 'mem' END")
+    q = re.sub(r"(sum|avg)If\(v, m='(cpu|mem)'\)", r"\1(CASE WHEN m='\2' THEN v END)", q)
+    return q
+
+
+def gauge_db(points):
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE otel_metrics_gauge (TimeUnix INTEGER, MetricName TEXT, ResourceAttributes TEXT, Value REAL)')
+    db.executemany('INSERT INTO otel_metrics_gauge VALUES (?, ?, ?, ?)',
+                   [(t, m, json.dumps({'k8s.namespace.name': ns, 'k8s.pod.name': pod}), v) for t, m, ns, pod, v in points])
+    return db
+
+
+def run_usage(db, path, now):
+    cur = db.execute(gauge_sql_to_sqlite(unquote(path[len('/?query='):]), now))
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+# The 10:00 hour of the audit, shaped as kubeletstats writes it: one scrape round a minute per node, each
+# node at its own second. Node A runs `web` (1 core, 4 GiB), REPLACED at 10:30 by a new pod of the same
+# Deployment; node B runs `db` (2 cores, 8 GiB) all hour. The cluster used 3 cores and 12 GiB all hour.
+H10 = 1795600800          # an hour boundary
+GIB = 1073741824
+
+
+def roll_points():
+    pts = []
+    for minute in range(60):
+        web = 'web-7d9f-aaaa' if minute < 30 else 'web-7d9f-bbbb'
+        a, b = H10 + minute * 60 + 7, H10 + minute * 60 + 41
+        pts += [(a, 'k8s.pod.cpu.usage', 'team-a', web, 1.0), (a, 'k8s.pod.memory.working_set', 'team-a', web, 4.0 * GIB),
+                (b, 'k8s.pod.cpu.usage', 'team-a', 'db-0', 2.0), (b, 'k8s.pod.memory.working_set', 'team-a', 'db-0', 8.0 * GIB)]
+    return pts
+
+
+# The query on main before CHART-4: each pod averaged over the whole bucket, the averages summed.
+OLD_USAGE = ("/?query=SELECT toUnixTimestamp(t) AS ts, round(sumIf(v, m='cpu'), 2) AS cpu_cores, round(sumIf(v, m='mem')/1073741824, 2) AS mem_gib "
+             "FROM ( SELECT toStartOfInterval(TimeUnix, INTERVAL 1 HOUR) AS t, ResourceAttributes['k8s.pod.name'] AS pod, "
+             "multiIf(MetricName='k8s.pod.cpu.usage','cpu','mem') AS m, avg(Value) AS v FROM otel_metrics_gauge WHERE MetricName IN "
+             "('k8s.pod.cpu.usage','k8s.pod.memory.working_set') AND TimeUnix > now() - INTERVAL 24 HOUR GROUP BY t, pod, m ) GROUP BY ts ORDER BY ts FORMAT JSON")
+
+
+def check_resource_usage(c):
+    """A pod replaced inside a bucket is counted once: each bucket's total is the mean of the totals at each
+    scrape round, not the sum of each pod's average (which counted the old and the new pod). CPU and Memory
+    are two charts in one card, one series and one unit each; the window starts on a bucket boundary and the
+    bucket holding now is partial."""
+    f = []
+    ra = c.get('RESTAction', 'obs-resource-usage-series')
+    now = H10 + 3 * 3600 + 120
+    reqs, _, _ = gates.resolve(ra, {}, {'usage': ch([])})
+    path = [p for n, p, _ in reqs if n == 'usage'][0]
+    db = gauge_db(roll_points())
+    old = [r for r in run_usage(db, OLD_USAGE.replace('%', '%25'), now) if r['ts'] == H10]
+    expect(f, 'the fixture reproduces the double count on the old query (a control)', [(r['cpu_cores'], r['mem_gib']) for r in old], [(4.0, 16.0)])
+    new = [r for r in run_usage(db, path, now) if r['ts'] == H10]
+    expect(f, 'the 10:00 hour: 3 cores and 12 GiB, the replaced pod counted once', [(r['cpu_cores'], r['mem_gib']) for r in new], [(3.0, 12.0)])
+    steady = gauge_db([(H10 + m * 60 + 7, 'k8s.pod.cpu.usage', 'team-a', 'web', 1.5) for m in range(60)]
+                      + [(H10 + m * 60 + 41, 'k8s.pod.cpu.usage', 'team-b', 'web', 0.5) for m in range(60)])
+    expect(f, 'pods of one name in two namespaces are two pods', [r['cpu_cores'] for r in run_usage(steady, path, now) if r['ts'] == H10], [2.0])
+    for rng, (iv, bk) in {'1h': ('1 HOUR', '2 MINUTE'), '6h': ('6 HOUR', '15 MINUTE'), '24h': ('24 HOUR', '1 HOUR'), '7d': ('7 DAY', '6 HOUR')}.items():
+        reqs, _, out = gates.resolve(ra, {'range': rng}, {'usage': ch([])})
+        sql = unquote([p for n, p, _ in reqs if n == 'usage'][0][len('/?query='):])
+        want = f'TimeUnix >= toStartOfInterval(now() - INTERVAL {iv}, INTERVAL {bk})'
+        if want not in sql:
+            f.append(f'range={rng}: the window does not start on a bucket boundary (missing {want!r})')
+        size = {'2 MINUTE': 120, '15 MINUTE': 900, '1 HOUR': 3600, '6 HOUR': 21600}[bk]
+        cur = int(time.time()) // size * size
+        if out.get('current') not in (cur, cur + size):
+            f.append(f'range={rng}: current {out.get("current")!r}, want the bucket holding now ({cur})')
+    card = c.get('Card', 'obs-resource-trend-card')['spec']['widgetData']
+    expect(f, 'one card, CPU above Memory', (card['title'], [i['resourceRefId'] for i in card['items']]),
+           ('Resource usage trend', ['obs-resource-usage-cpu', 'obs-resource-usage-mem']))
+    cur = gates.resolve(ra, {}, {'usage': ch([])})[2].get('current')      # 24h: the hour holding now
+    if cur is None:
+        return f + ['obs-resource-usage-series names no current bucket']
+    _, _, out = gates.resolve(ra, {}, {'usage': ch([{'ts': cur - 3600, 'cpu_cores': 5.31, 'mem_gib': 18.2},
+                                                      {'ts': cur, 'cpu_cores': 5.02, 'mem_gib': 18.4}])})
+    for name, series, unit, v in (('obs-resource-usage-cpu', 'CPU', 'cores', 5.31), ('obs-resource-usage-mem', 'Memory', 'GiB', 18.2)):
+        w = wd(c, 'LineChart', name, out)
+        expect(f, f'{name}: one series, titled, its unit on the y axis, no legend',
+               (w['title'], {d['series'] for d in w['data']}, w['axis']['y']['title'], w['legend'], w['colorMap']),
+               (series, {series}, unit, False, {series: 'cyan' if series == 'CPU' else 'blue'}))
+        expect(f, f'{name}: the values, the bucket holding now partial', [(d['v'], d.get('slot')) for d in w['data']],
+               [(v, None), (5.02 if series == 'CPU' else 18.4, 'partial')])
+        expect(f, f'{name}: unsmoothed, no point per bucket', [k for k in ('shapeField', 'point', 'area') if w.get(k)], [])
+    return f
+
+
+# Every chart on the page names its unit on the y axis (the mockup's table): the slot length stays in the
+# card's corner ("per 10 min"), never on the axis.
+Y_TITLES = {
+    'obs-reconcile-throughput': 'reconciles', 'obs-resource-usage-cpu': 'cores', 'obs-resource-usage-mem': 'GiB',
+    'sp-authz-memo': 'checks', 'sp-cache-evictions': 'entries', 'sp-cache-size': 'entries', 'sp-dep-evictions': 'entries',
+    'sp-dep-marks': 'marks', 'sp-dep-records': 'records', 'sp-fallthrough': 'requests', 'sp-http-mean': 'seconds', 'sp-http-status': 'responses',
+    'sp-informer-freshness': 'seconds', 'sp-informer-stale': 'GVRs', 'sp-l1-lookups': 'lookups', 'sp-log-levels': 'lines', 'sp-queue-depth': 'items',
+    'sp-refresher-outcomes': 'refreshes', 'sp-uaf-declines': 'requests',
+}
+
+
+def check_axis_units(on):
+    f = []
+    charts = {d['metadata']['name']: d for d in on.docs if d.get('kind') in ('LineChart', 'BarChart')}
+    expect(f, 'every chart on the page is in the table', sorted(charts), sorted(Y_TITLES))
+    for name, want in Y_TITLES.items():
+        if name in charts:
+            got = ((charts[name]['spec']['widgetData'].get('axis') or {}).get('y') or {}).get('title')
+            expect(f, f'{name}: the unit on the y axis', got, want)
+    return f
+
+
 # CHART-4: a legend read "snowplow_cache_diagnostic_total". Each SP chart's raw series keys (the SQL's)
 # and the name it draws each under.
 SP_SERIES = {
@@ -826,10 +969,12 @@ SP_SERIES = {
     'sp-cache-size': ('stat', {'entries': 'Entries', 'resident_entries': 'Resident entries'}),
     'sp-dep-evictions': ('stat', {'evict_delete_total': 'On delete', 'evict_self_gone_total': 'Object gone (404)',
                                   'self_notfound_evict_total': 'Refresher 404'}),
-    'sp-dep-marks': ('stat', {'dirty_mark_total': 'Dirty marks', 'records': 'Dep records'}),
+    'sp-dep-marks': ('stat', {'dirty_mark_total': 'Dirty marks'}),
+    'sp-dep-records': ('stat', {'records': 'Dep records'}),
     'sp-fallthrough': ('series', {'snowplow_apiserver_fallthrough_total': 'Fell through to the apiserver',
                                   'snowplow_cache_diagnostic_total': 'Diagnostic hits'}),
-    'sp-informer-freshness': ('stat', {'max_event_age_seconds': 'Oldest event age (s)', 'gvrs_stale_over_hour': 'GVRs stale over 1 h'}),
+    'sp-informer-freshness': ('stat', {'max_event_age_seconds': 'Oldest event age'}),
+    'sp-informer-stale': ('stat', {'gvrs_stale_over_hour': 'GVRs stale over 1 h'}),
     'sp-l1-lookups': ('outcome', {'hit': 'Hit', 'miss': 'Miss', 'seed_hit': 'Seed hit'}),
     'sp-queue-depth': ('series', {'snowplow_refresher_queue_depth': 'Refresher queue', 'snowplow_prewarm_engine_pending_depth': 'Prewarm pending'}),
     'sp-refresher-outcomes': ('stat', {'completed': 'Completed', 'failed': 'Failed', 'dropped': 'Dropped', 'retried': 'Retried',
@@ -840,20 +985,149 @@ SP_SERIES = {
 }
 
 
+# Charts split in two, one unit per axis (Diego, 2026-11-26): the chart that stays -> the one split out of it,
+# which reads the same RESTAction.
+SP_SPLIT = {'sp-dep-marks': 'sp-dep-records', 'sp-informer-freshness': 'sp-informer-stale'}
+RA_OF = {moved: kept for kept, moved in SP_SPLIT.items()}
+
+
 def check_sp_series_names(on):
     """Every SP line chart draws its series under a plain name, in the colour its map gives it, and the
-    SQL still selects each raw key the map names; a key the map does not know is drawn as itself."""
+    SQL still selects each raw key the map names; a key the map does not know is drawn as itself. A chart
+    split out of another (one unit per axis, CHART-4) draws its own stat and nothing else, from its card's
+    RESTAction, in the same card."""
     f = []
     for chart, (field, names) in SP_SERIES.items():
         cmap = on.get('LineChart', chart)['spec']['widgetData']['colorMap']
         rows = [{'t': '1700000000', field: raw, 'd': '1', 'v': '1'} for raw in names] + [{'t': '1700000000', field: 'new_key', 'd': '1', 'v': '1'}]
         drawn = [d['series'] for d in wd(on, 'LineChart', chart, {'rows': rows})['data']]
-        expect(f, f'{chart}: the series, named', drawn, list(names.values()) + ['new_key'])
+        split = chart in SP_SPLIT or chart in SP_SPLIT.values()
+        expect(f, f'{chart}: the series, named', drawn, list(names.values()) + ([] if split else ['new_key']))
         expect(f, f'{chart}: each name has its colour', sorted(cmap), sorted(names.values()))
-        sql = unquote(on.get('RESTAction', chart)['spec']['api'][0]['path'])
+        if split:
+            others = [r for c, (fl, n) in SP_SERIES.items() if c != chart and RA_OF.get(c, c) == RA_OF.get(chart, chart) for r in n]
+            expect(f, f'{chart}: not the other chart\'s stat', wd(on, 'LineChart', chart, {'rows': [{'t': '1700000000', field: r, 'v': '1'} for r in others]})['data'], [])
+        ra = on.get('RESTAction', RA_OF.get(chart, chart))
+        expect(f, f'{chart}: reads its card\'s RESTAction', on.get('LineChart', chart)['spec']['apiRef']['name'], ra['metadata']['name'])
+        sql = unquote(ra['spec']['api'][0]['path'])
         for raw in names:
             if raw not in sql and raw not in {'hit', 'miss', 'seed_hit', 'completed', 'failed', 'dropped', 'retried'}:
                 f.append(f'{chart}: the SQL no longer names {raw}')
+    for kept, moved in SP_SPLIT.items():
+        card = next(d for d in on.docs if d.get('kind') == 'Card' and any(i['resourceRefId'] == kept for i in d['spec']['widgetData'].get('items') or []))
+        expect(f, f'{kept}: the card holds both charts, the split one after', [i['resourceRefId'] for i in card['spec']['widgetData']['items']], [kept, moved])
+        expect(f, f'{kept}: the card references both', [r['name'] for r in card['spec']['resourcesRefs']['items']], [kept, moved])
+        for name in (kept, moved):
+            spec = on.get('LineChart', name)['spec']['widgetData']
+            expect(f, f'{name}: one series, titled, no legend', (spec.get('legend'), spec.get('title'), len(spec['colorMap'])),
+                   (False, next(iter(SP_SERIES[name][1].values())), 1))
+    return f
+
+
+# ---------------------------------------------------------------------------------------------
+# Time slots (charts mockup, CHART-1): no data, a measured zero, and the slot still filling
+# ---------------------------------------------------------------------------------------------
+
+RANGE_S = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
+
+
+CH_DOWN = {'__status__': {'code': 500, 'message': 'Code: 241. DB::Exception: Memory limit exceeded'}}
+
+
+def recon_metrics(on, rng, series, failed=False):
+    ra = on.get('RESTAction', 'obs-reconcile-metrics')
+    responses = {'recon': CH_DOWN if failed else ch(series), 'fail': ch([])}
+    reqs, _, out = gates.resolve(ra, {'range': rng}, responses)
+    return reqs, out
+
+
+def check_reconcile_slots(on):
+    """Reconcile throughput draws EVERY 10-minute slot of the window: a slot with no spans at all is no
+    data (v null, slot missing, a break over a "No data" band), 0 reconciles among spans is a measured
+    zero, and the slot that holds now is partial ("so far"). The window starts on a slot boundary, so the
+    first slot is whole. Unsmoothed, no point per slot, a unit on the y axis."""
+    f = []
+    cond = "ServiceName='composition-dynamic-controller' AND SpanName='reconcile'"
+    for rng, iv in WINDOWS.items():
+        reqs, out = recon_metrics(on, rng, [])
+        sql = unquote([p for n, p, _ in reqs if n == 'recon'][0][len('/?query='):])
+        for label, want in (('reconciles counted among every span', f'countIf({cond}) AS reconciles'),
+                            ('every span the slot stored', 'count() AS spans'),
+                            ('from a slot boundary', f'WHERE Timestamp >= toStartOfInterval(now() - INTERVAL {iv}, INTERVAL 10 MINUTE)'),
+                            ('per 10-minute slot', 'toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL 10 MINUTE)) AS ts')):
+            if want not in sql:
+                f.append(f'range={rng}: {label} (missing {want!r} in {sql!r})')
+        if 'SpanName' in sql.split(' WHERE ')[-1]:
+            f.append(f'range={rng}: the WHERE keeps only reconcile spans, so an empty slot reads as a zero')
+        now = int(time.time())
+        w = out.get('window') or {}
+        cur = now // 600 * 600
+        if w.get('current') not in (cur, cur + 600):
+            f.append(f'range={rng}: window.current {w.get("current")!r}, want the slot holding now ({cur})')
+            continue
+        expect(f, f'range={rng}: the window, slot-aligned', (w.get('step'), w.get('from')),
+               (600, (w['current'] + (now - cur) - RANGE_S[rng]) // 600 * 600))
+    # 24h, as ClickHouse answers (UInt64 quoted): slots 3..5 hold no span at all, slot 7 holds spans but
+    # no reconcile, the current slot is still filling.
+    _, out = recon_metrics(on, '24h', [])
+    w = out.get('window')
+    if not w:
+        return f + ['obs-reconcile-metrics names no window of slots for the chart']
+    slots = list(range(w['from'], w['current'] + 1, 600))
+    rows = [{'ts': t, 'reconciles': '0' if i == 7 else str(900 + i % 7), 'spans': '41' if i == 7 else str(5000 + i)}
+            for i, t in enumerate(slots) if i not in (3, 4, 5)]
+    _, out = recon_metrics(on, '24h', rows)
+    out['window'] = w
+    data = wd(on, 'LineChart', 'obs-reconcile-throughput', out)['data']
+    expect(f, 'every slot of the window, in order', [d['t'] for d in data], slots)
+    expect(f, '145 slots over 24 hours', len(slots), 145)
+    expect(f, 'no spans at all: no data, never a zero', [(d['v'], d.get('slot')) for d in data[3:6]], [(None, 'missing')] * 3)
+    expect(f, 'reconciles 0 among spans: a measured zero', (data[7]['v'], 'slot' in data[7]), (0, False))
+    expect(f, 'the slot that holds now: partial', (data[-1].get('slot'), data[-1]['v']), ('partial', 900 + (len(slots) - 1) % 7))
+    expect(f, 'every other slot: whole', [d.get('slot') for i, d in enumerate(data) if i not in (3, 4, 5, len(slots) - 1)],
+           [None] * (len(slots) - 4))
+    expect(f, 'one series, named', {d['series'] for d in data}, {'reconciles'})
+    expect(f, 'a current slot with no span yet: no data', wd(on, 'LineChart', 'obs-reconcile-throughput', dict(out, series=rows[:-1]))['data'][-1],
+           {'t': w['current'], 'series': 'reconciles', 'v': None, 'slot': 'missing'})
+    _, failed = recon_metrics(on, '24h', rows, failed=True)
+    expect(f, 'the read failing is said', failed.get('failed'), True)
+    expect(f, 'a failed read draws nothing (not a window of "No data")', wd(on, 'LineChart', 'obs-reconcile-throughput', failed)['data'], [])
+    spec = on.get('LineChart', 'obs-reconcile-throughput')['spec']['widgetData']
+    expect(f, 'unsmoothed, no point per slot, no area', [k for k in ('shapeField', 'point', 'area') if spec.get(k)], [])
+    expect(f, 'the slot field', spec.get('slotField'), 'slot')
+    expect(f, 'the unit on the y axis', spec['axis']['y'].get('title'), 'reconciles')
+    return f
+
+
+SP_BUCKET = {'1h': 120, '6h': 900, '24h': 3600, '7d': 21600, 'x': 3600}
+
+
+def check_sp_current_slot(on):
+    """Every SP chart marks the bucket that holds now partial (it is still filling, so it dips), and only
+    it; each is unsmoothed and names its slot field."""
+    f = []
+    charts = dict(SP_SERIES, **{'sp-http-mean': ('route', {'/call': '/call'}), 'sp-http-status': ('code', {'200': '200'}),
+                                'sp-log-levels': ('level', {'ERROR': 'ERROR'})})
+    every = sorted(d['metadata']['name'] for d in on.docs if d.get('kind') == 'LineChart' and d['metadata']['name'].startswith('sp-'))
+    expect(f, 'every SP line chart is checked', sorted(charts), every)
+    for chart, (field, names) in charts.items():
+        spec = on.get('LineChart', chart)['spec']['widgetData']
+        expect(f, f'{chart}: unsmoothed', spec.get('shapeField'), None)
+        expect(f, f'{chart}: the slot field', spec.get('slotField'), 'slot')
+        # a chart split off its sibling (SP_SPLIT) reads the same RESTAction: the chart names it, not its own name
+        ra = on.get('RESTAction', on.get('LineChart', chart)['spec']['apiRef']['name'])
+        for rng, bk in SP_BUCKET.items():
+            _, _, out = gates.resolve(ra, {'range': rng}, {st['name']: ch([]) for st in ra['spec']['api']})
+            cur = int(time.time()) // bk * bk
+            if out.get('current') not in (cur, cur + bk):
+                f.append(f'{chart} range={rng}: current {out.get("current")!r}, want the bucket holding now ({cur})')
+                continue
+            cur = out['current']
+            raw = next(iter(names))
+            rows = [{'t': str(t), field: raw, 'd': str(n), 'v': str(n), 'n': str(n), 'mean_s': str(n)}
+                    for t, n in ((cur - 2 * bk, 3), (cur - bk, 2), (cur, 1))]
+            data = wd(on, 'LineChart', chart, dict(out, rows=rows))['data']
+            expect(f, f'{chart} range={rng}: only the bucket holding now is partial', [d.get('slot') for d in data], [None, None, 'partial'])
     return f
 
 
@@ -893,7 +1167,11 @@ def main():
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),
+        ('Resource usage: CPU and Memory apart, a replaced pod counted once, the window aligned', lambda: check_resource_usage(c)),
+        ('Every chart names its unit on the y axis', lambda: check_axis_units(on)),
         ('SP charts draw their series under plain names', lambda: check_sp_series_names(on)),
+        ('Reconcile throughput: every slot, no data apart from zero, the slot still filling', lambda: check_reconcile_slots(on)),
+        ('SP charts: the bucket holding now is partial, unsmoothed', lambda: check_sp_current_slot(on)),
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored(c, on)))
