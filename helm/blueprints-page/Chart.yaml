@@ -23,5 +23,6 @@ annotations:
   # Now a Descriptions item's `href` (frontend 1.8.74): the Details "Inputs" line links a follower's owner.
   # Before it, the Form's `notices` (frontend 1.8.68): the inferred-inputs notice on the Create form.
   # Now the PageHeader's `note` (frontend#795, 1.8.97): the header's older-spec note.
+  # And the Form's `submitDisabled` (the Create form, when the caller may create in no namespace): 1.8.124.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.FRONTEND_SUBMIT_DISABLED"
+  krateo.io/requires-frontend-crd: ">= 1.8.124"
