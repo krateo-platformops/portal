@@ -27,8 +27,10 @@
                  foot (the card's footer: since when, and how often it is evaluated);
        counts    per state, over every alert (the chips, the donut, the figures);
        stats     Firing, Not evaluated, Pending, OK, With unresolved incidents; a failed read is "—". Each
-                 tile's tone is the state it counts, so it wears the colour the cards give that
-                 state (With unresolved incidents: the cards' red incident mark); `unread` on a failed read.
+                 tile's tone is the state it counts (`unread` on a failed read); `color` and
+                 `highlight` (portal.tileDefs) are the colour the cards give that state (With
+                 unresolved incidents: the cards' red incident mark) and true above 0 only, ""
+                 and false at 0 and on OK, orange and true on a failed read.
                  route: each tile opens the list filtered to what it counts, the same route as its
                  chip (With unresolved incidents: ?status=open-incidents); "" (not clickable) on a failed read;
        chips / viewChips / rangeChips   each a label, a count where it has one, active, and the
@@ -63,6 +65,7 @@ spec:
       errorKey: incidentsError
       filter: '[ (.incidents.items // [])[] | { alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), state: (.status.state // "Analyzing"), at: (.spec.triggeredAt // .metadata.creationTimestamp // "") } ]'
   filter: |
+    {{ include "portal.tileDefs" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     # status.stateSince (alert-provider 0.2.83; RFC 3339): when .status.state last CHANGED, never moved
@@ -84,18 +87,22 @@ spec:
     # Triage order: the order of the chips, the donut, the figures and the cards.
     | [ "alert", "not-evaluated", "pending", "ok" ] as $keys
     | { alert: "Firing", "not-evaluated": "Not evaluated", pending: "Pending", ok: "OK" } as $stateNames
-    | ((($in.status // "") | tostring | ascii_downcase) | if . == "" then "alert" else . end) as $sel
+    # The default state is the view's: `alert` on the Summary, `all` on the Full list (?view=table shows
+    # everything unless a state was picked). A route leaves its view's default out of the URL.
+    | ((($in.view // "") | tostring) == "table") as $tableView
+    | (($in.status // "") | tostring | ascii_downcase) as $statusRaw
+    | ($statusRaw != "") as $explicit
+    | (if $explicit then $statusRaw elif $tableView then "all" else "alert" end) as $sel
     | ((($in.range // "") | tostring) | if IN("24h", "30d") then . else "7d" end) as $range
     | ({ "24h": 86400, "7d": 604800, "30d": 2592000 }[$range]) as $window
     | ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days" }[$range]) as $rangeText
-    | ((($in.view // "") | tostring) == "table") as $tableView
     | ((.projects // "") | tostring) as $projects
     | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
     | def href($status; $rng; $view):
         [ (if $projects != "" then "projects=" + ($projects | @uri) else empty end),
-          (if $status != "alert" then "status=" + ($status | @uri) else empty end),
+          (if $status != (if $view then "all" else "alert" end) then "status=" + ($status | @uri) else empty end),
           (if $rng != "7d" then "range=" + $rng else empty end),
           (if $view then "view=table" else empty end),
           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ]
@@ -161,7 +168,10 @@ spec:
          else { title: "With unresolved incidents", value: ($withOpen | length | tostring),
                 caption: (([ $withOpen[] | .openIncidents ] | add // 0) as $n | if $n == 0 then "" else ($n | tostring) + " not resolved" end), tone: "incident",
                 route: href("open-incidents"; $range; $tableView) } end) ]
-      | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . end) as $stats
+      | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . end)
+    # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved
+    # incidents in their colour and highlighted above 0 only; OK is neutral.
+      | map(tilePaint({ alert: "red", "not-evaluated": "orange", pending: "blue", incident: "red" }; {})) as $stats
     # INCIDENTS OPENED, per bucket over the range, the newest bucket the current hour or day.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start
@@ -219,8 +229,8 @@ spec:
                  | map({ label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href($sel; $range; false) },
-                     { label: "Full list", active: $tableView, route: href($sel; $range; true) } ],
+        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $explicit then $sel else "alert" end; $range; false) },
+                     { label: "Full list", active: $tableView, route: href(if $explicit then $sel else "all" end; $range; true) } ],
         rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),
         byState: (if $failed then [] else [ $keys[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ] end),
         bySignal: (if $failed then [] else [ $rows | group_by(.type)[] | { signal: (if .[0].type == "" then "Unknown" else .[0].type end), count: length } ] | sort_by(-.count, .signal) end),

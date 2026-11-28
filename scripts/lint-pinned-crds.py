@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-lint-pinned-crds — a widget this chart authors must be admitted by the frontend-crds version the
-PLATFORM PINS, not merely by whatever is latest.
+lint-pinned-crds — every widget a chart authors must be admitted by the frontend-crds version the
+chart DECLARES as its floor (`krateo.io/requires-frontend-crd`), and that version must exist.
 
 WHAT HAPPENED, and it came within seconds of shipping. Widget CRDs are strict: no
 `x-kubernetes-preserve-unknown-fields`, so a field the CRD does not declare is not tolerated.
@@ -9,46 +9,49 @@ Every other check in this repo validates widgets against `frontend-crds` pulled 
 — i.e. whatever is latest when CI runs. The cluster runs whatever the installer PINS. When those
 differ, CI is green on a chart the live apiserver will refuse.
 
-On 2026-10-20 portal#313 added `ellipsis: true` to three Listy row templates
-(list-composition-detail-conditions, list-composition-detail-events, composition-incidents — one
-line per row with the full text on hover). `ellipsis` exists in frontend-crds 1.8.9, which was
-published, so CI validated against it and passed. krateo-057 was pinned at 1.8.8, which does not
-declare the field. The next portal tag would have delivered those widgets to a CRD that refuses
-them, and nothing in CI could have said so. It was caught by a person reading a cross-session
-message, and the ordering then held by two seconds.
+On 2026-10-20 portal#313 added `ellipsis: true` to three Listy row templates. `ellipsis` exists in
+frontend-crds 1.8.9, which was published, so CI validated against it and passed. krateo-057 was
+pinned at 1.8.8, which does not declare the field. The next portal tag would have delivered those
+widgets to a CRD that refuses them, and nothing in CI could have said so.
 
-This is the `data before consumer` ordering — the CRD must be released AND PINNED before the chart
-that uses the field — enforced rather than remembered.
+THE SPLIT OF RESPONSIBILITY. The ordering "the CRD must be released AND PINNED before the chart that
+uses the field" has two halves, and each repo owns one:
 
-WHERE THE PINNED VERSION COMES FROM. krateo-platformops/installer, `chart/files/component-pins.yaml`,
-the `.components[]` entry named `frontend-crd` (its `chart:` is `frontend-crds`, plural — the pin
-name and the chart name differ, which is why this reads the entry rather than guessing either). The
-repo is public, so CI needs no secret beyond the default token. Override with
-FRONTEND_CRDS_VERSION=<v> to check against a specific version, or PINNED_CRDS_DIR=<dir> to use an
-already-unpacked chart.
+  * installer owns "the floor is satisfied by the trio in the tag": its check-chart-requires-floors.py
+    (krateo-platformops/installer) refuses pinning a portal chart whose floor exceeds the
+    frontend-crd pinned in the same tag, and refuses a later pin that moves frontend-crd below a
+    chart's floor. It runs on every pin change.
+  * THIS lint owns "each chart's floor names a RELEASED frontend-crds, and every widget field the
+    chart uses exists in that version's CRDs". It validates each chart's widgets against the CRDs
+    AT THAT CHART'S DECLARED FLOOR, pulled from the OCI registry.
 
-WHAT IT DOES NOT DO. It validates the widget CRs this repo AUTHORS, as rendered — not resolved
-widgets. A resolved widget can carry fields a template never writes (a widgetDataTemplate adds
-them at request time), and those are already covered against latest by test-ra-input-gates and
-friends. This gate answers one question: does the platform's own pinned CRD admit what we ship?
+It used to validate against installer MAIN's pinned frontend-crd and refuse a chart ahead of it,
+which coupled every portal release to installer's tag queue for a check installer already makes at
+the point that matters (pinning). It no longer does. Installer main's pin is still read and printed
+as information, with the charts whose floor is ahead of it (these need the trio to move before they
+can be pinned); that never fails the lint, and an unreadable pin does not either.
 
-THE FLOORS. The pin check above guards one direction: what portal ships against what is pinned
-NOW. The other direction is a later pin moving frontend-crds DOWN below what a chart stores, and
-a downgrade triggers nothing in this repo. So each chart that needs a minimum declares it in its
-Chart.yaml, where installer's check-chart-requires-floors reads it on every pin change, in both
-directions:
+THE FLOORS. Each chart that ships widgets declares its minimum in Chart.yaml:
 
     annotations:
       krateo.io/requires-frontend-crd: ">= 1.8.54"
 
-The key names the installer COMPONENT (frontend-crd), not the chart (frontend-crds); installer's
-gate refuses a component it does not pin. A floor written by hand goes stale the day the chart
-starts storing a newer field, so this script also checks every declared floor: each chart's
-widgets are linted against frontend-crds AT ITS FLOOR, and any finding means the floor no longer
-admits what the chart ships. A chart that ships widgets and declares no floor is refused. Only ">= X.Y.Z" is accepted; anything else is refused, because a
-floor this gate cannot evaluate has not been checked.
+The key names the installer COMPONENT (frontend-crd), not the chart (frontend-crds). A floor written
+by hand goes stale the day the chart starts storing a newer field, so each chart's widgets are
+linted against frontend-crds AT ITS FLOOR, and any finding means the floor no longer admits what the
+chart ships. Refused: a chart that ships widgets and declares no floor; a floor that is not
+">= X.Y.Z" (a placeholder such as 1.8.FRONTEND_ALERT_DETAILS included, because a floor this gate
+cannot evaluate has not been checked); a floor that cannot be pulled (not a released version).
+Downloads are cached per version; the only network used is the OCI registry (plus a git read of
+installer main for the informational line).
+
+WHAT IT DOES NOT DO. It validates the widget CRs this repo AUTHORS, as rendered, plus the targets of
+their widgetDataTemplate entries. A resolved widget can carry fields a template computes at request
+time; those are covered against latest by test-ra-input-gates and friends.
 
 Usage: lint-pinned-crds.py. Exit code = findings.
+FRONTEND_CRDS_VERSION=<v> overrides only the informational installer-main pin (and the
+pinned_version() other scripts use).
 """
 import glob
 import json
@@ -134,14 +137,27 @@ def pinned_component_version(component):
     return None, f'no .components[] entry named {component} in the installer pins'
 
 
+_UNPACKED = {}
+
+
+def try_unpack(version):
+    """(dir, None) of frontend-crds `version` pulled from the OCI registry, or (None, error) when it
+    cannot be pulled. Cached per version, so a floor shared by many charts is downloaded once."""
+    if version not in _UNPACKED:
+        d = tempfile.mkdtemp()
+        out = subprocess.run(['helm', 'pull', 'oci://ghcr.io/krateo-platformops/charts/frontend-crds',
+                              '--version', version, '--untar', '-d', d],
+                             capture_output=True, text=True)
+        _UNPACKED[version] = ((None, out.stderr.strip()[-400:] or 'helm pull failed') if out.returncode
+                              else (os.path.join(d, 'frontend-crds'), None))
+    return _UNPACKED[version]
+
+
 def unpack(version):
-    d = tempfile.mkdtemp()
-    out = subprocess.run(['helm', 'pull', 'oci://ghcr.io/krateo-platformops/charts/frontend-crds',
-                          '--version', version, '--untar', '-d', d],
-                         capture_output=True, text=True)
-    if out.returncode:
-        raise SystemExit(f'could not pull frontend-crds {version}:\n{out.stderr[-800:]}')
-    return os.path.join(d, 'frontend-crds')
+    path, err = try_unpack(version)
+    if path is None:
+        raise SystemExit(f'could not pull frontend-crds {version}:\n{err}')
+    return path
 
 
 def schemas(crds_dir):
@@ -290,62 +306,75 @@ def floor_of(chart):
     return m.group(1), None
 
 
-def main():
-    version, source = pinned_version()
-    if not version:
-        # A GATE THAT CANNOT READ THE PIN MUST NOT PASS. Exiting 0 here would make the whole check
-        # vacuous the day the installer renames that file or moves the entry — green CI, nothing
-        # guarded, and no one looking. That failure mode (a marker that can only pass) is the one
-        # this repo keeps getting caught by, so it is refused structurally.
-        print(f'  lint-pinned-crds: CANNOT DETERMINE THE PINNED VERSION — {source}')
-        print(f'  Nothing was checked, so this is a FAILURE and not a skip.')
-        print(f'  Unblock either by fixing the source above, or by pinning the check explicitly:')
-        print(f'      FRONTEND_CRDS_VERSION=<version> python3 scripts/lint-pinned-crds.py')
-        print(f'  (pins are read from {PINS_URL.format(ref="main")}, at the commit main resolves to)')
-        return 1
-    crds = os.environ.get('PINNED_CRDS_DIR') or unpack(version)
-    sch = schemas(crds)
-    if not sch:
-        print(f'  lint-pinned-crds: frontend-crds {version} renders no {WIDGET_GROUP} CRDs — refusing '
-              f'to report a pass on an empty schema set')
-        return 1
+def vtuple(v):
+    return tuple(int(x) for x in v.split('.'))
 
-    rendered = {chart: render(chart) for chart in CHARTS}
-    found, checked = check(version, sch, rendered)
-    findings = [f'{chart}: {what} — frontend-crds {version} is PINNED on the platform and does not '
-                f'declare it. Release AND pin a frontend-crds that does, before merging the widget '
-                f'that uses it.' for chart, what in found]
 
-    floors, floored = {}, 0
-    for chart in CHARTS:
+def floor_findings(rendered, load_schemas):
+    """(findings, floors_checked, floor_by_chart): each chart's widgets against the CRDs at its own
+    declared floor. `load_schemas(version)` returns ({Kind: {version: schema}}, None) or (None, why)
+    when that version cannot be pulled."""
+    findings, floors, floor_by_chart = [], {}, {}
+    for chart, docs in rendered.items():
         floor, err = floor_of(chart)
-        widgets = sum(1 for d in rendered[chart] if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
+        widgets = sum(1 for d in docs if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
         if err:
             findings.append(err)
         elif floor:
             floors.setdefault(floor, []).append(chart)
+            floor_by_chart[chart] = floor
         elif widgets:
             # A chart without a floor is one a frontend-crds downgrade can break with nothing refusing
             # it: the day it stores a newer field, nothing here or in the installer would notice.
             findings.append(f'{chart}: ships {widgets} widget(s) but declares no {FLOOR_KEY}. Add the '
                             f'first frontend-crds that admits them (">= 1.8.0" if every published one does).')
+    checked_floors = 0
     for floor, charts in sorted(floors.items()):
-        floor_sch = schemas(unpack(floor))
+        floor_sch, why = load_schemas(floor)
+        if floor_sch is None:
+            findings.append(f'{", ".join(charts)}: {FLOOR_KEY} ">= {floor}" is not a released, pullable '
+                            f'frontend-crds version ({why}). A floor must name a published version.')
+            continue
         if not floor_sch:
             findings.append(f'{", ".join(charts)}: frontend-crds {floor} (declared floor) renders no '
                             f'{WIDGET_GROUP} CRDs; refusing to report a pass on an empty schema set')
             continue
-        floored += len(charts)
+        checked_floors += len(charts)
         found, _ = check(floor, floor_sch, {c: rendered[c] for c in charts})
         findings += [f'{chart}: {what} — frontend-crds {floor} is this chart\'s DECLARED FLOOR '
                      f'({FLOOR_KEY}) and does not declare it, so the floor no longer admits what the '
                      f'chart ships. Raise the floor to the first frontend-crds that does.'
                      for chart, what in found]
+    return findings, checked_floors, floor_by_chart
+
+
+def _load_schemas(version):
+    path, why = try_unpack(version)
+    return (schemas(path), None) if path else (None, why)
+
+
+def main():
+    rendered = {chart: render(chart) for chart in CHARTS}
+    findings, floored, floor_by_chart = floor_findings(rendered, _load_schemas)
+    widgets = sum(1 for docs in rendered.values() for d in docs
+                  if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
+
+    # INFORMATION ONLY. Whether the installer trio satisfies a floor is installer's gate
+    # (check-chart-requires-floors.py, at pin time); here it only says which charts need the trio
+    # to move before they can be pinned. Never a finding, and an unreadable pin is not one either.
+    pin, source = pinned_version()
+    if pin:
+        ahead = sorted(c for c, f in floor_by_chart.items() if vtuple(f) > vtuple(pin))
+        print(f'  info: installer main pins frontend-crd {pin} ({source}); charts whose floor is ahead '
+              f'of it (installer pins them only once the trio carries a frontend-crd >= the floor): '
+              f'{", ".join(f"{c} >= {floor_by_chart[c]}" for c in ahead) or "none"}')
+    else:
+        print(f'  info: installer main pin not read ({source}); not a finding')
 
     for f in findings:
         print(f'  {f}')
-    print(f'\nlint-pinned-crds: frontend-crds {version} (from {source}); {checked} authored widget(s) '
-          f'checked, widgetDataTemplate targets included; {floored} chart floor(s) checked at their declared version; '
+    print(f'\nlint-pinned-crds: {widgets} authored widget(s) rendered; {floored} chart(s) checked '
+          f'against the frontend-crds at their own declared floor, widgetDataTemplate targets included; '
           f'{len(findings)} finding(s)')
     return len(findings)
 
