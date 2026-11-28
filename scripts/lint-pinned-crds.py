@@ -306,6 +306,20 @@ def floor_of(chart):
     return m.group(1), None
 
 
+def floor_crds(*charts):
+    """(version, templates dir) of the frontend-crds a test script validates its widgets against: the
+    chart's own declared floor, the same one this lint checks (the highest, when a script exercises
+    several charts). SystemExit with the reason when a chart declares no usable floor or it cannot be pulled."""
+    floors = []
+    for chart in charts:
+        floor, why = floor_of(chart)
+        if floor is None:
+            raise SystemExit(f'{chart} declares no usable frontend-crds floor ({FLOOR_KEY}): {why or "none declared"}')
+        floors.append(floor)
+    version = max(floors, key=vtuple)
+    return version, os.path.join(unpack(version), 'templates')
+
+
 def vtuple(v):
     return tuple(int(x) for x in v.split('.'))
 

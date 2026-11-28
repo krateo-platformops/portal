@@ -22,9 +22,9 @@ every stage path rendered by snowplow's own renderer):
     message is info when empty, warning when unreadable;
   - the table: "Kind · N versions" when a range spans an upgrade, the p95 tint of the composition
     table (>3 s red, >1.5 s orange), avg neutral, a row opening Compositions filtered to its Kind;
-  - with --crds DIR or --pinned, every widget, as authored and as resolved here, validates.
+  - with --crds DIR or --floor, every widget, as authored and as resolved here, validates.
 
-Usage: test-obs-latency-by-controller.py [--crds DIR | --pinned]. Exit code = failed checks.
+Usage: test-obs-latency-by-controller.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import importlib.util
 import os
@@ -224,13 +224,10 @@ def main():
     crds_dir, source = None, ''
     if '--crds' in args:
         crds_dir = source = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir, source = pinned.unpack(version), f'frontend-crds {version} ({why})'
+        version, crds_dir = pinned.floor_crds('observability-page')
+        source = f'frontend-crds {version} (the floor observability-page declares)'
     c = traces.render(values={'observability': {'reconcileTracing': True}})
     checks = [
         ('the card shows one view, from ?latencyBy', lambda: check_card(c)),
@@ -261,7 +258,7 @@ def main():
             print(f'        {prob}')
         failed += bool(problems)
     print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}; paths rendered by snowplow {gates.spath.renderer().source}'
-          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --pinned)"})')
+          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 
