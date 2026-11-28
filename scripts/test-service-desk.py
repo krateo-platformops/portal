@@ -363,9 +363,19 @@ def check_dashboard(chart):
            [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'waiting for your reply', 'pending'),
             ('Need attention', '1', 'refused, held or unknown', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
-    expect(f, 'each figure wears the colour of the status pill it counts',
-           widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['itemTemplate']['color']['map'],
-           {'active': 'slate', 'pending': 'gold', 'attention': 'red', 'solved': 'faint'})
+    tpl = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['itemTemplate']
+    expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
+           ({'value': '{color}'}, '{highlight}'))
+    looks = lambda o: [(s_['title'], s_['value'], s_['color'], s_['highlight']) for s_ in o['stats']]
+    expect(f, 'above 0, Pending and Need attention wear their pill colour, highlighted; Active, Opened and Solved neutral', looks(out),
+           [('Active', '3', '', False), ('Pending', '1', 'gold', True), ('Need attention', '1', 'red', True),
+            ('Opened', '3', '', False), ('Solved', '1', '', False)])
+    calm, _ = queue(chart, [o for o in items if o['metadata']['name'] not in ('zr-pend', 'zr-ref')])
+    expect(f, 'nobody waits and nothing refused: Pending and Need attention at 0, neutral and plain', looks(calm)[1:3],
+           [('Pending', '0', '', False), ('Need attention', '0', '', False)])
+    ref = [o for o in items if o['metadata']['name'] == 'zr-ref'][0]
+    three, _ = queue(chart, [dict(ref, metadata=dict(ref['metadata'], name=f'zr-ref{i}', uid=f'uid-ref{i}')) for i in range(3)])
+    expect(f, 'Need attention at 3: red and highlighted', looks(three)[2], ('Need attention', '3', 'red', True))
     out30, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '30d'})
     expect(f, '?range=30d widens Opened and Solved', [s_['value'] for s_ in out30['stats']][3:], ['4', '2'])
     expect(f, 'the trend: a point per day and series, the newest today',
@@ -425,6 +435,43 @@ def check_dashboard(chart):
         expect(f, 'an unavailable or denied read is never a link', {t['route'] for t in queue(chart, err=err)[0]['stats']}, {''})
     expect(f, 'the root names its filter keys', chart.get('Flex', 'page-service-desk')['metadata']['annotations'].get('krateo.io/filter-keys'), 'state,range,view,q')
     expect(f, 'the header has no subtitle', 'subtitle' in chart.get('PageHeader', 'service-desk-header')['spec']['widgetData'], False)
+    return f
+
+
+def check_full_list_shows_all(chart):
+    """Full list is every request unless a state was picked; Summary keeps Active as its default."""
+    f = []
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    items = [zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1)),
+             zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', created=ago(24 * 9), updated=ago(5)),
+             zr('zr-old', conditions=FILED, zid=104, zstatus='closed', created=ago(24 * 40), updated=ago(24 * 20))]
+    for o in items:
+        if o['status'].get('created_at'):
+            o['status']['created_at'] = o['metadata']['creationTimestamp']
+    res = lambda extras: resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, dict({'username': 'x'}, **extras))[0]
+    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
+    act = lambda o: [c['label'] for c in o['chips'] if c['active']]
+    shown = lambda o: len(o['rows'])
+    out = res({'view': 'table'})
+    expect(f, 'Full list with no ?state shows every request', (out['state'], shown(out)), ('all', 3))
+    expect(f, 'Full list with no ?state: All is the active chip', act(out), ['All'])
+    expect(f, 'Full list with no ?state -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
+           [('Summary', False, '/service-desk'), ('Full list', True, '/service-desk?view=table')])
+    out = res({})
+    expect(f, 'Summary with no ?state still defaults to Active', (out['state'], shown(out), act(out)), ('active', 1, ['Active']))
+    expect(f, 'Summary with no ?state -> Full list: no ?state, so All', vc(out),
+           [('Summary', True, '/service-desk'), ('Full list', False, '/service-desk?view=table')])
+    out = res({'view': 'table', 'state': 'solved', 'range': '30d'})
+    expect(f, 'Full list with ?state=solved: the picked state applies and is active', (shown(out), act(out)), (2, ['Solved']))  # solved and closed, both inside 30d
+    expect(f, 'an explicit state is kept across the switch, both ways', vc(out),
+           [('Summary', False, '/service-desk?state=solved&range=30d'), ('Full list', True, '/service-desk?state=solved&range=30d&view=table')])
+    out = res({'view': 'table', 'state': 'active'})
+    expect(f, 'Full list with ?state=active: Active applies and is active', (shown(out), act(out)), (1, ['Active']))
+    expect(f, 'Full list -> Summary: an explicit Active is the Summary default, left out', vc(out)[0][2], '/service-desk')
+    chips = {c['label']: c['route'] for c in res({'view': 'table'})['chips']}
+    expect(f, 'Full list: the Active chip names its state, the All chip is the default and leaves it out',
+           (chips['Active'], chips['All']), ('/service-desk?state=active&view=table', '/service-desk?view=table'))
     return f
 
 
@@ -970,7 +1017,7 @@ def check_against_the_served_crds(chart):
     return f
 
 
-CHECKS = [check_state_mapping, check_chips, check_dashboard, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
+CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
           check_empty_queue, check_raise_context, check_form_submit, check_raised_from_an_incident, check_request_page,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 

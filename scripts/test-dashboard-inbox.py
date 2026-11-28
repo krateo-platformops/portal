@@ -6,12 +6,22 @@ WHAT IT GUARDS.
     whose page is not theirs is ABSENT everywhere: no strip tile, no card, no facet value, no
     "fine" clause, nothing in the Agentiko prompt. A userAccessFilter read returns [] to a caller
     without the grant, so without the gate "nothing waiting" would be a claim nobody checked.
-  - A gated-in source whose read FAILS (refused, not installed, broken) is never quiet: its tile is
+  - A feature that is NOT INSTALLED (its list read is answered 404 by the apiserver, which snowplow
+    keeps as Status.code on the errorKey entry) is absent like a source whose page is not the
+    caller's: no tile, no card, no facet value, no clause. A tenant Platform has no agentgateway or
+    platform-review CRDs, so it shows no "Agent gateway gaps: not checked" and no review card. Only a
+    404 on EVERY entry counts; a 403, a 5xx, a bare string, or a 404 mixed with a failure is a failed
+    read and says so, as below.
+  - A gated-in source whose read FAILS (refused, broken) is never quiet: its tile is
     a muted "—" captioned "could not be read", it gets a "… could not be read" card carrying the
     error, it adds nothing to the calm line, and the prompt asks about it first.
   - An agent gateway that could not be checked (no route or no Allow policy visible) is said, as a
     tile and a card, never as "all registered" (portal.agentsGateway).
   - Not Ready leaves out Ready=Unknown/ZeroEvidence; a paused composition is paused, not not Ready.
+  - A paused composition needs no one (Diego, 2026-11-25): it is never in Needs you, the strip, the
+    facet's count or the prompt's list, and never counted Ready; the calm line names it apart. A
+    composition's class is portal.compositionStateDefs' state, and what needs someone is its
+    compositionNeedsAttention plus Pending (copied byte-identical from helm/portal).
     (This carries over test-dashboard-assessable.py's rule, which the removed stat cards held.)
   - ?source= drives the strip, the cards, the calm line and the prompt; the facet counts stay over
     the other filters; the facet is hidden with fewer than two sources (decision Q2); the chips
@@ -24,10 +34,17 @@ WHAT IT GUARDS.
   - Recent changes asks ClickHouse for the latest five changes of 7 days, narrowed to the caller's
     namespaces (none for a cluster-wide reader), as snowplow's OWN path renderer dials it
     (snowplow-path.py: needs git and go), decoded once.
+  - Capacity in use (mockup C6, "One tenant chosen"): only with ?projects naming exactly one
+    namespace, that namespace's ResourceQuotas as "<used> of <limit>" rows in human units (the
+    tightest limit per resource across quotas, a resource no quota limits left out, quantities
+    read by snowplow's own `quantity` jq module, every suffix checked), one sentence for no quota or a failed read (its reason, never the body),
+    and the fixed "Use over time" sentence. Zero or several namespaces: no card.
   - With --crds DIR, every widget, as authored and as resolved in every case, validates against the
     frontend CRDs, closed the way the apiserver's strict field validation is.
 
-HOW. The chart is rendered with helm. Raw objects go through each stage's OWN filter (as snowplow
+HOW. The chart is rendered with helm. jq runs with snowplow's built-in modules on its search path
+(-L, from the snowplow the installer pins, via snowplow-path.py; SNOWPLOW_SRC=<checkout> skips the
+clone), so dashboard-inbox's `include "quantity";` loads the module the cluster runs. Raw objects go through each stage's OWN filter (as snowplow
 runs it), then the RESTAction's filter, then each widget's widgetDataTemplate, and Listy/Collapse
 rows are resolved the way the frontend's itemTemplate.ts does, so the checks read what a person
 sees. JQ=<gojq> runs the same on snowplow's engine. Each case is run on its own, so the control on
@@ -97,12 +114,20 @@ def named(docs, kind, name):
     raise AssertionError(f'{kind}/{name} not in the rendered chart')
 
 
+# snowplow's own path renderer and jq modules, from the snowplow the installer pins (snowplow-path.py).
+_spec = importlib.util.spec_from_file_location('spath', os.path.join(HERE, 'snowplow-path.py'))
+spath = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(spath)
+
+
 def jq(program, data):
+    """`program` over `data`, with snowplow's built-in modules on the search path, as its ModuleLoader
+    has them: dashboard-inbox's filter starts `include "quantity";`."""
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
         fh.write(program)
         path = fh.name
     try:
-        proc = subprocess.run([JQ, '-c', '-f', path], input=json.dumps(data),
+        proc = subprocess.run([JQ, '-c', '-L', spath.jq_modules(), '-f', path], input=json.dumps(data),
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise AssertionError(f'jq failed: {proc.stderr.strip()[:300]}')
@@ -148,11 +173,22 @@ def interpolate(template, item):
 
 
 def accent(spec, item):
-    """The statistic/card colour: resolved only through the map (no fallback), as resolveAccent does."""
+    """The statistic/card colour, as resolveAccent does: through the map when there is one (no
+    fallback); with no map (frontend >= 1.8.93) the value is the palette name itself, "" none."""
     if not spec:
         return None
     got = interpolate(spec.get('value'), item)
+    if 'map' not in spec:
+        return got or None
     return (spec.get('map') or {}).get(got, spec.get('default'))
+
+
+def border(template, item, colour):
+    """Whether a statistic tile's border is highlighted (frontend >= 1.8.93): `highlight` is a
+    {dot.path} to a boolean and only true highlights; without it the border follows the colour."""
+    if 'highlight' not in template:
+        return colour is not None
+    return interpolate(template['highlight'], item) == 'true'
 
 
 def rows(template, data_source):
@@ -161,6 +197,7 @@ def rows(template, data_source):
         row = {k: interpolate(template.get(k), item) for k in
                ('primaryText', 'secondaryText', 'subPrimaryText', 'subSecondaryText', 'description', 'cardCta', 'navigateTo')}
         row['color'] = accent(template.get('color'), item)
+        row['highlight'] = border(template, item, row['color'])
         row['removable'] = item.get('removable') is True
         out.append(row)
     return out
@@ -290,8 +327,8 @@ def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
     body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items']]
     strip_w = resolved('dashboard-strip', 'Listy', out)
-    strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color'])
-             for r in rows(strip_w['itemTemplate'], strip_w['dataSource'])]
+    strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
+    strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]
     needs = resolved('dashboard-needs-you', 'Collapse', out)
     panels = needs['items']
     cards = rows(needs['itemTemplate'], panels[0]['dataSource']) if panels else []
@@ -302,6 +339,8 @@ def page(out):
     return {
         'body': body,
         'strip': strip,
+        'strip_hl': [r['highlight'] for r in strip_rows],
+        'strip_tpl': (strip_w['itemTemplate'].get('color'), strip_w['itemTemplate'].get('highlight')),
         'panel': {k: panels[0].get(k) for k in ('key', 'label', 'count', 'status')} if panels else None,
         'cards': cards,
         'titles': [c['primaryText'] for c in cards],
@@ -340,22 +379,42 @@ def _():
 def _():
     out = inbox()
     got = page(out)
-    check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-needs-you', 'dashboard-quiet'])
+    check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-health', 'dashboard-needs-you', 'dashboard-quiet'])
+    # Health of compositions (mockup C6): the four states from the Ready verdict, paused apart.
+    health = out['health']
+    states = {t['key']: (t['value'], t['color'], t['highlight']) for t in health['tiles']}
+    check('health: the four states add up with paused to all', sum(int(v[0]) for v in states.values()) + health['paused'], health['total'])
+    check('health: OK is every Ready one, and only those', states['ok'][0], str(out['compositions']['ready']))
+    check('health: paused is apart, said in the header', (health['paused'] >= 1, health['summary'].startswith(f"{health['paused']} paused · ")), (True, True))
+    check('health: OK and Unknown are neutral; a zero alarm is neutral too',
+          [(k, c, h) for k, (v, c, h) in states.items() if k in ('ok', 'unknown') or v == '0'],
+          [(k, '', False) for k, (v, _c, _h) in states.items() if k in ('ok', 'unknown') or v == '0'])
+    check('health: each state opens the list filtered to it, every scope',
+          [t['route'] for t in health['tiles']],
+          ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
+           '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown,unreadable'])
+    tiles = resolved('dashboard-health-tiles', 'Listy', out)
+    check('health: the tiles draw the data\'s colour and highlight, with icons and no frames',
+          {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
+          {'tileVariant': 'borderless', 'icon': '{icon}', 'highlight': '{highlight}', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
         ('Open incidents', '5', '2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),
         ('Compositions not Ready', '0', 'of 82', None),
         ('Agent gateway gaps', '1', 'of 3 agents', 'red'),
         ('Waiting for a decision', '4', 'review proposals', None)])
+    check('present: colour and border are the data\'s (portal.tileDefs)', got['strip_tpl'], ({'value': '{color}'}, '{highlight}'))
+    check('present: only a fault above 0 is highlighted; a 0 and the proposals waiting are plain', got['strip_hl'],
+          [True, True, False, True, False])
     check('present: one Needs you panel, red, counting its cards', got['panel'],
-          {'key': 'needs-you', 'label': 'Needs you', 'count': 5, 'status': 'error'})
+          {'key': 'needs-you', 'label': 'Needs you', 'count': 4, 'status': 'error'})
     check('present: the panel has no footer (the Dashboard has no table view to link to)',
           [k for k in ('footer', 'footerNavigateTo', 'cap') if k in resolved('dashboard-needs-you', 'Collapse', out)['items'][0]], [])
     check('present: each card opens its own page', [c['navigateTo'] for c in got['cards']],
-          ['/incidents?status=open', '/alerts?status=alert', '/agents', '/reviews', '/compositions'])
-    check('present: faults first, then work, in source order', got['titles'], [
+          ['/incidents?status=open', '/alerts?status=alert', '/agents', '/reviews'])
+    check('present: faults first, then work, in source order; the paused composition needs no one', got['titles'], [
         '5 open incidents', '1 alert firing', '1 agent not reachable through the gateway',
-        '4 proposals waiting for a decision', '1 composition paused'])
+        '4 proposals waiting for a decision'])
     inc = got['cards'][0]
     check('present: the incidents card', (inc['secondaryText'], inc['subPrimaryText'], inc['description'], inc['subSecondaryText'], inc['cardCta'], inc['navigateTo'], inc['color']),
           ('Open', 'from 2 alerts · oldest opened 2026-10-02', '3 of them come from one alert, probe.', 'Incidents', 'Triage', '/incidents?status=open', 'red'))
@@ -365,14 +424,11 @@ def _():
     rev = got['cards'][3]
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
           ('1 new today · 1 more with a change request open', '2 proposals decided so far.', None))
-    cmp_ = got['cards'][4]
-    check('present: the paused composition', (cmp_['subPrimaryText'], cmp_['description'], cmp_['color']),
-          ('acme-feedback-controller', 'Ready reason ReconcilePaused.', None))
-    check('present: the calm line lists what is fine, beside Needs you', got['quiet'],
-          'The rest is fine: 80 compositions Ready · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
+    check('present: the calm line lists what is fine, beside Needs you; paused apart, never Ready', got['quiet'],
+          'The rest is fine: 79 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
     check('present: the source facet, largest first, counted in items', got['options'], [
         ('Incidents', 'incidents', 5), ('Platform review', 'reviews', 4), ('Agents', 'agents', 2),
-        ('Alerts', 'alerts', 1), ('Compositions', 'compositions', 1)])
+        ('Alerts', 'alerts', 1)])
     check('present: no chips without a filter', got['chips'], [])
     href, prompt, params = got['ask']
     check('present: Ask Agentiko -> this page, no params', (href, params), ('/dashboard', {}))
@@ -380,7 +436,7 @@ def _():
           'Brief me on what needs me on my platform: 5 open incidents from 2 alerts, 3 of them from probe; '
           '1 alert firing (Probe failing); 1 agent not reachable through the gateway (nightly-review-agent: not routed · no Allow rule), '
           '1 tool server not Accepted (cujbench-evidence); 4 review proposals waiting for a decision (1 new today) and 1 with a change request open; '
-          '1 paused composition (acme-feedback-controller). Tell me what to look at first and why, grounded in the evidence on those pages.')
+          'no composition needing attention (79 of 82 Ready). Tell me what to look at first and why, grounded in the evidence on those pages.')
 
 
 # --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden in --------------------------
@@ -396,15 +452,16 @@ def _():
     c = out['compositions']
     check('defects: InventoryNotRecorded, ChildrenForbidden, a failure and the four converging reasons are not Ready', c['notReady'], 7)
     check('defects: ZeroEvidence still set aside', c['notAssessable'], 2)
-    check('defects: each problem is classed', sorted((p['name'], p['class']) for p in c['problems']), [
-        ('acme-feedback-controller', 'paused'), ('broken', 'failed'), ('children-forbidden', 'unreadable'),
+    check('defects: each problem is classed, the paused one is none', sorted((p['name'], p['class']) for p in c['problems']), [
+        ('broken', 'failed'), ('children-forbidden', 'unreadable'),
         ('creating', 'pending'), ('deleting', 'pending'), ('helm-pending', 'pending'), ('helm-running', 'pending'), ('inventory-not-recorded', 'pending')])
     got = page(out)
     check('defects: the tile goes red', got['strip'][2], ('Compositions not Ready', '7', 'of 89', 'red'))
+    check('defects: and is highlighted (at 0 it is plain, see every source present)', got['strip_hl'][2], True)
     card = next(c for c in got['cards'] if c['subSecondaryText'] == 'Compositions')
     check('defects: one card, a fault, names capped at three', (card['primaryText'], card['subPrimaryText'], card['description'], card['color']),
-          ('8 compositions need attention', 'inventory-not-recorded, children-forbidden, broken and 5 more',
-           '7 not Ready · 1 paused', 'red'))
+          ('7 compositions not Ready', 'inventory-not-recorded, children-forbidden, broken and 4 more',
+           '7 not Ready', 'red'))
     zero = [i for i in COMPS057 if i['status']['conditions'][0]['reason'] == 'ZeroEvidence']
     out = inbox(raw={'allCompositions': {'items': zero}})
     check('only ZeroEvidence: nothing not Ready, nothing needs anyone', (out['compositions']['notReady'], out['sources'][4]['items']), (0, 0))
@@ -417,8 +474,87 @@ def _():
                                                               unknown('first-observe', 'ObserveFailed'),
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
     check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden keeps unreadable',
-          sorted((p['name'], p['class']) for p in out['compositions']['problems'] if p['name'] != 'acme-feedback-controller'),
+          sorted((p['name'], p['class']) for p in out['compositions']['problems']),
           [('alerts-page', 'failed'), ('children-forbidden', 'unreadable'), ('first-observe', 'pending')])
+    states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
+    check('health: a failed one is Critical, red and standing out; a converging one is Warning; unreadable is Unknown',
+          (states['critical'], states['warning'][1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
+          (('1', 'red', True), ('orange', True), True, ('', False)))
+    scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS057}})
+    check('health: a namespace scope narrows the counts and rides the links',
+          (scoped['health']['total'] <= out['health']['total'] - 3, scoped['health']['tiles'][0]['route']),
+          (True, '/compositions?projects=krateo-system&scope=all&status=healthy'))
+    failed = inbox(raw={'allCompositions': None}, errors={'allCompositionsError': ['forbidden']})
+    check('health: a failed read of the compositions shows no health card', (failed['health'], 'dashboard-health' in page(failed)['body']), (None, False))
+
+
+# --- 2b. a paused composition needs no one (Diego, 2026-11-25) --------------------------------------
+@case('a paused composition needs no one')
+def _():
+    paused = [i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']
+    check('the fixture holds one paused composition', [c['reason'] for c in paused[0]['status']['conditions'] if c['type'] == 'Ready'],
+          ['ReconcilePaused'])
+    quiet = dict(QUIET_RAW, allCompositions={'items': paused})
+    out = inbox(raw=quiet)
+    got = page(out)
+    c = out['compositions']
+    check('paused only: counted paused, not Ready, not not Ready, nothing needs anyone',
+          (c['paused'], c['ready'], c['notReady'], c['drift'], c['problems'], out['sources'][4]['items']), (1, 0, 0, 0, [], 0))
+    check('paused only: no Needs you, the strip tile neutral at 0', (got['panel'], got['strip'][2]),
+          (None, ('Compositions not Ready', '0', 'of 1', None)))
+    check('paused only: the calm line opens All quiet and names it paused', got['quiet'],
+          'All quiet: 0 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'no open incident · no proposal waiting for a decision.')
+    check('paused only: the prompt lists nothing needing attention', 'no composition needing attention (0 of 1 Ready)' in got['ask'][1], True)
+    mixed = paused + [unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False')]
+    out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': mixed}))
+    got = page(out)
+    card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
+    check('mixed: the card counts the failed and the pending one, never the paused one',
+          (out['sources'][4]['items'], card['primaryText'], card['subPrimaryText'], card['description']),
+          (2, '2 compositions not Ready', 'broken, creating', '2 not Ready'))
+
+
+# --- 2c. a drifting composition is not Ready (Diego, 2026-11-25) ----------------------------------
+def drifting(name):
+    item = unknown(name, 'Available', 'True')
+    item['status']['conditions'][1].update(status='False', reason='ReconcileError')
+    return item
+
+
+@case('a drifting composition is not Ready')
+def _():
+    out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': QUIET_RAW['allCompositions']['items'] + [drifting('drifted')]}))
+    got = page(out)
+    c = out['compositions']
+    check('drift: not counted Ready, counted drifting, not not Ready', (c['ready'], c['drift'], c['notReady']), (79, 1, 0))
+    check('drift: the calm line names it apart from the Ready ones', got['quiet'],
+          'The rest is fine: 79 compositions Ready · 1 drifting · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'no open incident · no proposal waiting for a decision.')
+    card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
+    check('drift: it is in Needs you, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
+    check('drift: the prompt names it drifted', '; 1 drifted composition (drifted).' in got['ask'][1], True)
+
+
+# --- 2d. the not Ready tile's colour, computed by dashboard-inbox (Diego, 2026-11-25) --------------
+@case('the not Ready tile is red for a failure, orange for converging')
+def _():
+    base = QUIET_RAW['allCompositions']['items']
+    def tile(extra):
+        out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': base + extra}))
+        return out['compositions'].get('notReadyTone'), page(out)['strip'][2]
+    check('none not Ready: no colour', tile([]), ('', ('Compositions not Ready', '0', 'of 81', None)))
+    check('only converging (Creating, Deleting): orange', tile([unknown('creating', 'Creating', 'False'), unknown('deleting', 'Deleting', 'False')]),
+          ('warn', ('Compositions not Ready', '2', 'of 83', 'orange')))
+    check('one failed among converging: red', tile([unknown('creating', 'Creating', 'False'), unknown('broken', 'ApplyFailed', 'False')]),
+          ('bad', ('Compositions not Ready', '2', 'of 83', 'red')))
+    check('Children unreadable: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
+    degraded = unknown('web', 'Available', 'True')
+    degraded['status']['workloadHealthy'] = False
+    check('Degraded: red', tile([degraded])[0], 'bad')
+    check('drift alone is not not Ready: no colour', tile([drifting('drifted')]), ('', ('Compositions not Ready', '0', 'of 82', None)))
+    check('a paused one: no colour', tile([i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']),
+          ('', ('Compositions not Ready', '0', 'of 82', None)))
 
 
 # --- 3. each source absent (its page is not the caller's) -------------------------------------------
@@ -463,15 +599,16 @@ def _():
               'reviews': 'Waiting for a decision', 'compositions': 'Compositions not Ready'}
     labels = {'incidents': 'Incidents', 'alerts': 'Alerts', 'agents': 'Agents', 'reviews': 'Platform review', 'compositions': 'Compositions'}
     for key, (msg, why) in {'incidents': ('incidents.observability.krateo.io is forbidden: User "dev" cannot list', 'denied'),
-                            'alerts': ('the server could not find the requested resource', 'not installed'),
+                            'alerts': ('the server could not find the requested resource', 'unreadable, no status code'),
                             'agents': ('agents.kagent.dev is forbidden', 'denied'),
-                            'reviews': ('the server could not find the requested resource (get proposals.review.krateo.io)', 'not installed'),
+                            'reviews': ('the server could not find the requested resource (get proposals.review.krateo.io)', 'unreadable, no status code'),
                             'compositions': ('context deadline exceeded', 'failed')}.items():
         errs = {k: [{'message': msg}] for k in ERROR_KEYS[key]}
         out = inbox(raw={STAGE_OF[key]: None}, errors=errs)
         got = page(out)
         tile = next((t for t in got['strip'] if t[0] == titles[key]), None)
         check(f'{key} {why}: the tile is "—", not 0', tile, (titles[key], '', 'could not be read', 'orange'))
+        check(f'{key} {why}: the tile is highlighted', got['strip_hl'][[t[0] for t in got['strip']].index(titles[key])] if tile else None, True)
         card = next((c for c in got['cards'] if c['subSecondaryText'] == labels[key]), None)
         check(f'{key} {why}: a card says it could not be read, with the error',
               card and (card['primaryText'], card['secondaryText'], card['description'], card['color']),
@@ -495,6 +632,7 @@ def _():
     out = inbox(raw={'routes': {'items': []}})
     got = page(out)
     check('no route visible: the tile says not checked', got['strip'][3], ('Agent gateway gaps', '', 'not checked', 'orange'))
+    check('no route visible: and is highlighted', got['strip_hl'][3], True)
     caveat = next(c for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked')
     check('no route visible: the card says why', caveat['description'],
           'Whether the gateway can reach your agents could not be checked: no HTTPRoute is visible to you.')
@@ -502,6 +640,82 @@ def _():
     check('no route visible: no "registered" claim', 'registered' in got['quiet'], False)
     out = inbox(raw={'policies': None}, errors={'policiesError': ['boom']})
     check('policies failed: the reason', out['agents']['gatewayUnknownWhy'], 'the AgentgatewayPolicy read failed — boom')
+
+
+# --- 5b. a feature that is not installed is not a failure ----------------------------------------------
+def not_served(group):
+    """What snowplow keeps on the errorKey for a list the apiserver does not serve (no CRD)."""
+    return [{'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'reason': 'NotFound', 'code': 404,
+             'message': '404 page not found'}]
+
+
+def failed_status(code, reason, message):
+    return [{'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'reason': reason, 'code': code, 'message': message}]
+
+
+@case('a tenant Platform without the gateway and review CRDs shows neither card')
+def _():
+    out = inbox(raw={'routes': None, 'policies': None, 'proposals': None},
+                errors={'routesError': not_served('gateway'), 'policiesError': not_served('agentgateway'),
+                        'proposalsError': not_served('review')})
+    got = page(out)
+    names = [t[0] for t in got['strip']]
+    check('not installed: no gateway tile (not "not checked")', 'Agent gateway gaps' in names, False)
+    check('not installed: no review tile (not "could not be read")', 'Waiting for a decision' in names, False)
+    check('not installed: the other tiles stay', names, ['Open incidents', 'Alerts firing', 'Compositions not Ready'])
+    check('not installed: no gateway card', [t for t in got['titles'] if 'Gateway' in t], [])
+    check('not installed: no review card', [t for t in got['titles'] if 'Platform review' in t or 'decision' in t], [])
+    check('not installed: the review source is out of the facet', 'reviews' in dict((o[1], o[2]) for o in got['options']), False)
+    check('not installed: the review source is not a source', [s['key'] for s in out['sources']], ['incidents', 'alerts', 'agents', 'compositions'])
+    check('not installed: the gateway is said not installed, not unchecked', (out['agents']['gatewayInstalled'], out['agents']['gatewayKnown']), (False, False))
+    check('not installed: the prompt names neither', ('Platform review' in got['ask'][1], 'gateway registration' in got['ask'][1]), (False, False))
+    check('not installed: no gateway or review wording anywhere', 'gateway' in got['quiet'] or 'proposal' in got['quiet'], False)
+    # Either gateway CRD missing is no gateway; the agents and tool servers are still judged.
+    out = inbox(raw={'policies': None}, errors={'policiesError': not_served('agentgateway')})
+    check('one gateway CRD missing: no gateway tile', 'Agent gateway gaps' in [t[0] for t in page(out)['strip']], False)
+    # Tool servers not installed: no "could not be read" card for them either.
+    out = inbox(raw={'servers': None}, errors={'serversError': not_served('kagent')})
+    check('tool servers not installed: no card', [t for t in page(out)['titles'] if 'Tool servers' in t], [])
+    check('tool servers not installed: nothing counted', out['agents']['serversError'], '')
+    # Every other source behaves the same when its type is not served.
+    for key, stage, err in (('incidents', 'incidents', 'incidentsError'), ('alerts', 'alerts', 'alertsError'),
+                            ('agents', 'agents', 'agentsError'), ('compositions', 'crds', 'crdsError')):
+        out = inbox(raw={stage: None}, errors={err: not_served(key)})
+        got = page(out)
+        check(f'{key} not installed: not a source', key in [s['key'] for s in out['sources']], False)
+        check(f'{key} not installed: no "could not be read" card', [t for t in got['titles'] if 'could not be read' in t], [])
+        check(f'{key} not installed: not in the facet', key in dict((o[1], o[2]) for o in got['options']), False)
+
+
+@case('an installed feature keeps its content')
+def _():
+    got = page(inbox())
+    check('installed: the gateway tile reads its count', got['strip'][3][:3], ('Agent gateway gaps', '1', 'of 3 agents'))
+    check('installed: the review tile reads its count', got['strip'][4][:3], ('Waiting for a decision', '4', 'review proposals'))
+    check('installed: the review card', [t for t in got['titles'] if 'decision' in t], ['4 proposals waiting for a decision'])
+    out = inbox()
+    check('installed: the gateway is installed', out['agents']['gatewayInstalled'], True)
+
+
+@case('an installed feature whose read failed still says so')
+def _():
+    forbidden = failed_status(403, 'Forbidden', 'httproutes.gateway.networking.k8s.io is forbidden')
+    broken = failed_status(500, 'InternalError', 'etcdserver: request timed out')
+    out = inbox(raw={'routes': None, 'proposals': None}, errors={'routesError': forbidden, 'proposalsError': broken})
+    got = page(out)
+    names = [t[0] for t in got['strip']]
+    check('failed (403/500): the gateway tile is "not checked"', got['strip'][3], ('Agent gateway gaps', '', 'not checked', 'orange'))
+    check('failed (403/500): the review tile is "could not be read"', got['strip'][4], ('Waiting for a decision', '', 'could not be read', 'orange'))
+    check('failed (403/500): the gateway card says why', next(c['description'] for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked'),
+          'Whether the gateway can reach your agents could not be checked: the HTTPRoute read failed — httproutes.gateway.networking.k8s.io is forbidden.')
+    check('failed (403/500): the review card', [c['primaryText'] for c in got['cards'] if 'could not be read' in c['primaryText']], ['Platform review could not be read'])
+    check('failed (403/500): the gateway is installed', out['agents']['gatewayInstalled'], True)
+    # A 404 beside another failure is not proof the type is absent.
+    out = inbox(raw={'proposals': None}, errors={'proposalsError': not_served('review') + broken})
+    check('404 mixed with a 500: the review read is still failed', page(out)['strip'][4], ('Waiting for a decision', '', 'could not be read', 'orange'))
+    # A bare string carries no code: never read as "not installed".
+    out = inbox(raw={'proposals': None}, errors={'proposalsError': ['404 page not found']})
+    check('a bare string: still failed', page(out)['strip'][4], ('Waiting for a decision', '', 'could not be read', 'orange'))
 
 
 # --- 6. ?source= and ?projects -------------------------------------------------------------------------
@@ -514,7 +728,7 @@ def _():
     check('?source=incidents: nothing else is called fine', got['quiet'], '')
     check('?source=incidents: no calm line in the body', 'dashboard-quiet' in got['body'], False)
     check('?source=incidents: the facet still counts every source', dict((o[1], o[2]) for o in got['options']),
-          {'reviews': 4, 'incidents': 5, 'agents': 2, 'alerts': 1, 'compositions': 1})
+          {'reviews': 4, 'incidents': 5, 'agents': 2, 'alerts': 1})
     check('?source=incidents: one removable chip, then Clear all', got['chips'],
           [('Source: Incidents', '/dashboard', True), ('Clear all', '/dashboard', False)])
     check('?source=incidents: the chips are in the body', 'dashboard-active-filters' in got['body'], True)
@@ -523,7 +737,8 @@ def _():
     check('?source=incidents: the prompt says what is in view', prompt.startswith(
         'Brief me on what needs me on my platform (only Incidents): 5 open incidents'), True)
     check('?source=incidents: and nothing else', 'proposal' in prompt, False)
-    out = inbox(extras={'source': 'alerts,compositions', 'projects': 'krateo-system'})
+    out = inbox(extras={'source': 'alerts,compositions', 'projects': 'krateo-system'},
+                raw={'allCompositions': {'items': COMPS057 + [unknown('broken', 'ApplyFailed', 'False')]}})
     got = page(out)
     check('two sources: their tiles', [t[0] for t in got['strip']], ['Alerts firing', 'Compositions not Ready'])
     check('two sources: a chip each, removing only itself, keeping ?projects', got['chips'], [
@@ -585,9 +800,10 @@ def _():
 def _():
     out = inbox(raw=QUIET_RAW)
     got = page(out)
-    check('all quiet: no Needs you, no facet', got['body'], ['dashboard-strip', 'dashboard-quiet'])
+    check('all quiet: no Needs you, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
     check('all quiet: no panel', got['panel'], None)
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
+    check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
           'All quiet: 79 compositions Ready · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
@@ -664,9 +880,6 @@ NOT_REVIEWS = (" AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubject
 
 @case('Recent changes: the request snowplow dials')
 def _():
-    spec = importlib.util.spec_from_file_location('spath', os.path.join(HERE, 'snowplow-path.py'))
-    spath = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(spath)
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     tail = " ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON"
     for label, item, access in [
@@ -679,6 +892,166 @@ def _():
         once = urllib.parse.unquote(path[len('/?query='):])
         check(f'{label}: no escape survives one decode (not encoded twice)', re.search(r'%[0-9A-Fa-f]{2}', once), None)
         check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + access + SUCCESS + NOT_AUDIT + NOT_REVIEWS + tail)
+
+
+# --- 10c. capacity in use (mockup C6, "One tenant chosen") ---------------------------------------
+def quota(name, hard, used=None, ns='team-a'):
+    """A ResourceQuota as the apiserver returns it: status.hard mirrors spec.hard once admitted."""
+    q = {'metadata': {'name': name, 'namespace': ns}, 'spec': {'hard': dict(hard)}, 'status': {'hard': dict(hard)}}
+    if used is not None:
+        q['status']['used'] = dict(used)
+    return q
+
+
+OVER_TIME = 'Not measured on this install. The usage collector is off, so there are no figures for an hour, a day or a week.'
+
+
+def capacity(out):
+    """What the capacity card shows for one dashboard-inbox output, or None when it is not placed."""
+    if 'dashboard-capacity' not in page(out)['body']:
+        return None
+    card = resolved('dashboard-capacity', 'Card', out)
+    items = [i['resourceRefId'] for i in card['items']]
+    note = resolved('dashboard-capacity-note', 'Paragraph', out)
+    return {
+        'head': (card['title'], card['titleVariant'], card['extra']),
+        'items': items,
+        'rows': [(i['label'], i['value']) for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']]
+                if 'dashboard-capacity-rows' in items else None,
+        'note': (note['text'], note['type']) if 'dashboard-capacity-note' in items else None,
+        'over': (named(DASH, 'Paragraph', 'dashboard-capacity-over-time-label')['spec']['widgetData'],
+                 named(DASH, 'Paragraph', 'dashboard-capacity-over-time')['spec']['widgetData']['text']),
+    }
+
+
+def cap_out(quotas=None, ns='team-a', errors=None):
+    """One resolve scoped to `ns`, its quotas stage served `quotas` (a list of ResourceQuotas)."""
+    raw = {'quotas': None if quotas is None else {'items': quotas}}
+    return inbox(extras={'projects': ns}, raw=raw, errors=errors)
+
+
+def ra_defs():
+    """The RESTAction filter's own defs (everything before the program's first binding)."""
+    f = RA['filter']
+    return f[:f.index('(now | todate')]
+
+
+@case('capacity: one namespace with a quota')
+def _():
+    out = cap_out([quota('compute', {'pods': '10', 'requests.cpu': '4', 'requests.memory': '8Gi', 'persistentvolumeclaims': '5'},
+                         {'pods': '3', 'requests.cpu': '1500m', 'requests.memory': '3276Mi', 'persistentvolumeclaims': '2'})])
+    got = capacity(out)
+    check('capacity: placed under the health card', page(out)['body'][page(out)['body'].index('dashboard-health') + 1], 'dashboard-capacity')
+    check('capacity: the title, eyebrow, and the extra', got['head'], ('Capacity in use', 'eyebrow', "from the namespace's quota, now"))
+    check('capacity: the rows, then Use over time', got['items'],
+          ['dashboard-capacity-rows', 'dashboard-capacity-over-time-label', 'dashboard-capacity-over-time'])
+    check('capacity: each resource, used of limit, in human units', got['rows'],
+          [('Pods', '3 of 10'), ('CPU', '1.5 of 4 cores'), ('Memory', '3.2 GiB of 8 GiB'), ('Volumes (PVCs)', '2 of 5')])
+    check('capacity: Use over time is the fixed sentence, under an eyebrow', got['over'],
+          ({'text': 'Use over time', 'variant': 'eyebrow'}, OVER_TIME))
+    check('capacity: the data keeps the numbers in base units', [(r['key'], r['used'], r['hard']) for r in out['capacity']['rows']],
+          [('pods', 3, 10), ('cpu', 1.5, 4), ('memory', 3276 * 2**20, 8 * 2**30), ('volumes', 2, 5)])
+    # Each resource on its own: a resource no quota limits is left out.
+    for key, label, want in (('pods', 'Pods', '0 of 20'), ('requests.cpu', 'CPU', '0 of 1 core'),
+                             ('requests.memory', 'Memory', '0 GiB of 2 GiB'), ('persistentvolumeclaims', 'Volumes (PVCs)', '0 of 1')):
+        hard = {'pods': '20', 'requests.cpu': '1', 'requests.memory': '2Gi', 'persistentvolumeclaims': '1'}[key]
+        one = capacity(cap_out([quota('only', {key: hard, 'services': '4'}, {key: '0', 'services': '1'})]))
+        check(f'capacity: only {key} is limited, only its row', one['rows'], [(label, want)])
+    # The bare synonyms: `cpu` and `memory` are requests.cpu and requests.memory.
+    bare = capacity(cap_out([quota('bare', {'cpu': '2', 'memory': '1G'}, {'cpu': '250m', 'memory': '500M'})]))
+    check('capacity: cpu and memory as bare names; decimal G and M read as bytes', bare['rows'],
+          [('CPU', '0.25 of 2 cores'), ('Memory', '476.8 MiB of 953.7 MiB')])
+    # Several quotas: per resource the tightest hard limit and its own used figure; another
+    # namespace's quota (snowplow's cluster-list collapse serves every namespace's) is not this one's.
+    several = cap_out([quota('team', {'requests.cpu': '8', 'requests.memory': '4Gi', 'pods': '50'},
+                             {'requests.cpu': '3', 'requests.memory': '1Gi', 'pods': '12'}),
+                       quota('burst', {'cpu': '2', 'requests.cpu': '3', 'memory': '16Gi'}, {'cpu': '1', 'requests.cpu': '1', 'memory': '1Gi'}),
+                       quota('pvc', {'persistentvolumeclaims': '10'}, {'persistentvolumeclaims': '4'}),
+                       quota('elsewhere', {'requests.cpu': '1', 'pods': '1'}, {'requests.cpu': '0', 'pods': '0'}, ns='team-b')])
+    check('capacity: several quotas, the tightest wins per resource', capacity(several)['rows'],
+          [('Pods', '12 of 50'), ('CPU', '1 of 2 cores'), ('Memory', '1 GiB of 4 GiB'), ('Volumes (PVCs)', '4 of 10')])
+    check('capacity: each row names the quota it came from', [r['quota'] for r in several['capacity']['rows']], ['team', 'burst', 'team', 'pvc'])
+    tie = cap_out([quota('a', {'pods': '10'}, {'pods': '2'}), quota('b', {'pods': '10'}, {'pods': '7'})])
+    check('capacity: two quotas with the same limit: the fuller one', capacity(tie)['rows'], [('Pods', '7 of 10')])
+    # Units through the whole path.
+    units = capacity(cap_out([quota('u', {'requests.cpu': '4000m', 'requests.memory': '1Ti', 'pods': '1k'},
+                                    {'requests.cpu': '5m', 'requests.memory': '512Gi', 'pods': '1e2'})]))
+    check('capacity: millicores, Ti and Gi, k and an exponent', units['rows'],
+          [('Pods', '100 of 1000'), ('CPU', '0.005 of 4 cores'), ('Memory', '512 GiB of 1 TiB')])
+    counting = capacity(cap_out([quota('fresh', {'pods': '10'})]))
+    check('capacity: a limit not counted yet is said as unknown, never 0', counting['rows'], [('Pods', '— of 10')])
+
+
+@case('capacity: Kubernetes quantities')
+def _():
+    # The filter's `include "quantity";` is snowplow's built-in module (the pinned snowplow's copy, on
+    # jq's -L): these hold what the card relies on from it. Not here: "1 Gi" (a space before the
+    # suffix), which the module reads as 1Gi under jq 1.7 (its tonumber accepts "1 ") and as null under
+    # gojq, snowplow's engine; the apiserver never emits it.
+    defs = ra_defs()
+    cases = [('0', 0), ('7', 7), ('1.5', 1.5), ('.5', 0.5), ('1.', 1), ('+2', 2), ('-1', -1),
+             ('100n', 1e-7), ('5u', 5e-6), ('500m', 0.5), ('1500m', 1.5),
+             ('1k', 1000), ('2M', 2e6), ('3G', 3e9), ('4T', 4e12), ('5P', 5e15), ('6E', 6e18),
+             ('1Ki', 1024), ('1Mi', 2**20), ('2Gi', 2 * 2**30), ('1.5Gi', 1.5 * 2**30), ('1Ti', 2**40), ('1Pi', 2**50), ('1Ei', 2**60),
+             ('1e3', 1000), ('1E3', 1000), ('2e-3', 0.002), ('1E', 1e18),
+             ('100M', 1e8), ('100m', 0.1),          # case is load-bearing
+             ('1K', 1000),                           # the module's one hand-written variant
+             (' 2Gi ', 2 * 2**30), ('1KiB', None), ('Gi', None), ('abc', None), ('', None), (None, None), (True, None), (12, 12)]
+    got = jq(defs + ' [ .[] | quantity ]', [c[0] for c in cases])
+    for (text, want), value in zip(cases, got):
+        ok = value == want if want is None or value is None else abs(value - want) <= abs(want) * 1e-12
+        check(f'qty {text!r}', value if not ok else want, want)
+    cores = jq(defs + ' [ .[] | coresText ]', [0, 0.0004, 0.005, 0.05, 0.25, 1.5, 4, 1.234])
+    check('cores: two decimals, three under a tenth, never a false 0', cores,
+          ['0', '< 0.001', '0.005', '0.05', '0.25', '1.5', '4', '1.23'])
+    sizes = jq(defs + ' [ .[] | bytesIn(bytesUnit) ]',
+               [500, 1024, 1536, 512 * 2**20, 3276 * 2**20, 8 * 2**30, 1023.96 * 2**20, 3 * 2**40])
+    check('bytes: the largest binary unit that reads as 1 or more, one decimal', sizes,
+          ['500 B', '1 KiB', '1.5 KiB', '512 MiB', '3.2 GiB', '8 GiB', '1 GiB', '3 TiB'])
+
+
+@case('capacity: no quota')
+def _():
+    for label, quotas in (('no ResourceQuota', []),
+                          ("only another namespace's (the cluster-list collapse)", [quota('x', {'pods': '1'}, {'pods': '0'}, ns='team-b')])):
+        got = capacity(cap_out(quotas))
+        check(f'no quota, {label}: one sentence, no rows', (got['items'], got['rows'], got['note']),
+              (['dashboard-capacity-note', 'dashboard-capacity-over-time-label', 'dashboard-capacity-over-time'], None,
+               ('No quota limits this namespace.', 'secondary')))
+        check(f'no quota, {label}: Use over time still said', got['over'][1], OVER_TIME)
+    other = capacity(cap_out([quota('objects', {'services': '10', 'configmaps': '50'}, {'services': '2', 'configmaps': '9'})]))
+    check('a quota on none of the four: said, not "no quota"', other['note'],
+          ("No quota limits this namespace's pods, CPU, memory or volumes.", 'secondary'))
+
+
+@case('capacity: a failed read')
+def _():
+    status = {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'reason': 'Forbidden', 'code': 403,
+              'message': 'resourcequotas is forbidden: User "cyberjoker" cannot list resource "resourcequotas" in API group "" in the namespace "team-a"'}
+    BARE = 'Get "https://10.0.0.1/api/v1/namespaces/team-a/resourcequotas": dial tcp 10.0.0.1:443: i/o timeout'
+    for label, err, want in (
+            ('refused (the apiserver Status)', [status], 'The quota could not be read: forbidden (HTTP 403).'),
+            ('a non-2xx envelope: the code, never the body', [{'code': 502, 'message': '<html><body>Bad gateway ' + 'x' * 2000}],
+             'The quota could not be read: HTTP 502.'),
+            ('a bare message: its first line, short', [BARE + '\n' + 'y' * 500],
+             'The quota could not be read: ' + BARE[:79] + '….')):
+        out = cap_out(None, errors={'quotasError': err})
+        got = capacity(out)
+        check(f'failed, {label}: the reason, as a warning, no rows', (got['note'], got['rows']), ((want, 'warning'), None))
+        check(f'failed, {label}: never "no quota"', out['capacity']['state'], 'failed')
+    # A read that recorded an error AND served a list (an iterator that half-failed) is still failed.
+    half = cap_out([quota('compute', {'pods': '10'}, {'pods': '1'})], errors={'quotasError': [status]})
+    got = capacity(half)
+    check('failed with a partial answer: still failed, no rows', (got['note'], got['rows']),
+          (('The quota could not be read: forbidden (HTTP 403).', 'warning'), None))
+
+
+@case('capacity: zero or several namespaces, no card')
+def _():
+    for label, extras in (('no scope', {}), ('an empty scope', {'projects': ''}), ('two namespaces', {'projects': 'team-a,team-b'}),
+                          ('one namespace and a trailing comma', {'projects': 'team-a,'}), ('not a namespace name', {'projects': 'Team_A'})):
+        out = inbox(extras=extras, raw={'quotas': {'items': [quota('compute', {'pods': '10'}, {'pods': '1'})]}})
+        check(f'{label}: no capacity, no card', (out['capacity'], 'dashboard-capacity' in page(out)['body']), (None, False))
 
 
 # --- 11. the widgets against the CRDs ------------------------------------------------------------------------
@@ -723,7 +1096,11 @@ def crd_case(crds_dir):
         validate(f'authored {d["kind"]} {d["metadata"]["name"]}', d)
     outs = {'present': inbox(), 'quiet': inbox(raw=QUIET_RAW), 'filtered': inbox(extras={'source': 'incidents,nonsense'}),
             'failed': inbox(raw={'incidents': None}, errors={'incidentsError': ['forbidden']}),
-            'no gateway': inbox(raw={'routes': {'items': []}}), 'no pages': inbox(gates={g: False for g in GATES})}
+            'no gateway': inbox(raw={'routes': {'items': []}}), 'no pages': inbox(gates={g: False for g in GATES}),
+            'capacity rows': cap_out([quota('compute', {'pods': '10', 'requests.cpu': '4', 'requests.memory': '8Gi', 'persistentvolumeclaims': '5'},
+                                            {'pods': '3', 'requests.cpu': '1500m', 'requests.memory': '3Gi', 'persistentvolumeclaims': '2'})]),
+            'capacity none': cap_out([]),
+            'capacity failed': cap_out(None, errors={'quotasError': [{'kind': 'Status', 'reason': 'Forbidden', 'code': 403}]})}
     for case_name, out in outs.items():
         for d in widgets:
             if d['spec'].get('apiRef', {}).get('name') != 'dashboard-inbox':

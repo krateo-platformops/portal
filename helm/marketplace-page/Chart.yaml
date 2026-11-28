@@ -20,5 +20,7 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: Listy itemTemplate.ellipsis ("What it creates",
   # list-marketplace-detail-contents); 1.8.8 does not declare it. Measured across the published frontend-crds.
+  # And, rendering rather than storage, the {tokens} in a Listy card action's label and icon (list-marketplace-grid's
+  # Configure / Install, from the row's actionLabel and actionIcon): a frontend before 1.8.122 prints them as typed.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.9"
+  krateo.io/requires-frontend-crd: ">= 1.8.122"
