@@ -1127,7 +1127,7 @@ def check_marketplace_detail_resolves_without_a_name(chart):
                                      'urls': ['oci://ghcr.io/krateo-blueprints/charts/my-bp'],
                                      'annotations': {'krateo.io/category': 'blueprint'}}]}}
     responses = {'catalog': {'data': {'blueprints-index.json': json.dumps(index)}},
-                 'compdefs': {'items': [{'metadata': {'name': 'my-bp', 'namespace': NS}, 'spec': {'chart': {'version': '0.1.0'}}}]}}
+                 'compdefs': {'items': [{'metadata': {'name': 'my-bp', 'namespace': NS}, 'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/krateo-blueprints/charts/my-bp'}}}]}}
     widgets = [('Button', 'marketplace-detail-action'), ('Descriptions', 'descriptions-marketplace-detail-about'),
                ('PageHeader', 'blueprint-install-page-header'), ('PageHeader', 'marketplace-detail-page-header'),
                ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-links')]
@@ -1140,6 +1140,18 @@ def check_marketplace_detail_resolves_without_a_name(chart):
             expect(f, 'named: installed, at the installed version', [out['installed'], out['installedVersion']], [True, '0.1.0'])
         else:
             expect(f, 'no name: not found, and nothing installed', [out['found'], out['installed']], [False, False])
+    # ONE rule for installed (portal.marketplaceInstalledDefs): chart identity, not the CD's name. A CD named
+    # my-bp installed from another chart is not an install of the catalog's my-bp; the same chart installed
+    # under another CD name is, and Configure opens that CD.
+    foreign = dict(responses, compdefs={'items': [{'metadata': {'name': 'my-bp', 'namespace': NS},
+                                                   'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/elsewhere/charts/other'}}}]})
+    out = resolve(chart, 'marketplace-detail', foreign, {'name': 'my-bp'})
+    expect(f, 'named: a same-named CD of a foreign chart is not an install', [out['installed'], out['installedVersion']], [False, ''])
+    renamed = dict(responses, compdefs={'items': [{'metadata': {'name': 'my-bp-prod', 'namespace': NS},
+                                                   'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/krateo-blueprints/charts/my-bp'}}}]})
+    out = resolve(chart, 'marketplace-detail', renamed, {'name': 'my-bp'})
+    expect(f, 'named: the chart installed under another CD name is an install, and names that CD',
+           [out['installed'], out['installedName']], [True, 'my-bp-prod'])
     return f
 
 
