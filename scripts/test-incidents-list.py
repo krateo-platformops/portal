@@ -26,9 +26,14 @@ THE DASHBOARD (mockup A4):
     (chips, then the cards, or ?view=table the table, or a line when there is nothing to list or the
     read failed) on two thirds, the charts on one third, the "Firing, not investigated" card only
     while there are such alerts or their read failed;
-  - a card says the state (its colour, and its tile's mark: a triangle while Open, a check once
-    Resolved, never the triangle on a settled incident), the category, the cause and the object
-    the analysis read, and a wrench marks an Open incident whose fix can be applied;
+  - a card says the state (its colour, and its tile's mark: a triangle while Open, a check once Resolved), the category, the cause, and in its footer when it opened
+    (a Listy time token over triggeredAt, the browser's) and which of its alert's incidents it is
+    ("24th from this alert"); the object the analysis read is the table's Target, not the card's;
+    a wrench marks an Open incident whose fix can be applied;
+  - THE NUMBER IS THE INCIDENT PAGE'S: each row's ordinal is its place among its alert's incidents,
+    by time then name, counted over every incident whatever the state on screen, and incident-detail's
+    ordinalLabel gives every incident the same number (one rule, portal.incidentOrdinalDefs); an
+    incident with no alert has none, and its footer says only when it opened;
   - an alert's display name loses a decorative emoji but keeps its punctuation (an em dash), with
     whitespace runs collapsed: it is the card title and the table's Incident.
 THE PROMPT. incidents-list builds the header button's `askHref`: /incidents with every param and the
@@ -62,6 +67,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
 tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
+_spec = importlib.util.spec_from_file_location('counts', os.path.join(HERE, 'chart-counts.py'))
+counts = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(counts)
 
 CHART = os.path.join(HERE, '..', 'helm', 'incidents-page')
 TAIL = ' Tell me which to work on first, whether any share a cause, and the next step for each — grounded in the evidence on this page.'
@@ -258,7 +266,7 @@ def check_empty_and_failed():
         expect(f, f'failed read ({label}): said, as a warning', (para['text'], para['type']),
                ('The incidents could not be read (' + said + '), so nothing on this page counts them.', 'warning'))
         expect(f, f'failed read ({label}): no chart drawn from it',
-               [widget_data(k, n, out)['data'] for k, n in (('PieChart', 'incidents-by-state'), ('LineChart', 'incidents-trend'),
+               [widget_data(k, n, out)['data'] for k, n in (('PieChart', 'incidents-by-state'), ('BarChart', 'incidents-trend'),
                                                              ('LineChart', 'incidents-ttr'))], [[], [], []])
     out = resolve(responses(alerts=['dial tcp: i/o timeout']), {'status': 'all'})
     _, prompt = ask(out['askHref'])
@@ -348,8 +356,10 @@ def check_figures_and_charts():
         want_resolved = {'24h': 1, '7d': 2, '30d': 3}[rng]
         expect(f, f'{rng}: opened and resolved in the range', (sum(p['v'] for p in opened), sum(p['v'] for p in resolved)),
                (want_opened, want_resolved))
-        xu = widget_data('LineChart', 'incidents-trend', o, {'range': rng})['xTimeUnit']
-        expect(f, f'{rng}: the chart labels {unit}s', xu, unit)
+        bars = widget_data('BarChart', 'incidents-trend', o, {'range': rng})
+        expect(f, f'{rng}: the chart labels {unit}s', bars['xTimeUnit'], unit)
+        f += counts.problems(f'{rng}: Opened vs resolved', bars, title='incidents', colors={'Opened': 'red', 'Resolved': 'gray'},
+                             resolve_rows=lambda rows, o=o: widget_data('BarChart', 'incidents-trend', dict(o, trend=rows)))
     # Each resolved incident's week (epoch weeks, as the RESTAction buckets them) and minutes.
     by_week = {}
     for hours, minutes in ((12, 120), (72, 40), (480, 360)):
@@ -360,6 +370,22 @@ def check_figures_and_charts():
     want = [{'t': t, 'v': round(sum(ms) / len(ms) / 60 * 10) / 10} for t, ms in sorted(by_week.items())]
     expect(f, 'per week: the median of each week with something resolved, in hours', (out['ttrWeekly'], out['ttrUnit']), (want, 'hours'))
     expect(f, 'the chart names the unit on its axis', widget_data('LineChart', 'incidents-ttr', out)['axis']['y']['title'], 'hours')
+    # CHART-3: the chart has all 8 weeks; a week with nothing resolved is no data (a median of nothing),
+    # never left out or drawn as 0; the current week is still filling. A line, unsmoothed.
+    ttr = widget_data('LineChart', 'incidents-ttr', out)
+    w0 = (int(NOW.timestamp()) // 604800 - 7) * 604800
+    weeks = [w0 + i * 604800 for i in range(8)]
+    measured = {p['t']: p['v'] for p in want}
+    expect(f, 'time to resolve: all 8 weeks, in order', [p['t'] for p in ttr['data']], weeks)
+    expect(f, 'time to resolve: a week with something resolved keeps its median', [p['v'] for p in ttr['data'] if p['t'] in measured],
+           [measured[t] for t in weeks if t in measured])
+    expect(f, 'time to resolve: a week with nothing resolved is no data',
+           [(p['v'], p.get('slot')) for p in ttr['data'] if p['t'] not in measured and p['t'] != weeks[-1]],
+           [(None, 'missing')] * len([t for t in weeks[:-1] if t not in measured]))
+    expect(f, 'time to resolve: the current week is still filling', ttr['data'][-1].get('slot'), 'partial' if weeks[-1] in measured else 'missing')
+    expect(f, 'time to resolve: a line, unsmoothed, with a slot field', (ttr.get('shapeField'), ttr.get('area'), ttr.get('slotField')), (None, None, 'slot'))
+    expect(f, 'time to resolve: nothing resolved in 8 weeks, 8 weeks of no data',
+           [p.get('slot') for p in widget_data('LineChart', 'incidents-ttr', dict(out, ttrWeekly=[]))['data']], ['missing'] * 8)
     quick = resolve(responses(incidents={'items': [TIMED[6]]}, alerts={'items': [alert('a', 'A', 'OK')]}), {'range': '30d'})
     expect(f, 'under 2 h: minutes', (quick['ttrWeekly'][0]['v'], quick['ttrUnit']), (40, 'minutes'))
     slow = incident('s1', 'Resolved', ago(24 * 30), alert='a', cause='c', resolved=ago(24))
@@ -482,6 +508,10 @@ def check_cards_and_table():
     tpl = cards['itemTemplate']
     expect(f, 'a card per incident, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText'], tpl['description']),
            ('card', '/incidents/{namespace}/{name}', '{state}', '{cause}'))
+    # INC-3: the footer is when it opened and its number; the target is the table's alone.
+    expect(f, 'the footer: opened (a time token, with a fallback path) and the number',
+           tpl['subSecondaryText'], 'Opened {ago:{triggeredAt|age}}{fromAlert}')
+    expect(f, 'the card names no target', any('target' in str(v) for v in tpl.values()), False)
     rows = {r['name']: r for r in cards['dataSource']}
     expect(f, 'the open ones, newest first', list(rows), ['o1', 'o2', 'o3'])
     expect(f, 'target: the composition the analysis read, else the first object',
@@ -668,8 +698,50 @@ def check_tile_routes():
     return f
 
 
+def ordinal_label(inc, items):
+    """incident-detail's ordinalLabel for `inc`, over the same namespace list."""
+    ra = CH.get('RESTAction', 'incident-detail')
+    data = {'name': inc['metadata']['name'], 'namespace': 'krateo-system', 'incident': inc,
+            'incidents': {'items': items}, 'incidentApplies': {'items': []}}
+    return tbi.jq(ra['spec']['filter'], data)['ordinalLabel']
+
+
+def check_ordinal():
+    """INC-3: "24th from this alert" on the card, the number the incident's own page gives it."""
+    f = []
+    cert = [incident(f'cert-{i:02d}', 'Open' if i % 3 else 'Resolved', ago(200 - i * 5), alert='cert',
+                     cause=f'cause {i}', resolved=None if i % 3 else ago(1)) for i in range(1, 25)]
+    # Two of one alert at the same second: by name, as on the incident page.
+    tie = [incident('tie-b', 'Open', '2026-11-20T10:00:00Z', alert='tie'), incident('tie-a', 'Open', '2026-11-20T10:00:00Z', alert='tie')]
+    lone = incident('lone', 'Open', ago(3), cause='no alert names it')
+    items = cert + tie + [lone]
+    out = resolve(responses(incidents={'items': items}), {'status': 'all'})
+    rows = {r['name']: r for r in out['rows']}
+    expect(f, 'the newest of 24: 24th', (rows['cert-24']['ordinal'], rows['cert-24']['fromAlert']), ('24th', ' · 24th from this alert'))
+    expect(f, 'suffixes', [rows[f'cert-{i:02d}']['ordinal'] for i in (1, 2, 3, 11, 12, 13, 21, 22, 23)],
+           ['1st', '2nd', '3rd', '11th', '12th', '13th', '21st', '22nd', '23rd'])
+    expect(f, 'a tie: by name', (rows['tie-a']['ordinal'], rows['tie-b']['ordinal']), ('1st', '2nd'))
+    expect(f, 'no alert: no number, and the footer says only when it opened',
+           (rows['lone']['ordinal'], rows['lone']['fromAlert'], rows['lone']['triggeredAt'] != ''), ('', '', True))
+    # Counted over every incident, not the state on screen: the Resolved ones still come before.
+    open_rows = {r['name']: r['ordinal'] for r in resolve(responses(incidents={'items': items}), {})['rows']}
+    expect(f, 'Open on screen: the place among all of the alert\'s incidents', open_rows.get('cert-23'), '23rd')
+    # One rule: the incident page numbers every incident the same.
+    for inc in [cert[0], cert[10], cert[23], tie[0], tie[1], lone]:
+        n = inc['metadata']['name']
+        want = '' if rows[n]['ordinal'] == '' else ('First incident from this alert' if rows[n]['ordinal'] == '1st'
+                                                   else f'{rows[n]["ordinal"]} incident from this alert')
+        expect(f, f'{n}: the incident page gives the same number', ordinal_label(inc, items), want)
+    w = widget_data('Listy', 'incidents-cards', out, {'status': 'all'})
+    first = next(r for r in w['dataSource'] if r['name'] == 'cert-24')
+    expect(f, 'the footer, as the browser gets it before the token is written',
+           w['itemTemplate']['subSecondaryText'].replace('{triggeredAt|age}', first['triggeredAt']).replace('{fromAlert}', first['fromAlert']),
+           'Opened {ago:' + first['triggeredAt'] + '} · 24th from this alert')
+    return f
+
+
 CHECKS = [check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
-          check_search, check_layout, check_cards_and_table, check_awaiting, check_display_names, check_filter_keys]
+          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_display_names, check_filter_keys]
 
 
 def main():
