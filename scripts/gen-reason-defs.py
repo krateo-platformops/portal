@@ -47,8 +47,9 @@ import sys
 import tempfile
 import urllib.request
 
-# core-provider 2.13.137: the first tag that carries the SchemaDefaultsMatchValues rows.
-CORE_PROVIDER_REF = '2.13.137'
+# core-provider 2.13.139: the first installable tag that carries the ApiRefRBACComplete rows
+# (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
+CORE_PROVIDER_REF = '2.13.139'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
