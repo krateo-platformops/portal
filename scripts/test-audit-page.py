@@ -72,6 +72,7 @@ gates = _load('gates', 'test-ra-input-gates.py')        # dependsOn order, itera
 tbi = gates.tbi                                           # render helpers + CRD validation
 spath = gates.spath                                       # snowplow's own path renderer
 rownav = _load('rownav', 'test-rownavigateto-f8.py')      # Table.tsx buildRowPath, ported
+counts = _load('counts', 'chart-counts.py')               # the count charts' shared rules (CHART-3)
 
 NS = 'krateo-audit'                  # the chart's default page namespace
 RELEASE_NS = 'krateo-system'
@@ -754,7 +755,7 @@ def check_columns_map_to_the_record(c):
                                                     first['namespace']['stringValue']),
            ('admin', 'Update', 'alerts · observability.krateo.io', 'acmp-new-alert-check', 'krateo-system'))
     expect(p, 'outcome pill', (first['outcome']['kind'], first['outcome']['stringValue'], first['outcome']['color']),
-           ('tag', 'success · 200', 'green'))
+           ('tag', 'success · 200', 'gray'))
     expect(p, 'POST is Create; failure is red', (by['storefront-web/failure · 409']['action']['stringValue'],
                                                  by['storefront-web/failure · 409']['outcome']['color']), ('Create', 'red'))
     rdc = [cells(r) for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')][0]
@@ -1280,14 +1281,16 @@ def check_figures(c):
     expect(p, 'figures are statistic tiles, colour and border from the data (portal.tileDefs)',
            (stats['itemTemplate']['rowVariant'], stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')),
            ('statistic', {'value': '{color}'}, '{highlight}'))
-    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'green', 'failure': 'red', 'denied': 'orange'})
+    # Colour marks the exceptions (Diego, 2026-11-26): a success is gray, only Failure and Denied are coloured.
+    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange'})
     expect(p, 'above 0, Failure and Denied wear their card colour, highlighted; Records, Success and Untraced neutral',
            looks(out), [('', False), ('', False), (cmap['map']['failure'], True), (cmap['map']['denied'], True), ('', False)])
-    expect(p, 'the donut and the activity lines use the same colours',
+    # Other is slate beside Success's gray: two slices of one gray read as one.
+    expect(p, 'the donut and the activity bars use the same colours',
            ({k.lower(): v for k, v in wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].items() if k != 'Other'},
-            {k.lower(): v for k, v in wd(c, 'LineChart', 'audit-activity', out)['colorMap'].items()},
+            {k.lower(): v for k, v in wd(c, 'BarChart', 'audit-activity', out)['colorMap'].items()},
             wd(c, 'PieChart', 'audit-outcomes', out)['colorMap']['Other']),
-           (cmap['map'], cmap['map'], 'gray'))
+           (cmap['map'], cmap['map'], 'slate'))
     _, fo, _ = records_all(c, {'auditOutcome': 'failure'}, ADMIN)
     expect(p, 'the figures follow the chips', [x[1] for x in figures(fo)], ['2', '0', '2', '0', '1'])
     expect(p, 'a zero figure keeps its tone', [x[3] for x in figures(fo)], ['records', 'success', 'failure', 'denied', 'untraced'])
@@ -1406,10 +1409,12 @@ def check_trend(c):
         chart = 'audit-activity-minutes' if unit == 'minute' else 'audit-activity'
         expect(p, f'{rng}: the card draws {chart}', (ids(card['items']), card['extra']),
                ([chart], {'minute': 'per 5 minutes · UTC', 'hour': 'per hour', 'day': 'per day'}[unit]))
-        lc = wd(c, 'LineChart', chart, out, {'range': rng}, f'{chart} ({rng})')
+        lc = wd(c, 'BarChart', chart, out, {'range': rng}, f'{chart} ({rng})')
         expect(p, f'{rng}: the chart\'s data and time unit', (len(lc['data']), lc.get('xTimeUnit')),
                (3 * n, None if unit == 'minute' else unit))
-        other = wd(c, 'LineChart', 'audit-activity' if unit == 'minute' else 'audit-activity-minutes', out, {'range': rng}, f'other chart ({rng})')
+        p += counts.problems(f'{rng}: Activity', lc, title='records', colors={'Success': 'gray', 'Failure': 'red', 'Denied': 'orange'},
+                             resolve_rows=lambda rows, out=out, chart=chart, rng=rng: wd(c, 'BarChart', chart, dict(out, trend=rows), {'range': rng}, f'{chart} ({rng}, counts)'))
+        other = wd(c, 'BarChart', 'audit-activity' if unit == 'minute' else 'audit-activity-minutes', out, {'range': rng}, f'other chart ({rng})')
         expect(p, f'{rng}: the other chart is empty', other['data'], [])
     _, out, _ = records_all(c, {'range': '24h'}, ADMIN)
     hour = {x['t']: x['v'] for x in out['trend'] if x['series'] == 'Success'}

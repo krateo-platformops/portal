@@ -14,6 +14,12 @@ every chip over the full set. The rules a reader would notice:
     not reset the view;
   - ?view=table puts the table in the alerts card in place of the cards;
   - the alert page's state pill says "Not evaluated" too, in gray;
+  - THE ALERT PAGE, FACTS FIRST (audit ALD-1): the header, an amber warning only while one holds,
+    the Details card (the description, what it watches with the query as code, then when it fires,
+    how often it is checked, since when it is in its state (status.stateSince, never stateObservedAt) as the browser's
+    ages, and whether it opens incidents), then a Tabs card: "Incidents · N open" (a table of #,
+    started, root cause, state, each row opening its incident; # is the number the incident's own
+    page gives it) while there are incidents, and the manifest;
   - the Incidents column says whether a firing opens an incident, off alert-provider's
     OpensIncidents condition: "Yes", or "No" with the reason in a word, in gray; "—" without one.
 Every resolved widget is validated against its CRD with --crds.
@@ -197,6 +203,103 @@ def check_detail_pill():
     return f
 
 
+def detail(a, incidents=(), ex=None):
+    ex = ex or {'name': a['metadata']['name'], 'namespace': 'krateo-system'}
+    return tbi.jq(CH.get('RESTAction', 'alert-detail')['spec']['filter'], dict(ex, alert=a, incidents={'items': list(incidents)})), ex
+
+
+def detail_widget(kind, name, out, ex, label):
+    return tbi.resolved_widget(CH, kind, name, out, ex, f'{label}: {kind} {name}')['spec']['widgetData']
+
+
+def incident(name, alert_name, at, state='Open', cause=None):
+    st = {'state': state}
+    if cause:
+        st['rootCause'] = {'statement': cause}
+    return {'metadata': {'name': name, 'namespace': 'krateo-system', 'creationTimestamp': at,
+                         'labels': {'observability.krateo.io/alert': alert_name}},
+            'spec': {'triggeredAt': at}, 'status': st}
+
+
+WHERE = "ServiceName NOT IN ('snowplow') AND Body ILIKE '%certificate%'"
+
+
+def cert_alert(**status):
+    a = alert('cert', 'OK', typ='Logs', opens=('True', 'CountsRecords'))
+    a['spec'].update({'interval': '1h', 'threshold': 1, 'where': WHERE, 'description': 'Something logged an expiring certificate.'})
+    a['status'].update({'stateObservedAt': '2026-11-25T18:46:12.118402+00:00', 'stateSince': '2026-11-25T19:31:07+01:00'}, **status)
+    return a
+
+
+def check_detail_page():
+    f = []
+    incs = [incident('cert-1', 'cert', '2026-11-10T09:00:00Z', 'Resolved', 'old cause'),
+            incident('cert-2', 'cert', '2026-11-20T09:00:00Z', 'Open', 'a long root cause ' * 20),
+            incident('cert-3', 'cert', '2026-11-25T17:58:02Z', 'Analyzing'),
+            incident('other-1', 'other', '2026-11-21T09:00:00Z', 'Open', 'not this alert')]
+    out, ex = detail(cert_alert(), incs)
+    page = detail_widget('Flex', 'page-alert-detail', out, ex, 'detail')
+    expect(f, 'facts first: header, Details, then the tabs', [i['resourceRefId'] for i in page['items']],
+           ['alert-detail-page-header', 'alert-detail-details-card', 'alert-detail-tabs-card'])
+    card = detail_widget('Card', 'alert-detail-details-card', out, ex, 'detail')
+    expect(f, 'the Details card: the text, then the facts', (card['title'], [i['resourceRefId'] for i in card['items']]),
+           ('Details', ['alert-detail-about', 'alert-detail-facts']))
+    expect(f, 'the description, then what it watches, the query as code',
+           detail_widget('Markdown', 'alert-detail-about', out, ex, 'detail')['markdown'],
+           'Something logged an expiring certificate.\n\n**Watches:** logs where\n\n```sql\n' + WHERE + '\n```')
+    expect(f, 'the facts: the rule in words, how often, since when (ISO UTC for the browser, not stateObservedAt)',
+           detail_widget('Descriptions', 'alert-detail-facts', out, ex, 'detail')['items'],
+           [{'label': 'Fires when', 'value': 'the number of matching log lines over 1 hour is at least 1'},
+            {'label': 'Checked', 'value': 'every hour'},
+            {'label': 'OK since', 'value': '2026-11-25T18:31:07Z', 'format': 'ago'},
+            {'label': 'Opens incidents', 'value': 'Yes'}])
+    expect(f, 'no "Last checked" fact, no stateObservedAt output', ('Last checked' in [i['label'] for i in out['facts']], 'stateObservedAt' in out), (False, False))
+    expect(f, 'no duplicated facts in the header: it has no subtitle', 'subtitle' in detail_widget('PageHeader', 'alert-detail-page-header', out, ex, 'detail'), False)
+    tabs = detail_widget('Tabs', 'alert-detail-tabs', out, ex, 'detail')
+    expect(f, 'the tabs: incidents, then the manifest', [(t['label'], t['resourceRefId']) for t in tabs['items']],
+           [('Incidents · 2 open', 'alert-detail-incidents-table'), ('Manifest', 'alert-detail-manifest')])
+    table = detail_widget('Table', 'alert-detail-incidents-table', out, ex, 'detail')
+    expect(f, 'the table: #, started, root cause, state', [(c['valueKey'], c['title']) for c in table['columns']],
+           [('number', '#'), ('started', 'Started'), ('cause', 'Root cause'), ('state', 'State')])
+    rows = [{c['valueKey']: c for c in r} for r in table['dataSource']]
+    expect(f, 'open first, newest first; # among this alert\'s incidents only',
+           [(r['number']['stringValue'], r['name']['stringValue'], r['state']['stringValue']) for r in rows],
+           [('3', 'cert-3', 'Analyzing'), ('2', 'cert-2', 'Open'), ('1', 'cert-1', 'Resolved')])
+    expect(f, 'started: the browser\'s age', (rows[0]['started']['stringValue'], rows[0]['started']['format']), ('2026-11-25T17:58:02Z', 'ago'))
+    expect(f, 'the root cause whole (one line in the table, the full text on hover), or why there is none',
+           ([r['cause']['stringValue'] for r in rows], table['fitContent']), (['analyzing', 'a long root cause ' * 20, 'old cause'], True))
+    expect(f, 'a row opens its incident', table['rowNavigateTo'], '/incidents/{namespace}/{name}')
+    # The number is the one the incident's own page gives it (portal.incidentOrdinalDefs, copied).
+    expect(f, 'the number: incidents-page\'s rule', [r['number']['stringValue'] for r in rows], ['3', '2', '1'])
+    # No incident: no Incidents tab; the manifest alone.
+    out, ex = detail(cert_alert())
+    expect(f, 'no incident: the manifest alone', [t['label'] for t in detail_widget('Tabs', 'alert-detail-tabs', out, ex, 'no incident')['items']], ['Manifest'])
+    # A warning sits above Details, amber.
+    out, ex = detail(alert('lost', 'PENDING', synced=False))
+    page = detail_widget('Flex', 'page-alert-detail', out, ex, 'not running')
+    expect(f, 'a warning: above Details', [i['resourceRefId'] for i in page['items']][:3],
+           ['alert-detail-page-header', 'alert-detail-run-warning', 'alert-detail-details-card'])
+    w = detail_widget('Alert', 'alert-detail-run-warning', out, ex, 'not running')
+    expect(f, 'the warning is amber', (w['type'], w['title']), ('warning', 'Not running'))
+    expect(f, 'not evaluated: no "since" fact', [i['label'] for i in out['facts']], ['Fires when', 'Checked'])
+    # The words follow the alert.
+    a = alert('lat', 'ALERT', opens=('True', 'CountsRecords'))
+    a['spec'].update({'interval': '15m', 'threshold': 3, 'thresholdType': 'below'})
+    a['status']['stateSince'] = '2026-11-25T10:00:00Z'
+    out, _ = detail(a)
+    expect(f, 'firing, fewer than, 15 minutes', [(i['label'], i['value']) for i in out['facts']],
+           [('Fires when', 'the number of log lines over 15 minutes is less than 3'), ('Checked', 'every 15 minutes'),
+            ('Firing since', '2026-11-25T10:00:00Z'), ('Opens incidents', 'Yes')])
+    m = alert('disk', 'PENDING', opens=('False', 'AggregatedValue'), typ='Metric')
+    m['spec'].update({'metricRef': {'name': 'disk_free'}, 'threshold': 20, 'thresholdType': 'below', 'interval': '2h'})
+    m['status']['stateSince'] = '2026-11-25T10:00:00Z'
+    out, _ = detail(m)
+    expect(f, 'a metric: its value, and opens none', ([(i['label'], i['value']) for i in out['facts']], out['detailsMd'].split('\n\n')[-1]),
+           ([('Fires when', 'the value of disk_free over 2 hours is less than 20'), ('Checked', 'every 2 hours'), ('Pending since', '2026-11-25T10:00:00Z'),
+             ('Opens incidents', 'No · metric')], '**Watches:** the metric `disk_free`'))
+    return f
+
+
 def check_create_form_offers_services():
     """The create form offers, on `where`, a predicate per service with telemetry in the last hour
     (portal#228), without closing the field; ClickHouse down leaves a plain field and a working form."""
@@ -233,70 +336,61 @@ def check_create_form_offers_services():
     return f
 
 
-def check_detail_subtitle():
-    """The alert page's header says the rule in words and the state with when it began: the threshold,
-    the interval and the state since, which only the manifest showed (audit ALD-1)."""
+def check_detail_facts_rule():
+    """The Details card's "Fires when" says the rule in words, with HyperDX's semantics (`above` is
+    value >= threshold: "at least", never "more than"), and "<State> since" is status.stateSince:
+    never stateObservedAt, left out when paused, when HyperDX holds no alert, or when it is absent."""
     f = []
-    ra = CH.get('RESTAction', 'alert-detail')
-    ex = {'name': 'x', 'namespace': 'krateo-system'}
 
-    def subtitle(spec=None, status=None, a=None):
+    def facts(spec=None, status=None, a=None):
         a = a if a is not None else alert('x', 'OK')
         a['spec'].update(spec or {})
         a['status'].update(status or {})
-        out = tbi.jq(ra['spec']['filter'], dict(ex, alert=a, incidents={'items': []}))
-        return tbi.resolved_widget(CH, 'PageHeader', 'alert-detail-page-header', out, ex, 'detail header')['spec']['widgetData']['subtitle']
+        out, ex = detail(a)
+        items = detail_widget('Descriptions', 'alert-detail-facts', out, ex, 'facts')['items']
+        return {i['label']: i['value'] for i in items}
 
-    seen = {'stateSince': '2026-11-25T14:02:31Z'}
-    expect(f, 'log alert, every row', subtitle(status=seen),
-           'Fires when the number of log lines over 5 minutes is at least 1 · OK since 2026-11-25 14:02 UTC')
-    expect(f, 'log alert with a where; an offset stamp in UTC',
-           subtitle({'where': "ServiceName = 'api'"}, {'stateSince': '2026-11-25T16:02:31.5+02:00'}),
-           'Fires when the number of matching log lines over 5 minutes is at least 1 · OK since 2026-11-25 14:02 UTC')
+    def fires(*args, **kw):
+        return facts(*args, **kw)['Fires when']
+
+    expect(f, 'log alert, every row', fires(), 'the number of log lines over 5 minutes is at least 1')
+    expect(f, 'log alert with a where', fires({'where': "ServiceName = 'api'"}),
+           'the number of matching log lines over 5 minutes is at least 1')
     expect(f, 'traces, strictly more than, 1 hour',
-           subtitle({'source': 'traces', 'where': "StatusCode = 'Error'", 'thresholdType': 'above_exclusive',
-                     'threshold': 10, 'interval': '1h'}, seen),
-           'Fires when the number of matching spans over 1 hour is more than 10 · OK since 2026-11-25 14:02 UTC')
+           fires({'source': 'traces', 'where': "StatusCode = 'Error'", 'thresholdType': 'above_exclusive', 'threshold': 10, 'interval': '1h'}),
+           'the number of matching spans over 1 hour is more than 10')
     expect(f, 'grouped metric, consecutive intervals',
-           subtitle({'metricRef': {'name': 'k8s-container-ready'}, 'aggregation': 'max', 'thresholdType': 'below',
-                     'interval': '1m', 'groupBy': ['k8s.pod.name', 'k8s.container.name'], 'consecutiveWindows': 5}, seen),
-           'Fires when the maximum of k8s-container-ready per k8s.pod.name, k8s.container.name over 1 minute'
-           ' is less than 1, 5 intervals in a row · OK since 2026-11-25 14:02 UTC')
+           fires({'metricRef': {'name': 'k8s-container-ready'}, 'aggregation': 'max', 'thresholdType': 'below',
+                  'interval': '1m', 'groupBy': ['k8s.pod.name', 'k8s.container.name'], 'consecutiveWindows': 5}),
+           'the maximum of k8s-container-ready per k8s.pod.name, k8s.container.name over 1 minute is less than 1, 5 intervals in a row')
     expect(f, 'ratio metric, a range',
-           subtitle({'metricRef': {'name': 'http-requests'}, 'aggregation': 'sum', 'ratio': {'labels': {}},
-                     'thresholdType': 'not_between', 'threshold': 0, 'thresholdMax': 0.01}, seen),
-           'Fires when the sum of http-requests as a share over 5 minutes is outside 0 to 0.01'
-           ' · OK since 2026-11-25 14:02 UTC')
+           fires({'metricRef': {'name': 'http-requests'}, 'aggregation': 'sum', 'ratio': {'labels': {}},
+                  'thresholdType': 'not_between', 'threshold': 0, 'thresholdMax': 0.01}),
+           'the sum of http-requests as a share over 5 minutes is outside 0 to 0.01')
     expect(f, 'value read from log rows, at most',
-           subtitle({'value': 'toFloat64OrZero(Body)', 'aggregation': 'p95', 'where': 'x', 'thresholdType': 'below_or_equal',
-                     'threshold': 2.5}, seen),
-           'Fires when the 95th percentile of a value read from matching log lines over 5 minutes is at most 2.5'
-           ' · OK since 2026-11-25 14:02 UTC')
-    expect(f, 'between names both bounds', subtitle({'thresholdType': 'between', 'threshold': 1, 'thresholdMax': 3}),
-           'Fires when the number of log lines over 5 minutes is between 1 and 3')
-    expect(f, 'never read: no time part', subtitle(), 'Fires when the number of log lines over 5 minutes is at least 1')
-    expect(f, 'nothing evaluates it: no time part, whatever the stamp says',
-           subtitle(status=seen, a=alert('x', 'OK', synced=False)),
-           'Fires when the number of log lines over 5 minutes is at least 1')
+           fires({'value': 'toFloat64OrZero(Body)', 'aggregation': 'p95', 'where': 'x', 'thresholdType': 'below_or_equal', 'threshold': 2.5}),
+           'the 95th percentile of a value read from matching log lines over 5 minutes is at most 2.5')
+    expect(f, 'between names both bounds', fires({'thresholdType': 'between', 'threshold': 1, 'thresholdMax': 3}),
+           'the number of log lines over 5 minutes is between 1 and 3')
+    expect(f, 'never "more than" for `above`', 'more than' in fires(), False)
     since = {'stateSince': '2026-11-28T14:02:31Z'}
-    base = 'Fires when the number of log lines over 5 minutes is at least 1'
-    expect(f, 'firing, with stateSince', subtitle(status=dict(since, state='ALERT')), base + ' · Firing since 2026-11-28 14:02 UTC')
-    expect(f, 'pending, with stateSince', subtitle(status=dict(since, state='PENDING')), base + ' · Pending since 2026-11-28 14:02 UTC')
-    expect(f, 'OK, with stateSince', subtitle(status=since), base + ' · OK since 2026-11-28 14:02 UTC')
-    expect(f, 'stateSince empty: no time part', subtitle(status={'stateSince': ''}), base)
-    expect(f, 'stateObservedAt without stateSince: the old field is never used',
-           subtitle(status={'stateObservedAt': '2026-11-28T14:02:31Z', 'state': 'ALERT'}), base)
-    expect(f, 'paused: no time part (no paused-since stamp)',
-           subtitle(status=dict(since, state='ALERT'), a=alert('x', 'ALERT', paused=True)), base)
-    expect(f, 'no HyperDX alert: no time part', subtitle(status=dict(since, state='ALERT'), a=alert('x', 'ALERT', synced=False)), base)
-    out = tbi.jq(ra['spec']['filter'], dict(ex, alertError=['forbidden'], incidents={'items': []}))
-    expect(f, 'unreadable alert: no subtitle',
-           tbi.resolved_widget(CH, 'PageHeader', 'alert-detail-page-header', out, ex, 'detail header')['spec']['widgetData']['subtitle'], '')
+    for state, word in (('ALERT', 'Firing'), ('PENDING', 'Pending'), ('OK', 'OK')):
+        expect(f, f'{state} with stateSince', facts(status=dict(since, state=state)).get(word + ' since'), '2026-11-28T14:02:31Z')
+    expect(f, 'an offset stamp is folded to UTC', facts(status={'stateSince': '2026-11-25T16:02:31.5+02:00'}).get('OK since'), '2026-11-25T14:02:31Z')
+    for what, got in (('stateSince empty', facts(status={'stateSince': ''})),
+                      ('stateSince unparseable', facts(status={'stateSince': 'yesterday'})),
+                      ('never read', facts()),
+                      ('only stateObservedAt: the old field is never used',
+                       facts(status={'stateObservedAt': '2026-11-28T14:02:31Z', 'state': 'ALERT'})),
+                      ('paused (no paused-since stamp)', facts(status=dict(since, state='ALERT'), a=alert('x', 'ALERT', paused=True))),
+                      ('no HyperDX alert', facts(status=dict(since, state='ALERT'), a=alert('x', 'ALERT', synced=False)))):
+        expect(f, f'{what}: no since fact', [k for k in got if k.endswith(' since')], [])
+        expect(f, f'{what}: no time at all', [k for k in got if k.lower().startswith('last')], [])
     return f
 
 
 CHECKS = [check_counts_and_rows, check_state_chips, check_table, check_incidents_column, check_button_and_page, check_detail_pill,
-          check_create_form_offers_services, check_detail_subtitle]
+          check_create_form_offers_services, check_detail_page, check_detail_facts_rule]
 
 
 def main():
