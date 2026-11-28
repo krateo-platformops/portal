@@ -16,9 +16,9 @@ spec:
     xField: t
     yField: v
     colorField: series
+    slotField: slot
     colorMap:
       "Dirty marks": cyan
-    shapeField: smooth
     area: false
     legend: false
     height: 150
@@ -39,7 +39,7 @@ spec:
     data: []
   widgetDataTemplate:
   - forPath: data
-    expression: '${ [ (.rows // [])[] | select((.stat|tostring) == "dirty_mark_total") | { t: (.t|tonumber), series: "Dirty marks", v: (.v|tonumber) } ] }'
+    expression: '${ (.current // null) as $cur | [ (.rows // [])[] | select((.stat|tostring) == "dirty_mark_total") | { t: (.t|tonumber), series: "Dirty marks", v: (.v|tonumber) } | . + (if .t == $cur then { slot: "partial" } else {} end) ] }'
   apiRef:
     name: sp-dep-marks
     namespace: {{ $.Values.namespace }}

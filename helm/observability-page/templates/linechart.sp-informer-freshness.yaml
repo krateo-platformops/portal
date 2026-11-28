@@ -17,9 +17,9 @@ spec:
     xField: t
     yField: v
     colorField: series
+    slotField: slot
     colorMap:
       "Oldest event age": orange
-    shapeField: smooth
     area: false
     legend: false
     height: 150
@@ -40,7 +40,7 @@ spec:
     data: []
   widgetDataTemplate:
   - forPath: data
-    expression: '${ [ (.rows // [])[] | select((.stat|tostring) == "max_event_age_seconds") | { t: (.t|tonumber), series: "Oldest event age", v: (.v|tonumber) } ] }'
+    expression: '${ (.current // null) as $cur | [ (.rows // [])[] | select((.stat|tostring) == "max_event_age_seconds") | { t: (.t|tonumber), series: "Oldest event age", v: (.v|tonumber) } | . + (if .t == $cur then { slot: "partial" } else {} end) ] }'
   apiRef:
     name: sp-informer-freshness
     namespace: {{ $.Values.namespace }}
