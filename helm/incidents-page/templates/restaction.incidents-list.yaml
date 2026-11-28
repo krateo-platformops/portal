@@ -22,7 +22,8 @@
      OUTPUT.
        rows      the incidents in the picked state (resolved, closed: in the range), newest first: title, cause, state, target (the
                  composition the analysis read, else the first object it read), category (the root
-                 cause's), fixReady (an Open incident whose fix can be applied);
+                 cause's), fixReady (an Open incident whose fix can be applied), stateIcon (the
+                 card tile's mark for the state);
        counts    per state, the chips' and the donut's: the live states over every incident,
                  Resolved and Closed in the range, as their lists are; all over every incident;
        stats     the five figures: Open, Analyzing, Verifying, Resolved in the range, the median time
@@ -89,18 +90,22 @@ spec:
     # Open first: the order of the chips, the donut and the figures (most urgent first).
     | ["open", "analyzing", "verifying", "resolved", "closed"] as $states
     | { analyzing: "Analyzing", open: "Open", verifying: "Verifying", resolved: "Resolved", closed: "Closed" } as $stateNames
-    | ((($in.status // "") | tostring | ascii_downcase) | if . == "" then "open" else . end) as $sel
+    # The default state is the view's: `open` on the Summary, `all` on the Full list (?view=table shows
+    # everything unless a state was picked). A route leaves its view's default out of the URL.
+    | ((($in.view // "") | tostring) == "table") as $tableView
+    | (($in.status // "") | tostring | ascii_downcase) as $statusRaw
+    | ($statusRaw != "") as $explicit
+    | (if $explicit then $statusRaw elif $tableView then "all" else "open" end) as $sel
     | ((($in.range // "") | tostring) | if IN("24h", "30d") then . else "7d" end) as $range
     | ({ "24h": 86400, "7d": 604800, "30d": 2592000 }[$range]) as $window
     | ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days" }[$range]) as $rangeText
-    | ((($in.view // "") | tostring) == "table") as $tableView
     | ((.projects // "") | tostring) as $projects
     | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
     | def href($status; $rng; $view):
         [ (if $projects != "" then "projects=" + ($projects | @uri) else empty end),
-          (if $status != "open" then "status=" + ($status | @uri) else empty end),
+          (if $status != (if $view then "all" else "open" end) then "status=" + ($status | @uri) else empty end),
           (if $rng != "7d" then "range=" + $rng else empty end),
           (if $view then "view=table" else empty end),
           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ]
@@ -138,6 +143,10 @@ spec:
             age: (.metadata.creationTimestamp // .spec.triggeredAt // ""),
             triggeredAt: $at,
             sevColor: ({ Open: "var(--red-color)", Verifying: "var(--orange-color)", Resolved: "var(--green-color)" }[$state] // "var(--gray-color)"),
+            # The card tile's mark, one per state (audit INC-7): a Resolved card shows a check, never
+            # the warning triangle of an Open one. A state this map does not know gets the circle.
+            stateIcon: ({ Open: "fa-triangle-exclamation", Analyzing: "fa-magnifying-glass", Verifying: "fa-hourglass-half",
+                          Resolved: "fa-circle-check", Closed: "fa-circle-xmark" }[$state] // "fa-circle"),
             alert: $alert,
             # The root cause's category (config, capacity, image, network, dependency, permission,
             # other), capitalized for the card and the table.
@@ -297,8 +306,8 @@ spec:
         stats: $stats,
         chips: ([ ($states[] | { key: ., label: $stateNames[.] }), { key: "all", label: "All" } ]
                 | map({ label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href($sel; $range; false) },
-                     { label: "Full list", active: $tableView, route: href($sel; $range; true) } ],
+        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $explicit then $sel else "open" end; $range; false) },
+                     { label: "Full list", active: $tableView, route: href(if $explicit then $sel else "all" end; $range; true) } ],
         rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,

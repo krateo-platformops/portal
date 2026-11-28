@@ -242,7 +242,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Widgets must be admitted by the PINNED frontend-crds, not merely the latest
+      # Each chart is validated at ITS OWN declared floor (krateo.io/requires-frontend-crd), which must be a
+      # released frontend-crds. Whether the installer trio satisfies the floor is installer's gate
+      # (check-chart-requires-floors.py, at pin time), so a chart ahead of installer main's pin is not a failure here.
+      - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
@@ -882,6 +885,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-access.py
 
+      # portal#577: a composition that is gone and one the caller may not read are told apart by the
+      # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
+      - name: Composition not found / not readable, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-gone.py
+
       # portal#333. Same shape as the step above and in the same job for the same reason: it needs
       # helm and jq, and it runs the chart's OWN jq rather than a copy, so it is only a gate if CI
       # actually runs it. A test script nobody invokes reports nothing and looks like coverage.
@@ -1106,6 +1117,12 @@ jobs:
           jq --version
           python3 scripts/test-observability-traces.py --pinned
 
+      - name: Observability page widgets validate against frontend-crds at the chart's declared floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-observability-a4.py --floor
+
       # Per-phase reconcile latency: each cumulative counter measured as ONE series (instance, gvr,
       # the pooled-cdc point gvr, StartTimeUnix), so a pod restart in the window is not a reset.
       - name: Cumulative counters, one series each (phases, reconcile counts, snowplow route mean)
@@ -1204,7 +1221,7 @@ jobs:
   # test walks every ref from both page roots and fails unless the Role grants `get` on exactly that
   # set, bound to the user and never the group system:unauthenticated; each run also proves the
   # comparison can fail (one name removed, one added). Widgets are validated against the LATEST
-  # frontend-crds here; lint-pinned-crds checks them against the pinned one.
+  # frontend-crds here; lint-pinned-crds checks them at each chart's declared floor.
   public-pages:
     runs-on: ubuntu-latest
     steps:
