@@ -38,8 +38,8 @@ not list is snowplow's refilter against a live apiserver. This file covers the c
 the page SAYS about what it got back. The fixtures follow the field list of zendesk-kog 0.2.1; the
 CRD was not served on krateo-057 when they were written.
 
-With --crds DIR or --pinned, every widget resolved here is validated against its CRD.
-Usage: test-service-desk.py [--crds DIR | --pinned]. SERVICE_DESK_CHART=<dir> renders another copy
+With --crds DIR or --floor, every widget resolved here is validated against its CRD.
+Usage: test-service-desk.py [--crds DIR | --floor]. SERVICE_DESK_CHART=<dir> renders another copy
 of the chart (the control run against main's templates). Exit code = failed checks.
 """
 import copy
@@ -1027,14 +1027,10 @@ def main():
     crds_dir = None
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        print(f'validating against the pinned frontend-crds {version}')
+        version, crds_dir = pinned.floor_crds('service-desk-page')
+        print(f'validating against frontend-crds {version}, the floor service-desk-page declares')
     chart = tbi.Chart(tbi.render(CHART_DIR))
     global ZAPI, ZCFG
     try:
@@ -1059,7 +1055,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --pinned)"})')
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 
