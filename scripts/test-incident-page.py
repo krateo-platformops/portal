@@ -24,8 +24,8 @@ HOW. As test-incident-tickets: the chart is rendered, incident-detail is resolve
 shaped like kind-krateo-4's sre-telemetry-pipeline-stalled-20261112-131436, and the widgets are
 evaluated over its output.
 
-With --crds DIR or --pinned, every widget resolved here is validated against its CRD.
-Usage: test-incident-page.py [--crds DIR | --pinned]. Exit code = failed checks.
+With --crds DIR or --floor, every widget resolved here is validated against its CRD.
+Usage: test-incident-page.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -327,14 +327,10 @@ def main():
     crds_dir = None
     if '--crds' in args:
         crds_dir = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir = pinned.unpack(version)
-        print(f'validating against the pinned frontend-crds {version}')
+        version, crds_dir = pinned.floor_crds('incidents-page')
+        print(f'validating against frontend-crds {version}, the floor incidents-page declares')
     chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'incidents-page')))
     runs = [check_chips, check_display_name, check_ordinal_suffixes, check_summary, check_reasoning, check_evidence, check_object_refs,
             check_how_to_fix, check_bottom_tabs]
@@ -356,7 +352,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --pinned)"})')
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 

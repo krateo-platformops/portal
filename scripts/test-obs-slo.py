@@ -16,7 +16,7 @@ Over the chart as rendered, and through snowplow's own path renderer:
     exception-only (orange above target, nothing when met).
 That the vendored statements equal the pinned source is scripts/vendor-sli-sql.py --check.
 
-Usage: test-obs-slo.py [--crds DIR | --pinned]. Exit code = failed checks.
+Usage: test-obs-slo.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -243,13 +243,10 @@ def main():
     crds_dir, source = None, ''
     if '--crds' in args:
         crds_dir = source = args[args.index('--crds') + 1]
-    elif '--pinned' in args:
+    elif '--floor' in args:
         pinned = _load('pinned', 'lint-pinned-crds.py')
-        version, why = pinned.pinned_version()
-        if not version:
-            print(f'cannot determine the pinned frontend-crds version: {why}')
-            return 1
-        crds_dir, source = pinned.unpack(version), f'frontend-crds {version} ({why})'
+        version, crds_dir = pinned.floor_crds('observability-page')
+        source = f'frontend-crds {version} (the floor observability-page declares)'
     c = traces.render(values={})
     checks = [
         ('every stage sends its statement verbatim, with the range as its parameters', lambda: check_requests(c)),
@@ -280,7 +277,7 @@ def main():
             print(f'        {prob}')
         failed += bool(problems)
     print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}; paths rendered by snowplow {gates.spath.renderer().source}'
-          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --pinned)"})')
+          f'{"" if crds_dir else "; widgets NOT validated (no --crds / --floor)"})')
     return failed
 
 
