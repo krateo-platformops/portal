@@ -23,5 +23,7 @@ annotations:
   # Below it: Listy rowVariant statistic (the tabs' figures, 1.8.43) and FlowChart direction
   # (trace-detail-topology, 1.8.35). Every widget is validated against frontend-crds at this floor by
   # test-observability-a4.py --floor.
+  # And, from 1.8.117, the Table `span` cell kind, the cell fields offsetPercent, widthPercent, indent and
+  # secondaryText, and the column rulerStart/rulerEnd (trace-detail-spans, the waterfall).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.117"
