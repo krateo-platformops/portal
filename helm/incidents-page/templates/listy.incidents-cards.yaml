@@ -1,4 +1,5 @@
-{{/* One card per incident in the picked state, newest first: the alert's title, the state as a
+{{/* One card per incident in the picked state, newest first: a tile marked for the state (a
+     triangle while Open, a check once Resolved: stateIcon), the alert's title, the state as a
      coloured tag, the root cause's category, the root cause, and a footer saying when it opened and
      which of its alert's incidents it is ("Opened 52 minutes ago · 24th from this alert", audit
      INC-3): several cards often share one title, and the age and the number tell them apart. The
@@ -32,7 +33,7 @@ spec:
       pageSize: 8
     itemTemplate:
       rowVariant: card
-      icon: fa-triangle-exclamation
+      icon: '{stateIcon}'
       iconVariant: tile
       primaryText: '{title}'
       secondaryText: '{state}'
