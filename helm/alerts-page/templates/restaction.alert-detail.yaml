@@ -65,14 +65,15 @@ spec:
           | if $local == null then ""
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end)) | todate end end end;
-    # An interval ("1h", "15m", "1d", "30s") in words: { span: "an hour" | "15 minutes", every:
+    # An interval ("1h", "15m", "1d", "30s") in words: { span: "1 hour" | "15 minutes", every:
     # "every hour" | "every 15 minutes" }. One it cannot read is said as written.
     def intervalwords:
       (if type == "string" then (capture("^(?<n>[0-9]+)(?<u>[smhd])$")? // null) else null end) as $m
       | if $m == null then { span: tostring, every: ("every " + tostring) }
         else ($m.n | tonumber) as $k | ({ s: "second", m: "minute", h: "hour", d: "day" }[$m.u]) as $unit
-        | if $k == 1 then { span: ((if $unit == "hour" then "an " else "a " end) + $unit), every: ("every " + $unit) }
-          else { span: (($k | tostring) + " " + $unit + "s"), every: ("every " + ($k | tostring) + " " + $unit + "s") } end end;
+        | { span: ($m.n + " " + $unit + (if $k == 1 then "" else "s" end)),
+            every: (if $k == 1 then "every " + $unit else "every " + $m.n + " " + $unit + "s" end) } end;
+    def num: if . == null then "?" else tostring end;
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
     | (.name // "") as $n
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
@@ -154,26 +155,50 @@ spec:
        else (if ($where | test("```")) then "````" else "```" end) as $fence
             | "**Watches:** " + ($signal | ascii_downcase) + " where\n\n" + $fence + "sql\n" + $where + "\n" + $fence end) as $watches
     | ([ ($sp.description // ""), $notice, $watches ] | map(select(. != "")) | join("\n\n")) as $detailsMd
-    # WHEN IT FIRES: a counting alert compares the matches in one interval with its threshold; a metric
-    # or value alert compares the value it reads.
+    # WHEN IT FIRES, the rule in words ("the number of matching log lines over 5 minutes is at least 1"):
+    # - thresholdType is HyperDX's doesExceedThreshold: `above` is value >= threshold, so it reads
+    #   "at least", never "above" or "more than"; between/not_between name thresholdMax too.
+    # - what is compared follows the spec, as the CRD's rules decide the alert's type: a metric
+    #   (metricRef, aggregated, per groupBy series), a value read from rows (value), or a count of
+    #   the rows of source (logs when omitted; an empty where is every row).
     | (($sp.interval // "") | tostring) as $interval
     | ($interval | if . == "" then null else intervalwords end) as $iw
-    | ($sp.threshold // null) as $th
-    | (($sp.thresholdType // "") | tostring | ascii_downcase) as $tt
-    | (if $th == null then ""
-       elif $opensIncidents then
-         ({ above: "more than", below: "fewer than" }[$tt] // $tt) + " " + ($th | tostring) + " " + (if $th == 1 then "match" else "matches" end)
-         + (if $iw != null then " in " + $iw.span else "" end)
-       else "the value is " + ({ above: "above", below: "below" }[$tt] // $tt) + " " + ($th | tostring) end) as $firesWhen
+    | (if (.alert.metadata.name // "") == "" then ""
+       else
+         (if ($sp.source // "logs") == "traces" then "spans" else "log lines" end) as $rows
+         | ({ avg: "average", max: "maximum", min: "minimum", sum: "sum", p95: "95th percentile", increase: "increase" }[$sp.aggregation // ""]
+            // ($sp.aggregation // "value")) as $agg
+         | (if ($sp.metricRef.name // "") != "" then
+              "the " + $agg + " of " + $sp.metricRef.name
+              + (if ($sp.ratio // null) != null then " as a share" else "" end)
+              + (if (($sp.groupBy // []) | length) > 0 then " per " + ($sp.groupBy | join(", ")) else "" end)
+            elif ($sp.value // "") != "" then "the " + $agg + " of a value read from matching " + $rows
+            elif $where == "" then "the number of " + $rows
+            else "the number of matching " + $rows end) as $subject
+         | ($sp.threshold | num) as $t
+         | ($sp.thresholdType // "above") as $tt
+         | ({ above: "at least ", above_exclusive: "more than ", below: "less than ", below_or_equal: "at most ",
+              equal: "exactly ", not_equal: "anything but " }[$tt]) as $op
+         | (if $tt == "between" then "between " + $t + " and " + ($sp.thresholdMax | num)
+            elif $tt == "not_between" then "outside " + $t + " to " + ($sp.thresholdMax | num)
+            elif $op != null then $op + $t
+            else $tt + " " + $t end) as $cmp
+         | (($sp.consecutiveWindows // 1) | if . > 1 then ", " + tostring + " intervals in a row" else "" end) as $windows
+         | $subject + (if $iw == null then "" else " over " + $iw.span end) + " is " + $cmp + $windows
+       end) as $firesWhen
     # OPENS INCIDENTS: alert-provider's OpensIncidents condition, in the alerts list's words.
     | ([ ($st.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}) as $oc
     | (if $oc.status == "True" then "Yes"
        elif $oc.status == "False" then "No" + ({ AggregatedValue: (if $signal == "Metric" then " · metric" else " · value" end),
                                                 Paused: " · paused", OutsideHomeNamespace: " · other namespace" }[$oc.reason // ""] // "")
        else "" end) as $opensText
-    | ({ ALERT: "Firing", PENDING: "Pending", OK: "OK" }[$state] // $state) as $stateWord
-    | (($st.stateObservedAt // "") | isoz) as $observedAt
-    | (($st.stateSince // "") | isoz) as $since
+    # THE STATE AND WHEN IT BEGAN: status.stateSince (when .status.state last CHANGED, never moved by a
+    # re-read; the field obs-alerts reads), in the words the /alerts cards use. Left out when HyperDX
+    # holds no alert (the warning says nothing checks it), when stateSince is absent, empty or
+    # unparseable (an alert that fired before alert-provider 0.2.83: nothing stands in for it, not
+    # stateObservedAt and not now), and while the alert is paused (its state is frozen).
+    | ({ ALERT: "Firing", PENDING: "Pending", OK: "OK" }[$state]) as $stateWord
+    | (if $haid == "" or $paused or $stateWord == null then "" else (($st.stateSince // "") | isoz) end) as $since
     | {
         displayName: $dn,
         where: (if $where == "" then "all logs" else $where end),
@@ -184,9 +209,7 @@ spec:
         state: $state,
         phase: ($st.phase // "Pending"),
         paused: $paused,
-        # When alert-provider last saw the state, and when the state last changed, as UTC ISO times
-        # for the browser to write ("" when absent).
-        stateObservedAt: $observedAt,
+        # When the state last changed, as a UTC ISO time for the browser to write ("" when absent).
         stateSince: $since,
         # State tag — same map as the /alerts table, but OK→green (palette: green=health only,
         # and a quiet-OK alert IS the healthy default), ALERT→red (failure), PENDING→orange
@@ -211,14 +234,13 @@ spec:
         ask: ("Investigate the \"" + $dn + "\" observability alert — it is currently " + $state + "; explain what it watches, why it is in this state, and give me the concrete next steps."),
         askHref: ("/incidents?ask=" + (("Investigate the \"" + $dn + "\" observability alert — it is currently " + $state + "; explain what it watches, why it is in this state, and give me the concrete next steps.") | @uri)),
         # THE DETAILS CARD (audit ALD-1): the description, a no-analysis notice, what it watches
-        # (detailsMd), then the facts (Descriptions): when it fires, how often it is checked, when
-        # it last was, since when it is in its state, and whether it opens incidents. A fact with
-        # nothing to say is left out; the two times are ISO, written by the browser (`format: ago`).
+        # (detailsMd), then the facts (Descriptions): when it fires, how often it is checked, since when
+        # it is in its state, and whether it opens incidents. A fact with nothing to say is left out;
+        # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
         facts: ([ (if $firesWhen != "" then { label: "Fires when", value: $firesWhen } else empty end),
                   (if $iw != null then { label: "Checked", value: $iw.every } else empty end),
-                  (if $observedAt != "" then { label: "Last checked", value: $observedAt, format: "ago" } else empty end),
-                  (if $since != "" and $haid != "" then { label: ($stateWord + " since"), value: $since, format: "ago" } else empty end),
+                  (if $since != "" then { label: ($stateWord + " since"), value: $since, format: "ago" } else empty end),
                   (if $opensText != "" then { label: "Opens incidents", value: $opensText } else empty end) ]),
         runWarning: $runWarning,
         analysisWarning: $analysisWarning,

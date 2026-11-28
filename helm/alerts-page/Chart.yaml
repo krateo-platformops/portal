@@ -18,6 +18,10 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: the Descriptions item `format` and the Table cell `format: ago` of the alert page (frontend #803), which the widgetDataTemplates write into the resolved widgets; before them, Listy itemTemplate.ellipsis (alerts-top-incidents, 1.8.9).
+  # The first frontend-crds that admits what this chart ships: the Descriptions item `format` and the Table cell `format: ago` of the alert page (frontend #803, 1.8.105), which the widgetDataTemplates write into the resolved widgets;
+  # before it, Listy itemTemplate.highlight (frontend 1.8.93), the computed tile border of alerts-stats, whose colour is
+  # now `color` straight from the data (no map). Below that: Listy itemTemplate.rowVariant `statistic` (alerts-stats, 1.8.43),
+  # Button intent `agentiko` (alerts-ask-agentiko, 1.8.32), Form `suggestions` (alert-create's `where`, 1.8.21), Listy
+  # itemTemplate.ellipsis (alerts-top-incidents, 1.8.9).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.FRONTEND_803"
+  krateo.io/requires-frontend-crd: ">= 1.8.105"
