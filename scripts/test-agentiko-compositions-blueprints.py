@@ -16,6 +16,11 @@ THE RULES IT HOLDS THE CHARTS TO:
     is "not at the catalog's latest version" (a string inequality).
   * A detail page's link is "" when the object was not read, and its Button then falls back to the
     list — never a 404.
+
+And the Marketplace tile's installed state and its action (UX audit MKT-2, Diego: "same name
+counts"): a CD installed from oci://…/<name> is an install of catalog chart <name>, as is a
+helm-repo CD from the card's repo; such a card offers Configure (its blueprint page), every other
+Install, through the grid's {actionLabel} row action and its "/${actionPath}" route.
 """
 import json
 import os
@@ -435,11 +440,14 @@ href, prompt = ask(run_cat(source='blueprint', category='database', q='red is', 
 check('marketplace: filtered -> keeps every facet', (href.split('?')[0], sorted(href.split('?')[1].split('&'))),
       ('/marketplace', ['category=database', 'q=red is', 'sort=recent', 'source=blueprint']))
 check('marketplace: filtered -> the view', prompt.split(';')[0:3],
-      ['Help me choose from the Marketplace: this view (blueprints only', ' keyword database', ' matching "red is") shows 0 of the catalog\'s 4 charts (0 blueprints, 0 operators)'])
+      ['Help me choose from the Marketplace: this view (blueprints only', ' category Database', ' matching "red is") shows 0 of the catalog\'s 4 charts (0 blueprints, 0 operators)'])
 _, prompt = ask(run_cat(source='blueprint', category='database')['askHref'])
 check('marketplace: filtered -> counts what is shown', prompt.split(' What should')[0],
-      "Help me choose from the Marketplace: this view (blueprints only; keyword database) shows 1 of the catalog's 4 charts "
+      "Help me choose from the Marketplace: this view (blueprints only; category Database) shows 1 of the catalog's 4 charts "
       "(1 blueprints, 0 operators); 1 is installed here, and 1 of those is not at the catalog's latest version (redis 1.1.0 → 1.2.0).")
+href, prompt = ask(run_cat(keyword='queue')['askHref'])
+check('marketplace: a keyword -> kept, and said', (href, prompt.split(' shows')[0]),
+      ('/marketplace?keyword=queue', 'Help me choose from the Marketplace: this view (keyword queue)'))
 _, prompt = ask(run_cat(catalog=None, operators=None, catalogError=[{'message': 'dial tcp: i/o timeout'}],
                         operatorsError='503 Service Unavailable')['askHref'])
 check('marketplace: index unreadable -> asks about it, never "offers 0 charts"', prompt,
@@ -454,7 +462,7 @@ button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
 check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
 
-d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'version': '1.1.0', 'namespace': 'team-alpha'}]})
+d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'ns': 'team-alpha', 'version': '1.1.0', 'repo': 'redis', 'url': BASE}]})
 href, prompt = ask(d['askHref'])
 check('marketplace detail: -> self page', href, '/marketplace/redis')
 check('marketplace detail: installed -> the prompt', prompt,
@@ -472,6 +480,205 @@ dbtn = named(mpage, 'Button', 'marketplace-detail-ask-agentiko')
 button_check('marketplace detail button', dbtn, d, 'askHref', '/marketplace')
 check('marketplace detail actions: Ask, then Install', items_of(named(mpage, 'Flex', 'marketplace-detail-actions')),
       ['marketplace-detail-ask-agentiko', 'marketplace-detail-action'])
+
+# --- the Marketplace tile: installed, and the action it offers (UX audit MKT-2) --------------------
+OCI = [{'name': 'kafka-events', 'ns': 'krateo-system', 'version': '3.0.0', 'repo': '', 'url': 'oci://ghcr.io/krateo-blueprints/charts/kafka'},
+       # Another chart, whose name only starts with "kafka": not an install of kafka.
+       {'name': 'kafka-ui', 'ns': 'krateo-system', 'version': '1.0.0', 'repo': '', 'url': 'oci://ghcr.io/krateo-blueprints/charts/kafka-ui:1.0.0'}]
+cards = {c['name']: c for c in run_cat(compdefs=INSTALLED + OCI)['cards']}
+def tile(name):
+    c = cards[name]
+    return tuple(c.get(k) for k in ('installed', 'installedNs', 'installedName', 'actionLabel', 'actionIcon', 'actionPath'))
+check('tile, helm-repo install -> Configure', tile('redis'), (True, 'team-alpha', 'redis', 'Configure', 'fa-sliders', 'blueprints/team-alpha/redis'))
+check('tile, OCI install of the same chart name -> installed, Configure its own CD',
+      tile('kafka'), (True, 'krateo-system', 'kafka-events', 'Configure', 'fa-sliders', 'blueprints/krateo-system/kafka-events'))
+check('tile, OCI install of the same chart name -> the badge', (cards['kafka']['installedIcon'], cards['kafka']['installedTooltip']),
+      ('fa-circle-check', 'Installed · v3.0.0'))
+check('tile, not installed -> Install', tile('cert-manager'), (False, '', '', 'Install', 'fa-download', 'marketplace/cert-manager/install'))
+tagged = {c['name']: c for c in run_cat(compdefs=[dict(OCI[0], url='oci://ghcr.io/krateo-blueprints/charts/kafka:3.0.0')])['cards']}
+check('tile, OCI url with a tag -> its chart name', tagged['kafka']['installed'], True)
+other = {c['name']: c for c in run_cat(compdefs=[OCI[1]])['cards']}
+check('tile, an OCI chart of another name -> not installed', (other['kafka']['installed'], other['kafka'].get('actionLabel')), (False, 'Install'))
+grid = named(mpage, 'Listy', 'marketplace-grid')['spec']
+check('grid, the card action reads the row', [(a['actionId'], a['label'], a.get('icon')) for a in grid['widgetData']['itemTemplate']['rowActions']][0],
+      ('install', '{actionLabel}', '{actionIcon}'))
+check('grid, the route is the row\'s (a leading "${" would be jq over the widget)',
+      [a['path'] for a in grid['widgetData']['actions']['navigate'] if a['id'] == 'install'], ['/${actionPath}'])
+row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cards['kafka']]})[0]
+check('grid, the row carries the action fields', (row.get('actionLabel'), row.get('actionIcon'), row.get('actionPath')),
+      ('Configure', 'fa-sliders', 'blueprints/krateo-system/kafka-events'))
+
+# --- ONE RULE for the tile and the detail page (portal.marketplaceInstalledDefs) ------------------
+# Chart identity, never the CD's own name: the two cases where the tile (repo + chart) and the page
+# (CD name) used to disagree now agree, and so does every card over one set of CDs.
+def detail_of(name, cds):
+    return jq(detail_prog, {'name': name, 'catalog': INDEX, 'operators': OPS, 'compdefs': cds})
+def tile_of(name, cds):
+    return {c['name']: c for c in run_cat(compdefs=cds)['cards']}[name]
+detail_action = expr_of(named(mpage, 'Button', 'marketplace-detail-action'), 'actions')
+# 1. Installed through the Install form under another name: both installed, both open that CD.
+custom = [{'name': 'my-redis', 'ns': 'team-alpha', 'version': '1.2.0', 'repo': 'redis', 'url': BASE}]
+t, d = tile_of('redis', custom), detail_of('redis', custom)
+check('one rule, custom name: tile installed, Configure my-redis', (t['installed'], t.get('actionPath')), (True, 'blueprints/team-alpha/my-redis'))
+check('one rule, custom name: page installed', (d['installed'], d['installedNamespace'], d.get('installedName'), d['installedVersion']),
+      (True, 'team-alpha', 'my-redis', '1.2.0'))
+check('one rule, custom name: page Configure opens my-redis', jq(detail_action, d)['navigate'][0]['path'], '/blueprints/team-alpha/my-redis')
+# 2. A CD named like the chart, installed from a repo that is not the catalog's: neither installed.
+foreign = [{'name': 'kafka', 'ns': 'team-alpha', 'version': '3.0.0', 'repo': 'kafka', 'url': 'https://other.example/charts'}]
+t, d = tile_of('kafka', foreign), detail_of('kafka', foreign)
+check('one rule, same-named CD from a foreign repo: tile not installed', (t['installed'], t.get('actionLabel')), (False, 'Install'))
+check('one rule, same-named CD from a foreign repo: page not installed', d['installed'], False)
+check('one rule, same-named CD from a foreign repo: page offers Install', jq(detail_action, d)['navigate'][0]['path'], '/marketplace/kafka/install')
+# 3. An OCI install of the chart's name (acme-feedback's case): both installed.
+oci = [{'name': 'kafka-events', 'ns': 'krateo-system', 'version': '3.0.0', 'repo': '', 'url': 'oci://ghcr.io/krateo-blueprints/charts/kafka@sha256:abc'}]
+check('one rule, OCI install: tile and page installed', (tile_of('kafka', oci)['installed'], detail_of('kafka', oci).get('installedName')), (True, 'kafka-events'))
+# 4. Over one set of CDs, every card and its page agree.
+mixed = INSTALLED + custom + foreign + oci + [{'name': 'cert-manager', 'ns': 'x', 'version': '1.0.0', 'repo': 'cert-manager', 'url': 'https://charts.example/operators'}]
+tiles = {c['name']: c for c in run_cat(compdefs=mixed)['cards']}
+check('one rule, every card agrees with its page',
+      {n: (c['installed'], c['installedName']) for n, c in tiles.items()},
+      {n: (detail_of(n, mixed)['installed'], detail_of(n, mixed).get('installedName') if detail_of(n, mixed)['installed'] else '') for n in tiles})
+check('an operator\'s page finds it in the operators index', (detail_of('cert-manager', [])['found'], detail_of('cert-manager', [])['version']), (True, '1.0.0'))
+check('the rule is one definition, included by both', all('def installedOf(' in p for p in (cat_prog, detail_prog)), True)
+
+# --- ONE RULE for a chart's category (portal.marketplaceCategoryDefs, UX audit MKT-4/MKT-5) ------
+# The krateo.io/category annotation when it is one of the eight, else the first of the chart's own
+# keywords the fixed table lists (whole tokens), else none. The tile's tag, the chips and the detail
+# page's Category row all read it (Diego, 2026-11-25: the derived category shows everywhere).
+def entry(name, keywords=None, category=None, version='1.0.0'):
+    e = {'name': name, 'version': version, 'urls': [f'{BASE}/{name}-{version}.tgz'], 'keywords': keywords or []}
+    if category is not None:
+        e['annotations'] = {'krateo.io/category': category}
+    return [e]
+CAT_INDEX = {'entries': {
+    'aws-rds-stack': entry('aws-rds-stack', ['aws', 'rds'], 'Database'),           # annotation, any case
+    'rds-chart': entry('rds-chart', ['aws', 'ack', 'kubernetes', 'rds']),        # keyword rds, after three unlisted
+    'acm-chart': entry('acm-chart', ['acm', 'iam']),                             # the FIRST listed keyword wins
+    'autoscaling-chart': entry('autoscaling-chart', ['kubernetes', 'autoscaling']),
+    'agentgateway': entry('agentgateway', ['agentgateway', 'gateway']),          # whole token, not its own name
+    'kube-thing': entry('kube-thing', ['kubernetes', 'ec2-like']),               # substrings only: none
+    'odd-annotation': entry('odd-annotation', ['S3'], 'krateo'),                 # not one of the eight: keyword, any case
+    'acme-feedback': entry('acme-feedback')}}                                     # nothing: none
+CAT_OPS = {'entries': {'cert-manager': [{'name': 'cert-manager', 'version': '1.0.0', 'urls': ['https://charts.example/operators/cm.tgz'],
+                                         'keywords': ['cert-manager', 'security']}]}}
+WANT_CAT = {'aws-rds-stack': 'Database', 'rds-chart': 'Database', 'acm-chart': 'Security', 'autoscaling-chart': 'Compute',
+            'agentgateway': 'Network', 'kube-thing': '', 'odd-annotation': 'Storage', 'acme-feedback': '', 'cert-manager': 'Security'}
+cat_cards = {c['name']: c for c in jq(cat_prog, {'catalog': CAT_INDEX, 'operators': CAT_OPS, 'compdefs': []})['cards']}
+check('category rule: each tile\'s tag', {n: c.get('category') for n, c in cat_cards.items()}, WANT_CAT)
+check('category rule: the key beside the word', {n: c.get('categoryKey') for n, c in cat_cards.items()}, {n: v.lower() for n, v in WANT_CAT.items()})
+
+# --- THE TILE (UX audit MKT-5, approved mockup 2026-11-25) -----------------------------------------
+# The glyph is the category's (the same rule as the tag), else the type's; every tile has two title
+# lines (the tag, and the version badge) so every icon is 48 px; the footer names the type in words;
+# one neutral tint for every tile (Diego, 2026-11-25), colour staying for the installed check.
+WANT_GLYPH = {'aws-rds-stack': 'fa-database', 'rds-chart': 'fa-database', 'acm-chart': 'fa-shield-halved',
+              'autoscaling-chart': 'fa-server', 'agentgateway': 'fa-network-wired', 'kube-thing': 'fa-layer-group',
+              'odd-annotation': 'fa-hard-drive', 'acme-feedback': 'fa-layer-group', 'cert-manager': 'fa-shield-halved'}
+check('tile: the glyph is the category\'s, else the type\'s', {n: c.get('icon') for n, c in cat_cards.items()}, WANT_GLYPH)
+bare_op = jq(cat_prog, {'catalog': {'entries': {}}, 'operators': {'entries': {'x-op': [{'name': 'x-op', 'version': '1.0.0', 'urls': ['https://e/x.tgz'], 'keywords': ['kubernetes']}]}}, 'compdefs': []})['cards'][0]
+check('tile: an operator with no category -> fa-gears, never a keyword substring\'s glyph', (bare_op.get('icon'), bare_op.get('category')), ('fa-gears', ''))
+check('tile: one glyph per category, so the icon and the tag agree',
+      {c['category']: c['icon'] for c in cat_cards.values() if c['category']},
+      {'Database': 'fa-database', 'Security': 'fa-shield-halved', 'Compute': 'fa-server', 'Network': 'fa-network-wired', 'Storage': 'fa-hard-drive'})
+tmpl = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
+check('tile: two title lines, the tag and the version badge (every icon 48 px)', (tmpl.get('secondaryText'), tmpl.get('subPrimaryText')), ('{category}', 'v{version}'))
+check('tile: the footer names the type', tmpl.get('subSecondaryText'), '{typeLabel}')
+check('tile: one neutral tint, nothing per type', tmpl.get('color'), {'default': 'gray'})
+check('tile: the type tint is gone from the catalog', any('typeColor' in c for c in cat_cards.values()), False)
+row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cat_cards['acm-chart']]})[0]
+check('tile: the row carries what the template reads', {k: row.get(k) for k in ('icon', 'category', 'version', 'typeLabel')},
+      {'icon': 'fa-shield-halved', 'category': 'Security', 'version': '1.0.0', 'typeLabel': 'Blueprint'})
+check('tile: the installed check keeps its colour', tmpl.get('status', {}).get('color'), '{installedColor}')
+
+cat_details = {n: jq(detail_prog, {'name': n, 'catalog': CAT_INDEX, 'operators': CAT_OPS, 'compdefs': []}) for n in WANT_CAT}
+check('category rule: the detail page says what the tile says', {n: d['category'] for n, d in cat_details.items()}, WANT_CAT)
+about = expr_of(named(mpage, 'Descriptions', 'descriptions-marketplace-detail-about'), 'items')
+check('category rule: the Category row, derived or annotated, and no row for none',
+      {n: [i['value'] for i in jq(about, d) if i['label'] == 'Category'] for n, d in cat_details.items()},
+      {n: ([v] if v else []) for n, v in WANT_CAT.items()})
+check('category rule: one definition, included by both', all('def marketplaceCategory:' in p for p in (cat_prog, detail_prog)), True)
+
+# --- THE FILTERS (UX audit MKT-4, approved mockup 2026-11-25) --------------------------------------
+# Type chips and category chips with counts, the keywords as one Select whose options merge the
+# keywords that pick the same charts, the order as a Select; each count is what the choice shows
+# under the OTHER filters; an old ?category=<keyword> link still filters by that keyword.
+FX = {'entries': {
+    'aws-rds': entry('aws-rds', ['aws', 'ack', 'rds']),
+    'aws-vpc': entry('aws-vpc', ['aws', 'ack', 'vpc']),
+    'aws-s3': entry('aws-s3', ['aws', 'ack', 's3']),
+    'aws-ec2': entry('aws-ec2', ['aws', 'ack', 'ec2']),
+    'aws-iam': entry('aws-iam', ['aws', 'ack', 'iam']),
+    'aws-dns': entry('aws-dns', ['aws', 'dns']),
+    'pg': entry('pg', ['postgresql'], 'database'),
+    'plain': entry('plain', ['krateo'])}}
+FX_OPS = {'entries': {'rds-op': [{'name': 'rds-op', 'version': '1.0.0', 'urls': ['https://charts.example/operators/rds-op.tgz'], 'keywords': ['rds']}]}}
+def fx(**extras):
+    return jq(cat_prog, dict({'catalog': FX, 'operators': FX_OPS, 'compdefs': []}, **extras))
+def chips(out, key):
+    return [(c['label'], c.get('count'), c.get('active')) for c in out.get(key, [])]
+def qs_of(route):
+    path, _, q = route.partition('?')
+    return path, sorted(q.split('&')) if q else []
+def filters_checks():
+    global out
+    out = fx()
+    check('filters: type chips count every card', chips(out, 'sources'), [('All', 9, True), ('Blueprints', 8, False), ('Operators', 1, False)])
+    check('filters: category chips by catalog count, "Any category" first, none for a chart with none',
+          chips(out, 'categoryFacets'), [('Any category', None, True), ('Database', 3, False), ('Network', 2, False),
+                                         ('Compute', 1, False), ('Security', 1, False), ('Storage', 1, False)])
+    check('filters: aws (6) and ack (5) pick different charts, so two options',
+          [(o['value'], o['label'], o['count']) for o in out.get('keywordOptions', [])], [('aws', 'aws', 6), ('ack', 'ack', 5)])
+    merged = fx(catalog={'entries': {k: v for k, v in FX['entries'].items() if k != 'aws-dns'}})
+    check('filters: keywords that pick the same charts are one option', [(o['value'], o['label'], o['count']) for o in merged.get('keywordOptions', [])],
+          [('aws', 'aws · ack', 5)])
+    out = fx(category='database', source='blueprint')
+    check('filters: ?category=database&source=blueprint -> the blueprints of that category', sorted(c['name'] for c in out['cards']), ['aws-rds', 'pg'])
+    check('filters: a type chip counts under the category, not under its own type', chips(out, 'sources'),
+          [('All', 3, False), ('Blueprints', 2, True), ('Operators', 1, False)])
+    check('filters: a category chip counts under the type, not under its own category',
+          chips(out, 'categoryFacets')[:3], [('Any category', None, False), ('Database', 2, True), ('Network', 2, False)])
+    check('filters: a category with no card in view is left out', [c[0] for c in chips(fx(source='operator'), 'categoryFacets')], ['Any category', 'Database'])
+    check('filters: a category chip route keeps the other filters and sets its own',
+          qs_of(next(c['route'] for c in out['categoryFacets'] if c['label'] == 'Network')), ('/marketplace', ['category=network', 'source=blueprint']))
+    check('filters: "Any category" drops the category only', qs_of(out['categoryFacets'][0]['route']), ('/marketplace', ['source=blueprint']))
+    check('filters: a type chip keeps the category', qs_of(out['sources'][2]['route']), ('/marketplace', ['category=database', 'source=operator']))
+    out = fx(keyword='ack', q='ACK s3')
+    check('filters: ?keyword= and ?q= together', [c['name'] for c in out['cards']], ['aws-s3'])
+    check('filters: routes keep keyword and the @uri-encoded q', qs_of(out['sources'][1]['route']), ('/marketplace', ['keyword=ack', 'q=ACK%20s3', 'source=blueprint']))
+    check('filters: a keyword option counts under the other filters, not its own', [(o['value'], o['count']) for o in out.get('keywordOptions', [])], [('aws', 1), ('ack', 1)])
+    old = fx(category='ack')
+    check('filters: an old ?category=<keyword> link filters by that keyword', (len(old['cards']), old['selectedKeyword'], old['selectedCategory']), (5, 'ack', 'all'))
+    check('filters: and its links say keyword=', qs_of(old['sources'][1]['route']), ('/marketplace', ['keyword=ack', 'source=blueprint']))
+    check('filters: ?category= in any case', fx(category='Database')['selectedCategory'], 'database')
+    check('filters: ?keyword= wins over an old ?category=<keyword>', fx(category='rds', keyword='ack')['selectedKeyword'], 'ack')
+    check('filters: an option with no card in view is left out, the selected one kept',
+          [(o['value'], o['count']) for o in fx(keyword='ack', source='operator').get('keywordOptions', [])], [('ack', 0)])
+    check('filters: no category at all -> no category row', fx(catalog={'entries': {'plain': FX['entries']['plain']}}, operators=None)['categoryFacets'], [])
+    check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
+    check('filters: the old keyword chips are gone', 'categories' in fx(), False)
+    # The widgets: the search line (search 18 + order 6), then one line of chips and the Keyword select.
+    page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-facets', 'marketplace-grid'])
+    row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
+    check('filters: the search line', [(i['resourceRefId'], i['size']) for i in row], [('marketplace-search-wrap', 18), ('marketplace-sort', 6)])
+    check('filters: the filter line', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips', 'marketplace-keyword'])
+    kw_sel, sort_sel = named(mpage, 'Select', 'marketplace-keyword'), named(mpage, 'Select', 'marketplace-sort')
+    check('filters: Keyword writes ?keyword=, Order ?sort=', (kw_sel['spec']['widgetData']['queryParam'], sort_sel['spec']['widgetData']['queryParam']), ('keyword', 'sort'))
+    check('filters: Keyword options carry the count', jq(expr_of(kw_sel, 'options'), fx()), [{'value': 'aws', 'label': 'aws', 'count': 6}, {'value': 'ack', 'label': 'ack', 'count': 5}])
+    check('filters: Order options', jq(expr_of(sort_sel, 'options'), fx()), fx()['sorts'])
+    check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])
+    check('filters: every widget over the catalog partitions by every filter',
+          {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
+           if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
+          {n: ['category', 'keyword', 'q', 'sort', 'source'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-source-toggle',
+                                                                     'marketplace-keyword', 'marketplace-sort', 'marketplace-page-header', 'marketplace-ask-agentiko')})
+
+
+# Run as one unit: on code without the filters a missing key is one failure, not a traceback.
+try:
+    filters_checks()
+except (KeyError, TypeError, StopIteration, AssertionError) as exc:
+    failures.append(f'filters: the catalog\'s output lacks what the filters read ({type(exc).__name__}: {exc})')
 
 for f in failures:
     print(f'FAIL  {f}')
