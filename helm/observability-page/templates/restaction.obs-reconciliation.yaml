@@ -19,12 +19,13 @@
 
      THE STATE is the one every page reads (portal.compositionStateDefs over
      portal.readyReasonDefs, both copied into this chart): paused, failed (NotReady), degraded, healthy (Ready), drift, unreadable
-     (Children unreadable), unknown, pending. `attention` is failed, degraded, unreadable, drift and paused,
-     as on /compositions. OVERDUE (tracing only): no reconcile span in the trace window, or the last
-     one over 5 min ago — a healthy composition reconciles every couple of minutes. A paused
-     composition is never overdue: Krateo is not reconciling it on purpose (visual audit CMP-9). In
-     the by-kind and by-namespace bars it is named apart ("1 paused"), neutral, not one that needs
-     attention.
+     (Children unreadable), unknown, pending. `attention` is failed, degraded, unreadable and drift
+     (compositionNeedsAttention, the same set as /compositions): a paused composition is never one.
+     OVERDUE (tracing only): no reconcile span in the trace window, or the last one over 5 min ago —
+     a healthy composition reconciles every couple of minutes. A paused composition is never overdue:
+     Krateo is not reconciling it on purpose (visual audit CMP-9). In the by-kind and by-namespace
+     bars it is named apart ("1 paused"), neutral. With Needs attention picked and none in it, the
+     empty text says how many are paused and that the Paused chip holds them, as /compositions does.
 
      THE PARAMS (request extras).
        projects  the shell scope: compositions in those namespaces only;
@@ -50,6 +51,9 @@
        counts    per state + attention, overdue, all, over the searched set;
        stats     the figures: Compositions, Healthy, Needs attention, Pending and, with tracing,
                  Reconcile overdue; each tile's tone is the state it counts (unread on a failed read);
+                 `color` and `highlight` (portal.tileDefs): Needs attention, Pending and Reconcile
+                 overdue coloured and highlighted above 0 only (an Overdue with no trace to count
+                 too), every other tile and a 0 "" and false, a failed read orange and true;
                  `route` is the matching state chip's (stateRoute), "" on the total, on an Overdue
                  the traces could not date and on a failed read (a plain tile);
        chips / viewChips   the state chips (label, count, active, route) and Summary | Full list;
@@ -125,6 +129,7 @@ spec:
   {{/* Literal block: the filter carries # comments. FORMAT JSON quotes 64-bit integers on some
        servers, hence tonumber. Times are UTC. */}}
   filter: |
+    {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
     {{ include "portal.readyReasonDefs" . }}
@@ -192,7 +197,7 @@ spec:
         | ($telemetry == "ok" and $l == null) as $never
         | (if $l != null then ([$now - $l, 0] | max) else null end) as $age
         | { name, ns: (.ns // ""), kind: (.kind // ""), state: $st, stateLabel: $names[$st],
-            attention: ($st | IN("failed", "degraded", "unreadable", "drift", "paused")),
+            attention: ($st | compositionNeedsAttention),
             never: $never, last: $l, ageSec: $age,
             overdue: ($st != "paused" and ($never or (($age // 0) > $overdueAfter))),
             p95: (($t // {}).p95), n: (($t // {}).n // 0),
@@ -212,25 +217,29 @@ spec:
     | def reconciled: if $telemetry != "ok" then "created " + (.created | .[0:10])
                       elif .never then "no reconcile in the trace window"
                       else "reconciled " + ago(.ageSec) + " ago" + (if .p95 != null and .n > 0 then " · p95 " + (.p95 | durationLabel) else "" end) end;
-      ([ $order[] | . as $s | select(($counts[$s] // 0) > 0 and ($s | IN("failed", "degraded", "unreadable", "drift", "paused"))) | ($counts[$s] | tostring) + " " + $names[$s] ] | join(" · ")) as $attnText
+      ([ $order[] | . as $s | select(($counts[$s] // 0) > 0 and ($s | compositionNeedsAttention)) | ($counts[$s] | tostring) + " " + $names[$s] ] | join(" · ")) as $attnText
     | ($base | map(select(.never)) | length) as $neverN
     # The route a state chip opens, and the figure that counts the same state.
     | def stateRoute($k): $in | obsHref({ status: (if $k == "all" then "" else $k end), q: $qRaw }; "Reconciliation");
       ([ { title: "Compositions", value: $counts.all, caption: nn($base | map(.kind) | unique | length; "kind"; "kinds"), tone: "total", route: "" },
          { title: "Healthy", value: $counts.healthy, caption: "Ready and in sync", tone: "healthy", route: stateRoute("healthy") },
-         { title: "Needs attention", value: $counts.attention, caption: (if $attnText == "" then "nothing NotReady, drifted or paused" else $attnText end), tone: "attention", route: stateRoute("attention") },
+         { title: "Needs attention", value: $counts.attention, caption: (if $attnText == "" then "nothing NotReady, degraded, drifted or unreadable" else $attnText end), tone: "attention", route: stateRoute("attention") },
          { title: "Pending", value: $counts.pending, caption: "converging, no verdict yet", tone: "pending", route: stateRoute("pending") } ]
        + (if ($tracing | not) then []
           elif $telemetry == "ok" then [ { title: "Reconcile overdue", value: $counts.overdue,
               caption: (if $neverN > 0 then ($neverN | tostring) + " with none in the trace window" elif $counts.overdue > 0 then "last reconcile over 5 min ago" else "all reconciled within 5 min" end), tone: "overdue", route: stateRoute("overdue") } ]
           elif $telemetry == "empty" then [ { title: "Reconcile overdue", value: "", caption: ("no reconcile traces in " + $window), tone: "overdue", route: "" } ]
           else [ { title: "Reconcile overdue", value: "", caption: "traces could not be read", tone: "unread", route: "" } ] end)
-       | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)) as $stats
+       | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
+    # Colour marks an exception (portal.tileDefs): Needs attention, Pending and Reconcile overdue in
+    # their colour and highlighted above 0 only; Compositions and Healthy are neutral. Overdue with no
+    # reconcile trace in 7 days has no count to show (""), so it stays marked, orange.
+       | map(tilePaint({ attention: "red", pending: "blue", overdue: "orange" }; {}))) as $stats
     | (if $sel == "all" then "" else $sel end) as $selParam
     | ([ "all", "attention" ] + (if $telemetry == "ok" then [ "overdue" ] else [] end)
        + ($order | map(select(. as $s | ($counts[$s] // 0) > 0 or $sel == $s)))) as $chipKeys
     | def bars($field; $top):
-        (group_by(.[$field]) | map({ name: .[0][$field], count: length, attention: (map(select(.attention and .state != "paused")) | length), paused: (map(select(.state == "paused")) | length) }) | sort_by(-.count, .name) | .[0:$top]) as $g
+        (group_by(.[$field]) | map({ name: .[0][$field], count: length, attention: (map(select(.attention)) | length), paused: (map(select(.state == "paused")) | length) }) | sort_by(-.count, .name) | .[0:$top]) as $g
         | ($g | .[0].count // 1) as $max
         | [ $g[] | . as $r | { name, count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
                      percent: (.count * 100 / $max | floor), tone: (if .attention > 0 then "bad" else "ok" end),
@@ -279,6 +288,9 @@ spec:
                     elif ($base | length) == 0 then "There are no compositions."
                     elif $sel == "all" then "There are no compositions."
                     elif $sel == "attention" then "No composition needs attention."
+                      + (if ($counts.paused // 0) == 1 then " 1 paused composition is under the Paused chip."
+                         elif ($counts.paused // 0) > 1 then " " + ($counts.paused | tostring) + " paused compositions are under the Paused chip."
+                         else "" end)
                     elif $sel == "overdue" then "Every composition reconciled within the last 5 min."
                     elif $names[$sel] != null then "No composition is " + $names[$sel] + "."
                     else "No composition is in this state." end)
