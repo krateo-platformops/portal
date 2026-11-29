@@ -1,8 +1,9 @@
 {{/* Header context strip (multitenancy screenshot topbar): the TENANT label + the PROJECT */}}
 {{/* switcher, moved OUT of the sider into the app-shell header so the scope control sits in the */}}
-{{/* topbar next to the wordmark. Rendered by the frontend HeaderChrome via WidgetRenderer (the */}}
-{{/* header is engine chrome — the Layout widget falls back to the frontend header slot, which now */}}
-{{/* mounts this flex). Horizontal + compact so tenant + project sit inline in the ~50px header. */}}
+{{/* topbar next to the wordmark. Named by the app-shell Layout's `headerContext` (and listed in its */}}
+{{/* resourcesRefs); the frontend HeaderChrome draws it via WidgetRenderer in the header, and at the */}}
+{{/* top of the navigation drawer below `md`. Horizontal + compact so tenant + project sit inline in */}}
+{{/* the ~50px header. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

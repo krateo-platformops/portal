@@ -16,6 +16,12 @@ what a template writes and cannot see a field inside a computed array: portal 1.
 a floor of 1.8.37, and under that CRD snowplow refuses the whole Menu. The controls are the
 releases before 1.8.87 (linkOnly) and 1.8.77 (namespace).
 
+A root annotated krateo.io/nav-home puts `home: true` on its item (the primary entry: never an alias or a link-only
+entry). Where `/` opens is NOT decided here: it depends on what the caller is allowed, which a RESTAction cannot
+see (the frontend's Menu applies the rule, held by its own tests). Held here: the flag, on the right items only.
+The shipped charts carry exactly one home (lint-nav-home); the item's `home` must be declared by the Menu CRD at
+the floor, or, before the frontend that adds it is released, by the CRDs given as `--crds DIR`.
+
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
 import importlib.util
@@ -28,6 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
 tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
+_spec = importlib.util.spec_from_file_location('navhome', os.path.join(HERE, 'lint-nav-home.py'))
+navhome = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(navhome)
 _spec = importlib.util.spec_from_file_location('pinned', os.path.join(HERE, 'lint-pinned-crds.py'))
 pinned = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pinned)
@@ -91,17 +100,108 @@ check("the Menu's items are the filter's, as they are",
       str(menu['spec']['widgetDataTemplate']))
 
 
-def refused(version):
-    """The item fields frontend-crds <version>'s Menu does not declare."""
-    spec = pinned.schemas(pinned.unpack(version))['Menu'][menu['apiVersion'].split('/', 1)[1]]
-    return pinned.undeclared({'items': out['items']}, spec['properties']['widgetData'])
+# --- home: the flag on the declared root's item ---------------------------------------------------------------
+def run_on(pages, filter_expr=expr):
+    proc = subprocess.run([JQ, '-c', filter_expr], input=json.dumps(pages), capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise SystemExit(f'{JQ}: {proc.stderr}')
+    return json.loads(proc.stdout)
+
+
+def homes_of(roots, filter_expr=expr):
+    """Paths of the items carrying home: true, in item order."""
+    return [i['path'] for i in run_on({'pages': roots}, filter_expr)['items'] if i.get('home')]
+
+
+DASH = page('page-dashboard', 'krateo-dashboard', path='/dashboard', label='Dashboard', order='50', home='true',
+            alias='/start')
+OTHER = page('page-other', 'krateo-other', path='/other', label='Other', order='60', home='true')
+check("the declared root's item carries home: true, and nothing else does",
+      homes_of(PAGES['pages'] + [DASH]) == ['/dashboard'], str(homes_of(PAGES['pages'] + [DASH])))
+check('its alias does not (an alias is route-only)',
+      all('home' not in i for i in run_on({'pages': [DASH]})['items'] if i['path'] == '/start'), '')
+check('none declared: no item carries home', homes_of(PAGES['pages']) == [], str(homes_of(PAGES['pages'])))
+check('two homes both carry it, in nav-order, for the Menu to take the first',
+      homes_of([OTHER, DASH]) == ['/dashboard', '/other'], str(homes_of([OTHER, DASH])))
+LINK_HOME = page('page-desk-x', 'x', path='/desk-x', label='D', link_only='true', home='true')
+check('a link-only entry never carries it', homes_of([LINK_HOME]) == [], str(homes_of([LINK_HOME])))
+check('the refs are untouched by home', run_on({'pages': [DASH]})['refs'] == [
+    {'id': 'page-dashboard', 'name': 'page-dashboard', 'namespace': 'krateo-dashboard'}], str(run_on({'pages': [DASH]})['refs']))
+no_home = expr.replace('if ($a["krateo.io/nav-home"] // "") == "true"', 'if false')
+check('control: a filter that never sets it is caught',
+      no_home != expr and homes_of([DASH], no_home) == [] and homes_of([DASH]) == ['/dashboard'], str(homes_of([DASH], no_home)))
+
+shipped = [d for d in tbi.render_portal_and_pages()
+           if navhome.HOME in ((d.get('metadata') or {}).get('annotations') or {})]
+check('the shipped charts name exactly one home, the dashboard',
+      [d['metadata']['name'] for d in shipped] == ['page-dashboard'], str([d['metadata']['name'] for d in shipped]))
+check('the shipped charts pass lint-nav-home', navhome.check(tbi.render_portal_and_pages()) == [],
+      str(navhome.check(tbi.render_portal_and_pages())))
+twin = {'kind': 'Flex', 'metadata': {'name': 'page-twin', 'namespace': 'x', 'annotations': {
+    'krateo.io/nav-home': 'true', 'krateo.io/nav-path': '/twin'}}}
+check('control: a second root claiming home is refused', len(navhome.check(tbi.render_portal_and_pages() + [twin])) == 1,
+      str(navhome.check(tbi.render_portal_and_pages() + [twin])))
+for what, notes in (('a non-"true" value', {'krateo.io/nav-home': 'yes', 'krateo.io/nav-path': '/x'}),
+                    ('a templated path', {'krateo.io/nav-home': 'true', 'krateo.io/nav-path': '/x/{name}'}),
+                    ('a link-only entry', {'krateo.io/nav-home': 'true', 'krateo.io/nav-path': '/x', 'krateo.io/nav-link-only': 'true'}),
+                    ('no path', {'krateo.io/nav-home': 'true'})):
+    check(f'control: {what} is refused', len(navhome.check([{'kind': 'Flex', 'metadata': {'name': 'p', 'annotations': notes}}])) == 1,
+          str(navhome.check([{'kind': 'Flex', 'metadata': {'name': 'p', 'annotations': notes}}])))
+
+
+# --- the app shell's declared tree: the header's context slot is a ref, not an address in code --------------
+[shell] = [d for d in docs if d.get('kind') == 'Layout' and d['metadata']['name'] == 'app-shell']
+[header_context] = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'header-context']
+declared_id = shell['spec']['widgetData'].get('headerContext')
+def header_context_ref_ok(items):
+    ref = {r['id']: r for r in items}.get(declared_id, {})
+    return (ref.get('resource'), ref.get('name'), ref.get('verb'), ref.get('namespace')) == (
+        'flexes', header_context['metadata']['name'], 'GET', header_context['metadata']['namespace'])
+
+
+refs = shell['spec']['resourcesRefs']['items']
+check('app-shell names its header context slot', bool(declared_id), str(shell['spec']['widgetData']))
+check('and lists it in resourcesRefs: the header-context flex, GET, in the shell namespace (the walk follows it)',
+      header_context_ref_ok(refs), str(refs))
+check('control: the same check on refs without it fails',
+      not header_context_ref_ok([r for r in refs if r['id'] != declared_id]), '')
+
+
+def menu_spec(crds_dir):
+    return pinned.schemas(crds_dir)['Menu'][menu['apiVersion'].split('/', 1)[1]]
+
+
+def refused(version=None, crds_dir=None):
+    """The Menu widgetData fields (items' fields, `home`) the CRD does not declare: frontend-crds <version>'s, or the
+    chart directory `crds_dir`."""
+    spec = menu_spec(crds_dir or pinned.unpack(version))
+    return pinned.undeclared({'items': out['items'] + run_on({'pages': [DASH]})['items']}, spec['properties']['widgetData'])
 
 
 floor, floor_error = pinned.floor_of('portal')
 check('the chart declares a floor', bool(floor) and not floor_error, str(floor_error))
-check(f'the Menu CRD at the floor ({floor}) declares every field the items carry', refused(floor) == [], str(refused(floor)))
-for version, fields in (('1.8.86', {'linkOnly'}), ('1.8.76', {'namespace', 'linkOnly'})):
-    check(f'control: {version} refuses {sorted(fields)} and nothing else',
-          {p.rsplit('.', 1)[-1] for p in refused(version)} == fields, str(refused(version)))
+if '--crds' in sys.argv:
+    # Before the frontend that adds `home` is released the floor names no published CRD: hold the Menu against the
+    # CRDs of the frontend branch instead (the dir that holds templates/*.crd.yaml).
+    crds = sys.argv[sys.argv.index('--crds') + 1]
+    print(f'validating against {crds}, not the published floor ({floor})')
+    check('the Menu CRD given declares every field the items carry (home included)', refused(crds_dir=crds) == [], str(refused(crds_dir=crds)))
+    layout_spec = pinned.schemas(crds)['Layout'][shell['apiVersion'].split('/', 1)[1]]['properties']['widgetData']
+    check('the Layout CRD given declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], layout_spec) == [],
+          str(pinned.undeclared(shell['spec']['widgetData'], layout_spec)))
+    old_layout = pinned.schemas(pinned.unpack('1.8.92'))['Layout'][shell['apiVersion'].split('/', 1)[1]]['properties']['widgetData']
+    check('control: the Layout CRD at 1.8.92 refuses `headerContext`',
+          any(p.endswith('headerContext') for p in pinned.undeclared(shell['spec']['widgetData'], old_layout)),
+          str(pinned.undeclared(shell['spec']['widgetData'], old_layout)))
+    check('control: the Menu CRD at 1.8.92 refuses `home`',
+          any(p.endswith('home') for p in refused('1.8.92')), str(refused('1.8.92')))
+else:
+    check(f'the Menu CRD at the floor ({floor}) declares every field the items carry (home included)', refused(floor) == [], str(refused(floor)))
+    floor_layout = pinned.schemas(pinned.unpack(floor))['Layout'][shell['apiVersion'].split('/', 1)[1]]['properties']['widgetData']
+    check(f'the Layout CRD at the floor ({floor}) declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], floor_layout) == [],
+          str(pinned.undeclared(shell['spec']['widgetData'], floor_layout)))
+    for version, fields in (('1.8.86', {'linkOnly'}), ('1.8.76', {'namespace', 'linkOnly'})):
+        check(f'control: {version} refuses {sorted(fields | {"home"})} and nothing else',
+              {p.rsplit('.', 1)[-1] for p in refused(version)} == fields | {'home'}, str(refused(version)))
 print(f'sidebar nav: {len(out["items"])} items, {failures} failure(s)')
 sys.exit(failures)
