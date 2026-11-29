@@ -1,0 +1,69 @@
+{{/* Settings → Platform → Theme: the white-label panel. WHAT IT HOLDS DEPENDS ON THE READ of the */}}
+{{/* Theme (restaction.platform-settings `.theme.state`), so the children are chosen by data: */}}
+{{/*   present / absent  the intro and the form; "Reset to the default theme" in the footer once there */}}
+{{/*                     is a Theme to reset (absent: Save creates it, and there is nothing to reset). */}}
+{{/*   failed            ONE error Alert with Try again, and NO form: a form opened on a Theme that */}}
+{{/*                     could not be read would save over it. */}}
+{{/* The static `items` is the failed state, so a render that has no read yet shows no form. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Theme
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: settings-theme-audit-link
+    allowedResources:
+    - paragraphs
+    - forms
+    - flexes
+    - buttons
+    - markdowns
+    items:
+    - resourceRefId: settings-theme-failed
+    footer: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .theme.state == "failed" then [ { resourceRefId: "settings-theme-failed" } ] else [ { resourceRefId: "settings-theme-intro" }, { resourceRefId: "settings-theme-form" } ] end }'
+    - forPath: footer
+      expression: '${ if .theme.state == "present" then [ { resourceRefId: "settings-theme-reset" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: settings-theme-audit-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-audit-link
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: settings-theme-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-failed
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: settings-theme-intro
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-intro
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: settings-theme-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+    - id: settings-theme-reset
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-reset
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

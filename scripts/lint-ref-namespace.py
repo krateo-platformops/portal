@@ -86,6 +86,11 @@ CROSS_CHART = {
     # any group that can see the page at all.
     ('compositions-page', 'new-composition'): 'the New-composition Button, shared with the Dashboard',
     ('dashboard-page', 'new-composition'): 'the New-composition Button, shared with Compositions',
+    # The tenant Theme (app-theme) is the shell's: the app-shell mounts it as an effect, and the portal
+    # chart no longer ships it, so Settings > Platform is its writer. The settings form PATCHes it and
+    # Reset PUTs it, in the release namespace, where the shell reads it from.
+    ('settings-page', 'theme-update'): 'the tenant Theme, which the shell reads and Settings writes',
+    ('settings-page', 'theme-replace'): 'the tenant Theme, which the shell reads and Settings writes',
     # REMOVED, and the reason is worth keeping: ('observability-page', 'stat-healthy') and
     # ('observability-page', 'stat-failed') were exempted here as "a Dashboard Statistic that stays
     # with the portal" -- which was never true. That Statistic moved to dashboard-page/

@@ -465,6 +465,11 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Platform: the Theme form (create or update, reset, the failed state), the
+          # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
+          # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
+          # is released: the same signal lint-pinned-crds gives.
+          python3 scripts/test-settings-platform.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the

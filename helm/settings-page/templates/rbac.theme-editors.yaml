@@ -1,0 +1,50 @@
+{{/* WHO MAY EDIT THE THEME. The Theme (app-theme) is written by Settings > Platform and by nothing else: */}}
+{{/* the portal chart no longer ships it. The form CREATES it on the first save and PATCHES it after, and */}}
+{{/* "Reset to the default theme" replaces its spec, so a group needs: */}}
+{{/*   create          on themes, in the namespace. `resourceNames` cannot narrow a create (the name is */}}
+{{/*                   in the body, not the request), so it is namespace-wide: the namespace's Theme kind */}}
+{{/*                   is the whole of what it covers. */}}
+{{/*   get/update/patch  on app-theme alone. */}}
+{{/* The Theme lives in the release namespace (where the shell reads it from), so the Role does too. */}}
+{{/* Namespaced Role and RoleBinding only (scripts/lint-caller-cluster-reads.py); no delete: nothing here */}}
+{{/* removes the object, and a reset is an update. `admins` needs none of this while the admin user is */}}
+{{/* cluster-admin; it is still listed so the intent is on the page and survives that changing. */}}
+{{- range $g := .Values.editorGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-edit-theme
+  namespace: {{ $.Release.Namespace }}
+rules:
+- apiGroups:
+  - widgets.templates.krateo.io
+  resources:
+  - themes
+  verbs:
+  - create
+- apiGroups:
+  - widgets.templates.krateo.io
+  resources:
+  - themes
+  resourceNames:
+  - app-theme
+  verbs:
+  - get
+  - update
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-edit-theme
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-edit-theme
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

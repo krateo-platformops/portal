@@ -1,0 +1,275 @@
+{{/* Settings → Platform → Theme: everything INSIDE the Form — the layout, the sections, the fields and */}}
+{{/* the preview — generated from the ONE field list in _theme.tpl, so a field is added in one place. */}}
+{{/* */}}
+{{/*   settings-theme-layout   Row: the fields on the left, the preview beside them (stacked on a phone) */}}
+{{/*     fields column         one Flex per section: a Divider titling it, then a Row of two-up fields */}}
+{{/*     preview column        the title, ThemePreview (it reads the Form's live values), and a hint */}}
+{{/* */}}
+{{/* The widgets' names are settings-theme-<slug>. Every field is named after the Theme's own path, which */}}
+{{/* is what ThemePreview reads, and what the save expressions rebuild the Theme's nesting from. */}}
+{{- $sections := include "settings.theme.sections" . | fromYamlArray }}
+{{- $ns := $.Values.namespace }}
+{{- define "settings.theme.ref" }}
+- id: {{ .id }}
+  apiVersion: widgets.templates.krateo.io/v1beta1
+  name: {{ .id }}
+  namespace: {{ .ns }}
+  resource: {{ .resource }}
+  verb: GET
+{{- end }}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-layout
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - cols
+    items:
+      - resourceRefId: settings-theme-fields
+      - resourceRefId: settings-theme-preview-col
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" "settings-theme-fields" "ns" $ns "resource" "cols") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-preview-col" "ns" $ns "resource" "cols") | nindent 6 }}
+---
+kind: Col
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-fields
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    xs: 24
+    lg: 15
+    allowedResources:
+      - flexes
+    items:
+{{- range $s := $sections }}
+      - resourceRefId: settings-theme-section-{{ $s.id }}
+{{- end }}
+  resourcesRefs:
+    items:
+{{- range $s := $sections }}
+{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s" $s.id) "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- end }}
+---
+kind: Col
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-preview-col
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    xs: 24
+    lg: 9
+    allowedResources:
+      - paragraphs
+      - themepreviews
+    items:
+      - resourceRefId: settings-theme-preview-title
+      - resourceRefId: settings-theme-preview
+      - resourceRefId: settings-theme-preview-hint
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" "settings-theme-preview-title" "ns" $ns "resource" "paragraphs") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-preview" "ns" $ns "resource" "themepreviews") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-preview-hint" "ns" $ns "resource" "paragraphs") | nindent 6 }}
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-preview-title
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Preview
+    strong: true
+  resourcesRefs:
+    items: []
+---
+{{/* The sample's own words. ThemePreview draws only the text it is given. */}}
+kind: ThemePreview
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-preview
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    brand: Platform
+    menuItems:
+      - Dashboard
+      - Compositions
+      - Settings
+    selectedIndex: 2
+    heading: Compositions
+    body: Card content with body text.
+    tag: Ready
+    buttonLabel: Primary button
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-preview-hint
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Updates as you type. Move the pointer over a menu item to see its hover colour.
+    type: secondary
+  resourcesRefs:
+    items: []
+{{- range $s := $sections }}
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-section-{{ $s.id }}
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: true
+    allowedResources:
+      - dividers
+      - rows
+      {{- if eq $s.id "logo" }}
+      - alerts
+      {{- end }}
+    items:
+      - resourceRefId: settings-theme-section-{{ $s.id }}-title
+      - resourceRefId: settings-theme-section-{{ $s.id }}-fields
+      {{- if eq $s.id "logo" }}
+      - resourceRefId: settings-theme-logo-note
+      {{- end }}
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s-title" $s.id) "ns" $ns "resource" "dividers") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s-fields" $s.id) "ns" $ns "resource" "rows") | nindent 6 }}
+{{- if eq $s.id "logo" }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-logo-note" "ns" $ns "resource" "alerts") | nindent 6 }}
+{{- end }}
+---
+kind: Divider
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-section-{{ $s.id }}-title
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: {{ $s.title }}
+    titlePlacement: left
+  resourcesRefs:
+    items: []
+---
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-section-{{ $s.id }}-fields
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - cols
+    items:
+{{- range $f := $s.fields }}
+      - resourceRefId: settings-theme-{{ $f.slug }}-col
+{{- end }}
+  resourcesRefs:
+    items:
+{{- range $f := $s.fields }}
+{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-%s-col" $f.slug) "ns" $ns "resource" "cols") | nindent 6 }}
+{{- end }}
+{{- range $f := $s.fields }}
+---
+kind: Col
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-{{ $f.slug }}-col
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    xs: 24
+    {{- if $f.wide }}
+    md: 24
+    {{- else }}
+    md: 12
+    {{- end }}
+    allowedResources:
+      - {{ if eq $f.kind "colour" }}colorpickers{{ else if eq $f.kind "mode" }}radios{{ else if eq $f.kind "number" }}inputnumbers{{ else }}inputs{{ end }}
+    items:
+      - resourceRefId: settings-theme-{{ $f.slug }}
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-%s" $f.slug) "ns" $ns "resource" (ternary "colorpickers" (ternary "radios" (ternary "inputnumbers" "inputs" (eq $f.kind "number")) (eq $f.kind "mode")) (eq $f.kind "colour"))) | nindent 6 }}
+---
+{{- if eq $f.kind "colour" }}
+kind: ColorPicker
+{{- else if eq $f.kind "mode" }}
+kind: Radio
+{{- else if eq $f.kind "number" }}
+kind: InputNumber
+{{- else }}
+kind: Input
+{{- end }}
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-{{ $f.slug }}
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: {{ $f.name }}
+    label: {{ $f.label | quote }}
+    {{- if eq $f.kind "colour" }}
+    allowClear: true
+    {{- else if eq $f.kind "mode" }}
+    optionType: button
+    options:
+      - { label: Light, value: light }
+      - { label: Dark, value: dark }
+    {{- else if eq $f.kind "number" }}
+    min: 10
+    max: 20
+    {{- else }}
+    allowClear: true
+    {{- end }}
+{{- end }}
+{{- if eq $s.id "logo" }}
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-logo-note
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: info
+    showIcon: true
+    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Sign-in page below).
+  resourcesRefs:
+    items: []
+{{- end }}
+{{- end }}

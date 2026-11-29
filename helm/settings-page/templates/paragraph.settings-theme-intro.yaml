@@ -1,0 +1,13 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: White-label the portal for this Platform. Changes apply to everyone on their next page load and are recorded in the audit trail.
+    type: secondary
+  resourcesRefs:
+    items: []

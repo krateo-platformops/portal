@@ -57,6 +57,14 @@ WIDGET_GROUP = 'widgets.templates.krateo.io'
 # A widget's apiRef resolves to a RESTAction, so the fleet's RESTActions are part of what a ref
 # may legitimately point at and must be collected alongside the widgets.
 RESTACTION_GROUP = 'templates.krateo.io'
+# Objects a ref may name that NO chart renders, because the UI writes them at runtime. Each needs its
+# reason. The shell mounts the tenant Theme as an effect; the portal chart used to ship it (empty), and
+# no longer does: Settings > Platform creates it on the first save and is its only writer. A fresh
+# install therefore has no app-theme, and the frontend reads that 404 as "no overrides" (a Layout's
+# effect is optional). test-settings-platform.py checks the other half: nothing renders a Theme, and
+# the form that writes it names the same object in the same namespace.
+RUNTIME_OWNED = {('app-theme', SHELL_NS): 'the tenant Theme, created by Settings > Platform'}
+
 # builder-publish is a BLUEPRINT chart CDC renders with a composition's own values, not a portal
 # chart -- rendering it with portal values is meaningless. Same exclusion, same reason, as the
 # other gates.
@@ -201,7 +209,7 @@ def main():
             print(f'lint-dangling-refs: FAILED — a chart did not render in state {label}',
                   file=sys.stderr)
             return 1
-        bad = sorted({r for r in refs if (r[0], r[1]) not in defined})
+        bad = sorted({r for r in refs if (r[0], r[1]) not in defined and (r[0], r[1]) not in RUNTIME_OWNED})
         if bad:
             print(f'  state {label}: {len(bad)} dangling ref(s)')
             for name, ns, chart, owner in bad:

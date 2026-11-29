@@ -1,0 +1,52 @@
+{{/* "Reset to the default theme": the Theme's widgetData becomes {} — an update of the object, not a */}}
+{{/* delete, so the object, its name and its annotations stay and the UI stays its only writer. It is */}}
+{{/* a PUT of the whole object, because a merge-patch only removes a key by setting it null, and a */}}
+{{/* null written into a CR by a chart is not something to rely on. A PUT of a custom resource has to */}}
+{{/* carry the resourceVersion it replaces, which platform-settings read: a change made since the page */}}
+{{/* loaded is refused (409) instead of being overwritten. kind, apiVersion, name and namespace come */}}
+{{/* from the ref itself (snowplow serves them in the ref's payload). Shown only when a Theme exists */}}
+{{/* (card.settings-theme). The confirmation names what it clears. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-reset
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reset to the default theme
+    type: default
+    danger: true
+    clickActionId: reset
+    actions:
+      rest:
+        - id: reset
+          type: rest
+          resourceRefId: theme-replace
+          headers:
+            - 'Content-Type: application/json'
+          payload:
+            metadata: {}
+            spec:
+              widgetData: {}
+          successMessage: The portal is back on the default theme
+          errorMessage: "The theme was not reset, and nothing was changed. It may have changed since this page loaded. Reload and try again."
+          confirmation:
+            title: Reset to the default theme?
+            message: This removes the custom theme and returns the portal to the default colours, font and sidebar for everyone. The logo is cleared. The change is recorded in the audit trail under your name.
+            okLabel: Reset theme
+  widgetDataTemplate:
+    - forPath: actions.rest[0].payload.metadata
+      expression: '${ .theme.metadata // {} }'
+  resourcesRefs:
+    items:
+      - id: theme-replace
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: app-theme
+        namespace: {{ $.Release.Namespace }}
+        resource: themes
+        verb: PUT

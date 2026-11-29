@@ -1,8 +1,9 @@
-{{/* Settings → Users, as a panel: the note on who the table can list, then the table. */}}
+{{/* Settings → Users, as a panel: the note on who the table can list, then the table. "Add user" is */}}
+{{/* the panel's own action, top right (the header of the Users tab, which Platform does not share). */}}
 {{/* */}}
 {{/* The page used to stack an "Add user" button, the note and the table bare under the header. The */}}
 {{/* section is a panel, in the Card language the access pages already use (titleVariant: eyebrow + */}}
-{{/* variant: outlined), and "Add user" is the page's action, in its header. */}}
+{{/* variant: outlined). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,15 +16,23 @@ spec:
     title: Users
     titleVariant: eyebrow
     variant: outlined
+    extraRefId: settings-user-create-cta
     allowedResources:
     - paragraphs
     - tables
+    - buttons
     items:
     {{/* Who the table can list: an SSO identity has no User CR, so it appears once granted. */}}
     - resourceRefId: settings-users-note
     - resourceRefId: settings-users
   resourcesRefs:
     items:
+    - id: settings-user-create-cta
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-user-create-cta
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: settings-users-note
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: settings-users-note

@@ -1,0 +1,30 @@
+{{/* "Try again": a read-only action on the platform-settings RESTAction. A rest action is followed by */}}
+{{/* the engine refetching every widget, so the Theme card re-reads and either shows the form or this */}}
+{{/* Alert again. A GET changes nothing, so it asks for no confirmation. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Try again
+    type: default
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: platform-settings-read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: platform-settings-read
+        apiVersion: templates.krateo.io/v1
+        name: platform-settings
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

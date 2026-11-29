@@ -1,0 +1,16 @@
+{{/* The footnote on what the Platform tab does not hold. Password rules and idle sign-out have no */}}
+{{/* API today (the session is one fixed-length credential; the basic strategy has no password policy), */}}
+{{/* so they are not drawn as settings that do nothing. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-platform-footnote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Password rules and idle sign-out are not part of this page. They are tracked as separate work.
+    type: secondary
+  resourcesRefs:
+    items: []
