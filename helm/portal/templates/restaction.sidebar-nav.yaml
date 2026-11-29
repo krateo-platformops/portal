@@ -1,6 +1,16 @@
 {{/*
   THE SIDEBAR, ASSEMBLED FROM WHAT IS INSTALLED.
 
+  ALSO THE LANDING PAGE, DECLARED. The page root annotated `krateo.io/nav-home: "true"` carries
+  `home: true` on its item (its primary entry only: an alias, and a link-only entry, never do). THE
+  RESTACTION DOES NOT DECIDE WHERE `/` OPENS, because that depends on what the caller is ALLOWED, and
+  a RESTAction cannot know it: the `pages` step lists the roots the caller may LIST, which is all or
+  nothing per namespace, while `allowed` on each resourcesRefs item is a per-object GET that snowplow
+  evaluates AFTER this RESTAction has answered (resolvers/widgets/resourcesrefs/resolve.go). The Menu
+  applies the rule (Menu.schema.json items[].home; navModel landingOf): the first allowed route item
+  with `home: true`, else the first allowed route item. More than one home is a chart error
+  (scripts/lint-nav-home.py); should one ship, the first in nav-order wins.
+
   Until now the nav was two static sources, and neither survived a second portal chart: items
   written out in menu.sidebar-nav.yaml, plus a BUILD-TIME `.Files.Glob` over nav fragments inside
   THIS chart. A page shipped by another chart could never contribute an entry, which is why
@@ -214,6 +224,7 @@ spec:
       | ( (if $linkOnly
              then { path: $a["krateo.io/nav-path"], page: $slug, order: $ord, linkOnly: true }
              else { path: $a["krateo.io/nav-path"], page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root }
+                  + (if ($a["krateo.io/nav-home"] // "") == "true" then { home: true } else {} end)
            end)
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
           + (if $a["krateo.io/nav-icon"]  then { icon:  $a["krateo.io/nav-icon"]  } else {} end)
