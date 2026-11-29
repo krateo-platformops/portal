@@ -24,7 +24,8 @@
   core-provider older than the reason): null, never a guess. A paused definition is the caller's to
   leave out (blueprint-detail does, by cdState: its header reads Paused alone).
 
-  Included by blueprints-page's blueprint-detail. Defs only, on ONE line with no single quote, no `#`
+  Included by blueprints-page's blueprint-detail, which also takes the SchemaDefaultsDiffer sentence
+  from it for schemaDefaults (portal#576). Defs only, on ONE line with no single quote, no `#`
   and no template delimiter, so it can open a jq program anywhere. COPIED byte-identical into
   blueprints-page (scripts/test-copied-helpers.py), because a define lives in the chart that declares it.
 */}}

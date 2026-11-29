@@ -1,0 +1,8 @@
+{{/* A blueprint's form defaults differ from its chart's values (core-provider 2.13.137, portal#576): */}}
+{{/* ONE neutral (info) notice under the header, never an alert or an incident, for everyone who can open */}}
+{{/* the page. The action sentence is core-provider's own words, from the generated reason table for */}}
+{{/* SchemaDefaultsDiffer (_reason-actions.tpl), built by blueprint-detail's schemaDefaults. The fields */}}
+{{/* are the Alert's own `rows` (frontend 1.8.125), monospace; above 3 they sit under a disclosure */}}
+{{/* "Show the N fields" (rowsFold, the -folded sibling Alert), 3 or fewer are drawn open (this one, no rowsFold key). Mounted by page-blueprint-detail only */}}
+{{/* when status.schemaDefaults is present. Approved mockup: https://claude.ai/artifact/WmME7NoHKtz4LE78EVPk35 */}}
+{{ include "blueprints.defaultsAlert" (dict "root" $ "name" "alert-blueprint-detail-defaults" "folded" false) }}

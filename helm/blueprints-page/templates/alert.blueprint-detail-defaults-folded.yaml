@@ -1,0 +1,2 @@
+{{/* The folded shape of alert-blueprint-detail-defaults (above 3 fields): same Alert plus rowsFold. See _defaults-alert.tpl. */}}
+{{ include "blueprints.defaultsAlert" (dict "root" $ "name" "alert-blueprint-detail-defaults-folded" "folded" true) }}

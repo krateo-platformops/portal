@@ -40,6 +40,8 @@ spec:
     items:
       - resourceRefId: blueprint-detail-page-header
       - resourceRefId: blueprint-detail-grid
+  {{/* Between them, only when core-provider reports status.schemaDefaults (portal#576), the neutral notice */}}
+  {{/* "Form defaults differ from the chart's values"; absent field, no notice. */}}
   {{/* `.to` is the raw URL query param (extras merge is non-overwriting, and blueprint-detail's */}}
   {{/* filter emits no `to` key, so the extras value survives); `.currentVersion` comes from the */}}
   {{/* RA. Equal / absent / cleared ⇒ the impact card is not mounted and never fetched. */}}
@@ -48,6 +50,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
         + (if (.definitionAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-definition-failed" } ] else [] end)
+        + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
         + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
   resourcesRefs:
@@ -61,6 +64,18 @@ spec:
       - id: alert-blueprint-detail-definition-failed
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-detail-definition-failed
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-blueprint-detail-defaults
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-blueprint-detail-defaults
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-blueprint-detail-defaults-folded
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-blueprint-detail-defaults-folded
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
