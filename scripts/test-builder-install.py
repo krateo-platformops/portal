@@ -123,9 +123,23 @@ class Chart:
 # jq module directories passed as -L, so a filter's `include "<name>";` loads what snowplow's
 # ModuleLoader loads: a caller that runs such a filter appends snowplow-path's jq_modules().
 JQ_LIBS = []
+# A test that needs one clock for the fixtures AND the filter sets this to epoch seconds: jq's `now`
+# then answers it instead of the wall clock (a `def now:` placed after any import/include lines,
+# so the filter under test is unchanged and cannot see a second reading across an hour boundary).
+CLOCK = None
+
+
+def pin_clock(program, epoch):
+    lines = program.split('\n')
+    i = 0
+    while i < len(lines) and (not lines[i].strip() or re.match(r'\s*(import|include)\s', lines[i])):
+        i += 1
+    return '\n'.join(lines[:i] + [f'def now: {epoch!r};'] + lines[i:])
 
 
 def jq(program, data):
+    if CLOCK is not None:
+        program = pin_clock(program, CLOCK)
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
         fh.write(program)
         path = fh.name
