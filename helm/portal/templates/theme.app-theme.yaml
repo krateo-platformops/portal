@@ -18,6 +18,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    {{/* Helm reads this from the LIVE object, so it must roll BEFORE the release that stops shipping */}}
+    {{/* this template (S9: the Settings > Platform form becomes the Theme's only writer). Without it */}}
+    {{/* that later release would delete the admin's app-theme. */}}
+    "helm.sh/resource-policy": keep
 spec:
   {{/* Empty on purpose: the widget is still mounted, so a tenant overrides by adding keys here. */}}
   widgetData: {}
