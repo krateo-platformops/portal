@@ -1070,14 +1070,6 @@ jobs:
       - name: Copied helpers match their portal source
         run: python3 scripts/test-copied-helpers.py
 
-      # Release N of the S9 hand-over: app-theme carries helm.sh/resource-policy keep BEFORE the release
-      # that stops shipping it, because Helm reads the policy from the live object.
-      - name: The shipped app-theme keeps (S9 hand-over, release N)
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/test-theme-keep.py
-
       # installer's CI reads retracted-versions.yaml over every pin and refuses a listed version. A
       # malformed entry would match nothing there, so it is checked here: only this repo's charts,
       # plain semver, and both the retracted version and its `use` published (helm show chart).
