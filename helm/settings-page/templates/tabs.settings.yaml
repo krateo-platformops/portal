@@ -1,0 +1,33 @@
+{{/* Settings → the two tabs. "Users" is what the page held before, unchanged; "Platform" is the */}}
+{{/* tenant Theme (editable) and what was set at install time (read-only). `?tab=platform` opens the */}}
+{{/* second (the tab is page state: switching refetches nothing). */}}
+kind: Tabs
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-tabs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - flexes
+    items:
+    - label: Users
+      resourceRefId: settings-tab-users
+    - label: Platform
+      resourceRefId: settings-tab-platform
+  resourcesRefs:
+    items:
+    - id: settings-tab-users
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-tab-users
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: settings-tab-platform
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-tab-platform
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

@@ -1,0 +1,33 @@
+{{/* Settings → Users tab: today's content, unchanged — the users panel, then the line pointing at */}}
+{{/* /audit. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-tab-users
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - cards
+    - markdowns
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: settings-users-card
+    - resourceRefId: settings-audit-trail-link
+  resourcesRefs:
+    items:
+    - id: settings-users-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-users-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-audit-trail-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-audit-trail-link
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET

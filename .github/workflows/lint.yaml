@@ -465,6 +465,11 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Platform: the Theme form (create or update, reset, the failed state), the
+          # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
+          # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
+          # is released: the same signal lint-pinned-crds gives.
+          python3 scripts/test-settings-platform.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the
@@ -1064,14 +1069,6 @@ jobs:
 
       - name: Copied helpers match their portal source
         run: python3 scripts/test-copied-helpers.py
-
-      # Release N of the S9 hand-over: app-theme carries helm.sh/resource-policy keep BEFORE the release
-      # that stops shipping it, because Helm reads the policy from the live object.
-      - name: The shipped app-theme keeps (S9 hand-over, release N)
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/test-theme-keep.py
 
       # installer's CI reads retracted-versions.yaml over every pin and refuses a listed version. A
       # malformed entry would match nothing there, so it is checked here: only this repo's charts,

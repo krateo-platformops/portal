@@ -1,0 +1,13 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-signin-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Changing this is done by the installer and restarts the sign-in service, so it is not editable here.
+    type: secondary
+  resourcesRefs:
+    items: []

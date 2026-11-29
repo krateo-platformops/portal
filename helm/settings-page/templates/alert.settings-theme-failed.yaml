@@ -1,0 +1,15 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-failed-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: error
+    showIcon: true
+    title: The theme can't be read
+    description: The portal could not load the current theme, so the form is hidden to avoid saving over it.
+  resourcesRefs:
+    items: []

@@ -1,0 +1,33 @@
+{{/* The Theme could not be read: one error Alert, and Try again beside it (Alert has no action of its */}}
+{{/* own). Try again re-reads: a read-only action, after which the engine refetches every widget. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - alerts
+    - buttons
+    align: flex-start
+    gap: middle
+    items:
+    - resourceRefId: settings-theme-failed-alert
+    - resourceRefId: settings-theme-retry
+  resourcesRefs:
+    items:
+    - id: settings-theme-failed-alert
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-failed-alert
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: settings-theme-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

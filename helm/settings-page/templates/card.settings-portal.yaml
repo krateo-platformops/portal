@@ -1,0 +1,27 @@
+{{/* Settings → Platform → Portal: a read-only panel, marked as set at install time. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-portal-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Portal
+    titleVariant: eyebrow
+    variant: outlined
+    extra: Set at install time
+    extraVariant: tag
+    allowedResources:
+    - descriptions
+    items:
+    - resourceRefId: settings-portal-facts
+  resourcesRefs:
+    items:
+    - id: settings-portal-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-portal-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET

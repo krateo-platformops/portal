@@ -1,0 +1,120 @@
+{{/* Settings → Platform → Theme: the white-label form. A COMPOSABLE Form (its `items` are form-control */}}
+{{/* widgets named after the Theme's own field paths), so the page can lay it out in sections beside a */}}
+{{/* live preview; a schema-driven Form would give a section rail instead. */}}
+{{/* */}}
+{{/* CREATE OR UPDATE. The Theme may not exist yet (the chart no longer ships one, so the UI is its only */}}
+{{/* writer). platform-settings says which (`.theme.state`), and the form picks its ONE submit action */}}
+{{/* from that: `save-create` (a POST, application/json) while the Theme is absent, `save-update` (a */}}
+{{/* merge-PATCH, application/merge-patch+json) once it exists. Two actions rather than one with a */}}
+{{/* verb that varies, because the two verbs need different Content-Types; the choice is data */}}
+{{/* (`submitActionId`, templated below), not a branch in the frontend. If someone else creates the */}}
+{{/* Theme between this form loading and Save, the create is refused (409) and the person is told to */}}
+{{/* reload; nothing is overwritten. */}}
+{{/* */}}
+{{/* THE SAVE CONFIRMATION lists what changes, old to new (`confirmation.changes`: the Form fills */}}
+{{/* from/to from what it opened with). Cleared fields are written as unset: see _theme.tpl. */}}
+{{/* */}}
+{{/* kind and apiVersion come from the ref (snowplow serves them in its payload); the create's name and */}}
+{{/* namespace go through payloadToOverride because a create ref's served metadata is blank. */}}
+{{- $ns := .Release.Namespace }}
+{{- $sections := include "settings.theme.sections" . | fromYamlArray }}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    allowedResources:
+      - rows
+    submitActionId: save-update
+    submitDisabledWhenPristine: true
+    initialValues: {}
+    buttonConfig:
+      primary:
+        label: Save theme
+      secondary:
+        label: Discard changes
+    items:
+      - resourceRefId: settings-theme-layout
+    actions:
+      rest:
+        - id: save-create
+          type: rest
+          resourceRefId: theme-create
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: Theme saved
+          errorMessage: '${ if ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Someone else saved a theme while this page was open, so nothing was saved. Reload the page and make your changes again." else ("The theme was not saved. " + (.response.message // "")) end }'
+          loading:
+            display: true
+          payload:
+            metadata:
+              annotations:
+                krateo.io/verbose: "true"
+          payloadToOverride:
+            - { name: metadata.name, value: app-theme }
+            - { name: metadata.namespace, value: {{ $ns }} }
+            - name: spec.widgetData
+              value: '{{ include "settings.theme.createJq" . }}'
+          confirmation:
+            title: Save the theme?
+            message: This changes the theme for everyone using this Platform. The change is recorded in the audit trail under your name.
+            okLabel: Save theme
+            changes:
+{{- range $s := $sections }}{{ range $f := $s.fields }}
+              - { name: {{ $f.name }}, label: {{ $f.label | quote }} }
+{{- end }}{{ end }}
+        - id: save-update
+          type: rest
+          resourceRefId: theme-update
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Theme saved
+          errorMessage: '${ if ((.response.code // 0) == 404 or (.response.reason // "") == "NotFound") then "The theme no longer exists, so nothing was saved. Reload the page and make your changes again." else ("The theme was not saved. " + (.response.message // "")) end }'
+          loading:
+            display: true
+          payloadToOverride:
+            - name: spec.widgetData
+              value: '{{ include "settings.theme.updateJq" . }}'
+          confirmation:
+            title: Save the theme?
+            message: This changes the theme for everyone using this Platform. The change is recorded in the audit trail under your name.
+            okLabel: Save theme
+            changes:
+{{- range $s := $sections }}{{ range $f := $s.fields }}
+              - { name: {{ $f.name }}, label: {{ $f.label | quote }} }
+{{- end }}{{ end }}
+  widgetDataTemplate:
+    {{/* What the form opens with: every field, the saved value or empty. */}}
+    - forPath: initialValues
+      expression: '${ .theme.initialValues }'
+    {{/* The one submit action: create while there is no Theme, update otherwise. */}}
+    - forPath: submitActionId
+      expression: '${ if .theme.state == "absent" then "save-create" else "save-update" end }'
+  resourcesRefs:
+    items:
+      - id: settings-theme-layout
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-layout
+        namespace: {{ $.Values.namespace }}
+        resource: rows
+        verb: GET
+      {{/* The create: a POST to the collection (no name, no namespace: both go in the body). */}}
+      - id: theme-create
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        resource: themes
+        verb: POST
+      {{/* The update: a PATCH of app-theme, in the namespace the shell reads it from. */}}
+      - id: theme-update
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: app-theme
+        namespace: {{ $ns }}
+        resource: themes
+        verb: PATCH

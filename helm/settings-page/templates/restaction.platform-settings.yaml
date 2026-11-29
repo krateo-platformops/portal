@@ -1,0 +1,142 @@
+{{/* Settings → Platform — what the Platform tab shows, in one read.                                  */}}
+{{/*                                                                                                 */}}
+{{/*   .theme    the tenant Theme (app-theme), as the form needs it:                                   */}}
+{{/*               state          present | absent | failed. `absent` is the apiserver's 404: nothing    */}}
+{{/*                              has been saved yet, so Save CREATES the Theme. `failed` is anything     */}}
+{{/*                              else (403, 5xx, nothing came back): the form is hidden, because a form  */}}
+{{/*                              opened on a Theme that could not be read would save over it.            */}}
+{{/*               initialValues  every field the form edits, keyed by the Theme's own path (a            */}}
+{{/*                              composable Form's fields are flat names, `token.colorPrimary`), the      */}}
+{{/*                              saved value or "" — every key present, so the form can tell a first     */}}
+{{/*                              edit from none.                                                         */}}
+{{/*   .install  the read-only cards, as label/value rows. SET AT INSTALL TIME: read from the            */}}
+{{/*             Authn, Frontend and Portal compositions' own spec, found through their                  */}}
+{{/*             CompositionDefinition (the group version differs per install). NEVER from a Secret.      */}}
+{{/*             A value that cannot be read says "Not available", never a guess.                         */}}
+{{/*                                                                                                 */}}
+{{/* Each composition step is gated by its CompositionDefinition's status (the input gate,             */}}
+{{/* scripts/lint-ra-paths.py): no definition, no call. Every step is continueOnError, so a caller     */}}
+{{/* who may not read one still gets the page, with "Not available" where it would have shown.         */}}
+{{- $ns := .Release.Namespace }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: platform-settings
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    {{/* The Theme. A 404 here is the normal first-run answer, not a fault (see `state`). */}}
+    - name: theme
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ $ns }}/themes/app-theme
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: themeError
+    {{- range $c := list (dict "key" "authn" "name" "authn") (dict "key" "frontend" "name" "frontend") (dict "key" "portal" "name" "portal") }}
+    {{/* The CompositionDefinition says which group version and plural the composition has. */}}
+    - name: {{ $c.key }}Def
+      path: /apis/core.krateo.io/v1alpha1/namespaces/{{ $ns }}/compositiondefinitions/{{ $c.name }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: {{ $c.key }}DefError
+      filter: >
+        { apiVersion: (.{{ $c.key }}Def.status.apiVersion // ""), resource: (.{{ $c.key }}Def.status.resource // "") }
+    {{/* The composition itself, by name. The iterator splits apiVersion into group and version so each */}}
+    {{/* value spliced into the path is one segment (the same shape as blueprint-detail's comps). */}}
+    - name: {{ $c.key }}
+      dependsOn:
+        name: {{ $c.key }}Def
+        iterator: '[ .{{ $c.key }}Def | objects | select((.apiVersion // "") | test("^[^/]+/[^/]+$")) | select((.resource // "") != "") | { resource: .resource } + ((.apiVersion | split("/")) as $p | { group: $p[0], version: $p[1] }) ]'
+      path: ${ "/apis/" + .group + "/" + .version + "/namespaces/{{ $ns }}/" + .resource + "/{{ $c.name }}" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: {{ $c.key }}Error
+    {{- end }}
+  filter: >
+    def na: "Not available";
+    def unset: "Not set";
+    def isobj: type == "object";
+    def errs($k): ((.[$k] // []) | if type == "array" then . else [.] end);
+    def text: if . == null then "" elif type == "string" then . else tostring end;
+    def v: if . == null or . == "" then "" else . end;
+    def seconds: [ scan("([0-9]+)(h|m|s)") | ({ "h": 3600, "m": 60, "s": 1 }[.[1]]) * (.[0] | tonumber) ] | add;
+    def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
+    def lasts:
+      text as $d
+      | if ($d | test("^([0-9]+(h|m|s))+$")) then
+          ($d | seconds) as $s
+          | if $s <= 0 then na
+            elif ($s % 3600) == 0 then "Sign-in lasts \(plural($s / 3600 | floor; "hour"))"
+            elif ($s % 60) == 0 then "Sign-in lasts \(plural($s / 60 | floor; "minute"))"
+            else "Sign-in lasts \(plural($s; "second"))" end
+        else na end;
+    def read($k): (.[$k] | objects) // null;
+    def row($label; $value): { label: $label, value: $value };
+    def orunset: if . == "" then unset else . end;
+    (.theme | if type == "object" and .kind == "Theme" then . else null end) as $t
+    | errs("themeError") as $te
+    | (if $t != null then "present"
+       elif ($te | length) > 0 and ($te | all(isobj and ((.code // 0) == 404))) then "absent"
+       else "failed" end) as $state
+    | ($t.spec.widgetData // {}) as $w
+    | read("authn") as $authn
+    | read("frontend") as $fe
+    | read("portal") as $portal
+    | ($fe.spec.config // {}) as $cfg
+    | ($fe.spec.login // {}) as $login
+    | def flag($k; $on; $off): if $fe == null then na else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
+      {
+        theme: {
+          state: $state,
+          metadata: (if $t == null then {} else ($t.metadata | { resourceVersion: .resourceVersion, annotations: (.annotations // {}), labels: (.labels // {}) } | with_entries(select(.value != null and .value != {}))) end),
+          initialValues: {
+            "mode": ($w.mode | v),
+            "token.fontSize": ($w.token.fontSize | v),
+            "token.fontFamily": ($w.token.fontFamily | v),
+            "token.colorPrimary": ($w.token.colorPrimary | v),
+            "token.colorBgContainer": ($w.token.colorBgContainer | v),
+            "token.colorBgLayout": ($w.token.colorBgLayout | v),
+            "token.colorBorder": ($w.token.colorBorder | v),
+            "token.colorText": ($w.token.colorText | v),
+            "custom.sidebar.bgGradientStart": ($w.custom.sidebar.bgGradientStart | v),
+            "custom.sidebar.bgGradientEnd": ($w.custom.sidebar.bgGradientEnd | v),
+            "custom.menu.itemColor": ($w.custom.menu.itemColor | v),
+            "custom.menu.itemHoverColor": ($w.custom.menu.itemHoverColor | v),
+            "custom.menu.itemSelectedBg": ($w.custom.menu.itemSelectedBg | v),
+            "custom.menu.itemSelectedColor": ($w.custom.menu.itemSelectedColor | v),
+            "logo.url": ($w.logo.url | v),
+            "logo.alt": ($w.logo.alt | v)
+          }
+        },
+        install: {
+          signIn: [ row("Session length"; if $authn == null then na else ($authn.spec.env.AUTHN_KUBECONFIG_CRT_EXPIRES_IN | lasts) end) ],
+          signInPage: (
+            if $fe == null then
+              [ row("Installation name"; na), row("Logo"; na), row("Headline"; na), row("Subtitle"; na), row("Highlights"; na), row("Request account link"; na) ]
+            else
+              [ row("Installation name"; ($login.installationName | v | orunset)),
+                row("Logo"; (($login.logoUrl | v) as $u | ($login.logoAlt | v) as $a
+                  | if $u == "" and $a == "" then unset
+                    elif $u == "" then $a
+                    else (($u | sub("^https?://"; "")) as $short | if $a == "" then $short else "\($a) (\($short))" end) end)),
+                row("Headline"; ($login.headline | v | orunset)),
+                row("Subtitle"; ($login.subtitle | v | orunset)),
+                row("Highlights"; (($login.highlights // []) | if type == "array" and length > 0 then (map(text) | join(" · ")) else unset end)),
+                row("Request account link"; ($login.requestAccountUrl | v | orunset)) ]
+            end),
+          portal: [
+            row("Platform name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
+            row("Agentiko"; if $fe == null then na elif ($cfg.AUTOPILOT_AVAILABLE | text) == "false" then "Off" elif ($cfg.AUTOPILOT_API_BASE_URL | text) != "" then "On" else "Off" end),
+            row("Voice input"; if $fe == null then na elif ($cfg.AUTOPILOT_VOICE_TRANSCRIBE_URL | text) != "" then "On" else "Off" end),
+            row("Live refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; "On"; "Off")),
+            row("Change provenance"; flag("PROVENANCE_ENABLED"; "On"; "Off"))
+          ]
+        }
+      }

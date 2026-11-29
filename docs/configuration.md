@@ -90,5 +90,6 @@ namespace. Only a root addressed by `resourceRefId` can be installed elsewhere; 
   helm-repo index; unmigrated — see [overview](./overview.md)).
 - `clickhouse-endpoint` Secret — `http://krateo-clickstack-clickhouse-clickhouse-headless.<ns>.svc:8123`,
   the observability metrics source.
-- `theme.app-theme` — tenant brand tokens (default: font only; `colorPrimary` and the
-  sidebar rail deliberately left to the frontend's per-mode derivation).
+- `theme.app-theme` — tenant brand tokens. NOT shipped by the chart: Settings > Platform creates it
+  on the first save and is its only writer, so a fresh install has none and the portal uses its own
+  default theme. The `settings-page` chart's `editorGroups` say who may save it.

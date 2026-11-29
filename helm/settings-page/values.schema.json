@@ -2,6 +2,14 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "editorGroups": {
+      "description": "Groups that may EDIT the tenant Theme on Settings > Platform: create it (the first save) and update it. Namespaced Role + RoleBinding in the release namespace, where the Theme lives; never a ClusterRole. A group that is only a reader sees the form's values but its save is refused by the apiserver. `admins` is cluster-admin already when the admin user is enabled, so this matters for a group that is not. No schema default, as for readerGroups: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
+      "items": {
+        "type": "string"
+      },
+      "title": "editorGroups",
+      "type": "array"
+    },
     "namespace": {
       "default": "krateo-settings",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for \u2014 a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays wherever the composition is created; only the page objects live here.",

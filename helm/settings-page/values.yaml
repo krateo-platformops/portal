@@ -11,3 +11,10 @@ namespace: krateo-settings
 # @schema
 readerGroups:
   - admins
+
+# @schema
+# description: Groups that may EDIT the tenant Theme on Settings > Platform: create it (the first save) and update it. Namespaced Role + RoleBinding in the release namespace, where the Theme lives; never a ClusterRole. A group that is only a reader sees the form's values but its save is refused by the apiserver. `admins` is cluster-admin already when the admin user is enabled, so this matters for a group that is not.
+# type: array
+# @schema
+editorGroups:
+  - admins

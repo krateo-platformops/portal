@@ -16,7 +16,7 @@ Checks, in both directions:
   - every key the schema describes has a default in values.yaml
   - the default's JSON type matches the type the schema declares
   - a key an INSTALL must be able to override declares no schema default at all
-    (authorization: readerGroups/requesterGroups; per-install policy: deskActions, servicePicker*)
+    (authorization: readerGroups/editorGroups/requesterGroups; per-install policy: deskActions, servicePicker*)
 
 Exit 1 on any disagreement. Run: python3 scripts/lint-values-schema.py
 """
@@ -72,7 +72,7 @@ CHARTS = sorted(os.path.dirname(p) for p in glob.glob(os.path.join(ROOT, 'helm',
 # An empty-string default is still a default: materialized, it stops an install ENABLING the
 # service picker. A key absent from a chart is simply not checked, so listing them is free for the
 # other sixteen.
-NO_SCHEMA_DEFAULT = ('deskActions', 'readerGroups', 'requesterGroups',
+NO_SCHEMA_DEFAULT = ('deskActions', 'editorGroups', 'readerGroups', 'requesterGroups',
                      'servicePickerName', 'servicePickerNamespace')
 JSON_TYPE = {dict: 'object', list: 'array', str: 'string', bool: 'boolean',
              int: 'integer', float: 'number', type(None): 'null'}

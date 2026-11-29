@@ -122,10 +122,10 @@ def check_note_above_the_table():
     note = tbi.resolved_widget(CHART, 'Paragraph', 'settings-users-note', {}, {}, 'settings-users-note')
     expect(f, 'note', {k: note['spec']['widgetData'].get(k) for k in ('text', 'type')},
            {'text': NOTE, 'type': 'secondary'})
-    # The note and the table are the Users panel's, which the page stacks under its header.
-    page = CHART.get('Flex', 'page-settings')['spec']
-    if 'settings-users-card' not in [i['resourceRefId'] for i in page['widgetData']['items']]:
-        f.append('page-settings does not show the Users panel')
+    # The note and the table are the Users panel's, which the Users tab shows.
+    tab = CHART.get('Flex', 'settings-tab-users')['spec']
+    if 'settings-users-card' not in [i['resourceRefId'] for i in tab['widgetData']['items']]:
+        f.append('the Users tab does not show the Users panel')
     card = CHART.get('Card', 'settings-users-card')['spec']
     refs = {r['id']: r for r in card['resourcesRefs']['items']}
     items = [i['resourceRefId'] for i in card['widgetData']['items']]
@@ -172,15 +172,18 @@ def check_audit_trail_is_on_audit_page():
            sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
                   if 'auditrecords' in json.dumps(d) or 'audit.krateo.io' in json.dumps(d)
                   or any(f'"{n}"' in json.dumps(d) for n in RETIRED)), [])
-    spec = page['spec']
+    # The page is the header over the tabs; the Users tab is today's content, unchanged: the Users panel,
+    # then the audit link.
+    expect(f, 'the page stacks the header, then the tabs',
+           [i['resourceRefId'] for i in page['spec']['widgetData']['items']], ['settings-page-header', 'settings-tabs'])
+    spec = CHART.get('Flex', 'settings-tab-users')['spec']
     items = [i['resourceRefId'] for i in spec['widgetData']['items']]
-    expect(f, 'the page stacks header, Users, then the audit link',
-           items, ['settings-page-header', 'settings-users-card', LINK])
+    expect(f, 'the Users tab stacks the Users panel, then the audit link', items, ['settings-users-card', LINK])
     ref = {r['id']: r for r in spec['resourcesRefs']['items']}.get(LINK) or {}
     expect(f, 'link ref', {k: ref.get(k) for k in ('name', 'namespace', 'resource', 'verb')},
            {'name': LINK, 'namespace': settings_ns, 'resource': 'markdowns', 'verb': 'GET'})
     if 'markdowns' not in spec['widgetData']['allowedResources']:
-        f.append('page-settings does not allow markdowns')
+        f.append('the Users tab does not allow markdowns')
     # Looked up without raising, so every other finding above and below still reports.
     try:
         text = tbi.resolved_widget(CHART, 'Markdown', LINK, {}, {}, LINK)['spec']['widgetData']['markdown']

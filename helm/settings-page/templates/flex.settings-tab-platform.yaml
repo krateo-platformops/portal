@@ -1,0 +1,54 @@
+{{/* Settings → Platform tab: the Theme (editable), then the three install-time cards (read-only), */}}
+{{/* then the footnote on what this tab does not hold. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-tab-platform
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - cards
+    - paragraphs
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: settings-theme-card
+    - resourceRefId: settings-signin-card
+    - resourceRefId: settings-signinpage-card
+    - resourceRefId: settings-portal-card
+    - resourceRefId: settings-platform-footnote
+  resourcesRefs:
+    items:
+    - id: settings-theme-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-signin-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-signin-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-signinpage-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-signinpage-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-portal-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-portal-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-platform-footnote
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-platform-footnote
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

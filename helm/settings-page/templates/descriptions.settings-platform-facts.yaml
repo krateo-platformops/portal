@@ -1,0 +1,69 @@
+{{/* Settings → Platform → Sign-in: how long a sign-in lasts, read from the Authn composition (never a */}}
+{{/* Secret). "Not available" when it cannot be read. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-signin-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ .install.signIn }'
+  resourcesRefs:
+    items: []
+---
+{{/* Settings → Platform → Sign-in page: the branding the sign-in page was installed with, read from the */}}
+{{/* Frontend composition's `login`. "Not set" is a value that was left unset; "Not available" is one */}}
+{{/* that could not be read. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-signinpage-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ .install.signInPage }'
+  resourcesRefs:
+    items: []
+---
+{{/* Settings → Platform → Portal: the Platform's name (the Portal composition) and the switches the */}}
+{{/* Frontend composition was installed with. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-portal-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ .install.portal }'
+  resourcesRefs:
+    items: []
