@@ -889,9 +889,17 @@ def check_decisions(chart):
 # The dashboard: layout, facets, states and cards, figures, search, charts, the table view
 # ---------------------------------------------------------------------------------------------
 
-TODAY = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+# ONE clock for the fixtures, the expectations and the filters: the RESTAction's jq `now` answers NOW
+# (tbi.CLOCK), so no hour or day boundary can fall between two readings of the wall clock.
+# PLATFORM_REVIEW_NOW (ISO 8601, e.g. 2026-11-29T06:00:00.5Z) pins it to test a boundary.
+if os.environ.get('PLATFORM_REVIEW_NOW'):
+    NOW = datetime.datetime.fromisoformat(os.environ['PLATFORM_REVIEW_NOW'].replace('Z', '+00:00'))
+else:
+    NOW = datetime.datetime.now(datetime.timezone.utc)
+tbi.CLOCK = NOW.timestamp()
+TODAY = NOW.strftime('%Y-%m-%d')
 # Decided three hours ago: inside every range, so Merged and Rejected list it.
-RECENT = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
+RECENT = (NOW - datetime.timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
 RKX = ['projects', 'kind', 'repo', 'today', 'q', 'view', 'state', 'range']
 MD = {'fmt': 'markdown', 'content': '# notes\n'}
 OVP = [
@@ -1172,7 +1180,6 @@ def iso(delta):
 
 
 H, DAY = datetime.timedelta(hours=1), datetime.timedelta(days=1)
-NOW = datetime.datetime.now(datetime.timezone.utc)
 TIMED = [
     proposal('p-t1', iso(2 * H), 'Two hours old', subject='t/1'),
     proposal('p-t2', iso(30 * H), 'Thirty hours old', kind='Widget', content=FORM, subject='t/2'),
