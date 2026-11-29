@@ -20,8 +20,8 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: the Platform tab's ColorPicker and
   # ThemePreview widgets, a Form that holds Rows, and `confirmation.changes` (frontend, branch
-  # feat/settings-platform). PLACEHOLDER: 1.8.133 is the next patch after the latest tag (1.8.132) when this
+  # feat/settings-platform). PLACEHOLDER: 1.8.135 is the next patch after the latest tag (1.8.134) when this
   # was written; set it to the version that actually carries them when that is released. Until it is
   # published, lint-pinned-crds cannot pull the floor and fails, which is the signal that the chart
   # must not be pinned ahead of the CRDs. Installer's check-chart-requires-floors refuses a pin below it.
-  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  krateo.io/requires-frontend-crd: ">= 1.8.135"
