@@ -301,12 +301,37 @@ def check_ask_label_sees_both_spellings():
     return []
 
 
+def check_runtime_created_refs():
+    """X13 and X5 know what is created at runtime and what an action targets, and nothing more.
+
+    The clean fixture holds a Form that POSTs and PATCHes a Theme and a Layout that mounts it as an
+    effect: silent. The violations fixture holds the controls: a PATCH of a kind nothing POSTs, a GET
+    that is not an effect, an effect id its Layout does not list, and a Form that holds a Table beside
+    its write target. Each must still be reported BY NAME, and the legitimate targets must not be."""
+    failures = []
+    _, out, _ = run('violations.yaml', 'missing-target')
+    for ghost in ('ghost-patched', 'ghost-read', 'ghost-unlisted'):
+        if ghost not in out:
+            failures.append(f'missing-target: the control ref {ghost} was not reported (a carve-out is too wide)')
+    _, out, _ = run('violations.yaml', 'containment')
+    if 'allowedResources (rows)' not in out:
+        failures.append('containment: a real child beside an action target was not reported')
+    if 'x5-write' in out or 'runtime-create' in out or 'runtime-update' in out:
+        failures.append('containment: an action target was counted as a child')
+    for rule in ('missing-target', 'containment'):
+        code, out, _ = run('clean.yaml', rule)
+        if code != 0 or 'runtime' in out:
+            failures.append(f'{rule}: reported a runtime-created or action-target ref as a violation\n{out}')
+    return failures
+
+
 def main():
     global RULES
     RULES = _rules()
     failures = []
     failures += check_page_discovery_guard()
     failures += check_ask_label_sees_both_spellings()
+    failures += check_runtime_created_refs()
     for rule in RULES:
         if rule in CORPUS_RULES:
             continue

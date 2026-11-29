@@ -551,3 +551,70 @@ metadata:
 spec:
   filter: '{ rows: [ .items[] | { sevColor: ({ Open: "#cf1322" }[.state] // "#8c8c8c") } ] }'
 
+---
+# X13 CONTROLS for the runtime-created carve-outs: each is a ref to a CR the set does not have, and
+# none of the three roles applies. A PATCH of a kind nothing POSTs, a GET that is not a Layout effect,
+# and an effect-looking id that its own Layout does not list.
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: x13-controls
+spec:
+  widgetData:
+    items: []
+  resourcesRefs:
+    items:
+    - id: patched
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: ghost-patched
+      resource: statistics
+      verb: PATCH
+    - id: read
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: ghost-read
+      resource: themes
+      verb: GET
+---
+kind: Layout
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: x13-not-an-effect
+spec:
+  widgetData:
+    effects: []
+  resourcesRefs:
+    items:
+    - id: unlisted
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: ghost-unlisted
+      resource: themes
+      verb: GET
+---
+# X5 CONTROL: an action target is not a child, but a real child still is. This Form declares rows and
+# holds a Table beside its (legitimate) write target.
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: x5-form-with-action
+spec:
+  widgetData:
+    allowedResources:
+    - rows
+    items:
+    - resourceRefId: a-table
+    actions:
+      rest:
+      - id: save
+        type: rest
+        resourceRefId: x5-write
+        headers: []
+  resourcesRefs:
+    items:
+    - id: a-table
+      name: a-table
+      resource: tables
+      verb: GET
+    - id: x5-write
+      name: x5-target
+      resource: themes
+      verb: PATCH

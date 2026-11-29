@@ -520,13 +520,29 @@ def rule_missing_target(crs):
         if plural:
             by_plural.setdefault(plural, set()).add(name)
 
+    # WHAT MAY NOT EXIST YET, by role, so no ref needs an exemption of its own:
+    #   * a POST target is being CREATED: by definition it is not there yet;
+    #   * a PATCH/PUT/DELETE target of a kind the set also POSTs (same group version and plural) is an
+    #     object the UI creates at runtime and then edits: the create is declared right beside it;
+    #   * a Layout's `effects` are optional: the frontend reads a 404 for one as "nothing to apply"
+    #     (WidgetRenderer `optional`), so an effect whose object is created at runtime (the tenant
+    #     Theme, until its first save) is not a parent silently losing a child.
+    # Anything else that names a CR the set does not have is still the deletion hazard above.
+    created_at_runtime = {(str(r.get('apiVersion') or ''), r.get('resource'))
+                          for _, d in crs for r in refs_of(d) if r.get('verb') == 'POST'}
     out = []
     for fname, doc in crs:
+        effects = set(e for e in (widget_data(doc).get('effects') or []) if isinstance(e, str))
         for ref in refs_of(doc):
             plural, name = ref.get('resource'), ref.get('name')
             api = str(ref.get('apiVersion') or '')
             # Only widget CRs live in this chart's template set; anything else is out of scope.
             if not plural or not name or 'widgets.templates.krateo.io' not in api:
+                continue
+            verb = ref.get('verb')
+            if name not in names and (verb == 'POST'
+                                      or (verb in ('PATCH', 'PUT', 'DELETE') and (api, plural) in created_at_runtime)
+                                      or ref.get('id') in effects):
                 continue
             # PRIMARY — plural-INDEPENDENT. Does a widget CR with this name exist at all? This is
             # the deletion hazard, and needing no plural knowledge means a stale or missing mapping
@@ -543,6 +559,10 @@ def rule_missing_target(crs):
             if plural in by_plural and name not in by_plural[plural]:
                 out.append((fname, f'resourcesRefs -> {name} exists but is not a `{plural}` — wrong resource for its kind'))
     return out
+
+
+# Where in widgetData a `resourceRefId` is an action's target and not a child (see rule_containment).
+ACTION_PATHS = ('actions', 'widgetActions')
 
 
 def rule_containment(crs):
@@ -596,7 +616,13 @@ def rule_containment(crs):
             for r in refs:
                 if isinstance(r, dict) and r.get('id') and r.get('resource'):
                     by_id[r['id']] = r['resource']
-        static = [v for p, v in walk_strings(wd) if p.endswith('resourceRefId')]
+        # CHILDREN ONLY. An action's `resourceRefId` (actions.rest[], its ops[], navigate, openDrawer,
+        # openModal, a Card's widgetActions) names what the action DOES (a write's target, a page, a
+        # drawer's content), never something the container holds, so it is not judged against
+        # `allowedResources`. A Form that declares the plurals of its fields and POSTs to `themes`
+        # was reported for holding a `themes`.
+        static = [v for p, v in walk_strings(wd)
+                  if p.endswith('resourceRefId') and not p.startswith(ACTION_PATHS)]
         # A templated `items` supersedes the static list; judge the template's literals too.
         for value in (static + template_ref_ids(doc)):
             plural = by_id.get(value)

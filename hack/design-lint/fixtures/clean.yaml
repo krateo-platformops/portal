@@ -484,3 +484,70 @@ spec:
   widgetDataTemplate:
     - forPath: annotations
       expression: '${ [ { style: { fill: "#F2A33C" } } ] }'
+---
+# X13 + X5, RUNTIME-CREATED objects. A Form that creates a Theme (POST), edits it (PATCH of a named
+# one) and holds only a Row: its write targets are not children (X5) and are not missing (X13: a POST
+# target is being created, and the PATCH target is of a kind this set POSTs). The Layout mounts the
+# same Theme as an effect, which the frontend treats as optional (X13).
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: runtime-form
+spec:
+  widgetData:
+    allowedResources:
+    - rows
+    items:
+    - resourceRefId: a-row
+    actions:
+      rest:
+      - id: save-create
+        type: rest
+        resourceRefId: runtime-create
+        headers: []
+      - id: save-update
+        type: rest
+        resourceRefId: runtime-update
+        headers: []
+  resourcesRefs:
+    items:
+    - id: a-row
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: runtime-row
+      resource: rows
+      verb: GET
+    - id: runtime-create
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      resource: themes
+      verb: POST
+    - id: runtime-update
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: runtime-theme
+      resource: themes
+      verb: PATCH
+---
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: runtime-row
+spec:
+  widgetData:
+    items: []
+  resourcesRefs:
+    items: []
+---
+kind: Layout
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: runtime-layout
+spec:
+  widgetData:
+    effects:
+    - runtime-theme
+  resourcesRefs:
+    items:
+    - id: runtime-theme
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: runtime-theme
+      resource: themes
+      verb: GET
