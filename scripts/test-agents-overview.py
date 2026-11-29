@@ -683,7 +683,10 @@ def check_token_usage_tab():
     expect(f, 'the tables: agents, users, groups', items('Flex', 'agents-cost-tables', {}),
            ['agents-cost-agents-card', 'agents-cost-users-card', 'agents-cost-groups-card'])
     # The Overview's token card.
-    hour = int(time.time() // 3600 * 3600)
+    # One reading of the clock for the expectation and the filter's `now`: an hour boundary between
+    # two readings would put the newest bucket one hour apart.
+    tbi.CLOCK = time.time()
+    hour = int(tbi.CLOCK // 3600 * 3600)
     rows = [series_row(hour), series_row(hour - 3 * 3600, inp=3000, out=300, cached=0), series_row(hour - 30 * 3600)]
     out = tbi.resolve(CH, 'agents-token-timeseries', {'series': {'data': rows}}, {'projects': 'p'})
     totals = [p for p in out['totals'] if p['series'] == 'input']
