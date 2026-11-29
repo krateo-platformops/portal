@@ -191,7 +191,13 @@ def main():
         return 1
     for cd in charts:
         chart = os.path.basename(cd)
-        for doc in render(cd):
+        docs = render(cd)
+        # A RESTAction this chart SHIPS lives in the page namespace, and a ref to it there resolves: the
+        # rule below is about refs that name where DATA is, and an object that is rendered right where
+        # the ref says is not that. (Settings > Platform's "Try again" re-reads its own RESTAction.)
+        shipped_restactions = {((d.get('metadata') or {}).get('name'), (d.get('metadata') or {}).get('namespace'))
+                               for d in docs if d.get('kind') == 'RESTAction'}
+        for doc in docs:
             # endpointRef lives on RESTActions, a different API group, so it has to be read
             # before the widget-only filter below -- which is exactly why it went unchecked.
             if doc.get('kind') == 'RESTAction':
@@ -228,6 +234,8 @@ def main():
                                     f'the release namespace. A widget this chart SHIPS lives in '
                                     f'.Values.namespace; only one the portal KEEPS (see '
                                     f'CROSS_CHART) resolves to the shell.')
+                if res == 'restactions' and (item.get('name'), ns) in shipped_restactions:
+                    continue
                 if not is_widget and ns == NSPAGE:
                     findings.append(f'{chart}: {owner} ref {rid} points at {res} (verb '
                                     f'{item.get("verb", "GET")}), which is NOT a widget — so this '
