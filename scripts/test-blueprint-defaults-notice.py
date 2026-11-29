@@ -17,6 +17,9 @@ This runs, over the chart as rendered, blueprint-detail's filter, the page's mou
   dropped           "+N more" as the last row, only when above 0
   action            the sentence is the generated table's (core-provider's JSON via the portal chart),
                     not a string written in the blueprints chart
+rowsFold is an optional object: snowplow ASSIGNS what a widgetDataTemplate expression yields (null stays null,
+jq `empty` becomes ""), so it cannot be omitted conditionally. The page mounts one of two Alerts: the open one
+(no rowsFold template entry) or the -folded one. The resolved widget has NO rowsFold key at 3 or fewer.
 Controls: the Alert's description is also checked against the table with its entry removed (the page then
 says nothing instead of a stale sentence), and a chart that does not carry the notice fails every case.
 BLUEPRINTS_CHART=<dir> runs it against another checkout of the chart (the failing control).
@@ -92,6 +95,7 @@ def main():
     ra = docs[('RESTAction', 'blueprint-detail')]['spec']['filter']
     page_items = expr(docs[('Flex', 'page-blueprint-detail')], 'items')
     alert = docs[('Alert', 'alert-blueprint-detail-defaults')]
+    alert_folded = docs.get(('Alert', 'alert-blueprint-detail-defaults-folded'))
     want_action = generated_action()
     bad = []
 
@@ -104,24 +108,37 @@ def main():
         out = jq(prog, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': compdef(sd),
                         'catalog': {'entries': {}}, 'comps': {'items': []}})
         mounted = [i['resourceRefId'] for i in jq(page_items, out)]
-        alert_wd = {t['forPath']: jq(expr(alert, t['forPath']), out) for t in alert['spec']['widgetDataTemplate']}
+        # the Alert the page mounts, resolved as snowplow does: static widgetData, then every
+        # widgetDataTemplate entry ASSIGNED (a path is set to whatever its expression yields, null included),
+        # so a key that must be absent has to have no template entry at all.
+        shown = [docs[('Alert', m)] for m in mounted if m.startswith('alert-blueprint-detail-defaults')]
+        alert_wd = {}
+        if shown:
+            alert_wd = dict(shown[0]['spec']['widgetData'])
+            for t in shown[0]['spec']['widgetDataTemplate']:
+                alert_wd[t['forPath']] = jq(expr(shown[0], t['forPath']), out)
+        else:
+            alert_wd = {t['forPath']: jq(expr(alert, t['forPath']), out) for t in alert['spec']['widgetDataTemplate']}
         return out, mounted, alert_wd, None
 
     check('the generated action is a sentence about the file to change', want_action.startswith('Align values.schema.json'), True)
     ID = 'alert-blueprint-detail-defaults'
+    IDF = 'alert-blueprint-detail-defaults-folded'
     TITLE = "Form defaults differ from the chart's values"
 
     def fold(al):
-        return al.get('rowsFold')
+        return al.get('rowsFold', 'NO KEY')
+
+    NOFOLD = 'NO KEY'
 
     # absent: nothing
     out, mounted, al, _ = page(None)
     check('absent: the key is null', out.get('schemaDefaults'), None)
-    check('absent: the notice is not mounted', ID in mounted, False)
+    check('absent: no notice is mounted', (ID in mounted, IDF in mounted), (False, False))
     check('absent: the page keeps its header and grid', mounted, ['blueprint-detail-page-header', 'blueprint-detail-grid'])
     check('absent: the Alert draws nothing', (al['title'], al['rows'], al['description']), ('', [], ''))
     out, mounted, _, _ = page({'differ': [], 'dropped': 0})
-    check('present but empty (nothing differs, nothing dropped): nothing', (out.get('schemaDefaults'), ID in mounted), (None, False))
+    check('present but empty (nothing differs, nothing dropped): nothing', (out.get('schemaDefaults'), ID in mounted or IDF in mounted), (None, False))
 
     # one row of each kind
     for label, row, line in (
@@ -132,7 +149,7 @@ def main():
         check(f'{label}: mounted between the header and the grid', mounted, ['blueprint-detail-page-header', ID, 'blueprint-detail-grid'])
         check(f'{label}: the row, inside the Alert', al['rows'], [line])
         check(f'{label}: neutral title and the generated action', (al['title'], al['description']), (TITLE, want_action))
-        check(f'{label}: open, no disclosure', fold(al), None)
+        check(f'{label}: open, no rowsFold key (not null)', fold(al), NOFOLD)
     wd = alert['spec']['widgetData']
     check('the Alert is the neutral info notice with its icon, rows in monospace', (wd['type'], wd['showIcon'], wd['rowsMonospace']), ('info', True, True))
     check('no Flex or Collapse beside the Alert', [k for k in docs if k[1] in ('blueprint-detail-defaults', 'collapse-blueprint-detail-defaults')], [])
@@ -146,10 +163,14 @@ def main():
     # open at 3, folded above
     three = [{'path': f'a.{i}', 'schema': i, 'values': i + 1, 'kind': 'valueDiffers'} for i in range(3)]
     _, _, al, _ = page({'differ': three, 'dropped': 0})
-    check('3 rows: open, no rowsFold', (fold(al), len(al['rows'])), (None, 3))
+    check('3 rows: open, no rowsFold key', (fold(al), len(al['rows'])), (NOFOLD, 3))
     four = three + [{'path': 'a.3', 'schema': 3, 'values': 4, 'kind': 'valueDiffers'}]
-    _, _, al, _ = page({'differ': four, 'dropped': 0})
+    _, m4, al, _ = page({'differ': four, 'dropped': 0})
     check('4 rows: folded, the label counts them', (fold(al), len(al['rows'])), ({'label': 'Show the 4 fields'}, 4))
+    check('4 rows: the folded Alert is the one mounted', [i for i in m4 if i.startswith(ID)], [IDF])
+    check('3 rows: the open Alert is the one mounted', [i for i in page({'differ': three, 'dropped': 0})[1] if i.startswith(ID)], [ID])
+    check('the open Alert has no rowsFold template entry', [t['forPath'] for t in alert['spec']['widgetDataTemplate']], ['title', 'description', 'rows'])
+    check('the folded Alert sets rowsFold', alert_folded is not None and 'rowsFold' in [t['forPath'] for t in alert_folded['spec']['widgetDataTemplate']], True)
     _, _, al, _ = page({'differ': three[:2], 'dropped': 2})
     check('2 listed + 2 dropped = 4: folded on the total, "+2 more" last', (fold(al), al['rows'][-1], len(al['rows'])),
           ({'label': 'Show the 4 fields'}, '+2 more', 3))
@@ -159,7 +180,7 @@ def main():
     _, _, al, _ = page({'differ': ten, 'dropped': 0})
     check('dropped 0: no "+N more"', ('more' in al['rows'][-1], len(al['rows'])), (False, 10))
     _, _, al, _ = page({'differ': [DIFFER], 'dropped': 1})
-    check('1 listed + 1 dropped: 2 fields, open, "+1 more"', (fold(al), al['rows']), (None, ['replicaCount: form 1 · chart 2', '+1 more']))
+    check('1 listed + 1 dropped: 2 fields, open, "+1 more"', (fold(al), al['rows']), (NOFOLD, ['replicaCount: form 1 · chart 2', '+1 more']))
 
     # the action comes from the table: with the entry gone, the chart has no sentence of its own
     entry = ra.replace('"SchemaDefaultsDiffer": {"action": ', '"SchemaDefaultsDifferGone": {"action": ', 1)
