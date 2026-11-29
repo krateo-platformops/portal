@@ -816,6 +816,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # At most one page root is the portal's home (krateo.io/nav-home), and it is a page `/` can open.
+      - name: One home page
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-nav-home.py
+
       # The namespace switcher: tenants by name under their own heading, no "project", the platform's chip
       # only when the install names itself; its computed fields held against the Select CRD at the floor.
       - name: Namespace switcher

@@ -18,6 +18,11 @@ spec:
       collapsedHeader: brand-glyph
       theme: light
       width: 236
+    {{/* The header's context slot: the tenant label and the project switcher. Declared here (and */}}
+    {{/* listed in resourcesRefs below) so it is part of the app shell's tree, not an address the */}}
+    {{/* frontend spells for itself. The frontend draws it beside its header chrome, and at the top of */}}
+    {{/* the navigation drawer on a phone. */}}
+    headerContext: header-context
     {{/* Global side-effect widgets rendered invisibly once for the whole app (issue #49 §7): */}}
     {{/* the tenant Theme applies brand overrides (CSS custom properties) app-wide. */}}
     effects:
@@ -47,4 +52,10 @@ spec:
         name: app-theme
         namespace: {{ .Release.Namespace }}
         resource: themes
+        verb: GET
+      - id: header-context
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: header-context
+        namespace: {{ .Release.Namespace }}
+        resource: flexes
         verb: GET

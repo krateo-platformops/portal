@@ -6,6 +6,11 @@
 
      The body is its own Flex so the header and banners paint without waiting for the inbox's reads.
 
+     krateo.io/nav-home marks this root as the page `/` opens: sidebar-nav (portal chart) emits it as the
+     Menu's `home` for whoever may see it, and the first page of their navigation for anyone else. It is
+     the first page by nav-order today (1), but declared so the landing no longer depends on that order.
+     At most one root may carry it (scripts/lint-nav-home.py).
+
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
      fails any widget reachable from here whose keyExtras misses one, because snowplow declines to
      cache a widget that receives an extra it does not declare (F6). */}}
@@ -17,6 +22,7 @@ metadata:
   annotations:
     "krateo.io/nav-group": "Operations"
     "krateo.io/nav-icon": "fa-gauge"
+    "krateo.io/nav-home": "true"
     "krateo.io/nav-label": "Dashboard"
     "krateo.io/nav-order": "1"
     "krateo.io/nav-path": "/dashboard"

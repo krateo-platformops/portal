@@ -1,6 +1,22 @@
 {{/*
   THE SIDEBAR, ASSEMBLED FROM WHAT IS INSTALLED.
 
+  ALSO THE LANDING PAGE: `home`, the route `/` opens, resolved FOR THIS CALLER and emitted on the
+  Menu's widgetData (the Menu CRD's `home`). The page root annotated `krateo.io/nav-home: "true"` is
+  the declared home; the caller gets it when it is among the roots they can see, else the first page
+  of their own navigation (the first route in `nav-order`, which is where `/` opened before home was
+  declared), else "". The browser follows `home` as it is and falls back to the first route only when
+  the field is absent (a portal that predates it). More than one root claiming it is a chart error
+  (scripts/lint-nav-home.py); should one ship, the lowest nav-order wins, then namespace/name, so the
+  answer never depends on list order.
+
+  "CAN SEE" HERE IS THE `pages` STEP'S OWN READ: the roots the caller's own credential may LIST, the
+  same set every item below comes from, so `home` can only ever name an entry of their navigation. It
+  is not the `allowed` snowplow stamps on resourcesRefs (a GET on the named root, evaluated by
+  snowplow's own RBAC after this RESTAction has answered, resourcesrefs/resolve.go), which a RESTAction
+  cannot read; the two differ only for a caller granted `list` but not `get` on a root, and the
+  redirect never consulted `allowed` either (the Menu's routes are not filtered by it).
+
   Until now the nav was two static sources, and neither survived a second portal chart: items
   written out in menu.sidebar-nav.yaml, plus a BUILD-TIME `.Files.Glob` over nav fragments inside
   THIS chart. A page shipped by another chart could never contribute an entry, which is why
@@ -223,7 +239,16 @@ spec:
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )
           end ))
     ] ) as $entries
-    | { items: ( $entries | unique | sort_by(.order) ),
+    | ( $entries | unique | sort_by(.order) ) as $items
+    | ( [ $roots[]
+          | (.metadata.annotations // {}) as $a
+          | select((($a["krateo.io/nav-home"] // "") == "true") and (($a["krateo.io/nav-link-only"] // "") != "true"))
+          | { order: (($a["krateo.io/nav-order"] // "100") | tonumber),
+              key: ((.metadata.namespace // "") + "/" + .metadata.name),
+              path: $a["krateo.io/nav-path"] } ]
+        | sort_by([.order, .key]) | (.[0].path // null) ) as $declaredHome
+    | { items: $items,
+        home:  ( $declaredHome // ( [ $items[] | select(.linkOnly != true) ][0].path // "" ) ),
         refs:  ( [ $roots[]
                     | select((((.metadata.annotations // {})["krateo.io/nav-link-only"]) // "") != "true")
                     | { id: .metadata.name, name: .metadata.name, namespace: .metadata.namespace } ] | unique ) }
