@@ -37,7 +37,7 @@ annotations:
   # has to admit what sidebar-nav computes into the Menu's items (namespace, 1.8.77; linkOnly, 1.8.87),
   # which test-sidebar-nav checks against the Menu CRD at this floor; and the namespace switcher's
   # Select summary, panelFooter and options[].group/hint (1.8.92), which test-namespace-switcher checks;
-  # and the app shell's declared tree: the Layout's `headerContext` and the Menu's `home` (the frontend
+  # and the app shell's declared tree: the Layout's `headerContext` and the Menu items' `home` (the frontend
   # release that adds them). PLACEHOLDER 1.8.999: the real version is set after the frontend is tagged.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.999"

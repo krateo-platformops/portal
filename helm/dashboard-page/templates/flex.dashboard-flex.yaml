@@ -6,8 +6,8 @@
 
      The body is its own Flex so the header and banners paint without waiting for the inbox's reads.
 
-     krateo.io/nav-home marks this root as the page `/` opens: sidebar-nav (portal chart) emits it as the
-     Menu's `home` for whoever may see it, and the first page of their navigation for anyone else. It is
+     krateo.io/nav-home marks this root as the page `/` opens: sidebar-nav (portal chart) puts `home: true`
+     on its item, and the frontend's Menu opens the first ALLOWED home, else the first allowed page. It is
      the first page by nav-order today (1), but declared so the landing no longer depends on that order.
      At most one root may carry it (scripts/lint-nav-home.py).
 

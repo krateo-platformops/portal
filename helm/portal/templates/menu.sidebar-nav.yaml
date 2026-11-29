@@ -40,9 +40,6 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: '${ .items }'
-    {{/* The route `/` opens, resolved for the caller by the RESTAction (its header says how). */}}
-    - forPath: home
-      expression: '${ .home }'
   {{/* THE GATED EDGE. resourcesRefsTemplate output lands in status.resourcesRefs.items[], which is
        where snowplow re-derives `allowed` PER IDENTITY and where the prewarm walker descends. The
        RESTAction emits one `refs` entry per page root (bound before the alias fan-out, so no

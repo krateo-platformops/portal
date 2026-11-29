@@ -16,11 +16,11 @@ what a template writes and cannot see a field inside a computed array: portal 1.
 a floor of 1.8.37, and under that CRD snowplow refuses the whole Menu. The controls are the
 releases before 1.8.87 (linkOnly) and 1.8.77 (namespace).
 
-`home` is the route `/` opens, resolved for the caller: the root annotated krateo.io/nav-home when the caller's
-read holds it, else the first route of their navigation (link-only entries own none), else "". Held here: a
-declared home that sorts late, one the caller cannot see, none declared, two claimants, a nav with no page.
-The shipped charts carry exactly one (lint-nav-home); the Menu's `home` must be declared by the Menu CRD at the
-floor, or, before the frontend that adds it is released, by the CRDs given as `--crds DIR`.
+A root annotated krateo.io/nav-home puts `home: true` on its item (the primary entry: never an alias or a link-only
+entry). Where `/` opens is NOT decided here: it depends on what the caller is allowed, which a RESTAction cannot
+see (the frontend's Menu applies the rule, held by its own tests). Held here: the flag, on the right items only.
+The shipped charts carry exactly one home (lint-nav-home); the item's `home` must be declared by the Menu CRD at
+the floor, or, before the frontend that adds it is released, by the CRDs given as `--crds DIR`.
 
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
@@ -95,52 +95,41 @@ stripped = expr.replace('namespace: $rootNs, ', '')
 check('control: the filter without `namespace` is caught', stripped != expr and len(misplaced(run(stripped))) == 5,
       str(misplaced(run(stripped))))
 [menu] = [d for d in docs if d.get('kind') == 'Menu' and d['metadata']['name'] == 'sidebar-nav']
-check("the Menu's items and home are the filter's, as they are",
-      [(t['forPath'], t['expression']) for t in menu['spec']['widgetDataTemplate']]
-      == [('items', '${ .items }'), ('home', '${ .home }')],
+check("the Menu's items are the filter's, as they are",
+      [(t['forPath'], t['expression']) for t in menu['spec']['widgetDataTemplate']] == [('items', '${ .items }')],
       str(menu['spec']['widgetDataTemplate']))
 
 
-# --- home: the route `/` opens, for this caller -------------------------------------------------------------
-def home_of(roots, filter_expr=expr):
-    return run_on({'pages': roots}, filter_expr)['home']
-
-
-def run_on(pages, filter_expr):
+# --- home: the flag on the declared root's item ---------------------------------------------------------------
+def run_on(pages, filter_expr=expr):
     proc = subprocess.run([JQ, '-c', filter_expr], input=json.dumps(pages), capture_output=True, text=True, check=False)
     if proc.returncode:
         raise SystemExit(f'{JQ}: {proc.stderr}')
     return json.loads(proc.stdout)
 
 
-DASH = page('page-dashboard', 'krateo-dashboard', path='/dashboard', label='Dashboard', order='50', home='true')
-REVIEWS = PAGES['pages'][0]   # order 14: the first route once the dashboard is out of the way
-BUILDER = PAGES['pages'][1]   # order 23
-DESK = page('page-desk-team-a', 'team-a', path='/service-desk/team-a', label='Desk', order='1', link_only='true')
+def homes_of(roots, filter_expr=expr):
+    """Paths of the items carrying home: true, in item order."""
+    return [i['path'] for i in run_on({'pages': roots}, filter_expr)['items'] if i.get('home')]
 
-check('the declared home is the home, though it sorts after other pages',
-      home_of([REVIEWS, BUILDER, DASH]) == '/dashboard', home_of([REVIEWS, BUILDER, DASH]))
-check('a caller whose read does not hold the declared home gets the first page of their navigation',
-      home_of([REVIEWS, BUILDER]) == '/reviews', home_of([REVIEWS, BUILDER]))
-check('none declared: the first route, where `/` has always gone',
-      home_of(PAGES['pages']) == '/reviews', home_of(PAGES['pages']))
-check('a link-only entry owns no route, so it is never the first route',
-      home_of([DESK, REVIEWS]) == '/reviews', home_of([DESK, REVIEWS]))
-check('no page at all: no home, an empty string', home_of([]) == '', repr(home_of([])))
-RIVAL = page('page-rival', 'krateo-a', path='/rival', label='Rival', order='20', home='true')
-LATE = page('page-late', 'krateo-z', path='/late', label='Late', order='20', home='true')
-check('two claimants: the lowest nav-order wins', home_of([DASH, RIVAL]) == '/rival', home_of([DASH, RIVAL]))
-check('two claimants on one order: namespace/name decides, not list order',
-      home_of([LATE, RIVAL]) == '/rival' and home_of([RIVAL, LATE]) == '/rival', f'{home_of([LATE, RIVAL])} {home_of([RIVAL, LATE])}')
-check('a link-only entry cannot be the declared home',
-      home_of([page('page-desk-x', 'x', path='/desk-x', label='D', link_only='true', home='true'), REVIEWS]) == '/reviews',
-      home_of([page('page-desk-x', 'x', path='/desk-x', label='D', link_only='true', home='true'), REVIEWS]))
-no_home = expr.replace('$declaredHome //', '')
-check('control: a filter that ignores the declaration is caught',
-      no_home != expr and home_of([REVIEWS, BUILDER, DASH], no_home) == '/reviews', home_of([REVIEWS, BUILDER, DASH], no_home))
-no_skip = expr.replace('select(.linkOnly != true)', 'select(true)')
-check('control: a first route that counts link-only entries is caught',
-      no_skip != expr and home_of([DESK, REVIEWS], no_skip) == '/service-desk/team-a', home_of([DESK, REVIEWS], no_skip))
+
+DASH = page('page-dashboard', 'krateo-dashboard', path='/dashboard', label='Dashboard', order='50', home='true',
+            alias='/start')
+OTHER = page('page-other', 'krateo-other', path='/other', label='Other', order='60', home='true')
+check("the declared root's item carries home: true, and nothing else does",
+      homes_of(PAGES['pages'] + [DASH]) == ['/dashboard'], str(homes_of(PAGES['pages'] + [DASH])))
+check('its alias does not (an alias is route-only)',
+      all('home' not in i for i in run_on({'pages': [DASH]})['items'] if i['path'] == '/start'), '')
+check('none declared: no item carries home', homes_of(PAGES['pages']) == [], str(homes_of(PAGES['pages'])))
+check('two homes both carry it, in nav-order, for the Menu to take the first',
+      homes_of([OTHER, DASH]) == ['/dashboard', '/other'], str(homes_of([OTHER, DASH])))
+LINK_HOME = page('page-desk-x', 'x', path='/desk-x', label='D', link_only='true', home='true')
+check('a link-only entry never carries it', homes_of([LINK_HOME]) == [], str(homes_of([LINK_HOME])))
+check('the refs are untouched by home', run_on({'pages': [DASH]})['refs'] == [
+    {'id': 'page-dashboard', 'name': 'page-dashboard', 'namespace': 'krateo-dashboard'}], str(run_on({'pages': [DASH]})['refs']))
+no_home = expr.replace('if ($a["krateo.io/nav-home"] // "") == "true"', 'if false')
+check('control: a filter that never sets it is caught',
+      no_home != expr and homes_of([DASH], no_home) == [] and homes_of([DASH]) == ['/dashboard'], str(homes_of([DASH], no_home)))
 
 shipped = [d for d in tbi.render_portal_and_pages()
            if navhome.HOME in ((d.get('metadata') or {}).get('annotations') or {})]
@@ -186,7 +175,7 @@ def refused(version=None, crds_dir=None):
     """The Menu widgetData fields (items' fields, `home`) the CRD does not declare: frontend-crds <version>'s, or the
     chart directory `crds_dir`."""
     spec = menu_spec(crds_dir or pinned.unpack(version))
-    return pinned.undeclared({'items': out['items'], 'home': out['home']}, spec['properties']['widgetData'])
+    return pinned.undeclared({'items': out['items'] + run_on({'pages': [DASH]})['items']}, spec['properties']['widgetData'])
 
 
 floor, floor_error = pinned.floor_of('portal')
@@ -196,7 +185,7 @@ if '--crds' in sys.argv:
     # CRDs of the frontend branch instead (the dir that holds templates/*.crd.yaml).
     crds = sys.argv[sys.argv.index('--crds') + 1]
     print(f'validating against {crds}, not the published floor ({floor})')
-    check('the Menu CRD given declares every field the items and home carry', refused(crds_dir=crds) == [], str(refused(crds_dir=crds)))
+    check('the Menu CRD given declares every field the items carry (home included)', refused(crds_dir=crds) == [], str(refused(crds_dir=crds)))
     layout_spec = pinned.schemas(crds)['Layout'][shell['apiVersion'].split('/', 1)[1]]['properties']['widgetData']
     check('the Layout CRD given declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], layout_spec) == [],
           str(pinned.undeclared(shell['spec']['widgetData'], layout_spec)))
@@ -207,7 +196,7 @@ if '--crds' in sys.argv:
     check('control: the Menu CRD at 1.8.92 refuses `home`',
           any(p.endswith('home') for p in refused('1.8.92')), str(refused('1.8.92')))
 else:
-    check(f'the Menu CRD at the floor ({floor}) declares every field the items and home carry', refused(floor) == [], str(refused(floor)))
+    check(f'the Menu CRD at the floor ({floor}) declares every field the items carry (home included)', refused(floor) == [], str(refused(floor)))
     floor_layout = pinned.schemas(pinned.unpack(floor))['Layout'][shell['apiVersion'].split('/', 1)[1]]['properties']['widgetData']
     check(f'the Layout CRD at the floor ({floor}) declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], floor_layout) == [],
           str(pinned.undeclared(shell['spec']['widgetData'], floor_layout)))

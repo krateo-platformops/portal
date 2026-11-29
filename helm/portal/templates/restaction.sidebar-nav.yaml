@@ -1,21 +1,15 @@
 {{/*
   THE SIDEBAR, ASSEMBLED FROM WHAT IS INSTALLED.
 
-  ALSO THE LANDING PAGE: `home`, the route `/` opens, resolved FOR THIS CALLER and emitted on the
-  Menu's widgetData (the Menu CRD's `home`). The page root annotated `krateo.io/nav-home: "true"` is
-  the declared home; the caller gets it when it is among the roots they can see, else the first page
-  of their own navigation (the first route in `nav-order`, which is where `/` opened before home was
-  declared), else "". The browser follows `home` as it is and falls back to the first route only when
-  the field is absent (a portal that predates it). More than one root claiming it is a chart error
-  (scripts/lint-nav-home.py); should one ship, the lowest nav-order wins, then namespace/name, so the
-  answer never depends on list order.
-
-  "CAN SEE" HERE IS THE `pages` STEP'S OWN READ: the roots the caller's own credential may LIST, the
-  same set every item below comes from, so `home` can only ever name an entry of their navigation. It
-  is not the `allowed` snowplow stamps on resourcesRefs (a GET on the named root, evaluated by
-  snowplow's own RBAC after this RESTAction has answered, resourcesrefs/resolve.go), which a RESTAction
-  cannot read; the two differ only for a caller granted `list` but not `get` on a root, and the
-  redirect never consulted `allowed` either (the Menu's routes are not filtered by it).
+  ALSO THE LANDING PAGE, DECLARED. The page root annotated `krateo.io/nav-home: "true"` carries
+  `home: true` on its item (its primary entry only: an alias, and a link-only entry, never do). THE
+  RESTACTION DOES NOT DECIDE WHERE `/` OPENS, because that depends on what the caller is ALLOWED, and
+  a RESTAction cannot know it: the `pages` step lists the roots the caller may LIST, which is all or
+  nothing per namespace, while `allowed` on each resourcesRefs item is a per-object GET that snowplow
+  evaluates AFTER this RESTAction has answered (resolvers/widgets/resourcesrefs/resolve.go). The Menu
+  applies the rule (Menu.schema.json items[].home; navModel landingOf): the first allowed route item
+  with `home: true`, else the first allowed route item. More than one home is a chart error
+  (scripts/lint-nav-home.py); should one ship, the first in nav-order wins.
 
   Until now the nav was two static sources, and neither survived a second portal chart: items
   written out in menu.sidebar-nav.yaml, plus a BUILD-TIME `.Files.Glob` over nav fragments inside
@@ -230,6 +224,7 @@ spec:
       | ( (if $linkOnly
              then { path: $a["krateo.io/nav-path"], page: $slug, order: $ord, linkOnly: true }
              else { path: $a["krateo.io/nav-path"], page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root }
+                  + (if ($a["krateo.io/nav-home"] // "") == "true" then { home: true } else {} end)
            end)
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
           + (if $a["krateo.io/nav-icon"]  then { icon:  $a["krateo.io/nav-icon"]  } else {} end)
@@ -239,16 +234,7 @@ spec:
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )
           end ))
     ] ) as $entries
-    | ( $entries | unique | sort_by(.order) ) as $items
-    | ( [ $roots[]
-          | (.metadata.annotations // {}) as $a
-          | select((($a["krateo.io/nav-home"] // "") == "true") and (($a["krateo.io/nav-link-only"] // "") != "true"))
-          | { order: (($a["krateo.io/nav-order"] // "100") | tonumber),
-              key: ((.metadata.namespace // "") + "/" + .metadata.name),
-              path: $a["krateo.io/nav-path"] } ]
-        | sort_by([.order, .key]) | (.[0].path // null) ) as $declaredHome
-    | { items: $items,
-        home:  ( $declaredHome // ( [ $items[] | select(.linkOnly != true) ][0].path // "" ) ),
+    | { items: ( $entries | unique | sort_by(.order) ),
         refs:  ( [ $roots[]
                     | select((((.metadata.annotations // {})["krateo.io/nav-link-only"]) // "") != "true")
                     | { id: .metadata.name, name: .metadata.name, namespace: .metadata.namespace } ] | unique ) }
