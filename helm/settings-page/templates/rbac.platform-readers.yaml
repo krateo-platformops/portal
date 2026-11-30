@@ -1,6 +1,6 @@
 {{/* WHO MAY READ WHAT THE PLATFORM TAB SHOWS AS SET AT INSTALL TIME. restaction.platform-settings reads */}}
-{{/* the Authn, Frontend and Portal compositions (and the CompositionDefinitions that say which kind */}}
-{{/* each is) AS THE CALLER, so a group that sees /settings needs `get` on exactly those six objects, */}}
+{{/* the Frontend and Portal compositions (and the CompositionDefinitions that say which kind */}}
+{{/* each is) AS THE CALLER, so a group that sees /settings needs `get` on exactly those four objects and authn's ConfigMap, */}}
 {{/* by name, in the namespace the installer puts them in (the release namespace). Nothing else is */}}
 {{/* read, and never a Secret. A group without this Role still gets the page: those cards say "Not */}}
 {{/* available". Namespaced Role and RoleBinding only (scripts/lint-caller-cluster-reads.py). */}}
@@ -17,7 +17,6 @@ rules:
   resources:
   - compositiondefinitions
   resourceNames:
-  - authn
   - frontend
   - portal
   verbs:
@@ -25,13 +24,19 @@ rules:
 - apiGroups:
   - composition.krateo.io
   resources:
-  - authns
   - frontends
   - portals
   resourceNames:
-  - authn
   - frontend
   - portal
+  verbs:
+  - get
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - authn
   verbs:
   - get
 ---

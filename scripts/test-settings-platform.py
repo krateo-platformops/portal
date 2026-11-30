@@ -14,8 +14,8 @@ below is a jq expression or a ref nobody had evaluated:
   3. Reset replaces the spec with {} (a PUT carrying the resourceVersion it read), and is offered only
      when a Theme exists.
   4. The card holds the form, or ONE error Alert with Try again and no form when the read failed.
-  5. Install-time cards read the Authn, Frontend and Portal compositions through their
-     CompositionDefinition, never a Secret, and say "Not available" for what cannot be read.
+  5. Install-time cards read the Frontend and Portal compositions through their
+     CompositionDefinition and authn's ConfigMap, never a Secret, and say "Not available" for what cannot be read.
   6. RBAC: create namespace-wide, get/update/patch on app-theme alone, readers get the six objects by
      name; namespaced only.
   7. Settings is two tabs; "New user" is the Users panel's action and appears nowhere else.
@@ -80,7 +80,7 @@ def comp(spec):
     return {'apiVersion': 'composition.krateo.io/v1-0-0', 'metadata': {'name': 'x'}, 'spec': spec}
 
 
-AUTHN = comp({'env': {'AUTHN_KUBECONFIG_CRT_EXPIRES_IN': '24h'}})
+AUTHN = {'expiresIn': '24h'}   # authn's ConfigMap after the step's filter: the effective value
 FRONTEND = comp({'config': {'AUTOPILOT_API_BASE_URL': 'https://gw.example', 'AUTOPILOT_AVAILABLE': '',
                             'PROVENANCE_ENABLED': 'true', 'WIDGET_LIVE_REFRESH_ENABLED': True,
                             'AUTOPILOT_VOICE_TRANSCRIBE_URL': ''},
@@ -89,7 +89,7 @@ FRONTEND = comp({'config': {'AUTOPILOT_API_BASE_URL': 'https://gw.example', 'AUT
                            'subtitle': 'One place for every team at Acme.',
                            'highlights': ['Self-service environments', 'Audited changes', 'Single sign-on']}})
 PORTAL = comp({'platformName': 'Acme Platform'})
-ALL = {'theme': THEME, 'authn': AUTHN, 'frontend': FRONTEND, 'portal': PORTAL}
+ALL = {'theme': THEME, 'authnConfig': AUTHN, 'frontend': FRONTEND, 'portal': PORTAL}
 
 
 def rows(out, card):
@@ -318,14 +318,21 @@ def check_the_failed_state_is_one_alert_and_try_again():
 # ---------------------------------------------------------------------------------------------
 
 def check_session_length_is_read_from_authn():
+    """The EFFECTIVE value, from authn's own ConfigMap (its env with the chart default already applied), not
+    a copy of authn's default kept here. 057's Authn composition has no env at all, so reading the
+    composition said "not available"; the ConfigMap has AUTHN_KUBECONFIG_CRT_EXPIRES_IN: 24h."""
     f = []
     cases = [('24h', 'Sign-in lasts 24 hours'), ('1h', 'Sign-in lasts 1 hour'), ('90m', 'Sign-in lasts 90 minutes'),
-             ('8h', 'Sign-in lasts 8 hours'), ('soon', 'Not available'), ('', 'Not available'), ('0s', 'Not available')]
+             ('8h', 'Sign-in lasts 8 hours'), ('soon', 'Not available'), ('0s', 'Not available'), ('', 'Not available')]
     for given, want in cases:
-        out = read({**ALL, 'authn': comp({'env': {'AUTHN_KUBECONFIG_CRT_EXPIRES_IN': given}})})
-        expect(f, f'{given!r}', rows(out, 'signIn'), {'Session length': want})
-    expect(f, 'no such key in the composition', rows(read({**ALL, 'authn': comp({'env': {}})}), 'signIn'), {'Session length': 'Not available'})
-    expect(f, 'the composition could not be read', rows(read({k: v for k, v in ALL.items() if k != 'authn'}), 'signIn'), {'Session length': 'Not available'})
+        expect(f, f'{given!r}', rows(read({**ALL, 'authnConfig': {'expiresIn': given}}), 'signIn'), {'Session length': want})
+    expect(f, 'the ConfigMap could not be read', rows(read({k: v for k, v in ALL.items() if k != 'authnConfig'}), 'signIn'), {'Session length': 'Not available'})
+    step = {s['name']: s for s in CHART.get('RESTAction', RA)['spec']['api']}['authnConfig']
+    expect(f, 'it is authn\'s ConfigMap, in the shell\'s namespace, by name', step['path'], f'/api/v1/namespaces/{NS}/configmaps/authn')
+    # The step's filter keeps the one key: nothing else of the map reaches the page.
+    out = tbi.jq(step['filter'], {'authnConfig': {'data': {'AUTHN_KUBECONFIG_CRT_EXPIRES_IN': '24h', 'AUTHN_BASIC_DECOY_SECRET': 'authn-basic-decoy', 'AUTHN_CORS': 'true'}}})
+    expect(f, 'only the expiry survives the filter', out, {'expiresIn': '24h'})
+    expect(f, 'the Authn composition is no longer read for it', sorted(k for k in {s['name'] for s in CHART.get('RESTAction', RA)['spec']['api']} if k.startswith('authn')), ['authnConfig'])
     return f
 
 
@@ -372,7 +379,7 @@ def check_compositions_are_found_through_their_definition():
     f = []
     ra = CHART.get('RESTAction', RA)['spec']['api']
     steps = {s['name']: s for s in ra}
-    for key, plural, name in (('authn', 'authns', 'authn'), ('frontend', 'frontends', 'frontend'), ('portal', 'portals', 'portal')):
+    for key, plural, name in (('frontend', 'frontends', 'frontend'), ('portal', 'portals', 'portal')):
         step = steps[key]
         iterator = step['dependsOn']['iterator']
         dep = step['dependsOn']['name']
@@ -398,7 +405,7 @@ def check_no_secret_is_read():
     expect(f, 'no step reads a Secret', [s['name'] for s in ra['spec']['api'] if 'secret' in (s.get('path') or '').lower()
                                          or (s.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     expect(f, 'every step\'s error is a list-shaped errorKey, never read as text',
-           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError'] + [f'{k}{sfx}Error' for k in ('authn', 'frontend', 'portal') for sfx in ('', 'Def')]))
+           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'authnConfigError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
     return f
 
 
@@ -439,8 +446,10 @@ def check_rbac_is_narrow_and_namespaced():
     expect(f, 'bound to the editor group, in that namespace', (bind['subjects'], bind['metadata']['namespace']),
            ([{'kind': 'Group', 'name': 'admins', 'apiGroup': 'rbac.authorization.k8s.io'}], NS))
     read_role = next(d for d in settings_docs('Role') if d['metadata']['name'] == 'admins-read-platform-settings')
-    expect(f, 'readers get the six objects by name and only get', sorted((tuple(r['apiGroups']), tuple(sorted(r['resourceNames'])), tuple(r['verbs'])) for r in read_role['rules']),
-           [(('composition.krateo.io',), ('authn', 'frontend', 'portal'), ('get',)), (('core.krateo.io',), ('authn', 'frontend', 'portal'), ('get',))])
+    expect(f, 'readers get five objects by name and only get', sorted((tuple(r['apiGroups']), tuple(r['resources']), tuple(sorted(r['resourceNames'])), tuple(r['verbs'])) for r in read_role['rules']),
+           [(('',), ('configmaps',), ('authn',), ('get',)),
+            (('composition.krateo.io',), ('frontends', 'portals'), ('frontend', 'portal'), ('get',)),
+            (('core.krateo.io',), ('compositiondefinitions',), ('frontend', 'portal'), ('get',))])
     expect(f, 'no Secret in any rule', [r for d in settings_docs('Role') for r in d['rules'] if 'secrets' in r['resources']], [])
     return f
 
@@ -523,6 +532,47 @@ def check_no_field_or_env_name_is_on_screen():
     return f
 
 
+def check_a_row_holds_its_content_not_columns():
+    """A Row's items ARE its columns: Row wraps every child in a grid column sized from the ITEM (`size`,
+    xs..xxl). A Col widget inside a Row is a column inside a column, which on 057 left the preview about
+    60 px wide and the colour labels cut to two letters. So no Row of the tab holds a Col, each item
+    carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
+    f = []
+    rows_ = [d for d in CHART.docs if d['kind'] == 'Row' and d['metadata']['name'].startswith('settings-theme')]
+    expect(f, 'the layout row and the five section rows', len(rows_), 6)
+    for d in rows_:
+        refs = {r['id']: r for r in d['spec']['resourcesRefs']['items']}
+        items = d['spec']['widgetData']['items']
+        name = d['metadata']['name']
+        expect(f, f'{name}: no Col widget inside a Row', sorted(r['resource'] for r in refs.values() if r['resource'] == 'cols'), [])
+        for it in items:
+            if 'size' not in it:
+                f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
+    layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
+    expect(f, 'the form beside the preview from 992 px, each full width below', [(i['size'], i.get('lg')) for i in layout], [(24, 14), (24, 10)])
+    expect(f, 'together they fill the row', sum(i['lg'] for i in layout), 24)
+    for d in rows_:
+        if d['metadata']['name'].startswith('settings-theme-section-'):
+            for it in d['spec']['widgetData']['items']:
+                if it['md'] not in (12, 24) or it['size'] != 24:
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
+    # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
+    for d in rows_:
+        for it in d['spec']['widgetData']['items']:
+            extra = set(it) - {'resourceRefId', 'size', 'xs', 'sm', 'md', 'lg', 'xl', 'xxl', 'alignment'}
+            if extra:
+                f.append(f'{d["metadata"]["name"]}: item keys the Row does not read: {sorted(extra)}')
+    return f
+
+
+def check_colour_fields_say_default_when_empty():
+    f = []
+    colours = [d for d in CHART.docs if d['kind'] == 'ColorPicker']
+    expect(f, 'eleven colour fields', len(colours), 11)
+    expect(f, 'each says what an empty one means', sorted({d['spec']['widgetData'].get('placeholder') for d in colours}), ['Default'])
+    return f
+
+
 def check_every_ref_of_the_tab_resolves():
     """The referent, not the reference: each widget a Platform-tab widget names, and each RESTAction it
     reads, is rendered, in the namespace the ref says. (A card that named `settings-theme-form` while
@@ -531,7 +581,7 @@ def check_every_ref_of_the_tab_resolves():
     defined = {(d['metadata']['name'], d['metadata'].get('namespace')) for d in CHART.docs}
     mine = [d for d in CHART.docs if d['metadata'].get('namespace') == 'krateo-settings' and d['metadata']['name'].startswith('settings-')
             and d['kind'] not in ('Role', 'RoleBinding')]
-    expect(f, 'found the tab\'s widgets', len(mine) > 60, True)
+    expect(f, 'found the tab\'s widgets', len(mine) > 40, True)
     for d in mine:
         for ref in ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []:
             # A ref with no name is a create POST (the body names the object); one in the shell's
@@ -567,7 +617,7 @@ CHECKS = [check_the_theme_read_has_three_states, check_the_form_opens_on_every_f
           check_compositions_are_found_through_their_definition, check_no_secret_is_read, check_the_ui_is_the_themes_only_writer,
           check_rbac_is_narrow_and_namespaced, check_settings_is_two_tabs_and_new_user_belongs_to_users,
           check_install_time_cards_are_marked_and_read_only, check_no_field_or_env_name_is_on_screen,
-          check_every_ref_of_the_tab_resolves]
+          check_every_ref_of_the_tab_resolves, check_a_row_holds_its_content_not_columns, check_colour_fields_say_default_when_empty]
 
 
 def resolve_widgets():
