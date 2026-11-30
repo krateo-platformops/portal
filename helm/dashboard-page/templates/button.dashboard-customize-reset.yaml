@@ -1,0 +1,38 @@
+{{/* "RESET TO DEFAULT": removes the person's saved layout, so the dashboard is the default one again.
+
+     REMOVES `data["layout.json"]` (a merge patch with null) rather than writing the default layout into it,
+     and that is the clearer of the two: the ConfigMap goes back to exactly what was provisioned, a section
+     the chart adds later then follows the default like every other instead of being frozen at whatever
+     the defaults were the day the person pressed Reset, and "no layout" and "the default layout" are one
+     state, not two that look alike. The toast's Undo puts the previous layout back.
+
+     The person's own click writes at once (`confirmAgentOnly`); Agentiko's press asks first. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-customize-reset
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reset to default
+    type: link
+    clickActionId: reset
+    actions:
+      rest:
+      - id: reset
+        type: rest
+        resourceRefId: layout-cm
+        headers: []
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { rest: [ { id: "reset", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: "Reset the dashboard to the default layout. Your saved layout is removed from your account.", okLabel: "Allow" }, successMessage: "Dashboard reset to the default layout.", payload: { data: { "layout.json": null } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } } ] } }'
+  resourcesRefs:
+    items: []
+  {{- include "dashboard.layoutRef" $ | nindent 2 }}

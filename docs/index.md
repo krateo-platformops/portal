@@ -36,6 +36,8 @@ is [snowplow](https://github.com/krateo-platformops/snowplow).
 
 ## Authoring rules (for chart contributors)
 
+- [dashboard-personalization](./dashboard-personalization.md) — how a person's own layout of `/dashboard` is
+  stored, read, applied and written, and what a cluster must provide
 - [form-options](./form-options.md) — how a blueprint field's `x-krateo-options` reaches a
   RESTAction, the shared options sources, and the CI rules for them.
 - [authoring-keyextras](./authoring-keyextras.md) — the `spec.keyExtras` cache-key

@@ -22,4 +22,9 @@ annotations:
   # used by the computed tile border of dashboard-strip (colour straight from the data) and by the health
   # card's Listy (with icon and tileVariant borderless, 1.8.91). Before it, Flex role (dashboard-filter-bar).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.93"
+  # Dashboard personalization needs frontend-crds that admit: Collapse items[].extraRefId, Dropdown
+  # keepMounted, Button tooltip, Flex queryDefaults, Form objectFields reorderable / fixedRows /
+  # hiddenFields, and the rest actions' confirmAgentOnly and undo (frontend-crds 1.8.136). The floor
+  # before it was 1.8.93.
+  krateo.io/requires-frontend-crd: ">= 1.8.136"
+  krateo.io/requires-snowplow: ">= 1.12.87"
