@@ -220,17 +220,17 @@ DOCUMENTED_REASONS = [
 # looked at yet, and a reason nobody documented. An unknown reason is shown verbatim and never as
 # progress — the safe direction when a provider release adds one.
 PORTAL_CASES = [
-    ('no conditions yet', [], None, 'filing', 'Filing…', 'gold', 'info'),
-    ('no status at all', None, None, 'filing', 'Filing…', 'gold', 'info'),
+    ('no conditions yet', [], None, 'filing', 'Filing…', 'orange', 'info'),
+    ('no status at all', None, None, 'filing', 'Filing…', 'orange', 'info'),
     ('Ready=False/Creating, Synced=True', [cond('Ready', 'False', 'Creating'), cond('Synced', 'True', 'ReconcileSuccess')],
-     None, 'filing', 'Filing…', 'gold', 'info'),
+     None, 'filing', 'Filing…', 'orange', 'info'),
     # CreateRefusedPersistently needs attention whatever Synced says: the budget is gone either way.
     ('Ready=False/CreateRefusedPersistently, Synced=True', [cond('Ready', 'False', 'CreateRefusedPersistently'), cond('Synced', 'True', 'ReconcileSuccess')],
      None, 'stalled', 'Needs attention', 'red', 'error'),
     # THE MESSAGE IS NOT READ: a Creating condition whose message happens to say "ObserveFailed" or
     # "refused" is still filing.
     ('Ready=False/Creating whose message says ObserveFailed',
-     [cond('Ready', 'False', 'Creating', 'ObserveFailed: refused, token expired')], None, 'filing', 'Filing…', 'gold', 'info'),
+     [cond('Ready', 'False', 'Creating', 'ObserveFailed: refused, token expired')], None, 'filing', 'Filing…', 'orange', 'info'),
     ('Ready=False/QuotaExceeded2028', [cond('Ready', 'False', 'QuotaExceeded2028', 'quota')], None, 'other', 'QuotaExceeded2028', 'gray', 'warning'),
     ('Ready=True/SomethingElse', [cond('Ready', 'True', 'SomethingElse')], 48001, 'other', 'SomethingElse', 'gray', 'warning'),
     ('Ready=Unknown/Unexpected', [cond('Ready', 'Unknown', 'Unexpected')], None, 'other', 'Unexpected', 'gray', 'warning'),
@@ -248,8 +248,8 @@ def state_fixture(conds, zid):
     return obj
 
 
-ZD_WORDS = [('new', 'New', 'slate'), ('open', 'Open', 'slate'), ('pending', 'Pending', 'gold'),
-            ('hold', 'On-hold', 'gold'), ('solved', 'Solved', 'faint'), ('closed', 'Closed', 'faint')]
+ZD_WORDS = [('new', 'New', 'slate'), ('open', 'Open', 'slate'), ('pending', 'Pending', 'orange'),
+            ('hold', 'On-hold', 'orange'), ('solved', 'Solved', 'faint'), ('closed', 'Closed', 'faint')]
 
 
 def queue(chart, items=None, err=None, state=None, username='claude-user1@krateo.io'):
@@ -369,7 +369,7 @@ def check_dashboard(chart):
            ({'value': '{color}'}, '{highlight}'))
     looks = lambda o: [(s_['title'], s_['value'], s_['color'], s_['highlight']) for s_ in o['stats']]
     expect(f, 'above 0, Pending and Need attention wear their pill colour, highlighted; Active, Opened and Solved neutral', looks(out),
-           [('Active', '3', '', False), ('Pending', '1', 'gold', True), ('Need attention', '1', 'red', True),
+           [('Active', '3', '', False), ('Pending', '1', 'orange', True), ('Need attention', '1', 'red', True),
             ('Opened', '3', '', False), ('Solved', '1', '', False)])
     calm, _ = queue(chart, [o for o in items if o['metadata']['name'] not in ('zr-pend', 'zr-ref')])
     expect(f, 'nobody waits and nothing refused: Pending and Need attention at 0, neutral and plain', looks(calm)[1:3],

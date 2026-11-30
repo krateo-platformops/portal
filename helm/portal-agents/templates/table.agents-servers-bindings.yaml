@@ -38,7 +38,7 @@
 {{/* in for a matrix, and a matrix split across pages answers nothing. */}}
 {{/* */}}
 {{/* The `tools` cell — the list of tool names, the one thing a matrix cell could never hold — is muted */}}
-{{/* with `var(--gray-color)`, NOT a hex. A cell colour lands in the span's inline style, so a hex is */}}
+{{/* with the palette name `gray`, NOT a hex. A cell colour lands in the span's inline style, so a hex is */}}
 {{/* frozen against ONE background while the portal has two: the #8c8c8c that used to sit here measured */}}
 {{/* 3.25:1 on the light surface (#FBFBFB) against WCAG AA's 4.5:1, so the widest and most specific */}}
 {{/* column in the section was unreadable in light mode. No hex satisfies both themes at once */}}
@@ -84,7 +84,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.bindings // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.server // "—")}, {valueKey:"agent",kind:"jsonSchemaType",type:"string",stringValue:(.agent // "—")}, {valueKey:"bound",kind:"jsonSchemaType",type:"string",stringValue:(.bound // "—")}, {valueKey:"served",kind:"jsonSchemaType",type:"string",stringValue:(.served // "—")}, {valueKey:"approvals",kind:"jsonSchemaType",type:"string",stringValue:(.approvals // "—")}, {valueKey:"tools",kind:"jsonSchemaType",type:"string",stringValue:(.tools // "—"),color:"var(--gray-color)"} ] ] }'
+    expression: '${ [ (.bindings // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.server // "—")}, {valueKey:"agent",kind:"jsonSchemaType",type:"string",stringValue:(.agent // "—")}, {valueKey:"bound",kind:"jsonSchemaType",type:"string",stringValue:(.bound // "—")}, {valueKey:"served",kind:"jsonSchemaType",type:"string",stringValue:(.served // "—")}, {valueKey:"approvals",kind:"jsonSchemaType",type:"string",stringValue:(.approvals // "—")}, {valueKey:"tools",kind:"jsonSchemaType",type:"string",stringValue:(.tools // "—"),color:"gray"} ] ] }'
   apiRef:
     name: agents-servers
     namespace: {{ $.Values.namespace }}

@@ -60,7 +60,7 @@
   one; the other ("anything unknown is still filing") is how a stuck request goes unnoticed.
 
   THE COLOURS FOLLOW THE STATUS-PILL RULE, as the Ticket queue did. New and Open are slate (a state,
-  not a health). Pending, On-hold and "Filing…" are gold, because they are waiting. Solved and
+  not a health). Pending, On-hold and "Filing…" are orange, because they are waiting. Solved and
   Closed recede to faint. Nothing is green: a request never asserts health, and the portal's
   indicators are exception-only. "Refused by Zendesk" is red and "Held" orange, because a person has
   to act. These are palette NAMES, resolved per theme by getColorCode.
@@ -75,8 +75,8 @@ def obj: if type == "object" then . else {} end;
 def zdStatuses: [
   { key: "new", label: "New", color: "slate" },
   { key: "open", label: "Open", color: "slate" },
-  { key: "pending", label: "Pending", color: "gold" },
-  { key: "hold", label: "On-hold", color: "gold" },
+  { key: "pending", label: "Pending", color: "orange" },
+  { key: "hold", label: "On-hold", color: "orange" },
   { key: "solved", label: "Solved", color: "faint" },
   { key: "closed", label: "Closed", color: "faint" } ];
 def priorityLabel: str as $p | ({ low: "Low", normal: "Normal", high: "High", urgent: "Urgent" }[$p] // (if $p == "" then "—" else $p end));
@@ -120,7 +120,7 @@ def requestView:
         else { label: "Filed", color: "slate" } end)
      elif $state == "filed" then { label: "Filed", color: "slate" }
      elif $state == "unreachable" then { label: "Not filed", color: "gray" }
-     elif $state == "filing" then { label: "Filing…", color: "gold" }
+     elif $state == "filing" then { label: "Filing…", color: "orange" }
      elif $state == "refused" then { label: "Refused by Zendesk", color: "red" }
      elif $state == "stalled" then { label: "Needs attention", color: "red" }
      elif $state == "held" then { label: "Held", color: "orange" }

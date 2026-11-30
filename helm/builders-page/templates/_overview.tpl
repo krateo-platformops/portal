@@ -21,7 +21,7 @@
      colour with every row, figure and slice, so cards, table, figures and donut cannot disagree):
        failed  red    a publish that failed, or a controller whose RestDefinition is failing;
        action  orange a person's step is due: install, register, or configure credentials;
-       ready   gold   a draft previewed and not yet published;
+       ready   olive  a draft previewed and not yet published;
        draft   gray   a draft not previewed yet;
        review  blue   a change request open (on screen "Change request open", never PR: GitLab
                       has merge requests), a branch pushed, a publish still committing;
@@ -79,7 +79,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, ready: gold, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
+{failed: red, action: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params

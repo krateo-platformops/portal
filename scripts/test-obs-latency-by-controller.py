@@ -201,8 +201,8 @@ def check_table(c):
     expect(f, 'controller labels', [x['controller']['stringValue'] for x in cells],
            ['Installer · 8 versions', 'BuilderPublish', 'EventFeedback'])
     expect(f, 'p95 labels and tints', [(x['p95']['stringValue'], x['p95']['color']) for x in cells],
-           [('69.6 s', 'var(--red-color)'), ('2.1 s', 'var(--orange-color)'), ('830 ms', 'var(--gray-color)')])
-    expect(f, 'avg is neutral', {x['avg']['color'] for x in cells}, {'var(--gray-color)'})
+           [('69.6 s', 'red'), ('2.1 s', 'orange'), ('830 ms', 'gray')])
+    expect(f, 'avg is neutral', {x['avg']['color'] for x in cells}, {'gray'})
     expect(f, 'counts', [(x['compositions']['stringValue'], x['reconciles']['stringValue']) for x in cells],
            [('1', '334'), ('17', '5468'), ('1', '3')])
     t = c.get('Table', 'obs-reconcile-by-controller')['spec']['widgetData']

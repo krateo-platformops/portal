@@ -49,7 +49,7 @@ spec:
   {{/* Rows already sorted slowest-first server-side. p95 tinted by threshold; avg stays */}}
   {{/* neutral. All numbers are the real measured latency (ms) — nothing derived client-side. */}}
   - forPath: dataSource
-    expression: '${ {{ include "duration.label" . }} [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:.ns}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles|tostring)}, {valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95_ms | durationLabel),color:((.p95_ms|tonumber) | if . > 3000 then "var(--red-color)" elif . > 1500 then "var(--orange-color)" else "var(--gray-color)" end)}, {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"var(--gray-color)"} ] ] }'
+    expression: '${ {{ include "duration.label" . }} [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:.ns}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles|tostring)}, {valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95_ms | durationLabel),color:((.p95_ms|tonumber) | if . > 3000 then "red" elif . > 1500 then "orange" else "gray" end)}, {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"gray"} ] ] }'
   apiRef:
     name: obs-reconcile-by-composition
     namespace: {{ $.Values.namespace }}

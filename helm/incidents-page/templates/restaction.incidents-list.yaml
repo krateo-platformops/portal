@@ -153,7 +153,7 @@ spec:
             # this alert", "" with no place, so the footer never reads " ·  from this alert".
             ordinal: (if $place == null then "" else ($place | nth) end),
             fromAlert: (if $place == null then "" else " · " + ($place | nth) + " from this alert" end),
-            sevColor: ({ Open: "var(--red-color)", Verifying: "var(--orange-color)", Resolved: "var(--green-color)" }[$state] // "var(--gray-color)"),
+            sevColor: ({ Open: "red", Verifying: "orange", Resolved: "green" }[$state] // "gray"),
             # The card tile's mark, one per state (audit INC-7): a Resolved card shows a check, never
             # the warning triangle of an Open one. A state this map does not know gets the circle.
             stateIcon: ({ Open: "fa-triangle-exclamation", Analyzing: "fa-magnifying-glass", Verifying: "fa-hourglass-half",

@@ -20,7 +20,7 @@ spec:
     itemTemplate:
       iconVariant: dot
       color:
-        value: gold
+        value: orange
       primaryText: '{name}'
       subPrimaryText: '{why}'
       navigateTo: '{href}'

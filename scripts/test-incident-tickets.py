@@ -417,7 +417,7 @@ def check_tickets_card(chart):
     expect(f, 'a filed row', rows[1], {'name': 'zr-maria-rossi-1', 'namespace': ORG_NS, 'subject': 'Subject of zr-maria-rossi-1',
                                        'label': 'Open', 'color': 'slate', 'zendesk': '#48213', 'updated': 'Updated 2026-10-02 20:00 UTC'})
     expect(f, 'a row still filing', (rows[0]['label'], rows[0]['color'], rows[0]['zendesk'], rows[0]['namespace']),
-           ('Filing…', 'gold', 'No Zendesk # yet', 'tern-logistics'))
+           ('Filing…', 'orange', 'No Zendesk # yet', 'tern-logistics'))
     tmpl = w['incident-tickets-list']['itemTemplate']
     expect(f, 'Status, Zendesk #, Subject, Updated', (tmpl['primaryText'], tmpl['subPrimaryText'], tmpl['secondaryText'], tmpl['subSecondaryText']),
            ('{subject}', '{zendesk}', '{label}', '{updated}'))

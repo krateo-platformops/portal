@@ -12,7 +12,8 @@
 {{/* migration has no business reshuffling them. */}}
 {{/* */}}
 {{/* TWO COLOURS HAD TO CHANGE, because PageHeader's tags take a palette colour NAME from a closed */}}
-{{/* enum (blue|darkBlue|orange|gray|red|green|violet) and the Tag emitted two that are not in it: */}}
+{{/* enum (then blue|darkBlue|orange|gray|red|green|violet; the whole colour vocabulary since */}}
+{{/* frontend#805) and the Tag emitted two that were not in it: */}}
 {{/* */}}
 {{/* orange    -> orange   BYTE-IDENTICAL. tokens.ts gives orange and orange the same hex in both */}}
 {{/* themes (#8A5C00 light, #FFAA00 dark), so the Pending pill is unchanged. */}}

@@ -53,9 +53,9 @@ spec:
     expression: >-
       ${ [ (.envRows // [])[]
       | [ { valueKey: "name",     kind: "jsonSchemaType", type: "string", stringValue: (.name // "") },
-          { valueKey: "declared", kind: "jsonSchemaType", type: "string", stringValue: (.declared // ""), color: "var(--gray-color)" },
+          { valueKey: "declared", kind: "jsonSchemaType", type: "string", stringValue: (.declared // ""), color: "gray" },
           (if (.drift // false)
            then { valueKey: "running", kind: "tag", stringValue: (.running // ""), color: "orange" }
-           else { valueKey: "running", kind: "jsonSchemaType", type: "string", stringValue: (.running // ""), color: "var(--gray-color)" } end) ] ] }
+           else { valueKey: "running", kind: "jsonSchemaType", type: "string", stringValue: (.running // ""), color: "gray" } end) ] ] }
   resourcesRefs:
     items: []

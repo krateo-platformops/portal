@@ -19,7 +19,7 @@ spec:
     slotField: slot
     colorMap:
       "RESTAction Put declined": orange
-      "Widget Put declined": gold
+      "Widget Put declined": violet
       "Full-list bypass": cyan
     area: false
     legend: true

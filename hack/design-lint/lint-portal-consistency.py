@@ -33,6 +33,7 @@ Exit code is the number of violations (0 = clean), so CI fails on any.
 """
 import argparse
 import glob
+import json
 import os
 import re
 import shutil
@@ -1053,93 +1054,123 @@ def rule_root_coverage(crs):
     return out
 
 
-# The widget-CR colour vocabulary: every key of `color` in ui/src/theme/tokens.ts. A CR names a
-# colour by KEY — `color: red` — or through the legacy alias `var(--red-color)`, which
-# `cssVariables` emits as `--${key}-color` for every key, so both forms reduce to the same check.
+# The widget-CR colour vocabulary: the enum of ui/src/schemas/color.schema.json in the frontend
+# (frontend#805), which every palette-colour field of a widget CRD copies. A CR names a colour by
+# NAME — `color: red` — and getColorCode resolves it per mode. The `var(--red-color)` alias that
+# cssVariables still emits is CSS, not a name: it reached the cell's inline style unresolved, so it
+# worked only where a widget passed the string through, and an enum field refuses it.
 #
-# Embedded so the rule works when it runs from a CHART repo, where ui/src is not present.
-# discover_palette() prefers the real file when it is, and test_lint asserts the two agree — a key
-# added or renamed in tokens.ts without updating this list fails the frontend's own CI.
-PALETTE_KEYS = {
-    'accent2', 'accentSoft', 'amber', 'background', 'blue', 'border',
-    'cyan', 'dark', 'darkBlue', 'error', 'errorSoft', 'faint',
-    'gold', 'gray', 'green', 'info', 'light', 'lightgray',
-    'line', 'magenta', 'menubgend', 'menubgstart', 'menuitembg', 'olive', 'onmenubg',
-    'orange', 'panelbg', 'primary', 'red', 'slate', 'success',
-    'successSoft', 'teal', 'text', 'violet', 'warning', 'warningSoft',
+# Embedded so the rule works when it runs from a CHART repo, where the frontend is not present.
+# discover_vocabulary() prefers the real schema when it is, and test_lint asserts the two agree.
+COLOUR_VOCABULARY = {
+    'success', 'warning', 'error', 'info', 'primary',
+    'gray', 'faint',
+    'green', 'orange', 'red', 'blue', 'violet', 'cyan', 'magenta', 'olive', 'slate',
 }
+# Retired names (frontend#805), each already drawn as the value of its replacement, so the rename
+# changes no pixel. The frontend still accepts them until the portal has moved off them.
+RETIRED_COLOURS = {'gold': 'orange', 'amber': 'orange', 'teal': 'cyan', 'darkBlue': 'blue'}
 
 CSS_VAR_COLOUR = re.compile(r'^var\(\s*--([A-Za-z0-9_]+)-color\s*\)$')
+QUOTED_VAR_COLOUR = re.compile(r'"var\(--([A-Za-z0-9_]+)-color\)"')
+QUOTED_RETIRED = re.compile(r'"(' + '|'.join(RETIRED_COLOURS) + r')"')
+# Fields that take a CSS colour, not a palette name: a `style`/`valueStyle` object is handed to the
+# element as is, and Button's `color` is antd's own preset (frontend: NOT_PALETTE_COLORS).
+CSS_COLOUR_SEGMENT = re.compile(r'(^|[a-z])[sS]tyle$')
+NOT_PALETTE_COLOUR_PATHS = {('Button', 'color')}
 
 
-def discover_palette():
-    """Palette keys from the real tokens.ts when it is reachable, else () so the caller falls back."""
-    for pattern in ('ui/src/theme/tokens.ts', '**/ui/src/theme/tokens.ts'):
+def discover_vocabulary():
+    """The colour enum from the real color.schema.json when it is reachable, else set()."""
+    for pattern in ('ui/src/schemas/color.schema.json', '**/ui/src/schemas/color.schema.json'):
         for path in glob.glob(pattern, recursive=True)[:5]:
             try:
-                src = open(path, encoding='utf-8').read()
-            except OSError:
+                enum = json.load(open(path, encoding='utf-8')).get('enum') or []
+            except (OSError, ValueError):
                 continue
-            m = re.search(r'export const color\s*:?[^=]*=\s*\{', src)
-            if not m:
-                continue
-            depth, i = 0, m.end() - 1
-            while i < len(src):
-                if src[i] == '{':
-                    depth += 1
-                elif src[i] == '}':
-                    depth -= 1
-                    if depth == 0:
-                        break
-                i += 1
-            keys = set(re.findall(r"(\w+)\s*:\s*'#", src[m.end():i]))
-            if keys:
-                return keys
+            if enum:
+                return set(enum) - set(RETIRED_COLOURS)
     return set()
 
 
+def _segments(path):
+    return [re.sub(r'\[\d+\]$', '', seg) for seg in path.split('.')]
+
+
+def is_palette_colour_path(kind, path):
+    """A string at `path` names a palette colour: some segment is a colour slot (`color`, `colors`,
+    `colorMap`, `iconColor`, `strokeColor`…), and none is a CSS style object. `colorField` names a
+    DATA field, not a colour, so it is not a slot."""
+    segs = _segments(path)
+    if (kind, path) in NOT_PALETTE_COLOUR_PATHS:
+        return False
+    if any(CSS_COLOUR_SEGMENT.search(seg) for seg in segs):
+        return False
+    return any(seg.lower() in ('color', 'colors', 'colormap') or seg.endswith('Color') for seg in segs)
+
+
 def rule_colour_vocabulary(crs):
-    """T8 — a widget CR naming a colour that is not in the palette.
+    """T8 — a widget CR naming a colour that is not in the CR colour vocabulary.
 
-    `getColorCode` resolves a CR's colour NAME against the palette and, on a miss, returns
-    `palette.dark` — near-black — with no error. So `color: blu`, a key someone renamed, or a key
-    someone deleted all render as almost-black text that reads as a styling choice. The palette is a
-    public API consumed by chart authors, and nothing checked it.
+    `getColorCode` resolves a colour NAME against the palette; a miss is drawn gray with a console
+    warning (it was near-black until frontend#805). So `color: blu`, a retired key or a CSS alias
+    all render as a colour nobody chose, and the CRDs' enum refuses them where a field has one.
 
-    Both authoring forms are accepted because both are in live use and both resolve to a key:
-    the bare name (`color: red`) and the legacy alias (`color: var(--red-color)`), which
-    `cssVariables` emits for every key.
-
-    A `var(--x)` that is not a `--*-color` alias is left alone — that is ordinary CSS custom-property
-    use and none of this rule's business.
+    Read in three places: static `widgetData`, `widgetDataTemplate` expressions, and RESTAction jq,
+    which is where a row's colour is computed (`sevColor`, `tilePaint`). In jq only a QUOTED alias
+    or retired name is judged, the form a string literal takes. A `{…}` placeholder is the widget's
+    own itemTemplate substitution and is skipped; a `style` object is CSS and is skipped.
     """
-    palette = discover_palette() or PALETTE_KEYS
+    vocabulary = discover_vocabulary() or COLOUR_VOCABULARY
     out = []
-    for fname, doc in widget_crs(crs):
+
+    def judge_jq(fname, where, text):
+        for key in sorted(set(QUOTED_VAR_COLOUR.findall(text))):
+            hint = f'emit the name "{key}"' if key in vocabulary else f'`{key}` is not a palette name'
+            out.append((fname, f'{where} emits "var(--{key}-color)", a CSS alias, where a palette '
+                               f'name belongs: {hint}'))
+        for name in sorted(set(QUOTED_RETIRED.findall(text))):
+            out.append((fname, f'{where} emits the retired colour "{name}": emit "{RETIRED_COLOURS[name]}"'))
+
+    for fname, doc in crs:
+        kind = doc.get('kind')
+        spec = doc.get('spec') or {}
+        if kind == 'RESTAction':
+            for path, text in walk_strings(spec):
+                judge_jq(fname, path, text)
+            continue
+        if not str(doc.get('apiVersion', '')).startswith(WIDGET_API):
+            continue
+        for i, entry in enumerate(spec.get('widgetDataTemplate') or []):
+            if not isinstance(entry, dict) or not isinstance(entry.get('expression'), str):
+                continue
+            if any(CSS_COLOUR_SEGMENT.search(seg) for seg in _segments(str(entry.get('forPath') or ''))):
+                continue
+            judge_jq(fname, f'widgetDataTemplate[{i}]', entry['expression'])
         for path, value in walk_strings(widget_data(doc)):
-            if path.rsplit('.', 1)[-1] != 'color':
+            if not is_palette_colour_path(kind, path):
                 continue
             value = value.strip()
-            if not value:
-                continue
-            alias = CSS_VAR_COLOUR.match(value)
-            if alias:
-                key = alias.group(1)
-                if key not in palette:
-                    out.append((fname, f'{path} -> `{value}` names `--{key}-color`, and `{key}` is '
-                                       f'not a palette key — cssVariables emits an alias per key, so '
-                                       f'this variable is never defined and the colour falls back'))
-                continue
-            if value.startswith('var(') or value.startswith('#'):
-                continue      # a non-colour custom property, or an explicit hex (that is T1's business)
+            if not value or value.startswith('#'):
+                continue      # an explicit hex is T1's business
             if '{' in value:
                 # `{{ ... }}` is helm; `{readyColor}` is the widget's OWN itemTemplate placeholder,
                 # substituted per row from the RA's data. Neither is knowable here, and judging a
                 # placeholder as a literal is how a rule earns a false positive and gets switched off.
                 continue
-            if value not in palette:
-                out.append((fname, f'{path} -> `{value}` is not a palette key, so getColorCode '
-                                   f'returns palette.dark (near-black) with NO error'))
+            alias = CSS_VAR_COLOUR.match(value)
+            if alias:
+                key = alias.group(1)
+                hint = f'write `{key}`' if key in vocabulary else f'`{key}` is not a palette name either'
+                out.append((fname, f'{path} -> `{value}` is a CSS alias, not a palette name: {hint}'))
+            elif value in RETIRED_COLOURS:
+                out.append((fname, f'{path} -> `{value}` is retired (frontend#805): write '
+                                   f'`{RETIRED_COLOURS[value]}`, drawn the same'))
+            elif value.startswith('var('):
+                continue      # a non-colour custom property
+            elif value not in vocabulary:
+                out.append((fname, f'{path} -> `{value}` is not a palette colour name, so it is drawn '
+                                   f'gray and the CRD enum refuses it'))
     return out
 
 
@@ -1188,7 +1219,7 @@ def rule_hex_colour(crs):
             found = sorted(set(QUOTED_HEX.findall(text)))
             if found:
                 out.append((fname, f'{path} computes a colour as a hex literal ({", ".join(found)}): '
-                                   f'emit a palette key or its var(--<key>-color) alias — both follow the mode'))
+                                   f'emit a palette name — it follows the mode'))
     return out
 
 

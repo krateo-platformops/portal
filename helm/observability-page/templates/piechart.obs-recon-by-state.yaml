@@ -19,7 +19,7 @@ spec:
       NotReady: red
       Degraded: magenta
       Children unreadable: orange
-      Drift: gold
+      Drift: olive
       Paused: gray
       Unknown: slate
       Pending: blue

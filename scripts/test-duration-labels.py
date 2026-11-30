@@ -260,7 +260,7 @@ def by_composition():
     check('obs-reconcile-by-composition avg cells', [cell(r, 'avg')['stringValue'] for r in rows], ['830 ms', '1.0 s'])
     # the severity tint still reads the raw milliseconds
     check('obs-reconcile-by-composition p95 tint', [cell(r, 'p95')['color'] for r in rows],
-          ['var(--red-color)', 'var(--gray-color)'])
+          ['red', 'gray'])
 
 
 def http_p95():
