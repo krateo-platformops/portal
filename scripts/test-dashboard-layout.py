@@ -238,6 +238,12 @@ def _():
     path = jq(query(stage['path']), elements[0])
     check('the path', path, f'/api/v1/namespaces/{LAYOUT_NS}/configmaps/dashboard-{sha16(USER)}')
     check('the name is lowercase hex, 16 long', bool(re.fullmatch(r'dashboard-[0-9a-f]{16}', path.rsplit('/', 1)[1])), True)
+    # The vectors acmp's provisioner publishes (sha256 of the UTF-8 bytes, first 16 hex), so the name the
+    # chart reads is the name the provisioner made, byte for byte, mixed case and non-ASCII included.
+    for user, want in (('alice', '2bd806c97f0e00af'), ('john.doe', '30f69670bba25e88'), ('Alice.Smith', '2ece82500f534e45'),
+                       ('Zo\u00eb.M\u00fcller', 'a3de12a9387a4b55'), ('admin', '8c6976e5b5410415')):
+        check(f'vector {user}', sha16(user), want)
+        check(f'the path for {user}', jq(query(stage['path']), {'username': user}, user), f'/api/v1/namespaces/{LAYOUT_NS}/configmaps/dashboard-{want}')
     other = jq(query(stage['path']), {'username': 'x.y'}, 'x.y')
     third = jq(query(stage['path']), {'username': 'x-y'}, 'x-y')
     check('x.y and x-y do not collide', other != third, True)
