@@ -106,7 +106,7 @@ spec:
       name: catalog
       iterator: '{{ include "agentsCost.window" . }} | (.gatewayAccess == true) as $ok | [ {from: ($from | tostring), to: ($to | tostring), bk: ($bk | tostring), tier: $tier} | select($ok and $span > 0) ]'
     endpointRef:
-      name: clickhouse-endpoint
+      name: clickhouse-portal-endpoint
       namespace: {{ .Release.Namespace }}
     path: '${ "/?query={{ include "agentsCost.enc" (include "agentsCost.sql.gw1" .) }}" + (.bk | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw2" .) }}" + (.tier | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw3" .) }}" + (.from | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.until" .) }}" + (.to | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw4" .) }}" }'
     verb: GET
@@ -119,7 +119,7 @@ spec:
       name: gw
       iterator: '{{ include "agentsCost.window" . }} | (.gatewayAccess == true) as $ok | ([39] | implode) as $q | ([ (.agents // []) | arrays | .[] | objects | (((.ns // "") | gsub("-"; "_")) + "__NS__" + ((.name // "") | gsub("-"; "_"))) | select(test("^[a-z0-9_]{1,253}__NS__[a-z0-9_]{1,253}$")) ] | unique) as $apps | [ {from: ($from | tostring), to: ($to | tostring), tier: $tier, apps: ($apps | map($q + . + $q) | join(", "))} | select($ok and $span > 0 and ($apps | length) > 0) ]'
     endpointRef:
-      name: clickhouse-endpoint
+      name: clickhouse-portal-endpoint
       namespace: {{ .Release.Namespace }}
     path: '${ "/?query={{ include "agentsCost.enc" (include "agentsCost.sql.agA" .) }}" + (.from | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.agB" .) }}" + (.to | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.agC" .) }}" + (.apps | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.agD" .) }}" + (.tier | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.agE" .) }}" }'
     verb: GET

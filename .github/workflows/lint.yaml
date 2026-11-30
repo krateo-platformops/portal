@@ -313,6 +313,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
+      # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
+      # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
+      - name: Every ClickHouse stage reads as the read-only user
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-clickhouse-reader.py
+
   # Route-derivation fixtures for Table rowNavigateTo. This existed for months and NOTHING ran it,
   # so its model of Table.tsx buildRowPath silently fell behind the real one — it lacked the
   # whole-placeholder branch and modelled a pre-built route as a percent-encoded dead link. A

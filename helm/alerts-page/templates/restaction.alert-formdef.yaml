@@ -48,14 +48,14 @@ spec:
     {{/* The services the platform collects telemetry from, offered on `where` (portal#228): an */}}
     {{/* author picks a predicate over a ServiceName that is actually populated instead of typing */}}
     {{/* one from memory. Every ServiceName with a log line or a span in the last hour, with both */}}
-    {{/* counts, from the same clickhouse-endpoint the Observability pages read (the release */}}
+    {{/* counts, from the same clickhouse-portal-endpoint the Observability pages read (the release */}}
     {{/* namespace). A static query: no request value reaches the path. continueOnError, so */}}
     {{/* ClickHouse down or unreadable leaves `where` a plain text field, never a broken form. */}}
     {{/* The time filters are the tables' partition keys (otel_logs TimestampTime, otel_traces */}}
     {{/* Timestamp), so an hour reads an hour; LIMIT bounds the list. */}}
     - name: services
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: "/?query=SELECT%20ServiceName%20AS%20svc%2C%20sum%28l%29%20AS%20logs%2C%20sum%28t%29%20AS%20spans%20FROM%20%28SELECT%20ServiceName%2C%20count%28%29%20AS%20l%2C%200%20AS%20t%20FROM%20otel_logs%20WHERE%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%20UNION%20ALL%20SELECT%20ServiceName%2C%200%20AS%20l%2C%20count%28%29%20AS%20t%20FROM%20otel_traces%20WHERE%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%29%20GROUP%20BY%20svc%20ORDER%20BY%20svc%20LIMIT%20500%20FORMAT%20JSON"
       verb: GET

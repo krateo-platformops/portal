@@ -54,7 +54,7 @@ spec:
         name: ""
         iterator: '{{ include "obs.traces.valid" . }} [ {r: ((.range // "24h") | tostring), svc: ((.traceService // "") | tostring), usr: ((.traceUser // "") | tostring), st: ((.traceStatus // "") | tostring)} | select((.svc | okService) and (.usr | okUser) and (.st | okStatus)) ]'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ (if .r == "1h" then "1%20HOUR" elif .r == "6h" then "6%20HOUR" elif .r == "7d" then "7%20DAY" else "24%20HOUR" end) as $iv | (if .svc != "" then "%20AND%20ServiceName%20%3D%20%27" + .svc + "%27" elif {{ include "obs.traces.hidden" . }} != "" then "%20AND%20ServiceName%20%21%3D%20%27" + {{ include "obs.traces.hidden" . }} + "%27" else "" end) as $svcCond | (if .usr == "" then "" else "%20AND%20SpanAttributes%5B%27jwt.sub%27%5D%20%3D%20%27" + (.usr | @uri) + "%27" end) as $usrCond | (if .st == "" then "" else "%20AND%20StatusCode%20%3D%20%27" + .st + "%27" end) as $stCond | "/?query=SELECT%20toUnixTimestamp64Milli%28Timestamp%29%20AS%20ts_ms%2C%20ServiceName%20AS%20svc%2C%20SpanName%20AS%20span%2C%20Duration%20AS%20dur_ns%2C%20SpanAttributes%5B%27jwt.sub%27%5D%20AS%20sub%2C%20StatusCode%20AS%20status%2C%20TraceId%20AS%20trace_id%20FROM%20otel_traces%20WHERE%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + $svcCond + $usrCond + $stCond + "%20ORDER%20BY%20Timestamp%20DESC%20LIMIT%20200%20FORMAT%20JSON" }'
       verb: GET

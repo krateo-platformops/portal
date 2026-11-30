@@ -35,7 +35,7 @@ spec:
   api:
     - name: byk
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?query=" + "SELECT%20any%28SpanAttributes%5B%27k8s.object.kind%27%5D%29%20AS%20kind%2C%20splitByChar%28%27%2F%27%2C%20SpanAttributes%5B%27krateo.composition.gvr%27%5D%29%5B1%5D%20AS%20grp%2C%20splitByChar%28%27%2F%27%2C%20SpanAttributes%5B%27krateo.composition.gvr%27%5D%29%5B3%5D%20AS%20plural%2C%20uniqExact%28SpanAttributes%5B%27krateo.composition.gvr%27%5D%29%20AS%20versions%2C%20uniqExact%28SpanAttributes%5B%27k8s.object.namespace%27%5D%2C%20SpanAttributes%5B%27k8s.object.name%27%5D%29%20AS%20compositions%2C%20count%28%29%20AS%20reconciles%2C%20round%28quantileExact%280.95%29%28Duration%29%2F1e6%2C%200%29%20AS%20p95_ms%2C%20round%28avg%28Duration%29%2F1e6%2C%200%29%20AS%20avg_ms%20FROM%20otel_traces%20WHERE%20ServiceName%3D%27composition-dynamic-controller%27%20AND%20SpanName%3D%27reconcile%27%20AND%20SpanAttributes%5B%27krateo.composition.gvr%27%5D%20%21%3D%20%27%27%20AND%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20GROUP%20BY%20grp%2C%20plural%20ORDER%20BY%20p95_ms%20DESC%2C%20kind%20LIMIT%20200%20FORMAT%20JSON" }'
       verb: GET
@@ -45,7 +45,7 @@ spec:
       errorKey: bykError
     - name: cov
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?query=" + "SELECT%20countIf%28SpanAttributes%5B%27krateo.composition.gvr%27%5D%20%3D%20%27%27%29%20AS%20untagged%2C%20toUnixTimestamp%28minIf%28Timestamp%2C%20SpanAttributes%5B%27krateo.composition.gvr%27%5D%20%21%3D%20%27%27%29%29%20AS%20first_tagged%2C%20toUnixTimestamp%28maxIf%28Timestamp%2C%20SpanAttributes%5B%27krateo.composition.gvr%27%5D%20%3D%20%27%27%29%29%20AS%20last_untagged%20FROM%20otel_traces%20WHERE%20ServiceName%3D%27composition-dynamic-controller%27%20AND%20SpanName%3D%27reconcile%27%20AND%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20FORMAT%20JSON" }'
       verb: GET
@@ -85,7 +85,7 @@ spec:
         title: (if ($read | not) then "Couldn't read reconcile timings."
                 elif $untagged > 0 then "No reconcile in the last " + $range + " names its controller."
                 else "No reconcile spans in the last " + $range + "." end),
-        message: (if ($read | not) then ("clickhouse-endpoint: " + ((.bykError // "no response") | errmsg))
+        message: (if ($read | not) then ("clickhouse-portal-endpoint: " + ((.bykError // "no response") | errmsg))
                   elif $untagged > 0 then "Controllers older than cdc 2.13.100 don't tag their spans. By composition still shows these reconciles."
                   else "Reconcile tracing may be off on this cluster." end)
       }

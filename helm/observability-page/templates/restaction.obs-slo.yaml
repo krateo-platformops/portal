@@ -42,7 +42,7 @@ spec:
   api:
     - name: avail
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "1-availability" }}" }'
       verb: GET
@@ -53,7 +53,7 @@ spec:
       filter: '(.avail.data // [])'
     - name: apiLat
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "2-api-latency" }}" }'
       verb: GET
@@ -64,7 +64,7 @@ spec:
       filter: '(.apiLat.data // [])'
     - name: uiLat
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "3-ui-latency" }}" }'
       verb: GET
@@ -75,7 +75,7 @@ spec:
       filter: '(.uiLat.data // [])'
     - name: fetch
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "4-widget-fetch" }}" }'
       verb: GET
@@ -86,7 +86,7 @@ spec:
       filter: '(.fetch.data // [])'
     - name: burn
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "5-burn" }}" }'
       verb: GET
@@ -104,7 +104,7 @@ spec:
          figures, the approved board 1. Any other failure is reported as one. */}}
     - name: avail30
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.fixed30d" . }} + "{{ index $q "30d-1-availability-budget" }}" }'
       verb: GET
@@ -115,7 +115,7 @@ spec:
       filter: '(.avail30.data // [])'
     - name: burn1h
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ include "obs-slo.fixed1h" . }} + "{{ index $q "5-burn" }}" }'
       verb: GET

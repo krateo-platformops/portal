@@ -160,7 +160,7 @@ spec:
         name: tracePage
         iterator: '{{ $iterator }}'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $rowsSelect }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON" }}" + $qP }'
       verb: GET
@@ -173,7 +173,7 @@ spec:
         name: rows
         iterator: '{{ $iterator }}'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
       verb: GET
@@ -187,7 +187,7 @@ spec:
         name: allNamespaces
         iterator: '{{ $iterator }}'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
       verb: GET
@@ -201,7 +201,7 @@ spec:
         name: allNamespaces
         iterator: '{{ $iterator }}'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
       verb: GET

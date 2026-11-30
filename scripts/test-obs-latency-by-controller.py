@@ -167,7 +167,7 @@ def check_filter(c):
     expect(f, 'byk dialled even when ClickHouse is down', sorted(s for s, _, _ in requests), ['byk', 'cov'])
     _, _, down = resolve(c, down=True)
     expect(f, 'unreadable', (down['view'], down['title'], down['rows']), ('unavailable', "Couldn't read reconcile timings.", []))
-    if not down['message'].startswith('clickhouse-endpoint: '):
+    if not down['message'].startswith('clickhouse-portal-endpoint: '):
         f.append(f'unreadable: the message does not carry the error: {down["message"]!r}')
     return f
 

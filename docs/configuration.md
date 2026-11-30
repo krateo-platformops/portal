@@ -88,8 +88,10 @@ namespace. Only a root addressed by `resourceRefId` can be installed elsewhere; 
 
 - `blueprints-endpoint` Secret — the marketplace catalog source URL (legacy Pages
   helm-repo index; unmigrated — see [overview](./overview.md)).
-- `clickhouse-endpoint` Secret — `http://krateo-clickstack-clickhouse-clickhouse-headless.<ns>.svc:8123`,
-  the observability metrics source.
+- `clickhouse-portal-endpoint` Secret — NOT shipped by this chart: krateo-observability (0.1.57+) creates it, with `server-url`,
+  `username` and `password` of the read-only ClickHouse user `snowplow_reader`. Every ClickHouse RESTAction names it, so snowplow
+  queries with basic auth and no stage runs as `default`. (The `server-url`-only Secret `clickhouse-endpoint` that used to be the source is no longer shipped by this chart,
+  and scripts/lint-clickhouse-reader.py refuses a chart that ships one or a stage that names it.)
 - `theme.app-theme` — tenant brand tokens. NOT shipped by the chart: Settings > Platform creates it
   on the first save and is its only writer, so a fresh install has none and the portal uses its own
   default theme. The `settings-page` chart's `editorGroups` say who may save it.

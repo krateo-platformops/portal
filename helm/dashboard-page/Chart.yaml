@@ -28,3 +28,6 @@ annotations:
   # before it was 1.8.93.
   krateo.io/requires-frontend-crd: ">= 1.8.136"
   krateo.io/requires-snowplow: ">= 1.12.87"
+  # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
+  # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
+  krateo.io/requires-krateo-observability: ">= 0.1.57"
