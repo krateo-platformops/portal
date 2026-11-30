@@ -11,7 +11,8 @@ THE RULE, per rendered chart, in every chart and every single-flag state (the re
 discovery of lint-dangling-refs.py, as lint-yaml11-booleans.py does): a RESTAction api step fails
 when its endpointRef names clickhouse-endpoint, or when it speaks to ClickHouse (a path carrying
 `query=` and either `FORMAT` or `default_format`, after percent-decoding) through any endpoint but
-clickhouse-portal-endpoint. A render with no ClickHouse stage at all fails too: a run that checked
+clickhouse-portal-endpoint. No chart ships a Secret named clickhouse-endpoint either (the portal's
+own copy was removed once nothing read it; a second copy would be a login nobody reads). A render with no ClickHouse stage at all fails too: a run that checked
 nothing is not a clean run. A control runs first on planted steps.
 """
 import importlib.util
@@ -48,6 +49,8 @@ def findings_in_step(chart, ra, step):
 def findings_in(text, chart):
     found, seen = [], 0
     for doc in yaml.safe_load_all(text):
+        if isinstance(doc, dict) and doc.get('kind') == 'Secret' and (doc.get('metadata') or {}).get('name') == DEFAULT:
+            found.append(f'{chart}: ships a Secret named {DEFAULT}; nothing reads it (every ClickHouse stage names {READER}, which krateo-observability creates)')
         if not isinstance(doc, dict) or doc.get('kind') != 'RESTAction':
             continue
         for step in (doc.get('spec') or {}).get('api') or []:
@@ -67,6 +70,8 @@ def control():
         ('the default Secret', ra(DEFAULT, q), 1),
         ('ClickHouse through another Secret', ra('other-endpoint', q), 1),
         ('ClickHouse with no endpointRef name', ra(None, q), 1),
+        ('a shipped Secret named clickhouse-endpoint', yaml.safe_dump({'kind': 'Secret', 'metadata': {'name': DEFAULT}}), 1),
+        ('a shipped Secret of another name', yaml.safe_dump({'kind': 'Secret', 'metadata': {'name': 'other'}}), 0),
         ('the reader', ra(READER, q), 0),
         ('a non-ClickHouse step on another Secret', ra('blueprint-render-endpoint', '/render'), 0),
     ]:
