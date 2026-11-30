@@ -242,10 +242,10 @@ def check_figures():
     stats = {s['title']: (s['value'], s['tone']) for s in out['stats']}
     expect(f, 'portal figures', stats, {'Publish failed': ('1', 'failed'), 'Needs a step': ('0', 'action'), 'Change request open': ('2', 'review'),
                                         'Drafts': ('2', 'draft'), 'Merged': ('1', 'merged')})
-    look = {s['title']: (s['color'], s['highlight']) for s in out['stats']}
-    expect(f, 'colour and highlight are the data\'s: only a non-zero alarm is coloured and stands out', look,
-           {'Publish failed': ('red', True), 'Needs a step': ('', False), 'Change request open': ('', False),
-            'Drafts': ('', False), 'Merged': ('', False)})
+    look = {s['title']: (s['color']) for s in out['stats']}
+    expect(f, 'colour is the data\'s: only a non-zero alarm is coloured', look,
+           {'Publish failed': 'red', 'Needs a step': '', 'Change request open': '',
+            'Drafts': '', 'Merged': ''})
     cap = {s['title']: s['caption'] for s in out['stats']}
     expect(f, 'oldest open', cap['Change request open'], 'oldest open 12 days')
     expect(f, 'merged in the range', cap['Merged'], '1 merged in the last 30 days')
@@ -477,7 +477,7 @@ def check_what_the_review_asked():
     expect(f, '... and its card does not say Merged',
            next(c for c in rows(out) if c['name'] == 'maybe-bp')['description'].startswith('Closed, and the provider does not report'), True)
     tile = next(s for s in out['stats'] if s['title'] == 'To install')
-    expect(f, 'a non-zero step stands out', (tile['value'], tile['color'], tile['highlight']), ('2', 'orange', True))
+    expect(f, 'a non-zero step stands out', (tile['value'], tile['color']), ('2', 'orange'))
     page = overview('portal', {'state': 'all'}, publishes=pubs, prs=prs)
     expect(f, 'a page closed with no merge reported is not counted merged',
            (t(page)['maybe-page']['label'], next(s for s in page['stats'] if s['title'] == 'Merged')['value']),

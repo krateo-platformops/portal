@@ -31,8 +31,8 @@
        stats     the five figures: Open, Analyzing, Verifying, Resolved in the range, the median time
                  to resolve in the range; a failed read is "—", never 0. Each tile's tone is the
                  state it counts (the time to resolve is resolved's); `unread` on a failed read.
-                 `color` and `highlight` (portal.tileDefs): Open, Analyzing and Verifying in the
-                 colour the cards give that state, highlighted, above 0 only; a 0, Resolved and
+                 `color` (portal.tileDefs): Open, Analyzing and Verifying in the
+                 colour the cards give that state, above 0 only; a 0, Resolved and
                  Time to resolve "" and false; a failed read orange and true. route: a state tile (Open, Analyzing,
                  Verifying, Resolved) opens the list filtered to its state, the same route as that
                  state's chip; Time to resolve and a failed read have "" (not clickable);
@@ -209,7 +209,7 @@ spec:
           caption: (if $ttrMedian == null then "nothing resolved in " + $rangeText else "median over " + $rangeText end), tone: "resolved", route: "" } ]
       | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
     # Colour marks an exception (portal.tileDefs): Open, Analyzing and Verifying (an incident not
-    # resolved yet) in their colour and highlighted above 0 only; Resolved and Time to resolve neutral.
+    # resolved yet) in their colour above 0 only; Resolved and Time to resolve neutral.
       | map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) as $stats
     # THE TREND: opened (by triggeredAt) and resolved (by resolution.at) per bucket, the newest
     # bucket the current hour or day, so the chart ends now.

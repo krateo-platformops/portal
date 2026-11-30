@@ -184,8 +184,9 @@ def accent(spec, item):
 
 
 def border(template, item, colour):
-    """Whether a statistic tile's border is highlighted (frontend >= 1.8.93): `highlight` is a
-    {dot.path} to a boolean and only true highlights; without it the border follows the colour."""
+    """Whether a statistic tile's border is drawn (frontend >= 1.8.93): `highlight` is a
+    {dot.path} to a boolean and only 'true' draws it; absent, the border follows the colour (which
+    is why every chart binds the literal 'false')."""
     if 'highlight' not in template:
         return colour is not None
     return interpolate(template['highlight'], item) == 'true'
@@ -382,30 +383,30 @@ def _():
     check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-health', 'dashboard-needs-you', 'dashboard-quiet'])
     # Health of compositions (mockup C6): the four states from the Ready verdict, paused apart.
     health = out['health']
-    states = {t['key']: (t['value'], t['color'], t['highlight']) for t in health['tiles']}
+    states = {t['key']: (t['value'], t['color']) for t in health['tiles']}
     check('health: the four states add up with paused to all', sum(int(v[0]) for v in states.values()) + health['paused'], health['total'])
     check('health: OK is every Ready one, and only those', states['ok'][0], str(out['compositions']['ready']))
     check('health: paused is apart, said in the header', (health['paused'] >= 1, health['summary'].startswith(f"{health['paused']} paused · ")), (True, True))
     check('health: OK and Unknown are neutral; a zero alarm is neutral too',
-          [(k, c, h) for k, (v, c, h) in states.items() if k in ('ok', 'unknown') or v == '0'],
-          [(k, '', False) for k, (v, _c, _h) in states.items() if k in ('ok', 'unknown') or v == '0'])
+          [(k, c) for k, (v, c) in states.items() if k in ('ok', 'unknown') or v == '0'],
+          [(k, '') for k, (v, _c) in states.items() if k in ('ok', 'unknown') or v == '0'])
     check('health: each state opens the list filtered to it, every scope',
           [t['route'] for t in health['tiles']],
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
            '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown,unreadable'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
-    check('health: the tiles draw the data\'s colour and highlight, with icons and no frames',
+    check('health: the tiles draw the data\'s colour, with icons and no frames',
           {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
-          {'tileVariant': 'borderless', 'icon': '{icon}', 'highlight': '{highlight}', 'color': {'value': '{color}'}})
+          {'tileVariant': 'borderless', 'icon': '{icon}', 'highlight': 'false', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
         ('Open incidents', '5', '2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),
         ('Compositions not Ready', '0', 'of 82', None),
         ('Agent gateway gaps', '1', 'of 3 agents', 'red'),
         ('Waiting for a decision', '4', 'review proposals', None)])
-    check('present: colour and border are the data\'s (portal.tileDefs)', got['strip_tpl'], ({'value': '{color}'}, '{highlight}'))
-    check('present: only a fault above 0 is highlighted; a 0 and the proposals waiting are plain', got['strip_hl'],
-          [True, True, False, True, False])
+    check('present: colour and border are the data\'s (portal.tileDefs)', got['strip_tpl'], ({'value': '{color}'}, 'false'))
+    check('present: no tile border is drawn, whatever the colour (Diego, 2026-11-30)', got['strip_hl'],
+          [False] * 5)
     check('present: one Needs you panel, red, counting its cards', got['panel'],
           {'key': 'needs-you', 'label': 'Needs you', 'count': 4, 'status': 'error'})
     check('present: the panel has no footer (the Dashboard has no table view to link to)',
@@ -457,7 +458,7 @@ def _():
         ('creating', 'pending'), ('deleting', 'pending'), ('helm-pending', 'pending'), ('helm-running', 'pending'), ('inventory-not-recorded', 'pending')])
     got = page(out)
     check('defects: the tile goes red', got['strip'][2], ('Compositions not Ready', '7', 'of 89', 'red'))
-    check('defects: and is highlighted (at 0 it is plain, see every source present)', got['strip_hl'][2], True)
+    check('defects: its border stays neutral', got['strip_hl'][2], False)
     card = next(c for c in got['cards'] if c['subSecondaryText'] == 'Compositions')
     check('defects: one card, a fault, names capped at three', (card['primaryText'], card['subPrimaryText'], card['description'], card['color']),
           ('7 compositions not Ready', 'inventory-not-recorded, children-forbidden, broken and 4 more',
@@ -476,10 +477,10 @@ def _():
     check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden keeps unreadable',
           sorted((p['name'], p['class']) for p in out['compositions']['problems']),
           [('alerts-page', 'failed'), ('children-forbidden', 'unreadable'), ('first-observe', 'pending')])
-    states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
-    check('health: a failed one is Critical, red and standing out; a converging one is Warning; unreadable is Unknown',
+    states = {t['key']: (t['value'], t['color']) for t in out['health']['tiles']}
+    check('health: a failed one is Critical, red; a converging one is Warning; unreadable is Unknown',
           (states['critical'], states['warning'][1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
-          (('1', 'red', True), ('orange', True), True, ('', False)))
+          (('1', 'red'), ('orange',), True, ('',)))
     scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS057}})
     check('health: a namespace scope narrows the counts and rides the links',
           (scoped['health']['total'] <= out['health']['total'] - 3, scoped['health']['tiles'][0]['route']),
@@ -608,7 +609,7 @@ def _():
         got = page(out)
         tile = next((t for t in got['strip'] if t[0] == titles[key]), None)
         check(f'{key} {why}: the tile is "—", not 0', tile, (titles[key], '', 'could not be read', 'orange'))
-        check(f'{key} {why}: the tile is highlighted', got['strip_hl'][[t[0] for t in got['strip']].index(titles[key])] if tile else None, True)
+        check(f'{key} {why}: the tile border stays neutral', got['strip_hl'][[t[0] for t in got['strip']].index(titles[key])] if tile else None, False)
         card = next((c for c in got['cards'] if c['subSecondaryText'] == labels[key]), None)
         check(f'{key} {why}: a card says it could not be read, with the error',
               card and (card['primaryText'], card['secondaryText'], card['description'], card['color']),
@@ -632,7 +633,7 @@ def _():
     out = inbox(raw={'routes': {'items': []}})
     got = page(out)
     check('no route visible: the tile says not checked', got['strip'][3], ('Agent gateway gaps', '', 'not checked', 'orange'))
-    check('no route visible: and is highlighted', got['strip_hl'][3], True)
+    check('no route visible: its border stays neutral', got['strip_hl'][3], False)
     caveat = next(c for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked')
     check('no route visible: the card says why', caveat['description'],
           'Whether the gateway can reach your agents could not be checked: no HTTPRoute is visible to you.')
@@ -803,7 +804,7 @@ def _():
     check('all quiet: no Needs you, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
     check('all quiet: no panel', got['panel'], None)
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
-    check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
+    check('all quiet: no border is drawn', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
           'All quiet: 79 compositions Ready · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')

@@ -30,8 +30,8 @@
      row the list says so instead of "Nothing has been built".
 
      COLOURS are decided here, one per state (builders.stateColors), and sent with every row,
-     card, figure and slice. A figure also gets highlight (frontend#791): only a non-zero figure of
-     failed, action or ready stands out, and a zero of those is grey.
+     card, figure and slice. Only a non-zero figure of
+     failed, action or ready is coloured, and a zero of those is grey; the border stays neutral.
 
      WHAT IT RETURNS: stats (the five figures), stateChips, viewChips, rangeChips, cardsHead /
      cardsDrafts / cardsTail (the Summary cards, in triage order, split where the drafts are, because
@@ -245,10 +245,10 @@ spec:
         | select($md != null) | { t: $t, series: "Days to merge", v: (($md * 10 | round) / 10) } ] as $ttm
     | ([ $merges[] | select(.m >= $start) | .d ] | median) as $ttmAll
     # THE FIGURES. A figure counting one state links to that state's chip; one counting several,
-    # all of which need attention, to Needs attention; any other, to All. Its colour and whether it
-    # stands out (frontend 1.8.93 highlight) are decided here, as on every other page: colour marks
-    # an exception only, so only a non-zero figure of a state that needs attention is coloured and
-    # stands out; the rest are neutral ink, a zero included. Cards and slices keep the state colours.
+    # all of which need attention, to Needs attention; any other, to All. Its colour
+    # is decided here, as on every other page: colour marks
+    # an exception only, so only a non-zero figure of a state that needs attention is coloured;
+    # the rest are neutral ink, a zero included. Cards and slices keep the state colours.
     | ([ $rows[] | select(.bucket == "review") | .ts | select(. != null) ] | min) as $oldestReview
     | ([ $sent[] | .mts | select(. != null and . >= $since) ] | length) as $mergedIn
     | def caption($c):
@@ -281,10 +281,9 @@ spec:
                              elif (.states | length) == 1 then href(.states[0]; $range; $listView)
                              elif all(.states[]; IN($attention[])) then href("attention"; $range; $listView)
                              else href("all"; $range; $listView) end) }
-                   + (if $unread then { value: "", caption: "could not be read", color: $colors.unread, highlight: true }
+                   + (if $unread then { value: "", caption: "could not be read", color: $colors.unread }
                       else { value: ($v | tostring), caption: caption(.caption),
-                             color: (if $v > 0 and $alarming then $colors[.tone] else "" end),
-                             highlight: ($v > 0 and $alarming) } end) ],
+                             color: (if $v > 0 and $alarming then $colors[.tone] else "" end) } end) ],
         stateChips: ([ "attention", $order[], "all" ]
                      | map(. as $k | select($k == "attention" or $k == "all" or ($counts[$k] // 0) > 0 or $k == $state))
                      | map({ key: ., label: (if . == "attention" then "Needs attention" elif . == "all" then "All" else $names[.] end),

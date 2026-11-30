@@ -1,7 +1,7 @@
 {{/* HEALTH OF COMPOSITIONS (approved mockup C6, option A): OK, Warning, Critical, Unknown from each */}}
 {{/* composition's Ready verdict, counted by dashboard-inbox; paused shown apart in the header ("1 paused */}}
 {{/* · 94 in all"), never as a health state. Each tile opens the compositions list filtered to it. The */}}
-{{/* tiles' colour and border are the data's (frontend 1.8.93 highlight), their icons beside the title */}}
+{{/* tiles' colour is the data's, the border stays neutral, their icons beside the title */}}
 {{/* and no frames (frontend 1.8.91 icon and tileVariant borderless): the card is their frame. Shown */}}
 {{/* only while the compositions source is in the caller's inbox and its read worked. */}}
 kind: Card
@@ -60,7 +60,7 @@ spec:
       navigateTo: '{route}'
       color:
         value: '{color}'
-      highlight: '{highlight}'
+      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

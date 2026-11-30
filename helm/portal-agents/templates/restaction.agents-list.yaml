@@ -70,8 +70,8 @@
 {{/*   stats       the five figures: Agents, Ready and registered, Needs attention, Gateway gaps, Tool */}}
 {{/*               servers NotAccepted; each tile's tone is the state it counts (all, ok, bad; */}}
 {{/*               `unchecked` for a gateway not checked, `unread` for a failed read), zero or not; */}}
-{{/*               `color` and `highlight` (portal.tileDefs): the three bad tiles red and */}}
-{{/*               highlighted above 0 only, unchecked and unread orange and highlighted, the */}}
+{{/*               `color` (portal.tileDefs): the three bad tiles red and */}}
+{{/*               coloured above 0 only, unchecked and unread orange, the */}}
 {{/*               rest and a 0 "" and false; */}}
 {{/*               `route` opens the Overview filtered to the state a tile counts, keeping every other */}}
 {{/*               param: Ready and registered ?group=ready, Needs attention the attention chip's */}}
@@ -484,8 +484,8 @@ spec:
                        then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                        else { title, value: (.value | tostring), caption, tone, route } end)
                  # Colour marks an exception (portal.tileDefs): Needs attention, Gateway gaps and
-                 # Tool servers NotAccepted red and highlighted above 0 only; a gateway not checked
-                 # is orange and highlighted; Agents and Ready are neutral.
+                 # Tool servers NotAccepted red above 0 only; a gateway not checked
+                 # is orange; Agents and Ready are neutral.
                  | map(tilePaint({ bad: "red" }; { unchecked: "orange" })) ),
         # THE CHARTS (agents-side): the health donut over everything in view, the agents by pattern,
         # the agents by resolved model. The token trend reads agents-token-timeseries itself.

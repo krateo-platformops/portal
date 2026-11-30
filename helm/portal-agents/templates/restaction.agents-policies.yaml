@@ -354,5 +354,5 @@ spec:
                      | map(if $policiesOK then . + { value: (.value | tostring) }
                            else { title, value: "", caption: "could not be read", tone: "unread", route: "" } end)
                      # Colour marks an exception (portal.tileDefs): Not healthy and Not attached in
-                     # their colour and highlighted above 0 only; Policies and Healthy are neutral.
+                     # their colour above 0 only; Policies and Healthy are neutral.
                      | map(tilePaint({ bad: "red", warn: "orange" }; {})) ) }

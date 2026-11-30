@@ -1,8 +1,8 @@
 {{/* The four Policies figures (agents-policies `stats`): Policies, Healthy, Not healthy, Not attached.
-     The colour and the highlighted border come computed (`color`, `highlight`; portal.tileDefs,
+     The colour of the number comes computed (`color`; portal.tileDefs,
      frontend >= 1.8.93): Not healthy (red, as the role tables tag a False condition) and Not attached
-     (orange) are coloured and highlighted above 0 only; a 0, Policies and Healthy are neutral. An
-     unread policy list is "—", "could not be read", in orange and highlighted. A state tile (Healthy,
+     (orange) are coloured above 0 only; a 0, Policies and Healthy are neutral. An
+     unread policy list is "—", "could not be read", in orange. A state tile (Healthy,
      Not healthy, Not attached) opens the tab filtered to that state (?group=healthy, nothealthy,
      notattached), the route of its chip; Policies (a total) and a failed read are plain tiles. */}}
 kind: Listy
@@ -26,7 +26,7 @@ spec:
       subPrimaryText: '{caption}'
       color:
         value: '{color}'
-      highlight: '{highlight}'
+      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

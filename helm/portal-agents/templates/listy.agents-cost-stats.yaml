@@ -1,9 +1,9 @@
 {{/* The figures: Spend, Per call, Cached input, Incident comparison, and Not priced only when a */}}
-{{/* model is missing from the price list (orange and highlighted, and its caption names the model). */}}
-{{/* The colour and the highlight come computed (agents-cost `color`, `highlight`; portal.tileDefs, */}}
+{{/* model is missing from the price list (orange, and its caption names the model). */}}
+{{/* The colour of the number comes computed (agents-cost `color`; portal.tileDefs, */}}
 {{/* frontend >= 1.8.93): the four measures are neutral. A caller who may not read the gateway gets */}}
 {{/* every tile empty with "not shared with you", neutral, never a $0; a failed read is "—" in */}}
-{{/* orange and highlighted, as on /incidents. */}}
+{{/* orange, as on /incidents. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,7 +24,7 @@ spec:
       subPrimaryText: '{caption}'
       color:
         value: '{color}'
-      highlight: '{highlight}'
+      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

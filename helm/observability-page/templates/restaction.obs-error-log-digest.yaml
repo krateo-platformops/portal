@@ -137,7 +137,7 @@ spec:
          { title: "Window read", value: $windowShort, caption: (if $r == "1h" or $r == "24h" or $r == "7d" then "the time range" else "the logs are read per 1 h, 24 h or 7 d" end), tone: "window" } ]
        | map(if $failed and .tone != "window" then { title, value: "", caption: "could not be read", tone: "unread" } else . + { value: (.value | tostring) } end)
        | map(. + { route: "" })
-    # Colour marks an exception (portal.tileDefs): the three error counts red and highlighted above 0
+    # Colour marks an exception (portal.tileDefs): the three error counts red above 0
     # only; Window read is neutral.
        | map(tilePaint({ error: "red" }; {}))) as $stats
     | (($rows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })

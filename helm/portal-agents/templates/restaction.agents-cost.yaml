@@ -270,7 +270,7 @@ spec:
                      ("No agent, user or group matches \"" + $q + "\".")
                    else empty end) ] | join(" ") ),
       # Colour marks an exception (portal.tileDefs): Not priced, shown only when a call is unpriced,
-      # is orange and highlighted; Spend, Per call, Cached input, Incident comparison and a range
+      # is orange; Spend, Per call, Cached input, Incident comparison and a range
       # not shared or no longer kept are neutral.
       stats: ((
         if ($access | not) then

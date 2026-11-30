@@ -51,8 +51,8 @@
        counts    per state + attention, overdue, all, over the searched set;
        stats     the figures: Compositions, Healthy, Needs attention, Pending and, with tracing,
                  Reconcile overdue; each tile's tone is the state it counts (unread on a failed read);
-                 `color` and `highlight` (portal.tileDefs): Needs attention, Pending and Reconcile
-                 overdue coloured and highlighted above 0 only (an Overdue with no trace to count
+                 `color` (portal.tileDefs): Needs attention, Pending and Reconcile
+                 overdue coloured above 0 only (an Overdue with no trace to count
                  too), every other tile and a 0 "" and false, a failed read orange and true;
                  `route` is the matching state chip's (stateRoute), "" on the total, on an Overdue
                  the traces could not date and on a failed read (a plain tile);
@@ -232,7 +232,7 @@ spec:
           else [ { title: "Reconcile overdue", value: "", caption: "traces could not be read", tone: "unread", route: "" } ] end)
        | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
     # Colour marks an exception (portal.tileDefs): Needs attention, Pending and Reconcile overdue in
-    # their colour and highlighted above 0 only; Compositions and Healthy are neutral. Overdue with no
+    # their colour above 0 only; Compositions and Healthy are neutral. Overdue with no
     # reconcile trace in 7 days has no count to show (""), so it stays marked, orange.
        | map(tilePaint({ attention: "red", pending: "blue", overdue: "orange" }; {}))) as $stats
     | (if $sel == "all" then "" else $sel end) as $selParam

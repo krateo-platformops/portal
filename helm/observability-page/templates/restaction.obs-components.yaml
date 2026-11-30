@@ -78,7 +78,7 @@ spec:
                   { title: "Not ready", value: $counts.notready, caption: "a wanted replica is not ready", tone: "notready", route: stateRoute("notready") },
                   { title: "Scaled to zero", value: $counts.scaled, caption: "no replica wanted", tone: "scaled", route: stateRoute("scaled") } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
-                {{- /* Colour marks an exception (portal.tileDefs): Not ready red and highlighted
+                {{- /* Colour marks an exception (portal.tileDefs): Not ready red
                      above 0 only; Deployments, Ready and Scaled to zero are neutral. */}}
                 | map(tilePaint({ notready: "red" }; {}))),
         chips: ([ "all", "notready", "ready", "scaled" ] | map(select(. == "all" or . == "notready" or ($counts[.] // 0) > 0 or . == $sel))

@@ -112,7 +112,7 @@ spec:
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                       elif ($rejected | length) > 0 then { title, value: "", caption: "a filter was refused", tone: "unread", route: "" }
                       else . + { value: (.value | tostring) } end)
-                {{- /* Colour marks an exception (portal.tileDefs): Errors red and highlighted above
+                {{- /* Colour marks an exception (portal.tileDefs): Errors red above
                      0 only; Spans, Services and Users are neutral. */}}
                 | map(tilePaint({ error: "red" }; {}))),
         cards: [ $rows[0:24][] | (.status | traceStatusTag) as $st

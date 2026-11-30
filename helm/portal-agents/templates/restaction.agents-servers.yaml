@@ -146,8 +146,8 @@ spec:
   {{/*               falls back to the default; */}}
   {{/*   stats       Tool servers, Accepted, NotAccepted, Advisories, Tools discovered; each tile's tone */}}
   {{/*               is the state it counts (all, ok, bad, warn), `unread` on a failed server read; */}}
-  {{/*               `color` and `highlight` (portal.tileDefs): NotAccepted red and Advisories */}}
-  {{/*               orange, highlighted, above 0 only; the rest and a 0 "" and false; */}}
+  {{/*               `color` (portal.tileDefs): NotAccepted red and Advisories */}}
+  {{/*               orange, above 0 only; the rest and a 0 "" and false; */}}
   {{/*               `route`: a state tile (Accepted, NotAccepted, Advisories) opens the tab on its */}}
   {{/*               group, built as the chips' routes are (href); the two totals and a failed read */}}
   {{/*               are "", not clickable; */}}
@@ -390,7 +390,7 @@ spec:
                      caption: (if $agentsDenied then "agents not readable" else n($inUseN; "tool"; "tools") + " in use by agents" end) } ]
                  | map(if $serversDenied then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
                  # Colour marks an exception (portal.tileDefs): NotAccepted and Advisories in their
-                 # colour and highlighted above 0 only; Tool servers, Accepted and Tools discovered
+                 # colour above 0 only; Tool servers, Accepted and Tools discovered
                  # are neutral.
                  | map(tilePaint({ bad: "red", warn: "orange" }; {})) ),
         # Accepted, NotAccepted and Advisories are the figures' states, named as their tiles.

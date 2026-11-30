@@ -365,7 +365,7 @@ spec:
            statuses: "unknown,unreadable", caption: "can’t be assessed", alarm: "" } ]
        | map(. as $h | ([ $comps[] | select(.class | IN($h.classes[])) ] | length) as $v
              | { key, title, icon, caption, value: ($v | tostring),
-                 color: (if $v > 0 and .alarm != "" then .alarm else "" end), highlight: ($v > 0 and .alarm != ""),
+                 color: (if $v > 0 and .alarm != "" then .alarm else "" end),
                  route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })) as $healthTiles
     | ($comps | map(select(.class == "paused")) | length) as $pausedN
     | { tiles: $healthTiles, paused: $pausedN, total: ($comps | length),

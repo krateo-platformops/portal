@@ -243,7 +243,7 @@ def check_empty_and_failed():
     expect(f, 'no incidents: the line', widget_data('Paragraph', 'incidents-empty', out)['text'], 'There are no incidents.')
     expect(f, 'no incidents: zeros, not dashes', [s['value'] for s in out['stats']], ['0', '0', '0', '0', '—'])
     expect(f, 'no incidents: every figure neutral and plain, a 0 never red or orange',
-           [(s['color'], s['highlight']) for s in out['stats']], [('', False)] * 5)
+           [(s['color']) for s in out['stats']], [''] * 5)
     _, prompt = ask(resolve(responses(incidents={'items': []}, alerts={'items': []}), {})['askHref'])
     expect(f, 'nothing at all', prompt,
            'There are no incidents on this platform, and no alert firing without an incident. Tell me whether anything '
@@ -260,8 +260,8 @@ def check_empty_and_failed():
         expect(f, f'failed read ({label}): keeps the state', href, '/incidents?status=verifying')
         expect(f, f'failed read ({label}): every figure "could not be read", never 0',
                {(s['value'], s['caption'], s['tone']) for s in out['stats']}, {('', 'could not be read', 'unread')})
-        expect(f, f'failed read ({label}): every figure orange and highlighted',
-               {(s['color'], s['highlight']) for s in out['stats']}, {('orange', True)})
+        expect(f, f'failed read ({label}): every figure orange',
+               {(s['color']) for s in out['stats']}, {'orange'})
         para = widget_data('Paragraph', 'incidents-empty', out)
         expect(f, f'failed read ({label}): said, as a warning', (para['text'], para['type']),
                ('The incidents could not be read (' + said + '), so nothing on this page counts them.', 'warning'))
@@ -326,15 +326,15 @@ def check_figures_and_charts():
     stats = widget_data('Listy', 'incidents-stats', out)
     cards = widget_data('Listy', 'incidents-cards', out)
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)',
-           (stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')), ({'value': '{color}'}, '{highlight}'))
+           (stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')), ({'value': '{color}'}, 'false'))
     cmap = cards['itemTemplate']['color']['map']
-    expect(f, 'above 0, each unresolved state wears its card colour, highlighted; Resolved and Time to resolve neutral',
-           [(s['title'], s['color'], s['highlight']) for s in out['stats']],
-           [('Open', cmap['Open'], True), ('Analyzing', cmap['Analyzing'], True), ('Verifying', cmap['Verifying'], True),
-            ('Resolved', '', False), ('Time to resolve', '', False)])
+    expect(f, 'above 0, each unresolved state wears its card colour; Resolved and Time to resolve neutral',
+           [(s['title'], s['color']) for s in out['stats']],
+           [('Open', cmap['Open']), ('Analyzing', cmap['Analyzing']), ('Verifying', cmap['Verifying']),
+            ('Resolved', ''), ('Time to resolve', '')])
     three = resolve(responses(incidents={'items': [incident(f'o{i}', 'Open', ago(2), alert='a') for i in range(3)]},
                               alerts={'items': [alert('a', 'A', 'OK')]}), {})
-    expect(f, 'Open at 3: red and highlighted', [(s['value'], s['color'], s['highlight']) for s in three['stats']][0], ('3', 'red', True))
+    expect(f, 'Open at 3: red', [(s['value'], s['color']) for s in three['stats']][0], ('3', 'red'))
     out30 = timed({'range': '30d'})
     expect(f, '30d: Resolved and Time to resolve widen', [s['value'] for s in out30['stats'][3:]], ['3', '2 h'])
     out24 = timed({'range': '24h'})

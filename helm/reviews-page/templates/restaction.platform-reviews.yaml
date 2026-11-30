@@ -40,7 +40,7 @@
 {{/*              range (the chips, the donut); */}}
 {{/*   stats      the five figures: Waiting for a decision (Proposed), Pull request open (PrOpen), */}}
 {{/*              Merged and Rejected in the range (their chips' counts), the last run. Each tile's tone is the phase it */}}
-{{/*              counts; `color` and `highlight` (portal.tileDefs) mark only a last run Failed */}}
+{{/*              counts; `color` (portal.tileDefs) mark only a last run Failed */}}
 {{/*              (red) or PartiallyCompleted (orange) and a failed read (orange): a proposal */}}
 {{/*              waiting is work, not a fault, so the proposal figures are "" and false; */}}
 {{/*              `unread` on a failed read (value "", drawn as "—"), `none` when no run is recorded. */}}
@@ -227,7 +227,7 @@ spec:
                  | { title: "Last run (all kinds)", value: $lp,
                      caption: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when | .[11:])), tone: $lp, route: "" } end) ]
     # Colour marks an exception (portal.tileDefs): a last run that Failed (red) or PartiallyCompleted
-    # (orange) is highlighted. A proposal waiting, a change request open, merged or rejected is work,
+    # (orange) is coloured. A proposal waiting, a change request open, merged or rejected is work,
     # not a fault, so those four are neutral, as are a run Completed, Running or Pending and no run.
       | map(tilePaint({}; { Failed: "red", PartiallyCompleted: "orange" }))) as $stats
     # THE TREND: per bucket, the newest bucket the current hour or day, so the chart ends now.

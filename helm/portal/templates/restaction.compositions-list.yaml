@@ -290,7 +290,7 @@ spec:
                | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else { title, value: (.v | tostring), caption, tone, route: go(.tone; $tableView) } end)
                {{- /* Colour marks an exception (portal.tileDefs): NotReady, Degraded, Drift and
                     Paused (all four count toward Needs attention, isAttention) in their colour and
-                    highlighted above 0 only; Ready is neutral. */}}
+                    coloured above 0 only; Ready is neutral. */}}
                | map(tilePaint({ failed: "red", degraded: "red", drift: "orange", paused: "gray" }; {}))),
         stateChips: ([ "attention", $order[], "all" ]
                      | map(. as $k | select($k == "attention" or $k == "all" or ($stateCounts[$k] // 0) > 0 or any($statusSel[]; . == $k)))

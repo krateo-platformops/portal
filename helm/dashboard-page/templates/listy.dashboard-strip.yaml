@@ -1,7 +1,7 @@
 {{/* The inbox strip: one antd Statistic tile per source in view (Listy rowVariant statistic,
      frontend 1.8.43), in the mockup's order. Colour is exception-only, computed below with
-     portal.tileDefs (`color`, `highlight`, frontend >= 1.8.93): a tile is red and highlighted only
-     when its count of things that need someone is above zero, orange and highlighted when its read
+     portal.tileDefs (`color`, frontend >= 1.8.93): a tile is red only
+     when its count of things that need someone is above zero, orange when its read
      failed or the gateway was not checked, and neutral otherwise. "Waiting for a decision" is never red: a proposal waiting is work, not a fault.
      "Compositions not Ready" wears the tone dashboard-inbox computes (notReadyTone), painted by the
      same tilePaint as the rest: red when one has failed, orange when every one is converging
@@ -33,7 +33,7 @@ spec:
       navigateTo: '{href}'
       color:
         value: '{color}'
-      highlight: '{highlight}'
+      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

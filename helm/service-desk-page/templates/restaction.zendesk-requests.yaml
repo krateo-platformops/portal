@@ -258,7 +258,7 @@ spec:
           { title: "Solved", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), tone: "solved", key: "solved" } ]
           | map({ title, value, caption, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) })
           # Colour marks an exception (portal.tileDefs): Pending (waiting for a reply from someone
-          # here) gold and Need attention red, highlighted above 0 only; Active, Opened and Solved
+          # here) gold and Need attention red above 0 only; Active, Opened and Solved
           # are neutral.
           | map(tilePaint({ pending: "gold", attention: "red" }; {})),
         rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),

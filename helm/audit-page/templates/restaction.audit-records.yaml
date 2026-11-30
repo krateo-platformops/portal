@@ -10,8 +10,8 @@
        stats        the five figures: Records, Success, Failure, Denied, Untraced, each with the
                     tone of the state it counts (success / failure / denied as the outcome tag,
                     records slate, untraced gray); a failed or refused read is "" captioned so,
-                    tone `unread`. `color` and `highlight` (portal.tileDefs): Failure red and
-                    Denied orange, highlighted, above 0 only; every other tile and a 0 "" and
+                    tone `unread`. `color` (portal.tileDefs): Failure red and
+                    Denied orange, above 0 only; every other tile and a 0 "" and
                     false; a failed read orange and true. `route`: an outcome tile (Success, Failure, Denied) opens the
                     page filtered to that outcome, the outcome chip's own route (auditHref, so
                     every other filter, the view and the search are kept); Records (a total),
@@ -295,7 +295,7 @@ spec:
             else { title, value: (.value | tostring), caption, tone,
                    route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } end)
       {{- /* Colour marks an exception (portal.tileDefs): Failure and Denied in their colour and
-           highlighted above 0 only; Records, Success and Untraced are neutral. */}}
+           coloured above 0 only; Records, Success and Untraced are neutral. */}}
       | map(tilePaint({ failure: "red", denied: "orange" }; {}))) as $stats
     | ($range | auditBuckets) as $b
     | [ ((.trend | objects | .data) // [])[] | {b: (.b | num), oc: ((.outcome // "") | tostring), n: (.n | num), now: (.now_s | num)} ] as $tr
