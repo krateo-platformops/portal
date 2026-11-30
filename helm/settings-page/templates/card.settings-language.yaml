@@ -1,0 +1,59 @@
+{{/* Settings → Platform → Language: the Platform's default language, below the Theme. WHAT IT HOLDS DEPENDS */}}
+{{/* ON THE READ of ConfigMap portal-language (restaction.platform-settings `.language.state`): */}}
+{{/*   present           the intro and the form (the ConfigMap ships empty: no `defaultLocale` means English). */}}
+{{/*   failed            ONE error Alert with Try again, and NO form: the form only patches, so with no */}}
+{{/*                     ConfigMap to patch (or one that could not be read) there is nothing to save to. */}}
+{{/* Its own card, not a row of the Theme form: "Reset to the default theme" replaces the Theme's spec, and a */}}
+{{/* language in it would be wiped by that, and would share the Theme's RBAC and audit text. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Language
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: settings-language-audit-link
+    allowedResources:
+    - paragraphs
+    - forms
+    - flexes
+    - markdowns
+    items:
+    - resourceRefId: settings-language-failed
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .language.state == "failed" then [ { resourceRefId: "settings-language-failed" } ] else [ { resourceRefId: "settings-language-intro" }, { resourceRefId: "settings-language-form" } ] end }'
+  resourcesRefs:
+    items:
+    - id: settings-language-audit-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-language-audit-link
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: settings-language-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-language-failed
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: settings-language-intro
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-language-intro
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: settings-language-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-language-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

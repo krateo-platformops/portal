@@ -116,3 +116,10 @@ previewSandbox:
 # grants are still hardcoded in rbac.cyberjoker-rbac.yaml. Set per cluster through the installer's
 # componentValues for groups that do not exist everywhere (CMP tenants).
 readerGroups: []
+
+# @schema
+# description: Where each person's own settings live: the ConfigMap `dashboard-<h>` in this namespace (`h` the first 16 hex characters of the SHA-256 of their username) that whatever provisions the person (a Kyverno generate policy) creates, and a Role on exactly that ConfigMap. The dashboard keeps its layout in it (`data["layout.json"]`) and the language switcher keeps the person's language (`data["locale"]`). This chart never creates the namespace, the ConfigMap or the Role. Where nothing provisions them the language switcher is disabled and says so, as the dashboard's Customize button is. Must match the dashboard-page chart's `layout.namespace`. No schema default: the default lives here.
+# type: object
+# @schema
+layout:
+  namespace: krateo-user-layouts

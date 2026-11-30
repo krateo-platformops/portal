@@ -19,6 +19,9 @@ The chart makes none of this: whatever provisions a person (acmp's Kyverno polic
 `get`, `update` and `patch` exactly that name, bound to them. `h` is the first 16 hex characters of the
 SHA-256 of the person's username (the JWT's), lowercase.
 
+The same ConfigMap also holds the person's language (`data["locale"]`, see [language](./language.md)): the Role names
+the object, not a key, so one grant covers both, and Reset removes only `layout.json`.
+
 Where nothing does (no Kyverno, as on krateo-057; no namespace; no ConfigMap; no grant), the dashboard
 says so: the Customize button is disabled with "Personalization isn't enabled on this installation" and no
 section has a menu. It shows the default layout, which is today's dashboard.

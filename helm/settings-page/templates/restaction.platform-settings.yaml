@@ -9,6 +9,10 @@
 {{/*                              composable Form's fields are flat names, `token.colorPrimary`), the      */}}
 {{/*                              saved value or "" — every key present, so the form can tell a first     */}}
 {{/*                              edit from none.                                                         */}}
+{{/*   .language the Platform's default language (ConfigMap portal-language), as its form needs it:       */}}
+{{/*               state          present | failed. The portal chart ships the ConfigMap empty and the form */}}
+{{/*                              only patches it, so a 404 is a failure too (no form: nothing to patch). */}}
+{{/*               initialValues  { defaultLocale }: the saved `en` or `it`, English otherwise.            */}}
 {{/*   .install  the read-only cards, as label/value rows. SET AT INSTALL TIME: read from the            */}}
 {{/*             Authn, Frontend and Portal compositions' own spec, found through their                  */}}
 {{/*             CompositionDefinition (the group version differs per install). NEVER from a Secret.      */}}
@@ -35,6 +39,15 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: themeError
+    {{/* The Platform's default language: ConfigMap portal-language, key defaultLocale. The portal chart ships it */}}
+    {{/* empty, so a 404 is a failure, not a first run. */}}
+    - name: language
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/portal-language
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: languageError
     {{/* How long a sign-in lasts: the EFFECTIVE value, authn's own ConfigMap (the release's `authn`), where */}}
     {{/* its env is rendered with the chart's default already applied. Read as the caller; a ConfigMap, */}}
     {{/* never a Secret. The filter keeps the one key and nothing else of the map. */}}
@@ -97,6 +110,8 @@ spec:
     | (if $t != null then "present"
        elif ($te | length) > 0 and ($te | all(isobj and ((.code // 0) == 404))) then "absent"
        else "failed" end) as $state
+    | (.language | if type == "object" and .kind == "ConfigMap" then . else null end) as $l
+    | (if $l != null then "present" else "failed" end) as $lstate
     | ($t.spec.widgetData // {}) as $w
     | read("authnConfig") as $authn
     | read("frontend") as $fe
@@ -126,6 +141,10 @@ spec:
             "logo.url": ($w.logo.url | v),
             "logo.alt": ($w.logo.alt | v)
           }
+        },
+        language: {
+          state: $lstate,
+          initialValues: { defaultLocale: (($l.data.defaultLocale // "") | if . == "en" or . == "it" then . else "en" end) }
         },
         install: {
           signIn: [ row("Session length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],

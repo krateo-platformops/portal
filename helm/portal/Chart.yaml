@@ -41,3 +41,6 @@ annotations:
   # release that adds them: 1.8.134).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.134"
+  # restaction.user-locale reads the caller's own ConfigMap by a path built with the `sha256` jq builtin
+  # (snowplow#1664), the same read the dashboard's layout makes.
+  krateo.io/requires-snowplow: ">= 1.12.87"

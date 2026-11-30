@@ -14,6 +14,12 @@ Curated history, newest first. Point-in-time records live as archives (the
 ([marketplace-registry-discovery](./marketplace-registry-discovery.md),
 [snowplow-yaml-api-step-enabler](./snowplow-yaml-api-step-enabler.md)).
 
+## 2026-11-30 — Language switcher
+
+A person can choose English or Italiano from the account menu; the Platform has a default, set in Settings >
+Platform. The person's choice is a key in the ConfigMap the dashboard already keeps their layout in, so the same
+grant covers it. See [language](./language.md).
+
 ## 2026-11-30 — Dashboard personalization
 
 A person can hide, order and fold the sections of `/dashboard`, pin compositions, and choose the Namespace it

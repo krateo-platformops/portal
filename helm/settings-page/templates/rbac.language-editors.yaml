@@ -1,0 +1,41 @@
+{{/* WHO MAY EDIT THE PLATFORM'S DEFAULT LANGUAGE. ConfigMap portal-language is shipped empty by the portal */}}
+{{/* chart and written by Settings > Platform > Language and by nothing else: the form only PATCHES it, so a */}}
+{{/* group needs get, update and patch on portal-language ALONE (resourceNames). No create, no delete, no */}}
+{{/* list: nothing here can touch another ConfigMap. The ConfigMap lives in the release namespace (where */}}
+{{/* the shell reads it from), so the Role does too. Namespaced Role and RoleBinding only */}}
+{{/* (scripts/lint-caller-cluster-reads.py). `admins` needs none of this while the admin user is */}}
+{{/* cluster-admin; it is still listed so the intent is on the page and survives that changing. Everyone */}}
+{{/* signed-in may READ it (the portal chart's rbac.portal-language-read.yaml). */}}
+{{- range $g := .Values.editorGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-edit-language
+  namespace: {{ $.Release.Namespace }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - portal-language
+  verbs:
+  - get
+  - update
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-edit-language
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-edit-language
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

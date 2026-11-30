@@ -1076,6 +1076,16 @@ jobs:
           jq --version
           python3 scripts/test-facets.py
 
+      # The language a person sees (X2): user-locale reads the caller's own per-person ConfigMap with the
+      # SAME step and the SAME answer-to-state table as the dashboard's layout, so the switcher's disabled
+      # state and Customize's cannot disagree; the Org default is readable by every signed-in person.
+      - name: User locale is the dashboard's read, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-user-locale.py
+
       - name: Copied helpers match their portal source
         run: python3 scripts/test-copied-helpers.py
 

@@ -1,0 +1,70 @@
+{{/* Settings → Platform → Language: the default-language form. ONE field, `defaultLocale`, stored in */}}
+{{/* ConfigMap portal-language (in the release namespace) under the key of the same name (`en` | `it`). The */}}
+{{/* portal chart ships the ConfigMap empty; this form is the only writer of the key, and ONLY PATCHES it (a */}}
+{{/* merge-PATCH): there is no create. If the ConfigMap is absent (a portal that predates it) the card says */}}
+{{/* it cannot be read and shows no form. */}}
+{{/* */}}
+{{/* A REFUSAL (no patch grant: a reader who is not an editor) is shown with the apiserver's own words, the */}}
+{{/* Theme's error pattern, and nothing is saved. */}}
+{{- $ns := .Release.Namespace }}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    allowedResources:
+      - rows
+    submitActionId: save-update
+    submitDisabledWhenPristine: true
+    initialValues: {}
+    buttonConfig:
+      primary:
+        label: Save language
+      secondary:
+        label: Discard changes
+    items:
+      - resourceRefId: settings-language-layout
+    actions:
+      rest:
+        - id: save-update
+          type: rest
+          resourceRefId: language-update
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Default language saved
+          errorMessage: '${ if ((.response.code // 0) == 404 or (.response.reason // "") == "NotFound") then "The default language no longer exists, so nothing was saved. Reload the page and make your change again." else ("The default language was not saved. " + (.response.message // "")) end }'
+          loading:
+            display: true
+          payloadToOverride:
+            - { name: data.defaultLocale, value: '${ .json.defaultLocale }' }
+          confirmation:
+            title: Save the default language?
+            message: This changes the default language for everyone on this Platform who has not chosen their own. The change is recorded in the audit trail under your name.
+            okLabel: Save language
+  widgetDataTemplate:
+    {{/* What the form opens with: the saved language, English when none is saved. */}}
+    - forPath: initialValues
+      expression: '${ .language.initialValues }'
+  resourcesRefs:
+    items:
+      - id: settings-language-layout
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-language-layout
+        namespace: {{ $.Values.namespace }}
+        resource: rows
+        verb: GET
+      {{/* The update: a PATCH of portal-language, in the namespace the shell reads it from. */}}
+      - id: language-update
+        apiVersion: v1
+        name: portal-language
+        namespace: {{ $ns }}
+        resource: configmaps
+        verb: PATCH
