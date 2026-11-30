@@ -54,13 +54,15 @@ import sys
 import tempfile
 import urllib.request
 
-# core-provider 2.13.148: adds the Ready reasons CreateOutcomeUnresolved and DeletionWaitsOnCreateOutcome
+# core-provider 2.13.150 (#733): MigratedValuesValid/AllValid/ValidationIncomplete now mean an in-process
+# validation against the served schema and CEL with update semantics (was a dry-run create); no rows
+# or names changed. Earlier, 2.13.148: adds the Ready reasons CreateOutcomeUnresolved and DeletionWaitsOnCreateOutcome
 # (a CreateOutcomeUnknown that outlasted the runtime's bound; a deletion held on an unanswered create)
 # and the escalation line in CreateOutcomeUnknown's action. Earlier: 2.13.142 carried
 # status.apiRefRBAC.unresolvedStages and unresolvedStagesDropped with the widened ApiRefRBACComplete
 # False/StageUnresolvable row (2.13.140); the ApiRefRBACComplete rows first shipped in 2.13.139
 # (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
-CORE_PROVIDER_REF = '2.13.148'
+CORE_PROVIDER_REF = '2.13.150'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
