@@ -10,7 +10,7 @@
                   lets them get, update and patch exactly that name. A Role names an object, not a key, so the
                   grant covers `locale` beside `layout.json` and nothing is widened. Nothing here creates any of it.
        orgDefault the Platform's default, ConfigMap `{{ .Release.Namespace }}/portal-language`, key `defaultLocale`. 
-                  ships it: Settings > Platform > Language is its only writer, and an absent object means English.
+                  The portal chart ships it EMPTY (configmap.portal-language.yaml); Settings > Platform > Language only patches it, and empty or absent means English.
                   Every signed-in person may read it by name (rbac.portal-language-read.yaml).
 
      THE PERSONAL STATE is the dashboard's, word for word: 200 `ready`; 403 or 404 `disabled` (the switcher is shown
