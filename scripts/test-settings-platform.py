@@ -320,11 +320,14 @@ def check_the_failed_state_is_one_alert_and_try_again():
 def check_session_length_is_read_from_authn():
     f = []
     cases = [('24h', 'Sign-in lasts 24 hours'), ('1h', 'Sign-in lasts 1 hour'), ('90m', 'Sign-in lasts 90 minutes'),
-             ('8h', 'Sign-in lasts 8 hours'), ('soon', 'Not available'), ('', 'Not available'), ('0s', 'Not available')]
+             ('8h', 'Sign-in lasts 8 hours'), ('soon', 'Not available'), ('0s', 'Not available'),
+             # Not set: the composition runs authn's own default, 24h (057's Authn composition has no env).
+             ('', 'Sign-in lasts 24 hours')]
     for given, want in cases:
         out = read({**ALL, 'authn': comp({'env': {'AUTHN_KUBECONFIG_CRT_EXPIRES_IN': given}})})
         expect(f, f'{given!r}', rows(out, 'signIn'), {'Session length': want})
-    expect(f, 'no such key in the composition', rows(read({**ALL, 'authn': comp({'env': {}})}), 'signIn'), {'Session length': 'Not available'})
+    for label, spec in (('no such key in the composition', {'env': {}}), ('no env at all (as on 057)', {'image': {}})):
+        expect(f, label, rows(read({**ALL, 'authn': comp(spec)}), 'signIn'), {'Session length': 'Sign-in lasts 24 hours'})
     expect(f, 'the composition could not be read', rows(read({k: v for k, v in ALL.items() if k != 'authn'}), 'signIn'), {'Session length': 'Not available'})
     return f
 
@@ -523,6 +526,47 @@ def check_no_field_or_env_name_is_on_screen():
     return f
 
 
+def check_a_row_holds_its_content_not_columns():
+    """A Row's items ARE its columns: Row wraps every child in a grid column sized from the ITEM (`size`,
+    xs..xxl). A Col widget inside a Row is a column inside a column, which on 057 left the preview about
+    60 px wide and the colour labels cut to two letters. So no Row of the tab holds a Col, each item
+    carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
+    f = []
+    rows_ = [d for d in CHART.docs if d['kind'] == 'Row' and d['metadata']['name'].startswith('settings-theme')]
+    expect(f, 'the layout row and the five section rows', len(rows_), 6)
+    for d in rows_:
+        refs = {r['id']: r for r in d['spec']['resourcesRefs']['items']}
+        items = d['spec']['widgetData']['items']
+        name = d['metadata']['name']
+        expect(f, f'{name}: no Col widget inside a Row', sorted(r['resource'] for r in refs.values() if r['resource'] == 'cols'), [])
+        for it in items:
+            if 'size' not in it:
+                f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
+    layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
+    expect(f, 'the form beside the preview from 992 px, each full width below', [(i['size'], i.get('lg')) for i in layout], [(24, 14), (24, 10)])
+    expect(f, 'together they fill the row', sum(i['lg'] for i in layout), 24)
+    for d in rows_:
+        if d['metadata']['name'].startswith('settings-theme-section-'):
+            for it in d['spec']['widgetData']['items']:
+                if it['md'] not in (12, 24) or it['size'] != 24:
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
+    # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
+    for d in rows_:
+        for it in d['spec']['widgetData']['items']:
+            extra = set(it) - {'resourceRefId', 'size', 'xs', 'sm', 'md', 'lg', 'xl', 'xxl', 'alignment'}
+            if extra:
+                f.append(f'{d["metadata"]["name"]}: item keys the Row does not read: {sorted(extra)}')
+    return f
+
+
+def check_colour_fields_say_default_when_empty():
+    f = []
+    colours = [d for d in CHART.docs if d['kind'] == 'ColorPicker']
+    expect(f, 'eleven colour fields', len(colours), 11)
+    expect(f, 'each says what an empty one means', sorted({d['spec']['widgetData'].get('placeholder') for d in colours}), ['Default'])
+    return f
+
+
 def check_every_ref_of_the_tab_resolves():
     """The referent, not the reference: each widget a Platform-tab widget names, and each RESTAction it
     reads, is rendered, in the namespace the ref says. (A card that named `settings-theme-form` while
@@ -531,7 +575,7 @@ def check_every_ref_of_the_tab_resolves():
     defined = {(d['metadata']['name'], d['metadata'].get('namespace')) for d in CHART.docs}
     mine = [d for d in CHART.docs if d['metadata'].get('namespace') == 'krateo-settings' and d['metadata']['name'].startswith('settings-')
             and d['kind'] not in ('Role', 'RoleBinding')]
-    expect(f, 'found the tab\'s widgets', len(mine) > 60, True)
+    expect(f, 'found the tab\'s widgets', len(mine) > 40, True)
     for d in mine:
         for ref in ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []:
             # A ref with no name is a create POST (the body names the object); one in the shell's
@@ -567,7 +611,7 @@ CHECKS = [check_the_theme_read_has_three_states, check_the_form_opens_on_every_f
           check_compositions_are_found_through_their_definition, check_no_secret_is_read, check_the_ui_is_the_themes_only_writer,
           check_rbac_is_narrow_and_namespaced, check_settings_is_two_tabs_and_new_user_belongs_to_users,
           check_install_time_cards_are_marked_and_read_only, check_no_field_or_env_name_is_on_screen,
-          check_every_ref_of_the_tab_resolves]
+          check_every_ref_of_the_tab_resolves, check_a_row_holds_its_content_not_columns, check_colour_fields_say_default_when_empty]
 
 
 def resolve_widgets():

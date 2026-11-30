@@ -116,7 +116,7 @@ spec:
           }
         },
         install: {
-          signIn: [ row("Session length"; if $authn == null then na else ($authn.spec.env.AUTHN_KUBECONFIG_CRT_EXPIRES_IN | lasts) end) ],
+          signIn: [ row("Session length"; if $authn == null then na else (($authn.spec.env.AUTHN_KUBECONFIG_CRT_EXPIRES_IN | v) as $d | (if $d == "" then "24h" else $d end) | lasts) end) ],
           signInPage: (
             if $fe == null then
               [ row("Installation name"; na), row("Logo"; na), row("Headline"; na), row("Subtitle"; na), row("Highlights"; na), row("Request account link"; na) ]
