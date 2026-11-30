@@ -1,4 +1,4 @@
-{{/* The dashboard page header — the greeting, what it is showing, "Ask Agentiko →" and the create CTA, in one CR. */}}
+{{/* The dashboard page header — the greeting, what it is showing, "Customize", "Ask Agentiko →" and the create CTA, in one CR. */}}
 {{/* */}}
 {{/* Replaces SIX: row.header-row, flex.header-greeting-flex, flex.header-actions-flex, */}}
 {{/* paragraph.greeting-eyebrow, paragraph.greeting-title and paragraph.greeting-subtitle. */}}
@@ -30,10 +30,18 @@ spec:
     allowedResources:
     - buttons
     items:
+    - resourceRefId: dashboard-customize
     - resourceRefId: dashboard-ask-agentiko
     - resourceRefId: new-composition
   resourcesRefs:
     items:
+    {{/* The person's own layout editor; disabled, with the reason, where personalization is not enabled. */}}
+    - id: dashboard-customize
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: dashboard-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-ask-agentiko

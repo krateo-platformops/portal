@@ -1,0 +1,37 @@
+{{/* THE CUSTOMIZE DASHBOARD DRAWER: the editor of the whole layout (the Form: sections, pinned
+     compositions, default Namespace) and, under it, Reset to default. The Form's Save and Cancel sit in the
+     drawer's header, as for every form in a drawer; a save closes the drawer.
+
+     A drawer, not a modal: the dashboard stays in view behind it, so a change is seen where it lands. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-customize-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  widgetData:
+    allowedResources:
+    - forms
+    - buttons
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-customize-form
+    - resourceRefId: dashboard-customize-reset
+  resourcesRefs:
+    items:
+    - id: dashboard-customize-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+    - id: dashboard-customize-reset
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize-reset
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

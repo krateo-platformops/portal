@@ -1,0 +1,96 @@
+{{- $sections := include "dashboard.sections" . | fromJsonArray }}
+{{- $labels := list }}
+{{- range $s := $sections }}{{ $labels = append $labels (printf "%q: %q" $s.id $s.label) }}{{ end }}
+{{- $defs := include "dashboard.layoutDefs" . }}
+{{/* THE CUSTOMIZE FORM: every personal setting of the dashboard, on one form. Saved as one write: a merge
+     PATCH of the caller's own ConfigMap, `data["layout.json"]`, built by the server's jq from the values.
+
+       Sections            each section once, in the order shown: Show, Collapsed by default, Move up and
+                           Move down (the Form's `reorderable` list, with the identifier carried but not
+                           drawn: "No field names on screen"). The chart fixes the sections, so there is
+                           no Add and no Remove.
+       Pinned compositions the compositions the caller may see (dashboard-pin-options), several, in the
+                           order picked.
+       Default Namespace   the Namespace(s) to show on the first landing of a session when the address does
+                           not already name one (the page root's `queryDefaults`).
+
+     Opened with the person's layout in it (initialValues from dashboard-layout), and its Save is the
+     person's own: no confirmation (`confirmAgentOnly`). Agentiko fills the form (it never presses Save: the
+     person does), so it has nothing to confirm either; its write path is this form's `prefillForm`.
+     The toast says what was saved and carries an Undo that puts the previous layout back. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-customize-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: save
+    notice: Saved to your account. Your layout follows you to any device you sign in on. Hidden sections are still kept up to date; they are just not shown.
+    noticeVariant: alert
+    buttonConfig:
+      primary:
+        label: Save
+    stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show"},"collapsed":{"type":"boolean","title":"Collapsed by default"}}}},"pinned":{"type":"array","title":"Pinned compositions","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","items":{"type":"string"}}}}'
+    objectFields:
+    - path: sections
+      displayField: label
+      reorderable: true
+      fixedRows: true
+      hiddenFields: [id, label]
+    autocomplete:
+    - name: pinned
+      resourceRefId: pin-options
+      closed: true
+      fallback: manual
+    - name: scope
+      resourceRefId: namespace-options
+      closed: true
+      fallback: manual
+    fieldHelp:
+    - name: scope
+      text: Shown when you open the dashboard, only if the address does not already name a Namespace.
+    initialValues:
+      sections: []
+      pinned: []
+      scope: []
+    actions:
+      rest:
+      - id: save
+        type: rest
+        resourceRefId: layout-cm
+        confirmAgentOnly: true
+        successMessage: Dashboard saved to your account.
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payloadToOverride:
+        - name: 'data["layout.json"]'
+          value: '${ { version: 1, sections: [ .json.sections | to_entries[] | { id: .value.id, visible: (.value.visible // false), order: .key, collapsed: (.value.collapsed // false) } ], pinned: [ (.json.pinned // [])[] | split("/") | select(length >= 3) | { kind: .[0], namespace: .[1], name: (.[2:] | join("/")) } ], scope: { namespaces: (.json.scope // []) } } | tojson }'
+  widgetDataTemplate:
+  - forPath: initialValues
+    expression: '${ . as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible, collapsed: .collapsed } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
+  - forPath: actions.rest[0].undo
+    expression: '${ { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } }'
+  resourcesRefs:
+    items:
+    - id: pin-options
+      apiVersion: templates.krateo.io/v1
+      name: dashboard-pin-options
+      namespace: {{ $.Values.namespace }}
+      resource: restactions
+      verb: GET
+    - id: namespace-options
+      apiVersion: templates.krateo.io/v1
+      name: form-options-namespaces
+      namespace: {{ $.Release.Namespace }}
+      resource: restactions
+      verb: GET
+  {{- include "dashboard.layoutRef" $ | nindent 2 }}

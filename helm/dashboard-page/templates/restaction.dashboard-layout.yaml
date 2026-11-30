@@ -1,0 +1,85 @@
+{{/* A PERSON'S DASHBOARD LAYOUT, read as the person, and everything a widget needs to apply or change it.
+
+     STORAGE. One ConfigMap per person, `{{ .Values.layout.namespace }}/dashboard-<h>`, `h` the first 16 hex characters of
+     the SHA-256 of their username (the JWT's), the layout in `data["layout.json"]`:
+       { version: 1, sections: [{ id, visible, order, collapsed }], pinned: [{ kind, namespace, name }],
+         scope: { namespaces: [...] } }
+     The ConfigMap and a Role that lets that person get, update and patch exactly it are made by whatever
+     provisions the person (acmp's Kyverno policy), empty, with no `data` at all. This chart makes none of
+     them, so where nothing does the dashboard says personalization is not enabled.
+
+     THREE ANSWERS, by what the apiserver says to the caller's own read:
+       200, with a layout.json    that layout.
+       200, without one           the default layout: today's dashboard, every section, today's order.
+       403 or 404                 "Personalization isn't enabled on this installation" (state `disabled`):
+                                  the Customize button is disabled with that note and no section has a menu.
+     Any other failure is `unreadable`, said apart: it is not a statement about the installation. Without
+     a username (prewarm) the answer is the default and nothing is read (`anonymous`).
+
+     WHAT COMES OUT IS ALWAYS COMPLETE. `sections` holds every section the CHART has, once, in the order
+     the person set: a saved id the chart does not have is dropped, one the chart has and the layout does
+     not name takes its default place, and a value that is not the kind it should be is its default. A
+     layout that does not parse, or is not an object, is the default layout. `pinned` and `scope` are read
+     the same defensive way (a Namespace that is not a DNS label is dropped: it ends up in an address).
+
+     `raw` is the layout.json as stored ("" when there is none): what an Undo puts back. `cmName` is the
+     name of the ConfigMap, for the widgets that write it.
+
+     HIDING IS PRESENTATION ONLY. A hidden section is still computed by its own widget, so a read the
+     caller is gated on is never skipped: it is only not drawn.
+
+     This RESTAction is read by widgets that declare `identityContext: [username]`, and only by them: a
+     widget that does not has no `.username`, reads nothing here and shares one cache cell with everyone. */}}
+{{- $sections := include "dashboard.sections" . | fromJsonArray }}
+{{- $always := list }}
+{{- range $s := $sections }}{{ if $s.always }}{{ $always = append $always ($s.id | quote) }}{{ end }}{{ end }}
+{{- $alwaysIds := join ", " $always }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-layout
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  {{- include "dashboard.layoutStage" . | nindent 2 }}
+  filter: |
+    def ids: [{{ range $i, $s := $sections }}{{ if $i }}, {{ end }}{{ $s.id | quote }}{{ end }}];
+    def always: [{{ $alwaysIds }}];
+    (.username // "") as $u
+    | (.layoutCm // null) as $cm
+    | ((.layoutError // []) | if type == "array" then . else [.] end) as $errs
+    | (($cm | type) == "object" and (($cm.metadata.name // "") != "")) as $ok
+    | (if $ok then "ready"
+       elif $u == "" then "anonymous"
+       elif ($errs | length) > 0 and all($errs[]; type == "object" and (.code == 403 or .code == 404)) then "disabled"
+       elif ($errs | length) > 0 then "unreadable"
+       else "disabled" end) as $state
+    | (if $ok then ((($cm.data // {})["layout.json"]) // "") else "" end) as $raw
+    | (if ($raw | type) == "string" and $raw != "" then (try ($raw | fromjson) catch null) else null end) as $doc
+    | (if ($doc | type) == "object" then $doc else {} end) as $d
+    | ([ ($d.sections // [])[]? | select(type == "object" and (.id | type) == "string") ]) as $stored
+    | ([ ids | to_entries[] | . as $e
+         | ($stored | map(select(.id == $e.value)) | .[0] // {}) as $s
+         | { id: $e.value, def: $e.key, named: (($stored | map(select(.id == $e.value)) | length) > 0),
+             visible: (if ($s.visible | type) == "boolean" then $s.visible else true end),
+             collapsed: (if ($s.collapsed | type) == "boolean" then $s.collapsed else false end),
+             key: (if ($s.order | type) == "number" then $s.order else $e.key end) } ]
+       | sort_by([.key, (if .named then 0 else 1 end), .def])
+       | map({ id: .id, visible: .visible, collapsed: .collapsed })) as $sections
+    | (reduce (($d.pinned // []) | if type == "array" then . else [] end)[]? as $p ([];
+         if ($p | type) == "object" and ([ $p.kind, $p.namespace, $p.name ] | all(type == "string" and length > 0 and length <= 253))
+            and (any(.[]; . == { kind: $p.kind, namespace: $p.namespace, name: $p.name }) | not)
+         then . + [ { kind: $p.kind, namespace: $p.namespace, name: $p.name } ] else . end)
+       | .[0:20]) as $pinned
+    | (((($d.scope // {}) | if type == "object" then .namespaces else [] end) // []) | if type == "array" then . else [] end
+       | map(select(type == "string" and length <= 63 and test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))) | unique) as $scope
+    | { state: $state,
+        available: ($state == "ready"),
+        cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),
+        raw: $raw,
+        sections: $sections,
+        pinned: $pinned,
+        scope: { namespaces: $scope, projects: ($scope | join(",")) },
+        hidden: ([ $sections[] | select((.visible | not) and (.id | IN(always[]))) ] | length) }

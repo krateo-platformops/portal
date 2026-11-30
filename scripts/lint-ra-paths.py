@@ -39,6 +39,17 @@ snowplow SLI page on):
      slash, a segment that starts or ends with `-` or `.`, a `null` segment, or is a jq error
      string (snowplow dials evalJQ's error text as the path, setup.go:100-102).
 
+  3. THE CALLER'S OWN IDENTITY. snowplow injects the JWT's `username` and `groups` into a RESTAction's input
+     for a widget that declares `identityContext` (and strips a client-sent one), so a step may build a
+     path from `.username`: the dashboard's per-person layout ConfigMap is
+     `…/configmaps/dashboard-\\(.username | sha256 | .[0:16])`. There the missing input is the PREWARM's
+     (no identity at all), which rule 2 already covers with no extras. What rule 2 cannot see is the path
+     with an identity PRESENT, which is what every real call dials: so every step is also evaluated with an
+     injected identity (IDENTITY below) and that path must be well-formed too.
+     `sha256` is a snowplow jq builtin (snowplow#1664) that the jq binary lacks; SNOWPLOW_BUILTINS gives
+     it, as a shim that, like the builtin, refuses anything but a string (an ungated path over a missing
+     username then fails rule 2 instead of hashing the word "null", and the self-test below plants that).
+
 Uses the `jq` binary. Usage: lint-ra-paths.py. Exit code = findings.
 """
 import fnmatch
@@ -100,9 +111,24 @@ def render(chart_dir, extra):
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
 
 
+# The identity snowplow injects for a widget that declares `identityContext: [username, groups]`.
+IDENTITY = {'username': 'lint-user', 'groups': ['lint-group']}
+
+# jq builtins snowplow has and the jq binary has not, as defs put in front of a program that names them.
+# Each refuses what the builtin refuses, so a path built from an absent value still fails here.
+SNOWPLOW_BUILTINS = {
+    'sha256': 'def sha256: if type == "string" then "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" '
+              'else error("sha256: not a string") end; ',
+}
+
+
+def with_builtins(program):
+    return ''.join(d for name, d in SNOWPLOW_BUILTINS.items() if re.search(rf'\b{name}\b', program)) + program
+
+
 def jq(program, data):
     """snowplow-shaped evaluation: one value, or ('error', message)."""
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True,
+    proc = subprocess.run([JQ, '-c', with_builtins(program)], input=json.dumps(data), capture_output=True,
                           text=True, check=False)
     if proc.returncode != 0:
         return ('error', proc.stderr.strip())
@@ -203,11 +229,40 @@ ARRAYS = ['[ .a[]? ]', '(if .a then [{}] else [] end)', '[ .a[] | select(.b) ]',
           '# .a[] is what this was\n[ .a[] ]', '[ "x[]" ]', 'if .a then [] else [ .b[] ] end']
 
 
+# A per-person path, ungated and gated (the dashboard layout's shape). `dialled` over no extras and over
+# IDENTITY must say: the ungated one is a finding with no extras, the gated one is clean on both.
+PERSON_PATH = '${ "/api/v1/namespaces/layouts/configmaps/dashboard-\\(.username | sha256 | .[0:16])" }'
+PERSON_STEPS = {
+    'ungated': {'name': 's', 'path': PERSON_PATH},
+    'gated': {'name': 's', 'path': PERSON_PATH,
+              'dependsOn': {'name': '', 'iterator': '[ select((.username // "") != "") | { username: .username } ]'}},
+    'half-gated': {'name': 's', 'path': PERSON_PATH,
+                   'dependsOn': {'name': '', 'iterator': '[ { username: .username } ]'}},
+    'short-hash': {'name': 's', 'path': '${ "/api/v1/namespaces/layouts/configmaps/dashboard-" + (.username | ascii_downcase | .[0:0]) }',
+                   'dependsOn': {'name': '', 'iterator': '[ select((.username // "") != "") | { username: .username } ]'}},
+}
+
+
+def person_path_selftest():
+    """(case, bad-with-no-extras, bad-with-identity), each as the lint would report it."""
+    got = {}
+    for case, step in PERSON_STEPS.items():
+        got[case] = (any(malformed(p) for p in dialled(step, {})), any(malformed(p) for p in dialled(step, IDENTITY)))
+    return got
+
+
+PERSON_WANT = {'ungated': (True, False), 'gated': (False, False), 'half-gated': (True, False), 'short-hash': (False, True)}
+
+
 def main():
     findings = 0
     wrong = [p for p in STREAMS if not stream_iterator(p)] + [p for p in ARRAYS if stream_iterator(p)]
     if wrong:
         print(f'  FAIL stream_iterator self-test: {wrong}')
+        findings += 1
+    person = person_path_selftest()
+    if person != PERSON_WANT:
+        print(f'  FAIL identity self-test: {person} != {PERSON_WANT}')
         findings += 1
     charts = sorted(d for d in os.listdir(os.path.join(REPO, 'helm'))
                     if os.path.isfile(os.path.join(REPO, 'helm', d, 'Chart.yaml')))
@@ -235,6 +290,11 @@ def main():
                     if why:
                         findings += 1
                         print(f'  FAIL {name}/{step["name"]}: with no extras it dials {path!r} ({why})')
+                for path in dialled(step, IDENTITY):
+                    why = malformed(path)
+                    if why:
+                        findings += 1
+                        print(f'  FAIL {name}/{step["name"]}: with the caller\'s identity injected it dials {path!r} ({why})')
     print('lint-ra-paths:', 'OK' if findings == 0 else f'{findings} finding(s)')
     return findings
 

@@ -1,5 +1,5 @@
-{{/* CAPACITY IN USE (approved mockup C6, board "One tenant chosen"). Placed by dashboard-inbox-body */}}
-{{/* under the health card only while ?projects names exactly ONE namespace (dashboard-inbox's */}}
+{{/* CAPACITY IN USE (approved mockup C6, board "One tenant chosen"). The body of the section */}}
+{{/* dashboard-section-capacity (its title, its fold and its menu are the section's), placed only while ?projects names exactly ONE namespace (dashboard-inbox's */}}
 {{/* `capacity` is null otherwise, and no quota read is made). The rows are that namespace's */}}
 {{/* ResourceQuotas, read as the caller: Pods, CPU, Memory, Volumes (PVCs), each "<used> of <limit>" */}}
 {{/* in human units, from the tightest quota on that resource; a resource no quota limits is left */}}
@@ -18,10 +18,7 @@ spec:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Capacity in use
-    titleVariant: eyebrow
-    variant: outlined
-    extra: from the namespace's quota, now
+    variant: borderless
     allowedResources:
     - descriptions
     - paragraphs

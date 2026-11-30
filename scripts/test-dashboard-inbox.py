@@ -325,7 +325,17 @@ def resolved(name, kind, out):
 
 def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
-    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items']]
+    # What the old inbox body placed, in its order: the filter bar and chips (dashboard-controls), then each
+    # section the inbox decides (the widget a section wraps, when the section has a panel), then the calm
+    # line (dashboard-footer). The person's own order and visibility are the page root's, tested by
+    # test-dashboard-layout.py; this checks that each section is there on the inbox's own conditions.
+    placed = [(wrapper, inner) for wrapper, kind, inner in (
+        ('dashboard-section-stats', 'Collapse', 'dashboard-strip'), ('dashboard-section-health', 'Collapse', 'dashboard-health'),
+        ('dashboard-section-capacity', 'Collapse', 'dashboard-capacity'), ('dashboard-needs-you', 'Collapse', 'dashboard-needs-you'))
+        if resolved(wrapper, kind, out)['items']]
+    body = ([i['resourceRefId'] for i in resolved('dashboard-controls', 'Flex', out)['items']]
+            + [inner for _wrapper, inner in placed]
+            + [i['resourceRefId'] for i in resolved('dashboard-footer', 'Flex', out)['items']])
     strip_w = resolved('dashboard-strip', 'Listy', out)
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
     strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]
@@ -911,10 +921,12 @@ def capacity(out):
     if 'dashboard-capacity' not in page(out)['body']:
         return None
     card = resolved('dashboard-capacity', 'Card', out)
+    # The title and the line beside it are the section's (dashboard-section-capacity); the card is its body.
+    panel = resolved('dashboard-section-capacity', 'Collapse', out)['items'][0]
     items = [i['resourceRefId'] for i in card['items']]
     note = resolved('dashboard-capacity-note', 'Paragraph', out)
     return {
-        'head': (card['title'], card['titleVariant'], card['extra']),
+        'head': (panel['label'], card['variant'], panel['extra']),
         'items': items,
         'rows': [(i['label'], i['value']) for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']]
                 if 'dashboard-capacity-rows' in items else None,
@@ -942,7 +954,7 @@ def _():
                          {'pods': '3', 'requests.cpu': '1500m', 'requests.memory': '3276Mi', 'persistentvolumeclaims': '2'})])
     got = capacity(out)
     check('capacity: placed under the health card', page(out)['body'][page(out)['body'].index('dashboard-health') + 1], 'dashboard-capacity')
-    check('capacity: the title, eyebrow, and the extra', got['head'], ('Capacity in use', 'eyebrow', "from the namespace's quota, now"))
+    check('capacity: the section\'s title and line, over a borderless card', got['head'], ('Capacity in use', 'borderless', 'from the quota of the Namespace, now'))
     check('capacity: the rows, then Use over time', got['items'],
           ['dashboard-capacity-rows', 'dashboard-capacity-over-time-label', 'dashboard-capacity-over-time'])
     check('capacity: each resource, used of limit, in human units', got['rows'],
