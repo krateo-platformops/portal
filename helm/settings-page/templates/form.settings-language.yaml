@@ -1,14 +1,11 @@
 {{/* Settings → Platform → Language: the default-language form. ONE field, `defaultLocale`, stored in */}}
-{{/* ConfigMap portal-language (in the release namespace) under the key of the same name (`en` | `it`). No chart ships the object: */}}
-{{/* this form is its only writer, as it is the Theme's. */}}
+{{/* ConfigMap portal-language (in the release namespace) under the key of the same name (`en` | `it`). The */}}
+{{/* portal chart ships the ConfigMap empty; this form is the only writer of the key, and ONLY PATCHES it (a */}}
+{{/* merge-PATCH): there is no create. If the ConfigMap is absent (a portal that predates it) the card says */}}
+{{/* it cannot be read and shows no form. */}}
 {{/* */}}
-{{/* CREATE OR UPDATE, the Theme form's way: platform-settings says which (`.language.state`) and the form picks */}}
-{{/* its ONE submit action from it: `save-create` (a POST, application/json) while the ConfigMap is absent, */}}
-{{/* `save-update` (a merge-PATCH) once it exists. If someone else creates it between this page loading and */}}
-{{/* Save, the create is refused (409) and the person is told to reload; nothing is overwritten. */}}
-{{/* */}}
-{{/* A REFUSAL (no create or patch grant: a reader who is not an editor) is shown with the apiserver's own */}}
-{{/* words, the Theme's error pattern, and nothing is saved. */}}
+{{/* A REFUSAL (no patch grant: a reader who is not an editor) is shown with the apiserver's own words, the */}}
+{{/* Theme's error pattern, and nothing is saved. */}}
 {{- $ns := .Release.Namespace }}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -37,26 +34,6 @@ spec:
       - resourceRefId: settings-language-layout
     actions:
       rest:
-        - id: save-create
-          type: rest
-          resourceRefId: language-create
-          headers:
-            - 'Content-Type: application/json'
-          successMessage: Default language saved
-          errorMessage: '${ if ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Someone else saved a default language while this page was open, so nothing was saved. Reload the page and make your change again." else ("The default language was not saved. " + (.response.message // "")) end }'
-          loading:
-            display: true
-          payload:
-            apiVersion: v1
-            kind: ConfigMap
-          payloadToOverride:
-            - { name: metadata.name, value: portal-language }
-            - { name: metadata.namespace, value: {{ $ns }} }
-            - { name: data.defaultLocale, value: '${ .json.defaultLocale }' }
-          confirmation:
-            title: Save the default language?
-            message: This changes the default language for everyone on this Platform who has not chosen their own. The change is recorded in the audit trail under your name.
-            okLabel: Save language
         - id: save-update
           type: rest
           resourceRefId: language-update
@@ -76,9 +53,6 @@ spec:
     {{/* What the form opens with: the saved language, English when none is saved. */}}
     - forPath: initialValues
       expression: '${ .language.initialValues }'
-    {{/* The one submit action: create while there is no ConfigMap, update otherwise. */}}
-    - forPath: submitActionId
-      expression: '${ if .language.state == "absent" then "save-create" else "save-update" end }'
   resourcesRefs:
     items:
       - id: settings-language-layout
@@ -87,11 +61,6 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: rows
         verb: GET
-      {{/* The create: a POST to the collection (no name, no namespace: both go in the body). */}}
-      - id: language-create
-        apiVersion: v1
-        resource: configmaps
-        verb: POST
       {{/* The update: a PATCH of portal-language, in the namespace the shell reads it from. */}}
       - id: language-update
         apiVersion: v1

@@ -1,0 +1,14 @@
+{{/* THE PLATFORM'S DEFAULT LANGUAGE: ConfigMap portal-language, shipped EMPTY. It has NO `data` on purpose: */}}
+{{/* the composition controller merges three ways (the manifest of the last release, this one, the live */}}
+{{/* object) and only touches keys one of the two manifests names. This one names none, so a roll never */}}
+{{/* sets, resets or removes `data.defaultLocale`: the value an admin saves in Settings > Platform > Language */}}
+{{/* (a merge PATCH, the only writer) survives every upgrade. Do not add a `data` key here, ever: it would */}}
+{{/* make this chart a second writer of the value (scripts/test-user-locale.py fails on it). Empty or absent */}}
+{{/* `defaultLocale` means English. `keep`: an uninstall does not delete what an admin chose. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-language
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep

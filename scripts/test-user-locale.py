@@ -178,6 +178,14 @@ def main():
     check('binding subjects', binding['subjects'], [{'kind': 'Group', 'name': 'system:authenticated', 'apiGroup': 'rbac.authorization.k8s.io'}])
     check('binding role', binding['roleRef']['name'], 'authenticated-get-portal-language')
 
+    # 4. The chart ships portal-language EMPTY: a roll names no key, so it cannot revert the admin's value.
+    cms = [d for d in portal if d.get('kind') == 'ConfigMap' and d['metadata']['name'] == 'portal-language']
+    check('portal-language shipped once', len(cms), 1)
+    if cms:
+        check('portal-language has no data keys', sorted((cms[0].get('data') or {}).keys()), [])
+        check('portal-language has no binaryData keys', sorted((cms[0].get('binaryData') or {}).keys()), [])
+        check('portal-language is kept on uninstall', (cms[0]['metadata'].get('annotations') or {}).get('helm.sh/resource-policy'), 'keep')
+
     if failures:
         print('FAILED:\n  ' + '\n  '.join(failures))
         sys.exit(1)

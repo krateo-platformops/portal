@@ -9,7 +9,7 @@
                   restaction.dashboard-layout.yaml): whatever provisions the person makes it, empty, with a Role that
                   lets them get, update and patch exactly that name. A Role names an object, not a key, so the
                   grant covers `locale` beside `layout.json` and nothing is widened. Nothing here creates any of it.
-       orgDefault the Platform's default, ConfigMap `{{ .Release.Namespace }}/portal-language`, key `defaultLocale`. No chart
+       orgDefault the Platform's default, ConfigMap `{{ .Release.Namespace }}/portal-language`, key `defaultLocale`. 
                   ships it: Settings > Platform > Language is its only writer, and an absent object means English.
                   Every signed-in person may read it by name (rbac.portal-language-read.yaml).
 
