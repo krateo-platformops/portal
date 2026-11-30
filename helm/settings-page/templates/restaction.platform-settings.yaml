@@ -35,7 +35,19 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: themeError
-    {{- range $c := list (dict "key" "authn" "name" "authn") (dict "key" "frontend" "name" "frontend") (dict "key" "portal" "name" "portal") }}
+    {{/* How long a sign-in lasts: the EFFECTIVE value, authn's own ConfigMap (the release's `authn`), where */}}
+    {{/* its env is rendered with the chart's default already applied. Read as the caller; a ConfigMap, */}}
+    {{/* never a Secret. The filter keeps the one key and nothing else of the map. */}}
+    - name: authnConfig
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/authn
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: authnConfigError
+      filter: >
+        { expiresIn: (.authnConfig.data.AUTHN_KUBECONFIG_CRT_EXPIRES_IN // "") }
+    {{- range $c := list (dict "key" "frontend" "name" "frontend") (dict "key" "portal" "name" "portal") }}
     {{/* The CompositionDefinition says which group version and plural the composition has. */}}
     - name: {{ $c.key }}Def
       path: /apis/core.krateo.io/v1alpha1/namespaces/{{ $ns }}/compositiondefinitions/{{ $c.name }}
@@ -86,7 +98,7 @@ spec:
        elif ($te | length) > 0 and ($te | all(isobj and ((.code // 0) == 404))) then "absent"
        else "failed" end) as $state
     | ($t.spec.widgetData // {}) as $w
-    | read("authn") as $authn
+    | read("authnConfig") as $authn
     | read("frontend") as $fe
     | read("portal") as $portal
     | ($fe.spec.config // {}) as $cfg
@@ -116,7 +128,7 @@ spec:
           }
         },
         install: {
-          signIn: [ row("Session length"; if $authn == null then na else (($authn.spec.env.AUTHN_KUBECONFIG_CRT_EXPIRES_IN | v) as $d | (if $d == "" then "24h" else $d end) | lasts) end) ],
+          signIn: [ row("Session length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],
           signInPage: (
             if $fe == null then
               [ row("Installation name"; na), row("Logo"; na), row("Headline"; na), row("Subtitle"; na), row("Highlights"; na), row("Request account link"; na) ]
