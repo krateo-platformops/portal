@@ -20,7 +20,6 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: the Platform tab's ColorPicker and
   # ThemePreview widgets, a Form that holds Rows, `confirmation.changes` (all 1.8.135) and the
-  # ColorPicker's `placeholder` (frontend branch fix/color-picker-empty-text). PLACEHOLDER: 1.8.136 is the
-  # next patch after the latest release (1.8.135); set it to the release that carries `placeholder`.
-  # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.136"
+  # ColorPicker's `placeholder` (1.8.137). Installer's check-chart-requires-floors refuses a pin below it;
+  # lint-pinned-crds checks it still holds.
+  krateo.io/requires-frontend-crd: ">= 1.8.137"
