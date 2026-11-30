@@ -48,7 +48,7 @@ def migratedValuesDetails($mv; $cond):
         alert: {
           type: "info",
           title: (mvPlural($mv.uncheckedCount; "composition"; "compositions") + " couldn’t be checked"),
-          description: ("The dry run against " + $v + " failed for a reason other than " + (if $mv.uncheckedCount == 1 then "its" else "their" end) + " values, so whether they pass isn’t known. core-provider checks again on its next reconcile.")
+          description: ("core-provider couldn’t evaluate version " + $v + "’s schema or rules for " + (if $mv.uncheckedCount == 1 then "this composition" else "these compositions" end) + " (the CRD is unreadable or not structural, a rule doesn’t compile, or the cost budget ran out), so whether " + (if $mv.uncheckedCount == 1 then "its values pass" else "their values pass" end) + " isn’t known. core-provider checks again on its next reconcile.")
         }
       }
   elif ($cond | type) == "object" and ($cond.status // "") == "Unknown" and ($mv | type) != "object" then
@@ -67,7 +67,7 @@ def migratedValuesEditNotices($mv; $ns; $name; $version):
               description: [ ("Saving a change to " + (($mine.fields // []) | join(", ")) + mvMore($n; (($mine.fields // []) | length)) + " is refused until " + (if $n == 1 then "its value satisfies" else "their values satisfy" end) + " " + $v + ". Fix " + (if $n == 1 then "it" else "them" end) + " here, then save.") ] } ]
       elif $unchecked != null then
         [ { title: ("This composition couldn’t be checked against version " + $v),
-            description: [ "The check failed for a reason other than its values, so whether they pass isn’t known. core-provider checks again on its next reconcile." ] } ]
+            description: [ "core-provider couldn’t evaluate the schema or rules of this version for this composition (the CRD is unreadable or not structural, a rule doesn’t compile, or the cost budget ran out), so whether its values pass isn’t known. core-provider checks again on its next reconcile." ] } ]
       elif (($mv.refusedCount // 0) > (($mv.refused // []) | length)) and $version == $v then
         [ { type: "warning",
             title: ("Version " + $v + " refuses some compositions’ values"),

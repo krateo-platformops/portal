@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Values a new blueprint version refuses (core-provider #623), over the charts' OWN jq.
 
-After a migration core-provider dry-runs every composition on the served version and writes the
+After a migration core-provider validates every composition on the served version and writes the
 CompositionDefinition's MigratedValuesValid condition and status.migratedValues. Approved mockup:
 https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Inputs are core-provider's envtest sample
 (~/krateo/samples/614-migrated-values, inlined), plus the cases the sample cannot show:
@@ -37,7 +37,7 @@ COND = {
     'refused': {'type': 'MigratedValuesValid', 'status': 'False', 'reason': 'ValuesRefusedByNewVersion',
                 'message': '1 of 2 instance(s) on version v2-0-0 hold values that version refuses; a write that changes those fields is refused until they satisfy it: default/held (spec.features.enabled)'},
     'unchecked': {'type': 'MigratedValuesValid', 'status': 'Unknown', 'reason': 'ValidationIncomplete',
-                  'message': '1 of 1 instance(s) on version v2-0-0 could not be checked (the dry run failed for a reason that is not a spec validation error): default/blocked'},
+                  'message': '1 of 1 instance(s) on version v2-0-0 could not be checked (the served schema or CEL rules could not be evaluated for it): default/blocked'},
     'allValid': {'type': 'MigratedValuesValid', 'status': 'True', 'reason': 'AllValid', 'message': 'all 2 instance(s) on version v2-0-0 satisfy its schema'},
     'listFailed': {'type': 'MigratedValuesValid', 'status': 'Unknown', 'reason': 'ValidationIncomplete', 'message': 'instances could not be listed'},
 }
