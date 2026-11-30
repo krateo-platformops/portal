@@ -1,0 +1,41 @@
+{{/* Settings → Platform → Language: what is INSIDE the form: one Row (the field takes half of it from 768 px, */}}
+{{/* as the Theme's two-up fields do), and the Select. Its options are each language in its own language, */}}
+{{/* never translated: a person who cannot read the page's language must still find theirs. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-layout
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - selects
+    items:
+      - { resourceRefId: settings-language-default, size: 24, md: 12 }
+  resourcesRefs:
+    items:
+      - id: settings-language-default
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-language-default
+        namespace: {{ $.Values.namespace }}
+        resource: selects
+        verb: GET
+---
+kind: Select
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-default
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: defaultLocale
+    label: Default language
+    options:
+      - { label: English, value: en }
+      - { label: Italiano, value: it }
+  resourcesRefs:
+    items: []

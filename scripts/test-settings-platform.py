@@ -18,6 +18,10 @@ below is a jq expression or a ref nobody had evaluated:
      CompositionDefinition and authn's ConfigMap, never a Secret, and say "Not available" for what cannot be read.
   6. RBAC: create namespace-wide, get/update/patch on app-theme alone, readers get the six objects by
      name; namespaced only.
+  6b. Language (X2): the Platform's default language is ConfigMap portal-language, key defaultLocale. Its
+     own card under the Theme (not a row of the Theme form: a theme reset would wipe it), the same three
+     read states, create-or-update by the read, its refusal said in the apiserver's words, and its own
+     narrow Role (create namespace-wide, get/update/patch on portal-language alone).
   7. Settings is two tabs; "New user" is the Users panel's action and appears nowhere else.
   8. Nothing on screen is a field or environment name.
 Each is checked on fixtures shaped like the objects they were written against. With --crds DIR (a
@@ -405,7 +409,7 @@ def check_no_secret_is_read():
     expect(f, 'no step reads a Secret', [s['name'] for s in ra['spec']['api'] if 'secret' in (s.get('path') or '').lower()
                                          or (s.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     expect(f, 'every step\'s error is a list-shaped errorKey, never read as text',
-           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'authnConfigError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
+           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
     return f
 
 
@@ -469,8 +473,8 @@ def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     holders = sorted(d['metadata']['name'] for d in CHART.docs if 'settings-user-create-cta' in json.dumps(d.get('spec') or {}) and d['kind'] != 'Button')
     expect(f, 'and no other widget refers to it', holders, ['settings-users-card'])
     platform = [i['resourceRefId'] for i in CHART.get('Flex', 'settings-tab-platform')['spec']['widgetData']['items']]
-    expect(f, 'the Platform tab: Theme, the three install-time cards, the footnote', platform,
-           ['settings-theme-card', 'settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-platform-footnote'])
+    expect(f, 'the Platform tab: Theme, Language, the three install-time cards, the footnote', platform,
+           ['settings-theme-card', 'settings-language-card', 'settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-platform-footnote'])
     expect(f, 'the footnote says what is tracked elsewhere', 'Password rules and idle sign-out'
            in CHART.get('Paragraph', 'settings-platform-footnote')['spec']['widgetData']['text'], True)
     return f
@@ -609,6 +613,145 @@ def check_every_ref_of_the_tab_resolves():
     return f
 
 
+# ---------------------------------------------------------------------------------------------
+# 7. the Language card (X2)
+# ---------------------------------------------------------------------------------------------
+
+LANG_CM = {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': 'portal-language', 'namespace': NS, 'resourceVersion': '9'},
+           'data': {'defaultLocale': 'it'}}
+LANG_404 = {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'configmaps "portal-language" not found'}
+
+
+def lang_form():
+    return CHART.get('Form', 'settings-language-form')['spec']
+
+
+def check_the_language_read_has_three_states():
+    f = []
+    expect(f, 'a ConfigMap that exists', read({**ALL, 'language': LANG_CM})['language'], {'state': 'present', 'initialValues': {'defaultLocale': 'it'}})
+    expect(f, 'the apiserver\'s 404 is "absent" and means English', read({**ALL, 'languageError': [LANG_404]})['language'],
+           {'state': 'absent', 'initialValues': {'defaultLocale': 'en'}})
+    for label, data in [('a 403', {'languageError': [STATUS_403]}), ('a 5xx', {'languageError': [{'kind': 'Status', 'code': 503}]}),
+                        ('a 404 and a 403', {'languageError': [LANG_404, STATUS_403]}), ('nothing came back (prewarm)', {})]:
+        expect(f, f'{label} is "failed"', read(data)['language']['state'], 'failed')
+    expect(f, 'a value the portal has no catalog for opens as English',
+           read({'language': {**LANG_CM, 'data': {'defaultLocale': 'fr'}}})['language']['initialValues'], {'defaultLocale': 'en'})
+    expect(f, 'a ConfigMap with no data opens as English', read({'language': {**LANG_CM, 'data': None}})['language']['initialValues'], {'defaultLocale': 'en'})
+    # The Theme's read does not move with it.
+    expect(f, 'the Theme is read on its own', read({'themeError': [STATUS_404], 'language': LANG_CM})['theme']['state'], 'absent')
+    return f
+
+
+def check_the_language_select_is_each_language_in_its_own():
+    f = []
+    sel = CHART.get('Select', 'settings-language-default')['spec']['widgetData']
+    expect(f, 'the field is defaultLocale, labelled', (sel['name'], sel['label']), ('defaultLocale', 'Default language'))
+    expect(f, 'English and Italiano, each in its own language, nothing else', sel['options'],
+           [{'label': 'English', 'value': 'en'}, {'label': 'Italiano', 'value': 'it'}])
+    return f
+
+
+def check_the_language_submit_action_follows_the_read():
+    f = []
+    spec = lang_form()
+    entry = {e['forPath']: e['expression'] for e in spec['widgetDataTemplate']}
+    pick = lambda data: tbi.jq(entry['submitActionId'][2:-1].strip(), read(data))
+    expect(f, 'absent: create', pick({'languageError': [LANG_404]}), 'save-create')
+    expect(f, 'present: update', pick({'language': LANG_CM}), 'save-update')
+    expect(f, 'the form opens on the read\'s value', tbi.jq(entry['initialValues'][2:-1].strip(), read({'language': LANG_CM})), {'defaultLocale': 'it'})
+    actions = {a['id']: a for a in spec['widgetData']['actions']['rest']}
+    expect(f, 'the two actions', sorted(actions), ['save-create', 'save-update'])
+    refs = {r['id']: r for r in spec['resourcesRefs']['items']}
+    create, update = refs[actions['save-create']['resourceRefId']], refs[actions['save-update']['resourceRefId']]
+    expect(f, 'create is a POST of a ConfigMap to the collection',
+           {k: create.get(k) for k in ('verb', 'apiVersion', 'resource', 'name', 'namespace')},
+           {'verb': 'POST', 'apiVersion': 'v1', 'resource': 'configmaps', 'name': None, 'namespace': None})
+    expect(f, 'update is a PATCH of portal-language in the shell\'s namespace',
+           {k: update.get(k) for k in ('verb', 'apiVersion', 'resource', 'name', 'namespace')},
+           {'verb': 'PATCH', 'apiVersion': 'v1', 'resource': 'configmaps', 'name': 'portal-language', 'namespace': NS})
+    expect(f, 'create sends application/json', actions['save-create']['headers'], ['Content-Type: application/json'])
+    expect(f, 'update sends a merge-patch', actions['save-update']['headers'], ['Content-Type: application/merge-patch+json'])
+    over = {o['name']: o['value'] for o in actions['save-create']['payloadToOverride']}
+    expect(f, 'create names the object in the shell\'s namespace', (over['metadata.name'], over['metadata.namespace']), ('portal-language', NS))
+    expect(f, 'create says what it is', {k: actions['save-create']['payload'][k] for k in ('apiVersion', 'kind')}, {'apiVersion': 'v1', 'kind': 'ConfigMap'})
+    for aid, action in actions.items():
+        o = {x['name']: x['value'] for x in action['payloadToOverride']}
+        expect(f, f'{aid} writes the form\'s value under data.defaultLocale and nothing else of data',
+               (o['data.defaultLocale'], sorted(k for k in o if k.startswith('data'))), ('${ .json.defaultLocale }', ['data.defaultLocale']))
+        body = {'data': {'defaultLocale': tbi.jq(o['data.defaultLocale'][2:-1].strip(), {'json': {'defaultLocale': 'it'}})}}
+        expect(f, f'{aid} sends the language chosen', body, {'data': {'defaultLocale': 'it'}})
+        expect(f, f'{aid} asks first, in the dialog\'s words', (action['confirmation']['title'], action['confirmation']['message'], action['confirmation']['okLabel']),
+               ('Save the default language?', 'This changes the default language for everyone on this Platform who has not chosen their own. '
+                'The change is recorded in the audit trail under your name.', 'Save language'))
+    bc = spec['widgetData']['buttonConfig']
+    expect(f, 'the buttons', (bc['primary']['label'], bc['secondary']['label']), ('Save language', 'Discard changes'))
+    expect(f, 'Save is off until something changed', spec['widgetData']['submitDisabledWhenPristine'], True)
+    return f
+
+
+def check_a_refused_language_save_is_said_in_the_apiservers_words():
+    f = []
+    actions = {a['id']: a for a in lang_form()['widgetData']['actions']['rest']}
+    forbidden = {'response': {'code': 403, 'reason': 'Forbidden',
+                              'message': 'configmaps "portal-language" is forbidden: User "x" cannot patch resource "configmaps" in API group "" in the namespace "krateo-system"'}}
+    got = tbi.jq(actions['save-update']['errorMessage'][2:-1].strip(), forbidden)
+    expect(f, 'the Theme\'s error pattern: what was not saved, then the apiserver\'s words', got,
+           'The default language was not saved. ' + forbidden['response']['message'])
+    expect(f, 'a create refused as forbidden says the same', tbi.jq(actions['save-create']['errorMessage'][2:-1].strip(), forbidden), got)
+    expect(f, 'a create that met another admin\'s save says reload', 'Reload the page' in tbi.jq(actions['save-create']['errorMessage'][2:-1].strip(),
+           {'response': {'code': 409, 'reason': 'AlreadyExists'}}), True)
+    expect(f, 'an update of a ConfigMap that is gone says reload', 'Reload the page' in tbi.jq(actions['save-update']['errorMessage'][2:-1].strip(),
+           {'response': {'code': 404, 'reason': 'NotFound'}}), True)
+    return f
+
+
+def lang_children(data):
+    spec = CHART.get('Card', 'settings-language-card')['spec']
+    tmpl = {e['forPath']: e['expression'] for e in spec['widgetDataTemplate']}
+    return [i['resourceRefId'] for i in tbi.jq(tmpl['items'][2:-1].strip(), read(data))]
+
+
+def check_the_language_card_follows_the_read_and_sits_under_the_theme():
+    f = []
+    expect(f, 'a saved language: intro and form', lang_children({'language': LANG_CM}), ['settings-language-intro', 'settings-language-form'])
+    expect(f, 'nothing saved yet: intro and form', lang_children({'languageError': [LANG_404]}), ['settings-language-intro', 'settings-language-form'])
+    expect(f, 'unreadable: ONE failure flex and no form', lang_children({'languageError': [STATUS_403]}), ['settings-language-failed'])
+    expect(f, 'with no read the card holds no form',
+           [i['resourceRefId'] for i in CHART.get('Card', 'settings-language-card')['spec']['widgetData']['items']], ['settings-language-failed'])
+    wd = CHART.get('Card', 'settings-language-card')['spec']['widgetData']
+    expect(f, 'an outlined card with an eyebrow title and the audit link as its extra', (wd['title'], wd['titleVariant'], wd['variant'], wd['extraRefId']),
+           ('Language', 'eyebrow', 'outlined', 'settings-language-audit-link'))
+    expect(f, 'the audit link', CHART.get('Markdown', 'settings-language-audit-link')['spec']['widgetData']['markdown'], '[**Audit trail →**](/audit)')
+    expect(f, 'the intro copy', CHART.get('Paragraph', 'settings-language-intro')['spec']['widgetData']['text'],
+           'The language everyone on this Platform sees until they choose their own. People change theirs from the account menu. Changes are recorded in the audit trail.')
+    flex = CHART.get('Flex', 'settings-language-failed')['spec']
+    expect(f, 'the failure is an Alert and the Theme\'s Try again', sorted(r['resource'] for r in flex['resourcesRefs']['items']), ['alerts', 'buttons'])
+    expect(f, 'it says why the form is hidden', 'hidden to avoid saving over it' in CHART.get('Alert', 'settings-language-failed-alert')['spec']['widgetData']['description'], True)
+    # Its own card: the Theme form and the Theme reset know nothing of the language.
+    theme_text = json.dumps([CHART.get('Form', 'settings-theme-form')['spec'], CHART.get('Button', 'settings-theme-reset')['spec']])
+    expect(f, 'the Theme form and its reset never mention the language', 'defaultLocale' in theme_text or 'portal-language' in theme_text, False)
+    return f
+
+
+def check_language_editors_have_a_narrow_namespaced_role():
+    f = []
+    role = next(d for d in CHART.docs if d['kind'] == 'Role' and d['metadata']['name'] == 'admins-edit-language')
+    expect(f, 'in the shell\'s namespace, where the ConfigMap lives', role['metadata']['namespace'], NS)
+    create = [r for r in role['rules'] if 'create' in r['verbs']]
+    expect(f, 'create is namespace-wide on configmaps (a name cannot narrow a create) and carries only create',
+           [(r['resources'], r.get('resourceNames'), r['verbs']) for r in create], [(['configmaps'], None, ['create'])])
+    named = [r for r in role['rules'] if 'create' not in r['verbs']]
+    expect(f, 'get, update and patch are on portal-language alone', [(r['resources'], r['resourceNames'], sorted(r['verbs'])) for r in named],
+           [(['configmaps'], ['portal-language'], ['get', 'patch', 'update'])])
+    expect(f, 'no delete, no list, no watch, no wildcard', [v for r in role['rules'] for v in r['verbs'] if v in ('delete', 'list', 'watch', '*', 'deletecollection')], [])
+    expect(f, 'the core group only', sorted({g for r in role['rules'] for g in r['apiGroups']}), [''])
+    bind = next(d for d in CHART.docs if d['kind'] == 'RoleBinding' and d['metadata']['name'] == 'admins-edit-language')
+    expect(f, 'bound to the editor group, in that namespace', (bind['subjects'], bind['metadata']['namespace']),
+           ([{'kind': 'Group', 'name': 'admins', 'apiGroup': 'rbac.authorization.k8s.io'}], NS))
+    expect(f, 'no cluster-scoped grant', [d['metadata']['name'] for d in CHART.docs if d['kind'] in ('ClusterRole', 'ClusterRoleBinding') and 'language' in d['metadata']['name']], [])
+    return f
+
+
 CHECKS = [check_the_theme_read_has_three_states, check_the_form_opens_on_every_field, check_the_submit_action_follows_the_read,
           check_save_rebuilds_the_themes_nesting, check_cleared_fields_are_removed_by_update_and_never_sent_by_create,
           check_save_confirmation_lists_every_field, check_reset_replaces_the_spec_with_nothing, check_the_theme_card_follows_the_read,
@@ -617,13 +760,16 @@ CHECKS = [check_the_theme_read_has_three_states, check_the_form_opens_on_every_f
           check_compositions_are_found_through_their_definition, check_no_secret_is_read, check_the_ui_is_the_themes_only_writer,
           check_rbac_is_narrow_and_namespaced, check_settings_is_two_tabs_and_new_user_belongs_to_users,
           check_install_time_cards_are_marked_and_read_only, check_no_field_or_env_name_is_on_screen,
-          check_every_ref_of_the_tab_resolves, check_a_row_holds_its_content_not_columns, check_colour_fields_say_default_when_empty]
+          check_every_ref_of_the_tab_resolves, check_a_row_holds_its_content_not_columns, check_colour_fields_say_default_when_empty,
+          check_the_language_read_has_three_states, check_the_language_select_is_each_language_in_its_own,
+          check_the_language_submit_action_follows_the_read, check_a_refused_language_save_is_said_in_the_apiservers_words,
+          check_the_language_card_follows_the_read_and_sits_under_the_theme, check_language_editors_have_a_narrow_namespaced_role]
 
 
 def resolve_widgets():
     """Every widget of the tab, resolved as snowplow serves it, for the CRD check."""
-    out = read(ALL)
-    absent = read({'themeError': [STATUS_404]})
+    out = read({**ALL, 'language': LANG_CM})
+    absent = read({'themeError': [STATUS_404], 'languageError': [LANG_404]})
     for d in CHART.docs:
         if d['metadata'].get('namespace') != 'krateo-settings' or not d['metadata']['name'].startswith('settings-'):
             continue

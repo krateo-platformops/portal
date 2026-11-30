@@ -39,6 +39,19 @@
       "title": "enableIncidentResponse",
       "type": "boolean"
     },
+    "layout": {
+      "title": "layout",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where each person's own settings live: the ConfigMap `dashboard-<h>` in this namespace (`h` the first 16 hex characters of the SHA-256 of their username) that whatever provisions the person (a Kyverno generate policy) creates, with a Role on exactly that ConfigMap. The dashboard keeps its layout in it (`data[\"layout.json\"]`) and the language switcher the person's language (`data[\"locale\"]`). This chart never creates the namespace, the ConfigMap or the Role. Where nothing provisions them the language switcher is disabled and says so. Must match the dashboard-page chart's `layout.namespace`. No schema default: the default lives here.",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The namespace that holds the per-person ConfigMaps."
+        }
+      }
+    },
     "marketplace": {
       "description": "Where the portal reads the blueprint/operator marketplace catalog. configmap (default) = the in-cluster ConfigMap the krateo-marketplace-catalog composition renders; external = the legacy blueprints-endpoint Helm-repo (one-release fallback).",
       "properties": {

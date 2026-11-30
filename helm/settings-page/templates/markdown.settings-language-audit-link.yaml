@@ -1,0 +1,15 @@
+{{/* The Language panel's header link to /audit, as the Theme's: snowplow audits every POST/PATCH on /call with */}}
+{{/* the caller's identity, and /audit reads them. The ConfigMap's managedFields name the HTTP client, not the */}}
+{{/* person, so this panel does not print "last changed by"; the trail has the person. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-audit-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "[**Audit trail →**](/audit)"
+  resourcesRefs:
+    items: []

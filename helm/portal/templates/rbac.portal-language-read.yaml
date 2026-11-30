@@ -1,0 +1,36 @@
+{{/* EVERY SIGNED-IN PERSON MAY READ THE PLATFORM'S DEFAULT LANGUAGE: ConfigMap portal-language, by name, and */}}
+{{/* nothing else. The shell reads it as the caller at sign-in (restaction.user-locale), before it paints, so */}}
+{{/* it cannot wait for a group grant: the person who has no other Role still needs to be shown the Platform's */}}
+{{/* language. It holds one word (`en` or `it`) and is not sensitive. get only, on one name: the object is */}}
+{{/* absent until an admin saves a default, and an absent object is a 404 the RESTAction reads as "no */}}
+{{/* default" (English). Bound to system:authenticated, as the Builder CRs are (rbac.builders-read.yaml): it */}}
+{{/* must hold on an install with OIDC or LDAP groups and without a demo group. Namespaced Role and */}}
+{{/* RoleBinding only (scripts/lint-caller-cluster-reads.py). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authenticated-get-portal-language
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - portal-language
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authenticated-get-portal-language
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authenticated-get-portal-language
+subjects:
+- kind: Group
+  name: system:authenticated
+  apiGroup: rbac.authorization.k8s.io

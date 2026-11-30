@@ -1,0 +1,33 @@
+{{/* The default language could not be read: one error Alert, and Try again beside it (the Theme's own */}}
+{{/* retry Button: it re-reads platform-settings, which feeds both panels). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-language-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - alerts
+    - buttons
+    align: flex-start
+    gap: middle
+    items:
+    - resourceRefId: settings-language-failed-alert
+    - resourceRefId: settings-theme-retry
+  resourcesRefs:
+    items:
+    - id: settings-language-failed-alert
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-language-failed-alert
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: settings-theme-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

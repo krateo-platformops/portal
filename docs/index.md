@@ -38,6 +38,8 @@ is [snowplow](https://github.com/krateo-platformops/snowplow).
 
 - [dashboard-personalization](./dashboard-personalization.md) — how a person's own layout of `/dashboard` is
   stored, read, applied and written, and what a cluster must provide
+- [language](./language.md) — how the portal chooses English or Italiano (the person's choice, else the
+  Platform's default), where each is stored, who may read and write it, and the switcher's disabled state
 - [form-options](./form-options.md) — how a blueprint field's `x-krateo-options` reaches a
   RESTAction, the shared options sources, and the CI rules for them.
 - [authoring-keyextras](./authoring-keyextras.md) — the `spec.keyExtras` cache-key

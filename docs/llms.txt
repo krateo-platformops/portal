@@ -10,6 +10,7 @@ docs/examples.md: index of the runnable examples
 docs/release.md: how a release ships — plain-semver tag → OCI chart → installer pin bump
 docs/log.md: curated history
 docs/authoring-keyextras.md: the spec.keyExtras cache-key declaration rule (CI-enforced)
+docs/language.md: how the portal chooses English or Italiano (the person's own key in their ConfigMap, else the Platform's portal-language ConfigMap, else English), who reads and writes each, and when the switcher is disabled
 docs/dashboard-personalization.md: how a person's own /dashboard layout is stored (one ConfigMap per person, hashed name), read (a RESTAction dialled as them), applied and written, and what a cluster provides
 docs/form-options.md: how a blueprint field's x-krateo-options reaches a RESTAction (formdef optionRefs → GET refs), the shared sources, the lint-form-options rules
 examples/portal-composition/README.md: register the blueprint + instantiate a Portal composition

@@ -1,0 +1,60 @@
+{{/* THE LANGUAGE A PERSON SEES, read once at sign-in: the shell waits for this answer before it paints.
+
+     TWO READS, BOTH AS THE CALLER (no endpointRef, no userAccessFilter), so the apiserver's RBAC is the
+     authorization and a person never reads anything they could not read themselves:
+
+       personal   the person's own ConfigMap `{{ .Values.layout.namespace }}/dashboard-<h>`, `h` the first 16 hex characters
+                  of the SHA-256 of their username, key `locale` (`en` | `it`). It is the SAME object, the SAME
+                  path and the SAME answer-to-state table as the dashboard's layout (dashboard-page,
+                  restaction.dashboard-layout.yaml): whatever provisions the person makes it, empty, with a Role that
+                  lets them get, update and patch exactly that name. A Role names an object, not a key, so the
+                  grant covers `locale` beside `layout.json` and nothing is widened. Nothing here creates any of it.
+       orgDefault the Platform's default, ConfigMap `{{ .Release.Namespace }}/portal-language`, key `defaultLocale`. No chart
+                  ships it: Settings > Platform > Language is its only writer, and an absent object means English.
+                  Every signed-in person may read it by name (rbac.portal-language-read.yaml).
+
+     THE PERSONAL STATE is the dashboard's, word for word: 200 `ready`; 403 or 404 `disabled` (the switcher is shown
+     disabled, with its reason, and the person gets the Org default); anything else `unreadable`, said apart: it is
+     not a statement about the installation; no username (a prewarm) `anonymous`, and nothing is read.
+     scripts/test-user-locale.py holds the two to the same stage and the same table, so they cannot disagree.
+
+     WHAT COMES OUT IS ALWAYS COMPLETE AND CLOSED: `personal` and `orgDefault` are `en`, `it` or "" (nothing set, or a value
+     this portal has no catalog for). The ORDER (the person's choice, else the Org default, else `en`) is the frontend's,
+     in one place (ui/src/i18n/personalLocale.ts). `cmName` and `namespace` name the person's ConfigMap for the write.
+
+     Read by the frontend at boot with the caller's identity in the request, which is only a lookup key. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: user-locale
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  {{- include "portal.userLocaleStage" . | nindent 2 }}
+  - name: orgCm
+    path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/portal-language
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    continueOnError: true
+    errorKey: orgError
+  filter: |
+    def locale: if . == "en" or . == "it" then . else "" end;
+    (.username // "") as $u
+    | (.layoutCm // null) as $cm
+    | ((.layoutError // []) | if type == "array" then . else [.] end) as $errs
+    | (($cm | type) == "object" and (($cm.metadata.name // "") != "")) as $ok
+    | (if $ok then "ready"
+       elif $u == "" then "anonymous"
+       elif ($errs | length) > 0 and all($errs[]; type == "object" and (.code == 403 or .code == 404)) then "disabled"
+       elif ($errs | length) > 0 then "unreadable"
+       else "disabled" end) as $state
+    | (.orgCm // null) as $org
+    | { state: $state,
+        available: ($state == "ready"),
+        cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),
+        namespace: {{ .Values.layout.namespace | toJson }},
+        personal: (if $ok then ((($cm.data // {})["locale"]) | if type == "string" then locale else "" end) else "" end),
+        orgDefault: (if ($org | type) == "object" then ((($org.data // {})["defaultLocale"]) | if type == "string" then locale else "" end) else "" end) }
