@@ -47,7 +47,7 @@ spec:
         name: allNamespaces
         iterator: '{{ $iterator }}'
       endpointRef:
-        name: clickhouse-endpoint
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
       verb: GET

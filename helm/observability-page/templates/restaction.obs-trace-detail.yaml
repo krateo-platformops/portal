@@ -51,7 +51,7 @@ spec:
         name: ""
         iterator: '{{ include "obs.traces.valid" . }} [ ((.traceId // "") | tostring | ascii_downcase) as $t | select($t | okTraceId) | { tid: $t } ]'
       endpointRef:
-        name: {{ include "obs.clickhouseEndpoint" "obs-trace-detail" }}
+        name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
       path: '${ "/?query=SELECT%20toUnixTimestamp64Micro%28Timestamp%29%20AS%20start_us%2C%20SpanId%20AS%20span_id%2C%20ParentSpanId%20AS%20parent_id%2C%20ServiceName%20AS%20svc%2C%20SpanName%20AS%20span%2C%20Duration%20AS%20dur_ns%2C%20StatusCode%20AS%20status%2C%20StatusMessage%20AS%20msg%2C%20coalesce%28nullIf%28SpanAttributes%5B%27http.response.status_code%27%5D%2C%20%27%27%29%2C%20nullIf%28SpanAttributes%5B%27http.status_code%27%5D%2C%20%27%27%29%2C%20SpanAttributes%5B%27http.status%27%5D%29%20AS%20http%2C%20SpanAttributes%5B%27jwt.sub%27%5D%20AS%20sub%20FROM%20otel_traces%20WHERE%20TraceId%20%3D%20%27" + .tid + "%27%20AND%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%207%20DAY%20ORDER%20BY%20Timestamp%20ASC%2C%20SpanId%20ASC%20LIMIT%201000%20FORMAT%20JSON" }'
       verb: GET

@@ -19,17 +19,3 @@ def obsHref($over; $tab): . as $x | ["projects", "range", "serviceName", "limit"
 {{- define "obs.search" -}}
 def qRaw: ((.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")); def hits($q): $q == "" or (map(tostring | ascii_downcase) | any(contains($q)));
 {{- end }}
-
-{{/* obs.clickhouseEndpoint — the Secret a stage's endpointRef names for ClickHouse. Every stage is
-     still on `clickhouse-endpoint` (server-url only, so snowplow queries as ClickHouse `default`)
-     except the RESTActions listed here, which read as the read-only user snowplow_reader through
-     `clickhouse-portal-endpoint` (krateo-observability 0.1.57: server-url, username, password).
-     S11 moves them one at a time: add an RA's name to $onReader and call this from its stages as
-     `name: {{ include "obs.clickhouseEndpoint" "<its metadata.name>" }}`. When every stage has
-     moved, the list and the else branch go and the helper returns the reader's name. No values
-     key: the installer applies schema defaults, so a default here would be a second source.
-     Input: the RESTAction's name (a string). */}}
-{{- define "obs.clickhouseEndpoint" -}}
-{{- $onReader := list "obs-trace-detail" -}}
-{{- if has . $onReader -}}clickhouse-portal-endpoint{{- else -}}clickhouse-endpoint{{- end -}}
-{{- end }}

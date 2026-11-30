@@ -1055,7 +1055,7 @@ def check_chart_conventions(c):
         for step in ra['spec']['api']:
             if step.get('endpointRef'):
                 expect(p, f'{ra["metadata"]["name"]}/{step["name"]} endpoint', step['endpointRef'],
-                       {'name': 'clickhouse-endpoint', 'namespace': RELEASE_NS})
+                       {'name': 'clickhouse-portal-endpoint', 'namespace': RELEASE_NS})
                 expect(p, f'{ra["metadata"]["name"]}/{step["name"]} verb', step.get('verb'), 'GET')
             elif not step.get('userAccessFilter'):
                 p.append(f'{ra["metadata"]["name"]}/{step["name"]}: an apiserver stage with no userAccessFilter')

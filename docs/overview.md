@@ -151,8 +151,8 @@ Two `Endpoint` Secrets ship with the chart:
   `/charts/operators/index.yaml` and merges them). **Note:** its `server-url` still
   points at the legacy pre-migration Pages helm-repo index — this source is
   unmigrated; the OCI-registry catalog is the planned successor.
-- `clickhouse-endpoint` → the clickstack ClickHouse HTTP interface (`:8123`),
-  consumed by the observability reconcile-metrics RESTActions.
+- `clickhouse-portal-endpoint` → the clickstack ClickHouse HTTP interface (`:8123`) with the read-only
+  `snowplow_reader` login (created by krateo-observability), consumed by every ClickHouse RESTAction.
 
 ## Platform peers
 
