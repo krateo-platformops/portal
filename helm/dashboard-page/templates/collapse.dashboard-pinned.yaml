@@ -1,0 +1,46 @@
+{{/* "PINNED": the compositions the person pinned, one row each (name, Namespace, state), at the very top of
+     their sections and only when something is pinned (the root places it only then). It is open, and it is
+     not one of the sections a person can hide or move: unpinning is its own menu (Unpin all) and Customize.
+     Each row opens the composition. A composition that is not available to the caller now is a row that
+     says so. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-pinned
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-pinned
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - dropdowns
+    defaultActiveKey:
+    - pinned
+    itemTemplate:
+      primaryText: '{name}'
+      subPrimaryText: '{namespace}'
+      secondaryText: '{state}'
+      secondaryTextAsTag: true
+      navigateTo: '{href}'
+      color:
+        value: '{tone}'
+        map:
+          bad: red
+          warn: orange
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.rows // []) == [] then [] else [ { key: "pinned", label: "Pinned", count: (.rows | length), extraRefId: "dashboard-menu-pinned", dataSource: .rows } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-menu-pinned
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-menu-pinned
+      namespace: {{ $.Values.namespace }}
+      resource: dropdowns
+      verb: GET

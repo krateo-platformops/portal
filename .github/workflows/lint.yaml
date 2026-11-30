@@ -1099,6 +1099,18 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-dashboard-inbox.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # Dashboard personalization: a person's layout read as them (the hashed ConfigMap name, 403 / 404 /
+      # no key / a key), what the page root places for it, the section menus and their actions (the whole
+      # new layout, Undo, the words Agentiko's press asks with), Customize and Reset, Pinned. Needs the
+      # frontend-crds that carry Collapse extraRefId, Flex queryDefaults, Form reorderable lists and the
+      # rest actions' confirmAgentOnly and undo (the chart's declared floor), so it is red until that is
+      # released: the same signal lint-pinned-crds gives.
+      - name: Dashboard personalization, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-dashboard-layout.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
       # /compositions (the dashboard: a ReconcilePaused composition is Paused, never Ready; the state
       # chips with Needs attention first; the figures, the cards, by state, by kind, needing attention
       # longest; a kind or search from a link as removable chips; the server-paged table at

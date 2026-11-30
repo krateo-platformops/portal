@@ -1,0 +1,37 @@
+{{/* THE CALM LINE, from dashboard-inbox: one sentence for everything in view that is fine, or the reason
+     nothing is in view. It was the last item of the inbox body, under "Needs you" (and still is where
+     personalization is not enabled). The sections move, so the page root places it directly after "Needs
+     you", wherever that lands (at the place Needs you would have, when it is hidden): in the default order,
+     between Needs you and Recent changes, where it always was. Placed when it has something to say, the same clauses
+     paragraph.dashboard-quiet words: something in view is fine, or no source is in view (a caller who can
+     open none of the five pages, or a filter naming only sources they cannot see). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-footer
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-quiet
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ . as $r | ([ (.sources // [])[] | select(.inView) ]) as $v | (if ($v | length) == 0 or any($v[]; (.failed | not) and ((.key == "compositions") or (.key == "alerts" and ($r.alerts.total // 0) > 0) or (.key == "agents" and ($r.agents.gatewayKnown // false) and ($r.agents.total // 0) > 0) or (.key == "incidents" and ($r.incidents.open // 0) == 0) or (.key == "reviews" and ($r.reviews.waiting // 0) == 0))) then [ { resourceRefId: "dashboard-quiet" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-quiet
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-quiet
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

@@ -1,9 +1,16 @@
 {{/* Settings → Platform → Theme: everything INSIDE the Form — the layout, the sections, the fields and */}}
 {{/* the preview — generated from the ONE field list in _theme.tpl, so a field is added in one place. */}}
 {{/* */}}
-{{/*   settings-theme-layout   Row: the fields on the left, the preview beside them (stacked on a phone) */}}
-{{/*     fields column         one Flex per section: a Divider titling it, then a Row of two-up fields */}}
-{{/*     preview column        the title, ThemePreview (it reads the Form's live values), and a hint */}}
+{{/*   settings-theme-layout   Row: the fields on the left (14 of 24 from 992 px), the preview beside them */}}
+{{/*                           (10 of 24), each full width below that. The preview is wide enough to read */}}
+{{/*                           with the Agentiko rail open (a quarter of a narrow page). */}}
+{{/*     fields                one Flex per section: a Divider titling it, then a Row of two-up fields */}}
+{{/*     preview               a Flex: the title, ThemePreview (it reads the Form's live values), a hint */}}
+{{/* */}}
+{{/* A ROW'S ITEMS ARE ITS COLUMNS. Row wraps every child in its own grid column and takes the span (`size`, */}}
+{{/* and the xs/sm/md/lg overrides) from the ITEM, so a child is the content itself, never a Col widget: a */}}
+{{/* Col inside a Row is a column inside a column, which is what squeezed the first version of this form to */}}
+{{/* a few characters a line on a real screen. */}}
 {{/* */}}
 {{/* The widgets' names are settings-theme-<slug>. Every field is named after the Theme's own path, which */}}
 {{/* is what ThemePreview reads, and what the save expressions rebuild the Theme's nesting from. */}}
@@ -27,16 +34,16 @@ metadata:
 spec:
   widgetData:
     allowedResources:
-      - cols
+      - flexes
     items:
-      - resourceRefId: settings-theme-fields
-      - resourceRefId: settings-theme-preview-col
+      - { resourceRefId: settings-theme-fields, size: 24, lg: 14 }
+      - { resourceRefId: settings-theme-preview-col, size: 24, lg: 10 }
   resourcesRefs:
     items:
-{{- include "settings.theme.ref" (dict "id" "settings-theme-fields" "ns" $ns "resource" "cols") | nindent 6 }}
-{{- include "settings.theme.ref" (dict "id" "settings-theme-preview-col" "ns" $ns "resource" "cols") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-fields" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-preview-col" "ns" $ns "resource" "flexes") | nindent 6 }}
 ---
-kind: Col
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: settings-theme-fields
@@ -45,8 +52,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    xs: 24
-    lg: 15
+    vertical: true
+    gap: large
     allowedResources:
       - flexes
     items:
@@ -59,7 +66,7 @@ spec:
 {{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s" $s.id) "ns" $ns "resource" "flexes") | nindent 6 }}
 {{- end }}
 ---
-kind: Col
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: settings-theme-preview-col
@@ -68,8 +75,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    xs: 24
-    lg: 9
+    vertical: true
+    gap: small
     allowedResources:
       - paragraphs
       - themepreviews
@@ -187,40 +194,20 @@ metadata:
 spec:
   widgetData:
     allowedResources:
-      - cols
+      - colorpickers
+      - inputnumbers
+      - inputs
+      - radios
     items:
 {{- range $f := $s.fields }}
-      - resourceRefId: settings-theme-{{ $f.slug }}-col
+      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }} }
 {{- end }}
   resourcesRefs:
     items:
 {{- range $f := $s.fields }}
-{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-%s-col" $f.slug) "ns" $ns "resource" "cols") | nindent 6 }}
-{{- end }}
-{{- range $f := $s.fields }}
----
-kind: Col
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: settings-theme-{{ $f.slug }}-col
-  namespace: {{ $ns }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  widgetData:
-    xs: 24
-    {{- if $f.wide }}
-    md: 24
-    {{- else }}
-    md: 12
-    {{- end }}
-    allowedResources:
-      - {{ if eq $f.kind "colour" }}colorpickers{{ else if eq $f.kind "mode" }}radios{{ else if eq $f.kind "number" }}inputnumbers{{ else }}inputs{{ end }}
-    items:
-      - resourceRefId: settings-theme-{{ $f.slug }}
-  resourcesRefs:
-    items:
 {{- include "settings.theme.ref" (dict "id" (printf "settings-theme-%s" $f.slug) "ns" $ns "resource" (ternary "colorpickers" (ternary "radios" (ternary "inputnumbers" "inputs" (eq $f.kind "number")) (eq $f.kind "mode")) (eq $f.kind "colour"))) | nindent 6 }}
+{{- end }}
+{{- range $f := $s.fields }}
 ---
 {{- if eq $f.kind "colour" }}
 kind: ColorPicker
@@ -243,6 +230,7 @@ spec:
     label: {{ $f.label | quote }}
     {{- if eq $f.kind "colour" }}
     allowClear: true
+    placeholder: Default
     {{- else if eq $f.kind "mode" }}
     optionType: button
     options:

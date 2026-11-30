@@ -114,6 +114,19 @@
           }
         }
       }
+    },
+    "layout": {
+      "title": "layout",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where each person's saved dashboard layout lives: one ConfigMap per person in this namespace, named `dashboard-` and the first 16 hex characters of the SHA-256 of their username, holding the layout in `data[\"layout.json\"]`. This chart never creates the namespace, the ConfigMaps or the Roles: whatever provisions the person (acmp's Kyverno policy) does, and gives that person a Role on exactly their ConfigMap. Where nothing provisions them (no such namespace, no such ConfigMap, no grant) the dashboard says personalization is not enabled and shows the default layout. No schema default: the default lives here.",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The namespace that holds the per-person layout ConfigMaps."
+        }
+      }
     }
   },
   "type": "object"
