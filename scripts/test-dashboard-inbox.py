@@ -394,9 +394,9 @@ def _():
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
            '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown,unreadable'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
-    check('health: the tiles draw the data\'s colour and highlight, with icons and no frames',
+    check('health: the tiles draw the data\'s colour with icons, in the default bordered tile, never highlighted',
           {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
-          {'tileVariant': 'borderless', 'icon': '{icon}', 'highlight': '{highlight}', 'color': {'value': '{color}'}})
+          {'tileVariant': None, 'icon': '{icon}', 'highlight': 'false', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
         ('Open incidents', '5', '2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),

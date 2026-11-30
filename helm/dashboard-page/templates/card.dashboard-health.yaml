@@ -1,9 +1,10 @@
 {{/* HEALTH OF COMPOSITIONS (approved mockup C6, option A): OK, Warning, Critical, Unknown from each */}}
 {{/* composition's Ready verdict, counted by dashboard-inbox; paused shown apart in the header ("1 paused */}}
 {{/* · 94 in all"), never as a health state. Each tile opens the compositions list filtered to it. The */}}
-{{/* tiles' colour and border are the data's (frontend 1.8.93 highlight), their icons beside the title */}}
-{{/* and no frames (frontend 1.8.91 icon and tileVariant borderless): the card is their frame. Shown */}}
-{{/* only while the compositions source is in the caller's inbox and its read worked. */}}
+{{/* tiles' number colour is the data's, their icons beside the title. Diego chose framed, neutral tiles */}}
+{{/* on 2026-11-30: the default (outlined) tile, and highlight bound to 'false' so the border stays */}}
+{{/* neutral on every condition (absent, the border would follow the colour). Shown only while the */}}
+{{/* compositions source is in the caller's inbox and its read worked. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -52,7 +53,6 @@ spec:
   widgetData:
     itemTemplate:
       rowVariant: statistic
-      tileVariant: borderless
       icon: '{icon}'
       primaryText: '{title}'
       secondaryText: '{value}'
@@ -60,7 +60,7 @@ spec:
       navigateTo: '{route}'
       color:
         value: '{color}'
-      highlight: '{highlight}'
+      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
