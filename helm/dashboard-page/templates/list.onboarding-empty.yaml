@@ -35,7 +35,8 @@ spec:
   widgetData:
     {{/* When the gate emits [] (the user already owns a composition), render nothing. */}}
     hideWhenEmpty: true
-    bordered: false
+    bordered: true
+    header: "Welcome to Krateo — what do you want to build?"
     grid:
       gutter: 16
       column: 4

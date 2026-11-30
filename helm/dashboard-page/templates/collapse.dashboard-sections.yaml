@@ -22,11 +22,11 @@
 {{- $sections := list
   (dict "id" "stats" "label" "Stat cards" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-strip" "bodyKind" "listies"
         "cond" "($v | length) > 0" "extra" "")
-  (dict "id" "health" "label" "Health of compositions" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-health" "bodyKind" "cards"
+  (dict "id" "health" "label" "Health of compositions" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-health-body" "bodyKind" "cards"
         "cond" "$r.health != null and any($v[]; .key == \"compositions\")" "extra" "($r.health.summary // \"\")")
-  (dict "id" "capacity" "label" "Capacity in use" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-capacity" "bodyKind" "cards"
+  (dict "id" "capacity" "label" "Capacity in use" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-capacity-body" "bodyKind" "cards"
         "cond" "$r.capacity != null" "extra" "\"from the quota of the Namespace, now\"")
-  (dict "id" "welcome" "label" "Welcome cards" "api" "compositions-list" "apiNs" $.Release.Namespace "keys" "projects, q, scope, source" "body" "onboarding-empty" "bodyKind" "listies"
+  (dict "id" "welcome" "label" "Welcome cards" "api" "compositions-list" "apiNs" $.Release.Namespace "keys" "projects, q, scope, source" "body" "onboarding-empty-body" "bodyKind" "listies"
         "cond" "((.list | type) == \"array\") and ((.list | length) == 0)" "extra" "\"What do you want to build?\"") }}
 {{- range $s := $sections }}
 {{- range $suffix := list "" "-collapsed" }}

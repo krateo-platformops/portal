@@ -3,9 +3,7 @@
 {{/* · 94 in all"), never as a health state. Each tile opens the compositions list filtered to it. The */}}
 {{/* tiles' colour and border are the data's (frontend 1.8.93 highlight), their icons beside the title */}}
 {{/* and no frames (frontend 1.8.91 icon and tileVariant borderless): the card is their frame. Shown */}}
-{{/* only while the compositions source is in the caller's inbox and its read worked. The title, the "1 paused · 94 */}}
-{{/* in all" line and the fold are the section's (collapse.dashboard-sections.yaml, "Health of compositions"): */}}
-{{/* this card is its borderless body. */}}
+{{/* only while the compositions source is in the caller's inbox and its read worked. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,11 +17,17 @@ spec:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}
   widgetData:
-    variant: borderless
+    title: Health of compositions
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
     allowedResources:
     - listies
     items:
     - resourceRefId: dashboard-health-tiles
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ .health.summary // "" }'
   resourcesRefs:
     items:
     - id: dashboard-health-tiles

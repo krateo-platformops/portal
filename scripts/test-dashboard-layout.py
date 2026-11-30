@@ -327,17 +327,75 @@ OPEN = {'welcome': 'dashboard-section-welcome', 'stats': 'dashboard-section-stat
 FRAME = ['dashboard-page-header', 'dashboard-trial', 'dashboard-controls']
 
 
+TODAY = ['dashboard-page-header', 'dashboard-trial', 'onboarding-empty', 'dashboard-inbox-body', 'dashboard-recent-changes']
+
+
 @case('the root places today\'s dashboard when nothing is saved')
 def _():
     items, root, _out = placed()
-    check('default: header, trial, controls, every section in the default order, the calm line',
-          items, FRAME + [OPEN[i] for i in IDS] + ['dashboard-footer'])
+    check('enabled, nothing saved: header, trial, the sections in the default order with the filter bar above the first inbox section and the calm line after Needs you',
+          items, ['dashboard-page-header', 'dashboard-trial', OPEN['welcome'], 'dashboard-controls'] + [OPEN[i] for i in IDS[1:5]] + ['dashboard-footer', OPEN['recent']])
     check('no default Namespace', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
-    for state, err in (('not enabled', STATUS(404)), ('unreadable', STATUS(500))):
+    for state, err in (('not enabled (404)', STATUS(404)), ('forbidden (403)', STATUS(403)), ('unreadable', STATUS(500))):
         items, _root, _out = placed(error=err)
-        check(f'{state}: the same default dashboard', items, FRAME + [OPEN[i] for i in IDS] + ['dashboard-footer'])
+        check(f'{state}: exactly the dashboard as it was, item for item', items, TODAY)
+    check('anonymous (prewarm): the same', placed(user=None)[0], TODAY)
     root_doc = named(DASH, 'Flex', 'page-dashboard')['spec']
     check('the root declares the identity its answer depends on, and the layout as its data', (root_doc.get('identityContext'), root_doc['apiRef']['name']), (['username'], 'dashboard-layout'))
+
+
+def src(*keys, items=1):
+    return [{'key': k, 'inView': True, 'failed': False, 'items': items} for k in keys]
+
+
+# Inbox answers (the fields the placing conditions read) and compositions-list answers, per scenario.
+SCENARIOS = {
+    'everything': ({'sources': src('incidents', 'alerts', 'compositions'), 'facets': [{'show': True}], 'chips': [{'x': 1}], 'health': {'summary': 's'}, 'capacity': {'rows': []}}, {'list': [{'name': 'a'}]}),
+    'quiet': ({'sources': src('compositions', items=0), 'facets': [{'show': False}], 'chips': [], 'health': {'summary': 's'}, 'capacity': None, 'compositions': {}}, {'list': [{'name': 'a'}]}),
+    'one namespace': ({'sources': src('compositions'), 'facets': [{'show': False}], 'chips': [], 'health': {'summary': 's'}, 'capacity': {'rows': []}}, {'list': [{'name': 'a'}]}),
+    'no source in view': ({'sources': [], 'facets': [], 'chips': [], 'health': None, 'capacity': None}, {'list': [{'name': 'a'}]}),
+    'first run': ({'sources': src('incidents', 'alerts'), 'facets': [{'show': True}], 'chips': [], 'health': None, 'capacity': None}, {'list': []}),
+    'first run, no sources': ({'sources': [], 'facets': [], 'chips': [], 'health': None, 'capacity': None}, {'list': []}),
+}
+
+
+def wrapper_inner(name, kind, ds):
+    return [p['resourceRefId'] for p in resolved(name, kind, ds)['items']]
+
+
+def flattened(items, inbox, comps):
+    """The widgets a dashboard draws, in order, for a list of the root's items: a container opens into what it places,
+    a section into the widget it wraps, a section with no panel into nothing."""
+    out = []
+    for ref in items:
+        if ref in ('dashboard-controls', 'dashboard-footer', 'dashboard-inbox-body'):
+            kind = 'Flex'
+            sub = [i['resourceRefId'] for i in resolved(ref, kind, inbox)['items']]
+            out.extend(sub)
+        elif ref.startswith('dashboard-section-'):
+            base = ref.replace('-collapsed', '')
+            ds = comps if base.endswith('welcome') else inbox
+            panels = resolved(ref, 'Collapse', ds)['items']
+            out.extend([panels[0]['resourceRefId'].removesuffix('-body')] if panels else [])
+        elif ref in ('dashboard-needs-you', 'dashboard-needs-you-collapsed'):
+            # Its own jq builds a card per source with something for someone (tested by test-dashboard-inbox.py);
+            # it draws exactly when one source is failed or has items, the condition the old body placed it by.
+            out.extend(['dashboard-needs-you'] if any(s['inView'] and (s['failed'] or s['items'] > 0) for s in inbox['sources']) else [])
+        elif ref == 'onboarding-empty':
+            out.extend(['onboarding-empty'] if resolved(ref, 'Listy', comps)['dataSource'] else [])
+        else:
+            out.append(ref)
+    return out
+
+
+@case('where personalization is enabled and nothing is saved, the dashboard draws what it drew before, in the same order')
+def _():
+    for name, (inbox, comps) in SCENARIOS.items():
+        before = flattened(TODAY, inbox, comps)
+        after = flattened(placed()[0], inbox, comps)
+        check(f'{name}: the same widgets in the same order', after, before)
+        for state, err in (('not enabled', STATUS(404)), ('unreadable', STATUS(500))):
+            check(f'{name}, {state}: the same widgets in the same order', flattened(placed(error=err)[0], inbox, comps), before)
 
 
 @case('the root places their sections, their order, folded or open, minus the hidden')
@@ -345,11 +403,15 @@ def _():
     layout = doc([sec('needs', order=0), sec('recent', collapsed=True, order=1), sec('stats', visible=False, order=2),
                   sec('welcome', order=3), sec('health', collapsed=True, order=4), sec('capacity', order=5)])
     items, root, _out = placed(layout)
-    check('order, folded variants, the hidden one absent, the note for it', items, FRAME + [
-        'dashboard-needs-you', 'dashboard-recent-changes-collapsed', 'dashboard-section-welcome', 'dashboard-section-health-collapsed',
-        'dashboard-section-capacity', 'dashboard-hidden-note', 'dashboard-footer'])
+    check('order, folded variants, the hidden one absent, the note for it; the filter bar above the first inbox section, the calm line right after Needs you',
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-controls', 'dashboard-needs-you', 'dashboard-footer', 'dashboard-recent-changes-collapsed',
+                  'dashboard-section-welcome', 'dashboard-section-health-collapsed', 'dashboard-section-capacity', 'dashboard-hidden-note'])
+    items, _r, _o = placed(doc([sec('needs', visible=False, order=0)] + [sec(i, order=n + 1) for n, i in enumerate([x for x in IDS if x != 'needs'])]))
+    check('Needs you hidden: the calm line stays at its place', items.index('dashboard-footer'), items.index('dashboard-section-welcome') - 1)
+    items, _r, _o = placed(doc([sec(i, visible=(i == 'welcome'), order=n) for n, i in enumerate(IDS)]))
+    check('no inbox section shown: the filter bar still has a place', 'dashboard-controls' in items, True)
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned comes before the sections, after the controls', items[:5], FRAME + ['dashboard-pinned', OPEN['welcome']])
+    check('Pinned comes first, before every section', items[:4], ['dashboard-page-header', 'dashboard-trial', 'dashboard-pinned', OPEN['welcome']])
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
     allrefs = {r['id'] for r in named(DASH, 'Flex', 'page-dashboard')['spec']['resourcesRefs']['items']}

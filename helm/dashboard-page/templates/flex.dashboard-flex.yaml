@@ -7,6 +7,11 @@
      strip, "Needs you" and the calm line, all from dashboard-inbox); and Recent changes from the
      audit trail. No table link: each card opens its page, and that page carries the table.
 
+     WHERE PERSONALIZATION IS NOT ENABLED (the layout cannot be read: 403, 404, any failure) THE ROOT IS TODAY'S
+     DASHBOARD, item for item: header, trial, onboarding, the inbox body, recent changes, with no section header
+     and no menu. Section headers and menus exist only where a person can use them (a readable layout, with or
+     without a saved one). What follows describes that state.
+
      THE ROOT IS PERSONAL. Its apiRef is the caller's own layout (dashboard-layout, one cheap read of one
      ConfigMap, never the inbox's), and its items are the header, the trial banner, the filter bar, a
      "Pinned" section when the person pinned something, then THEIR sections in THEIR order, minus the ones
@@ -68,12 +73,12 @@ spec:
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ . as $l | { {{ join ", " $entries }} } as $w | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-controls" } ] + (if ($l.pinned | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ $l.sections[] | select(.visible) | { resourceRefId: (if .collapsed then $w[.id].collapsed else $w[.id].open end) } ] + (if $l.hidden > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] }'
+    expression: '${ . as $l | { {{ join ", " $entries }} } as $w | if ($l.available | not) then [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "onboarding-empty" }, { resourceRefId: "dashboard-inbox-body" }, { resourceRefId: "dashboard-recent-changes" } ] else ([ $l.sections[] | select(.visible and .id != "welcome") | .id ] | .[0]) as $first | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if ($l.pinned | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + ([ $l.sections[] | (if .id == $first then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if .visible then [ { resourceRefId: (if .collapsed then $w[.id].collapsed else $w[.id].open end) } ] else [] end) + (if .id == "needs" then [ { resourceRefId: "dashboard-footer" } ] else [] end) ] | add) + (if $first == null then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if $l.hidden > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: .scope.projects } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-controls:flexes" "dashboard-pinned:collapses" "dashboard-hidden-note:paragraphs" "dashboard-footer:flexes" }}
+{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "onboarding-empty:listies" "dashboard-inbox-body:flexes" "dashboard-controls:flexes" "dashboard-pinned:collapses" "dashboard-hidden-note:paragraphs" "dashboard-footer:flexes" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1
