@@ -370,17 +370,36 @@ spec:
   resourcesRefs:
     items: []
 ---
-# T8 — a --*-color alias for a key that does not exist, so the variable is never emitted.
-kind: Statistic
+# T8 — a CSS alias where a palette name belongs (the cell's inline style got the string raw).
+kind: Tag
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: t8-bad-alias
 spec:
   widgetData:
-    title: Nope
-    color: var(--nope-color)
+    label: Nope
+    color: var(--gray-color)
   resourcesRefs:
     items: []
+---
+# T8 — a retired name in a chart's colorMap, and one computed in a RESTAction's jq.
+kind: PieChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: t8-bad-retired
+spec:
+  widgetData:
+    colorMap:
+      Drift: gold
+  resourcesRefs:
+    items: []
+---
+kind: RESTAction
+apiVersion: templates.krateo.io/v1
+metadata:
+  name: t8-bad-jq
+spec:
+  filter: '{ rows: [ .items[] | { sevColor: ({ Open: "var(--red-color)" }[.state] // "teal") } ] }'
 ---
 kind: Breadcrumb
 apiVersion: widgets.templates.krateo.io/v1beta1

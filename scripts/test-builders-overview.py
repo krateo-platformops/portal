@@ -18,7 +18,7 @@ WHAT IT GUARDS:
     controller's credentials note never stands in for it;
   - a failed read says "could not be read", never zeros;
   - one colour per state everywhere (cards, table, figures, donut); a zero is never red, orange or
-    gold, and only a non-zero figure of a state that needs attention stands out;
+    olive, and only a non-zero figure of a state that needs attention stands out;
   - Needs attention (failed, action, ready, draft) is the default chip, then each state something is
     in, in triage order, then All; every route keeps the range, the view and the search;
   - the five figures count their states, link to the chip of a single state, and caption what the
@@ -157,7 +157,7 @@ def check_states_and_sources():
                               'team-costs', 'onboarding-hub']))
     expect(f, 'portal: states', {n: r['color'] for n, r in t.items()},
            {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'gray', 'old-landing': 'gray',
-            'feat: incident-wall': 'blue', 'team-costs': 'gold', 'onboarding-hub': 'gray'})
+            'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'gray'})
     expect(f, 'portal: an open change request says so, never PR', t['release-calendar']['label'], 'Change request open')
     expect(f, 'portal: the source keeps its word', t['vendor-contracts']['label'], 'Publish failed')
     expect(f, 'portal counts', {k: out['counts'][k] for k in ('failed', 'ready', 'draft', 'review', 'merged', 'closed', 'attention', 'all')},
@@ -169,8 +169,8 @@ def check_states_and_sources():
     expect(f, 'blueprint: the pre-claim change request on the blueprints repository is the Blueprint Builder\'s',
            'legacy-bp' in bp, True)
     ctl = by_name(overview('controller', {'state': 'all'}))
-    expect(f, 'controller: an open change request is blue, a previewed draft is gold',
-           {n: r['color'] for n, r in ctl.items()}, {'pet': 'blue', 'github-teams': 'gold'})
+    expect(f, 'controller: an open change request is blue, a previewed draft is olive',
+           {n: r['color'] for n, r in ctl.items()}, {'pet': 'blue', 'github-teams': 'olive'})
     return f
 
 
@@ -322,9 +322,9 @@ def check_search_and_charts():
     expect(f, 'by state', out['byState'], [{'state': s, 'count': c} for s, c in
                                           (('Failed', 1), ('Ready to publish', 1), ('Draft', 1), ('Change request open', 2), ('Merged', 1), ('Closed', 1))])
     expect(f, 'the donut\'s legend holds only the states it draws, each in the cards\' colour', out['byStateColors'],
-           {'Failed': 'red', 'Ready to publish': 'gold', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'gray', 'Closed': 'gray'})
+           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'gray', 'Closed': 'gray'})
     cards = {r['name']: r['color'] for r in rows(overview('portal', {'state': 'all'}))}
-    expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('gold', 'gray'))
+    expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('olive', 'gray'))
     # CHART-1/CHART-3: the bucket that holds now is still filling (partial); time to merge has every bucket
     # of the trend, a bucket with no merge as no data (null, missing), never left out or drawn as 0.
     trend_w = tbi.widget(CH, 'LineChart', 'portal-builder-trend', 'data', out, {})

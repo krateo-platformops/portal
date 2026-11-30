@@ -21,7 +21,7 @@ spec:
       "Completed": green
       "Failed": red
       "Dropped": orange
-      "Retried": gold
+      "Retried": olive
       "Skipped (stage error)": magenta
     area: false
     legend: true

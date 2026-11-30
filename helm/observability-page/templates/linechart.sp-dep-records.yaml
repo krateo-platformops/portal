@@ -19,7 +19,7 @@ spec:
     colorField: series
     slotField: slot
     colorMap:
-      "Dep records": teal
+      "Dep records": cyan
     area: false
     legend: false
     height: 150

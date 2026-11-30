@@ -26,7 +26,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.latency // [])[] | [ {valueKey:"objective",kind:"jsonSchemaType",type:"string",stringValue:.objective}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"var(--gray-color)"}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95 + (if .state == "above" then " · above target" elif .state == "atTarget" then " · at the target, cannot tell" else "" end))} + (if .state == "above" then {color:"var(--orange-color)"} elif .state == "met" then {} else {color:"var(--gray-color)"} end)), {valueKey:"samples",kind:"jsonSchemaType",type:"string",stringValue:(.n | tostring),color:"var(--gray-color)"} ] ] }'
+    expression: '${ [ (.latency // [])[] | [ {valueKey:"objective",kind:"jsonSchemaType",type:"string",stringValue:.objective}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"gray"}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95 + (if .state == "above" then " · above target" elif .state == "atTarget" then " · at the target, cannot tell" else "" end))} + (if .state == "above" then {color:"orange"} elif .state == "met" then {} else {color:"gray"} end)), {valueKey:"samples",kind:"jsonSchemaType",type:"string",stringValue:(.n | tostring),color:"gray"} ] ] }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

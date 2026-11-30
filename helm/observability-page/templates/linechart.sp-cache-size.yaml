@@ -19,7 +19,7 @@ spec:
     slotField: slot
     colorMap:
       "Entries": cyan
-      "Resident entries": teal
+      "Resident entries": violet
     area: false
     legend: true
     height: 160

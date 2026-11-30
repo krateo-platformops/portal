@@ -89,7 +89,6 @@ spec:
         value: '{color}'
         map:
           slate: slate
-          gold: gold
           faint: faint
           red: red
           orange: orange

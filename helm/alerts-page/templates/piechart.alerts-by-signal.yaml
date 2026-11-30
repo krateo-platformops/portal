@@ -17,8 +17,8 @@ spec:
     colorMap:
       Logs: blue
       Metric: cyan
-      Traces: purple
-      LogValue: geekblue
+      Traces: violet
+      LogValue: olive
       TraceValue: magenta
       Unknown: gray
     innerRadius: 60

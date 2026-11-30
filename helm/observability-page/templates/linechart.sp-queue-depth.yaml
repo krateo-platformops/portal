@@ -19,7 +19,7 @@ spec:
     slotField: slot
     colorMap:
       "Refresher queue": cyan
-      "Prewarm pending": teal
+      "Prewarm pending": violet
     area: false
     legend: true
     height: 160

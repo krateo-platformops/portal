@@ -421,7 +421,7 @@ spec:
                    resourceVersion: ($g.metadata.resourceVersion // ""),
                    uid: ($g.metadata.uid // ""),
                    version: ($g.apiVersion // "gateway.networking.k8s.io/v1"),
-                   icon: { name: "fa-shield-halved", color: "darkBlue",
+                   icon: { name: "fa-shield-halved", color: "blue",
                            message: ( ($rs | length | tostring) + " routes attached · " + ($hostRoutes | tostring)
                                       + " selected by an x-kagent-host header · listeners "
                                       + ( [ ($g.spec.listeners // [])[] | ((.protocol // "?") + ":" + ((.port // 0) | tostring)) ] | join(", ") )

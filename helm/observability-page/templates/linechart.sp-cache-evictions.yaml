@@ -19,7 +19,7 @@ spec:
     slotField: slot
     colorMap:
       "Expired (TTL)": orange
-      "Evicted (LRU)": gold
+      "Evicted (LRU)": violet
       "Deleted": cyan
     area: false
     legend: true

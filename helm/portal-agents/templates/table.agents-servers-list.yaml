@@ -26,7 +26,7 @@
 {{/* No rowNavigateTo: there is no /agents/servers/{namespace}/{name} detail page, and a Table whose */}}
 {{/* rowNavigateTo substitutes an empty cell goes silently inert. The link lands with the page. */}}
 {{/* */}}
-{{/* The muted `endpoint`/`protocol`/`timeout` cells carry `var(--gray-color)`, NOT a hex. A cell */}}
+{{/* The muted `endpoint`/`protocol`/`timeout` cells carry the palette name `gray`, NOT a hex. A cell */}}
 {{/* colour is written straight into the span's inline style, so it is frozen against ONE background */}}
 {{/* while the portal has two, and the literal #8c8c8c that used to sit here measured 3.25:1 on the */}}
 {{/* light surface (#FBFBFB) against WCAG AA's 4.5:1 — the endpoint column, which is the whole point of */}}
@@ -78,7 +78,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.tableRows // .servers // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.name // "—")}, {valueKey:"endpoint",kind:"jsonSchemaType",type:"string",stringValue:(.endpoint // "—"),color:"var(--gray-color)"}, {valueKey:"protocol",kind:"jsonSchemaType",type:"string",stringValue:(.protocol // "—"),color:"var(--gray-color)"}, {valueKey:"timeout",kind:"jsonSchemaType",type:"string",stringValue:(.timeout // "—"),color:"var(--gray-color)"}, {valueKey:"discovered",kind:"jsonSchemaType",type:"string",stringValue:(.discovered // "—")}, {valueKey:"inUse",kind:"jsonSchemaType",type:"string",stringValue:(.inUse // "—")}, {valueKey:"agents",kind:"jsonSchemaType",type:"string",stringValue:(.agents // "—")}, (if (.statusLabel // "") == "" then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"status",kind:"tag",stringValue:.statusLabel,color:(.statusColor // "orange")} end) ] ] }'
+    expression: '${ [ (.tableRows // .servers // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.name // "—")}, {valueKey:"endpoint",kind:"jsonSchemaType",type:"string",stringValue:(.endpoint // "—"),color:"gray"}, {valueKey:"protocol",kind:"jsonSchemaType",type:"string",stringValue:(.protocol // "—"),color:"gray"}, {valueKey:"timeout",kind:"jsonSchemaType",type:"string",stringValue:(.timeout // "—"),color:"gray"}, {valueKey:"discovered",kind:"jsonSchemaType",type:"string",stringValue:(.discovered // "—")}, {valueKey:"inUse",kind:"jsonSchemaType",type:"string",stringValue:(.inUse // "—")}, {valueKey:"agents",kind:"jsonSchemaType",type:"string",stringValue:(.agents // "—")}, (if (.statusLabel // "") == "" then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"status",kind:"tag",stringValue:.statusLabel,color:(.statusColor // "orange")} end) ] ] }'
   apiRef:
     name: agents-servers
     namespace: {{ $.Values.namespace }}

@@ -34,7 +34,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.resourceRows // [])[] | [ {valueKey:"num",kind:"jsonSchemaType",type:"string",stringValue:(.num // ""),color:"var(--gray-color)"}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(if (.namespace // "") != "" then .namespace else "—" end),color:"var(--gray-color)"}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] ] }'
+    expression: '${ [ (.resourceRows // [])[] | [ {valueKey:"num",kind:"jsonSchemaType",type:"string",stringValue:(.num // ""),color:"gray"}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(if (.namespace // "") != "" then .namespace else "—" end),color:"gray"}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] ] }'
   apiRef:
     name: incident-detail
     namespace: {{ $.Values.namespace }}

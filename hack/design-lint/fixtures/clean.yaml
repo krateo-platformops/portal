@@ -324,15 +324,35 @@ spec:
   resourcesRefs:
     items: []
 ---
-# T8 clean — the legacy --*-color alias, which cssVariables emits for every palette key.
+# T8 clean — a Statistic's valueStyle is CSS handed to the element, so a theme var is right there;
+# a Tag's `style` likewise; a chart's colorMap by name; and jq that emits a name.
 kind: Statistic
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: t8-good-alias
+  name: t8-good-css-style
 spec:
   widgetData:
     title: Fine
-    color: var(--green-color)
+    valueStyle:
+      color: var(--green-color)
+  widgetDataTemplate:
+  - forPath: valueStyle.color
+    expression: '${ if .bad then "var(--error-color)" else "var(--gray-color)" end }'
+  resourcesRefs:
+    items: []
+---
+kind: LineChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: t8-good-colormap
+spec:
+  widgetData:
+    colorField: series
+    colorMap:
+      "401": violet
+  widgetDataTemplate:
+  - forPath: data
+    expression: '${ [ .rows[] | {series: .s, color: (if .bad then "red" else "gray" end)} ] }'
   resourcesRefs:
     items: []
 ---

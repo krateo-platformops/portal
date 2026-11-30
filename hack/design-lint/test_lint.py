@@ -353,22 +353,22 @@ def main():
         elif code != 0:
             failures.append(f'{rule}: false positive on correct authoring\n{out}')
 
-    # T8's key list is embedded for chart-repo runs; from THIS repo the real tokens.ts is present,
-    # so assert they agree. A key added or renamed upstream without updating the lint would otherwise
-    # make `colour-vocabulary` reject valid CRs — a false positive is how a rule gets switched off.
+    # T8's vocabulary is embedded for chart-repo runs; where the frontend's color.schema.json is
+    # reachable, assert they agree. A name added or retired upstream without updating the lint would
+    # otherwise make `colour-vocabulary` reject valid CRs — a false positive gets a rule switched off.
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location('lintmod', LINT)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        real = mod.discover_palette()
-        if real and real != mod.PALETTE_KEYS:
-            missing = sorted(real - mod.PALETTE_KEYS)
-            extra = sorted(mod.PALETTE_KEYS - real)
-            failures.append(f'palette drift: tokens.ts has {missing} not in PALETTE_KEYS; '
-                            f'PALETTE_KEYS has {extra} not in tokens.ts')
+        real = mod.discover_vocabulary()
+        if real and real != mod.COLOUR_VOCABULARY:
+            missing = sorted(real - mod.COLOUR_VOCABULARY)
+            extra = sorted(mod.COLOUR_VOCABULARY - real)
+            failures.append(f'colour vocabulary drift: color.schema.json has {missing} not in '
+                            f'COLOUR_VOCABULARY; COLOUR_VOCABULARY has {extra} not in the schema')
     except Exception as exc:
-        failures.append(f'palette drift check could not run: {exc}')
+        failures.append(f'colour vocabulary drift check could not run: {exc}')
 
     failures.extend(f'status/body drift: {d}' for d in status_body_drift())
     failures.extend(f'design README count drift: {d}' for d in enforced_count_drift())

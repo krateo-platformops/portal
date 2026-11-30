@@ -240,7 +240,7 @@ spec:
         phase: (.status.phase // "Pending"),
         exit: (if (.status.exitCode // null) | isnum then (.status.exitCode | tostring) else "—" end),
         message: (.status.message // ""),
-        color: ({ Succeeded: "var(--green-color)", Failed: "var(--red-color)", Rejected: "var(--orange-color)", Running: "var(--info-color)" }[.status.phase // ""] // "var(--gray-color)") })) as $runRows
+        color: ({ Succeeded: "green", Failed: "red", Rejected: "orange", Running: "info" }[.status.phase // ""] // "gray") })) as $runRows
     | ((($fix.apply // "") | rtrimstr("\n")) as $applyScript
        | $runs[0:10] | map(
         (.status // {}) as $rs

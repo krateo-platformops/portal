@@ -60,7 +60,7 @@ spec:
       expression: >-
         ${ [ (.delegateRows // [])[]
         | [ { valueKey: "agent", kind: "jsonSchemaType", type: "string", stringValue: (.name // "") },
-            { valueKey: "role",  kind: "jsonSchemaType", type: "string", stringValue: (.role // ""), color: "var(--gray-color)" },
+            { valueKey: "role",  kind: "jsonSchemaType", type: "string", stringValue: (.role // ""), color: "gray" },
             (if (.routeIsException // false)
              then { valueKey: "route", kind: "tag", stringValue: (.route // ""), color: "orange" }
              else { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: (.route // "") } end),

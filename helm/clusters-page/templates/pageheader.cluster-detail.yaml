@@ -10,7 +10,7 @@
 {{/* widget used to render `tags` with a plain antd Tag, same hex and same word, no dot.) */}}
 {{/* */}}
 {{/* `color: gray` is the static default, NOT the Tag's old `color: default`. PageHeader's tags take a */}}
-{{/* palette colour NAME from a closed enum — blue|darkBlue|orange|gray|red|green|violet — and */}}
+{{/* palette colour NAME from a closed enum (the colour vocabulary, frontend#805), and */}}
 {{/* `default` is not in it; the strict CRD would have rejected the CR. `gray` is also what */}}
 {{/* restaction.cluster-detail itself falls back to when the cluster is not found, so the static and */}}
 {{/* the computed value now agree instead of differing by one word. */}}

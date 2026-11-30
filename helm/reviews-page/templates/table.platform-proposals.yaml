@@ -63,7 +63,7 @@ spec:
         {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,color:.phaseColor},
         {valueKey:"superseded",kind:"jsonSchemaType",type:"string",stringValue:.superseded},
         {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"relative"},
-        {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"var(--gray-color)"} ] ] }
+        {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"gray"} ] ] }
   apiRef:
     name: platform-reviews
     namespace: {{ $.Values.namespace }}

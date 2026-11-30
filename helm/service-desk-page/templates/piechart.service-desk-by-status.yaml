@@ -21,11 +21,11 @@ spec:
     colorMap:
       New: blue
       Open: cyan
-      Pending: gold
-      On-hold: orange
-      Solved: teal
+      Pending: orange
+      On-hold: olive
+      Solved: faint
       Closed: gray
-      Filing…: amber
+      Filing…: violet
       Refused by Zendesk: red
       Held: magenta
       Not filed: slate

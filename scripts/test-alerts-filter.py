@@ -153,7 +153,7 @@ def check_incidents_column():
              alert('unknown', 'OK', opens=('False', 'SomeNewReason'), typ='Logs'),
              alert('older', 'OK')]  # an alert-provider that writes no condition yet
     rows = {r['name'][0]: r['incidents'] for r in table(resolve({'status': 'all'}, items), {'status': 'all'})}
-    gray = 'var(--gray-color)'
+    gray = 'gray'
     expect(f, 'incidents column', rows, {
         'Logs': ('Yes', None), 'Spans': ('Yes', None),
         'Disk': ('No · metric', gray), 'Cost': ('No · value', gray), 'Latency': ('No · value', gray),
