@@ -13,7 +13,8 @@ WHAT IT GUARDS.
     SHA-256 of the username, and without a username nothing is read.
   - The Org default is read by name from `<release namespace>/portal-language`, as the caller, and every
     signed-in person may read exactly that name (a Role bound to system:authenticated, get only).
-  - A 404 on the Org default (the normal state: nothing saved) leaves the person's state alone.
+  - A missing Org default (404: the chart ships the object empty, so this is a broken install) and an empty one
+    (the normal state, no `defaultLocale`) both mean no default, and leave the person's state alone.
 
 HOW. The charts are rendered with helm. jq runs the charts' own programs; `sha256` (a snowplow builtin,
 snowplow#1664) is supplied by a one-line shim that returns the SHA-256 of the case's username.
@@ -149,7 +150,9 @@ def main():
          {'state': 'unreadable', 'available': False, 'personal': '', 'orgDefault': ''}),
         ('no username: nothing read', {'orgCm': org({'defaultLocale': 'it'})},
          {'state': 'anonymous', 'available': False, 'personal': '', 'orgDefault': 'it', 'cmName': ''}),
-        ('no org default saved (404): the person is unaffected', {'username': USER, 'layoutCm': cm({'locale': 'it'}), 'orgError': err(404)},
+        ('org default missing (404, a broken install): the person is unaffected', {'username': USER, 'layoutCm': cm({'locale': 'it'}), 'orgError': err(404)},
+         {'state': 'ready', 'available': True, 'personal': 'it', 'orgDefault': ''}),
+        ('org default empty (as shipped): no default, the person is unaffected', {'username': USER, 'layoutCm': cm({'locale': 'it'}), 'orgCm': org()},
          {'state': 'ready', 'available': True, 'personal': 'it', 'orgDefault': ''}),
         ('org default unreadable (403): the person is unaffected', {'username': USER, 'layoutCm': cm({'locale': 'en'}), 'orgError': err(403)},
          {'state': 'ready', 'available': True, 'personal': 'en', 'orgDefault': ''}),
