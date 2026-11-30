@@ -268,10 +268,11 @@ def check_table_view():
            ['compositions-state-chips', 'compositions-table'])
     rows = w('Table', 'compositions-table', dict(out, slice={'page': 1, 'perPage': 50, 'offset': 0}), ex)['dataSource']
     expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['orders', 'web'])
-    expect(f, 'the view chips keep every param (the states normalized: deduplicated, sorted)',
-           [(c['label'], c['active'], c['route']) for c in w('Listy', 'compositions-view-chips', out, ex)['dataSource']],
-           [('Summary', False, '/compositions?projects=team-a&status=degraded%2Cfailed'),
-            ('Full list', True, '/compositions?projects=team-a&status=degraded%2Cfailed&view=table')])
+    view = w('Segmented', 'compositions-view', out, ex)
+    expect(f, 'Summary | Full list: ?view=, Summary when absent (the frontend keeps every other param)',
+           (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
+    expect(f, 'the list answer no longer builds view routes', 'viewChips' in out, False)
     chips_ = w('Listy', 'compositions-scope-chips', out, ex)['dataSource']
     expect(f, 'the scope chips keep every param', [c['route'] for c in chips_],
            ['/compositions?projects=team-a&status=degraded%2Cfailed&view=table', '/compositions?projects=team-a&scope=platform&status=degraded%2Cfailed&view=table',
@@ -288,30 +289,36 @@ def check_table_view():
 def check_full_list_shows_all():
     f = []
     names = lambda o: sorted(i['name'] for i in o['filtered'])
-    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
+    # The Summary | Full list Segmented flips ?view and keeps every other param, ?status included.
+    def switched(ex):
+        sw = {k: v for k, v in ex.items() if k != 'view'}
+        if ex.get('view') != 'table':
+            sw['view'] = 'table'
+        return sw
     out = resolve({'view': 'table'})
     expect(f, 'Full list with no ?status shows every composition', len(out['filtered']), len(WORK))
     expect(f, 'Full list with no ?status: All is the active chip', [c[0] for c in chips(out) if c[2]], ['All'])
     expect(f, 'Full list with no ?status is not a filtered view', out['filteredAny'], False)
     expect(f, 'Full list with nothing failing is not empty', len(resolve({'view': 'table'}, [c for c in WORK if c['name'].startswith('pub-')])['filtered']) > 0, True)
-    expect(f, 'Full list with no ?status -> Summary drops the implicit all; Summary -> Full list adds none',
-           vc(out), [('Summary', False, '/compositions'), ('Full list', True, '/compositions?view=table')])
+    expect(f, 'Full list with no ?status -> Summary: Needs attention again', names(resolve(switched({'view': 'table'}))), ['cache', 'locked', 'orders', 'web'])
     out = resolve({})
     expect(f, 'Summary with no ?status still defaults to Needs attention', (names(out), [c[0] for c in chips(out) if c[2]]),
            (['cache', 'locked', 'orders', 'web'], ['Needs attention']))
-    expect(f, 'Summary with no ?status -> Full list: no ?status, so All', vc(out),
-           [('Summary', True, '/compositions'), ('Full list', False, '/compositions?view=table')])
+    expect(f, 'Summary with no ?status -> Full list: no ?status, so All', len(resolve(switched({}))['filtered']), len(WORK))
     out = resolve({'view': 'table', 'status': 'failed'})
     expect(f, 'Full list with ?status=failed: the picked state applies, its chip is active',
            (names(out), [c[0] for c in chips(out) if c[2]]), (['orders'], ['NotReady']))
-    expect(f, 'an explicit status is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/compositions?status=failed'), ('Full list', True, '/compositions?status=failed&view=table')])
+    ex = {'view': 'table', 'status': 'failed'}
+    expect(f, 'an explicit status is kept across the switch, both ways',
+           (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['orders'], ['orders']))
     out = resolve({'view': 'table', 'status': 'attention'})
     expect(f, 'Full list with ?status=attention: Needs attention applies and is active',
            (names(out), [c[0] for c in chips(out) if c[2]]), (['cache', 'locked', 'orders', 'web'], ['Needs attention']))
-    expect(f, 'Full list -> Summary: an explicit attention is the Summary default, left out', vc(out)[0][2], '/compositions')
+    expect(f, 'Full list ?status=attention -> Summary: Needs attention, as the Summary default is',
+           names(resolve(switched({'view': 'table', 'status': 'attention'}))), names(resolve({})))
     out = resolve({'status': 'all'})
-    expect(f, 'Summary with ?status=all keeps it into the Full list (the default there, left out)', vc(out)[1][2], '/compositions?view=table')
+    expect(f, 'Summary with ?status=all -> Full list: all, as the Full list default is',
+           len(resolve(switched({'status': 'all'}))['filtered']), len(WORK))
     out = resolve({'view': 'table'})
     expect(f, 'Full list: the stat tiles route to their state and keep the view',
            [t['route'] for t in out['stats']][:1], ['/compositions?status=failed&view=table'])

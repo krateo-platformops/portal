@@ -1,0 +1,53 @@
+{{/* Pause (or Resume) and Delete under one "⋯" menu, as on the composition detail
+     (dropdown.composition-detail-more): Delete never sits next to Edit, and the header keeps
+     Investigate and Edit in view. The items are the same Button widgets as before, with their own
+     confirmations and permission behaviour (a denied one is left out; a menu left with nothing
+     renders nothing). Pause or Resume by the alert's krateo.io/paused annotation (alert-detail's
+     .paused). No keepMounted: nothing presses these Buttons on the person's behalf, so they are
+     drawn only when the menu is first opened. */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    ariaLabel: More actions
+    placement: bottomRight
+    items:
+      - resourceRefId: alert-detail-pause
+      - resourceRefId: alert-detail-delete
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: (if (.paused // false) then "alert-detail-resume" else "alert-detail-pause" end) },
+             { resourceRefId: "alert-detail-delete" } ] }
+  resourcesRefs:
+    items:
+      - id: alert-detail-pause
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-pause
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: alert-detail-resume
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-resume
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: alert-detail-delete
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-delete
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -18,11 +18,12 @@ spec:
     title: Incidents
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: incidents-view-chips
+    extraRefId: incidents-view
     allowedResources:
     - listies
     - tables
     - paragraphs
+    - segmenteds
     items:
     - resourceRefId: incidents-status-chips
     - resourceRefId: incidents-cards
@@ -31,11 +32,11 @@ spec:
     expression: '${ [ { resourceRefId: "incidents-status-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "incidents-empty" } ] elif .view == "table" then [ { resourceRefId: "incidents-table" } ] else [ { resourceRefId: "incidents-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: incidents-view-chips
+    - id: incidents-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-view-chips
+      name: incidents-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: incidents-status-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

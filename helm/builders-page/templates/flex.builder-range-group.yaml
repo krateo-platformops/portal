@@ -1,6 +1,7 @@
-{{/* "Time range" and its chips (7d, 30d, 90d), where /incidents has its own. The range sets the
+{{/* "Time range" and its choice (7d, 30d, 90d), where /incidents has its own. The range sets the
      window of the trend, of time to merge and of the Merged figure's caption; the list is never
-     windowed (builder-overview). */}}
+     windowed (builder-overview). The choice is ?range=, a URL-bound Segmented: 30d, builder-overview's
+     default, is the address without it, and every other param (state, view, q) stays. */}}
 {{- range $key, $b := include "builders.overviews" . | fromYaml }}
 ---
 kind: Flex
@@ -14,18 +15,18 @@ spec:
   keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: {{ $key }}-builder-range-label
-    - resourceRefId: {{ $key }}-builder-range-chips
+    - resourceRefId: {{ $key }}-builder-range
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-range-label" $key) "resource" "paragraphs") | nindent 4 }}
-    {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-range-chips" $key) "resource" "listies") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-range" $key) "resource" "segmenteds") | nindent 4 }}
 ---
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -42,24 +43,24 @@ spec:
   resourcesRefs:
     items: []
 ---
-kind: Listy
+kind: Segmented
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: {{ $key }}-builder-range-chips
+  name: {{ $key }}-builder-range
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
+  keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
-    itemTemplate:
-      rowVariant: chip
-      primaryText: '{label}'
-      navigateTo: '{route}'
-    dataSource: []
-  widgetDataTemplate:
-  - forPath: dataSource
-    expression: '${ .rangeChips // [] }'
+    queryParam: range
+    ariaLabel: Time range
+    defaultValue: 30d
+    size: small
+    options:
+    - value: 7d
+    - value: 30d
+    - value: 90d
   resourcesRefs:
     items: []
 {{- end }}

@@ -200,8 +200,11 @@ def check_chips_and_routes():
     expect(f, 'view chips keep the state and the search',
            [(c['label'], c['active'], c['route']) for c in table['viewChips']],
            [('Summary', False, '/blueprint-builder?q=redis'), ('Full list', True, '/blueprint-builder?view=table&q=redis')])
-    expect(f, 'range chips', [(c['label'], c['active']) for c in overview('controller', {'range': '90d'})['rangeChips']],
-           [('7d', False), ('30d', False), ('90d', True)])
+    # The range is a URL-bound Segmented: the frontend writes ?range= and keeps the other params.
+    rng = CH.get('Segmented', 'controller-builder-range')['spec']['widgetData']
+    expect(f, 'the range: ?range=, 7d 30d 90d, 30d (the overview\'s default) when absent',
+           (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue']), ('range', ['7d', '30d', '90d'], '30d'))
+    expect(f, 'the overview no longer builds range routes', 'rangeChips' in overview('controller', {'range': '90d'}), False)
     expect(f, 'an unknown state lists nothing and says so', overview('portal', {'state': 'bogus'})['emptyText'],
            'That is not a state a page can be in. Choose a chip above.')
     return f
@@ -407,7 +410,6 @@ def check_what_the_old_pages_had():
             ('RestDefinitions', True, '/controller-builder?state=failed&range=7d&view=restdefs')])
     expect(f, 'the view shows the table alone', items('controller', rd), ['kog-restdefinitions'])
     expect(f, 'a figure leads back to the list', rd['stats'][0]['route'], '/controller-builder?state=failed&range=7d')
-    expect(f, 'a range keeps the view', rd['rangeChips'][0]['route'], '/controller-builder?state=failed&range=7d&view=restdefs')
     expect(f, 'only the Controller Builder has it', (overview('portal', {'view': 'restdefs'})['view'], len(overview('portal')['viewChips'])), ('', 2))
     expect(f, 'the search narrows the RestDefinitions too', [r['name'] for r in tbi.resolve(CH, 'kog-restdefinitions', {'restdefs': {'items': [
         {'metadata': {'name': 'pets-pet', 'namespace': 'team-a'}, 'spec': {'resourceGroup': 'petstore.example.io'}},

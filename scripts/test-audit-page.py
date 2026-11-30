@@ -927,11 +927,12 @@ def check_filter_chips(c):
            ('a+b/c=', '/audit?range=24h&auditUser=a%2Bb%2Fc%3D'))
     bad = tbi.widget(c, 'Listy', 'audit-namespace-chips', 'dataSource', fac, {'auditNamespace': "x' OR 1=1"})
     expect(p, 'a refused value gets no chip', "x' OR 1=1" in [x['label'] for x in bad], False)
-    rng = tbi.resolved_widget(c, 'Listy', 'audit-range-chips', {}, ex, 'range chips')['spec']['widgetData']['dataSource']
-    expect(p, 'range chips', [(x['label'], x['active']) for x in rng], [('1h', False), ('24h', False), ('7d', True), ('30d', False)])
-    expect(p, 'a range chip route', rng[3]['route'], '/audit?range=30d&auditUser=j.doe&projects=team-a')
-    dflt = tbi.widget(c, 'Listy', 'audit-range-chips', 'dataSource', {}, {'range': '365d'})
-    expect(p, 'an unknown range shows 24h active', [x['label'] for x in dflt if x['active']], ['24h'])
+    # The range is a URL-bound Segmented: the frontend writes ?range= and keeps every other param, so
+    # there is no route to build here; what the chart owns is the param, the options and the default.
+    rng = tbi.resolved_widget(c, 'Segmented', 'audit-range', {}, ex, 'range')['spec']['widgetData']
+    expect(p, 'the range: ?range=, 1h 24h 7d 30d, 24h when absent',
+           (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue'], rng['ariaLabel']),
+           ('range', ['1h', '24h', '7d', '30d'], '24h', 'Range'))
     _, rec_admin, _ = records(c, ex, ADMIN)
     scope = tbi.resolved_widget(c, 'Paragraph', 'audit-scope', rec_admin, ex, 'scope line (admin)')['spec']['widgetData']
     expect(p, 'admin scope line', scope['text'], 'Every change made through the portal and the platform API: who made it, '
@@ -1226,19 +1227,17 @@ def check_dashboard_layout(c):
     card = wd(c, 'Card', 'audit-list-card', out)
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
-           ('Records', 'eyebrow', 'audit-view-chips',
+           ('Records', 'eyebrow', 'audit-view',
             ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-scope', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
            ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-scope', 'audit-completeness'])
-    expect(p, 'view chips: exactly "Summary" and "Full list", each keeping the filters',
-           [(x['label'], x['active'], x['route']) for x in wd(c, 'Listy', 'audit-view-chips', tbl, {'view': 'table'})['dataSource']],
-           [('Summary', False, '/audit?range=24h'), ('Full list', True, '/audit?range=24h&view=table')])
-    ex = {'range': '7d', 'auditNamespace': 'team-a', 'projects': 'p1'}
-    _, o7, _ = records_all(c, ex, ADMIN)
-    expect(p, 'view chips keep the range, the chips and ?projects', [x['route'] for x in o7['viewChips']],
-           ['/audit?range=7d&auditNamespace=team-a&projects=p1', '/audit?range=7d&auditNamespace=team-a&projects=p1&view=table'])
+    view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
+    expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
+           (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
+    expect(p, 'the records answer no longer builds view routes', 'viewChips' in tbl, False)
     side = wd(c, 'Flex', 'audit-side', out)
     expect(p, 'the charts', (side.get('vertical'), ids(side['items'])),
            (True, ['audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card']))
@@ -1490,11 +1489,7 @@ def check_search(c):
            (ROWS_SQL.format(window='24 HOUR', access='', cond=''), ''))
     # Every route keeps it.
     ex = {'q': 'STOREFRONT'}
-    expect(p, 'the view chips keep it', [x['route'] for x in out['viewChips']],
-           ['/audit?range=24h&q=STOREFRONT', '/audit?range=24h&view=table&q=STOREFRONT'])
     expect(p, 'a bar keeps it', out['topUsers'][0]['href'], '/audit?range=24h&auditUser=j.doe&q=STOREFRONT')
-    rng = tbi.widget(c, 'Listy', 'audit-range-chips', 'dataSource', {}, {'q': 'a b', 'view': 'table'})
-    expect(p, 'a range chip keeps the search and the view', rng[0]['route'], '/audit?range=1h&view=table&q=a%20b')
     freqs, fac = facets(c, ex, ADMIN)
     expect(p, 'the chips count the records the search finds (the facets SQL)', sql_of(freqs[0][1]),
            breakdown_sql(cond=SEARCH))

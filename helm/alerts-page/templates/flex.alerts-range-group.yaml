@@ -12,14 +12,14 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: alerts-range-label
-    - resourceRefId: alerts-range-chips
+    - resourceRefId: alerts-range
   resourcesRefs:
     items:
     - id: alerts-range-label
@@ -28,9 +28,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: alerts-range-chips
+    - id: alerts-range
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: alerts-range-chips
+      name: alerts-range
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET

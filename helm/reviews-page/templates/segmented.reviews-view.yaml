@@ -1,0 +1,25 @@
+{{/* "Summary | Full list", top right of the proposals card: the same proposals as cards or as the
+     full table (?view=table). Summary is the default, so picking it removes ?view; every other
+     param stays, ?state= included, so a picked state survives the switch and an implicit one
+     (Open on the Summary, All on the Full list) follows the view. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  widgetData:
+    queryParam: view
+    ariaLabel: Proposals view
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+    - value: table
+      label: Full list
+  resourcesRefs:
+    items: []

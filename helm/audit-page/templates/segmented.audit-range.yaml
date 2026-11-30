@@ -1,0 +1,26 @@
+{{/* Time range of /audit: 1h, 24h (the default), 7d, 30d. No unbounded choice — the trail keeps
+     365 days and one screen does not need them. The choice is ?range=, which the RESTActions read
+     as an extra; picking 24h removes it. A value no option names (?range=365d) selects no segment,
+     while the RESTActions read it as 24h. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-range
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  widgetData:
+    queryParam: range
+    ariaLabel: Range
+    defaultValue: 24h
+    size: small
+    options:
+    - value: 1h
+    - value: 24h
+    - value: 7d
+    - value: 30d
+  resourcesRefs:
+    items: []

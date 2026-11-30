@@ -21,11 +21,12 @@ spec:
     title: Records
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: audit-view-chips
+    extraRefId: audit-view
     allowedResources:
     - listies
     - tables
     - paragraphs
+    - segmenteds
     items:
     - resourceRefId: audit-outcome-chips
     - resourceRefId: audit-cards
@@ -37,11 +38,11 @@ spec:
     expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] else [] end) + (if (.scope // "none") != "none" then [ { resourceRefId: "audit-scope" } ] else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
-    - id: audit-view-chips
+    - id: audit-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: audit-view-chips
+      name: audit-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: audit-outcome-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

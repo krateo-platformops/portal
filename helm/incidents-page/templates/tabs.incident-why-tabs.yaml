@@ -15,7 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
-    - steps
+    - timelines
     - flexes
     - markdowns
     items:
@@ -34,7 +34,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-trace
       namespace: {{ $.Values.namespace }}
-      resource: steps
+      resource: timelines
       verb: GET
     - id: incident-evidence
       apiVersion: widgets.templates.krateo.io/v1beta1

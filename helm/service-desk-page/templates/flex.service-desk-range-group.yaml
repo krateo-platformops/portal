@@ -12,14 +12,14 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: service-desk-range-label
-    - resourceRefId: service-desk-range-chips
+    - resourceRefId: service-desk-range
   resourcesRefs:
     items:
     - id: service-desk-range-label
@@ -28,9 +28,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: service-desk-range-chips
+    - id: service-desk-range
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: service-desk-range-chips
+      name: service-desk-range
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET

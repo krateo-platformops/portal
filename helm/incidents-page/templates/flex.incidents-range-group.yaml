@@ -1,4 +1,4 @@
-{{/* The /incidents time range: "Time range" and the 24h / 7d / 30d chips, as on /observability
+{{/* The /incidents time range: "Time range" and the 24h / 7d / 30d switch, as on /observability
      (obs-range-group). It sets the window of the Resolved and Time to resolve figures and of the
      opened-vs-resolved chart, and of the two states an incident ends in: the Resolved and Closed
      chips, their cards and table, and their slices of the donut. The live states (Open,
@@ -14,14 +14,14 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: incidents-range-label
-    - resourceRefId: incidents-range-chips
+    - resourceRefId: incidents-range
   resourcesRefs:
     items:
     - id: incidents-range-label
@@ -30,9 +30,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: incidents-range-chips
+    - id: incidents-range
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-range-chips
+      name: incidents-range
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET

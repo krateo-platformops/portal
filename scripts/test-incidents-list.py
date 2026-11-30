@@ -422,21 +422,24 @@ def check_routes():
     f = []
     ex = {'projects': 'team-a', 'status': 'resolved', 'range': '30d', 'view': 'table'}
     out = resolve(responses(), ex)
-    expect(f, 'range chips: each keeps the rest, 7d left out', [(c['label'], c['active'], c['route']) for c in out['rangeChips']],
-           [('24h', False, '/incidents?projects=team-a&status=resolved&range=24h&view=table'),
-            ('7d', False, '/incidents?projects=team-a&status=resolved&view=table'),
-            ('30d', True, '/incidents?projects=team-a&status=resolved&range=30d&view=table')])
-    expect(f, 'view chips: cards drops ?view, table sets it', [(c['label'], c['active'], c['route']) for c in out['viewChips']],
-           [('Summary', False, '/incidents?projects=team-a&status=resolved&range=30d'),
-            ('Full list', True, '/incidents?projects=team-a&status=resolved&range=30d&view=table')])
+    # The range and the view are URL-bound Segmented switches: the frontend writes the param and keeps
+    # the others, so incidents-list builds no route for them; the chart owns the param, the options
+    # and the default.
+    expect(f, 'no range or view routes built', ('rangeChips' in out, 'viewChips' in out), (False, False))
+    rng = widget_data('Segmented', 'incidents-range', out, ex)
+    expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent',
+           (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue'], rng['ariaLabel']), ('range', ['24h', '7d', '30d'], '7d', 'Time range'))
+    view = widget_data('Segmented', 'incidents-view', out, ex)
+    expect(f, 'the view: Summary | Full list on ?view=, Summary when absent',
+           (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'state chips keep range and view', [c['route'] for c in out['chips']][:2],
            ['/incidents?projects=team-a&status=open&range=30d&view=table', '/incidents?projects=team-a&status=analyzing&range=30d&view=table'])
     href, _ = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=team-a&status=resolved&range=30d&view=table')
     expect(f, 'an unknown range is 7d', resolve(responses(), {'range': '1y'})['range'], '7d')
-    for name in ('incidents-status-chips', 'incidents-view-chips', 'incidents-range-chips'):
-        tpl = widget_data('Listy', name, out, ex)['itemTemplate']
-        expect(f, f'{name}: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
+    tpl = widget_data('Listy', 'incidents-status-chips', out, ex)['itemTemplate']
+    expect(f, 'incidents-status-chips: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
     return f
 
 
@@ -449,8 +452,8 @@ def check_search():
     expect(f, 'by target and by alert too',
            ([r['name'] for r in timed({'q': 'snowplow'})['rows']], [r['name'] for r in resolve(responses(), {'q': 'disk', 'status': 'all'})['rows']]),
            (['o2'], ['inc-disk', 'inc-res']))
-    expect(f, 'every route keeps it', ([c['route'] for c in out['chips']][:2], out['viewChips'][1]['route'], out['rangeChips'][0]['route']),
-           (['/incidents?q=ORDERS', '/incidents?status=analyzing&q=ORDERS'], '/incidents?view=table&q=ORDERS', '/incidents?range=24h&q=ORDERS'))
+    expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
+           ['/incidents?q=ORDERS', '/incidents?status=analyzing&q=ORDERS'])
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith(' These are only the incidents matching the search "ORDERS".')),
            ('/incidents?q=ORDERS', True))
@@ -478,7 +481,7 @@ def check_layout():
     card = widget_data('Card', 'incidents-list-card', out)
     expect(f, 'the incidents card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
-           (['incidents-status-chips', 'incidents-cards'], 'incidents-view-chips'))
+           (['incidents-status-chips', 'incidents-cards'], 'incidents-view'))
     tbl = resolve(responses(), {'view': 'table'})
     expect(f, '?view=table: the table instead', items_of('Card', 'incidents-list-card', tbl, {'view': 'table'}),
            ['incidents-status-chips', 'incidents-table'])
@@ -654,24 +657,16 @@ def check_closed_in_range():
 
 def check_full_list_shows_all():
     f = []
-    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
     act = lambda o: [c['label'] for c in o['chips'] if c['active']]
     out = resolve(responses(), {'view': 'table'})
     expect(f, 'Full list with no ?status shows every incident', (out['status'], len(out['rows'])), ('all', 5))
     expect(f, 'Full list with no ?status: All is the active chip', act(out), ['All'])
-    expect(f, 'Full list with no ?status -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
-           [('Summary', False, '/incidents'), ('Full list', True, '/incidents?view=table')])
     out = resolve(responses(), {})
     expect(f, 'Summary with no ?status still defaults to Open', (out['status'], len(out['rows']), act(out)), ('open', 2, ['Open']))
-    expect(f, 'Summary with no ?status -> Full list: no ?status, so All', vc(out),
-           [('Summary', True, '/incidents'), ('Full list', False, '/incidents?view=table')])
     out = resolve(responses(), {'view': 'table', 'status': 'resolved'})
     expect(f, 'Full list with ?status=resolved: the picked state applies and is active', (len(out['rows']), act(out)), (1, ['Resolved']))
-    expect(f, 'an explicit status is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/incidents?status=resolved'), ('Full list', True, '/incidents?status=resolved&view=table')])
     out = resolve(responses(), {'view': 'table', 'status': 'open'})
     expect(f, 'Full list with ?status=open: Open applies and is active', (len(out['rows']), act(out)), (2, ['Open']))
-    expect(f, 'Full list -> Summary: an explicit Open is the Summary default, left out', vc(out)[0][2], '/incidents')
     chips = {c['label']: c['route'] for c in resolve(responses(), {'view': 'table'})['chips']}
     expect(f, 'Full list: the Open chip names its state, the All chip is the default and leaves it out',
            (chips['Open'], chips['All']), ('/incidents?status=open&view=table', '/incidents?view=table'))

@@ -1,0 +1,25 @@
+{{/* "Summary | Full list", top right of the incidents card: the same incidents as cards or as the
+     full table (?view=table). Summary is the default, so picking it removes ?view; every other
+     param stays, ?status= included, so a picked state survives the switch and an implicit one
+     (Open on the Summary, All on the Full list) follows the view. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    queryParam: view
+    ariaLabel: Incidents view
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+    - value: table
+      label: Full list
+  resourcesRefs:
+    items: []

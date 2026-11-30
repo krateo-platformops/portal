@@ -33,7 +33,7 @@
      card, figure and slice. A figure also gets highlight (frontend#791): only a non-zero figure of
      failed, action or ready stands out, and a zero of those is grey.
 
-     WHAT IT RETURNS: stats (the five figures), stateChips, viewChips, rangeChips, cardsHead /
+     WHAT IT RETURNS: stats (the five figures), stateChips, viewChips, cardsHead /
      cardsDrafts / cardsTail (the Summary cards, in triage order, split where the drafts are, because
      only a draft can be discarded and a Listy's row actions are one set for all its rows), table
      (the Full list, with why a failed row failed), published (how many of the caller's drafts are
@@ -292,7 +292,6 @@ spec:
         viewChips: ([ { label: "Summary", active: ($view == ""), route: href(if $explicit then $state else "attention" end; $range; "") },
                       { label: "Full list", active: $tableView, route: href(if $explicit then $state else "all" end; $range; "table") } ]
                     + [ $cfg.views[] | { label, active: ($view == .key), route: href(if $explicit then $state else "attention" end; $range; .key) } ]),
-        rangeChips: ([ "7d", "30d", "90d" ] | map({ label: ., active: (. == $range), route: href($state; .; $view) })),
         cardsHead: [ $first[] | select(.order < 2) | card ],
         cardsDrafts: [ $first[] | select(.draft) | card ],
         cardsTail: [ $first[] | select(.order >= 4) | card ],

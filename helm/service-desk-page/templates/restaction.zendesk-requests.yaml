@@ -261,9 +261,6 @@ spec:
           # here) orange and Need attention red, highlighted above 0 only; Active, Opened and Solved
           # are neutral.
           | map(tilePaint({ pending: "orange", attention: "red" }; {})),
-        rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $explicit then $sel else "active" end; $range; false) },
-                     { label: "Full list", active: $tableView, route: href(if $explicit then $sel else "all" end; $range; true) } ],
         # One card per request in view: the pill as its tag, kind and priority, the request text,
         # and its Zendesk number, who raised it and when it last changed. A request someone has to
         # act on (refused, held, an unknown reason) carries a red mark.

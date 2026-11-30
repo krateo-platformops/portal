@@ -522,7 +522,9 @@ def check_proposal_detail(chart):
     expect(f, 'page items', [i['resourceRefId'] for i in w['page-review-proposal']['items']],
            ['review-proposal-header', 'review-proposal-kind', 'review-proposal-lineage', 'review-proposal-body'])
     expect(f, 'actions', [i['resourceRefId'] for i in w['review-proposal-actions']['items']],
-           ['review-proposal-run', 'review-proposal-ask', 'review-proposal-reject', 'review-proposal-open-pr'])
+           ['review-proposal-ask', 'review-proposal-reject', 'review-proposal-open-pr', 'review-proposal-more'])
+    expect(f, 'the run link sits under "⋯"', [i['resourceRefId'] for i in w['review-proposal-more']['items']],
+           ['review-proposal-run'])
     expect(f, 'run link', w['review-proposal-run']['actions']['navigate'][0]['path'], '/reviews/runs/rr-20260929-1328')
     expect(f, 'ask stays on the page', w['review-proposal-ask']['actions']['navigate'][0]['path'].startswith(
         '/reviews/proposals/p-cccc000000000003?ask='), True)
@@ -791,7 +793,10 @@ def decision_problems(body, what):
 def actions_for(chart, responses, ex):
     out = resolved(chart, 'review-proposal', responses, ex)
     w = resolve_widgets(chart, 'review-proposal', out, ex, f'actions-{out.get("phase")}')
-    return out, w, [i['resourceRefId'].replace('review-proposal-', '') for i in w['review-proposal-actions']['items']]
+    # The visible actions in order; "more(...)" is the "⋯" menu with the items it holds.
+    short = lambda items: [i['resourceRefId'].replace('review-proposal-', '') for i in items]
+    return out, w, [f"more({','.join(short(w['review-proposal-more']['items']))})" if a == 'more' else a
+                    for a in short(w['review-proposal-actions']['items'])]
 
 
 def check_decisions(chart):
@@ -810,15 +815,15 @@ def check_decisions(chart):
     # Buttons by effective phase: Proposed both, PrOpen Reject only, Rejected / Merged / Superseded neither.
     claim = {'kind': 'BuilderPublish', 'metadata': {'name': 'review-cccc000000000003'}, 'spec': {}}
     cases = [
-        ('no decision (pre-0.1.23 CRD)', None, None, {}, ['run', 'ask', 'reject', 'open-pr'], 'Proposed'),
+        ('no decision (pre-0.1.23 CRD)', None, None, {}, ['ask', 'reject', 'open-pr', 'more(run)'], 'Proposed'),
         ('PrOpen', {'phase': 'PrOpen', 'claim': 'review-cccc000000000003', 'decidedBy': 'admin',
-                    'decidedAt': '2026-09-30T08:00:00Z'}, None, {'claim': claim}, ['run', 'ask', 'reject'], 'PrOpen'),
+                    'decidedAt': '2026-09-30T08:00:00Z'}, None, {'claim': claim}, ['ask', 'reject', 'more(run)'], 'PrOpen'),
         ('Rejected', {'phase': 'Rejected', 'reason': 'not here', 'decidedBy': 'admin',
-                      'decidedAt': '2026-09-29T22:00:00Z'}, None, {}, ['run', 'ask'], 'Rejected'),
+                      'decidedAt': '2026-09-29T22:00:00Z'}, None, {}, ['ask', 'more(run)'], 'Rejected'),
         ('Merged wins over PrOpen', {'phase': 'PrOpen', 'claim': 'review-cccc000000000003'}, 'Merged', {'claim': claim},
-         ['run', 'ask'], 'Merged'),
-        ('Superseded', None, 'Superseded', {}, ['run', 'ask'], 'Superseded'),
-        ('claim but no decision: record it', None, None, {'claim': claim}, ['run', 'ask', 'reject', 'record'], 'Proposed'),
+         ['ask', 'more(run)'], 'Merged'),
+        ('Superseded', None, 'Superseded', {}, ['ask', 'more(run)'], 'Superseded'),
+        ('claim but no decision: record it', None, None, {'claim': claim}, ['ask', 'reject', 'more(run,record)'], 'Proposed'),
     ]
     for label, dec, st, over, want, phase in cases:
         p = with_decision(dec, st)
@@ -981,8 +986,11 @@ def check_overview_layout(chart):
            [('reviews-filter-bar', 18, 24, 18), ('reviews-search-wrap', 6, 24, 6)])
     expect(f, 'the filters: Kind, Target repo, New today, the time range', items(w, 'reviews-filter-bar'),
            ['reviews-kind', 'reviews-repo', 'reviews-today-toggle', 'reviews-range-group'])
-    expect(f, 'the time range: its label and chips', (items(w, 'reviews-range-group'), w['reviews-range-label']['text']),
-           (['reviews-range-label', 'reviews-range-chips'], 'Time range'))
+    expect(f, 'the time range: its label and the URL-bound switch', (items(w, 'reviews-range-group'), w['reviews-range-label']['text']),
+           (['reviews-range-label', 'reviews-range'], 'Time range'))
+    r = w['reviews-range']
+    expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent',
+           (r['queryParam'], [o['value'] for o in r['options']], r['defaultValue'], r['ariaLabel']), ('range', ['24h', '7d', '30d'], '7d', 'Time range'))
     expect(f, 'the search wrap holds the search', items(w, 'reviews-search-wrap'), ['reviews-search'])
     s = w['reviews-search']
     expect(f, 'the search writes ?q= on Enter, at the standard size', (s['queryParam'], s['allowClear'], s['size'], s['placeholder']),
@@ -993,20 +1001,20 @@ def check_overview_layout(chart):
     card = w['reviews-list-card']
     expect(f, 'the proposals card: state chips, the cards, the superseded line; Summary | Full list top right',
            (card['title'], card['titleVariant'], items(w, 'reviews-list-card'), card['extraRefId']),
-           ('Proposals', 'eyebrow', ['reviews-state-chips', 'reviews-cards', 'reviews-superseded'], 'reviews-view-chips'))
-    expect(f, 'the view chips', [(c['label'], c['active'], c['route']) for c in w['reviews-view-chips']['dataSource']],
-           [('Summary', True, '/reviews'), ('Full list', False, '/reviews?view=table')])
+           ('Proposals', 'eyebrow', ['reviews-state-chips', 'reviews-cards', 'reviews-superseded'], 'reviews-view'))
+    v = w['reviews-view']
+    expect(f, 'the view: Summary | Full list on ?view=, Summary when absent',
+           (v['queryParam'], [(o['value'], o['label']) for o in v['options']], v['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'the charts', items(w, 'reviews-side'), ['reviews-trend-card', 'reviews-by-state-card', 'reviews-by-kind-card', 'reviews-runs-card'])
     expect(f, 'each chart in an eyebrow card', [(w[c]['title'], w[c]['titleVariant'], items(w, c)) for c in items(w, 'reviews-side')],
            [('Proposed vs decided', 'eyebrow', ['reviews-trend']), ('By state', 'eyebrow', ['reviews-by-state']),
             ('Open by kind', 'eyebrow', ['reviews-by-kind']), ('Recent runs', 'eyebrow', ['reviews-runs'])])
-    for name in ('reviews-state-chips', 'reviews-view-chips', 'reviews-range-chips'):
-        tpl = w[name]['itemTemplate']
-        expect(f, f'{name}: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
+    tpl = w['reviews-state-chips']['itemTemplate']
+    expect(f, 'reviews-state-chips: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
     out, w = ov(chart, {'view': 'table'})
     expect(f, '?view=table: the Full list instead of the cards', items(w, 'reviews-list-card'),
            ['reviews-state-chips', 'platform-proposals', 'reviews-superseded'])
-    expect(f, '?view=table: the view chips', [c['active'] for c in w['reviews-view-chips']['dataSource']], [False, True])
     out, w = ov(chart, {'kind': 'Alert'})
     expect(f, 'a filter applied: its chips under the toolbar', items(w, 'page-reviews'),
            ['reviews-page-header', 'reviews-toolbar', 'reviews-active-filters', 'reviews-stats', 'reviews-main'])
@@ -1160,8 +1168,9 @@ def check_overview_search(chart):
     expect(f, 'the figures follow it', [t['value'] for t in out['stats'][:2]], ['2', '0'])
     expect(f, 'the charts follow it', (out['byState'], [k['name'] for k in out['byKind']]),
            ([{'state': 'Proposed', 'count': 2}, {'state': 'Rejected', 'count': 1}], ['Documentation']))
-    expect(f, 'every route keeps it, trimmed', (out['stateChips'][1]['route'], out['viewChips'][1]['route'], out['rangeChips'][0]['route'], out['byKind'][0]['href']),
-           ('/reviews?q=DOCUMENT&state=proposed', '/reviews?q=DOCUMENT&view=table', '/reviews?q=DOCUMENT&range=24h', '/reviews?kind=Documentation&q=DOCUMENT'))
+    expect(f, 'every route keeps it, trimmed', (out['stateChips'][1]['route'], out['byKind'][0]['href']),
+           ('/reviews?q=DOCUMENT&state=proposed', '/reviews?kind=Documentation&q=DOCUMENT'))
+    expect(f, 'the range and the view are URL-bound switches: no routes built', ('viewChips' in out, 'rangeChips' in out), (False, False))
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says the view is searched', (href, '(search "DOCUMENT")' in prompt), ('/reviews?q=DOCUMENT', True))
     expect(f, 'by target repo too', [r['name'] for r in ov(chart, {'q': 'org/portal'})[0]['rows']], ['p-w1'])
@@ -1216,7 +1225,6 @@ def check_overview_trend_and_charts(chart):
         expect(f, f'{rng}: proposed, decided and failed runs in the range', tuple(sum(p['v'] for p in v) for v in by.values()), want)
         lc = w['reviews-trend']
         expect(f, f'{rng}: the chart', (lc['xTimeUnit'], lc['xField'], lc['yField'], lc['colorField'], len(lc['data'])), (unit, 't', 'v', 'series', 3 * n))
-        expect(f, f'{rng}: the range chip', [c['label'] for c in o['rangeChips'] if c['active']], [rng])
         expect(f, f'{rng}: a bar chart', chart.get('BarChart', 'reviews-trend')['kind'], 'BarChart')
         f += counts.problems(f'{rng}: Proposed vs decided', lc, title='change requests',
                              colors={'Proposed': CARD_COLOURS['Proposed'], 'Decided': 'blue', 'Runs failed': RUN_COLOURS['Failed']},
@@ -1248,23 +1256,16 @@ def check_overview_trend_and_charts(chart):
 
 def check_full_list_shows_all(chart):
     f = []
-    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
     act = lambda o: [c['label'] for c in o['stateChips'] if c['active']]
     out, w = ov(chart, {'view': 'table'})
     allN = [c['count'] for c in out['stateChips'] if c['label'] == 'All'][0]
     expect(f, 'Full list with no ?state shows every proposal', (out['state'], out['matched'], len(w['platform-proposals']['dataSource'])), ('all', allN, allN))
     expect(f, 'Full list with no ?state: All is the active chip', act(out), ['All'])
-    expect(f, 'Full list with no ?state -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
-           [('Summary', False, '/reviews'), ('Full list', True, '/reviews?view=table')])
     out, w = ov(chart, {})
     expect(f, 'Summary with no ?state still defaults to Open', (out['state'], act(out)), ('open', ['Open']))
-    expect(f, 'Summary with no ?state -> Full list: no ?state, so All', vc(out),
-           [('Summary', True, '/reviews'), ('Full list', False, '/reviews?view=table')])
     out, w = ov(chart, {'view': 'table', 'state': 'proposed'})
     expect(f, 'Full list with ?state=proposed: the picked state applies and is active',
            (act(out), out['matched']), (['Proposed'], [c['count'] for c in out['stateChips'] if c['label'] == 'Proposed'][0]))
-    expect(f, 'an explicit state is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/reviews?state=proposed'), ('Full list', True, '/reviews?view=table&state=proposed')])
     _, prompt = ask(ov(chart, {'view': 'table'})[0]['askHref'])
     expect(f, 'Ask Agentiko on the Full list names the state on screen (All), not the open ones', prompt.startswith(
         'Review the nightly-review proposals in the view on screen (state: All): '), True)
@@ -1288,12 +1289,6 @@ def check_overview_today_and_table(chart):
     out, w = ov(chart, ex)
     expect(f, '?view=table with no ?state: the table holds what the filters match, every state (p-m1 is Merged)', [cells(r)['name']['stringValue'] for r in w['platform-proposals']['dataSource']],
            ['p-a1', 'p-a2', 'p-m1', 'p-a3', 'p-a4'])
-    expect(f, '?view=table: Summary drops ?view and keeps every other param',
-           [(c['label'], c['route']) for c in w['reviews-view-chips']['dataSource']],
-           [('Summary', '/reviews?projects=team-a&kind=Alert&range=30d'), ('Full list', '/reviews?projects=team-a&kind=Alert&view=table&range=30d')])
-    expect(f, 'the range chips keep every other param, 7d left out', [c['route'] for c in out['rangeChips']],
-           ['/reviews?projects=team-a&kind=Alert&view=table&range=24h', '/reviews?projects=team-a&kind=Alert&view=table',
-            '/reviews?projects=team-a&kind=Alert&view=table&range=30d'])
     href, prompt = ask(ov(chart, dict(ex, view='', range=''))[0]['askHref'])
     expect(f, 'Ask Agentiko keeps every filter param', href, '/reviews?projects=team-a&kind=Alert')
     expect(f, 'and the prompt names the view', prompt,
@@ -1317,7 +1312,7 @@ def check_overview_today_and_table(chart):
             names.append(n)
             expect(f, f'{d["kind"]} {n} declares every filter key', d['spec'].get('keyExtras'), RKX)
     expect(f, 'the new widgets are among them', {'reviews-toolbar', 'reviews-stats', 'reviews-main', 'reviews-side', 'reviews-trend',
-           'reviews-by-state', 'reviews-by-kind', 'reviews-runs', 'reviews-cards', 'reviews-range-chips'} - set(names), set())
+           'reviews-by-state', 'reviews-by-kind', 'reviews-runs', 'reviews-cards', 'reviews-range', 'reviews-view'} - set(names), set())
     expect(f, 'the page root names them', chart.get('Flex', 'page-reviews')['metadata']['annotations'].get('krateo.io/filter-keys'), ','.join(RKX))
     return f
 

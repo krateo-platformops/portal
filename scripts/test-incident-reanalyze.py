@@ -49,7 +49,7 @@ tpr = _load('tpr', 'test-platform-review.py')
 tbi = tpr.tbi
 NS = tbi.NS
 expect, apply_overrides, ref_template = tpr.expect, tpr.apply_overrides, tpr.ref_template
-WIDGETS = (('Flex', 'incident-detail-actions'), ('Button', 'incident-detail-reanalyze'),
+WIDGETS = (('Flex', 'incident-detail-actions'), ('Dropdown', 'incident-detail-more'), ('Button', 'incident-detail-reanalyze'),
            ('Form', 'incident-reanalyze-form'),
            ('Markdown', 'incident-rem-step-md-0'), ('Markdown', 'incident-rem-step-md-1'),
            ('Markdown', 'incident-rem-step-md-2'), ('Alert', 'incident-no-analysis'),
@@ -92,7 +92,10 @@ def resolve(chart, inc, label):
 
 
 def actions(w):
-    return [i['resourceRefId'] for i in w['incident-detail-actions']['items']]
+    """The header's actions in order, the "⋯" menu (incident-detail-more) opened in place."""
+    return [m for i in w['incident-detail-actions']['items']
+            for m in ([j['resourceRefId'] for j in w['incident-detail-more']['items']]
+                      if i['resourceRefId'] == 'incident-detail-more' else [i['resourceRefId']])]
 
 
 def check_shown_for_open_and_verifying_only(chart):
@@ -104,8 +107,9 @@ def check_shown_for_open_and_verifying_only(chart):
     out, w = resolve(chart, incident('pend-1', spec_reanalysis={'feedback': ''}), 'pending')
     expect(f, 'a waiting request hides it', 'incident-detail-reanalyze' in actions(w), False)
     out, w = resolve(chart, incident('ord-1'), 'order')
-    expect(f, 'beside Diagnose, before Close', actions(w)[:3],
-           ['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-close'])
+    expect(f, 'Diagnose and Close in view, Re-run analysis and Discard under "⋯"',
+           ([i['resourceRefId'] for i in w['incident-detail-actions']['items']], [i['resourceRefId'] for i in w['incident-detail-more']['items']]),
+           (['incident-detail-diagnose', 'incident-detail-close', 'incident-detail-more'], ['incident-detail-reanalyze', 'incident-detail-discard']))
     return f
 
 

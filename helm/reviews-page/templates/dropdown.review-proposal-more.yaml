@@ -1,0 +1,48 @@
+{{/* The proposal's secondary actions under one "⋯", as on the composition detail: the run that wrote
+     it, its replacement (when superseded) and Record. Each item is the same Button widget as before,
+     on the same condition, with its own confirmation and permission behaviour; a menu left with
+     nothing renders nothing. Not keepMounted: nothing presses these on the person's behalf. */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-proposal-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: review-proposal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    ariaLabel: More actions
+    placement: bottomRight
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ (if (.runPath // "") != "" then [ { resourceRefId: "review-proposal-run" } ] else [] end)
+        + (if (.supersededByPath // "") != "" then [ { resourceRefId: "review-proposal-replacement" } ] else [] end)
+        + (if (.canRecord // false) then [ { resourceRefId: "review-proposal-record" } ] else [] end) }
+  resourcesRefs:
+    items:
+    - id: review-proposal-run
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-run
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: review-proposal-replacement
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-replacement
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: review-proposal-record
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-record
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

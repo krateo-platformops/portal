@@ -19,11 +19,12 @@ spec:
     title: Proposals
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: reviews-view-chips
+    extraRefId: reviews-view
     allowedResources:
     - listies
     - tables
     - paragraphs
+    - segmenteds
     items:
     - resourceRefId: reviews-state-chips
     - resourceRefId: reviews-cards
@@ -32,11 +33,11 @@ spec:
     expression: '${ [ { resourceRefId: "reviews-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "reviews-empty" } ] elif .view == "table" then [ { resourceRefId: "platform-proposals" } ] else [ { resourceRefId: "reviews-cards" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "reviews-more" } ] else [] end) end) + (if ((.failed // false) | not) and ((.supersededInView // 0) + (.refused // 0)) > 0 then [ { resourceRefId: "reviews-superseded" } ] else [] end) }'
   resourcesRefs:
     items:
-    - id: reviews-view-chips
+    - id: reviews-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: reviews-view-chips
+      name: reviews-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: reviews-state-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

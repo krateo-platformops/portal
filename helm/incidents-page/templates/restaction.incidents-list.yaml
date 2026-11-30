@@ -36,8 +36,8 @@
                  Time to resolve "" and false; a failed read orange and true. route: a state tile (Open, Analyzing,
                  Verifying, Resolved) opens the list filtered to its state, the same route as that
                  state's chip; Time to resolve and a failed read have "" (not clickable);
-       chips / viewChips / rangeChips   the state chips, Summary | Full list, the range chips: each a
-                 label, a count where it has one, active, and the route that keeps the other params;
+       chips     the state chips: each a label, a count where it has one, active, and the route that
+                 keeps the other params (the range and the view are URL-bound Segmented switches);
        byState   the donut: one slice per state that has incidents;
        trend     opened and resolved per hour (24h) or per day (7d, 30d), one point per bucket;
        ttrWeekly the median time to resolve of each of the last 8 weeks, in `ttrUnit`;
@@ -317,9 +317,6 @@ spec:
         stats: $stats,
         chips: ([ ($states[] | { key: ., label: $stateNames[.] }), { key: "all", label: "All" } ]
                 | map({ label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $explicit then $sel else "open" end; $range; false) },
-                     { label: "Full list", active: $tableView, route: href(if $explicit then $sel else "all" end; $range; true) } ],
-        rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,
         trendUnit: $b.unit,

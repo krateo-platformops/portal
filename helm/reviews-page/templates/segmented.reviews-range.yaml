@@ -1,0 +1,22 @@
+{{/* The time range of /reviews: 24h, 7d (the default), 30d. The choice is ?range=, which
+     platform-reviews reads as an extra; picking 7d removes it, and every other param stays. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-range
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  widgetData:
+    queryParam: range
+    ariaLabel: Time range
+    defaultValue: 7d
+    size: small
+    options:
+    - value: 24h
+    - value: 7d
+    - value: 30d
+  resourcesRefs:
+    items: []

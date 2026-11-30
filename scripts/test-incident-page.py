@@ -120,7 +120,7 @@ LATER = [incident(f'{ALERT}-20261112-1600', '2026-11-12T16:00:00Z')]
 
 WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Tag', 'incident-alert-ordinal'),
            ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'),
-           ('Tabs', 'incident-why-tabs'), ('Steps', 'incident-trace'), ('Flex', 'incident-evidence'),
+           ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'),
            ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
            ('Paragraph', 'incident-evidence-resources-title'), ('Table', 'incident-evidence-resources'),
            ('Markdown', 'incident-gaps'), ('Tabs', 'incident-detail-tabs'), ('YamlViewer', 'incident-manifest'),
@@ -199,11 +199,12 @@ def check_reasoning(chart):
     expect(f, 'card title', w['incident-why-card']['title'], 'Reasoning')
     expect(f, 'tabs', [(t['label'], t['resourceRefId']) for t in w['incident-why-tabs']['items']],
            [('Reasoning trace', 'incident-trace'), ('Evidence · 8', 'incident-evidence'), ('Gaps & assumptions', 'incident-gaps')])
-    # Every trace step is a finished part of the analysis: none is the current one, so antd draws no
-    # step "active" (an active step's "Evidence N" line took another colour, UX audit INC-6).
+    # The trace is a sequence of findings on a Timeline: "step N" beside the rail, the statement as the
+    # node; no step state, so none can look active (UX audit INC-6).
     trace = w['incident-trace']
-    expect(f, 'trace: every step finished, none current',
-           ([i['status'] for i in trace['items']], trace['current'] >= len(trace['items'])), (['finish'] * 4, True))
+    expect(f, 'trace: one node per step, "step N" beside the rail, no state',
+           ([i['title'] for i in trace['items']], [sorted(i) for i in trace['items']], trace['mode']),
+           (['step 1', 'step 2', 'step 3', 'step 4'], [['content', 'title']] * 4, 'start'))
     expect(f, 'gaps as two lists', w['incident-gaps']['markdown'],
            '**Could not see**\n\n- Logs between 11:05Z and 13:00Z are absent.\n\n'
            '**Assumed**\n\n- The composition controller may recreate the Alert.')
@@ -242,7 +243,8 @@ def check_evidence(chart):
             ('7', 'nodes', NODE, '—', f'/resources/cluster/core/v1/nodes/{NODE}'),
             ('8', 'krateoobservabilities', 'krateo-observability', NS, f'/compositions/{NS}/krateo-observability')])
     expect(f, 'trace cites the numbers shown, sorted, duplicates and out-of-range dropped',
-           [s['description'] for s in w['incident-trace']['items']], ['Evidence 5', 'Evidence 1, 2', '', 'Evidence 4, 6, 7'])
+           [s['content'].rpartition(' · ')[2] if ' · Evidence ' in s['content'] else '' for s in w['incident-trace']['items']],
+           ['Evidence 5', 'Evidence 1, 2', '', 'Evidence 4, 6, 7'])
     # Only objects, or only log lines: one block, still titled.
     only_logs = [x for x in SOURCES if x['type'] != 'object']
     out, w = page(incident(sources=only_logs, analyzedResources=[], reasoningTrace=[]), 'logs only', alert_obj=alert(), chart=chart)

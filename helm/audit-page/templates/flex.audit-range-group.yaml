@@ -11,14 +11,14 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: audit-range-label
-    - resourceRefId: audit-range-chips
+    - resourceRefId: audit-range
   resourcesRefs:
     items:
     - id: audit-range-label
@@ -27,9 +27,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: audit-range-chips
+    - id: audit-range
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: audit-range-chips
+      name: audit-range
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
