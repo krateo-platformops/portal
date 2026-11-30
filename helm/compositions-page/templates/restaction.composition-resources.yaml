@@ -326,11 +326,15 @@ spec:
                   elif $rs == "True" then (if $unsynced then {s: "drift", l: "Drift", c: "healthy"} else $healthy end)
                   elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
                   elif $rr == "DriftNotConverging" or $rr == "AuthorizationDenied" then {s: "terminal", l: $rr}
+                  {{/* Failed: core-provider's own failed Ready=False reasons are generated into
+                       readyFalseFailed (portal.readyReasonDefs, from its reason JSON), so a reason it adds
+                       cannot read as converging here. The names below are not in that table: another
+                       runtime's reasons, and the ones the chart reports from its own checks. */}}
                   elif (["Unavailable", "CreateFailed", "UpdateFailed", "CreateUnreachable",
                          "NoCreateVerbDeclared", "NoIdentifierRecorded", "CreateOutcomeUnknown"] | any(. == $rr))
+                    or ($rs == "False" and (readyFalseFailed | any(. == $rr)))
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
-                         "ValuesSchemaMissing", "DerivedNameTooLong", "HooksMayNotHaveRun", "InstallFailing",
-                         "CreateWithheldByPolicy", "RecoveryWithheldByPolicy", "CreateRefusedPersistently"] | any(. == $rr)))
+                         "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
                     then {s: "failed", l: "NotReady"}
                   elif $rr == "ZeroEvidence" then {s: "noReadiness", l: $rr}
                   {{/* NotObserved and ObserveFailed ARE THE SAME FACT FROM TWO RUNTIMES (provider-runtime
