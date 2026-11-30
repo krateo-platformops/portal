@@ -1196,6 +1196,12 @@ jobs:
           set -euo pipefail
           python3 scripts/vendor-sli-sql.py --check
 
+      # The cut stops at the DASHBOARD SERIES marker: statements below it are not SLIs. Offline, with a control.
+      - name: SLI cut stops at the dashboard-series marker
+        run: |
+          set -euo pipefail
+          python3 scripts/test-vendor-sli-sql.py
+
       # Each stage sends its statement verbatim; the filter over krateo-057's real responses gives the
       # mockup's figures and the SQL file's rules; widgets validated against the CRDs at the chart's declared floor.
       - name: SLOs tab, over the chart's own jq

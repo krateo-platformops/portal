@@ -10,7 +10,9 @@ on a condition the rollup does not read) and the step a person takes (`action`, 
 carry per-writer detail only.
 
 This script writes, from the JSON at CORE_PROVIDER_REF:
-  helm/portal/templates/_ready-reasons.tpl      the `def readyFalseConverging: {...};` map in
+  helm/portal/templates/_ready-reasons.tpl      the `def readyFalseFailed: [...];` list (the
+                                                Ready entries with status False and verdict failed)
+                                                and the `def readyFalseConverging: {...};` map in
                                                 portal.readyReasonDefs: the Ready entries with
                                                 status False and verdict converging, each mapped to
                                                 its pill label (PILL_LABELS, the portal's own words);
@@ -52,11 +54,13 @@ import sys
 import tempfile
 import urllib.request
 
-# core-provider 2.13.142: installable, and carries status.apiRefRBAC.unresolvedStages and
-# unresolvedStagesDropped with the widened ApiRefRBACComplete False/StageUnresolvable row (added in
-# 2.13.140; the reason tables are unchanged since). The ApiRefRBACComplete rows first shipped in
-# 2.13.139 (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
-CORE_PROVIDER_REF = '2.13.142'
+# core-provider 2.13.148: adds the Ready reasons CreateOutcomeUnresolved and DeletionWaitsOnCreateOutcome
+# (a CreateOutcomeUnknown that outlasted the runtime's bound; a deletion held on an unanswered create)
+# and the escalation line in CreateOutcomeUnknown's action. Earlier: 2.13.142 carried
+# status.apiRefRBAC.unresolvedStages and unresolvedStagesDropped with the widened ApiRefRBACComplete
+# False/StageUnresolvable row (2.13.140); the ApiRefRBACComplete rows first shipped in 2.13.139
+# (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
+CORE_PROVIDER_REF = '2.13.148'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,6 +111,7 @@ COPIES = {
     ACTIONS_TPL: [os.path.join('helm', 'blueprints-page', 'templates', '_reason-actions.tpl')],
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
+FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -195,6 +200,11 @@ def jq(value):
             s = s.replace(ch, '\\u%04x' % ord(ch))
         return s
     return json.dumps(value)
+
+
+def ready_false_failed(doc):
+    """readyFalseFailed, sorted: the Ready=False reasons core-provider's verdict calls failed."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'False' and e['verdict'] == 'failed' and e.get('reason')})
 
 
 def ready_false_converging(doc):
@@ -344,8 +354,9 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
+                                FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
@@ -388,7 +399,8 @@ def controls(root, tables):
         if check(tmp, tables):
             return ['control: a freshly generated tree does not pass --check']
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
-    edits = [('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
+    edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
+             ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
     copy = next(iter(copies_of(root, READY_TPL)), None)
     if copy:
