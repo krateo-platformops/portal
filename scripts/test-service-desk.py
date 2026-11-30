@@ -389,11 +389,11 @@ def check_dashboard(chart):
         f += counts.problems(f'{label}: Requests opened and solved', bars, title='requests', colors={'Opened': 'blue', 'Solved': 'gray'},
                              resolve_rows=lambda rows, o=o, label=label: widget(chart, 'BarChart', 'service-desk-trend', dict(o, trend=rows), ex,
                                                                                f'service-desk-trend ({label}, counts)'))
-    expect(f, 'the range chips keep the state and the view, 7d left out',
-           [(c['label'], c['active'], c['route']) for c in resolve(chart, 'zendesk-requests', {'requests': {'items': items}},
-                                                                     {'username': 'x', 'state': 'mine', 'range': '24h', 'view': 'table'})[0]['rangeChips']],
-           [('24h', True, '/service-desk?state=mine&range=24h&view=table'), ('7d', False, '/service-desk?state=mine&view=table'),
-            ('30d', False, '/service-desk?state=mine&range=30d&view=table')])
+    # The range and the view are URL-bound Segmented: the frontend writes the param and keeps every
+    # other one, so the chart owns only the param, the options and the default (zendesk-requests' own).
+    rng = widget(chart, 'Segmented', 'service-desk-range', {}, {}, 'range')
+    expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent (as zendesk-requests reads it)',
+           (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue']), ('range', ['24h', '7d', '30d'], '7d'))
     expect(f, 'the state chips keep the range and the view', [c['route'] for c in out30['chips']][:2],
            ['/service-desk?range=30d', '/service-desk?state=all&range=30d'])
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card')
@@ -410,8 +410,11 @@ def check_dashboard(chart):
     exT = {'view': 'table'}
     expect(f, '?view=table: the table', ids(widget(chart, 'Card', 'service-desk-list-card', outT, exT, 'list card (table)')['items']),
            ['service-desk-state-chips', 'service-desk-requests'])
-    expect(f, 'the view chips', [(c['label'], c['active'], c['route']) for c in outT['viewChips']],
-           [('Summary', False, '/service-desk'), ('Full list', True, '/service-desk?view=table')])
+    view = widget(chart, 'Segmented', 'service-desk-view', {}, exT, 'view')
+    expect(f, 'the view: "Summary" and "Full list" on ?view=, Summary when absent',
+           (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
+    expect(f, 'zendesk-requests no longer builds view or range routes', ('viewChips' in outT, 'rangeChips' in outT), (False, False))
     expect(f, 'by status, largest first', [(b['status'], b['count']) for b in widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')['data']],
            [('Closed', 1), ('New', 1), ('Pending', 1), ('Refused by Zendesk', 1), ('Solved', 1)])
     expect(f, 'active by priority, Urgent first, none left out', [(b['name'], b['count'], b['percent']) for b in out['byPriority']],
@@ -457,25 +460,22 @@ def check_full_list_shows_all(chart):
         if o['status'].get('created_at'):
             o['status']['created_at'] = o['metadata']['creationTimestamp']
     res = lambda extras: resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, dict({'username': 'x'}, **extras))[0]
-    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
     act = lambda o: [c['label'] for c in o['chips'] if c['active']]
     shown = lambda o: len(o['rows'])
     out = res({'view': 'table'})
     expect(f, 'Full list with no ?state shows every request', (out['state'], shown(out)), ('all', 3))
     expect(f, 'Full list with no ?state: All is the active chip', act(out), ['All'])
-    expect(f, 'Full list with no ?state -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
-           [('Summary', False, '/service-desk'), ('Full list', True, '/service-desk?view=table')])
     out = res({})
     expect(f, 'Summary with no ?state still defaults to Active', (out['state'], shown(out), act(out)), ('active', 1, ['Active']))
-    expect(f, 'Summary with no ?state -> Full list: no ?state, so All', vc(out),
-           [('Summary', True, '/service-desk'), ('Full list', False, '/service-desk?view=table')])
     out = res({'view': 'table', 'state': 'solved', 'range': '30d'})
     expect(f, 'Full list with ?state=solved: the picked state applies and is active', (shown(out), act(out)), (2, ['Solved']))  # solved and closed, both inside 30d
-    expect(f, 'an explicit state is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/service-desk?state=solved&range=30d'), ('Full list', True, '/service-desk?state=solved&range=30d&view=table')])
+    # The view Segmented keeps ?state across the switch: an explicit state applies on both views.
+    out_s = res({'state': 'solved', 'range': '30d'})
+    expect(f, 'an explicit state applies on the Summary too', (shown(out_s), act(out_s)), (2, ['Solved']))
     out = res({'view': 'table', 'state': 'active'})
     expect(f, 'Full list with ?state=active: Active applies and is active', (shown(out), act(out)), (1, ['Active']))
-    expect(f, 'Full list -> Summary: an explicit Active is the Summary default, left out', vc(out)[0][2], '/service-desk')
+    expect(f, 'Full list -> Summary keeps ?state=active: the Summary default, the same requests',
+           (shown(res({'state': 'active'})), shown(res({}))), (1, 1))
     chips = {c['label']: c['route'] for c in res({'view': 'table'})['chips']}
     expect(f, 'Full list: the Active chip names its state, the All chip is the default and leaves it out',
            (chips['Active'], chips['All']), ('/service-desk?state=active&view=table', '/service-desk?view=table'))
@@ -530,8 +530,7 @@ def check_search(chart):
            (2, 1, ['1', '1', '0']))
     expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'claude-user1')['rows']]),
            (['zr-new'], ['zr-pend']))
-    expect(f, 'every route keeps it', ([c['route'] for c in out['chips']][:2], out['viewChips'][1]['route'], out['rangeChips'][0]['route']),
-           (['/service-desk?q=vpn', '/service-desk?state=all&q=vpn'], '/service-desk?view=table&q=vpn', '/service-desk?range=24h&q=vpn'))
+    expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2], ['/service-desk?q=vpn', '/service-desk?state=all&q=vpn'])
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'the prompt names it', prompt.startswith('Go through my organisation\'s Zendesk requests (active requests) matching the search "vpn": 1 in view'), True)
     none = ask(q='zzz')
@@ -866,7 +865,7 @@ def check_ticket_desk_is_gone(chart):
     # cannot disagree about Mine.
     readers = [d for d in chart.docs if isinstance(d.get('spec'), dict)
                and (d['spec'].get('apiRef') or {}).get('name') == 'zendesk-requests']
-    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 19)
+    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 17)
     for d in readers:
             expect(f, f'{d["kind"]}/{d["metadata"]["name"]}: identity and the page\'s keys',
                    (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q']))

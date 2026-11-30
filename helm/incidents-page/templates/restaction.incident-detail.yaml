@@ -422,14 +422,8 @@ spec:
         # A step's evidenceRefs as the numbers the Evidence tab shows; an index outside status.sources is dropped.
         traceItems: ($trace | to_entries | map(
           ([ (.value.evidenceRefs // [])[] | select(isnum and . >= 0 and . < ($sources | length)) | $num[tostring] ] | unique | map(tostring)) as $cited
-          | { eyebrow: ("step " + ((.value.step // (.key + 1)) | tostring)),
-              title: (.value.statement // ""),
-              description: (if ($cited | length) > 0 then ("Evidence " + ($cited | join(", "))) else "" end),
-              status: "finish" })),
-        # No trace step is in progress: each one is a finished part of the analysis. `current` past the
-        # last step, so antd marks none active (an active step draws its "Evidence N" line in another
-        # colour than the rest).
-        traceCurrent: ($trace | length),
+          | { title: ("step " + ((.value.step // (.key + 1)) | tostring)),
+              content: ((.value.statement // "") + (if ($cited | length) > 0 then (" · Evidence " + ($cited | join(", "))) else "" end)) })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
         fixStepsForWidget: ($fixSteps | map({ eyebrow, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),

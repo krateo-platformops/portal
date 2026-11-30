@@ -17,11 +17,12 @@ spec:
     title: Alerts
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: alerts-view-chips
+    extraRefId: alerts-view
     allowedResources:
     - listies
     - tables
     - paragraphs
+    - segmenteds
     items:
     - resourceRefId: alerts-status-chips
     - resourceRefId: alerts-cards
@@ -30,11 +31,11 @@ spec:
     expression: '${ [ { resourceRefId: "alerts-status-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "alerts-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: alerts-view-chips
+    - id: alerts-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: alerts-view-chips
+      name: alerts-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: alerts-status-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

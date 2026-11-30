@@ -19,11 +19,12 @@ spec:
     title: Compositions
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: compositions-view-chips
+    extraRefId: compositions-view
     allowedResources:
     - listies
     - tables
     - paragraphs
+    - segmenteds
     items:
     - resourceRefId: compositions-state-chips
     - resourceRefId: compositions-cards
@@ -32,11 +33,11 @@ spec:
     expression: '${ [ { resourceRefId: "compositions-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "compositions-empty" } ] elif .view == "table" then [ { resourceRefId: "compositions-table" } ] else [ { resourceRefId: "compositions-cards" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "compositions-more" } ] else [] end) end) }'
   resourcesRefs:
     items:
-    - id: compositions-view-chips
+    - id: compositions-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: compositions-view-chips
+      name: compositions-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: compositions-state-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

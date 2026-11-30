@@ -1,7 +1,9 @@
-{{/* The Reasoning trace tab: antd Steps, vertical, one step per reasoningTrace entry, each */}}
-{{/* naming the evidence it rests on by the numbers the Evidence tab shows ("Evidence 1, 3"). */}}
-{{/* Shaped by incident-detail (.traceItems). */}}
-kind: Steps
+{{/* The Reasoning trace tab: a Timeline, one node per reasoningTrace entry in order, "step N" beside
+     the rail and the statement as the node, followed by the evidence it rests on in the numbers the
+     Evidence tab shows ("· Evidence 1, 3"). A sequence of findings, not a process: Steps drew every
+     one "finished" and needed `current` past the end so none looked active. Shaped by
+     incident-detail (.traceItems). */}}
+kind: Timeline
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: incident-trace
@@ -15,13 +17,11 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    orientation: vertical
-    size: small
+    mode: start
+    titleSpan: 3
     items: []
   widgetDataTemplate:
   - forPath: items
     expression: '${ .traceItems // [] }'
-  - forPath: current
-    expression: '${ .traceCurrent // 0 }'
   resourcesRefs:
     items: []

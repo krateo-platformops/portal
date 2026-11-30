@@ -1,6 +1,7 @@
-{{/* The proposal's actions: its run, its replacement (when superseded), Ask Autopilot, and Open */}}
-{{/* change request, the one primary, offered only while the proposal is undecided and no claim */}}
-{{/* exists. Reject while undecided. "Open in alert form" is not here: /alerts/new takes no prefill. */}}
+{{/* The proposal's actions: Ask Agentiko, Reject while undecided, and Open change request, the one */}}
+{{/* primary, offered only while the proposal is undecided and no claim exists. The run, the */}}
+{{/* replacement (when superseded) and Record sit under "⋯" (review-proposal-more), which draws */}}
+{{/* nothing when none of them applies. "Open in alert form" is not here: /alerts/new takes no prefill. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,40 +21,21 @@ spec:
     align: center
     allowedResources:
     - buttons
+    - dropdowns
     items:
     - resourceRefId: review-proposal-ask
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.runPath // "") != "" then [ { resourceRefId: "review-proposal-run" } ] else [] end)
-        + (if (.supersededByPath // "") != "" then [ { resourceRefId: "review-proposal-replacement" } ] else [] end)
-        + [ { resourceRefId: "review-proposal-ask" } ]
+        ${ [ { resourceRefId: "review-proposal-ask" } ]
         + (if (.canReject // false) then [ { resourceRefId: "review-proposal-reject" } ] else [] end)
-        + (if (.canRecord // false) then [ { resourceRefId: "review-proposal-record" } ] else [] end)
-        + (if (.canOpen // false) then [ { resourceRefId: "review-proposal-open-pr" } ] else [] end) }
+        + (if (.canOpen // false) then [ { resourceRefId: "review-proposal-open-pr" } ] else [] end)
+        + (if (.runPath // "") != "" or (.supersededByPath // "") != "" or (.canRecord // false) then [ { resourceRefId: "review-proposal-more" } ] else [] end) }
   resourcesRefs:
     items:
-    - id: review-proposal-record
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: review-proposal-record
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
     - id: review-proposal-reject
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: review-proposal-reject
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: review-proposal-run
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: review-proposal-run
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: review-proposal-replacement
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: review-proposal-replacement
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
@@ -68,4 +50,10 @@ spec:
       name: review-proposal-open-pr
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: review-proposal-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-more
+      namespace: {{ $.Values.namespace }}
+      resource: dropdowns
       verb: GET

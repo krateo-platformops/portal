@@ -1,0 +1,43 @@
+{{/* The incident's secondary actions under one "⋯", as on the composition detail: Re-run analysis
+     (Open or Verifying only) and Discard (delete the incident, confirmed), so Discard never sits next
+     to Close. Each item is the same Button widget as before, on the same condition, with its own
+     confirmation and permission behaviour; a menu left with nothing renders nothing. Not keepMounted:
+     nothing presses these on the person's behalf. */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-detail-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    ariaLabel: More actions
+    placement: bottomRight
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ (if (.canReanalyze // false) then [ { resourceRefId: "incident-detail-reanalyze" } ] else [] end)
+        + (if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end) }
+  resourcesRefs:
+    items:
+      - id: incident-detail-reanalyze
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: incident-detail-reanalyze
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: incident-detail-discard
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: incident-detail-discard
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

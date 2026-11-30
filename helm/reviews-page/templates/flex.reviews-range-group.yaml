@@ -12,14 +12,14 @@ spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     allowedResources:
-    - listies
     - paragraphs
+    - segmenteds
     gap: small
     align: center
     wrap: true
     items:
     - resourceRefId: reviews-range-label
-    - resourceRefId: reviews-range-chips
+    - resourceRefId: reviews-range
   resourcesRefs:
     items:
     - id: reviews-range-label
@@ -28,9 +28,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: reviews-range-chips
+    - id: reviews-range
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: reviews-range-chips
+      name: reviews-range
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET

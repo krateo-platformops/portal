@@ -20,11 +20,12 @@ spec:
     title: Requests
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: service-desk-view-chips
+    extraRefId: service-desk-view
     allowedResources:
     - listies
     - tables
     - results
+    - segmenteds
     items:
     - resourceRefId: service-desk-state-chips
     - resourceRefId: service-desk-cards
@@ -33,11 +34,11 @@ spec:
     expression: '${ [ { resourceRefId: "service-desk-state-chips" } ] + (if ((.rows // []) | length) == 0 then [ { resourceRefId: "service-desk-empty" } ] elif .view == "table" then [ { resourceRefId: "service-desk-requests" } ] else [ { resourceRefId: "service-desk-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: service-desk-view-chips
+    - id: service-desk-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: service-desk-view-chips
+      name: service-desk-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: service-desk-state-chips
       apiVersion: widgets.templates.krateo.io/v1beta1

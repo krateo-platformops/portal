@@ -201,8 +201,8 @@ def check_search():
            (['0', '0', '0', '1', '1'], [{'state': 'OK', 'count': 1}]))
     expect(f, 'the incident charts are not searched', (out['incidentTrend'], out['topIncidents']),
            (resolve({'status': 'all'})['incidentTrend'], resolve({'status': 'all'})['topIncidents']))
-    expect(f, 'every route keeps it', ([c['route'] for c in out['chips']][:2], out['viewChips'][1]['route'], out['rangeChips'][0]['route']),
-           (['/alerts?q=PROBE', '/alerts?status=not-evaluated&q=PROBE'], '/alerts?view=table&q=PROBE', '/alerts?status=all&range=24h&q=PROBE'))
+    expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
+           ['/alerts?q=PROBE', '/alerts?status=not-evaluated&q=PROBE'])
     ex = {'status': 'ok', 'q': 'cert'}
     path = w('Button', 'alerts-ask-agentiko', resolve(ex), ex)['actions']['navigate'][0]['path']
     params = parse_qs(path.partition('?')[2])
@@ -228,7 +228,17 @@ def check_layout():
            [('alerts-list-card', 16, 24), ('alerts-side', 8, 24)])
     card = w('Card', 'alerts-list-card', out)
     expect(f, 'the alerts card: chips then cards; Summary | Full list top right', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
-           (['alerts-status-chips', 'alerts-cards'], 'alerts-view-chips'))
+           (['alerts-status-chips', 'alerts-cards'], 'alerts-view'))
+    # The range and the view are URL-bound Segmented: the frontend writes the param and keeps every
+    # other one, so the chart owns only the param, the options and the default (obs-alerts' own).
+    rng = w('Segmented', 'alerts-range', out)
+    expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent (as obs-alerts reads it)',
+           (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue']), ('range', ['24h', '7d', '30d'], '7d'))
+    view = w('Segmented', 'alerts-view', out)
+    expect(f, 'the view: "Summary" and "Full list" on ?view=, Summary when absent',
+           (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
+           ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
+    expect(f, 'obs-alerts no longer builds view or range routes', ('viewChips' in out, 'rangeChips' in out), (False, False))
     expect(f, 'the charts, "Most incidents" while there are any', items('Flex', 'alerts-side', out),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card', 'alerts-top-incidents-card'])
     expect(f, 'no incident in the range: no "Most incidents"', items('Flex', 'alerts-side', resolve({}, incidents=[])),
@@ -241,8 +251,8 @@ def check_layout():
     expect(f, '?view=table: the table, in the picked state', (items('Card', 'alerts-list-card', t, ex),
            [{c['valueKey']: c['stringValue'] for c in r}['name'] for r in w('Table', 'obs-alerts', t, ex)['dataSource']][:2]),
            (['alerts-status-chips', 'obs-alerts'], ['Cert Expiry', 'Job Failed']))
-    for kind, name in (('Flex', 'alerts-range-group'), ('Paragraph', 'alerts-range-label'), ('Listy', 'alerts-range-chips'),
-                       ('Listy', 'alerts-stats'), ('Listy', 'alerts-view-chips'), ('Card', 'alerts-by-state-card'),
+    for kind, name in (('Flex', 'alerts-range-group'), ('Paragraph', 'alerts-range-label'), ('Segmented', 'alerts-range'),
+                       ('Listy', 'alerts-stats'), ('Segmented', 'alerts-view'), ('Card', 'alerts-by-state-card'),
                        ('Card', 'alerts-by-signal-card'), ('Card', 'alerts-top-incidents-card'), ('Listy', 'alerts-top-incidents')):
         w(kind, name, out)
     return f
@@ -316,24 +326,20 @@ def check_filter_keys():
 
 def check_full_list_shows_all():
     f = []
-    vc = lambda o: [(c['label'], c['active'], c['route']) for c in o['viewChips']]
     act = lambda o: [c['label'] for c in o['chips'] if c['active']]
     out = resolve({'view': 'table'})
     expect(f, 'Full list with no ?status shows every alert', (out['status'], out['matched'], out['counts']['all']), ('all', 10, 10))
     expect(f, 'Full list with no ?status: All is the active chip', act(out), ['All'])
-    expect(f, 'Full list with no ?status -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
-           [('Summary', False, '/alerts'), ('Full list', True, '/alerts?view=table')])
     out = resolve({})
     expect(f, 'Summary with no ?status still defaults to Firing', (out['status'], out['matched'], act(out)), ('alert', 1, ['Firing']))
-    expect(f, 'Summary with no ?status -> Full list: no ?status, so All', vc(out),
-           [('Summary', True, '/alerts'), ('Full list', False, '/alerts?view=table')])
     out = resolve({'view': 'table', 'status': 'ok'})
     expect(f, 'Full list with ?status=ok: the picked state applies and is active', (out['matched'], act(out)), (7, ['OK']))
-    expect(f, 'an explicit status is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/alerts?status=ok'), ('Full list', True, '/alerts?status=ok&view=table')])
+    # The view Segmented keeps ?status across the switch: an explicit state applies on both views.
+    expect(f, 'an explicit status applies on the Summary too', (resolve({'status': 'ok'})['matched'], act(resolve({'status': 'ok'}))), (7, ['OK']))
     out = resolve({'view': 'table', 'status': 'alert'})
     expect(f, 'Full list with ?status=alert: Firing applies and is active', (out['matched'], act(out)), (1, ['Firing']))
-    expect(f, 'Full list -> Summary: an explicit Firing is the Summary default, left out', vc(out)[0][2], '/alerts')
+    expect(f, 'Full list -> Summary keeps ?status=alert: the Summary default, the same alerts',
+           (resolve({'status': 'alert'})['matched'], resolve({})['matched']), (1, 1))
     chips = {c['label']: c['route'] for c in resolve({'view': 'table'})['chips']}
     expect(f, 'Full list: the Firing chip names its state, the All chip is the default and leaves it out',
            (chips['Firing'], chips['All']), ('/alerts?status=alert&view=table', '/alerts?view=table'))

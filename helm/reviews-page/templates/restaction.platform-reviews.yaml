@@ -46,8 +46,8 @@
 {{/*              `unread` on a failed read (value "", drawn as "—"), `none` when no run is recorded. */}}
 {{/*              `route`: a state tile's is its state chip's route (stateHref), so it opens the list */}}
 {{/*              filtered to that state; the last run and a failed read have "" (a plain tile); */}}
-{{/*   chips / viewChips / rangeChips   the state chips (label, count, active, route), Summary | */}}
-{{/*              Full list, 24h | 7d | 30d: each route keeps every other param; */}}
+{{/*   chips / stateChips   the removable filter chips and the state chips (label, count, active, */}}
+{{/*              route): each route keeps every other param (the range and the view are Segmented); */}}
 {{/*   byState    the donut: a slice per state with proposals; */}}
 {{/*   byKind     the open proposals per kind (every filter but kind), a bar against the largest, */}}
 {{/*              each narrowing the page to its kind; */}}
@@ -125,7 +125,7 @@ spec:
         { key: "all", label: "All", phases: ["Proposed", "PrOpen", "Merged", "Rejected", "Failed"] } ] as $states
     # The default state is the view's: Open on the Summary, All on the Full list (?view=table shows
     # everything unless a state was picked). A route leaves its view's default out of the URL; the
-    # view chips keep ?state= as the URL named it, so a picked state survives the switch and an
+    # view switch (reviews-view) keeps ?state= as the URL named it, so a picked state survives the switch and an
     # implicit one does not.
     | (if $tableView then "all" else "open" end) as $dflt
     | ((($in.state // "") | tostring | ascii_downcase) | if . == "" then $dflt else . end) as $sel
@@ -318,9 +318,6 @@ spec:
         chips: fx_chips("/reviews"; $p; $facets),
         stateChips: [ $states[] | { label, count: ($counts[.key] // 0), active: (.key == $sel),
                                     route: stateHref(.key) } ],
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: fx_href("/reviews"; fx_set($p; "view"; "")) },
-                     { label: "Full list", active: $tableView, route: fx_href("/reviews"; fx_set($p; "view"; "table")) } ],
-        rangeChips: [ ("24h", "7d", "30d") | { label: ., active: (. == $range), route: fx_href("/reviews"; fx_set($p; "range"; (if . == "7d" then "" else . end))) } ],
         todayToggle: ([ $facets[] | select(.key == "today") ][0] as $t
                       | { show: $t.show, active: any($t.active[]; . == "1"),
                           count: ([ $t.values[] | select(.value == "1") | .count ][0] // 0),

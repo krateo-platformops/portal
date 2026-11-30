@@ -1,0 +1,24 @@
+{{/* "Summary | Full list", top right of the alerts card: the same alerts as cards or as the
+     full table (?view=table). Summary is the default, so picking it removes ?view; ?status,
+     ?range, ?q and ?projects stay. A state picked on one view stays picked on the other. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    queryParam: view
+    ariaLabel: Alerts view
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+    - value: table
+      label: Full list
+  resourcesRefs:
+    items: []

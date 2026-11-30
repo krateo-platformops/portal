@@ -1,0 +1,22 @@
+{{/* The /alerts time range: 24h, 7d, 30d, on ?range=. 7d is the default, the one obs-alerts reads
+     when ?range is absent, so picking it removes the param; ?status, ?view, ?q and ?projects stay. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-range
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    queryParam: range
+    ariaLabel: Time range
+    defaultValue: 7d
+    size: small
+    options:
+    - value: 24h
+    - value: 7d
+    - value: 30d
+  resourcesRefs:
+    items: []

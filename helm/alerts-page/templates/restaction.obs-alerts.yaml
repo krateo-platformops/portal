@@ -33,7 +33,7 @@
                  and false at 0 and on OK, orange and true on a failed read.
                  route: each tile opens the list filtered to what it counts, the same route as its
                  chip (With unresolved incidents: ?status=open-incidents); "" (not clickable) on a failed read;
-       chips / viewChips / rangeChips   each a label, a count where it has one, active, and the
+       chips     each a label, a count where it has one, active, and the
                  route that keeps the other params; the state chips end with With unresolved incidents
                  (left out while the incidents could not be read);
        byState / bySignal   the donuts;
@@ -229,9 +229,6 @@ spec:
                  | map({ label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $explicit then $sel else "alert" end; $range; false) },
-                     { label: "Full list", active: $tableView, route: href(if $explicit then $sel else "all" end; $range; true) } ],
-        rangeChips: ([ "24h", "7d", "30d" ] | map({ label: ., active: (. == $range), route: href($sel; .; $tableView) })),
         byState: (if $failed then [] else [ $keys[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ] end),
         bySignal: (if $failed then [] else [ $rows | group_by(.type)[] | { signal: (if .[0].type == "" then "Unknown" else .[0].type end), count: length } ] | sort_by(-.count, .signal) end),
         incidentTrend: (if $incidentsFailed then [] else $incidentTrend end),

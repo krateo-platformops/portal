@@ -1,7 +1,8 @@
-{{/* The incident page's actions: Diagnose (Autopilot ?ask) · Re-run analysis (spec.reanalysis, */}}
-{{/* Open or Verifying only) · Close (spec.closed, hidden once Resolved or Closed) · Discard (delete */}}
-{{/* the incident, confirmed; hidden when it does not exist). The buttons read their target from */}}
-{{/* incident-detail (.diagnoseHref / .incidentGvr). */}}
+{{/* The incident page's actions: Diagnose (Autopilot ?ask) · Close (spec.closed, hidden once */}}
+{{/* Resolved or Closed), then "⋯" (incident-detail-more) with Re-run analysis (spec.reanalysis, Open */}}
+{{/* or Verifying only) and Discard (delete the incident, confirmed; hidden when it does not exist), */}}
+{{/* left out when neither applies. The buttons read their target from incident-detail */}}
+{{/* (.diagnoseHref / .incidentGvr). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,27 +22,21 @@ spec:
     align: center
     allowedResources:
       - buttons
+      - dropdowns
     items:
       - resourceRefId: incident-detail-diagnose
-      - resourceRefId: incident-detail-discard
+      - resourceRefId: incident-detail-more
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "incident-detail-diagnose" } ]
-        + (if (.canReanalyze // false) then [ { resourceRefId: "incident-detail-reanalyze" } ] else [] end)
         + (if (.canClose // false) then [ { resourceRefId: "incident-detail-close" } ] else [] end)
-        + (if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end) }
+        + (if (.canReanalyze // false) or (.canDiscard // false) then [ { resourceRefId: "incident-detail-more" } ] else [] end) }
   resourcesRefs:
     items:
       - id: incident-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: incident-detail-diagnose
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: incident-detail-reanalyze
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: incident-detail-reanalyze
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
@@ -51,9 +46,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
-      - id: incident-detail-discard
+      - id: incident-detail-more
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: incident-detail-discard
+        name: incident-detail-more
         namespace: {{ $.Values.namespace }}
-        resource: buttons
+        resource: dropdowns
         verb: GET

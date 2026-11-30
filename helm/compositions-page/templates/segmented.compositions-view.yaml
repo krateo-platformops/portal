@@ -1,0 +1,25 @@
+{{/* "Summary | Full list", top right of the compositions card: the same compositions as cards or as
+     the server-paged table (?view=table). Summary is the default, so picking it removes ?view; every
+     other param stays on the URL. A picked ?status= applies in both views; an implicit one is each
+     view's own default (attention on the Summary, all on the Full list). */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, q, view]
+  widgetData:
+    queryParam: view
+    ariaLabel: Compositions view
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+    - value: table
+      label: Full list
+  resourcesRefs:
+    items: []
