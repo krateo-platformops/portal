@@ -99,6 +99,7 @@ NEW_WIDGETS = [
 CONSOLE_WIDGETS = [('Flex', 'trace-detail-hyperdx'), ('Button', 'trace-detail-hyperdx-link'),
                    ('Paragraph', 'trace-detail-hyperdx-caption')]
 NEW_RAS = ['obs-traces', 'obs-trace-facets', 'obs-trace-detail']
+READER_RAS = 'obs-trace-detail'      # S11: the one RESTAction on clickhouse-portal-endpoint
 
 
 def render(console='', sets=(), values=None):
@@ -845,10 +846,22 @@ def check_admins_only(c, with_console):
             expect(p, f'{kind} {name} namespace', chart.get(kind, name)['metadata']['namespace'], NS)
     for kind, name in CONSOLE_WIDGETS:
         expect(p, f'{kind} {name} namespace', with_console.get(kind, name)['metadata']['namespace'], NS)
+    # S11: obs-trace-detail is the one RESTAction moved to the read-only reader Secret; the other
+    # two (and every other RA in the chart) stay on clickhouse-endpoint until they are moved.
     for name in NEW_RAS:
+        want = 'clickhouse-portal-endpoint' if name == READER_RAS else 'clickhouse-endpoint'
         for step in c.get('RESTAction', name)['spec']['api']:
             expect(p, f'{name}/{step["name"]} endpoint', step.get('endpointRef'),
-                   {'name': 'clickhouse-endpoint', 'namespace': RELEASE_NS})
+                   {'name': want, 'namespace': RELEASE_NS})
+    for doc in c.docs:
+        if doc.get('kind') != 'RESTAction' or doc['metadata']['name'] == READER_RAS:
+            continue
+        for step in doc['spec']['api']:
+            ref = (step.get('endpointRef') or {}).get('name')
+            if ref in ('clickhouse-endpoint', 'clickhouse-portal-endpoint'):
+                expect(p, f'{doc["metadata"]["name"]}/{step["name"]} still on the default endpoint',
+                       ref, 'clickhouse-endpoint')
+    expect(p, 'the reader RA exists in the render', READER_RAS in [d['metadata']['name'] for d in c.docs if d.get('kind') == 'RESTAction'], True)
     rbac = [d for d in c.docs if d.get('apiVersion', '').startswith('rbac.authorization.k8s.io/')]
     cluster = [d['kind'] for d in rbac if d['kind'] in ('ClusterRole', 'ClusterRoleBinding')]
     expect(p, 'cluster-scoped grants', cluster, [])

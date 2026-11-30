@@ -1,0 +1,41 @@
+{{/* THE PINNED COMPOSITIONS, as rows: each composition the caller pinned (their layout's `pinned`), found in
+     the compositions the caller may see, with the state every page prints for it (portal.compositionStateDefs).
+
+     A pin is a name, not a grant: the list is the caller's own (userAccessFilter), so a composition they
+     can no longer see, or that is gone, is a row that says "Not available" and never its details. The
+     layout is read as the caller exactly as dashboard-layout reads it (same step), so this RESTAction is
+     read by a widget that declares `identityContext: [username]` and by nothing else.
+
+     Colour only for an exception: a pinned composition that needs attention is red, "Not available" is
+     orange, the rest is plain. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-pinned
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  {{- include "dashboard.layoutStage" . | nindent 2 }}
+  {{- include "dashboard.compositionStages" . | nindent 2 }}
+  filter: |
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    ((.layoutCm // null) | if type == "object" then ((.data // {})["layout.json"] // "") else "" end) as $raw
+    | (if ($raw | type) == "string" and $raw != "" then (try ($raw | fromjson) catch null) else null end) as $doc
+    | ((if ($doc | type) == "object" then ($doc.pinned // []) else [] end) | if type == "array" then . else [] end) as $pins
+    | (.allCompositions // []) as $all
+    | { failed: (((.allCompositionsError // []) | length) > 0 and ($all | length) == 0),
+        rows: [ $pins[]? | select(type == "object" and ([ .kind, .namespace, .name ] | all(type == "string")))
+                | . as $p
+                | ($all | map(select(.kind == $p.kind and .ns == $p.namespace and .name == $p.name)) | .[0]) as $c
+                | if $c == null then
+                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", tone: "warn", href: "" }
+                  else
+                    ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
+                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name,
+                        state: ($v.state | compositionStateName),
+                        tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),
+                        href: ("/compositions/" + $p.namespace + "/" + $p.name) }
+                  end ] }

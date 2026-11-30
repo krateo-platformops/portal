@@ -1,0 +1,45 @@
+{{/* THE FILTER BAR AND THE ACTIVE-FILTER CHIPS, from dashboard-inbox, above the sections. They were the head
+     of the inbox body, which also held the sections themselves; the sections are widgets of their own now
+     (the person places, hides and folds them), so what is left of the body is these two and the calm line
+     (flex.dashboard-footer.yaml). Each is placed only when it has something to say:
+       - the filter bar, when the source facet shows (two or more sources have items, or a source is
+         picked; decision Q2) - otherwise one Select with one value would be a control that does nothing;
+       - the active-filter chips, when a filter is applied.
+     A Flex with no items draws nothing. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-controls
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - flexes
+    - listies
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-filter-bar
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if ((.facets // [])[0].show // false) then [ { resourceRefId: "dashboard-filter-bar" } ] else [] end) + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "dashboard-active-filters" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-filter-bar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-filter-bar
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: dashboard-active-filters
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-active-filters
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

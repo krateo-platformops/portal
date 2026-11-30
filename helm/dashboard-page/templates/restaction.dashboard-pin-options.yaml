@@ -1,0 +1,16 @@
+{{/* THE COMPOSITIONS A PERSON CAN PIN, as options of the Customize form's "Pinned compositions" field:
+     `[{ label, value, description }]`, `value` being `<Kind>/<namespace>/<name>` (what the layout's `pinned`
+     is built from) and `label` the composition's name. Only what the caller may list (userAccessFilter),
+     at most 500, by name. Takes no input and reads no layout. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-pin-options
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/form-options": "true"
+spec:
+  api:
+  {{- include "dashboard.compositionStages" . | nindent 2 }}
+  filter: '[ (.allCompositions // [])[] | { label: .name, value: (.kind + "/" + .ns + "/" + .name), description: (.kind + " · " + .ns) } ] | sort_by(.label) | .[0:500]'

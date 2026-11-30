@@ -1,0 +1,44 @@
+{{/* "CUSTOMIZE": opens the Customize dashboard drawer. Where personalization is not enabled (the person's
+     own layout cannot be read: no ConfigMap, no grant, no such namespace) it is DISABLED and says why on
+     hover and focus: "Personalization isn't enabled on this installation". A layout that could not be read
+     for another reason says that instead, apart from it. The drawer is the whole editor, so there is
+     nothing to open without a layout to change. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-customize
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Customize
+    type: default
+    size: middle
+    disabled: true
+    clickActionId: customize
+    actions:
+      openDrawer:
+      - id: customize
+        type: openDrawer
+        resourceRefId: dashboard-customize-body
+        title: Customize dashboard
+        size: default
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .available | not }'
+  - forPath: tooltip
+    expression: '${ if .available then "" elif .state == "unreadable" then "Your layout could not be read. Try again in a moment." else "Personalization isn''t enabled on this installation" end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-customize-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize-body
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

@@ -14,6 +14,12 @@ Curated history, newest first. Point-in-time records live as archives (the
 ([marketplace-registry-discovery](./marketplace-registry-discovery.md),
 [snowplow-yaml-api-step-enabler](./snowplow-yaml-api-step-enabler.md)).
 
+## 2026-11-30 — Dashboard personalization
+
+A person can hide, order and fold the sections of `/dashboard`, pin compositions, and choose the Namespace it
+opens on; the layout is one ConfigMap per person, read and written as them. See
+[dashboard-personalization](./dashboard-personalization.md).
+
 ## 2026-10-21 — Re-run analysis on the incident page
 
 An `Open` or `Verifying` incident can be analyzed again: **Re-run analysis** asks alert-provider
