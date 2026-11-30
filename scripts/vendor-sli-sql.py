@@ -13,6 +13,14 @@ statement in helm/observability-page/files/slo/, cut from the file at the commit
 THE CUT. A statement runs from its first line that is neither blank nor a `--` comment to the line
 that ends with `;`, which is dropped. Comments between statements (each statement's heading) are
 not part of it; a comment INSIDE a statement is, so the text sent is the text reviewed.
+
+THE CUT STOPS AT `-- ##### DASHBOARD SERIES`. Below that line the source appends the HyperDX
+dashboard's time-series statements. They are not SLIs: each needs `--param_step` (the bucket width)
+and returns a series, where the SLOs tab runs one scalar statement per tile. So the tab reads only
+what is above the marker. The marker exists in the source from commit 5fab5b02b51e on; a pinned
+version older than that has no series statements and no marker. If the marker is missing and the
+file has more statements than NAMES, the cut fails and says so, rather than guessing which
+statements are SLIs.
 """
 import os
 import sys
@@ -21,6 +29,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(os.path.dirname(HERE), 'helm', 'observability-page', 'files', 'slo')
 SOURCE = os.path.join(DIR, 'SOURCE')
+MARKER = '-- ##### DASHBOARD SERIES'
 REPO, PATH = 'krateo-platformops/observability', 'ops/slo-alert/sli-span-metrics.sql'
 # One name per statement, in file order. A statement added upstream fails the cut until it is named
 # here, so the tab never silently gains or loses one.
@@ -51,7 +60,13 @@ def fetch(sha):
 
 def cut(text):
     out, buf = [], []
-    for line in text.splitlines():
+    lines = text.splitlines()
+    # The source pads the marker with trailing `#`s, so a line is the marker when it starts with it.
+    at = next((i for i, l in enumerate(lines) if l.strip().startswith(MARKER)), None)
+    marked = at is not None
+    if marked:
+        lines = lines[:at]
+    for line in lines:
         if not buf and (not line.strip() or line.lstrip().startswith('--')):
             continue
         buf.append(line)
@@ -61,6 +76,10 @@ def cut(text):
             buf = []
     if buf:
         raise SystemExit('the file ends inside a statement (no closing `;`)')
+    if not marked and len(out) > len(NAMES):
+        raise SystemExit(f'the file has {len(out)} statements, more than the {len(NAMES)} this tab names, and no '
+                         f'`{MARKER}` line to say where the SLIs end: the source must carry the marker above its '
+                         'non-SLI statements')
     return out
 
 
