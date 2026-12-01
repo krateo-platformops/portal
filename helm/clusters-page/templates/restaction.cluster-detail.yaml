@@ -24,11 +24,27 @@
      cluster here, and a Kind shared by blueprints on several clusters is attributed exactly, not twice.
 
      THE DIAGNOSIS keys on the target's Ready.reason (core-provider 2.13.155: Available, CredentialsUnreadable,
-     AuthFailed, Unreachable, VersionTooOld). A core-provider that writes none falls back to the TWO message
+     AuthFailed, Unreachable, VersionTooOld, TargetIsHub). A core-provider that writes none falls back to the TWO message
      prefixes it wrote before (`cannot build target clients`, `target discovery failed`), as clusters-list does:
      TEMPORARY, to delete once the reasons are the floor. The prefix `target discovery failed` does not say
      whether the cluster was unreachable or refused the credential, so the fallback does not claim either.
      The free-text message is always shown verbatim, as the detail.
+
+     PROJECTED CREDENTIALS (core-provider 2.13.156). core-provider copies a blueprint chart's credential Secrets to the
+     target and removes them again on delete (finalizer core.krateo.io/projected-credentials). Retire reads the
+     target's ProjectedCredentials condition reason FIRST, then status.projectedCredentials (count, truncated,
+     secrets[] {namespace, name, definitions[]}: names only, never values). ProjectedCredentialsLive blocks Retire
+     and lists the copies; ProjectedCredentialsUnknown (target unreachable) keeps the last readable list, said
+     "as of the last check", and blocks too; NoProjectedCredentials, or no condition at all (an older
+     core-provider), is the old behaviour; ProjectedCredentialsAbandoned is stated plainly, with the annotation's
+     reason. The portal EXPLAINS ONLY: it never offers or sets core.krateo.io/abandon-projected-credentials. A
+     target being deleted shows "Retiring: waiting for credential copies to be removed", with no Edit or Retire.
+
+     SEED OWNERSHIP (core-provider 2.13.156, #767). The SeedOwnership condition says whether the objects core-provider
+     uses on the cluster are ones it created. SeedObjectsNotOwned (False) is a warning that lists them, from the
+     message as it is; SeedOwnershipUnknown (Unknown) is an info row with the message as it is; SeedObjectsOwned,
+     or no condition (an older core-provider), says nothing. A diagnosis ROW, never a blocker: Retire and deploy are
+     unaffected. It carries no connectionStatus, so it is read apart from the cause above and may sit beside it.
 
      WHAT THE CALLER MAY NOT LIST cannot be counted. The impact list of Retire is what the caller can see;
      it says so. A cluster the caller cannot list is "not found" here, and a failed read is told apart from
@@ -71,6 +87,13 @@ spec:
               secretKey: (.spec.kubeconfigRef.key // ""),
               secretVersion: (.status.kubeconfigSecretResourceVersion // ""),
               usedBy: (.status.usedBy // null),
+              deleting: ((.metadata.deletionTimestamp // "") != ""),
+              finalizing: ((.metadata.finalizers // []) | any(. == "core.krateo.io/projected-credentials")),
+              pcReason: (([ .status.conditions[]? | select(.type == "ProjectedCredentials") ] | first // {}).reason // ""),
+              pc: (.status.projectedCredentials // null),
+              seedReason: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).reason // ""),
+              seedMsg: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).message // ""),
+              abandonReason: ((.metadata.annotations // {})["core.krateo.io/abandon-projected-credentials"] // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
               lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
@@ -101,7 +124,6 @@ spec:
               target: (.spec.deploy.targetRef.name // ""),
               conn: (.status.target.connectionStatus // ""),
               ver: (.spec.chart.version // ""),
-              private: ((.spec.chart.credentials // null) != null),
               k8sVer: (.status.target.version // ""),
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
@@ -219,7 +241,7 @@ spec:
     # THE CAUSE. The structured reason wins; failing that, the two message prefixes an older core-provider
     # writes; failing that, the cluster is simply Down with whatever message there is. VersionTooOld is
     # Ready False on a HEALTHY connection, so it is a cause only when the connection is not Down.
-    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable")) then $reason
+    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "TargetIsHub")) then $reason
        elif $down and ($msg | startswith("cannot build target clients")) then "CredentialsUnreadable"
        elif $down and ($msg | startswith("target discovery failed")) then "DiscoveryFailed"
        elif $down then "Down"
@@ -230,6 +252,18 @@ spec:
        else "" end) as $cause
     | ($t.secretRef // "") as $sref
     | ($t.secretNamespace // "") as $sns
+    # PROJECTED CREDENTIALS: the condition reason first; the field only explains it.
+    | ($t.pcReason // "") as $pcr
+    | (($t.pc // {}) | if type == "object" then . else {} end) as $pcd
+    | ($pcd.secrets | lst) as $pcs
+    | (($pcd.count // ($pcs | length)) | if type == "number" then . else ($pcs | length) end) as $pcn
+    | ($pcr == "ProjectedCredentialsLive") as $pcLive
+    | ($pcr == "ProjectedCredentialsUnknown") as $pcUnknown
+    | ($pcLive or $pcUnknown) as $pcHold
+    | ($found and ($t.deleting == true)) as $deleting
+    | ([ $pcs[0:10][] | (.namespace + "/" + .name
+          + (([ (.definitions | lst)[] | .namespace + "/" + .name ]) as $d | if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)) ]
+       + (if $pcn > ($pcs[0:10] | length) then [ "and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more" ] else [] end)) as $pcLines
     | (if $sref == "" then "the kubeconfig Secret" elif $sns != "" then ($sns + "/" + $sref) else $sref end) as $secret
     | (($t.secretKey // "") | if . == "" then "kubeconfig" else . end) as $skey
     | ($cms | length) as $ncm
@@ -269,6 +303,11 @@ spec:
           what: "No probe has run yet. core-provider probes a new cluster within seconds. Reload this page to see Healthy, or what to fix.",
           who: "",
           rows: [] },
+        "TargetIsHub": { type: "warning", title: ($n + " is this platform's own cluster"),
+          what: (($n) + " points at the cluster this platform runs on, so it is not a remote target. The connection is healthy, but core-provider will not deploy to it as one."),
+          who: "whoever registered it",
+          rows: [ "Deploy here with a local blueprint: leave the blueprint's cluster as This platform (hub).",
+                  "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again." ] },
         "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
           what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
           who: "the cluster owner",
@@ -280,7 +319,18 @@ spec:
         description: (if $dx == null then "" elif $dx.who == "" then $dx.what else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
         rows: ($dx.rows // []),
         details: (if $dx != null then $msg else "" end),
-        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld")) then $reason else "" end) } as $diagnosis
+        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end) } as $diagnosis
+    # SEED OWNERSHIP: exceptions only. The reason is read, never the message's wording; the message is shown whole.
+    | (($t.seedReason // "")) as $seedR
+    | (($t.seedMsg // "")) as $seedM
+    | { show: ($found and ($seedR == "SeedObjectsNotOwned" or $seedR == "SeedOwnershipUnknown")),
+        type: (if $seedR == "SeedObjectsNotOwned" then "warning" else "info" end),
+        title: (if $seedR == "SeedObjectsNotOwned" then ("core-provider found objects on " + $n + " it didn\u0027t create") else ("Whether core-provider owns its objects on " + $n + " is not known") end),
+        description: (if $seedR == "SeedObjectsNotOwned" then "core-provider found objects on this cluster it didn\u0027t create and won\u0027t update or delete them. Blueprints and Retire are not affected. Who fixes it: an operator."
+                      else "The ownership check could not finish. Nothing is blocked." end),
+        rows: (if $seedR == "SeedObjectsNotOwned" then [ "The objects are listed under Details. If they should be managed by core-provider, adopt them: the steps are in core-provider\u0027s docs/kubernetestarget-reasons.md.", "If they are meant to stay as they are, nothing needs doing." ] else [] end),
+        details: $seedM,
+        tag: $seedR } as $seedAlert
     # THE BLUEPRINT SIDE: RemoteChartUnreachable is a Ready=False on the CompositionDefinition, not on the
     # cluster, and the fix is the blueprint's chart URL. The blueprints are named; their rows below carry
     # the tag and the link.
@@ -329,15 +379,7 @@ spec:
          elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
          elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
          else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
-      ]
-      # TEMPORARY RULE (core-provider#759): a blueprint with a PRIVATE chart (spec.chart.credentials set) that
-      # targets a remote cluster fails to install there, because core-provider does not copy the chart
-      # credential Secret to the spoke. A fix is in progress. DELETE THIS ROW (and `private` in the compdefs
-      # projection, and its test) once a core-provider that carries the fix is pinned.
-      + ([ $refs[] | select(.private) | .name ] | if length == 0 then [] else
-          [ { label: "Private charts pullable from the cluster",
-              detail: ("Private chart: this cluster can\u0027t pull it until core-provider copies the chart credential (core-provider#759). Who fixes it: platform (core-provider upgrade). Affected: " + sample + "."),
-              state: "warn" } ] end)) as $prereqRaw
+      ]) as $prereqRaw
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
@@ -380,6 +422,7 @@ spec:
         diagnosis: $diagnosis,
         chartAlert: $chartAlert,
         authnAlert: $authnAlert,
+        seedAlert: $seedAlert,
         prerequisites: $prereqs,
         # Why the page has no cluster to show: a failed read is not "no such cluster", and neither is a
         # cluster the caller may not list, which is undecidable from here.
@@ -413,26 +456,51 @@ spec:
                            else (n($cmRows | length; "composition"; "compositions") + ", read from this platform as you.") end),
         compositions: $cmRows[0:100],
         stale: ($down and ($cmRows | length) > 0),
-        may: { edit: shown(.mayPatch), retire: shown(.mayDelete) },
+        may: { edit: (shown(.mayPatch) and ($deleting | not)), retire: (shown(.mayDelete) and ($deleting | not)) },
+        # A target being deleted: core-provider's finalizer is removing the credential copies it made on the cluster.
+        retiringAlert: { show: $deleting,
+                         type: "warning",
+                         title: (if ($t.finalizing == true) then "Retiring: waiting for credential copies to be removed" else "Retiring" end),
+                         description: (if ($t.finalizing == true) then "core-provider is removing the credential copies it made on this cluster. The cluster leaves the registry when that is done. Nothing can be edited or retired meanwhile." else "This cluster is being removed from the registry." end),
+                         rows: (if ($pcLines | length) > 0 then ((if $pcUnknown then [ "As of the last check (the cluster could not be reached):" ] else [ "Still copied:" ] end) + $pcLines) else [] end),
+                         details: (if $pcr == "ProjectedCredentialsAbandoned" then "Credential copies were left on the cluster on purpose." + (if ($t.abandonReason // "") != "" then " Reason given: " + $t.abandonReason else "" end) else "" end),
+                         tag: "Retiring" },
         # THE IMPACT OF RETIRING, what the caller can see. In use means a blueprint names this cluster (or an
         # instance of one runs on it): Retire is then refused and nothing is deleted. Never a cascade.
         retire: {
           title: ("Retire " + $n),
-          blocked: ($found and $inUse),
+          blocked: ($found and ($inUse or $pcHold)),
           confirm: $n,
           notices: (if ($found | not) then []
-                    elif $inUse then
+                    else
+                    (if $pcLive then
+                      [ { type: "warning", title: ("Credential copies are still on " + $n),
+                          description: ([ "Retire is unavailable while core-provider's copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values." ]
+                                        + $pcLines
+                                        + [ "Move or delete these blueprints first, then retire." ]) } ]
+                     elif $pcUnknown then
+                      [ { type: "warning", title: ("Credential copies may still be on " + $n),
+                          description: ([ "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again." ]
+                                        + (if ($pcLines | length) > 0 then $pcLines + [ "Move or delete these blueprints first, then retire." ] else [ "No list was recorded." ] end)) } ]
+                     elif $pcr == "ProjectedCredentialsAbandoned" then
+                      [ { type: "info", title: "Credential copies were left on the cluster on purpose",
+                          description: [ "An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + ".",
+                                         "Retiring will not remove them." ] } ]
+                     else [] end)
+                    + (if $inUse then
                       [ { type: "warning", title: ($n + " is still in use"),
                           description: ([ "Move or remove these first. Nothing is deleted from this dialog." ]
                                         + (if $nbp > 0 then [ n($nbp; "blueprint"; "blueprints") + ": " + $bpSample ] else [] end)
                                         + (if ($cmRows | length) > 0 then [ n($cmRows | length; "composition"; "compositions") + ": " + $cmSample ] else [] end)
                                         + [ "This is what your role can see; it may not list everything." ]) } ]
-                    else
+                      elif $pcHold then []
+                      else
                       [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"),
                           description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
                                          "This is what your role can see; it may not list everything." ] } ]
+                      end)
                     end),
-          schema: (if ($found | not) or $inUse then { type: "object", properties: {} }
+          schema: (if ($found | not) or $inUse or $pcHold then { type: "object", properties: {} }
                    else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", pattern: ("^" + ($n | esc) + "$") } } } end)
         },
         edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },

@@ -62,7 +62,7 @@ import urllib.request
 # status.apiRefRBAC.unresolvedStages and unresolvedStagesDropped with the widened ApiRefRBACComplete
 # False/StageUnresolvable row (2.13.140); the ApiRefRBACComplete rows first shipped in 2.13.139
 # (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
-CORE_PROVIDER_REF = '2.13.151'
+CORE_PROVIDER_REF = '2.13.156'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))

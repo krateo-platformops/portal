@@ -1,0 +1,32 @@
+{{/* Seed ownership (core-provider 2.13.156): objects core-provider uses on this cluster that it did not create (SeedObjectsNotOwned, a warning that lists them) or an ownership check that could not finish (SeedOwnershipUnknown, info). A diagnosis, never a blocker. Drawn only while cluster-detail says so (`.seedAlert.show`). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-seed-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: core-provider found objects it did not create
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ .seedAlert.type // "warning" }'
+    - forPath: title
+      expression: '${ if (.seedAlert.title // "") != "" then .seedAlert.title else "Seed ownership" end }'
+    - forPath: description
+      expression: '${ .seedAlert.description // "" }'
+    - forPath: rows
+      expression: '${ .seedAlert.rows // [] }'
+    - forPath: details
+      expression: '${ .seedAlert.details // "" }'
+    - forPath: tag
+      expression: '${ .seedAlert.tag // "" }'
+  resourcesRefs:
+    items: []

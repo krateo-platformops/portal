@@ -30,3 +30,7 @@ annotations:
   # And the Form's `submitDisabled` (the Create form, when the caller may create in no namespace): 1.8.124.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.125"
+  # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
+  # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
+  # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
+  krateo.io/requires-core-provider: ">= 2.13.156"

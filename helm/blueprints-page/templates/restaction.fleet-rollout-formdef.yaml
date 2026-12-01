@@ -17,8 +17,6 @@
 {{/* cannot carry its own disabled state, so nothing is offered that the form would refuse later. */}}
 {{/* A target is offered only from the namespace the new definitions are created in (the release */}}
 {{/* namespace, form.fleet-rollout), the only place core-provider resolves a targetRef. */}}
-{{/* A blueprint whose chart is private (spec.chart.credentials) offers only the hub, with a notice: privateChartRule, */}}
-{{/* temporary until core-provider#759 copies the chart credential to a remote cluster. */}}
 {{/* - `specBase` is the origin CompositionDefinition's WHOLE spec but its deploy (the chart with its */}}
 {{/* credentials, upgradePolicy, controller settings, apiRef, statusDataTemplate): form.fleet-rollout */}}
 {{/* writes it under what the person edits, so a fanned-out definition is the origin's, on another */}}
@@ -72,7 +70,7 @@ spec:
     | (.namespace // "") as $ns
     | ((.compdef // {}).spec // {}) as $spec
     | ($spec.chart // {}) as $chart
-    | (targetChoices(.targets; "{{ $.Release.Namespace }}") | privateChartRule($spec)) as $choice
+    | targetChoices(.targets; "{{ $.Release.Namespace }}") as $choice
     | (.targetsError != null) as $failed
     # The hub is offered only when the origin runs on a remote cluster: a local origin (no
     # deploy.targetRef) already runs on this platform, so a hub definition would duplicate it.

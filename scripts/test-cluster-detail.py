@@ -35,6 +35,7 @@ With --crds DIR or --floor, every widget resolved here is validated against its 
 Usage: test-cluster-detail.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
+import glob
 import datetime
 import importlib.util
 import json
@@ -92,7 +93,8 @@ def expect(f, what, got, want):
 
 
 def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, reason=None, ready=None,
-           secret=None, secret_ns=None, key='kubeconfig', rv=None, used_by=None):
+           secret=None, secret_ns=None, key='kubeconfig', rv=None, used_by=None,
+           pc_reason=None, pc=None, deleting=False, finalizer=True, abandon=None, seed=None, seed_msg=''):
     """A KubernetesTarget as the apiserver serves it. A Down one carries Ready=False and the message
     core-provider writes; `reason` is its structured Ready.reason (2.13.155), absent for an older one."""
     st = {'connectionStatus': conn, 'version': version}
@@ -113,7 +115,22 @@ def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='
         st['conditions'] = [c]
     if used_by is not None:
         st['usedBy'] = used_by
-    return {'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(86400 * 3)},
+    if pc_reason is not None:
+        st.setdefault('conditions', []).append({'type': 'ProjectedCredentials', 'status': 'False' if pc_reason == 'ProjectedCredentialsLive' else ('Unknown' if pc_reason == 'ProjectedCredentialsUnknown' else 'True'),
+                                                'reason': pc_reason, 'message': 'free text, never a contract'})
+    if pc is not None:
+        st['projectedCredentials'] = pc
+    if seed is not None:
+        st.setdefault('conditions', []).append({'type': 'SeedOwnership', 'reason': seed, 'message': seed_msg,
+                                                'status': {'SeedObjectsOwned': 'True', 'SeedObjectsNotOwned': 'False'}.get(seed, 'Unknown')})
+    meta = {'name': name, 'namespace': ns, 'creationTimestamp': ts(86400 * 3)}
+    if deleting:
+        meta['deletionTimestamp'] = ts(30)
+    if finalizer and (deleting or pc_reason is not None):
+        meta['finalizers'] = ['core.krateo.io/projected-credentials']
+    if abandon is not None:
+        meta['annotations'] = {'core.krateo.io/abandon-projected-credentials': abandon}
+    return {'metadata': meta,
             'spec': {'kubeconfigRef': {'name': secret or name + '-kubeconfig', 'namespace': secret_ns or ns, 'key': key}}, 'status': st}
 
 
@@ -272,6 +289,64 @@ def check_each_reason(chart):
     return f
 
 
+def check_a_target_that_is_the_hub(chart):
+    """core-provider 2.13.156 (#767): Ready=False, reason TargetIsHub, connection Healthy. A warning, the cause,
+    who fixes it; it is also what the register wizard's Verify step (this page) shows. An older core-provider
+    writes no such reason and the page is as it was."""
+    f = []
+    msg = 'the target\'s kube-system UID equals the hub\'s'
+    t = [target('self', 'Healthy', 'v1.36.2', probed_ago=20, ready='False', reason='TargetIsHub', msg=msg)]
+    out, _ = run(chart, t, [], {}, name='self')
+    dx = out['diagnosis']
+    expect(f, 'shown, a warning, with the title', (dx['show'], dx['type'], dx['title'], out['cause']), (True, 'warning', "self is this platform's own cluster", 'TargetIsHub'))
+    expect(f, 'it says who fixes it', 'Who fixes it: whoever registered it.' in dx['description'], True)
+    expect(f, 'it says to use a local blueprint', any('local blueprint' in r for r in dx['rows']), True)
+    expect(f, 'the message is the detail, the reason the tag', (dx['details'], dx['tag']), (msg, 'TargetIsHub'))
+    al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='self'), 'diagnosis (TargetIsHub)')
+    expect(f, 'the Alert draws it', (al['type'], al['title'], al['tag']), ('warning', "self is this platform's own cluster", 'TargetIsHub'))
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='self'), 'page (TargetIsHub)')
+    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis'])
+    out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
+    expect(f, 'an older core-provider: no diagnosis', (out['diagnosis']['show'], out['cause']), (False, ''))
+    return f
+
+
+def check_seed_ownership_is_a_diagnosis_row_never_a_blocker(chart):
+    """core-provider 2.13.156 (#767): the SeedOwnership condition. NotOwned warns and lists the objects (the message
+    as it is), Unknown is an info row, Owned or no condition says nothing. It blocks neither Retire nor deploy."""
+    f = []
+    listing = 'ConfigMap krateo-system/core-provider-cm\nClusterRole /krateo-reader'
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, seed='SeedObjectsNotOwned', seed_msg=listing)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    sa = out['seedAlert']
+    expect(f, 'NotOwned: a warning, tagged by the reason', (sa['show'], sa['type'], sa['tag']), (True, 'warning', 'SeedObjectsNotOwned'))
+    expect(f, 'NotOwned: says it did not create them and will not update or delete them, and who fixes it',
+           ("it didn't create and won't update or delete them" in sa['description'], 'Who fixes it: an operator.' in sa['description']), (True, True))
+    expect(f, 'NotOwned: the objects are the message, verbatim', sa['details'], listing)
+    expect(f, 'NotOwned: the adoption steps are named as text, not linked', ('docs/kubernetestarget-reasons.md' in ' '.join(sa['rows']), 'http' in json.dumps(sa)), (True, False))
+    expect(f, 'NotOwned: not a blocker (Retire and the cluster are as before)', (out['retire']['blocked'], out['may'], out['diagnosis']['show']),
+           (False, {'edit': True, 'retire': True}, False))
+    al = widget_data(chart, 'Alert', 'cluster-detail-seed-alert', out, ex(name='prod-eu'), 'seed alert (NotOwned)')
+    expect(f, 'NotOwned: the Alert', (al['type'], al['details'], al['tag']), ('warning', listing, 'SeedObjectsNotOwned'))
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (NotOwned)')
+    expect(f, 'NotOwned: on the page, under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-seed-alert'])
+    # Unknown: info, the message verbatim.
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, seed='SeedOwnershipUnknown', seed_msg='listing the seed objects failed')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    sa = out['seedAlert']
+    expect(f, 'Unknown: info, with the message', (sa['show'], sa['type'], sa['details'], out['retire']['blocked']), (True, 'info', 'listing the seed objects failed', False))
+    # Owned, and no condition at all (an older core-provider): nothing.
+    for label, kw in (('owned', {'seed': 'SeedObjectsOwned'}), ('absent', {})):
+        out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, **kw)], [], {}, name='prod-eu')
+        page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), f'page ({label})')
+        expect(f, f'{label}: nothing drawn', (out['seedAlert']['show'], 'cluster-detail-seed-alert' in ids(page['items'])), (False, False))
+    # It sits beside another cause: a Down cluster with objects not owned shows both.
+    t = [target('prod-eu', 'Down', 'v1.36.2', msg=DISCOVERY, reason='Unreachable', seed='SeedObjectsNotOwned', seed_msg=listing)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'beside a diagnosis: both are shown', (out['diagnosis']['show'], out['seedAlert']['show']), (True, True))
+    return f
+
+
 def check_an_older_core_provider_with_no_reason(chart):
     f = []
     cases = [
@@ -397,36 +472,126 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     return f
 
 
-def check_a_private_chart_on_a_remote_target(chart):
-    """TEMPORARY, with the rule it pins (core-provider#759): delete with it once the fixed core-provider is pinned."""
+def check_the_private_chart_rule_is_gone(chart):
+    """core-provider 2.13.156 projects chart credentials (both forms) to a target, so a private blueprint
+    on a remote cluster is no longer a warning here, and nothing in any chart still says it is."""
     f = []
     t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)]
     pub = cd('web', 'prod-eu', 'Healthy', kind='Web', ready='True')
     priv = cd('secret-app', 'prod-eu', 'Healthy', kind='Sec', ready='True')
     priv['spec']['chart']['credentials'] = {'username': 'u', 'passwordRef': {'name': 'pw', 'namespace': 'x', 'key': 'k'}}
-    out, _ = run(chart, t, [pub, priv], {}, name='prod-eu')
-    rows = [p for p in out['prerequisites'] if p['state'] == 'warn']
-    expect(f, 'one warning row, orange, naming only the private blueprint', [(p['label'], p['color'], p['stateLabel']) for p in rows],
-           [('Private charts pullable from the cluster', 'orange', 'Warning')])
-    d = rows[0]['detail'] if rows else ''
-    expect(f, 'it says what, who fixes it, and which', ("Private chart: this cluster can't pull it until core-provider copies the chart credential (core-provider#759)." in d,
-                                                    'Who fixes it: platform (core-provider upgrade).' in d, 'Affected: secret-app.' in d), (True, True, True))
-    out, _ = run(chart, t, [pub], {}, name='prod-eu')
-    expect(f, 'a public chart adds no row', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
-    # another namespace's private blueprint is not this cluster's
-    priv2 = cd('secret-app', 'prod-eu', 'Healthy', ns='team-payments', kind='Sec'); priv2['spec']['chart']['credentials'] = {'username': 'u'}
-    out, _ = run(chart, t, [pub, priv2], {}, name='prod-eu')
-    expect(f, 'another namespace adds no row', len(out['prerequisites']), 4)
-    # A private blueprint that does not target THIS cluster is not this cluster's warning: a local one (no
-    # targetRef, the hub) or one that targets another cluster, in the same namespace.
-    local = cd('local-private', None, kind='Loc'); local['spec']['chart']['credentials'] = {'username': 'u'}
-    other = cd('other-private', 'prod-us', 'Healthy', kind='Oth'); other['spec']['chart']['credentials'] = {'username': 'u'}
-    out, _ = run(chart, t, [pub, local, other], {}, name='prod-eu')
-    expect(f, 'a hub or other-cluster private blueprint adds no row', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
-    out, _ = run(chart, t, [pub, priv, local, other], {}, name='prod-eu')
-    expect(f, 'with this cluster\'s own private blueprint beside them, only it is named',
-           [p['detail'].rsplit('Affected: ', 1)[1] for p in out['prerequisites'] if p['state'] == 'warn'], ['secret-app.'])
-    widget_data(chart, 'Listy', 'cluster-detail-prereqs', run(chart, t, [pub, priv], {}, name='prod-eu')[0], ex(name='prod-eu'), 'prereqs (private)')
+    priv2 = cd('pull-app', 'prod-eu', 'Healthy', kind='Pul', ready='True')
+    priv2['spec']['chart']['credentials'] = {'pullSecretRef': {'name': 'ps', 'namespace': 'x'}}
+    out, _ = run(chart, t, [pub, priv, priv2], {}, name='prod-eu')
+    expect(f, 'a private blueprint adds no warning row, in either credentials form', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
+    expect(f, 'no row is about private charts', [p['label'] for p in out['prerequisites'] if 'rivate' in p['label']], [])
+    rendered = json.dumps(out)
+    expect(f, 'nothing in the output says a private chart cannot be pulled', ('core-provider#759' in rendered, 'rivate chart' in rendered), (False, False))
+    for chart_name in ('portal', 'blueprints-page', 'marketplace-page', 'clusters-page'):
+        text = ''.join(open(p).read() for p in glob.glob(os.path.join(REPO, 'helm', chart_name, 'templates', '*')))
+        expect(f, f'{chart_name}: privateChartRule, privateChartInstallNotice, the row and the marker are gone',
+               [k for k in ('privateChartRule', 'privateChartInstallNotice', 'Private charts pullable', 'core-provider#759') if k in text], [])
+    return f
+
+
+PC_SECRETS = [{'namespace': 'krateo-system', 'name': 'pull-a', 'definitions': [{'namespace': 'krateo-system', 'name': 'alpha'}, {'namespace': 'team-b', 'name': 'beta'}]},
+              {'namespace': 'krateo-system', 'name': 'pull-b', 'definitions': [{'namespace': 'krateo-system', 'name': 'gamma'}]}]
+
+
+def check_retire_vs_projected_credentials(chart):
+    f = []
+    live = {'count': 2, 'truncated': False, 'secrets': PC_SECRETS}
+    # LIVE: blocked, the copies listed (names only), the instruction, and no field to type into.
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsLive', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    r = out['retire']
+    expect(f, 'live: blocked, with a warning that names the copies', (r['blocked'], [(n['type'], n['title']) for n in r['notices']]),
+           (True, [('warning', 'Credential copies are still on prod-eu')]))
+    d = r['notices'][0]['description']
+    expect(f, 'live: each Secret with the blueprints that use it, then the instruction', d[1:],
+           ['krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)', 'krateo-system/pull-b (used by blueprint krateo-system/gamma)',
+            'Move or delete these blueprints first, then retire.'])
+    expect(f, 'live: no "as of the last check", the cluster is reachable', 'last check' in json.dumps(d), False)
+    expect(f, 'live: no field to type into', r['schema'], {'type': 'object', 'properties': {}})
+    form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex(name='prod-eu'), 'retire form (live copies)')
+    expect(f, 'live: the primary is disabled', form['submitDisabled'], True)
+    expect(f, 'live: the empty-cluster "Retiring removes it" notice is not shown', [n['title'] for n in r['notices'] if 'no blueprints' in n['title']], [])
+    # LIVE and in use: both notices, the credentials first.
+    out, _ = run(chart, t, [cd('web', 'prod-eu', 'Healthy', kind='Web')], {}, name='prod-eu')
+    expect(f, 'live and in use: both reasons are told', [n['title'] for n in out['retire']['notices']], ['Credential copies are still on prod-eu', 'prod-eu is still in use'])
+    # TRUNCATED: "and N more", from the exact count.
+    many = [{'namespace': 'krateo-system', 'name': f'pull-{i:03d}', 'definitions': [{'namespace': 'krateo-system', 'name': f'bp-{i}'}]} for i in range(100)]
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsLive', pc={'count': 130, 'truncated': True, 'secrets': many})]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    d = out['retire']['notices'][0]['description']
+    expect(f, 'truncated: ten Secrets, then "and 120 more", then the instruction', (len(d), d[-2], d[-1], d[1].split(' ')[0]),
+           (13, 'and 120 more', 'Move or delete these blueprints first, then retire.', 'krateo-system/pull-000'))
+    # UNKNOWN: the last readable list, said as such; still blocked.
+    t = [target('prod-eu', 'Down', 'v1.36.2', msg=DISCOVERY, reason='Unreachable', pc_reason='ProjectedCredentialsUnknown', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    r = out['retire']
+    expect(f, 'unknown: blocked, a warning', (r['blocked'], [(n['type'], n['title']) for n in r['notices']]), (True, [('warning', 'Credential copies may still be on prod-eu')]))
+    d = r['notices'][0]['description']
+    expect(f, 'unknown: "as of the last check", and the last list', ('as of the last check' in d[0], d[1].startswith('krateo-system/pull-a'), d[-1]),
+           (True, True, 'Move or delete these blueprints first, then retire.'))
+    t = [target('prod-eu', 'Down', msg=DISCOVERY, reason='Unreachable', pc_reason='ProjectedCredentialsUnknown')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'unknown with no list recorded: still blocked, and says so', (out['retire']['blocked'], out['retire']['notices'][0]['description'][-1]), (True, 'No list was recorded.'))
+    # THE REASON WINS over the field: a stale list under NoProjectedCredentials does not block.
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='NoProjectedCredentials', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'NoProjectedCredentials: today\'s behaviour, whatever the field holds', (out['retire']['blocked'], [n['title'] for n in out['retire']['notices']]),
+           (False, ['prod-eu has no blueprints and no compositions you can see']))
+    # ABSENT condition (an older core-provider): today's behaviour.
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], [], {}, name='prod-eu')
+    expect(f, 'no condition: not blocked, the usual notice', (out['retire']['blocked'], [n['title'] for n in out['retire']['notices']]),
+           (False, ['prod-eu has no blueprints and no compositions you can see']))
+    # ABANDONED: stated plainly, with the reason; Retire is not blocked; the portal never offers the annotation.
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsAbandoned', abandon='the cluster is gone for good')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    r = out['retire']
+    expect(f, 'abandoned: said plainly, with the reason, and not blocked', (r['blocked'], r['notices'][0]['title'], 'Reason given: the cluster is gone for good' in r['notices'][0]['description'][0]),
+           (False, 'Credential copies were left on the cluster on purpose', True))
+    expect(f, 'abandoned: the typed-name field is still there', r['schema'].get('required'), ['confirm'])
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsAbandoned', abandon='')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'abandoned with no reason given: still said, no empty "Reason given"', 'Reason given' in json.dumps(out['retire']['notices']), False)
+    # NEVER OFFERED: no widget of the chart mentions the annotation, and no write sets it.
+    named = sorted(os.path.basename(p) for p in glob.glob(os.path.join(CHART_DIR, 'templates', '*')) if 'abandon-projected-credentials' in open(p).read())
+    expect(f, 'the annotation is only READ, by the RESTAction projection: no widget, form or button names it', named, ['restaction.cluster-detail.yaml'])
+    expect(f, 'no write payload carries an annotation', 'annotations' in json.dumps(chart.get('Form', 'cluster-detail-retire-form')['spec']) or 'annotations' in json.dumps(chart.get('Form', 'cluster-detail-edit-form')['spec']), False)
+    return f
+
+
+def check_a_target_being_deleted(chart):
+    f = []
+    live = {'count': 2, 'truncated': False, 'secrets': PC_SECRETS}
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, deleting=True, pc_reason='ProjectedCredentialsLive', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    ra = out['retiringAlert']
+    expect(f, 'terminating: the alert says what it waits for', (ra['show'], ra['type'], ra['title']),
+           (True, 'warning', 'Retiring: waiting for credential copies to be removed'))
+    expect(f, 'terminating: the copies still there are listed', ra['rows'][0:2], ['Still copied:', 'krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)'])
+    expect(f, 'terminating: no Edit, no Retire', out['may'], {'edit': False, 'retire': False})
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (terminating)')
+    expect(f, 'terminating: the page carries the alert under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-retiring-alert'])
+    al = widget_data(chart, 'Alert', 'cluster-detail-retiring-alert', out, ex(name='prod-eu'), 'retiring alert')
+    expect(f, 'terminating: the Alert', (al['type'], al['title']), ('warning', 'Retiring: waiting for credential copies to be removed'))
+    acts = widget_data(chart, 'Flex', 'cluster-detail-actions', out, ex(name='prod-eu'), 'actions (terminating)')
+    expect(f, 'terminating: the actions row offers neither', ids(acts['items']), [i for i in ids(acts['items']) if i not in ('cluster-detail-edit', 'cluster-detail-more')])
+    # a target that is not being deleted carries no alert, and keeps its controls
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], [], {}, name='prod-eu')
+    expect(f, 'not deleting: no alert, controls kept', (out['retiringAlert']['show'], out['may']), (False, {'edit': True, 'retire': True}))
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (not terminating)')
+    expect(f, 'not deleting: the alert is not on the page', 'cluster-detail-retiring-alert' in ids(page['items']), False)
+    # unreachable while terminating: the list is "as of the last check"
+    t = [target('prod-eu', 'Down', msg=DISCOVERY, reason='Unreachable', deleting=True, pc_reason='ProjectedCredentialsUnknown', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'terminating and unreachable: as of the last check', out['retiringAlert']['rows'][0], 'As of the last check (the cluster could not be reached):')
+    # abandoned while terminating: said plainly, with the reason
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, deleting=True, pc_reason='ProjectedCredentialsAbandoned', abandon='decommissioned')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'terminating and abandoned: said, with the reason', out['retiringAlert']['details'], 'Credential copies were left on the cluster on purpose. Reason given: decommissioned')
     return f
 
 
@@ -789,8 +954,8 @@ def check_used_by_is_the_definition_count_when_present(chart):
     return f
 
 
-CHECKS = [check_each_reason, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
-          check_the_blueprint_side_and_the_authn_hint, check_a_private_chart_on_a_remote_target, check_compositions_come_from_the_hub, check_two_same_named_clusters,
+CHECKS = [check_each_reason, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+          check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,
           check_used_by_is_the_definition_count_when_present]
