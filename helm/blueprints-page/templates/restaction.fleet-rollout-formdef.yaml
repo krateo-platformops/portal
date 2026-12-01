@@ -74,7 +74,10 @@ spec:
     | ($spec.chart // {}) as $chart
     | (targetChoices(.targets; "{{ $.Release.Namespace }}") | privateChartRule($spec)) as $choice
     | (.targetsError != null) as $failed
-    | ([hubLabel] + $choice.allowed) as $clusterEnum
+    # The hub is offered only when the origin runs on a remote cluster: a local origin (no
+    # deploy.targetRef) already runs on this platform, so a hub definition would duplicate it.
+    | (($spec.deploy.targetRef.name // "") != "") as $originRemote
+    | ((if $originRemote then [hubLabel] else [] end) + $choice.allowed) as $clusterEnum
     | {
         hub: hubLabel,
         # The origin's whole spec but its deploy, which each fanned-out definition sets for itself.
@@ -98,8 +101,9 @@ spec:
               type: "array",
               title: "Target clusters",
               description: (
-                (if ($choice.allowed | length) == 0
-                 then "No cluster in {{ $.Release.Namespace }} can take a deployment yet, so only this platform is offered. Register a cluster (Clusters → Register cluster) to deploy across your fleet. "
+                (if $originRemote then "" else "This blueprint already runs on this platform. " end)
+                + (if ($choice.allowed | length) == 0
+                 then "No cluster in {{ $.Release.Namespace }} can take a deployment yet. Register a cluster (Clusters → Register cluster) to deploy across your fleet. "
                  else "" end)
                 + "Only clusters in {{ $.Release.Namespace }} that can take a deployment are listed."
               ),

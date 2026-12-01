@@ -23,6 +23,8 @@ WHAT IT PINS, because each is a way the picker could send a deployment somewhere
     leaves no spec.deploy in the POSTed definition.
   - A blueprint whose chart is private (spec.chart.credentials) offers only the hub, with a notice, until
     core-provider#759 copies the credential to a remote cluster (privateChartRule; temporary).
+  - Marketplace install, which cannot know a chart is private, says so beside the field whenever a remote
+    cluster is offered (and only then). Deploy to clusters offers the hub only when its origin runs remotely.
   - A list that could not be read is said, and offers only the hub: it is not "no clusters".
   - Deploy to clusters carries the origin CompositionDefinition's WHOLE spec but its deploy (chart
     with its credentials, upgradePolicy, controller, apiRef, statusDataTemplate), with the form's
@@ -314,6 +316,27 @@ def check_a_private_chart_offers_only_the_hub(chart):
     return f
 
 
+def check_a_local_origin_does_not_offer_the_hub(chart):
+    """An origin with no deploy.targetRef already runs on this platform: a hub definition would duplicate it."""
+    f = []
+    local = origin_cd()
+    del local['spec']['deploy']
+    out, ex = fleet(chart, fleet_targets(), cd=local)
+    expect(f, 'local origin: the targets only, no hub', enum_of(out), ['ok-2', 'prod-eu'])
+    desc = out['schemaSpec']['properties']['clusters']['description']
+    expect(f, 'the field says why', desc.startswith('This blueprint already runs on this platform. '), True)
+    expect(f, 'the exclusions are still named', notices_of(out)[0]['title'], '4 clusters are left out')
+    # A remote origin keeps the hub and says nothing of the sort.
+    out, _ = fleet(chart, fleet_targets())
+    expect(f, 'remote origin: the hub is offered, no such note', (HUB in enum_of(out), 'already runs' in out['schemaSpec']['properties']['clusters']['description']), (True, False))
+    # No cluster usable and a local origin: nothing to choose, and the field says how to unlock some.
+    out, _ = fleet(chart, [], cd=local)
+    expect(f, 'local origin, no clusters: no choices', enum_of(out), [])
+    if 'Register a cluster' not in out['schemaSpec']['properties']['clusters']['description']:
+        f.append('local origin, no clusters: does not say how to register one')
+    return f
+
+
 def check_the_button_says_deploy_to_clusters(chart):
     f = []
     button = chart.get('Button', 'blueprint-detail-fleet')['spec']['widgetData']
@@ -405,6 +428,24 @@ def check_install_with_no_registered_cluster_is_unchanged(chart):
     return f
 
 
+def check_install_says_private_charts_stay_on_the_hub(chart):
+    """Marketplace install cannot know the chart is private, so whenever a remote cluster is offered it says
+    so beside the field (core-provider#759; TEMPORARY, with privateChartRule)."""
+    f = []
+    want = [{'title': 'Private charts stay on this platform', 'description': [
+        "If this chart needs credentials (a private chart), choose This platform (hub): remote clusters can't pull private charts yet (core-provider#759)."]}]
+    ours = lambda out: [n for n in out['notices'] if 'Private charts' in n['title']]
+    out, _ = install(chart, fleet_targets())
+    expect(f, 'a remote cluster is offered: the notice, an info one', ours(out), want)
+    # Only the hub is offered (none usable, another namespace only, no targets, a failed read): no notice.
+    for label, targets, err in (('all Down', [target('d', 'Down', msg=DISCOVERY)], False),
+                                ('another namespace only', [target('s', 'Healthy', 'v1.36.0', ns='team-payments')], False),
+                                ('no targets', [], False), ('failed read', [], True)):
+        out, _ = install(chart, targets, err=err)
+        expect(f, f'{label}: no private-chart notice', ours(out), [])
+    return f
+
+
 def check_the_forms_declare_the_notices(chart):
     f = []
     paths = [e['forPath'] for e in chart.get('Form', 'blueprint-install')['spec']['widgetDataTemplate']]
@@ -416,9 +457,9 @@ def check_the_forms_declare_the_notices(chart):
 
 FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason,
                 check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
-                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_only_the_hub, check_the_button_says_deploy_to_clusters]
+                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_only_the_hub, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
 INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_posts_no_deploy_for_the_hub,
-                  check_install_with_no_registered_cluster_is_unchanged, check_the_forms_declare_the_notices]
+                  check_install_with_no_registered_cluster_is_unchanged, check_install_says_private_charts_stay_on_the_hub, check_the_forms_declare_the_notices]
 
 
 def main():
