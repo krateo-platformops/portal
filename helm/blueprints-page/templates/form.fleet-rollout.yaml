@@ -1,4 +1,4 @@
-{{/* "Deploy to fleet" form (W3-1) — hosted in the Deploy-to-fleet drawer on the blueprint */}}
+{{/* "Deploy to clusters" form (W3-1) — hosted in the Deploy-to-clusters drawer on the blueprint */}}
 {{/* detail page. Schema (name + clusters multi-select + pre-filled chart context) comes */}}
 {{/* server-side from fleet-rollout-formdef. The submit action sets fanOutPath: clusters */}}
 {{/* (frontend >= 1.3.17): ONE gated submit expands into ONE ordered POST per selected */}}
@@ -28,7 +28,7 @@ spec:
     schema: {}
     buttonConfig:
       primary:
-        label: Deploy to fleet
+        label: Deploy to clusters
     actions:
       rest:
         - id: submit
@@ -37,8 +37,10 @@ spec:
           fanOutPath: clusters
           headers:
             - 'Content-Type: application/json'
-          onSuccessNavigateTo: /compositions
-          successMessage: Fleet rollout dispatched
+          {{/* What was created is CompositionDefinitions, so the person lands on the blueprint they */}}
+          {{/* deployed (the formdef's detailPath), not on /compositions, which shows none of them. */}}
+          onSuccessNavigateTo: /blueprints
+          successMessage: Deployment dispatched
           {{/* Static body = apiVersion/kind + the release namespace; identity and spec are */}}
           {{/* per-op (payloadToOverride below, interpolated once per fanned-out cluster). */}}
           payload:
@@ -46,19 +48,33 @@ spec:
             kind: CompositionDefinition
             metadata:
               namespace: {{ $.Values.namespace }}
-          {{/* Per-op body: unique name <name>-<cluster>; spec.chart = the pre-filled blueprint */}}
-          {{/* context riding through the form values (mirrors blueprint-install); spec.deploy */}}
-          {{/* .targetRef.name = the scalar cluster element — OMITTED for the "local" sentinel */}}
-          {{/* (hub deploy has no targetRef; deploy:{} would trip the CRD's required targetRef.name). */}}
+          {{/* Per-op body: unique name <name>-<cluster> (the hub is <name>-hub) and the spec: the origin */}}
+          {{/* CompositionDefinition's whole spec but its deploy (the formdef's specBase, written by */}}
+          {{/* widgetDataTemplate below), with the form's chart fields on top, and spec.deploy.targetRef.name = */}}
+          {{/* the scalar cluster element — OMITTED for the hub (a hub deploy has no targetRef; deploy:{} */}}
+          {{/* would trip the CRD's required targetRef.name). Both values are replaced whole below, from */}}
+          {{/* the formdef, which owns the hub's wording. */}}
           payloadToOverride:
             - { name: metadata.name, value: '${ .json.name + "-" + .json.clusters }' }
             - { name: metadata.namespace, value: '{{ .Release.Namespace }}' }
-            - { name: spec, value: '${ { chart: .json.chart } + (if (.json.clusters == "local" or .json.clusters == "") then {} else { deploy: { targetRef: { name: .json.clusters } } } end) }' }
+            - { name: spec, value: '${ { chart: .json.chart } }' }
   widgetDataTemplate:
     - forPath: schema
       expression: '${ .schemaSpec }'
     - forPath: initialValues
       expression: '${ .initialValues }'
+    {{/* The exclusions (a warning naming each cluster left out and why) and the one-confirm copy. */}}
+    {{/* Needs the Form's notices with `type` (frontend 1.8.125, see Chart.yaml). */}}
+    - forPath: notices
+      expression: '${ .notices // [] }'
+    - forPath: actions.rest[0].onSuccessNavigateTo
+      expression: '${ .detailPath // "/blueprints" }'
+    - forPath: actions.rest[0].payloadToOverride[0].value
+      expression: '${ "${ .json.name + \"-\" + (if .json.clusters == " + (.hub | tojson) + " then \"hub\" else .json.clusters end) }" }'
+    {{/* Written per-op with the hub word the formdef holds: spec = origin spec (minus deploy), with the */}}
+    {{/* form chart fields (non-empty ones) merged over its chart, then deploy.targetRef for a real cluster. */}}
+    - forPath: actions.rest[0].payloadToOverride[2].value
+      expression: '${ "${ (" + ((.specBase // {}) | tojson) + " * { chart: ((.json.chart // {}) | with_entries(select(.value != null and .value != \"\"))) }) + (if (.json.clusters == " + (.hub | tojson) + " or .json.clusters == \"\") then {} else { deploy: { targetRef: { name: .json.clusters } } } end) }" }'
   resourcesRefs:
     items:
       {{/* POST target — create CompositionDefinitions in the release namespace (one POST per */}}

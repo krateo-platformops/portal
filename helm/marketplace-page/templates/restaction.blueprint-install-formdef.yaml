@@ -61,14 +61,16 @@ spec:
         resource: compositiondefinitions
         namespaceFrom: .metadata.name
       filter: "[.namespaces.items[] | .metadata.name]"
-    {{/* Registered spokes (hub-and-spoke P2): their names become the enum for the deploy.targetRef.name */}}
-    {{/* field, so the installer PICKS a registered KubernetesTarget instead of typing it — the blueprint */}}
-    {{/* then deploys its compositions on that spoke. continueOnError + list-UAF: no grant / no spokes → */}}
-    {{/* the field stays a plain string and, left empty, the empty-prune drops deploy → deploys on the hub. */}}
+    {{/* Registered spokes (hub-and-spoke P2): the choices for the deploy.targetRef.name field, so the */}}
+    {{/* installer PICKS a registered KubernetesTarget instead of typing it — the blueprint then deploys */}}
+    {{/* its compositions on that spoke. The filter offers only the targets that can take a deployment */}}
+    {{/* (Healthy, Ready, at or above Kubernetes 1.36) and, because targetRef resolves in the CD's own */}}
+    {{/* namespace, only those registered in the namespace the form installs into by default (the release */}}
+    {{/* namespace); the others are left out and named in a warning notice (targetChoices, shared */}}
+    {{/* _target-health.tpl). continueOnError + list-UAF: no grant / no spokes → the field stays a plain */}}
+    {{/* string and, left empty, the empty-prune drops deploy → deploys on the hub. */}}
     {{/* KubernetesTarget is namespaced; the cluster-scope collection endpoint returns targets across all */}}
-    {{/* namespaces the caller may see (per-item UAF gates them). NOTE: targetRef resolves same-namespace, */}}
-    {{/* so a picked target must live in the namespace this CompositionDefinition is created in (the release */}}
-    {{/* namespace) — a follow-up can scope the enum to that namespace once the picker carries it. */}}
+    {{/* namespaces the caller may see (per-item UAF gates them). */}}
     - name: targets
       path: /apis/core.krateo.io/v1alpha1/kubernetestargets
       verb: GET
@@ -81,12 +83,15 @@ spec:
         group: core.krateo.io
         resource: kubernetestargets
         namespaceFrom: .metadata.namespace
-      filter: "[.targets.items[]? | .metadata.name]"
+      filter: |
+        {{- include "portal.targetHealthDefs" . | nindent 8 }}
+        [.targets.items[]? | targetRow]
   filter: |
     # cdField / indexEntry / builderChart — portal.builderRegistrationDefs (_builder.tpl), shared
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
     (.crd.spec.versions[]? | select(.name == "v1alpha1") | .schema.openAPIV3Schema.properties.spec | del(.properties.statusDataTemplate)) as $spec0
@@ -96,7 +101,13 @@ spec:
     | ($spec0 | .properties = ((.properties // {}) | walk(if (type == "object" and has("required")) then del(.required) else . end))) as $spec
     | (.name // "") as $bp
     | .namespaces as $namespaces
-    | ((.targets // []) | map(select(. != null and . != ""))) as $targetNames
+    # The clusters this install may deploy on: those registered in the namespace the form installs into
+    # by default, that can take a deployment. A cluster in another namespace is not offered (its
+    # targetRef would not resolve); the notice says so, so a person who picks another namespace knows.
+    | ((.targets // []) | map(select(. != null))) as $allTargets
+    | targetChoices($allTargets; "{{ $.Release.Namespace }}") as $choice
+    | $choice.allowed as $targetNames
+    | (.targetsError != null) as $targetsFailed
     # Resolve the selected item across BOTH helm indexes (blueprints first, then operators).
     # A helm-repo entry carries urls[0] = the full .tgz URL and version. The core-provider
     # ChartInfo convention (verified in krateo-platformops/core-provider types.go + composition.go:
@@ -146,6 +157,7 @@ spec:
     # drift in what it renders (a hand-edited RestDefinition) waits for the resync. Each key only when the served CRD has it (an older core-provider does not).
     | ($spec.properties.upgradePolicy != null) as $hasPolicy
     | (($spec.properties.controller.properties.resyncInterval? // null) != null) as $hasResync
+    | (($spec.properties.deploy.properties.targetRef.properties.name? // null) != null and ($allTargets | length) > 0) as $hasTargetField
     | (if $noun == "controller" then "Manual" else "Automatic" end) as $policy
     | ((if $hasPolicy then { upgradePolicy: $policy } else {} end)
        + (if $hasResync and $noun == "controller" then { controller: { resyncInterval: "4h" } } else {} end)) as $specBase
@@ -156,8 +168,8 @@ spec:
               namespace: { type: "string", title: "Namespace", description: (if $noun == "controller" then "Namespace to register the controller in" else "Namespace to install the blueprint into" end), enum: $namespaces }
             } + (.properties // {}))
           | .required = (["name", "namespace"] + (.required // []))
-          | (if (($targetNames | length) > 0) and ((.properties.deploy.properties.targetRef.properties.name? // null) != null)
-             then (.properties.deploy.properties.targetRef.properties.name |= (. + { title: "Deploy to cluster", description: "Leave empty to deploy on this (hub) cluster; pick a registered spoke to deploy remotely.", enum: $targetNames }))
+          | (if (($allTargets | length) > 0) and ((.properties.deploy.properties.targetRef.properties.name? // null) != null)
+             then (.properties.deploy.properties.targetRef.properties.name |= (. + { title: "Deploy to cluster", default: hubLabel, description: "This platform (hub) runs it here. A cluster runs it there; only clusters in {{ $.Release.Namespace }} that can take a deployment are listed, and a cluster must be in the same namespace as the blueprint.", enum: ([hubLabel] + $targetNames) }))
              else . end)
           # A builder chart is OCI, and for OCI the version is not optional (the CRD: "needed for
           # oci charts"). The strip above made every chart field optional, which in the sectioned
@@ -196,10 +208,14 @@ spec:
           chart: (if $bUrl != "" then { url: $bUrl, version: $bVer }
                   elif ($rawUrl | startswith("oci://")) then { url: $rawUrl, version: $ver }
                   else { url: $repoUrl, repo: $bp, version: $ver } end)
-        } + $specBase),
+        } + $specBase + (if $hasTargetField then { deploy: { targetRef: { name: hubLabel } } } else {} end)),
         # Merged UNDER the form's spec on submit (form.blueprint-install), so the policy and the
         # resync are written even when the person never opens the section that shows them.
         specBase: $specBase,
+        # The hub's wording (the Form drops the deploy block when it is chosen) and the notices: the
+        # clusters left out, with why, only when the field is there to choose from.
+        hub: hubLabel,
+        notices: (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",
