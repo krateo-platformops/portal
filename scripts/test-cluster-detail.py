@@ -286,6 +286,28 @@ def check_each_reason(chart):
     return f
 
 
+def check_a_target_that_is_the_hub(chart):
+    """core-provider 2.13.156 (#767): Ready=False, reason TargetIsHub, connection Healthy. A warning, the cause,
+    who fixes it; it is also what the register wizard's Verify step (this page) shows. An older core-provider
+    writes no such reason and the page is as it was."""
+    f = []
+    msg = 'the target\'s kube-system UID equals the hub\'s'
+    t = [target('self', 'Healthy', 'v1.36.2', probed_ago=20, ready='False', reason='TargetIsHub', msg=msg)]
+    out, _ = run(chart, t, [], {}, name='self')
+    dx = out['diagnosis']
+    expect(f, 'shown, a warning, with the title', (dx['show'], dx['type'], dx['title'], out['cause']), (True, 'warning', "self is this platform's own cluster", 'TargetIsHub'))
+    expect(f, 'it says who fixes it', 'Who fixes it: whoever registered it.' in dx['description'], True)
+    expect(f, 'it says to use a local blueprint', any('local blueprint' in r for r in dx['rows']), True)
+    expect(f, 'the message is the detail, the reason the tag', (dx['details'], dx['tag']), (msg, 'TargetIsHub'))
+    al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='self'), 'diagnosis (TargetIsHub)')
+    expect(f, 'the Alert draws it', (al['type'], al['title'], al['tag']), ('warning', "self is this platform's own cluster", 'TargetIsHub'))
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='self'), 'page (TargetIsHub)')
+    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis'])
+    out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
+    expect(f, 'an older core-provider: no diagnosis', (out['diagnosis']['show'], out['cause']), (False, ''))
+    return f
+
+
 def check_an_older_core_provider_with_no_reason(chart):
     f = []
     cases = [
@@ -893,7 +915,7 @@ def check_used_by_is_the_definition_count_when_present(chart):
     return f
 
 
-CHECKS = [check_each_reason, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_each_reason, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

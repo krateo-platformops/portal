@@ -364,6 +364,10 @@ def check_structured_reasons_and_the_older_fallback(chart):
     tbl = widget_data(chart, 'Table', 'clusters-table', out, {'health': 'all'}, 'table (VersionTooOld)')
     cells = {c['valueKey']: c for c in tbl['dataSource'][0]}
     expect(f, 'table: the Health pill is the orange Below 1.36', (cells['health']['stringValue'], cells['health']['color']), ('Below 1.36', 'orange'))
+    out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, ready='False', reason='TargetIsHub', msg='kube-system UID equals the hub\'s')], [], {}, {'health': 'all'})
+    r = out['rows'][0]
+    expect(f, 'TargetIsHub: its own Why label, with the message as the tooltip', (r['why']['label'], r['why']['tag'], r['why']['color'], r['why']['text']),
+           ("This platform's own cluster", True, 'orange', "This is the platform's own cluster: deploy here with a local blueprint. kube-system UID equals the hub's"))
     out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, reason='Available')], [], {}, {'health': 'all'})
     expect(f, 'Available is Healthy, probed', (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Healthy', 'Probed 5 s ago'))
     # No reason at all (an older core-provider): the message prefixes and the version, as before.

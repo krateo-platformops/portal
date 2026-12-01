@@ -258,6 +258,7 @@ spec:
         # healthy cluster says when it was last probed, or that it is below the floor (a tag).
         | (if $health == "healthy" then
              (if $below then { label: "Below 1.36", tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") end) }
+              elif ($t.reason // "") == "TargetIsHub" then { label: "This platform's own cluster", tag: true, color: "orange", text: ((($t.reason // "") | reasonLabel) + (if $msg != "" then ". " + $msg else "" end)) }
               elif ($probed | ago) != "" then { label: ("Probed " + ($probed | ago) + " ago"), tag: false, color: "", text: "" }
               else { label: "Healthy", tag: false, color: "", text: "" } end)
            elif $health == "failed" then

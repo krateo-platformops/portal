@@ -24,7 +24,7 @@
      cluster here, and a Kind shared by blueprints on several clusters is attributed exactly, not twice.
 
      THE DIAGNOSIS keys on the target's Ready.reason (core-provider 2.13.155: Available, CredentialsUnreadable,
-     AuthFailed, Unreachable, VersionTooOld). A core-provider that writes none falls back to the TWO message
+     AuthFailed, Unreachable, VersionTooOld, TargetIsHub). A core-provider that writes none falls back to the TWO message
      prefixes it wrote before (`cannot build target clients`, `target discovery failed`), as clusters-list does:
      TEMPORARY, to delete once the reasons are the floor. The prefix `target discovery failed` does not say
      whether the cluster was unreachable or refused the credential, so the fallback does not claim either.
@@ -233,7 +233,7 @@ spec:
     # THE CAUSE. The structured reason wins; failing that, the two message prefixes an older core-provider
     # writes; failing that, the cluster is simply Down with whatever message there is. VersionTooOld is
     # Ready False on a HEALTHY connection, so it is a cause only when the connection is not Down.
-    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable")) then $reason
+    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "TargetIsHub")) then $reason
        elif $down and ($msg | startswith("cannot build target clients")) then "CredentialsUnreadable"
        elif $down and ($msg | startswith("target discovery failed")) then "DiscoveryFailed"
        elif $down then "Down"
@@ -295,6 +295,11 @@ spec:
           what: "No probe has run yet. core-provider probes a new cluster within seconds. Reload this page to see Healthy, or what to fix.",
           who: "",
           rows: [] },
+        "TargetIsHub": { type: "warning", title: ($n + " is this platform's own cluster"),
+          what: (($n) + " points at the cluster this platform runs on, so it is not a remote target. The connection is healthy, but core-provider will not deploy to it as one."),
+          who: "whoever registered it",
+          rows: [ "Deploy here with a local blueprint: leave the blueprint's cluster as This platform (hub).",
+                  "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again." ] },
         "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
           what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
           who: "the cluster owner",
@@ -306,7 +311,7 @@ spec:
         description: (if $dx == null then "" elif $dx.who == "" then $dx.what else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
         rows: ($dx.rows // []),
         details: (if $dx != null then $msg else "" end),
-        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld")) then $reason else "" end) } as $diagnosis
+        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end) } as $diagnosis
     # THE BLUEPRINT SIDE: RemoteChartUnreachable is a Ready=False on the CompositionDefinition, not on the
     # cluster, and the fix is the blueprint's chart URL. The blueprints are named; their rows below carry
     # the tag and the link.

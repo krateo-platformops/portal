@@ -10,7 +10,7 @@
   docs/how-to/remote-target-credentials.md).
 
   WHY a target is not usable comes from its Ready condition. core-provider 2.13.155 writes a
-  structured Ready.reason (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld; Available
+  structured Ready.reason (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld, TargetIsHub; Available
   when healthy), and the defs key on it when it is there. A core-provider that writes none falls back
   to the TWO message prefixes it writes (`cannot build target clients`, `target discovery failed`)
   and then to the message as it is, and reads "below the floor" from status.version. TEMPORARY: delete
@@ -28,12 +28,12 @@
 {{- define "portal.targetHealthDefs" -}}
 def hubLabel: "This platform (hub)";
 def belowFloor: ([ ((if type == "string" then . else "" end) | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
-def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": "Below 1.36" }[.] // null);
+def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": "Below 1.36", "TargetIsHub": "This is the platform's own cluster: deploy here with a local blueprint" }[.] // null);
 def whyLabel($msg): if ($msg | startswith("cannot build target clients")) then "Credentials unreadable" elif ($msg | startswith("target discovery failed")) then "Discovery failed" else $msg end;
 def targetRow: ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready | { name: .metadata.name, namespace: (.metadata.namespace // ""), conn: (.status.connectionStatus // ""), version: (.status.version // ""), msg: ($ready.message // ""), ready: ($ready.status // ""), reason: ($ready.reason // "") };
 def targetClass: (.version | belowFloor) as $old | if .conn == "Down" then "down" elif (.reason == "VersionTooOld" or $old) then "below" elif (.conn == "Healthy" and .ready != "False") then "ok" elif .conn == "Healthy" then "notready" else "unknown" end;
 def targetLabel: (.reason | reasonLabel) as $r | if $r != null then $r elif .msg != "" then (whyLabel(.msg) | .[0:140]) else "" end;
-def targetWhy: targetLabel as $l | if .class == "down" then (.name + " is Down" + (if $l != "" then ": " + $l else "" end)) elif .class == "below" then (if .version != "" then (.name + " runs " + .version + ", below the 1.36 floor") else (.name + " is below the 1.36 floor") end) elif .class == "notready" then (.name + " is not ready" + (if $l != "" then ": " + $l else "" end)) elif $l != "" then (.name + " is not ready: " + $l) else (.name + " has not been probed yet") end;
+def targetWhy: targetLabel as $l | if .reason == "TargetIsHub" and .class != "down" then (.name + " is the platform's own cluster: deploy here with a local blueprint") elif .class == "down" then (.name + " is Down" + (if $l != "" then ": " + $l else "" end)) elif .class == "below" then (if .version != "" then (.name + " runs " + .version + ", below the 1.36 floor") else (.name + " is below the 1.36 floor") end) elif .class == "notready" then (.name + " is not ready" + (if $l != "" then ": " + $l else "" end)) elif $l != "" then (.name + " is not ready: " + $l) else (.name + " has not been probed yet") end;
 def targetChoices($targets; $ns): [ ($targets // [])[] | select(.namespace == $ns) | . + { class: targetClass } ] as $mine | { allowed: ([ $mine[] | select(.class == "ok") | .name ] | unique), excluded: ([ $mine[] | select(.class != "ok") | { name, class, text: targetWhy } ] | sort_by(.name)) };
 def targetNotices($c; $failed): (if $failed then [ { type: "warning", title: "The clusters could not be read", description: ["No cluster could be offered. Try again, or ask a platform admin whether you may list clusters."] } ] else [] end) + (($c.excluded | length) as $n | if $n == 0 then [] else [ { type: "warning", title: (if $n == 1 then "1 cluster is left out" else (($n | tostring) + " clusters are left out") end), description: ([ $c.excluded[0:8][] | .text + "." ] + (if $n > 8 then [ "and " + (($n - 8) | tostring) + " more." ] else [] end)) } ] end);
 {{- end -}}

@@ -304,6 +304,33 @@ def check_a_private_chart_offers_the_usual_list(chart):
     return f
 
 
+def check_a_target_that_is_the_hub_is_left_out(chart):
+    """core-provider 2.13.156 (#767): Ready=False, reason TargetIsHub on a Healthy connection means the target IS
+    this platform's own cluster. It is left out like any other bad target, and named with that reason."""
+    f = []
+    hub_self = target('self', 'Healthy', 'v1.36.2', ready='False', reason='TargetIsHub', msg='the target\'s kube-system UID equals the hub\'s')
+    want = 'self is the platform\'s own cluster: deploy here with a local blueprint.'
+    out, _ = fleet(chart, [target('prod-eu', 'Healthy', 'v1.36.2'), hub_self])
+    expect(f, 'fleet: not offered', enum_of(out), [HUB, 'prod-eu'])
+    expect(f, 'fleet: named with the reason', [(n['title'], n['description']) for n in notices_of(out)], [('1 cluster is left out', [want])])
+    # An older core-provider writes no such reason: a Healthy, Ready target is offered, as before.
+    out, _ = fleet(chart, [target('self', 'Healthy', 'v1.36.2')])
+    expect(f, 'older core-provider: offered, nothing named', (enum_of(out), notices_of(out)), ([HUB, 'self'], []))
+    return f
+
+
+def check_install_leaves_out_a_target_that_is_the_hub(chart):
+    f = []
+    hub_self = target('self', 'Healthy', 'v1.36.2', ready='False', reason='TargetIsHub', msg='the target\'s kube-system UID equals the hub\'s')
+    want = 'self is the platform\'s own cluster: deploy here with a local blueprint.'
+    out, _ = install(chart, [target('prod-eu', 'Healthy', 'v1.36.2'), hub_self])
+    expect(f, 'install: not offered', name_field(out)['enum'], [HUB, 'prod-eu'])
+    expect(f, 'install: named with the reason', [n['description'] for n in notices_of(out)], [[want]])
+    out, _ = install(chart, [target('self', 'Healthy', 'v1.36.2')])
+    expect(f, 'older core-provider: offered, nothing named', (name_field(out)['enum'], notices_of(out)), ([HUB, 'self'], []))
+    return f
+
+
 def check_a_local_origin_does_not_offer_the_hub(chart):
     """An origin with no deploy.targetRef already runs on this platform: a hub definition would duplicate it."""
     f = []
@@ -438,9 +465,9 @@ def check_the_forms_declare_the_notices(chart):
 
 FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason,
                 check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
-                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_the_usual_list, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
+                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_the_usual_list, check_a_target_that_is_the_hub_is_left_out, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
 INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_posts_no_deploy_for_the_hub,
-                  check_install_with_no_registered_cluster_is_unchanged, check_install_no_longer_warns_about_private_charts, check_the_forms_declare_the_notices]
+                  check_install_with_no_registered_cluster_is_unchanged, check_install_no_longer_warns_about_private_charts, check_install_leaves_out_a_target_that_is_the_hub, check_the_forms_declare_the_notices]
 
 
 def main():
