@@ -200,9 +200,8 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
 def check_hub_cannot_be_registered(chart):
     """The reserved name. The pattern is the field's own rule, run by the form before anything is sent."""
     f = []
-    out, _ = formdef(chart, ns_items('krateo-system'))
-    w = form(chart, out, 'register (hub)')
-    prop = w['schema']['properties']['name']
+    # The rule is static (the field's pattern), so it is read from the Form as authored, before any RESTAction.
+    prop = chart.get('Form', 'register-cluster')['spec']['widgetData']['schema']['properties']['name']
     pattern = prop.get('pattern')
     if not pattern:
         return ['the cluster name has no pattern: `hub` would be accepted']
@@ -211,6 +210,8 @@ def check_hub_cannot_be_registered(chart):
                      ('HUB', False), ('-hub', False), ('hub-', False), ('prod_eu', False), ('a', True), ('0', True), ('', False)]:
         expect(f, f'name {name!r} is {"accepted" if ok else "refused"}', rx.search(name) is not None, ok)
     expect(f, 'the field says so', 'hub' in prop['description'] and 'reserved' in prop['description'], True)
+    out, _ = formdef(chart, ns_items('krateo-system'))
+    w = form(chart, out, 'register (hub)')
     text = ' '.join(' '.join(n.get('description') or []) for n in w['notices'])
     expect(f, 'a notice says why: it stands for this platform when deploying to several clusters', 'The name “hub” is reserved' in text and 'this platform' in text, True)
     return f
