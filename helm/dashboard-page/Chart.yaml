@@ -33,3 +33,6 @@ annotations:
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"
+  # Its copy of the shared target-health reasons follows core-provider 2.13.156: TargetIsHub, and no private-chart rule
+  # (that release projects a chart's credentials to a target). The component is `core-provider`.
+  krateo.io/requires-core-provider: ">= 2.13.156"
