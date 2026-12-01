@@ -10,6 +10,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -33,7 +34,7 @@ spec:
   - forPath: disabled
     expression: '${ .available | not }'
   - forPath: tooltip
-    expression: '${ if .available then "" elif .state == "unreadable" then "Your layout could not be read. Try again in a moment." else "Personalization isn''t enabled on this installation" end }'
+    expression: '${ if .available then "" elif (.state == null) then "Personalization couldn''t be loaded" elif .state == "unreadable" then "Your layout could not be read. Try again in a moment." else "Personalization isn''t enabled on this installation" end }'
   resourcesRefs:
     items:
     - id: dashboard-customize-body

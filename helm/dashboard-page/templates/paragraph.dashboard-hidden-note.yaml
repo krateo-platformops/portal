@@ -11,6 +11,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -22,6 +23,6 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if .hidden == 0 then "" else (.hidden | tostring) + (if .hidden == 1 then " section is hidden." else " sections are hidden." end) + " " + (if .hidden == 1 then "It is" else "They are" end) + " still kept up to date. Customize shows " + (if .hidden == 1 then "it" else "them" end) + " again." end }'
+    expression: '${ if (.hidden // 0) == 0 then "" else (.hidden | tostring) + (if .hidden == 1 then " section is hidden." else " sections are hidden." end) + " " + (if .hidden == 1 then "It is" else "They are" end) + " still kept up to date. Customize shows " + (if .hidden == 1 then "it" else "them" end) + " again." end }'
   resourcesRefs:
     items: []
