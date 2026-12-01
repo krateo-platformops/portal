@@ -24,17 +24,7 @@ spec:
   {{/* only two fixed namespaces. The `name: crds` key + {plural, version} output are UNCHANGED, so */}}
   {{/* allCompositions's dependsOn/iterator + resourcesFrom are untouched; per-INSTANCE visibility stays */}}
   {{/* gated by allCompositions' own userAccessFilter. See snowplow #118 (UAF cache/refilter fidelity). */}}
-  - name: crds
-    path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
-    verb: GET
-    userAccessFilter:
-      verb: list
-      group: core.krateo.io
-      resource: compositiondefinitions
-      namespaceFrom: .metadata.namespace
-    filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}] | unique"
-    continueOnError: true
-    errorKey: crdsError
+  {{- include "portal.crdsStage" . | nindent 2 }}
   {{/* WHERE EACH COMPOSITION RUNS (remote-deploy plan, J4). Placement is PER BLUEPRINT, a decided product */}}
   {{/* rule: a composition runs where its CompositionDefinition's spec.deploy.targetRef points, and on this */}}
   {{/* platform (the hub) when it has none. The per-composition `krateo.io/target` annotation is NOT read: */}}
@@ -75,35 +65,7 @@ spec:
     filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
     continueOnError: true
     errorKey: targetsError
-  - name: allCompositions
-    {{/* Phase 3' / portal-chart 0.30.177 — namespace-dim REMOVED from iterator. */}}
-    {{/* */}}
-    {{/* PRIOR SHAPE (portal-chart 0.30.176): iterator was the K×N (CRDs × */}}
-    {{/* namespaces) cross-product emitted by compositions-get-ns-and-crd. The */}}
-    {{/* per-(CRD,ns) LIST then ran through snowplow's cluster_list collapse to */}}
-    {{/* a single cluster-scope LIST per CRD (Ship D.5 / 0.30.152). */}}
-    {{/* */}}
-    {{/* NEW SHAPE: iterator is just the K CRD entries. Each iteration hits the */}}
-    {{/* cluster-scope LIST endpoint /apis/composition.krateo.io/<version>/<plural> */}}
-    {{/* directly (no /namespaces/<ns>/ segment). The per-item UAF gates by */}}
-    {{/* .metadata.namespace, so narrow-RBAC users receive only items in */}}
-    {{/* namespaces where they hold the grant — byte-equivalent to today's */}}
-    {{/* runtime collapse + per-item refilter. */}}
-    dependsOn:
-      name: crds
-      iterator: ".crds"
-    path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
-    verb: GET
-    continueOnError: true
-    errorKey: allCompositionsError
-    userAccessFilter:
-      verb: list
-      group: composition.krateo.io
-      resourcesFrom: "[ (.crds // [])[] | .plural ]"
-      namespaceFrom: .metadata.namespace
-    filter: >
-      [.allCompositions.items[]?
-       | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+  {{- include "portal.allCompositionsStage" . | nindent 2 }}
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
   {{/* widgets share this RA and read `.list` for totals, so it must NOT be date/status */}}
   {{/* filtered. The compositions PAGE reads `.filtered` (status + time-window applied) and */}}
