@@ -1176,12 +1176,54 @@ def _():
     check('the targets are read through the caller\'s own list grant', STAGES['targets'].get('userAccessFilter', {}).get('resource'), 'kubernetestargets')
 
 
+def blueprint(name, target='', ready='False', reason='RemoteChartUnreachable', ns=NS, msg='chart URL is cluster-local', since='2026-11-30T08:00:00Z'):
+    spec = {'deploy': {'targetRef': {'name': target}}} if target else {}
+    return {'metadata': {'name': name, 'namespace': ns}, 'spec': spec,
+            'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': reason, 'message': msg, 'lastTransitionTime': since}]}}
+
+
+def with_defs(defs, targets=None, comps=None, **kw):
+    return inbox(raw={'targets': {'items': targets or []}, 'allCompositions': {'items': comps or []}, 'definitions': {'items': defs}}, **kw)
+
+
+@case('remote deploy: a blueprint whose chart a cluster cannot pull (RemoteChartUnreachable)')
+def _():
+    out = with_defs([blueprint('payments-api', 'prod-eu')], targets=[target('prod-eu')])
+    check('present: one row, the reason verbatim, the blueprint and its cluster, opening the blueprint',
+          [(r['title'], r['tag'], r['tone'], r['meta'], r['body'], r['href'], r['cta']) for r in out['clusters']['rows']],
+          [('payments-api cannot be pulled by prod-eu', 'RemoteChartUnreachable', 'bad', 'blueprint · failed {ago:2026-11-30T08:00:00Z}',
+            'chart URL is cluster-local', f'/blueprints/{NS}/payments-api', 'Open blueprint')])
+    check('present: a card with the reason as its tag', [(c['primaryText'], c['secondaryText'], c['navigateTo'], c['color']) for c in cluster_cards(out)],
+          [('payments-api cannot be pulled by prod-eu', 'RemoteChartUnreachable', f'/blueprints/{NS}/payments-api', 'red')])
+    check('present: the tile counts the cluster, not the blueprint rows', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
+          [('Clusters needing attention', '1', 'of 1 cluster', 'red')])
+    two = with_defs([blueprint('a', 'prod-eu'), blueprint('b', 'prod-eu'), blueprint('c', 'prod-us')], targets=[target('prod-eu'), target('prod-us')])
+    check('several on one cluster: one row for it (opens the cluster), a single one opens its blueprint',
+          [(r['title'], r['href'], r['meta'].split(' · ')[0]) for r in two['clusters']['rows']],
+          [('2 blueprints cannot be pulled by prod-eu', f'/clusters/{NS}/prod-eu', 'a, b'), ('c cannot be pulled by prod-us', f'/blueprints/{NS}/c', 'blueprint')])
+    check('two clusters: the tile says 2', two['clusters']['clusters'], 2)
+    both = with_defs([blueprint('a', 'prod-us')], targets=[target('prod-us', conn='Down', ready='False', reason='Unreachable')])
+    check('a Down cluster and its blueprint: two rows, one cluster', (len(both['clusters']['rows']), both['clusters']['clusters']), (2, 1))
+
+
+@case('remote deploy: no blueprint row without the reason (a local blueprint, a healthy one, another reason)')
+def _():
+    out = with_defs([blueprint('local-app', '', ready='True', reason='Available', msg=''), blueprint('remote-ok', 'prod-eu', ready='True', reason='Available', msg=''),
+                     blueprint('other', 'prod-eu', reason='ReconcileError'), blueprint('local-bad', '', reason='ReconcileError')],
+                    targets=[target('prod-eu')])
+    check('absent: no row, no card', (out['clusters']['rows'], cluster_cards(out)), ([], []))
+    none = with_defs([blueprint('local-app', '', ready='True', reason='Available', msg='')])
+    check('a local blueprint and no cluster at all: the source is absent', none['clusters'], None)
+    scoped = with_defs([blueprint('a', 'prod-eu', ns='team-a'), blueprint('b', 'prod-eu', ns='team-b')], targets=[target('prod-eu', ns='team-a')], extras={'projects': 'team-a'})
+    check('?projects narrows the blueprints as it does the compositions', [r['href'] for r in scoped['clusters']['rows']], ['/blueprints/team-a/a'])
+
+
 @case('remote deploy: the cap, and the cards stay bounded')
 def _():
     out = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
     cards = cluster_cards(out)
     check('seven Down clusters: five cards and one that says how many more', [(c['primaryText'], c['navigateTo']) for c in cards][-2:],
-          [('Cluster c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more clusters need attention', '/clusters')])
+          [('Cluster c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more remote-deploy problems', '/clusters')])
     check('seven Down clusters: the tile counts all seven', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
           [('Clusters needing attention', '7', 'of 7 clusters', 'red')])
 

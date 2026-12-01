@@ -177,7 +177,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: '[.definitions.items[]? | {ns: (.metadata.namespace // ""), ready: (([ (.status.conditions // [])[] | select(.type == "Ready") ] | .[0].status) // "Unknown")}]'
+      filter: '[.definitions.items[]? | ([ (.status.conditions // [])[] | select(.type == "Ready") ] | .[0] // {}) as $r | {ns: (.metadata.namespace // ""), name: (.metadata.name // ""), target: (.spec.deploy.targetRef.name // ""), ready: ($r.status // "Unknown"), reason: ($r.reason // ""), msg: ($r.message // ""), since: ($r.lastTransitionTime // "")}]'
       continueOnError: true
       errorKey: definitionsError
     - name: allCompositions
@@ -466,6 +466,7 @@ spec:
     | ([ $badT[] | . as $t | ([ $placed[] | select(.tk == ($t | tkey)) ]) as $on
          | (if ($t.since | placementEpoch) != null then $t.since else "" end) as $since
          | { title: ("Cluster " + ($t | targetWhy)),
+             ck: $t.name,
              tag: (if $t.class == "down" then "Down" elif $t.class == "below" then "Below 1.36" else "Not ready" end),
              tone: (if $t.class == "down" then "bad" else "warn" end),
              meta: ([ (if ($on | length) > 0 then pl($on | length; "composition"; "compositions") + " on it" else empty end),
@@ -474,10 +475,24 @@ spec:
              body: ($t.msg | cut(220)),
              cta: "Open cluster",
              href: ("/clusters/" + $t.namespace + "/" + $t.name) } ]) as $clusterRows
+    # THE BLUEPRINT SIDE (as cluster-detail reads it): a CompositionDefinition whose Ready is False with reason
+    # RemoteChartUnreachable, the cluster cannot pull its chart. The label is the reason verbatim. One row
+    # for a blueprint alone; several on one cluster are one row for that cluster.
+    | ([ $defs[] | select(.ready == "False" and .reason == "RemoteChartUnreachable") ] | group_by(.target)
+       | map(. as $g | ($g[0].target) as $tn | ($g | map(.ns) | .[0]) as $gns | (tfind($tn; $gns) | if . == null then "" else tkey end) as $tk
+             | ([ $g[] | .since | select((. | placementEpoch) != null) ] | max // "") as $since
+             | { ck: $tn,
+                 title: (if ($g | length) == 1 then $g[0].name + " cannot be pulled by " + (if $tn == "" then "its cluster" else $tn end) else pl($g | length; "blueprint"; "blueprints") + " cannot be pulled by " + (if $tn == "" then "their cluster" else $tn end) end),
+                 tag: "RemoteChartUnreachable",
+                 tone: "bad",
+                 meta: ([ (if ($g | length) == 1 then "blueprint" else head3([ $g[] | .name ]) end), (if $since != "" then "failed {ago:" + $since + "}" else empty end) ] | join(" · ")),
+                 body: ($g[0].msg | cut(220)),
+                 cta: (if ($g | length) == 1 then "Open blueprint" elif $tk != "" then "Open cluster" else "Open blueprints" end),
+                 href: (if ($g | length) == 1 then "/blueprints/" + $g[0].ns + "/" + $g[0].name elif $tk != "" then "/clusters/" + $tk else "/blueprints" end) })) as $bpRows
     | ([ $pprob[] | select(.tk as $k | ($badKeys | index($k)) == null) ] | group_by(.tk + "|" + .pcluster)
        | map(. as $g | ($g | map(.pn.state) | unique) as $states | ($g[0].pcluster) as $cn
              | ([ $g[] | .pn.mirroredAt | select(. != "") ] | max // "") as $copied
-             | { title: (pl($g | length; "composition"; "compositions") + " on " + (if $cn == "" then "an unnamed cluster" else $cn end) + ": " + (if ($states | length) == 1 then ($g[0].pn.label | ascii_downcase) else "placement problems" end)),
+             | { ck: $cn, title: (pl($g | length; "composition"; "compositions") + " on " + (if $cn == "" then "an unnamed cluster" else $cn end) + ": " + (if ($states | length) == 1 then ($g[0].pn.label | ascii_downcase) else "placement problems" end)),
                  tag: (if ($states | length) == 1 then $g[0].pn.label else "Placement" end),
                  tone: (if ($states | length) == 1 and $states[0] == "TargetNotSeeded" then "warn" else "bad" end),
                  meta: ([ head3([ $g[] | .name ]), (if $copied != "" then "last copied {ago:" + $copied + "}" else empty end) ] | join(" · ")),
@@ -490,9 +505,11 @@ spec:
         down: ([ $badT[] | select(.class == "down") ] | length),
         attention: ($badT | length),
         groups: ($groupRows | length),
+        blueprints: ($bpRows | length),
+        clusters: ([ ($clusterRows + $bpRows + $groupRows)[] | .ck | select(. != "") ] | unique | length),
         names: [ $badT[] | .name ],
-        tone: (if any($clusterRows[]; .tone == "bad") or any($groupRows[]; .tone == "bad") then "bad" elif (($clusterRows + $groupRows) | length) > 0 then "warn" else "" end),
-        rows: ($clusterRows + $groupRows) } as $cls
+        tone: (if any(($clusterRows + $bpRows + $groupRows)[]; .tone == "bad") then "bad" elif (($clusterRows + $bpRows + $groupRows) | length) > 0 then "warn" else "" end),
+        rows: ($clusterRows + $bpRows + $groupRows) } as $cls
     | [ { key: "incidents", label: "Incidents", on: ((.gateIncidents == true) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
           items: $inc.open, href: page("/incidents"; "status=open") },
         { key: "alerts", label: "Alerts", on: ((.gateAlerts == true) and (notServed(.alertsError) | not)), err: errText(.alertsError),
@@ -504,7 +521,7 @@ spec:
         { key: "compositions", label: "Compositions", on: ((.gateCompositions == true) and (notServed(.crdsError) | not)),
           err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | join("; ")),
           items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") },
-        { key: "clusters", label: "Clusters", on: ((.gateClusters == true) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0)), err: errText(.targetsError),
+        { key: "clusters", label: "Clusters", on: ((.gateClusters == true) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errText(.targetsError),
           items: ($cls.rows | length), href: page("/clusters"; "") } ] as $all
     | [ $all[] | select(.on) | . + {failed: (.err != "")} ] as $src
     # ── the facet ──────────────────────────────────────────────────────────────────────────────
@@ -538,8 +555,8 @@ spec:
           (if $rev.waiting == 0 then "no review proposal waiting for a decision"
            else n($rev.waiting; "review proposal"; "review proposals") + " waiting for a decision (" + ($rev.newToday | tostring) + " new today)" + (if $rev.prOpen > 0 then " and " + ($rev.prOpen | tostring) + " with a change request open" else "" end) end)
         elif $s.key == "clusters" then
-          (if ($cls.rows | length) == 0 then "no cluster needing attention (" + ($cls.total | tostring) + " registered)"
-           else n($cls.rows | length; "cluster"; "clusters") + " needing attention (" + ([ $cls.rows[] | .title ] | .[0:3] | join("; ")) + (if ($cls.rows | length) > 3 then "; and " + (($cls.rows | length) - 3 | tostring) + " more" else "" end) + ")" end)
+          (if ($cls.rows | length) == 0 then "no remote-deploy problem (" + ($cls.total | tostring) + " registered)"
+           else n($cls.rows | length; "remote-deploy problem"; "remote-deploy problems") + " (" + ([ $cls.rows[] | .title ] | .[0:3] | join("; ")) + (if ($cls.rows | length) > 3 then "; and " + (($cls.rows | length) - 3 | tostring) + " more" else "" end) + ")" end)
         else
           (if $s.items == 0 then "no composition needing attention (" + ($cmp.ready | tostring) + " of " + ($cmp.total | tostring) + " Ready)"
            else ([ (if $cmp.notReady > 0 then ($cmp.notReady | tostring) + " not Ready" else empty end),
