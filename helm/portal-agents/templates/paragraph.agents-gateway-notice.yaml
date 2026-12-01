@@ -20,5 +20,7 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .gatewayNotice // "" }'
+  - forPath: type
+    expression: '${ .gatewayNoticeType // "warning" }'
   resourcesRefs:
     items: []
