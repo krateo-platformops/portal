@@ -636,8 +636,9 @@ def check_controls_follow_the_authorizer(chart):
     for kind, name in (('Button', 'cluster-detail-edit'), ('Button', 'cluster-detail-retire'), ('Button', 'cluster-detail-ask-agentiko')):
         widget_data(chart, kind, name, out, ex(), f'{name}')
     retire = chart.get('Button', 'cluster-detail-retire')['spec']['widgetData']
-    expect(f, 'Retire is danger-styled and opens the modal', (retire['danger'], retire['actions']['openModal'][0]['type'], retire['actions']['openModal'][0]['resourceRefId']),
-           (True, 'openModal', 'retire-form'))
+    expect(f, 'Retire is danger-styled and opens a Drawer (a Modal is never closed by a successful write)',
+           (retire['danger'], retire['actions']['openDrawer'][0]['type'], retire['actions']['openDrawer'][0]['resourceRefId'], 'openModal' in retire['actions']),
+           (True, 'openDrawer', 'retire-form', False))
     edit = chart.get('Button', 'cluster-detail-edit')['spec']['widgetData']
     expect(f, 'Edit opens the drawer', (edit['actions']['openDrawer'][0]['type'], edit['actions']['openDrawer'][0]['resourceRefId']), ('openDrawer', 'edit-form'))
     return f

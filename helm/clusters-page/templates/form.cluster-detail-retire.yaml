@@ -1,4 +1,4 @@
-{{/* Retire Form (frame 13), in the Modal. cluster-detail `retire` decides everything, server-side:
+{{/* Retire Form (frame 13), in a Drawer (see button.cluster-detail-retire). cluster-detail `retire` decides everything, server-side:
        in use    a warning notice with the impact (the blueprints and compositions the caller can see,
                  "a, b, +2"), no field, and the primary DISABLED. Nothing is deleted from here;
        empty     an info notice (the Secret is not touched), one field, "Type the cluster name to
