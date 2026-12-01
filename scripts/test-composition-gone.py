@@ -170,6 +170,72 @@ def main():
     check('no Button renders for the gone page', [d['metadata']['name'] for d in docs
                                                    if d.get('kind') == 'Button' and 'gone' in d['metadata']['name']], [])
 
+    # WHERE IT RUNS (remote-deploy frame 11). The cluster is the blueprint's targetRef, read in the CD's
+    # namespace; only a Down cluster changes the page: the pill reads Unknown, one warning Alert appears
+    # with frame 11's words and no time, and the Metadata card names the cluster.
+    def on(cds, targets, found=(live,)):
+        data = {'crds': cds, 'targets': targets, 'found': list(found), 'name': 'demo-1125', 'namespace': 'tenant-bob'}
+        return jq(program, data)
+
+    def labelled(cd='bp', ns='krateo-system'):
+        return dict(live, metadata=dict(live['metadata'], labels={'krateo.io/composition-definition-name': cd,
+                                                                  'krateo.io/composition-definition-namespace': ns}))
+
+    base = dict(crds[0])
+    hub = on([dict(base, target='')], [], [labelled()])
+    healthy = on([dict(base, target='prod-eu')], [{'name': 'prod-eu', 'ns': 'krateo-system', 'conn': 'Healthy'}], [labelled()])
+    down = on([dict(base, target='prod-us')], [{'name': 'prod-us', 'ns': 'krateo-system', 'conn': 'Down'},
+                                               {'name': 'prod-us', 'ns': 'elsewhere', 'conn': 'Healthy'}], [labelled()])
+    unlisted = on([dict(base, target='edge')], [], [labelled()])
+    nocd = on([], [], [labelled()])
+    check('cluster: the hub', hub['cluster'], {'name': 'This platform', 'hub': True, 'conn': '', 'down': False, 'href': ''})
+    check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/prod-eu'})
+    check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/prod-us'})
+    check('cluster: a target the caller cannot list is Unknown', unlisted['cluster']['conn'], 'Unknown')
+    check('cluster: no readable CD, no cluster (never the hub)', nocd['cluster'], {'name': '', 'hub': False, 'conn': '', 'down': False, 'href': ''})
+    check('cluster: the annotation is never read, so the stages carry none',
+          'krateo.io/target' in json.dumps(ra['api']), False)
+    check('cluster: no Secret is read', ('secrets' in json.dumps(ra['api']).lower(), 'kubeconfig' in json.dumps(ra['api']).lower()), (False, False))
+    tstep = steps['targets']
+    check('cluster: targets is a caller read, per namespace, that degrades',
+          (tstep['userAccessFilter']['resource'], tstep['userAccessFilter']['namespaceFrom'], tstep.get('continueOnError'), tstep.get('errorKey')),
+          ('kubernetestargets', '.metadata.namespace', True, 'targetsError'))
+    check('cluster: the crds stage carries the targetRef name', 'spec.deploy.targetRef.name' in steps['crds']['filter'], True)
+    for label, out, tag in (('hub', hub, 'Ready'), ('Healthy', healthy, 'Ready')):
+        check(f'cluster {label}: the pill is the conditions\'', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'green'}])
+    check('cluster Down: the pill is Unknown, gray', jq(template(header, 'tags'), down), [{'label': 'Unknown', 'color': 'gray'}])
+    check('cluster: the page draws the warning only when Down',
+          [items(o) for o in (hub, healthy, down)],
+          [['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
+           ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
+           ['composition-detail-page-header', 'composition-detail-cluster-down', 'composition-detail-status-row', 'composition-detail-tabs']])
+    check('cluster: the warning is declared by the page', 'composition-detail-cluster-down' in declared, True)
+    alert = named(docs, 'Alert', 'composition-detail-cluster-down')
+    check('cluster: the Alert is a warning with frame 11\'s words, no time',
+          (alert['spec']['widgetData']['type'], jq(template(alert, 'title'), down), alert['spec']['widgetData']['description']),
+          ('warning', 'prod-us is unreachable', 'This status was copied from the cluster before it went down and may be out of date.'))
+    check('cluster: the warning shows no number', any(ch.isdigit() for ch in alert['spec']['widgetData']['description']), False)
+    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    cluster_row = lambda out: [i['value'] for i in jq(meta, out) if i['label'] == 'Cluster']
+    check('cluster: the Metadata row, per case',
+          [cluster_row(o) for o in (hub, healthy, down, nocd)],
+          [['This platform'], ['prod-eu · Healthy'], ['prod-us · Down'], []])
+    actions = named(docs, 'Flex', 'composition-detail-actions')
+    acts = lambda out: [i['resourceRefId'] for i in jq(template(actions, 'items'), out)]
+    check('cluster: the link is in the header for a remote cluster only',
+          [('composition-detail-cluster' in acts(o)) for o in (hub, healthy, down, nocd)], [False, True, True, False])
+    check('cluster: the header keeps its other buttons in order', acts(down),
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-diagnose', 'composition-detail-sync',
+           'composition-detail-edit', 'composition-detail-more'])
+    check('cluster: every action it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
+    button = named(docs, 'Button', 'composition-detail-cluster')
+    check('cluster: the link goes to /clusters/{name}',
+          (jq(template(button, 'label'), down), jq(template(button, 'actions'), down)),
+          ('Cluster prod-us', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/prod-us'}]}))
+    health = named(docs, 'Card', 'card-composition-detail-health')
+    check('cluster: a remote composition\'s Conditions are said to be mirrored',
+          [jq(template(health, 'title'), o) for o in (hub, down)], ['Conditions', 'Conditions (mirrored)'])
+
     failures.extend(MISSING)
     for f in failures:
         print('FAIL', f)

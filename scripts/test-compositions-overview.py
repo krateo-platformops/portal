@@ -22,6 +22,12 @@ WHAT IT GUARDS:
   - ?view=table keeps today's server-paged table, filtered; the view and scope chips keep every
     param; Ask Agentiko keeps every param and names the view;
   - every widget of the page declares the page's filter keys;
+  - WHERE EACH COMPOSITION RUNS (remote-deploy J4): its blueprint's targetRef, else "This platform";
+    the target's connection read from the target in the CD's own namespace; a blueprint the caller
+    cannot read leaves the cluster empty, never "This platform"; a Down cluster makes the status
+    Unknown (not Ready, not Needs attention); ?cluster= filters, the chip group follows the facet,
+    the warning names a picked Down cluster; the krateo.io/target annotation and every Secret are
+    never read;
   - a paused composition never needs attention: not in Needs attention, its count, by kind,
     needing attention longest or Ask Agentiko's list; with only paused ones the default list is
     empty and its sentence points to the Paused chip, saying nothing is wrong;
@@ -33,6 +39,7 @@ Usage: test-compositions-overview.py [--crds DIR]. JQ=gojq runs the same on snow
 """
 import datetime
 import glob
+import json
 import importlib.util
 import os
 import re
@@ -45,7 +52,7 @@ tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
-KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'q', 'view']
+KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
 
 
 def ago(days):
@@ -75,10 +82,14 @@ WORK = ([comp(f'pub-{i:02d}', 'BuilderPublish', days=30 - i) for i in range(17)]
 PLATFORM = [comp('snowplow', 'Snowplow', platform=True), comp('authn', 'Authn', platform=True)]
 
 
-def resolve(extras, items=None, err=None):
+def resolve(extras, items=None, err=None, cds=None, targets=None):
     ra = CH.get('RESTAction', 'compositions-list')
     data = dict(extras)
     data['allCompositions'] = WORK + PLATFORM if items is None else items
+    if cds is not None:
+        data['cds'] = cds
+    if targets is not None:
+        data['targets'] = targets
     if err:
         data['allCompositionsError'] = [err]
     return tbi.jq(ra['spec']['filter'], data)
@@ -339,6 +350,148 @@ def check_filter_keys():
     return f
 
 
+def placed(name, kind, cd, cd_ns='team-a', **kw):
+    """A composition carrying the labels core-provider stamps, which is how compositions-list finds its CD."""
+    return dict(comp(name, kind, **kw), cd=cd, cdNs=cd_ns)
+
+
+# Three blueprints, three placements: the hub (no targetRef), prod-eu (Healthy) and prod-us (Down),
+# plus edge (its target is not listable by the caller) and a CD in a namespace the caller cannot list.
+# A second prod-us in another namespace is Healthy, to show the target is read in the CD's namespace.
+CDS = [{'name': 'web-bp', 'ns': 'team-a', 'target': ''}, {'name': 'pay-bp', 'ns': 'team-a', 'target': 'prod-eu'},
+       {'name': 'led-bp', 'ns': 'team-a', 'target': 'prod-us'}, {'name': 'edge-bp', 'ns': 'team-a', 'target': 'edge-milan'}]
+TARGETS = [{'name': 'prod-eu', 'ns': 'team-a', 'conn': 'Healthy'}, {'name': 'prod-us', 'ns': 'team-a', 'conn': 'Down'},
+           {'name': 'prod-us', 'ns': 'other', 'conn': 'Healthy'}]
+FLEET = [placed('hub-web', 'WebApp', 'web-bp'), placed('eu-pay', 'PaymentsApi', 'pay-bp'),
+         placed('us-ledger', 'PaymentsApi', 'led-bp'), placed('us-checkout', 'PaymentsApi', 'led-bp', ready='False', reason='Unavailable', msg='boom'),
+         placed('edge-1', 'EdgeApp', 'edge-bp'), placed('hidden', 'Probe', 'secret-bp'), comp('unlabelled', 'Probe')]
+
+
+def fleet(extras=None, items=None):
+    return resolve(extras or {'status': 'all'}, FLEET if items is None else items, cds=CDS, targets=TARGETS)
+
+
+def check_cluster_placement():
+    f = []
+    out = fleet()
+    got = {i['name']: (i['cluster'], i['clusterConn'], i['clusterHub'], i['clusterDown']) for i in out['list']}
+    expect(f, 'the hub: "This platform", no connection', got['hub-web'], ('This platform', '', True, False))
+    expect(f, 'a Healthy target, read in the CD namespace', got['eu-pay'], ('prod-eu', 'Healthy', False, False))
+    expect(f, 'a Down target, not the Healthy prod-us of another namespace', got['us-ledger'], ('prod-us', 'Down', False, True))
+    expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
+    expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
+    expect(f, 'a composition with no CD label leaves it empty too', got['unlabelled'], ('', '', False, False))
+    noread = resolve({'status': 'all'}, FLEET)
+    expect(f, 'with neither read, no composition is placed (no stage output)', {i['cluster'] for i in noread['list']}, {''})
+    return f
+
+
+def check_down_cluster_is_unknown():
+    f = []
+    out = fleet()
+    by = {i['name']: i for i in out['list']}
+    for n in ('us-ledger', 'us-checkout'):
+        i = by[n]
+        expect(f, f'{n}: Unknown, not what the last copy said', (i['state'], i['railState'], i['assessable']), ('unknown', 'unknown', False))
+        expect(f, f'{n}: the rail says why, with no time', (i['rail']['label'], i['rail']['reason']),
+               ('Cluster down', 'prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'))
+    expect(f, 'the real conditions are kept for whoever reads them', [c['status'] for c in by['us-checkout']['conditions'] if c['type'] == 'Ready'], ['False'])
+    expect(f, 'a NotReady copy on a Down cluster is not NotReady, and Needs attention is 0 (no NotReady chip at all)',
+           ([i['name'] for i in out['list'] if i['railState'] == 'failed'], [c for c in chips(out) if c[0] in ('NotReady', 'Needs attention')]),
+           ([], [('Needs attention', 0, False)]))
+    expect(f, 'the Unknown chip holds both, the Ready chip neither', ([c[1] for c in chips(out) if c[0] == 'Unknown'], [c[1] for c in chips(out) if c[0] == 'Ready']), ([2], [5]))
+    expect(f, 'the card says why in place of the frozen message', [r['description'] for r in out['rows'] if r['name'] == 'us-checkout'],
+           ['prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'])
+    expect(f, 'not assessable: out of the dashboard Pending figure', out['assessment']['notAssessable'], 2)
+    return f
+
+
+def check_cluster_filter_and_chips():
+    f = []
+    names = lambda out: sorted(i['name'] for i in out['filtered'])
+    expect(f, '?cluster=prod-us', names(fleet({'status': 'all', 'cluster': 'prod-us'})), ['us-checkout', 'us-ledger'])
+    expect(f, '?cluster= takes several, and the hub by its name', names(fleet({'status': 'all', 'cluster': 'prod-eu,This platform'})), ['eu-pay', 'hub-web'])
+    out = fleet()
+    expect(f, 'chips: All, This platform first, then the clusters by name; All is on',
+           [(c['label'], c['active']) for c in out['clusterChips']],
+           [('All', True), ('This platform', False), ('edge-milan', False), ('prod-eu', False), ('prod-us', False)])
+    out = fleet({'status': 'all', 'cluster': 'prod-us', 'scope': 'all', 'projects': 'team-a'})
+    expect(f, 'a picked cluster is on, All is off',
+           [(c['label'], c['active']) for c in out['clusterChips']][:1] + [(c['label'], c['active']) for c in out['clusterChips'] if c['active']],
+           [('All', False), ('prod-us', True)])
+    routes = {c['label']: c['route'] for c in out['clusterChips']}
+    expect(f, 'All clears the cluster and keeps the rest', routes['All'], '/compositions?projects=team-a&scope=all&status=all')
+    expect(f, 'the picked chip removes itself', routes['prod-us'], '/compositions?projects=team-a&scope=all&status=all')
+    expect(f, 'another chip adds itself to the picked ones', routes['prod-eu'],
+           '/compositions?projects=team-a&scope=all&status=all&cluster=prod-us%2Cprod-eu')
+    expect(f, 'the state chips keep ?cluster=', [c['route'] for c in out['stateChips']][1],
+           '/compositions?projects=team-a&scope=all&status=unknown&cluster=prod-us')
+    expect(f, 'a picked cluster is a toolbar chip, not an extra removable one', out['chips'], [])
+    expect(f, 'but it counts as a filter (the empty sentence knows)', out['filteredAny'], True)
+    only_hub = fleet(items=[FLEET[0], FLEET[5]])
+    expect(f, 'on a platform whose compositions all run here the group is not drawn', only_hub['clusterChips'], [])
+    expect(f, 'it is drawn while one is picked, so it can be removed',
+           [c['label'] for c in fleet({'status': 'all', 'cluster': 'prod-us'}, [FLEET[0], FLEET[5]])['clusterChips']], ['All', 'This platform', 'prod-us'])
+    expect(f, 'the cluster joins Ask Agentiko\'s view', 'Cluster: prod-us' in parse_qs(out['askHref'].partition('?')[2])['ask'][0], True)
+    return f
+
+
+def check_cluster_notice():
+    f = []
+    off = fleet()
+    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': ''})
+    expect(f, 'a Healthy cluster picked: no warning', fleet({'cluster': 'prod-eu'})['clusterNotice']['show'], False)
+    one = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
+    expect(f, 'a Down cluster picked: frame 10\'s words', one,
+           {'show': True, 'title': 'Filtered to prod-us, which is Down',
+            'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
+    mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
+    expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
+    page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))
+    expect(f, 'the page draws the warning under the figures, above the list', items(page),
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-stats', 'compositions-cluster-down', 'compositions-main'])
+    expect(f, 'and not otherwise', 'compositions-cluster-down' in items(w('Flex', 'page-compositions', fleet())), False)
+    alert = w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))
+    expect(f, 'the Alert is a warning with the computed words', (alert['type'], alert['title'], alert['description']),
+           ('warning', 'Filtered to prod-us, which is Down', 'Statuses below were copied before the cluster went down and may be out of date.'))
+    group = w('Flex', 'compositions-scope-group', fleet())
+    expect(f, 'the toolbar group carries the Cluster chips after the scope', items(group),
+           ['compositions-scope-label', 'compositions-scope-chips', 'compositions-cluster-label', 'compositions-cluster-chips'])
+    expect(f, 'and not on a platform with one place', items(w('Flex', 'compositions-scope-group', fleet(items=[FLEET[0]]))),
+           ['compositions-scope-label', 'compositions-scope-chips'])
+    chipw = w('Listy', 'compositions-cluster-chips', fleet())
+    expect(f, 'the chip Listy is the scope chips\' shape', (chipw['itemTemplate'], [c['label'] for c in chipw['dataSource']]),
+           ({'rowVariant': 'chip', 'primaryText': '{label}', 'navigateTo': '{route}'}, ['All', 'This platform', 'edge-milan', 'prod-eu', 'prod-us']))
+    return f
+
+
+def check_cluster_card_field():
+    f = []
+    out = fleet()
+    foot = {r['name']: r['foot'] for r in out['rows']}
+    expect(f, 'a card on a remote cluster names it', foot['eu-pay'].startswith('team-a · on prod-eu · created '), True)
+    expect(f, 'a card on a Down cluster says Down, and not "since" a state it cannot know', foot['us-ledger'].startswith('team-a · on prod-us (Down)'), True)
+    expect(f, 'a card on this platform is as it was', foot['hub-web'].startswith('team-a · created '), True)
+    return f
+
+
+def check_cluster_reads_nothing_it_must_not():
+    f = []
+    ra = CH.get('RESTAction', 'compositions-list')['spec']
+    api = {s['name']: s for s in ra['api']}
+    text = json.dumps(ra['api'])
+    expect(f, 'the krateo.io/target annotation is never read (core-provider ignores it under a local CD)', 'krateo.io/target' in text, False)
+    expect(f, 'no Secret, no kubeconfig reference', ('secrets' in text.lower(), 'kubeconfig' in text.lower()), (False, False))
+    for name, resource in (('cds', 'compositiondefinitions'), ('targets', 'kubernetestargets')):
+        step = api[name]
+        expect(f, f'{name}: a read as the caller, narrowed per namespace, that degrades',
+               (step['verb'], step['userAccessFilter']['resource'], step['userAccessFilter']['namespaceFrom'], step.get('continueOnError'), step.get('errorKey')),
+               ('GET', resource, '.metadata.namespace', True, name + 'Error'))
+    expect(f, 'targets projects only the verdict', 'status.connectionStatus' in api['targets']['filter'] and '.spec' not in api['targets']['filter'], True)
+    expect(f, 'a facet key is no stage or errorKey name', {'cluster'} & ({s['name'] for s in ra['api']} | {s.get('errorKey') for s in ra['api']}), set())
+    return f
+
+
 def check_stat_tiles_route():
     f = []
     extras = {'q': 'e', 'view': 'table', 'scope': 'all', 'projects': 'team-a', 'kind': 'WebApp', 'status': 'drift'}
@@ -448,7 +601,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_cards, check_charts,
+CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_cards, check_charts,
           check_narrowing, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

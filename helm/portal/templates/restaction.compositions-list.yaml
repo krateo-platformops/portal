@@ -306,7 +306,7 @@ spec:
     | ($cf.active) as $cAct
     | ([ $all[] | select(.clusterDown) | .cluster ] | unique) as $downNames
     | ([ $cAct[] | select(. as $n | any($downNames[]; . == $n)) ]) as $selDown
-    | ([ { label: "All", active: ($cAct | length) == 0, route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
+    | ([ { label: "All", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
        + [ $cf.values | sort_by((if .value == "This platform" then 0 else 1 end), .value)[] | . as $v
            | { label: .label, active: .active,
                route: fx_href("/compositions"; fx_set($p; "cluster"; ((if .active then ($cAct - [$v.value]) else ($cAct + [$v.value]) end) | join(",")))) } ]) as $clusterChips
@@ -314,10 +314,10 @@ spec:
     | ($selDown | length) as $nDown
     | (if $nDown == 0 then { show: false, title: "", description: "" }
        elif $nDown == ($cAct | length) then
-         { show: true, title: "Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down",
+         { show: true, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
            description: (if $nDown == 1 then "Statuses below were copied before the cluster went down and may be out of date." else "Statuses below were copied before the clusters went down and may be out of date." end) }
-       else { show: true, title: $downList + (if $nDown == 1 then " is" else " are" end) + " Down",
-              description: "Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date." } end) as $clusterNotice
+       else { show: true, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
+              description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
        | map(. + { age: (if .since == null then null else (($now - .since) / 60) end) })) as $attn
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
