@@ -58,7 +58,8 @@ spec:
           readyNotSet: orange
           unknown: gray
           {{/* Ready=False split by reason: `converging` (Pending/Updating) is progress and must not
-               be red; `terminal` (DriftNotConverging/AuthorizationDenied) is a stopped controller
+               be red; `terminal` (DriftNotConverging/AuthorizationDenied, and the oasgen SpecChange* reasons that
+               say an edit was never sent) is a stopped controller
                waiting on a human, so it is red like any failure but ranks below one. */}}
           converging: orange
           terminal: red
@@ -75,7 +76,7 @@ spec:
            covers every state the RA emits, like the colour map. */}}
       health: '{health}'
       primaryText: '{kind}'
-      subPrimaryText: '{name}'
+      subPrimaryText: '{sub}'
       {{/* Single-token label computed server-side (stateLabel); a filled Tag, not bare text. */}}
       secondaryText: '{stateLabel}'
       secondaryTextAsTag: true
@@ -85,6 +86,6 @@ spec:
            letter. Re-casing in the chart is what the status-pill rule forbids — a label describing
            a Kubernetes resource state is a single PascalCase token from the object, and
            `ReadyNotSetAfterObserve` cannot be produced by capitalising anything. */}}
-      expression: '${ {healthy: "ready", drift: "notSynced", pending: "pending", failed: "notReady", unread: "excluded", notObserved: "unknown", readyNotSet: "pending", unknown: "unknown", converging: "pending", terminal: "notReady", noReadiness: "unknown", notFound: "notReady"} as $health | (.resources // []) | map({ kind: .kind, name: .name, ns: .ns, state: .state, stateLabel: .stateLabel, navHref: .navHref, health: ($health[.state] // "") }) }'
+      expression: '${ {healthy: "ready", drift: "notSynced", pending: "pending", failed: "notReady", unread: "excluded", notObserved: "unknown", readyNotSet: "pending", unknown: "unknown", converging: "pending", terminal: "notReady", noReadiness: "unknown", notFound: "notReady"} as $health | (.resources // []) | map({ kind: .kind, name: .name, sub: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end), ns: .ns, state: .state, stateLabel: .stateLabel, navHref: .navHref, health: ($health[.state] // ""), detail: (.detail // ""), action: (.action // "") }) }'
   resourcesRefs:
     items: []

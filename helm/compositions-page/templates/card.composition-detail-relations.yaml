@@ -13,6 +13,7 @@ spec:
     title: Relations
     titleVariant: eyebrow
     variant: outlined
+    tooltip: Edits made before the provider's 1.8.1 upgrade aren't detected until the resource is edited again.
     items:
       - resourceRefId: list-composition-detail-relations
   resourcesRefs:
