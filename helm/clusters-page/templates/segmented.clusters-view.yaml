@@ -1,6 +1,6 @@
-{{/* "Cards | Table", top right of the clusters card: the same clusters as one card each or as the
+{{/* "Summary | Full list", top right of the clusters card: the same clusters as one card each or as the
      table (?view=table). Cards are the default, so picking them removes ?view; ?health and ?q stay, so
-     a chip picked on one view stays picked on the other. The same values, default and param as
+     a chip picked on one view stays picked on the other. The same labels, values, default and param as
      segmented.compositions-view.yaml (queryParam view, defaultValue summary, table), so the
      two root pages answer the same URL the same way. */}}
 kind: Segmented
@@ -19,8 +19,8 @@ spec:
     size: small
     options:
     - value: summary
-      label: Cards
+      label: Summary
     - value: table
-      label: Table
+      label: Full list
   resourcesRefs:
     items: []
