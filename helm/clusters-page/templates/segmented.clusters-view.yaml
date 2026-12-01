@@ -1,0 +1,24 @@
+{{/* "Table | Cards", top right of the clusters card: the same clusters as the table or as one card
+     each (?view=cards). Table is the default, so picking it removes ?view; ?health and ?q stay, so a
+     chip picked on one view stays picked on the other. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    queryParam: view
+    ariaLabel: Clusters view
+    defaultValue: table
+    size: small
+    options:
+    - value: table
+      label: Table
+    - value: cards
+      label: Cards
+  resourcesRefs:
+    items: []

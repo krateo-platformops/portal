@@ -1,0 +1,28 @@
+{{/* The Health chips: Needs attention (Down or Unknown, the page's default) · Down · Unknown ·
+     Healthy · All, each with its count over the clusters the search leaves. One data-driven Listy
+     (chip) whose state is URL state: each chip navigates to /clusters?health=<key>. The chips, their
+     counts, routes and which is selected all come from clusters-list (`.chips`); this widget only
+     draws them. Each route keeps ?q and ?view. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-health-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .chips // [] }'
+  resourcesRefs:
+    items: []

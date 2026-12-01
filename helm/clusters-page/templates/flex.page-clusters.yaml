@@ -1,6 +1,29 @@
-{{/* Convention page root for /clusters — header (title + subtitle stack, with the primary */}}
-{{/* "Register cluster" CTA on the right) above the cluster-registry table. The sidebar-nav */}}
-{{/* `clusters` entry points here (page-<slug> convention). Mirrors flex.page-compositions. */}}
+{{/* Convention page root for /clusters (the compositions root's layout, over the registry of
+     KubernetesTargets). The sidebar-nav `clusters` entry points here (page-<slug> convention).
+     Top to bottom:
+       - the header, with Ask Agentiko and Register cluster (the one primary);
+       - the Health chips (Needs attention by default) and, on the same row, the search;
+       - the five figures: Clusters, Healthy, Down, Unknown, Compositions remote;
+       - one row: the clusters on the left two thirds (the table, or with ?view=cards one card per
+         cluster), the Down-longest and By-health cards on the right third.
+
+     IT READS clusters-list AND TEMPLATES ITS ITEMS, from the same RESTAction, with the same
+     keyExtras as every widget below, so none can disagree about which clusters there are:
+       read failed        -> header, result.clusters-unavailable. No chips and no figures: their zeros
+                             would describe a registry nobody read.
+       registry is empty  -> header, [warning], result.clusters-empty, which says what to do next.
+       otherwise          -> header, [warning], toolbar, figures, the row; inside the clusters card
+                             the table, the cards, or result.clusters-empty when the chip or search
+                             holds none.
+     The warning (alert.clusters-partial) is drawn only when a blueprint the caller can read names a
+     cluster this list does not hold (the caller may not list it), and then once, above everything
+     else. It is never drawn over a failed read: a failed read leaves every cluster missing.
+
+     krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
+     fails any widget reachable from here whose keyExtras misses one, because snowplow declines to
+     cache a widget that receives an extra it does not declare (F6).
+
+     allowedResources lists the child PLURALS: adding a widget below means adding its plural here. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,18 +35,37 @@ metadata:
     "krateo.io/nav-label": "Clusters"
     "krateo.io/nav-order": "32"
     "krateo.io/nav-path": "/clusters"
+    "krateo.io/filter-keys": "health,q,view"
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
-    - flexes
-    - tables
+    - alerts
+    - results
+    - rows
+    - listies
     vertical: true
     gap: middle
     items:
     - resourceRefId: clusters-page-header
-    - resourceRefId: clusters-table
+    - resourceRefId: clusters-toolbar
+    - resourceRefId: clusters-stats
+    - resourceRefId: clusters-main
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ [ { resourceRefId: "clusters-page-header" } ]
+      + (if (.failed // false) then [ { resourceRefId: "clusters-unavailable" } ]
+         else
+           (if (.partial.show // false) then [ { resourceRefId: "clusters-partial" } ] else [] end)
+           + (if (.registry // 0) == 0 then [ { resourceRefId: "clusters-empty" } ]
+              else [ { resourceRefId: "clusters-toolbar" }, { resourceRefId: "clusters-stats" }, { resourceRefId: "clusters-main" } ] end)
+         end) }
   resourcesRefs:
     items:
     - id: clusters-page-header
@@ -32,9 +74,39 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
-    - id: clusters-table
+    - id: clusters-partial
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: clusters-table
+      name: clusters-partial
       namespace: {{ $.Values.namespace }}
-      resource: tables
+      resource: alerts
+      verb: GET
+    - id: clusters-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: clusters-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: clusters-toolbar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-toolbar
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: clusters-stats
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-stats
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: clusters-main
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
       verb: GET

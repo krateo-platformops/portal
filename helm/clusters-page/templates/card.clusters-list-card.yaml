@@ -1,0 +1,60 @@
+{{/* The clusters, two thirds of the row: "Table | Cards" top right, then the table (the default) or,
+     with ?view=cards, one card per cluster in the picked health. When the chip or the search holds
+     none, the sentence that says why (result.clusters-empty).
+
+     THE PHONE. No widget measures its width, so the table does not turn into cards by itself: on a
+     narrow screen the person picks Cards, which the compositions root does the same way (its cards
+     are the default there). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-list-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Clusters
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: clusters-view
+    allowedResources:
+    - tables
+    - listies
+    - results
+    - segmenteds
+    items:
+    - resourceRefId: clusters-table
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.matched // 0) == 0 then [ { resourceRefId: "clusters-empty" } ] elif .view == "cards" then [ { resourceRefId: "clusters-cards" } ] else [ { resourceRefId: "clusters-table" } ] end }'
+  resourcesRefs:
+    items:
+    - id: clusters-view
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-view
+      namespace: {{ $.Values.namespace }}
+      resource: segmenteds
+      verb: GET
+    - id: clusters-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: clusters-cards
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-cards
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: clusters-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET

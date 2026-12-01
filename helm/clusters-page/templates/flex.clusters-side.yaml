@@ -1,0 +1,38 @@
+{{/* The side cards, one third of the row, top to bottom: the clusters Down the longest (only while
+     there are any) and the clusters by health. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: clusters-by-health-card
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if ((.downLongest // []) | length) > 0 then [ { resourceRefId: "clusters-down-longest-card" } ] else [] end) + [ { resourceRefId: "clusters-by-health-card" } ] }'
+  resourcesRefs:
+    items:
+    - id: clusters-down-longest-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-down-longest-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: clusters-by-health-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-by-health-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

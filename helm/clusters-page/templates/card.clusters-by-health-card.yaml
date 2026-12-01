@@ -1,0 +1,26 @@
+{{/* "By health": the clusters in view in each health, as a donut (piechart.clusters-by-health). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-by-health-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    title: "By health"
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - piecharts
+    items:
+    - resourceRefId: clusters-by-health
+  resourcesRefs:
+    items:
+    - id: clusters-by-health
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-by-health
+      namespace: {{ $.Values.namespace }}
+      resource: piecharts
+      verb: GET

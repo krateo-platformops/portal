@@ -1,0 +1,22 @@
+{{/* Search: a cluster's name, namespace, Kubernetes version, why label or Secret name,
+     case-insensitive, written to ?q= on Enter and removed when cleared. clusters-list applies it to
+     the whole page (the chips, the figures, the cards). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    name: q
+    queryParam: q
+    {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
+    {{/* box reads as broken while the user types. */}}
+    placeholder: Search clusters · press Enter
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

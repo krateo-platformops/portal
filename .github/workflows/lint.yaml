@@ -631,6 +631,29 @@ jobs:
           python3 scripts/test-service-desk.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-service-desk.py --floor
 
+  # The /clusters root over the chart's own jq (the chips, the figures, Why, the namespace rule, the empty,
+  # unreadable and partial-permission sentences), with every widget it resolves validated against
+  # frontend-crds at the floor clusters-page declares. Its own job: it pulls the CRDs, as service-desk does.
+  clusters-root:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Clusters root, over the chart's own jq, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          python3 scripts/test-clusters-root.py --floor
+
   incident-reanalyze:
     runs-on: ubuntu-latest
     steps:

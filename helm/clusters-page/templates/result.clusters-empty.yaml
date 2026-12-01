@@ -1,0 +1,30 @@
+{{/* What the page says when there is no cluster to show, drawn by the page root IN PLACE OF the
+     toolbar and the table when nothing is registered, and by the clusters card in place of the
+     table when the chip or the search holds none (the Table hard-codes "No rows").
+
+     The sentence is clusters-list's `emptyTitle`/`emptyText`, worded per case (nothing registered,
+     nothing needs attention, nothing Down, a search that matches nothing, a ?health= that is not
+     one) because what to do next differs. It is never drawn on a failed read:
+     result.clusters-unavailable is. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No cluster is registered yet.
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ if (.emptyTitle // "") != "" then .emptyTitle else "No cluster is registered yet." end }'
+    - forPath: subTitle
+      expression: '${ .emptyText // "" }'
+  resourcesRefs:
+    items: []

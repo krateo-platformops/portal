@@ -1,0 +1,32 @@
+{{/* The clusters in view by health (Healthy, Down, Unknown), a state with none left out. Green, red
+     and gray, the table's pill colours; the legend carries the words, so colour is never the only
+     signal. */}}
+kind: PieChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-by-health
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    angleField: count
+    colorField: health
+    colorMap:
+      Healthy: green
+      Down: red
+      Unknown: gray
+    innerRadius: 60
+    legend: true
+    legendPosition: right
+    height: 180
+    data: []
+  widgetDataTemplate:
+  - forPath: data
+    expression: '${ .byHealth // [] }'
+  resourcesRefs:
+    items: []

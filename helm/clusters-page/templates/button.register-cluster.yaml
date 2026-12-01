@@ -6,6 +6,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [health, q, view]
   widgetData:
     label: Register cluster
     type: primary
