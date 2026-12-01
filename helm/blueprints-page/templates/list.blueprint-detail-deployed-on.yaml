@@ -1,0 +1,43 @@
+{{/* The definitions of this blueprint's chart, one row each (blueprint-detail `deployedOn.rows`): the cluster
+     ("This platform (hub)", or the target), the target's health as every cluster picker reads it (a Tag: Healthy,
+     Down, Below 1.36, Not ready, Unknown; none for the hub), then the definition's name, how many compositions run
+     from it and, when something is wrong, why. A remote row opens the cluster's page (/clusters/{namespace}/{name});
+     the hub row has no page of its own and does not navigate. The dot is the worst of the target's health and the
+     definition's state, so a partial failure is visible at a glance. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-deployed-on
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      navigateTo: '{href}'
+      iconVariant: dot
+      color:
+        value: '{color}'
+        map:
+          green: green
+          orange: orange
+          red: red
+          gray: gray
+        default: gray
+      primaryText: '{cluster}'
+      subPrimaryText: '{detail}'
+      secondaryText: '{healthLabel}'
+      secondaryTextAsTag: true
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .deployedOn.rows // [] }'
+  resourcesRefs:
+    items: []

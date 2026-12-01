@@ -92,7 +92,7 @@ def expect(f, what, got, want):
 
 
 def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, reason=None, ready=None,
-           secret=None, secret_ns=None, key='kubeconfig', rv=None):
+           secret=None, secret_ns=None, key='kubeconfig', rv=None, used_by=None):
     """A KubernetesTarget as the apiserver serves it. A Down one carries Ready=False and the message
     core-provider writes; `reason` is its structured Ready.reason (2.13.155), absent for an older one."""
     st = {'connectionStatus': conn, 'version': version}
@@ -111,6 +111,8 @@ def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='
         if msg:
             c['message'] = msg
         st['conditions'] = [c]
+    if used_by is not None:
+        st['usedBy'] = used_by
     return {'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(86400 * 3)},
             'spec': {'kubeconfigRef': {'name': secret or name + '-kubeconfig', 'namespace': secret_ns or ns, 'key': key}}, 'status': st}
 
@@ -744,10 +746,54 @@ def check_the_chart_leaves_the_old_spoke_values_behind(chart):
     return f
 
 
+def used_by(count, names=None, truncated=False):
+    """status.usedBy as core-provider 2.13.155 writes it: definitions only, sorted, at most 100 names."""
+    names = names if names is not None else [f'def-{i:03d}' for i in range(min(count, 100))]
+    return {'definitionCount': count, 'definitions': [{'name': n} for n in names], 'truncated': truncated, 'observedAt': ts(30)}
+
+
+def check_used_by_is_the_definition_count_when_present(chart):
+    f = []
+    # ABSENT (a core-provider before 2.13.155): the scan of the definitions the caller may list, as ever.
+    targets, cds, comps = down_fleet(reason='Unreachable')
+    out, _ = run(chart, targets, cds, comps)
+    expect(f, 'absent: the scan counts (2 definitions)', (out['blueprintCount'], [i['value'] for i in out['overview'] if i['label'] == 'Blueprints']), (2, ['2']))
+    # PRESENT: the count is usedBy's and the scan's is not shown beside it. 7 definitions, the caller sees 2.
+    targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable',
+                        used_by=used_by(7, ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf']))
+    out, _ = run(chart, targets, cds, comps)
+    expect(f, 'present: one figure, usedBy\'s', (out['blueprintCount'], [i['value'] for i in out['overview'] if i['label'] == 'Blueprints']), (7, ['7']))
+    desc = out['retire']['notices'][0]['description']
+    expect(f, 'retire names usedBy\'s definitions and not the scan\'s', desc[1], '7 blueprints: alpha, bravo, charlie, delta, echo, foxtrot, golf')
+    expect(f, 'the scan\'s names are nowhere in the impact', any('payments-api' in line for line in desc), False)
+    expect(f, 'the compositions line still comes from the hub scan (usedBy counts definitions only)', desc[2].startswith('3 compositions: '), True)
+    # TRUNCATED: 100 names for 130 definitions; the sentence shows eight and "and N more", the count is the true one.
+    targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable',
+                        used_by=used_by(130, truncated=True))
+    out, _ = run(chart, targets, cds, comps)
+    expect(f, 'truncated: the true count', out['blueprintCount'], 130)
+    expect(f, 'truncated: eight names and "and N more"', out['retire']['notices'][0]['description'][1],
+           '130 blueprints: def-000, def-001, def-002, def-003, def-004, def-005, def-006, def-007 and 122 more')
+    # PRESENT AND ZERO beats a scan that sees definitions: never both. No composition to keep it in use.
+    targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable', used_by=used_by(0))
+    out, _ = run(chart, targets, cds, {})
+    expect(f, 'zero in usedBy is zero, whatever the scan sees', (out['blueprintCount'], out['retire']['blocked']), (0, False))
+    # PRESENT, and the definitions cannot be read by the caller: usedBy still blocks Retire, which the scan could not.
+    targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable', used_by=used_by(2, ['a', 'b']))
+    out, _ = run(chart, targets, Err(UNAVAILABLE_503), {})
+    expect(f, 'definitions unread: usedBy is the count and blocks Retire', (out['blueprintCount'], out['retire']['blocked'], out['retire']['notices'][0]['description'][1]),
+           (2, True, '2 blueprints: a, b'))
+    # ABSENT and unread: a dash, as before.
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY)], Err(UNAVAILABLE_503), {})
+    expect(f, 'absent and unread: a dash, never a 0', (out['blueprintCount'], [i['value'] for i in out['overview'] if i['label'] == 'Blueprints']), (None, ['—']))
+    return f
+
+
 CHECKS = [check_each_reason, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_a_private_chart_on_a_remote_target, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
-          check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind]
+          check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,
+          check_used_by_is_the_definition_count_when_present]
 
 
 def main():

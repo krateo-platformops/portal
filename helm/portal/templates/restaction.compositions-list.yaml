@@ -103,7 +103,7 @@ spec:
       namespaceFrom: .metadata.namespace
     filter: >
       [.allCompositions.items[]?
-       | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+       | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
   {{/* widgets share this RA and read `.list` for totals, so it must NOT be date/status */}}
   {{/* filtered. The compositions PAGE reads `.filtered` (status + time-window applied) and */}}
@@ -176,6 +176,7 @@ spec:
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
+    {{- include "portal.placementDefs" . | nindent 4 }}
     def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
@@ -216,7 +217,12 @@ spec:
          the target is looked up in THAT namespace, where core-provider resolves it. No row for the CD
          (the caller may not list it, or the composition carries no label) leaves the cluster empty,
          which is neither the hub nor a remote cluster. The target's probe verdict is Healthy, Down, or
-         Unknown for anything else, and for a target the caller may not list. */}}
+         Unknown for anything else, and for a target the caller may not list. 
+         THE COMPOSITION'S OWN PLACEMENT WINS when core-provider 2.13.155 or later wrote one (status.placement,
+         portal.placementDefs, _placement.tpl): Placed is quiet however old its copy (no stale verdict: a result computed from `now`
+         freezes in snowplow's cache), and TargetNotFound, TargetUnreachable, TargetNotSeeded and MirrorFailing each say so. Absent (an older
+         core-provider, or a composition that runs here), the target's probe verdict above is the fallback,
+         exactly as before. A status that is not a current reading (statusUntrusted) reads Unknown. */}}
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
     | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
@@ -226,11 +232,16 @@ spec:
           elif $t == "" then { cluster: "This platform", clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
             | { cluster: $t, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
-      def downOverride: if .clusterDown then . + { state: "unknown", railState: "unknown", assessable: false,
-          rail: { percent: 0, state: "notAssessable", label: "Cluster down",
-                  reason: (.cluster + " is unreachable. This status was copied from the cluster before it went down and may be out of date.") } } else . end;
+      def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
+        | (if $n.known and $r.cluster == "" and (($r.placement.target // "") | type == "string" and . != "") then { cluster: $r.placement.target, clusterHub: false, clusterConn: "Unknown" } else {} end) as $fill
+        | ($r + $fill) as $r2
+        | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
+        | $r2 + { clusterDown: (if $n.known then $n.down else $r2.clusterDown end), statusUntrusted: (if $n.known then $n.untrusted else $r2.clusterDown end), clusterTone: $tone, placeState: $n.state, placeLabel: $n.label, placeText: $n.text, placeShow: $n.show };
+      def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,
+          rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
+                  reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status was copied from the cluster before it went down and may be out of date.") end) } } else . end;
     now as $now
-    | ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.unreadable as $unreadable | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $unreadable then "unreadable" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: (($silent or $unreadable) | not), rail: (if ($silent or $unreadable) then {percent: 0, state: (if $silent then "notAssessable" else "unreadable" end), label: (if $silent then "No signal" else "Children unreadable" end), reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and (.reason == "ZeroEvidence" or .reason == "ChildrenForbidden")) | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + placeOf) | map(downOverride)) as $all
+    | ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.unreadable as $unreadable | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $unreadable then "unreadable" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: (($silent or $unreadable) | not), rail: (if ($silent or $unreadable) then {percent: 0, state: (if $silent then "notAssessable" else "unreadable" end), label: (if $silent then "No signal" else "Children unreadable" end), reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and (.reason == "ZeroEvidence" or .reason == "ChildrenForbidden")) | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
     | $all as $dated
     | ($dated | map(select(if $scope == "all" then true elif $scope == "platform" then .platform else (.platform | not) end))) as $scoped
     | ($all | map(select(.assessable | not)) | length) as $na
@@ -376,11 +387,11 @@ spec:
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | {
-                  name, ns, kind, cluster, clusterConn,
+                  name, ns, kind, cluster, clusterConn, placeState, placeText,
                   stateLabel: ($stateNames[.railState] // .railState),
                   tone: .railState,
-                  description: (why | if . == "" then "—" else cap(220) end),
-                  foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" else "" end) else "" end)
+                  description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "—" else cap(220) end) end),
+                  foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
                          + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)

@@ -1,11 +1,21 @@
-{{/* The warning under the header of a composition whose cluster is Down (remote-deploy mockup frame 11).
-     A composition on a remote cluster is mirrored up to this platform, status included, so while the
-     cluster is down the status here is the last copy taken before it went down. This says so, once, and
-     the header pill reads Unknown.
+{{/* The warning under the header of a composition whose status is not a current reading (remote-deploy
+     mockup frame 11). A composition on a remote cluster is mirrored up to this platform, status included,
+     so while the cluster cannot be reached, or the blueprint is not on the cluster,
+     the status here is the last copy taken. This says so, once, and the header pill reads Unknown.
 
-     DRAWN ONLY WHILE THE CLUSTER IS DOWN (page-composition-detail adds it from `cluster.down`). SHOWS NO
-     TIME: core-provider records no last-mirrored time on the composition (no condition, no field), so
-     a number of minutes would be invented. The copy is frame 11's, word for word. */}}
+     The words come from composition-detail's `placement` (one reading for every surface,
+     portal.placementDefs). With a status.placement (core-provider 2.13.155) the title is the state's label
+     (Cluster unreachable, Cluster not found, Blueprint not on cluster, Copy to cluster
+     failing) and the text names the cluster and carries the message; a state with no copy of its own
+     (Pending, AnnotationIgnored) is an info Alert with the state's name and the message. Without one, only
+     a Down cluster draws it, in the words this Alert always used.
+
+     DRAWN ONLY WHEN THERE IS SOMETHING TO SAY (page-composition-detail adds it from `placement.show`). A
+     Placed composition draws none, however old its last mirror: there is no stale verdict, because one computed
+     in a RESTAction freezes in snowplow's cache. How long ago it was mirrored is the browser's, a Descriptions
+     item in the Metadata card and the header subtitle, from lastMirroredAt. The widget keeps its name, which
+     the page
+     and its tests refer to. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,6 +35,10 @@ spec:
     showIcon: true
   widgetDataTemplate:
     - forPath: title
-      expression: '${ ((.cluster.name // "") | if . == "" then "A cluster" else . end) + " is unreachable" }'
+      expression: '${ .placement.title // "A cluster is unreachable" }'
+    - forPath: description
+      expression: '${ .placement.text // "" }'
+    - forPath: type
+      expression: '${ .placement.type // "warning" }'
   resourcesRefs:
     items: []
