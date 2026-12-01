@@ -20,7 +20,7 @@
   by targetNotices. A target is offered only from the namespace the CompositionDefinition will live in,
   the only place core-provider resolves a targetRef.
 
-  Defs only; no single quote, so it can open a jq program in a filter block or a single-quoted string.
+  Defs only (and `#` comment lines): it opens a jq program in a filter block, never a single-quoted string.
   Inputs, by def: belowFloor takes a version string; reasonLabel a Ready reason (string); targetRow a
   KubernetesTarget as the apiserver serves it; targetChoices a list of targetRow outputs.
 */}}
@@ -34,5 +34,10 @@ def targetClass: (.version | belowFloor) as $old | if .conn == "Down" then "down
 def targetLabel: (.reason | reasonLabel) as $r | if $r != null then $r elif .msg != "" then (whyLabel(.msg) | .[0:140]) else "" end;
 def targetWhy: targetLabel as $l | if .class == "down" then (.name + " is Down" + (if $l != "" then ": " + $l else "" end)) elif .class == "below" then (if .version != "" then (.name + " runs " + .version + ", below the 1.36 floor") else (.name + " is below the 1.36 floor") end) elif .class == "notready" then (.name + " is not ready" + (if $l != "" then ": " + $l else "" end)) elif $l != "" then (.name + " is not ready: " + $l) else (.name + " has not been probed yet") end;
 def targetChoices($targets; $ns): [ ($targets // [])[] | select(.namespace == $ns) | . + { class: targetClass } ] as $mine | { allowed: ([ $mine[] | select(.class == "ok") | .name ] | unique), excluded: ([ $mine[] | select(.class != "ok") | { name, class, text: targetWhy } ] | sort_by(.name)) };
-def targetNotices($c; $failed): (if $failed then [ { type: "warning", title: "The clusters could not be read", description: ["Only this platform (hub) is offered. Try again, or ask a platform admin whether you may list clusters."] } ] else [] end) + (($c.excluded | length) as $n | if $n == 0 then [] else [ { type: "warning", title: (if $n == 1 then "1 cluster is left out" else (($n | tostring) + " clusters are left out") end), description: ([ $c.excluded[0:8][] | .text + "." ] + (if $n > 8 then [ "and " + (($n - 8) | tostring) + " more." ] else [] end)) } ] end);
+# THE PRIVATE-CHART RULE (core-provider#759). A remote cluster pulls the chart itself and needs the chart credential Secret on
+# it, which core-provider does not copy yet, so a blueprint whose chart has spec.chart.credentials cannot install remotely. TEMPORARY:
+# remove once the core-provider release with the #759 fix is pinned, by making the body of privateChartRule just `.`; the notice
+# in targetNotices then never fires and nothing else changes. Input: targetChoices output; $spec: the origin CD spec.
+def privateChartRule($spec): if ((($spec.chart // {}).credentials // {}) | length) > 0 then (.allowed = [] | .privateChart = true) else . end;
+def targetNotices($c; $failed): (if $c.privateChart == true then [ { type: "warning", title: "This blueprint's chart is private", description: ["This blueprint's chart is private. Remote clusters can't pull private charts until core-provider copies the chart credential to them (core-provider#759)."] } ] else [] end) + (if $failed then [ { type: "warning", title: "The clusters could not be read", description: ["Only this platform (hub) is offered. Try again, or ask a platform admin whether you may list clusters."] } ] else [] end) + (($c.excluded | length) as $n | if $n == 0 then [] else [ { type: "warning", title: (if $n == 1 then "1 cluster is left out" else (($n | tostring) + " clusters are left out") end), description: ([ $c.excluded[0:8][] | .text + "." ] + (if $n > 8 then [ "and " + (($n - 8) | tostring) + " more." ] else [] end)) } ] end);
 {{- end -}}

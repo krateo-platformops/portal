@@ -21,6 +21,8 @@ WHAT IT PINS, because each is a way the picker could send a deployment somewhere
   - The hub is worded "This platform (hub)", never the `local` sentinel. In Deploy to clusters it is
     one of the choices; in Marketplace install it is the default of "Deploy to cluster" and, chosen,
     leaves no spec.deploy in the POSTed definition.
+  - A blueprint whose chart is private (spec.chart.credentials) offers only the hub, with a notice, until
+    core-provider#759 copies the credential to a remote cluster (privateChartRule; temporary).
   - A list that could not be read is said, and offers only the hub: it is not "no clusters".
   - Deploy to clusters carries the origin CompositionDefinition's WHOLE spec but its deploy (chart
     with its credentials, upgradePolicy, controller, apiRef, statusDataTemplate), with the form's
@@ -104,9 +106,11 @@ def fleet_targets():
     ]
 
 
+# A private chart: credentials set (core-provider#759 keeps it off remote clusters for now).
+CREDENTIALS_REF = {'username': 'ci', 'passwordRef': {'name': 'ghcr', 'namespace': NS, 'key': 'token'}}
+
 ORIGIN_SPEC = {
     'chart': {'url': 'oci://ghcr.io/example-org/charts/payments-api', 'version': '1.4.2',
-              'credentials': {'username': 'ci', 'passwordRef': {'name': 'ghcr', 'namespace': NS, 'key': 'token'}},
               'insecureSkipVerifyTLS': True},
     'upgradePolicy': 'Manual',
     'controller': {'resyncInterval': '4h', 'workers': 2},
@@ -247,12 +251,12 @@ def check_fleet_carries_the_origin_spec(chart):
     expect(f, 'named <prefix>-<cluster>', name, 'payments-api-prod-eu')
     want = copy.deepcopy(ORIGIN_SPEC)
     want['deploy'] = {'targetRef': {'name': 'prod-eu'}}
-    expect(f, 'the spec: the origin\'s, with the target as its deploy (credentials, policy, controller, apiRef, statusDataTemplate kept)', spec, want)
+    expect(f, 'the spec: the origin\'s, with the target as its deploy (chart settings, policy, controller, apiRef, statusDataTemplate kept)', spec, want)
     # The form's chart fields win; an empty one never blanks the origin's.
     values['chart'] = {'url': ORIGIN_SPEC['chart']['url'], 'repo': '', 'version': '1.5.0'}
     _, spec = fleet_values(chart, out, ex, values)
-    expect(f, 'an edited chart version wins, credentials stay', (spec['chart']['version'], spec['chart']['credentials'], 'repo' in spec['chart']),
-           ('1.5.0', ORIGIN_SPEC['chart']['credentials'], False))
+    expect(f, 'an edited chart version wins, the rest of the chart stays', (spec['chart']['version'], spec['chart']['insecureSkipVerifyTLS'], 'repo' in spec['chart']),
+           ('1.5.0', True, False))
     # The hub: its own wording, a name that is a valid object name, and no deploy at all.
     values['clusters'] = HUB
     name, spec = fleet_values(chart, out, ex, values)
@@ -280,6 +284,33 @@ def check_fleet_lands_on_the_blueprint(chart):
            (action['fanOutPath'], 'onEventNavigateTo' in action), ('clusters', False))
     out, ex = fleet(chart, [], extras={})
     expect(f, 'with no blueprint named: the blueprints list', tbi.widget(chart, 'Form', 'fleet-rollout', FLEET_ROUTE, out, ex), '/blueprints')
+    return f
+
+
+def check_a_private_chart_offers_only_the_hub(chart):
+    """core-provider#759: a remote cluster cannot pull a private chart yet. TEMPORARY rule; when it is
+    removed this check goes with it."""
+    f = []
+    private = origin_cd()
+    private['spec']['chart']['credentials'] = CREDENTIALS_REF
+    out, ex = fleet(chart, fleet_targets(), cd=private)
+    expect(f, 'private chart: only the hub', enum_of(out), [HUB])
+    titles = [n['title'] for n in notices_of(out)]
+    expect(f, 'the private-chart warning comes first', titles[0], "This blueprint's chart is private")
+    expect(f, 'its wording', notices_of(out)[0]['description'],
+           ["This blueprint's chart is private. Remote clusters can't pull private charts until core-provider copies the chart credential to them (core-provider#759)."])
+    # The hub still deploys, with the credentials carried.
+    values = {'name': 'payments-api', 'clusters': HUB, 'chart': {'url': ORIGIN_SPEC['chart']['url'], 'repo': '', 'version': '1.4.2'}}
+    _, spec = fleet_values(chart, out, ex, values)
+    expect(f, 'hub keeps the credentials', spec['chart']['credentials'], CREDENTIALS_REF)
+    # A public chart is unaffected, and so is an empty credentials object.
+    for credentials in (None, {}):
+        cd = origin_cd()
+        if credentials is not None:
+            cd['spec']['chart']['credentials'] = credentials
+        out, _ = fleet(chart, fleet_targets(), cd=cd)
+        expect(f, f'public chart ({credentials!r}): the usual list', enum_of(out), [HUB, 'ok-2', 'prod-eu'])
+        expect(f, f'public chart ({credentials!r}): no private-chart notice', [n['title'] for n in out['notices'] if 'private' in n['title']], [])
     return f
 
 
@@ -385,7 +416,7 @@ def check_the_forms_declare_the_notices(chart):
 
 FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason,
                 check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
-                check_fleet_lands_on_the_blueprint, check_the_button_says_deploy_to_clusters]
+                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_only_the_hub, check_the_button_says_deploy_to_clusters]
 INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_posts_no_deploy_for_the_hub,
                   check_install_with_no_registered_cluster_is_unchanged, check_the_forms_declare_the_notices]
 
