@@ -40,6 +40,12 @@
      reason. The portal EXPLAINS ONLY: it never offers or sets core.krateo.io/abandon-projected-credentials. A
      target being deleted shows "Retiring: waiting for credential copies to be removed", with no Edit or Retire.
 
+     SEED OWNERSHIP (core-provider 2.13.156, #767). The SeedOwnership condition says whether the objects core-provider
+     uses on the cluster are ones it created. SeedObjectsNotOwned (False) is a warning that lists them, from the
+     message as it is; SeedOwnershipUnknown (Unknown) is an info row with the message as it is; SeedObjectsOwned,
+     or no condition (an older core-provider), says nothing. A diagnosis ROW, never a blocker: Retire and deploy are
+     unaffected. It carries no connectionStatus, so it is read apart from the cause above and may sit beside it.
+
      WHAT THE CALLER MAY NOT LIST cannot be counted. The impact list of Retire is what the caller can see;
      it says so. A cluster the caller cannot list is "not found" here, and a failed read is told apart from
      it.
@@ -85,6 +91,8 @@ spec:
               finalizing: ((.metadata.finalizers // []) | any(. == "core.krateo.io/projected-credentials")),
               pcReason: (([ .status.conditions[]? | select(.type == "ProjectedCredentials") ] | first // {}).reason // ""),
               pc: (.status.projectedCredentials // null),
+              seedReason: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).reason // ""),
+              seedMsg: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).message // ""),
               abandonReason: ((.metadata.annotations // {})["core.krateo.io/abandon-projected-credentials"] // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
@@ -312,6 +320,17 @@ spec:
         rows: ($dx.rows // []),
         details: (if $dx != null then $msg else "" end),
         tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end) } as $diagnosis
+    # SEED OWNERSHIP: exceptions only. The reason is read, never the message's wording; the message is shown whole.
+    | (($t.seedReason // "")) as $seedR
+    | (($t.seedMsg // "")) as $seedM
+    | { show: ($found and ($seedR == "SeedObjectsNotOwned" or $seedR == "SeedOwnershipUnknown")),
+        type: (if $seedR == "SeedObjectsNotOwned" then "warning" else "info" end),
+        title: (if $seedR == "SeedObjectsNotOwned" then ("core-provider found objects on " + $n + " it didn\u0027t create") else ("Whether core-provider owns its objects on " + $n + " is not known") end),
+        description: (if $seedR == "SeedObjectsNotOwned" then "core-provider found objects on this cluster it didn\u0027t create and won\u0027t update or delete them. Blueprints and Retire are not affected. Who fixes it: an operator."
+                      else "The ownership check could not finish. Nothing is blocked." end),
+        rows: (if $seedR == "SeedObjectsNotOwned" then [ "The objects are listed under Details. If they should be managed by core-provider, adopt them: the steps are in core-provider\u0027s docs/kubernetestarget-reasons.md.", "If they are meant to stay as they are, nothing needs doing." ] else [] end),
+        details: $seedM,
+        tag: $seedR } as $seedAlert
     # THE BLUEPRINT SIDE: RemoteChartUnreachable is a Ready=False on the CompositionDefinition, not on the
     # cluster, and the fix is the blueprint's chart URL. The blueprints are named; their rows below carry
     # the tag and the link.
@@ -403,6 +422,7 @@ spec:
         diagnosis: $diagnosis,
         chartAlert: $chartAlert,
         authnAlert: $authnAlert,
+        seedAlert: $seedAlert,
         prerequisites: $prereqs,
         # Why the page has no cluster to show: a failed read is not "no such cluster", and neither is a
         # cluster the caller may not list, which is undecidable from here.

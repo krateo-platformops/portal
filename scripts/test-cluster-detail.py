@@ -94,7 +94,7 @@ def expect(f, what, got, want):
 
 def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, reason=None, ready=None,
            secret=None, secret_ns=None, key='kubeconfig', rv=None, used_by=None,
-           pc_reason=None, pc=None, deleting=False, finalizer=True, abandon=None):
+           pc_reason=None, pc=None, deleting=False, finalizer=True, abandon=None, seed=None, seed_msg=''):
     """A KubernetesTarget as the apiserver serves it. A Down one carries Ready=False and the message
     core-provider writes; `reason` is its structured Ready.reason (2.13.155), absent for an older one."""
     st = {'connectionStatus': conn, 'version': version}
@@ -120,6 +120,9 @@ def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='
                                                 'reason': pc_reason, 'message': 'free text, never a contract'})
     if pc is not None:
         st['projectedCredentials'] = pc
+    if seed is not None:
+        st.setdefault('conditions', []).append({'type': 'SeedOwnership', 'reason': seed, 'message': seed_msg,
+                                                'status': {'SeedObjectsOwned': 'True', 'SeedObjectsNotOwned': 'False'}.get(seed, 'Unknown')})
     meta = {'name': name, 'namespace': ns, 'creationTimestamp': ts(86400 * 3)}
     if deleting:
         meta['deletionTimestamp'] = ts(30)
@@ -305,6 +308,42 @@ def check_a_target_that_is_the_hub(chart):
     expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis'])
     out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
     expect(f, 'an older core-provider: no diagnosis', (out['diagnosis']['show'], out['cause']), (False, ''))
+    return f
+
+
+def check_seed_ownership_is_a_diagnosis_row_never_a_blocker(chart):
+    """core-provider 2.13.156 (#767): the SeedOwnership condition. NotOwned warns and lists the objects (the message
+    as it is), Unknown is an info row, Owned or no condition says nothing. It blocks neither Retire nor deploy."""
+    f = []
+    listing = 'ConfigMap krateo-system/core-provider-cm\nClusterRole /krateo-reader'
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, seed='SeedObjectsNotOwned', seed_msg=listing)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    sa = out['seedAlert']
+    expect(f, 'NotOwned: a warning, tagged by the reason', (sa['show'], sa['type'], sa['tag']), (True, 'warning', 'SeedObjectsNotOwned'))
+    expect(f, 'NotOwned: says it did not create them and will not update or delete them, and who fixes it',
+           ("it didn't create and won't update or delete them" in sa['description'], 'Who fixes it: an operator.' in sa['description']), (True, True))
+    expect(f, 'NotOwned: the objects are the message, verbatim', sa['details'], listing)
+    expect(f, 'NotOwned: the adoption steps are named as text, not linked', ('docs/kubernetestarget-reasons.md' in ' '.join(sa['rows']), 'http' in json.dumps(sa)), (True, False))
+    expect(f, 'NotOwned: not a blocker (Retire and the cluster are as before)', (out['retire']['blocked'], out['may'], out['diagnosis']['show']),
+           (False, {'edit': True, 'retire': True}, False))
+    al = widget_data(chart, 'Alert', 'cluster-detail-seed-alert', out, ex(name='prod-eu'), 'seed alert (NotOwned)')
+    expect(f, 'NotOwned: the Alert', (al['type'], al['details'], al['tag']), ('warning', listing, 'SeedObjectsNotOwned'))
+    page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (NotOwned)')
+    expect(f, 'NotOwned: on the page, under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-seed-alert'])
+    # Unknown: info, the message verbatim.
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, seed='SeedOwnershipUnknown', seed_msg='listing the seed objects failed')]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    sa = out['seedAlert']
+    expect(f, 'Unknown: info, with the message', (sa['show'], sa['type'], sa['details'], out['retire']['blocked']), (True, 'info', 'listing the seed objects failed', False))
+    # Owned, and no condition at all (an older core-provider): nothing.
+    for label, kw in (('owned', {'seed': 'SeedObjectsOwned'}), ('absent', {})):
+        out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, **kw)], [], {}, name='prod-eu')
+        page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), f'page ({label})')
+        expect(f, f'{label}: nothing drawn', (out['seedAlert']['show'], 'cluster-detail-seed-alert' in ids(page['items'])), (False, False))
+    # It sits beside another cause: a Down cluster with objects not owned shows both.
+    t = [target('prod-eu', 'Down', 'v1.36.2', msg=DISCOVERY, reason='Unreachable', seed='SeedObjectsNotOwned', seed_msg=listing)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'beside a diagnosis: both are shown', (out['diagnosis']['show'], out['seedAlert']['show']), (True, True))
     return f
 
 
@@ -915,7 +954,7 @@ def check_used_by_is_the_definition_count_when_present(chart):
     return f
 
 
-CHECKS = [check_each_reason, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_each_reason, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

@@ -50,6 +50,7 @@ spec:
         + (if (.found // false) | not then [ { resourceRefId: "cluster-detail-missing" } ]
            else
              (if (.diagnosis.show // false) then [ { resourceRefId: "cluster-detail-diagnosis" } ] else [] end)
+             + (if (.seedAlert.show // false) then [ { resourceRefId: "cluster-detail-seed-alert" } ] else [] end)
              + (if (.retiringAlert.show // false) then [ { resourceRefId: "cluster-detail-retiring-alert" } ] else [] end)
              + (if (.chartAlert.show // false) then [ { resourceRefId: "cluster-detail-chart-alert" } ] else [] end)
              + (if (.authnAlert.show // false) then [ { resourceRefId: "cluster-detail-authn-alert" } ] else [] end)
@@ -72,6 +73,12 @@ spec:
       - id: cluster-detail-diagnosis
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: cluster-detail-diagnosis
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: cluster-detail-seed-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-seed-alert
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
