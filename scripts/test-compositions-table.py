@@ -211,10 +211,10 @@ check('Down cluster: a red Tag, Status one gray Unknown pill, Reconcile Unknown'
       (('tag', 'prod-us', 'red'), [('Unknown', 'gray')], ('Unknown', 'gray')))
 # The composition's own placement (core-provider 2.13.155): the tag names the label, its colour is the tone, and a
 # status that is not a current reading (statusUntrusted) is one gray Unknown pill, with or without a Down cluster.
-check('a stale copy: an orange Tag naming it, Status one gray Unknown pill',
+check('a problem placement: an orange Tag naming it, Status one gray Unknown pill',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='orange', statusUntrusted=True,
-                    placeShow=True, placeLabel='Status may be stale', railState='unknown', state='unknown'),
-      (('tag', 'prod-eu · Status may be stale', 'orange'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+                    placeShow=True, placeLabel='Blueprint not on cluster', railState='unknown', state='unknown'),
+      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')], ('Unknown', 'gray')))
 check('a state with no copy of its own: a gray Tag naming the state, the conditions kept',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='gray', statusUntrusted=False,
                     placeShow=True, placeLabel='Pending')[0:2],

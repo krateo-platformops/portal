@@ -9,9 +9,10 @@ real programs, so a test never holds a copy of the jq it checks.
 WHAT IT PINS
   - ONE reading for every surface (portal.placementDefs): the /compositions rows and cards, the table cell and the
     composition detail (header pill, Alert, Metadata row) say the same thing about the same state.
-  - Placed is quiet. Placed with lastMirroredAt older than 15 minutes is "Status may be stale (last mirrored N min
-    ago)", and the status reads Unknown. TargetNotFound, TargetUnreachable, TargetNotSeeded and MirrorFailing each have a
-    plain label and a sentence, then the message verbatim. Pending and AnnotationIgnored are declared and not written
+  - Placed is quiet, however old lastMirroredAt is: there is NO stale verdict (a RESTAction result that reads `now` freezes
+    in snowplow's cache: lazy L1 TTL of 3600 s, no resync). The age is the browser's: the ISO time passes through to a
+    Descriptions item (format ago) and an {ago:<ISO>} token in the header subtitle. TargetNotFound, TargetUnreachable,
+    TargetNotSeeded and MirrorFailing each have a plain label and a sentence, then the message verbatim. Pending and AnnotationIgnored are declared and not written
     yet: the state's name and the message, no special copy, and the status is not touched.
   - Placement ABSENT (an older core-provider, or a composition that runs here) falls back to the target's connection,
     exactly as before: a Down cluster speaks, a Healthy one does not, the hub is quiet. A local composition carries no
@@ -115,6 +116,7 @@ def check_each_state_in_the_list(chart):
     items = [item('placed', 'eu-bp', placement('Placed', mirrored_ago=120)),
              item('stale', 'eu-bp', placement('Placed', mirrored_ago=22 * 60)),
              item('stale-edge', 'eu-bp', placement('Placed', mirrored_ago=15 * 60 + 1)),
+             item('ancient', 'eu-bp', placement('Placed', mirrored_ago=30 * 86400)),
              item('fresh-edge', 'eu-bp', placement('Placed', mirrored_ago=15 * 60 - 1)),
              item('nomirror', 'eu-bp', placement('Placed', mirrored_ago=None)),
              item('notfound', 'eu-bp', placement('TargetNotFound', 'no KubernetesTarget prod-eu in team-a')),
@@ -129,9 +131,10 @@ def check_each_state_in_the_list(chart):
     # (cluster, clusterDown, statusUntrusted, railState, placeLabel, placeText)
     want = {
         'placed': ('prod-eu', False, False, 'healthy', '', ''),
-        'stale': ('prod-eu', False, True, 'unknown', 'Status may be stale', 'Status may be stale (last mirrored {ago:' + ts(22 * 60) + '})'),
-        'stale-edge': ('prod-eu', False, True, 'unknown', 'Status may be stale', 'Status may be stale (last mirrored {ago:' + ts(15 * 60 + 1) + '})'),
+        'stale': ('prod-eu', False, False, 'healthy', '', ''),
+        'stale-edge': ('prod-eu', False, False, 'healthy', '', ''),
         'fresh-edge': ('prod-eu', False, False, 'healthy', '', ''),
+        'ancient': ('prod-eu', False, False, 'healthy', '', ''),
         'nomirror': ('prod-eu', False, False, 'healthy', '', ''),
         'notfound': ('prod-eu', False, True, 'unknown', 'Cluster not found',
                      'prod-eu is not registered as a cluster on this platform. no KubernetesTarget prod-eu in team-a'),
@@ -154,11 +157,8 @@ def check_each_state_in_the_list(chart):
     for name, w in want.items():
         r = rowof(out, name)
         expect(f, name, (r['cluster'], r['clusterDown'], r['statusUntrusted'], r['railState'], r['placeLabel'], r['placeText']), w)
-    expect(f, 'stale exactly at 15 min is not yet stale; one second over is', (rowof(out, 'fresh-edge')['placeShow'], rowof(out, 'stale-edge')['placeShow']), (False, True))
-    # The card says why in place of the frozen message, and its foot names the label.
     rows = {r['name']: r for r in out['rows']}
-    expect(f, 'stale: the card says why, with the time', rows['stale']['description'], 'Status may be stale (last mirrored {ago:' + ts(22 * 60) + '})')
-    expect(f, 'stale: the foot names it', rows['stale']['foot'].startswith('team-a · on prod-eu (Status may be stale) · '), True)
+    expect(f, 'an old Placed is quiet: no label, no sentence, the real description', (rows['ancient']['foot'].startswith('team-a · on prod-eu · '), rows['ancient']['description']), (True, '—'))
     expect(f, 'unreachable: the foot keeps "Down"', rows['unreach']['foot'].startswith('team-a · on prod-eu (Down) · '), True)
     expect(f, 'pending: the foot names the state', rows['pending']['foot'].startswith('team-a · on prod-eu (Pending) · '), True)
     expect(f, 'placed: the foot is quiet', rows['placed']['foot'].startswith('team-a · on prod-eu · '), True)
@@ -166,7 +166,9 @@ def check_each_state_in_the_list(chart):
     expect(f, 'no-copy states leave the description alone (this row is Ready: nothing to say)', rows['pending']['description'], '—')
     # The exception-only counts: untrusted rows are Unknown, never Needs attention, whatever the copy said.
     bad = listing(chart, [item('s', 'eu-bp', placement('Placed', mirrored_ago=3600), ready='False', reason='Unavailable')], {'status': 'attention'})
-    expect(f, 'a stale NotReady copy is not NotReady, and is not in Needs attention', [i['name'] for i in bad['filtered']], [])
+    expect(f, 'an old Placed NotReady copy is read as it says (no stale verdict): it needs attention', [i['name'] for i in bad['filtered']], ['s'])
+    unreach = listing(chart, [item('u', 'eu-bp', placement('TargetUnreachable'), ready='False', reason='Unavailable')], {'status': 'attention'})
+    expect(f, 'an unreachable copy is not NotReady, and is not in Needs attention', [i['name'] for i in unreach['filtered']], [])
     return f
 
 
@@ -197,8 +199,8 @@ def check_the_table_cell_and_the_status_pill(chart):
     cells = {r[0]['stringValue']: {c['valueKey']: c for c in r} for r in rows}
     cluster = lambda n: (cells[n]['cluster']['kind'], cells[n]['cluster']['stringValue'], cells[n]['cluster'].get('color'))
     status = lambda n: [(p['type'], p['color']) for p in __import__('json').loads(cells[n]['status']['stringValue'])]
-    expect(f, 'stale: an orange tag naming it', cluster('stale'), ('tag', 'prod-eu · Status may be stale', 'orange'))
-    expect(f, 'stale: one gray Unknown pill', status('stale'), [('Unknown', 'gray')])
+    expect(f, 'an old Placed: a green tag, quiet', cluster('stale'), ('tag', 'prod-eu', 'green'))
+    expect(f, 'an old Placed: the conditions, not an Unknown pill', status('stale'), [('Ready', 'green'), ('Synced', 'green')])
     expect(f, 'placed: a green tag, nothing added', cluster('placed'), ('tag', 'prod-eu', 'green'))
     expect(f, 'placed: the conditions', status('placed'), [('Ready', 'green'), ('Synced', 'green')])
     expect(f, 'a problem state: a red tag naming it', cluster('failing'), ('tag', 'prod-eu · Copy to cluster failing', 'red'))
@@ -243,8 +245,7 @@ def check_the_detail_says_the_same(chart):
     f = []
     cases = {
         'placed': (placement('Placed', mirrored_ago=90), ('Ready', False, None, ['prod-eu · Healthy'])),
-        'stale': (placement('Placed', mirrored_ago=40 * 60),
-                  ('Unknown', True, ('Status may be stale', 'Status may be stale (last mirrored {ago:' + ts(40 * 60) + '})', 'warning'), ['prod-eu · Status may be stale'])),
+        'old placed': (placement('Placed', mirrored_ago=40 * 60), ('Ready', False, None, ['prod-eu · Healthy'])),
         'notfound': (placement('TargetNotFound', 'gone'),
                      ('Unknown', True, ('Cluster not found', 'prod-eu is not registered as a cluster on this platform. gone', 'warning'), ['prod-eu · Cluster not found'])),
         'unreachable': (placement('TargetUnreachable', 'i/o timeout'),
@@ -473,31 +474,85 @@ def walk(v):
         yield v
 
 
-def check_no_time_is_formatted_in_jq(chart):
-    """snowplow caches a RESTAction's output, so an age written by jq ("22 min ago") is frozen at the moment it was
-    resolved. A time reaches the page as an ISO value or an {ago:<ISO>} token the browser writes."""
+PLACE_KEYS = ('cluster', 'clusterHub', 'clusterConn', 'clusterDown', 'clusterTone', 'statusUntrusted', 'placeState', 'placeLabel', 'placeText',
+              'placeShow', 'railState', 'state', 'assessable', 'rail')
+
+
+def strip_comments(text):
+    return re.sub(r'\{\{/\*.*?\*/\}\}', '', text, flags=re.S)
+
+
+def check_no_time_is_formatted_in_jq_or_derived_from_now(chart):
+    """snowplow caches a RESTAction's output (a lazy L1 TTL of 3600 s, no resync), so anything a jq `now` computes is frozen
+    at the moment it was resolved, and when mirroring stops the Composition stops changing, so a "fresh" verdict would
+    never be recomputed. A time reaches the page as an ISO value the browser writes."""
     f = []
-    outs = {'compositions-list': listing(chart, [item('stale', 'eu-bp', placement('Placed', mirrored_ago=22 * 60)),
-                                                  item('failing', 'eu-bp', placement('MirrorFailing', MSG)), item('absent-down', 'us-bp')]),
-            'composition-detail': detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))}
+    fixtures = [item('old', 'eu-bp', placement('Placed', mirrored_ago=22 * 60)), item('ancient', 'eu-bp', placement('Placed', mirrored_ago=30 * 86400)),
+                item('fresh', 'eu-bp', placement('Placed', mirrored_ago=30)), item('failing', 'eu-bp', placement('MirrorFailing', MSG)),
+                item('pending', 'eu-bp', placement('Pending', 'seeding')), item('absent-down', 'us-bp'), item('local', 'hub-bp')]
+    outs = {'compositions-list': listing(chart, fixtures), 'composition-detail': detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))}
     for name, out in outs.items():
         bad = [t for t in walk(out) if AGO_JQ.search(t)]
         expect(f, f'{name}: no jq-formatted age in its output', bad, [])
-    # The def itself: no age words are built from `now`.
+    # THE CONTROL OF `now`: the same fixtures resolved at a clock a day later must give the same placement answer. A field
+    # derived from `now` (a stale flag, an age) would differ.
+    def placement_view(clock):
+        tbi.CLOCK = clock
+        try:
+            lst = listing(chart, fixtures)
+            det = detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))
+        finally:
+            tbi.CLOCK = NOW.timestamp()
+        return ([{k: i.get(k) for k in PLACE_KEYS} for i in lst['list'] if i['name'] in {x['name'] for x in fixtures}],
+                [r['description'] for r in lst['rows'] if r['name'] in ('old', 'ancient', 'failing')], det['placement'], det['cluster'])
+    expect(f, 'the placement answer does not move with the clock (nothing in it is derived from now)',
+           placement_view(NOW.timestamp()) == placement_view(NOW.timestamp() + 86400 * 3), True)
+    # The defs and the placement lines of the two RESTActions never read the clock.
     for path in ('portal/templates/_placement.tpl', 'compositions-page/templates/_placement.tpl'):
-        text = open(os.path.join(HELM, path), encoding='utf-8').read()
-        expect(f, f'{path}: no placementAgo and no minutes arithmetic', ('placementAgo' in text, '/ 60' in text), (False, False))
-    # The stale sentence carries the token, whose time is the one core-provider wrote.
-    stale = rowof(outs['compositions-list'], 'stale')
-    expect(f, 'the stale sentence is a token', stale['placeText'], 'Status may be stale (last mirrored {ago:' + ts(22 * 60) + '})')
-    card = [r['description'] for r in outs['compositions-list']['rows'] if r['name'] == 'stale']
-    expect(f, 'the card description is the token sentence (a card writes tokens)', card, ['Status may be stale (last mirrored {ago:' + ts(22 * 60) + '})'])
-    rail = [i['rail']['reason'] for i in outs['compositions-list']['list'] if i['name'] == 'stale']
-    expect(f, 'the rail hover text carries no token', rail, ['Status may be stale'])
+        text = strip_comments(open(os.path.join(HELM, path), encoding='utf-8').read())
+        expect(f, f'{path}: no `now`, no placementAgo, no minutes arithmetic, no stale branch', (bool(re.search(r'\bnow\b', text)), 'placementAgo' in text, '/ 60' in text, 'stale' in text.lower()), (False, False, False, False))
+    for ra in ('compositions-list', 'composition-detail'):
+        text = strip_comments(open(os.path.join(HELM, 'portal' if ra == 'compositions-list' else 'compositions-page', 'templates', f'restaction.{ra}.yaml'), encoding='utf-8').read())
+        expect(f, f'{ra}: placementNote is never given the clock', re.findall(r'placementNote\([^)]*now[^)]*\)', text), [])
+    # A Placed composition, however old, draws no Alert and does not touch the pill: the page is as for a quiet one.
+    for ago in (60, 22 * 60, 30 * 86400):
+        d = surface(chart, detail_out(chart, pl=placement('Placed', mirrored_ago=ago)))
+        expect(f, f'Placed, last mirrored {ago} s ago: no Alert, the pill is the status', (d[0], d[1], d[2]), ('Ready', False, None))
     return f
 
 
-CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
+def check_the_age_is_passed_through_as_iso(chart):
+    f = []
+    iso = ts(40 * 60)
+    out = detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))
+    expect(f, 'the detail carries the ISO time core-provider wrote, not an age', (out['placement']['mirroredAt'], 'ago' in str(out['placement']).lower().replace('{ago:', '')), (iso, False))
+    items = tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out)
+    expect(f, 'a Descriptions item with format ago', [i for i in items if i['label'] == 'Last mirrored'], [{'label': 'Last mirrored', 'value': iso, 'format': 'ago'}])
+    subtitle = tbi.jq(chart.expression('PageHeader', 'composition-detail-page-header', 'subtitle'), out)
+    expect(f, 'a quiet secondary line under the title: the {ago:} token the browser writes', subtitle.endswith(' · last mirrored {ago:' + iso + '}'), True)
+    for label, pl in (('no placement', None), ('a placement with no time', placement('Placed', mirrored_ago=None)),
+                      ('a time that is not one', dict(placement('Placed'), lastMirroredAt='yesterday }{ago:x'))):
+        o = detail_out(chart, pl=pl)
+        sub = tbi.jq(chart.expression('PageHeader', 'composition-detail-page-header', 'subtitle'), o)
+        expect(f, f'{label}: no Last mirrored item, no token in the subtitle', ([i for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), o) if i['label'] == 'Last mirrored'], 'last mirrored' in sub), ([], False))
+    # The problem states keep their Alerts, and carry the time as an item too.
+    out = detail_out(chart, pl=placement('MirrorFailing', MSG, mirrored_ago=7200))
+    expect(f, 'MirrorFailing: its Alert, and the age beside it', (surface(chart, out)[1], placement_item(chart, out)), (True, iso_of(7200)))
+    # The list does not carry it: the exceptions-only rule.
+    lst = listing(chart, [item('x', 'eu-bp', placement('Placed', mirrored_ago=90))])
+    expect(f, 'the list has no age anywhere', [t for t in walk(lst) if '{ago:' in t or 'mirroredAt' in t], [])
+    return f
+
+
+def placement_item(chart, out):
+    return [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out) if i['label'] == 'Last mirrored'][0]
+
+
+def iso_of(seconds):
+    return ts(seconds)
+
+
+CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
           check_the_detail_says_the_same, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
           check_the_card_is_mounted_and_drawn, check_deploy_copy_names_deployed_on]
 

@@ -131,16 +131,16 @@ spec:
        else (([ (.targets // [])[]? | select(.name == $tname and .ns == ($cd.cdNamespace // "")) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
          | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + ($cd.cdNamespace // "") + "/" + $tname)} end) as $cluster
     {{/* WHAT THE COMPOSITION'S OWN PLACEMENT SAYS (status.placement, core-provider 2.13.155; one reading for
-         every surface, portal.placementDefs, _placement.tpl). When it is there it wins: Placed is quiet, a
-         copy last mirrored over 15 minutes ago is stale, and TargetNotFound, TargetUnreachable,
+         every surface, portal.placementDefs, _placement.tpl). When it is there it wins: Placed is quiet however old its
+         copy (no stale verdict: a result computed from `now` freezes in snowplow's cache; the age is the browser's, from mirroredAt), and TargetNotFound, TargetUnreachable,
          TargetNotSeeded and MirrorFailing each say so, with the message. Absent (an older core-provider, or a
          composition that runs here) the cluster's probe verdict stands in: only a Down cluster speaks, in
          the words this page always used. `untrusted` means the status shown is not a current reading, so the
          header pill reads Unknown; `show` draws the Alert, with the title, text and type below. */}}
-    | placementNote($st.placement; ($cluster.name // ""); now) as $pn
-    | (if $pn.known then { known: true, state: $pn.state, show: $pn.show, untrusted: $pn.untrusted, tone: $pn.tone, label: $pn.label, text: $pn.text, plain: $pn.plain, mirroredAt: $pn.mirroredAt,
+    | placementNote($st.placement; ($cluster.name // "")) as $pn
+    | (if $pn.known then { known: true, state: $pn.state, show: $pn.show, untrusted: $pn.untrusted, tone: $pn.tone, label: $pn.label, text: $pn.text, mirroredAt: $pn.mirroredAt,
                            title: $pn.label, type: (if $pn.tone == "info" then "info" else "warning" end) }
-       else { known: false, plain: "", mirroredAt: "", state: "", show: $cluster.down, untrusted: $cluster.down, tone: (if $cluster.down then "problem" else "" end), label: (if $cluster.down then "Cluster unreachable" else "" end),
+       else { known: false, mirroredAt: "", state: "", show: $cluster.down, untrusted: $cluster.down, tone: (if $cluster.down then "problem" else "" end), label: (if $cluster.down then "Cluster unreachable" else "" end),
               text: (if $cluster.down then "This status was copied from the cluster before it went down and may be out of date." else "" end),
               title: (if $cluster.down then (($cluster.name | if . == "" then "A cluster" else . end) + " is unreachable") else "" end), type: "warning" } end) as $placement
     | ([ ($st.conditions // [])[] | select(.type == "Ready") ][0] // null) as $ready
