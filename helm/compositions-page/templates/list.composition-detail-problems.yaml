@@ -30,6 +30,7 @@ spec:
         map:
           notFound: red
           failed: red
+          terminal: red
           drift: violet
         default: orange
   widgetDataTemplate:
@@ -38,6 +39,7 @@ spec:
         ${ (.resources // []) as $r
         | ([ $r[] | select(.state == "notFound") | . + { why: "Not in the cluster" } ]
           + [ $r[] | select(.state == "failed") | . + { why: "Not healthy" } ]
+          + [ $r[] | select((.action // "") != "") | . + { why: (.detail + " " + .action) } ]
           + [ $r[] | select(.state == "drift") | . + { why: "Drifted from the composition's values" } ])
         | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), why: .why, navHref: (.navHref // "") }) }
   resourcesRefs:

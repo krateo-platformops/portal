@@ -192,7 +192,6 @@ spec:
     errorKey: policiesError
   
   filter: |-
-    def rel: (fromdateiso8601? // null) as $t | if $t == null then . else (now - $t) as $dt | (if $dt < 60 then "just now" elif $dt < 3600 then ((($dt/60)|floor|tostring) + "m ago") elif $dt < 86400 then ((($dt/3600)|floor|tostring) + "h ago") elif $dt < 5184000 then ((($dt/86400)|floor|tostring) + "d ago") else .[0:10] end) end;
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
     def errOf($e): if $e == null then "" else ($e | tostring | clip(120)) end;
     def condLabel: if .status == "True" then .type elif .status == "False" then ("Not" + .type) else (.type + "Unknown") end;
@@ -480,9 +479,9 @@ spec:
                      else "" end ),
           stream: ( if $d == null then "" elif ($d.stream // false) then "enabled" else "disabled" end ),
           owner: $owner,
-          # The age after the timestamp, unless the age IS the date (past 60 days `rel` gives the
-          # date back): "2026-08-24 15:37 UTC · 2026-08-24" said the day twice (UX audit AGT-5).
-          created: ( ($md.creationTimestamp // "") | if . == "" then "" else (.[0:10] + " " + .[11:16] + " UTC" + (rel as $r | if $r == .[0:10] then "" else " · " + $r end)) end ),
+          # The ISO creation time, written by the browser (the Identity card's Created item, format ago, with the full
+          # date on hover). Never an age computed here: snowplow caches this result and the age would freeze.
+          created: ($md.creationTimestamp // ""),
           conditions: ( [ $conds[] | condLabel ] | join(" · ") ),
           advisories: ( [ $exc[] | select((.message // "") != "") | (.type + " — " + .message) ] | join("  ") ),
           inboundRoute: ( ( if ($routesReadable | not) then ("x-kagent-host: " + $aHost + " — the HTTPRoute read failed (" + errOf($routesErr) + "), so reachability is unknown")

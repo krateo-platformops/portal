@@ -46,10 +46,7 @@ spec:
                  [ { name: "Your trial has ended", icon: "fa-hourglass-end", color: "red",
                      description: ("It ended on " + $when + ". Contact your platform admin to keep this environment.") } ]
                else
-                 [ { name: ("Trial: "
-                       + (if $t.days > 0 then ($t.days | tostring) + (if $t.days == 1 then " day " else " days " end) else "" end)
-                       + ($t.hours | tostring) + (if $t.hours == 1 then " hour" else " hours" end)
-                       + " left"),
+                 [ { name: ("Trial ends {ago:" + $t.expiresAt + "}"),
                      icon: "fa-hourglass-half",
                      color: (if $t.secondsLeft < 172800 then "orange" else "blue" end),
                      description: ("Ends on " + $when + ". When it ends, this environment and its data are deleted.") } ]

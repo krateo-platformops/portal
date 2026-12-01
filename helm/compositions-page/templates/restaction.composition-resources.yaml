@@ -325,6 +325,21 @@ spec:
                   elif $rs == "True" and $rr == "AssumedUpToDate" then {s: "noReadiness", l: $rr}
                   elif $rs == "True" then (if $unsynced then {s: "drift", l: "Drift", c: "healthy"} else $healthy end)
                   elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
+                  {{/* REQUIRES YOUR ACTION (oasgen-provider 1.8.1). A spec edit that is never sent to the
+                       vendor leaves Synced successful, so this Ready=False is the only sign; it persists
+                       until the user acts. It reads as the terminal state (red, a human must act), labelled with the reason
+                       verbatim like every Kubernetes state (the words live in detail and action), with
+                       the condition's message VERBATIM as the detail (never parsed) and a one-line action
+                       ordered by who can act: the editing user can usually only revert, the other remedy
+                       is the kind author's. LIMIT: the provider raises this only for some kinds (not on the
+                       default compareScope), so the absence of this state says nothing; no row
+                       anywhere reads "applied". */}}
+                  elif $rs == "False" and $rr == "SpecChangeNoUpdateVerb" then
+                    {s: "terminal", l: $rr, d: (($rd.message // "") | tostring),
+                     a: "Revert the edit, or ask the kind's author to add an update verb to its RestDefinition."}
+                  elif $rs == "False" and $rr == "SpecChangeOutsideCompareScope" then
+                    {s: "terminal", l: $rr, d: (($rd.message // "") | tostring),
+                     a: "Revert the edit, or ask the kind's author to widen compareScope."}
                   elif $rr == "DriftNotConverging" or $rr == "AuthorizationDenied" then {s: "terminal", l: $rr}
                   {{/* Failed: core-provider's own failed Ready=False reasons are generated into
                        readyFalseFailed (portal.readyReasonDefs, from its reason JSON), so a reason it adds
@@ -429,6 +444,9 @@ spec:
                    pill rule is a single PascalCase K8s-native token, taken from the object where
                    possible. */}}
               stateLabel: $v.l,
+              {{/* A requires-action row's own words: the condition's message verbatim, and what to do. "" otherwise. */}}
+              detail: ($v.d // ""),
+              action: ($v.a // ""),
               {{/* A function of the state alone. notObserved is scored BELOW drift, per
                    provider-runtime: a child we cannot observe is a weaker claim than one we can see
                    has drifted. Terminal scores BELOW an unrecognised failure: the controller has

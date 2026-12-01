@@ -88,38 +88,12 @@ resourcesRefsTemplate:
 {{- end -}}
 
 {{/*
-  dashboard.compositionStages: the two steps that list the compositions the caller may see, COPIED
-  from helm/portal's compositions-list (its `crds` and `allCompositions`, byte for byte, filter
-  included, so snowplow's stage cache can serve the same read to all of them). Discovery lists the
-  CompositionDefinitions the caller may list, then one cluster-scope LIST per kind, each item kept only
-  where the caller may list it. scripts/test-dashboard-layout.py keeps them in step.
+  dashboard.compositionStages: the two steps that list the compositions the caller may see, the SAME definitions
+  helm/portal's compositions-list uses (portal.crdsStage and portal.allCompositionsStage, _composition-stages.tpl,
+  copied into this chart and kept byte-identical by scripts/test-copied-helpers.py), so a field added to the
+  projection is in both and snowplow's stage cache serves one read to all of them.
 */}}
 {{- define "dashboard.compositionStages" -}}
-- name: crds
-  path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
-  verb: GET
-  userAccessFilter:
-    verb: list
-    group: core.krateo.io
-    resource: compositiondefinitions
-    namespaceFrom: .metadata.namespace
-  filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}] | unique"
-  continueOnError: true
-  errorKey: crdsError
-- name: allCompositions
-  dependsOn:
-    name: crds
-    iterator: ".crds"
-  path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
-  verb: GET
-  continueOnError: true
-  errorKey: allCompositionsError
-  userAccessFilter:
-    verb: list
-    group: composition.krateo.io
-    resourcesFrom: "[ (.crds // [])[] | .plural ]"
-    namespaceFrom: .metadata.namespace
-  filter: >
-    [.allCompositions.items[]?
-     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+{{ include "portal.crdsStage" . }}
+{{ include "portal.allCompositionsStage" . }}
 {{- end -}}

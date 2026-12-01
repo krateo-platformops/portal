@@ -250,7 +250,7 @@ def check_figures():
            {'Publish failed': ('red', True), 'Needs a step': ('', False), 'Change request open': ('', False),
             'Drafts': ('', False), 'Merged': ('', False)})
     cap = {s['title']: s['caption'] for s in out['stats']}
-    expect(f, 'oldest open', cap['Change request open'], 'oldest open 12 days')
+    expect(f, 'oldest open', cap['Change request open'], 'oldest open {age:' + ago(12) + '}')
     expect(f, 'merged in the range', cap['Merged'], '1 merged in the last 30 days')
     expect(f, 'a one-state figure opens its chip', out['stats'][0]['route'], '/portal-builder?state=failed')
     bp = {s['title']: s for s in overview('blueprint')['stats']}

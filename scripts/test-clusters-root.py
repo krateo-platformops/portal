@@ -256,7 +256,13 @@ def check_mixed_health(chart):
     expect(f, 'Down: the short label from the known prefix, the full message as the tooltip text',
            (why['prod-us']['label'], why['prod-us']['text'], why['prod-us']['tag']), ('Discovery failed', DISCOVERY, False))
     expect(f, 'Unknown with no probe', (why['edge-milan']['label'], why['edge-milan']['text']), ('Not probed yet', ''))
-    expect(f, 'Healthy says when it was probed', (why['prod-eu']['label'], why['staging']['label']), ('Probed 40 s ago', 'Probed 1 min ago'))
+    expect(f, 'Healthy says when it was probed', (why['prod-eu']['label'], why['staging']['label']), ('Probed {ago:' + ts(40) + '}', 'Probed {ago:' + ts(60) + '}'))
+    expect(f, 'the probe time is the ISO the browser writes, never an age jq computed', (why['prod-eu']['at'], why['staging']['at']), (ts(40), ts(60)))
+    tbl = widget_data(chart, 'Table', 'clusters-table', out, {'health': 'all'}, 'table why (probe time)')
+    wcell = {r[0]['stringValue']: [c for c in r if c['valueKey'] == 'why'][0] for r in tbl['dataSource']}
+    expect(f, 'the Table writes the probe time in the browser: the ISO, format ago (a Table cell takes no token)',
+           (wcell['prod-eu']['stringValue'], wcell['prod-eu'].get('format')), (ts(40), 'ago'))
+    expect(f, 'a Down row keeps its text and the tooltip', (wcell['prod-us']['stringValue'], wcell['prod-us'].get('format')), ('Discovery failed', None))
     expect(f, 'Healthy below the floor is an orange tag',
            (why['lab-35']['label'], why['lab-35']['tag'], why['lab-35']['color']), ('Below 1.36', True, 'orange'))
     expect(f, 'Below 1.36 explains itself in the tooltip text', 'v1.35.5' in why['lab-35']['text'], True)
@@ -285,7 +291,7 @@ def check_mixed_health(chart):
     stats = {s['title']: s for s in out['stats']}
     expect(f, 'figures: value and caption',
            [(s['title'], s['value'], s['caption']) for s in out['stats']],
-           [('Clusters', '5', 'in 2 namespaces'), ('Healthy', '3', 'oldest probe 1 min ago'), ('Down', '1', 'prod-us'),
+           [('Clusters', '5', 'in 2 namespaces'), ('Healthy', '3', 'oldest probe {ago:' + ts(60) + '}'), ('Down', '1', 'prod-us'),
             ('Unknown', '1', 'never probed'), ('Compositions remote', '11', '3 on a Down cluster')])
     expect(f, 'figures: colour and highlight above 0 only (Down red, Compositions remote orange)',
            [(s['title'], s['color'], s['highlight']) for s in out['stats']],
@@ -296,7 +302,7 @@ def check_mixed_health(chart):
     expect(f, 'By health leaves out a state with none', out['byHealth'],
            [{'health': 'Healthy', 'count': 3}, {'health': 'Down', 'count': 1}, {'health': 'Unknown', 'count': 1}])
     expect(f, 'Down longest: how long, and how many compositions are on it', out['downLongest'],
-           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for 14 min · 3 compositions on it'}])
+           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it'}])
     # Nothing down: zeros are neutral and plain, the figure says none.
     calm = [target('a', 'Healthy', 'v1.36.0', probed_ago=10), target('b', 'Healthy', 'v1.37.1', probed_ago=20)]
     o, _ = run(chart, calm, [], {}, {'health': 'all'})
@@ -369,7 +375,7 @@ def check_structured_reasons_and_the_older_fallback(chart):
     expect(f, 'TargetIsHub: its own Why label, with the message as the tooltip', (r['why']['label'], r['why']['tag'], r['why']['color'], r['why']['text']),
            ("This platform's own cluster", True, 'orange', "This is the platform's own cluster: deploy here with a local blueprint. kube-system UID equals the hub's"))
     out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, reason='Available')], [], {}, {'health': 'all'})
-    expect(f, 'Available is Healthy, probed', (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Healthy', 'Probed 5 s ago'))
+    expect(f, 'Available is Healthy, probed', (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Healthy', 'Probed {ago:' + ts(5) + '}'))
     # No reason at all (an older core-provider): the message prefixes and the version, as before.
     old = target('t', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY)
     for c in old['status']['conditions']:
@@ -410,7 +416,7 @@ def check_search_and_routes(chart):
     expect(f, 'one card per cluster: where it is, and the why',
            [(c['name'], c['label'], c['meta'], c['foot'], c['tone'], c['href']) for c in out['cards']][:2],
            [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/krateo-system/prod-us'),
-            ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed 40 s ago', 'healthy', '/clusters/krateo-system/prod-eu')])
+            ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed {ago:' + ts(40) + '}', 'healthy', '/clusters/krateo-system/prod-eu')])
     out, _ = run(chart, targets, cds, comps, {'health': 'nope'})
     expect(f, 'a ?health= that is not one', (out['healthValid'], out['matched'], out['emptyTitle']),
            (False, 0, 'That is not a health state'))

@@ -227,7 +227,7 @@ def check_charts():
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
     expect(f, 'needing attention longest: oldest first, Degraded, undated and paused left out',
            [(r['name'], r['why'], r['href']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
-           [('cache', 'Drift · 3 d 12 h', '/compositions/team-a/cache'), ('orders', 'NotReady · 6 h', '/compositions/team-a/orders')])
+           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache'), ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
            [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])
