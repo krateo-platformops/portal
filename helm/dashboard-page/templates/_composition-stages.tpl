@@ -1,0 +1,59 @@
+{{/* COPIED FROM helm/portal/templates/_composition-stages.tpl so this chart can include portal.crdsStage and portal.allCompositionsStage (a define lives in the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
+{{/*
+  portal.crdsStage and portal.allCompositionsStage: the two steps that list the compositions the caller may see.
+  Discovery lists the CompositionDefinitions the caller may list (RBAC-native, under a userAccessFilter), then one
+  cluster-scope LIST per generated kind, each item kept only where the caller may list it. They are defined ONCE,
+  here, and used by restaction.compositions-list (chart portal) and by the dashboard's pinned compositions
+  (restaction.dashboard-pinned and dashboard-pin-options, chart dashboard-page, through the copy of this file under
+  a COPIED FROM header, which scripts/test-copied-helpers.py keeps byte-identical): a field added to the projection is
+  then in both, and snowplow's stage cache serves the same read to all of them. They used to be a hand-kept copy that
+  scripts/test-dashboard-layout.py compared; the field #630 added to one was not added to the other, and nothing ran
+  that test.
+
+  Each emits ONE list item at column 0; the includer indents it (nindent) to its own `api:` list.
+*/}}
+{{- define "portal.crdsStage" -}}
+- name: crds
+  path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+  verb: GET
+  userAccessFilter:
+    verb: list
+    group: core.krateo.io
+    resource: compositiondefinitions
+    namespaceFrom: .metadata.namespace
+  filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}] | unique"
+  continueOnError: true
+  errorKey: crdsError
+{{- end -}}
+
+{{- define "portal.allCompositionsStage" -}}
+- name: allCompositions
+  {{/* Phase 3' / portal-chart 0.30.177 — namespace-dim REMOVED from iterator. */}}
+  {{/* */}}
+  {{/* PRIOR SHAPE (portal-chart 0.30.176): iterator was the K×N (CRDs × */}}
+  {{/* namespaces) cross-product emitted by compositions-get-ns-and-crd. The */}}
+  {{/* per-(CRD,ns) LIST then ran through snowplow's cluster_list collapse to */}}
+  {{/* a single cluster-scope LIST per CRD (Ship D.5 / 0.30.152). */}}
+  {{/* */}}
+  {{/* NEW SHAPE: iterator is just the K CRD entries. Each iteration hits the */}}
+  {{/* cluster-scope LIST endpoint /apis/composition.krateo.io/<version>/<plural> */}}
+  {{/* directly (no /namespaces/<ns>/ segment). The per-item UAF gates by */}}
+  {{/* .metadata.namespace, so narrow-RBAC users receive only items in */}}
+  {{/* namespaces where they hold the grant — byte-equivalent to today's */}}
+  {{/* runtime collapse + per-item refilter. */}}
+  dependsOn:
+    name: crds
+    iterator: ".crds"
+  path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
+  verb: GET
+  continueOnError: true
+  errorKey: allCompositionsError
+  userAccessFilter:
+    verb: list
+    group: composition.krateo.io
+    resourcesFrom: "[ (.crds // [])[] | .plural ]"
+    namespaceFrom: .metadata.namespace
+  filter: >
+    [.allCompositions.items[]?
+     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+{{- end -}}
