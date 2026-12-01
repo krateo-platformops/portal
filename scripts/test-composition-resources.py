@@ -160,6 +160,22 @@ CASES = [
     ('Available=True, no Ready', conds(('Available', 'True', ''),), 'noReadiness', 'NoReadyCondition'),
 ]
 
+# oasgen-provider 1.8.1: a spec edit that is never sent to the vendor leaves Synced successful, so
+# these two Ready=False reasons are the only sign. They READ as "requires your action" (the terminal
+# state: red, a human must act), carry the condition's message VERBATIM as the row's detail, and a
+# one-line action ordered by who can act: the editing user can usually only revert.
+NOUPDATE_MSG = ('spec.a, spec.b changed at generation 4 but this kind declares no update verb; '
+                'revert the change or declare one in the RestDefinition')
+SCOPE_MSG = ("spec.a changed at generation 4; spec.a is outside this kind's compareScope, so the "
+             'change is never compared; revert it or widen compareScope')
+SPEC_CHANGE = [
+    ('SpecChangeNoUpdateVerb', NOUPDATE_MSG, 'SpecChangeNoUpdateVerb',
+     "Revert the edit, or ask the kind's author to add an update verb to its RestDefinition."),
+    ('SpecChangeOutsideCompareScope', SCOPE_MSG, 'SpecChangeOutsideCompareScope',
+     "Revert the edit, or ask the kind's author to widen compareScope."),
+]
+HELP_ABSENT = "This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider."
+
 # EXISTING IS NOT BEING HEALTHY (portal#230): with no conditions, only a kind whose existence is
 # its state is healthy by presence. (label, kind, group, phase, state, stateLabel, healthPercent)
 PRESENCE_CASES = [
@@ -432,6 +448,32 @@ with open(os.path.join(CHART, 'templates', 'restaction.composition-resources.yam
 check('the RA names classifyChildEval as its source of truth', 'core-provider\'s classifyChildEval' in _src, True)
 check('the presence list is gone (the rule is by group)', '$presenceKind' in _src, False)
 
+for _reason, _msg, _label, _action in SPEC_CHANGE:
+    _c = [{'type': 'Ready', 'status': 'False', 'reason': _reason, 'message': _msg},
+          {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]
+    _out = jq(prog, payload(_c, getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))
+    _row = _out['resources'][0]
+    check(f'{_reason}: the requires-action state, label, verbatim message, action',
+          (_row['state'], _row['stateLabel'], _row.get('detail'), _row.get('action')),
+          ('terminal', _label, _msg, _action))
+    check(f'{_reason}: counted terminal, never healthy', (_out['healthyCount'], _out['terminalCount']), (0, 1))
+    # The message is never parsed: an odd one passes through byte for byte.
+    _odd_msg = 'spec.x changed at generation 9 -- "quoted" {braces} \u00e9'
+    _c[0]['message'] = _odd_msg
+    check(f'{_reason}: an arbitrary message is shown verbatim',
+          jq(prog, payload(_c, getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))['resources'][0].get('detail'), _odd_msg)
+# DriftNotConverging is unchanged: terminal, its own reason as the label, and no detail or action.
+_row = jq(prog, payload([{'type': 'Ready', 'status': 'False', 'reason': 'DriftNotConverging', 'message': 'x'}],
+                        getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))['resources'][0]
+check('DriftNotConverging: unchanged', (_row['state'], _row['stateLabel'], _row.get('detail'), _row.get('action')),
+      ('terminal', 'DriftNotConverging', '', ''))
+# NO POSITIVE "APPLIED". The provider raises these only for some kinds, so the
+# absence of a warning proves nothing: a Ready=True resource carries no marker of any kind.
+_row = jq(prog, payload(conds(('Ready', 'True', 'Available'), ('Synced', 'True', 'ReconcileSuccess')),
+                        getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))['resources'][0]
+check('Ready=True: no detail, no action, no "applied" anywhere in the row',
+      (_row.get('detail'), _row.get('action'), 'applied' in json.dumps(_row).lower()), ('', '', False))
+
 # A state the chain can emit but nothing counts would pass every case above and still be wrong, so
 # the set of emitted states is compared against the colour map rather than enumerated by hand.
 emitted = set()
@@ -456,6 +498,14 @@ check('no colour map entry is dead', extra, [])
 # which is a wrong colour rather than an error.
 PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
+# The row's detail and action reach the widget, and the view says what the warning cannot see.
+_rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+check('the relations list passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
+_card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
+check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
+for _name in ('list-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
+    check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
+
 # The label must come from the RA verbatim, not be re-cased in the widget: `ReadyNotSetAfterObserve`
 # cannot be produced by capitalising a state string.
 expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
