@@ -71,7 +71,7 @@ JQ = os.environ.get('JQ', 'jq')
 NS = 'krateo-system'
 FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
 SHARED = [('_agents-gateway.tpl', 'portal-agents'), ('_audit.tpl', 'audit-page')]
-GATES = ['Incidents', 'Alerts', 'Agents', 'Reviews', 'Compositions']
+GATES = ['Incidents', 'Alerts', 'Agents', 'Reviews', 'Compositions', 'Clusters']
 TODAY = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%d')
 
 failures = []

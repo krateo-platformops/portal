@@ -70,7 +70,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-    {{- range $key := list "incidents" "alerts" "agents" "reviews" "compositions" }}
+    {{- range $key := list "incidents" "alerts" "agents" "reviews" "compositions" "clusters" }}
     - name: gate{{ title $key }}
       path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" $key) }}
       verb: GET
@@ -195,7 +195,35 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [.allCompositions.items[]?
-         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy}]
+         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null)}]
+    {{/* Registered clusters (KubernetesTargets), for the remote-deploy items: a cluster that is Down or not
+         Ready, and the compositions placed on one. A plain LIST narrowed per item to the caller's grant (the
+         clusters page's own read), projected to the fields portal.targetHealthDefs' targetRow outputs plus
+         `since` (the Ready condition's lastTransitionTime, a time the BROWSER writes as a token). An
+         older core-provider that does not serve the kind answers 404, which is "not installed", not a failure. */}}
+    - name: targets
+      path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.namespace
+      filter: >
+        [ .targets.items[]?
+          | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
+          | { name: .metadata.name,
+              namespace: (.metadata.namespace // ""),
+              conn: (.status.connectionStatus // ""),
+              version: (.status.version // ""),
+              msg: ($ready.message // ""),
+              ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
+              since: ($ready.lastTransitionTime // "") } ]
+      continueOnError: true
+      errorKey: targetsError
     {{/* Capacity in use (approved mockup C6, "One tenant chosen"): the ResourceQuotas of the ONE
          namespace ?projects= names, read as the caller (a plain stage). GATED on that input
          (scripts/lint-ra-paths.py): the iterator yields one element only when ?projects is exactly
@@ -224,6 +252,8 @@ spec:
     {{- include "portal.agentsGateway" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
+    {{- include "portal.placementDefs" . | nindent 4 }}
     # snowplow ACCUMULATES an errorKey (resolve.go accumulateErrorKey): a list whose entries are
     # the apiserver's Status object or a bare message. "" means the read worked.
     def errText($e):
@@ -411,7 +441,59 @@ spec:
     # ── the sources, gated ─────────────────────────────────────────────────────────────────────
     | (if $projects != "" then "projects=" + ($projects | @uri) else "" end) as $carry
     | def page($path; $query): ([ $query, $carry ] | map(select(. != "")) | join("&")) as $q | if $q == "" then $path else $path + "?" + $q end;
-      [ { key: "incidents", label: "Incidents", on: ((.gateIncidents == true) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
+      def pl($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
+      def head3($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and " + (($l | length) - 3 | tostring) + " more" else "" end);
+    # ── clusters: what is wrong with where compositions run (remote deploy) ───────────────────
+    # EXCEPTIONS ONLY. A registered cluster that is Down, below the Kubernetes floor or Ready=False is a
+    # row (portal.targetHealthDefs reads it, as every page does: the reason is core-provider's Ready.reason,
+    # the message prefixes only a fallback). A cluster never probed (Ready not False, not Healthy) is not a
+    # fault and says nothing. A composition's placement is read with portal.placementDefs: the four problem
+    # states (TargetNotFound, TargetUnreachable, TargetNotSeeded, MirrorFailing) are rows, Placed is quiet
+    # however old its copy, and one served by an older core-provider (no placement) or a local one says
+    # nothing. The compositions on a cluster that is already a row are folded into that row's count;
+    # the others are one row PER CLUSTER, never one per composition.
+    # NO CLOCK: this result is cached by snowplow with `now` frozen, so a time here is the ISO the browser
+    # writes as a token ({ago:...}), never an age computed in jq.
+      ([ (.targets // [])[] | select(type == "object") | . + {class: targetClass} ]) as $tg
+    | def tkey: .namespace + "/" + .name;
+      def tfind($name; $ns): ([ $tg[] | select(.name == $name) ]) as $m | (([ $m[] | select(.namespace == $ns) ] | .[0]) // ($m | .[0]));
+      ([ $tg[] | select(.class | IN("down", "below", "notready")) ] | sort_by(.name)) as $badT
+    | ([ $badT[] | tkey ]) as $badKeys
+    | ([ $comps[] | select((.placement | type) == "object")
+         | . + { pcluster: ((.placement.target // "") | if type == "string" then . else "" end), pn: placementNote(.placement; (.placement.target // "")) }
+         | . + { tk: (tfind(.pcluster; .ns) | if . == null then "" else tkey end) } ]) as $placed
+    | ([ $placed[] | select(.pn.tone == "problem") ]) as $pprob
+    | ([ $badT[] | . as $t | ([ $placed[] | select(.tk == ($t | tkey)) ]) as $on
+         | (if ($t.since | placementEpoch) != null then $t.since else "" end) as $since
+         | { title: ("Cluster " + ($t | targetWhy)),
+             tag: (if $t.class == "down" then "Down" elif $t.class == "below" then "Below 1.36" else "Not ready" end),
+             tone: (if $t.class == "down" then "bad" else "warn" end),
+             meta: ([ (if ($on | length) > 0 then pl($on | length; "composition"; "compositions") + " on it" else empty end),
+                      (if $t.class == "below" or $since == "" then empty
+                       else (if $t.class == "down" then "Went down {ago:" + $since + "}" else "Became not ready {ago:" + $since + "}" end) end) ] | join(" · ")),
+             body: ($t.msg | cut(220)),
+             cta: "Open cluster",
+             href: ("/clusters/" + $t.namespace + "/" + $t.name) } ]) as $clusterRows
+    | ([ $pprob[] | select(.tk as $k | ($badKeys | index($k)) == null) ] | group_by(.tk + "|" + .pcluster)
+       | map(. as $g | ($g | map(.pn.state) | unique) as $states | ($g[0].pcluster) as $cn
+             | ([ $g[] | .pn.mirroredAt | select(. != "") ] | max // "") as $copied
+             | { title: (pl($g | length; "composition"; "compositions") + " on " + (if $cn == "" then "an unnamed cluster" else $cn end) + ": " + (if ($states | length) == 1 then ($g[0].pn.label | ascii_downcase) else "placement problems" end)),
+                 tag: (if ($states | length) == 1 then $g[0].pn.label else "Placement" end),
+                 tone: (if ($states | length) == 1 and $states[0] == "TargetNotSeeded" then "warn" else "bad" end),
+                 meta: ([ head3([ $g[] | .name ]), (if $copied != "" then "last copied {ago:" + $copied + "}" else empty end) ] | join(" · ")),
+                 body: (if ($states | length) == 1 then ($g[0].pn.text | cut(220)) else ("States: " + ($states | join(", ")) + ".") end),
+                 cta: (if ($g | length) == 1 then "Open composition" elif $g[0].tk != "" then "Open cluster" else "Open compositions" end),
+                 href: (if ($g | length) == 1 then "/compositions/" + $g[0].ns + "/" + $g[0].name
+                        elif $g[0].tk != "" then "/clusters/" + $g[0].tk
+                        else page("/compositions"; "cluster=" + ($cn | @uri)) end) })) as $groupRows
+    | { total: ($tg | length),
+        down: ([ $badT[] | select(.class == "down") ] | length),
+        attention: ($badT | length),
+        groups: ($groupRows | length),
+        names: [ $badT[] | .name ],
+        tone: (if any($clusterRows[]; .tone == "bad") or any($groupRows[]; .tone == "bad") then "bad" elif (($clusterRows + $groupRows) | length) > 0 then "warn" else "" end),
+        rows: ($clusterRows + $groupRows) } as $cls
+    | [ { key: "incidents", label: "Incidents", on: ((.gateIncidents == true) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
           items: $inc.open, href: page("/incidents"; "status=open") },
         { key: "alerts", label: "Alerts", on: ((.gateAlerts == true) and (notServed(.alertsError) | not)), err: errText(.alertsError),
           items: $alt.firing, href: page("/alerts"; "status=alert") },
@@ -421,7 +503,9 @@ spec:
           items: $rev.waiting, href: page("/reviews"; "") },
         { key: "compositions", label: "Compositions", on: ((.gateCompositions == true) and (notServed(.crdsError) | not)),
           err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | join("; ")),
-          items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") } ] as $all
+          items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") },
+        { key: "clusters", label: "Clusters", on: ((.gateClusters == true) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0)), err: errText(.targetsError),
+          items: ($cls.rows | length), href: page("/clusters"; "") } ] as $all
     | [ $all[] | select(.on) | . + {failed: (.err != "")} ] as $src
     # ── the facet ──────────────────────────────────────────────────────────────────────────────
     | [ $src[] | . as $s | range(0; (if $s.failed then 1 else $s.items end)) | {f: {source: $s.key}} ] as $base
@@ -453,6 +537,9 @@ spec:
         elif $s.key == "reviews" then
           (if $rev.waiting == 0 then "no review proposal waiting for a decision"
            else n($rev.waiting; "review proposal"; "review proposals") + " waiting for a decision (" + ($rev.newToday | tostring) + " new today)" + (if $rev.prOpen > 0 then " and " + ($rev.prOpen | tostring) + " with a change request open" else "" end) end)
+        elif $s.key == "clusters" then
+          (if ($cls.rows | length) == 0 then "no cluster needing attention (" + ($cls.total | tostring) + " registered)"
+           else n($cls.rows | length; "cluster"; "clusters") + " needing attention (" + ([ $cls.rows[] | .title ] | .[0:3] | join("; ")) + (if ($cls.rows | length) > 3 then "; and " + (($cls.rows | length) - 3 | tostring) + " more" else "" end) + ")" end)
         else
           (if $s.items == 0 then "no composition needing attention (" + ($cmp.ready | tostring) + " of " + ($cmp.total | tostring) + " Ready)"
            else ([ (if $cmp.notReady > 0 then ($cmp.notReady | tostring) + " not Ready" else empty end),
@@ -479,6 +566,7 @@ spec:
         agents: (if ($by.agents.on // false) then $agt else null end),
         reviews: (if ($by.reviews.on // false) then $rev else null end),
         compositions: (if ($by.compositions.on // false) then $cmp else null end),
+        clusters: (if ($by.clusters.on // false) then $cls else null end),
         health: (if ($by.compositions.on // false) and ($by.compositions.failed | not) then $health else null end),
         capacity: $capacity,
         filters: $flt,
