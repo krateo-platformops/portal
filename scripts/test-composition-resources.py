@@ -174,7 +174,7 @@ SPEC_CHANGE = [
     ('SpecChangeOutsideCompareScope', SCOPE_MSG, 'Edit not applied: field not compared',
      "Revert the edit, or ask the kind's author to widen compareScope."),
 ]
-HELP_PRE_UPGRADE = "Edits made before the provider's 1.8.1 upgrade aren't detected until the resource is edited again."
+HELP_ABSENT = "This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider."
 
 # EXISTING IS NOT BEING HEALTHY (portal#230): with no conditions, only a kind whose existence is
 # its state is healthy by presence. (label, kind, group, phase, state, stateLabel, healthPercent)
@@ -502,7 +502,7 @@ check('every mapped colour is a palette name', sorted(set(colour_map.values()) -
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
 check('the relations list passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
-check('the Relations card explains the pre-1.8.1 limitation', HELP_PRE_UPGRADE in (_card.get('tooltip') or ''), True)
+check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
 for _name in ('list-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
     check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
 

@@ -330,9 +330,9 @@ spec:
                        until the user acts. It reads as the terminal state (red, a human must act), with
                        the condition's message VERBATIM as the detail (never parsed) and a one-line action
                        ordered by who can act: the editing user can usually only revert, the other remedy
-                       is the kind author's. LIMIT: an edit made before the provider's 1.8.1 upgrade was
-                       taken as the baseline and is not detected, so the absence of this state says
-                       nothing; no row anywhere reads "applied". */}}
+                       is the kind author's. LIMIT: the provider raises this only for some kinds (not on the
+                       default compareScope), so the absence of this state says nothing; no row
+                       anywhere reads "applied". */}}
                   elif $rs == "False" and $rr == "SpecChangeNoUpdateVerb" then
                     {s: "terminal", l: "Edit not applied: kind can't update", d: (($rd.message // "") | tostring),
                      a: "Revert the edit, or ask the kind's author to add an update verb to its RestDefinition."}

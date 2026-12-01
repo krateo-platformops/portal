@@ -13,7 +13,7 @@ spec:
     title: Relations
     titleVariant: eyebrow
     variant: outlined
-    tooltip: Edits made before the provider's 1.8.1 upgrade aren't detected until the resource is edited again.
+    tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
     items:
       - resourceRefId: list-composition-detail-relations
   resourcesRefs:
