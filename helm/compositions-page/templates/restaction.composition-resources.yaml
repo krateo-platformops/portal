@@ -327,17 +327,18 @@ spec:
                   elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
                   {{/* REQUIRES YOUR ACTION (oasgen-provider 1.8.1). A spec edit that is never sent to the
                        vendor leaves Synced successful, so this Ready=False is the only sign; it persists
-                       until the user acts. It reads as the terminal state (red, a human must act), with
+                       until the user acts. It reads as the terminal state (red, a human must act), labelled with the reason
+                       verbatim like every Kubernetes state (the words live in detail and action), with
                        the condition's message VERBATIM as the detail (never parsed) and a one-line action
                        ordered by who can act: the editing user can usually only revert, the other remedy
                        is the kind author's. LIMIT: the provider raises this only for some kinds (not on the
                        default compareScope), so the absence of this state says nothing; no row
                        anywhere reads "applied". */}}
                   elif $rs == "False" and $rr == "SpecChangeNoUpdateVerb" then
-                    {s: "terminal", l: "Edit not applied: kind can't update", d: (($rd.message // "") | tostring),
+                    {s: "terminal", l: $rr, d: (($rd.message // "") | tostring),
                      a: "Revert the edit, or ask the kind's author to add an update verb to its RestDefinition."}
                   elif $rs == "False" and $rr == "SpecChangeOutsideCompareScope" then
-                    {s: "terminal", l: "Edit not applied: field not compared", d: (($rd.message // "") | tostring),
+                    {s: "terminal", l: $rr, d: (($rd.message // "") | tostring),
                      a: "Revert the edit, or ask the kind's author to widen compareScope."}
                   elif $rr == "DriftNotConverging" or $rr == "AuthorizationDenied" then {s: "terminal", l: $rr}
                   {{/* Failed: core-provider's own failed Ready=False reasons are generated into

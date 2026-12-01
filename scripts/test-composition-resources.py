@@ -169,9 +169,9 @@ NOUPDATE_MSG = ('spec.a, spec.b changed at generation 4 but this kind declares n
 SCOPE_MSG = ("spec.a changed at generation 4; spec.a is outside this kind's compareScope, so the "
              'change is never compared; revert it or widen compareScope')
 SPEC_CHANGE = [
-    ('SpecChangeNoUpdateVerb', NOUPDATE_MSG, "Edit not applied: kind can't update",
+    ('SpecChangeNoUpdateVerb', NOUPDATE_MSG, 'SpecChangeNoUpdateVerb',
      "Revert the edit, or ask the kind's author to add an update verb to its RestDefinition."),
-    ('SpecChangeOutsideCompareScope', SCOPE_MSG, 'Edit not applied: field not compared',
+    ('SpecChangeOutsideCompareScope', SCOPE_MSG, 'SpecChangeOutsideCompareScope',
      "Revert the edit, or ask the kind's author to widen compareScope."),
 ]
 HELP_ABSENT = "This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider."
