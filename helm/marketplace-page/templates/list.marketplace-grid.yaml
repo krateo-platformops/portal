@@ -25,7 +25,14 @@ spec:
   widgetData:
     grid:
       gutter: 16
+      {{/* Phone: one card per row below 576px, two on a tablet (576-991px), three from `lg`. A bare */}}
+      {{/* `column: 3` held three across at 390px (names cut to a letter, the version pill off the */}}
+      {{/* card). Same xs/sm/md/lg shape as the dashboard grids. */}}
       column: 3
+      xs: 1
+      sm: 2
+      md: 2
+      lg: 3
     {{/* UX-audit #21: the catalog is ~400 cards — one unpaginated wall. Plain antd List */}}
     {{/* pagination over the DELIVERED array, 24 tiles (8 rows × 3 cols) per page. The */}}
     {{/* category/keyword/source/q/sort filters apply server-side in the catalog RA (?extras) BEFORE */}}

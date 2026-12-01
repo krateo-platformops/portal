@@ -816,6 +816,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-contents.py
 
+      # A grid that is three cards across on a desktop is one per row on a phone: Blueprints and
+      # Marketplace had a bare `column: 3`, which held three across at 390px.
+      - name: Card grids stack on a phone
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-card-grid-breakpoints.py
+
       # Inputs inferred from a chart's values.yaml (core-provider #568): the Create and Edit forms'
       # notice and the blueprint's "Inputs" line, over core-provider's envtest sample and the charts'
       # own jq. The fields that accept any value must be the ones a person sees (core-provider's
