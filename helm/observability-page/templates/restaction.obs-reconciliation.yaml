@@ -137,12 +137,6 @@ spec:
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
-    # An age as a reader says it: "42 sec", "5 min", "3 h", "8 d".
-    def ago($s): ($s | if . < 0 then 0 else . end | floor) as $x
-      | if $x < 60 then ($x | tostring) + " sec"
-        elif $x < 3600 then (($x / 60) | floor | tostring) + " min"
-        elif $x < 86400 then (($x / 3600) | floor | tostring) + " h"
-        else (($x / 86400) | floor | tostring) + " d" end;
     def pad2: tostring | if length < 2 then "0" + . else . end;
     def short($t): ($t | gmtime) as $g
       | ($g[2] | tostring) + " " + (["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][$g[1]]) + ", " + ($g[3] | pad2) + ":" + ($g[4] | floor | pad2);
@@ -202,7 +196,6 @@ spec:
             overdue: ($st != "paused" and ($never or (($age // 0) > $overdueAfter))),
             p95: (($t // {}).p95), n: (($t // {}).n // 0),
             created: $ts,
-            createdText: (if $created != null then "created " + ago($now - $created) + " ago" else "—" end),
             why: why } ] as $all
     | ($all | map(select([.name, .ns, .kind, .stateLabel, .why] | hits($q)))) as $base
     | def inSel: if $sel == "all" then true elif $sel == "attention" then .attention elif $sel == "overdue" then .overdue else .state == $sel end;
@@ -216,7 +209,7 @@ spec:
        | sort_by(.rank, .so, (if .never then 0 else 1 end), (.last // 0), .created, .kind, .ns, .name)) as $sorted
     | def reconciled: if $telemetry != "ok" then "created " + (.created | .[0:10])
                       elif .never then "no reconcile in the trace window"
-                      else "reconciled " + ago(.ageSec) + " ago" + (if .p95 != null and .n > 0 then " · p95 " + (.p95 | durationLabel) else "" end) end;
+                      else "reconciled {ago:" + (.last | todate) + "}" + (if .p95 != null and .n > 0 then " · p95 " + (.p95 | durationLabel) else "" end) end;
       ([ $order[] | . as $s | select(($counts[$s] // 0) > 0 and ($s | compositionNeedsAttention)) | ($counts[$s] | tostring) + " " + $names[$s] ] | join(" · ")) as $attnText
     | ($base | map(select(.never)) | length) as $neverN
     # The route a state chip opens, and the figure that counts the same state.
@@ -227,7 +220,7 @@ spec:
          { title: "Pending", value: $counts.pending, caption: "converging, no verdict yet", tone: "pending", route: stateRoute("pending") } ]
        + (if ($tracing | not) then []
           elif $telemetry == "ok" then [ { title: "Reconcile overdue", value: $counts.overdue,
-              caption: (if $neverN > 0 then ($neverN | tostring) + " with none in the trace window" elif $counts.overdue > 0 then "last reconcile over 5 min ago" else "all reconciled within 5 min" end), tone: "overdue", route: stateRoute("overdue") } ]
+              caption: (if $neverN > 0 then ($neverN | tostring) + " with none in the trace window" elif $counts.overdue > 0 then "no reconcile in the last 5 min" else "all reconciled within 5 min" end), tone: "overdue", route: stateRoute("overdue") } ]
           elif $telemetry == "empty" then [ { title: "Reconcile overdue", value: "", caption: ("no reconcile traces in " + $window), tone: "overdue", route: "" } ]
           else [ { title: "Reconcile overdue", value: "", caption: "traces could not be read", tone: "unread", route: "" } ] end)
        | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
@@ -272,11 +265,11 @@ spec:
                     foot: (.ns + " · " + reconciled),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
                     statusColor: (if .overdue then "orange" else "" end),
-                    statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Last reconcile " + ago(.ageSec) + " ago: overdue after 5 min" end) } ],
+                    statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Overdue: no reconcile in the last 5 min" end) } ],
         table: [ $sorted[] | { name, ns, kind, state: .stateLabel, tone: .state, never, overdue,
                                lastIso: (if .last != null then (.last | todate) else "" end),
                                p95: (if .p95 != null and .n > 0 then (.p95 | durationLabel) else "—" end),
-                               createdText } ],
+                               created } ],
         byState: (if $failed then [] else [ $order[] | { state: $names[.], count: $counts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else ($base | bars("kind"; 8)) end),
         byNamespace: (if $failed then [] else ($base | bars("ns"; 8)) end),

@@ -202,8 +202,6 @@ spec:
     def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     def numbered: .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + .value) | join(" ");
     def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
-    def span($s): ([$s, 0] | max) as $d | if $d < 60 then (($d | floor | tostring) + " s") elif $d < 3600 then (($d / 60 | floor | tostring) + " min") elif $d < 86400 then (($d / 3600 | floor | tostring) + " h") else (($d / 86400 | floor | tostring) + " d") end;
-    def ago: epoch as $e | if $e == null then "" else span(now - $e) end;
     # belowFloor, reasonLabel and whyLabel: portal.targetHealthDefs (_target-health.tpl), shared with the
     # two deploy pickers so a cluster is read as Down, below 1.36 or unreadable ONE way everywhere. The
     # reasons are core-provider's Ready.reason when it writes one; the two message prefixes are the
@@ -258,7 +256,7 @@ spec:
         # healthy cluster says when it was last probed, or that it is below the floor (a tag).
         | (if $health == "healthy" then
              (if $below then { label: "Below 1.36", tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") end) }
-              elif ($probed | ago) != "" then { label: ("Probed " + ($probed | ago) + " ago"), tag: false, color: "", text: "" }
+              elif ($probed | epoch) != null then { label: ("Probed {ago:" + $probed + "}"), at: $probed, tag: false, color: "", text: "" }
               else { label: "Healthy", tag: false, color: "", text: "" } end)
            elif $health == "failed" then
              (if $tconn == "Down" then
@@ -308,7 +306,7 @@ spec:
       .
     | ([ chips[] | select(.key == $sel) ] | .[0]) as $chip
     | ($chip != null) as $valid
-    | ($all | map(select($q == "" or ([ .name, .namespace, .version, .why.label, .healthLabel, .secretRef ] | map(ascii_downcase) | any(contains($q)))))) as $rows
+    | ($all | map(select($q == "" or ([ .name, .namespace, .version, (.why.label | gsub("\\{ago:[^}]*\\}"; "")), .healthLabel, .secretRef ] | map(ascii_downcase) | any(contains($q)))))) as $rows
     | ($rows | length) as $total
     | (chips | map(.key as $k | { key: $k, value: ([ $rows[] | select(inChip($k)) ] | length) }) | from_entries) as $counts
     | (if $valid then [ $rows[] | select(inChip($sel)) ] else [] end) as $shown
@@ -404,7 +402,7 @@ spec:
         stats: ([
           { title: "Clusters", value: ($total | tostring), caption: ("in " + n($namespaces; "namespace"; "namespaces")), tone: "total", key: "all" },
           { title: "Healthy", value: ($ok | length | tostring),
-            caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe " + span(now - $oldest) + " ago") end),
+            caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe {ago:" + ($oldest | todate) + "}") end),
             tone: "healthy", key: "healthy" },
           { title: "Down", value: ($down | length | tostring),
             caption: (if ($down | length) == 0 then "none down" else (($down[0:2] | map(.name) | join(", ")) + (if ($down | length) > 2 then " and " + (($down | length) - 2 | tostring) + " more" else "" end)) end),
@@ -428,8 +426,8 @@ spec:
         downLongest: ([ $down[] | . + { since: (if .downSince != "" then .downSince elif .probed != "" then .probed else "" end) } ]
                       | sort_by(if .since == "" then "9999" else .since end) | .[0:5]
                       | map({ name, href,
-                              why: ((if .downSince != "" then "Down for " + span(now - (.downSince | epoch // now))
-                                     elif .probed != "" then "Last probe " + (.probed | ago) + " ago"
+                              why: ((if .downSince != "" then "Down for {age:" + .downSince + "}"
+                                     elif .probed != "" then "Last probe {ago:" + .probed + "}"
                                      else "No probe recorded" end)
                                     + (if .compositionCount != null and .compositionCount > 0 then " · " + n(.compositionCount; "composition"; "compositions") + " on it" else "" end)) }))
       }

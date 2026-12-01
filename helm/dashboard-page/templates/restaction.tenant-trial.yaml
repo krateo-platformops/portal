@@ -6,8 +6,11 @@
 {{/* No ConfigMap = not a trial: the step's error is kept under `trialError`, the filter */}}
 {{/* returns {trial: null} and the card hides itself. */}}
 {{/* */}}
-{{/* The time left is computed HERE, per request (`now`), so the card counts down live rather */}}
-{{/* than showing a number frozen at provisioning time. */}}
+{{/* THE COUNTDOWN TEXT IS THE BROWSER'S: the card names `expiresAt` as a {ago:<ISO>} token ("Trial ends in 3 days"), */}}
+{{/* never a number computed here: snowplow caches this result (a lazy L1 TTL of 3600 s, no resync), so a */}}
+{{/* countdown computed from `now` freezes. `expired` and `secondsLeft` ARE still computed from `now`: they */}}
+{{/* are verdicts (ended; under 48 h is orange) and can lag by the cache's age. Listed in */}}
+{{/* scripts/jq-now-allowed.txt for a decision (no client-side threshold exists yet). */}}
 {{/* */}}
 {{/* Read as the caller (no UAF, a namespaced path): whoever can read ConfigMaps in this */}}
 {{/* namespace sees the card; anyone else gets the error branch and no card. */}}
@@ -37,9 +40,7 @@ spec:
                 expiresAt: $exp,
                 plan: ((.trialCm.data.plan) // "trial"),
                 secondsLeft: $left,
-                expired: ($left <= 0),
-                days: (if $left > 0 then (($left / 86400) | floor) else 0 end),
-                hours: (if $left > 0 then ((($left % 86400) / 3600) | floor) else 0 end)
+                expired: ($left <= 0)
               }}
           end
       end

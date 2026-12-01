@@ -87,11 +87,6 @@ spec:
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
-    def ago($s): ($s | if . < 0 then 0 else . end | floor) as $x
-      | if $x < 60 then ($x | tostring) + " sec"
-        elif $x < 3600 then (($x / 60) | floor | tostring) + " min"
-        elif $x < 86400 then (($x / 3600) | floor | tostring) + " h"
-        else (($x / 86400) | floor | tostring) + " d" end;
     def stepRead($k; $e): ((.[$k] | type) == "object") and (.[$e] == null);
     ((.range // "24h") | tostring) as $r
     | (if $r == "1h" then "hour" elif $r == "7d" then "7 days" else "24 hours" end) as $window
@@ -146,8 +141,8 @@ spec:
        | [ $g[] | . as $s | { name, count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
                               route: ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) } ]) as $byService
     | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)),
-                                seen: (((.last_ts // "") | tostring | .[0:19] + "Z" | fromdateiso8601? // null) as $t
-                                       | if $t == null then "" else "last seen " + ago(now - $t) + " ago" end) } ],
+                                seen: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso
+                                       | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end) } ],
         total: $total,
         distinct: $distinct,
         matched: ($rows | length),

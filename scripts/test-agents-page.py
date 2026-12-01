@@ -217,9 +217,9 @@ cells = jq(named(docs, 'Table', 'agent-detail-delegates')['spec']['widgetDataTem
 check('delegates table, NotAccepted -> a red tag', [c for c in cells[0] if c['valueKey'] == 'status'],
       [{'valueKey': 'status', 'kind': 'tag', 'stringValue': 'NotAccepted', 'color': 'red'}])
 old_agent = dict(ORCH, metadata=dict(ORCH['metadata'], creationTimestamp='2026-01-02T15:37:00Z'))
-check('detail, created past 60 days -> the date once', jq(det, dict(base, agent=old_agent))['identity']['created'], '2026-01-02 15:37 UTC')
+check('detail, created -> the ISO time, which the browser writes as an age (Descriptions format ago)', jq(det, dict(base, agent=old_agent))['identity']['created'], '2026-01-02T15:37:00Z')
 new_agent = dict(ORCH, metadata=dict(ORCH['metadata'], creationTimestamp='2099-01-02T15:37:00Z'))
-check('detail, recent -> timestamp and age', jq(det, dict(base, agent=new_agent))['identity']['created'].startswith('2099-01-02 15:37 UTC · '), True)
+check('detail, a recent one is the ISO time too, never an age computed here', jq(det, dict(base, agent=new_agent))['identity']['created'], '2099-01-02T15:37:00Z')
 
 LONG = ('Authors and troubleshoots Krateo authentication across its four methods — basic-auth User '
         '(basic.authn.krateo.io), LDAPConfig, OIDCConfig and OAuth2Config — and says which one a login used.')

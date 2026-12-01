@@ -324,11 +324,11 @@ def check_recon_cards_and_table(c, on):
     rows = {r['name']: r for r in wd(on, 'Listy', 'obs-recon-cards', out)['dataSource']}
     expect(f, 'a NotReady card: the reason, the reconcile health, the clock',
            (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot'], rows['broken']['statusIcon']),
-           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled 2 h ago · p95 41.2 s', 'fa-clock'))
+           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s', 'fa-clock'))
     expect(f, 'a composition with no span in the window', (rows['creating']['foot'], rows['creating']['statusTooltip']),
            ('team-b · no reconcile in the trace window', 'No reconcile in the trace window'))
     expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
-           ('krateo-system · reconciled 1 min ago · p95 1.2 s', '', 'Ready and in sync.'))
+           ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', '', 'Ready and in sync.'))
     tpl = wd(on, 'Listy', 'obs-recon-cards', out)['itemTemplate']
     expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '/compositions/{ns}/{name}'))
     _, _, off = recon_out(c, spans=None)
