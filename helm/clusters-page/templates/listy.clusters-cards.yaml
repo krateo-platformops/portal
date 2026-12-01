@@ -36,6 +36,7 @@ spec:
           failed: red
           unknown: gray
           healthy: green
+          below: orange
         default: gray
     dataSource: []
   widgetDataTemplate:

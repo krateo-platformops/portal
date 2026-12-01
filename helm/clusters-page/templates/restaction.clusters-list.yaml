@@ -38,13 +38,13 @@
 {{/* share a Kind (one CD per cluster for the same chart) an instance is counted on each of their */}}
 {{/* clusters, so the per-cluster counts may sum above the figure, which counts each instance once. */}}
 {{/* */}}
-{{/* WHY IS THE TARGET'S READY MESSAGE. core-provider writes it as free text with no reason code */}}
-{{/* (kubernetestargets.go markDown), so the short label is derived from the TWO known prefixes and */}}
-{{/* nothing else; any other message is shown as it is. TEMPORARY, until core-provider ships */}}
-{{/* structured KubernetesTarget reasons (requested): then the label comes from the reason, the string */}}
-{{/* match goes, and the full message stays the tooltip. */}}
+{{/* WHY comes from the target's Ready condition. When core-provider writes a structured reason */}}
+{{/* (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld; proposed, literals to be confirmed) */}}
+{{/* it names the label. A core-provider that writes none (today's) falls back to the TWO message */}}
+{{/* prefixes it writes (markDown) and then to the message as it is: TEMPORARY, to delete once the */}}
+{{/* reasons are the floor. The full message is always the tooltip. */}}
 {{/* */}}
-{{/* BELOW 1.36 is read from status.version. Kubernetes 1.36 is the floor for a remote target */}}
+{{/* BELOW 1.36 is Ready.reason VersionTooOld (Ready False on a Healthy connection), else read from status.version. Kubernetes 1.36 is the floor for a remote target */}}
 {{/* (GA MutatingAdmissionPolicy, core-provider docs/how-to/remote-target-credentials.md). */}}
 {{/* */}}
 {{/* WHAT THE CALLER MAY NOT SEE cannot be counted. The userAccessFilter drops the targets the caller */}}
@@ -98,6 +98,7 @@ spec:
               probed: (.status.lastProbeTime // ""),
               msg: ($ready.message // ""),
               ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
               since: ($ready.lastTransitionTime // "") } ]
     {{/* CompositionDefinitions carry the per-blueprint target reachability we roll up. This is a */}}
     {{/* cluster-scope LIST (compositiondefinitions is namespaced, but the cluster-scope LIST */}}
@@ -187,9 +188,13 @@ spec:
     def ago: epoch as $e | if $e == null then "" else span(now - $e) end;
     # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".
     def belowFloor: ([ (str | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
-    # TEMPORARY, until core-provider ships structured KubernetesTarget reasons: the short label comes
-    # from the TWO message prefixes core-provider writes today and from nothing else; any other
-    # message is shown as it is.
+    # Forward-compatible with core-provider's structured KubernetesTarget reasons (Ready.reason, to be
+    # confirmed at its review): when the reason is one of these four, it names the label. Available is
+    # the healthy case and has none.
+    def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": "Below 1.36" }[.] // null);
+    # TEMPORARY FALLBACK, for a core-provider that writes no reason: the short label comes from the TWO
+    # message prefixes it writes today and from nothing else; any other message is shown as it is.
+    # Delete once the reasons are the floor.
     def whyLabel($msg): if ($msg | startswith("cannot build target clients")) then "Credentials unreadable" elif ($msg | startswith("target discovery failed")) then "Discovery failed" else $msg end;
     def chips: [
       { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
@@ -224,7 +229,7 @@ spec:
            elif ($count > 0 and ($conns | all(. == "Healthy"))) then "healthy"
            else "unknown" end) as $health
         | (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .ver ] | map(select(. != "")))[0] // "") end) as $version
-        | ($version | belowFloor) as $below
+        | ((($t.reason // "") == "VersionTooOld") or ($version | belowFloor)) as $below
         | ([ $cm[] | . as $c | select($refs | any(.kind != "" and .kind == $c.kind and .ns == $c.ns)) | .uid ] | unique) as $uids
         | ($t.msg // "") as $msg
         | ($t.probed // "") as $probed
@@ -232,23 +237,24 @@ spec:
         # WHY, one short label and, when there is more to say, the full text for the tooltip. A
         # healthy cluster says when it was last probed, or that it is below the floor (a tag).
         | (if $health == "healthy" then
-             (if $below then { label: "Below 1.36", tag: true, color: "orange", text: ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") }
+             (if $below then { label: "Below 1.36", tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") end) }
               elif ($probed | ago) != "" then { label: ("Probed " + ($probed | ago) + " ago"), tag: false, color: "", text: "" }
               else { label: "Healthy", tag: false, color: "", text: "" } end)
            elif $health == "failed" then
              (if $tconn == "Down" then
-                { label: (if $msg != "" then whyLabel($msg) else "No reason recorded" end), tag: false, color: "", text: $msg }
+                { label: ((($t.reason // "") | reasonLabel) // (if $msg != "" then whyLabel($msg) else "No reason recorded" end)), tag: false, color: "", text: $msg }
               else { label: "Blueprints report it Down", tag: false, color: "", text: "The cluster has not been probed as Down; blueprints that target it report it Down." } end)
            else
-             (if $msg != "" then { label: whyLabel($msg), tag: false, color: "", text: $msg }
+             (if (($t.reason // "") | reasonLabel) != null then { label: (($t.reason // "") | reasonLabel), tag: false, color: "", text: $msg }
+              elif $msg != "" then { label: whyLabel($msg), tag: false, color: "", text: $msg }
               else { label: "Not probed yet", tag: false, color: "", text: "" } end)
            end) as $why
         | { name: $name,
             namespace: $t.namespace,
             health: $health,
-            healthLabel: (if $health == "healthy" then "Healthy" elif $health == "failed" then "Down" else "Unknown" end),
+            healthLabel: (if $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
             healthPercent: (if $health == "healthy" then 100 elif $health == "failed" then 20 else 50 end),
-            healthColor: (if $health == "healthy" then "green" elif $health == "failed" then "red" else "gray" end),
+            healthColor: (if $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
             rank: (if $health == "failed" then 0 elif $health == "unknown" then 1 else 2 end),
             version: $version,
             belowFloor: $below,
@@ -390,7 +396,7 @@ spec:
         # What the Table draws: a cell each, the Why label carrying its full text.
         rows: ($shown | map(del(.uids))),
         cards: [ $shown[] | {
-          name, namespace, href, tone: .health, label: .healthLabel,
+          name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
           foot: .why.label } ],
         byHealth: ([ { health: "Healthy", count: ($ok | length) }, { health: "Down", count: ($down | length) }, { health: "Unknown", count: ($unk | length) } ] | map(select(.count > 0))),

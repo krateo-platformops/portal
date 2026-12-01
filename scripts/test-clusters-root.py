@@ -90,7 +90,7 @@ def expect(f, what, got, want):
         f.append(f'{what}: got {got!r}, want {want!r}')
 
 
-def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, ready=None, kc=None):
+def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, ready=None, kc=None, reason=None):
     """A KubernetesTarget as the apiserver serves it. A Down one carries Ready=False/Unavailable and the
     message core-provider writes; a Healthy one Ready=True/Available."""
     st = {'connectionStatus': conn, 'version': version}
@@ -99,7 +99,7 @@ def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='
     if ready is None:
         ready = 'False' if conn == 'Down' else ('True' if conn == 'Healthy' else '')
     if ready:
-        c = {'type': 'Ready', 'status': ready, 'reason': 'Unavailable' if ready == 'False' else 'Available',
+        c = {'type': 'Ready', 'status': ready, 'reason': reason or ('Unavailable' if ready == 'False' else 'Available'),
              'lastTransitionTime': ts(down_ago if down_ago is not None else 3600)}
         if msg:
             c['message'] = msg
@@ -230,7 +230,7 @@ def check_mixed_health(chart):
     expect(f, 'rows: Down first, then Unknown, then Healthy, by name', [r['name'] for r in out['rows']],
            ['prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging'])
     expect(f, 'health labels', {r['name']: r['healthLabel'] for r in out['rows']},
-           {'prod-us': 'Down', 'edge-milan': 'Unknown', 'lab-35': 'Healthy', 'prod-eu': 'Healthy', 'staging': 'Healthy'})
+           {'prod-us': 'Down', 'edge-milan': 'Unknown', 'lab-35': 'Below 1.36', 'prod-eu': 'Healthy', 'staging': 'Healthy'})
     expect(f, 'namespaces', {r['name']: r['namespace'] for r in out['rows']},
            {'prod-us': 'krateo-system', 'edge-milan': 'team-payments', 'lab-35': 'krateo-system', 'prod-eu': 'krateo-system', 'staging': 'team-payments'})
     # THE NAMESPACE RULE: stray (team-payments) names prod-eu (krateo-system) and counts nowhere.
@@ -332,6 +332,49 @@ def check_why_labels_are_the_two_known_prefixes(chart):
     out, _ = run(chart, [target('t')], [cd('x', 't', 'Down')], {}, {'health': 'all'})
     expect(f, 'Down by its blueprints says so',
            (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Down', 'Blueprints report it Down'))
+    return f
+
+
+def check_structured_reasons_and_the_older_fallback(chart):
+    """core-provider's structured reasons (proposed, 2.13.155 at the earliest): the reason names the
+    Why label when present; no reason (an older core-provider) falls back to the message prefixes and
+    to status.version. VersionTooOld is Ready=False on a Healthy connection: the pill says Below 1.36."""
+    f = []
+    msg = 'x: y'
+    cases = [
+        ('CredentialsUnreadable', 'Down', 'Credentials unreadable', 'Down'),
+        ('AuthFailed', 'Down', 'Credential rejected', 'Down'),
+        ('Unreachable', 'Down', 'Unreachable', 'Down'),
+    ]
+    for reason, conn, label, pill in cases:
+        # the message must NOT decide when a reason is there: give it the OTHER prefix's words
+        out, _ = run(chart, [target('t', conn, 'v1.36.0', probed_ago=5, msg='cannot build target clients: z', reason=reason)], [], {}, {'health': 'all'})
+        r = out['rows'][0]
+        expect(f, reason, (r['healthLabel'], r['why']['label'], r['why']['text']), (pill, label, 'cannot build target clients: z'))
+    out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, ready='False', reason='VersionTooOld', msg='Kubernetes v1.35.2 is below 1.36')], [], {}, {'health': 'all'})
+    r = out['rows'][0]
+    expect(f, 'VersionTooOld on a Healthy connection (the version itself says nothing)',
+           (r['health'], r['healthLabel'], r['healthColor'], r['why']['label'], r['why']['tag'], r['why']['color'], r['why']['text']),
+           ('healthy', 'Below 1.36', 'orange', 'Below 1.36', True, 'orange', 'Kubernetes v1.35.2 is below 1.36'))
+    tbl = widget_data(chart, 'Table', 'clusters-table', out, {'health': 'all'}, 'table (VersionTooOld)')
+    cells = {c['valueKey']: c for c in tbl['dataSource'][0]}
+    expect(f, 'table: the Health pill is the orange Below 1.36', (cells['health']['stringValue'], cells['health']['color']), ('Below 1.36', 'orange'))
+    out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, reason='Available')], [], {}, {'health': 'all'})
+    expect(f, 'Available is Healthy, probed', (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Healthy', 'Probed 5 s ago'))
+    # No reason at all (an older core-provider): the message prefixes and the version, as before.
+    old = target('t', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY)
+    for c in old['status']['conditions']:
+        c.pop('reason')
+    out, _ = run(chart, [old], [], {}, {'health': 'all'})
+    expect(f, 'no reason: the prefix fallback', out['rows'][0]['why']['label'], 'Discovery failed')
+    old = target('t', 'Healthy', 'v1.35.1', probed_ago=5)
+    for c in old['status']['conditions']:
+        c.pop('reason')
+    out, _ = run(chart, [old], [], {}, {'health': 'all'})
+    expect(f, 'no reason: below 1.36 from status.version', (out['rows'][0]['healthLabel'], out['rows'][0]['why']['label']), ('Below 1.36', 'Below 1.36'))
+    # An unknown reason is not a label: the message prefix decides, then the message.
+    out, _ = run(chart, [target('t', 'Down', 'v1.36.0', probed_ago=5, msg='something else', reason='SomethingNew')], [], {}, {'health': 'all'})
+    expect(f, 'an unrecognised reason falls back to the message', out['rows'][0]['why']['label'], 'something else')
     return f
 
 
@@ -553,7 +596,7 @@ def check_every_widget_declares_the_filter_keys(chart):
     return f
 
 
-CHECKS = [check_mixed_health, check_why_labels_are_the_two_known_prefixes, check_search_and_routes, check_empty_registry,
+CHECKS = [check_mixed_health, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
           check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes,
           check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_every_widget_declares_the_filter_keys]
 
