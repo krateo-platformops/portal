@@ -25,6 +25,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -76,7 +77,7 @@ spec:
           value: '${ { version: 1, sections: [ .json.sections | to_entries[] | { id: .value.id, visible: (.value.visible // false), order: .key, collapsed: (.value.collapsed // false) } ], pinned: [ (.json.pinned // [])[] | split("/") | select(length >= 3) | { kind: .[0], namespace: .[1], name: (.[2:] | join("/")) } ], scope: { namespaces: (.json.scope // []) } } | tojson }'
   widgetDataTemplate:
   - forPath: initialValues
-    expression: '${ . as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible, collapsed: .collapsed } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
+    expression: '${ (.sections = (.sections // []) | .pinned = (.pinned // []) | .scope = (.scope // { namespaces: [] })) as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible, collapsed: .collapsed } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
   - forPath: actions.rest[0].undo
     expression: '${ { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } }'
   resourcesRefs:

@@ -49,6 +49,7 @@ metadata:
     "krateo.io/nav-path": "/dashboard"
     "krateo.io/filter-keys": "projects,source"
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -75,7 +76,7 @@ spec:
   - forPath: items
     expression: '${ . as $l | { {{ join ", " $entries }} } as $w | if ($l.available | not) then [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "onboarding-empty" }, { resourceRefId: "dashboard-inbox-body" }, { resourceRefId: "dashboard-recent-changes" } ] else ([ $l.sections[] | select(.visible and .id != "welcome") | .id ] | .[0]) as $first | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if ($l.pinned | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + ([ $l.sections[] | (if .id == $first then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if .visible then [ { resourceRefId: (if .collapsed then $w[.id].collapsed else $w[.id].open end) } ] else [] end) + (if .id == "needs" then [ { resourceRefId: "dashboard-footer" } ] else [] end) ] | add) + (if $first == null then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if $l.hidden > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
   - forPath: queryDefaults
-    expression: '${ [ { name: "projects", value: .scope.projects } ] }'
+    expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
 {{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "onboarding-empty:listies" "dashboard-inbox-body:flexes" "dashboard-controls:flexes" "dashboard-pinned:collapses" "dashboard-hidden-note:paragraphs" "dashboard-footer:flexes" }}

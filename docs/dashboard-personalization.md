@@ -62,6 +62,16 @@ The step is gated by an iterator that yields no element without a username, so a
 | 403 or 404 | `disabled` | default layout, Customize disabled, no menus |
 | anything else | `unreadable` | default layout, Customize disabled, said apart |
 
+### When the layout cannot be computed at all
+
+The table above is what the RESTAction says. It can also fail as a whole (it does not compile on a snowplow
+without `sha256`, snowplow answers 5xx, a timeout). Every widget that reads it carries
+`krateo.io/api-ref-on-error: template` (snowplow#1697, `requires-snowplow >= 1.12.89`), so snowplow runs its
+template over `{ available: false, reason: <class>, status: <code or 0> }` instead of failing the widget. The
+marker is told from the RESTAction's own answers by `state`: every answer has one, the marker never does.
+The dashboard is then the default one, section menus draw nothing, and Customize is disabled with
+"Personalization couldn't be loaded". Such a result is never cached, so the next refresh retries.
+
 ## Applying it
 
 The page root (`page-dashboard`) places the header, the trial banner and the filter bar, a "Pinned" section when

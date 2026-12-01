@@ -20,6 +20,7 @@ metadata:
   namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -39,7 +40,7 @@ spec:
     - resourceRefId: dashboard-act-{{ $s.id }}-collapse
   widgetDataTemplate:
   - forPath: items
-    expression: '${ . as $l | ($l.sections | map(select(.visible)) | map(.id)) as $v | ($v | index({{ $s.id | quote }})) as $k | if ($l.available | not) or $k == null then [] else [ { resourceRefId: "dashboard-act-{{ $s.id }}-hide" } ] + (if $k > 0 then [ { resourceRefId: "dashboard-act-{{ $s.id }}-up" } ] else [] end) + (if $k < (($v | length) - 1) then [ { resourceRefId: "dashboard-act-{{ $s.id }}-down" } ] else [] end) + [ { resourceRefId: "dashboard-act-{{ $s.id }}-collapse" } ] end }'
+    expression: '${ . as $l | (($l.sections // []) | map(select(.visible)) | map(.id)) as $v | ($v | index({{ $s.id | quote }})) as $k | if ($l.available | not) or $k == null then [] else [ { resourceRefId: "dashboard-act-{{ $s.id }}-hide" } ] + (if $k > 0 then [ { resourceRefId: "dashboard-act-{{ $s.id }}-up" } ] else [] end) + (if $k < (($v | length) - 1) then [ { resourceRefId: "dashboard-act-{{ $s.id }}-down" } ] else [] end) + [ { resourceRefId: "dashboard-act-{{ $s.id }}-collapse" } ] end }'
   resourcesRefs:
     items:
 {{- range $a := list "hide" "up" "down" "collapse" }}
@@ -61,6 +62,7 @@ metadata:
   namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -77,7 +79,7 @@ spec:
     - resourceRefId: dashboard-act-pinned-clear
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.available | not) or ((.pinned | length) == 0) then [] else [ { resourceRefId: "dashboard-act-pinned-clear" } ] end }'
+    expression: '${ if (.available | not) or (((.pinned // []) | length) == 0) then [] else [ { resourceRefId: "dashboard-act-pinned-clear" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-act-pinned-clear
