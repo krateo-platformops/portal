@@ -90,7 +90,7 @@ def expect(f, what, got, want):
         f.append(f'{what}: got {got!r}, want {want!r}')
 
 
-def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, ready=None, kc=None, reason=None):
+def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='', down_ago=None, ready=None, kc=None, reason=None, used_by=None):
     """A KubernetesTarget as the apiserver serves it. A Down one carries Ready=False/Unavailable and the
     message core-provider writes; a Healthy one Ready=True/Available."""
     st = {'connectionStatus': conn, 'version': version}
@@ -104,6 +104,8 @@ def target(name, conn='', version='', probed_ago=None, ns='krateo-system', msg='
         if msg:
             c['message'] = msg
         st['conditions'] = [c]
+    if used_by is not None:
+        st['usedBy'] = used_by
     return {'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(86400 * 3)},
             'spec': {'kubeconfigRef': {'name': kc or name + '-kc'}}, 'status': st}
 
@@ -599,9 +601,45 @@ def check_every_widget_declares_the_filter_keys(chart):
     return f
 
 
+def check_used_by_is_the_blueprint_count_when_present(chart):
+    f = []
+    targets, cds, comps = fleet()
+    counts = lambda out: {r['name']: r['blueprintCount'] for r in out['rows']}
+    out, _ = run(chart, targets, cds, comps, {'health': 'all'})
+    absent = counts(out)
+    expect(f, 'absent everywhere (a core-provider before 2.13.155): the scan of the definitions the caller may list',
+           absent, {'prod-us': 2, 'prod-eu': 2, 'staging': 1, 'edge-milan': 0, 'lab-35': 1})
+    ub = lambda n, names=None, trunc=False: {'definitionCount': n, 'definitions': [{'name': x} for x in (names or [])], 'truncated': trunc, 'observedAt': ts(30)}
+    # prod-eu carries usedBy (5 definitions; the caller can see 2 of them), prod-us carries usedBy 0 (the scan sees 2),
+    # lab-35 a truncated list; the others carry none. A target with usedBy shows ITS count, one without the scan's.
+    mixed = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, used_by=ub(5, ['a', 'b', 'c', 'd', 'e'])),
+             target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, used_by=ub(0)),
+             targets[2], targets[3],
+             target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, used_by=ub(130, ['x'] * 100, True))]
+    out, _ = run(chart, mixed, cds, comps, {'health': 'all'})
+    expect(f, 'usedBy where present, the scan where not; never both', counts(out),
+           {'prod-us': 0, 'prod-eu': 5, 'staging': 1, 'edge-milan': 0, 'lab-35': 130})
+    tbl = widget_data(chart, 'Table', 'clusters-table', out, {'health': 'all'}, 'table (usedBy)')
+    cells = {r[0]['stringValue']: {c['valueKey']: c['stringValue'] for c in r} for r in tbl['dataSource']}
+    expect(f, 'the table shows the same figure', {n: c['blueprints'] for n, c in cells.items()},
+           {'prod-us': '0', 'prod-eu': '5', 'staging': '1', 'edge-milan': '0', 'lab-35': '130'})
+    # A definition-less read does not blank a count usedBy supplies; one without usedBy still goes to a dash.
+    out, _ = run(chart, mixed, Err(UNAVAILABLE_503), {}, {'health': 'all'})
+    expect(f, 'definitions unread: usedBy still counts, the scan\'s dash stays a dash', counts(out),
+           {'prod-us': 0, 'prod-eu': 5, 'staging': None, 'edge-milan': None, 'lab-35': 130})
+    # Health is not usedBy's to say: prod-eu is Healthy by its own probe, and a usedBy of 5 does not make a never-probed
+    # target Healthy through the definitions it cannot see.
+    never = [target('edge-milan', ns='team-payments', used_by=ub(3, ['a', 'b', 'c']))]
+    out, _ = run(chart, never, [], {}, {'health': 'all'})
+    expect(f, 'a never-probed target with usedBy stays Unknown', {r['name']: (r['healthLabel'], r['blueprintCount']) for r in out['rows']},
+           {'edge-milan': ('Unknown', 3)})
+    return f
+
+
 CHECKS = [check_mixed_health, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
           check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes,
-          check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_every_widget_declares_the_filter_keys]
+          check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_every_widget_declares_the_filter_keys,
+          check_used_by_is_the_blueprint_count_when_present]
 
 
 def main():

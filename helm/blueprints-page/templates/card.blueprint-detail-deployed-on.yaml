@@ -1,0 +1,29 @@
+{{/* "Deployed on" card (remote-deploy P6, mockup frame 7): every definition of this blueprint's chart, with the
+     cluster it runs on. Deploy to clusters creates one CompositionDefinition per cluster, so the places a blueprint
+     runs, and a partial failure (one cluster Down, one definition not ready), show here and not on a page that
+     lists compositions only. Rows are computed server-side by blueprint-detail (`deployedOn`), and the card is
+     mounted only when it says something the page does not: more than one definition, or a remote one. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-deployed-on
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Deployed on
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+      - resourceRefId: blueprint-detail-deployed-on
+  resourcesRefs:
+    items:
+      - id: blueprint-detail-deployed-on
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-deployed-on
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

@@ -87,7 +87,7 @@ spec:
           title: "One confirm, one definition per cluster",
           description: [
             "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.",
-            "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards." ] } ]),
+            "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards, where Deployed on lists each cluster and its definition." ] } ]),
         schemaSpec: {
           type: "object",
           required: ["name", "clusters"],

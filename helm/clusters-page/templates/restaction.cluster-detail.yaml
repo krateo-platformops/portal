@@ -70,6 +70,7 @@ spec:
               secretNamespace: (.spec.kubeconfigRef.namespace // ""),
               secretKey: (.spec.kubeconfigRef.key // ""),
               secretVersion: (.status.kubeconfigSecretResourceVersion // ""),
+              usedBy: (.status.usedBy // null),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
               lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
@@ -179,6 +180,7 @@ spec:
        line and so comment out the rest. */}}
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.usedByDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
@@ -343,9 +345,14 @@ spec:
          | { name: $c.name, namespace: $c.ns, kind: $c.kind, created: $c.created, readyLabel: $s.readyLabel, readyColor: $s.readyColor } ]
        | sort_by(.created) | reverse) as $cmRows
     | ($refs | map(.name + " (" + .namespace + ")")) as $bpNames
-    | ([ $refs[] | .name ] | sample) as $bpSample
     | ([ $cmRows[] | .name ] | sample) as $cmSample
-    | ($refs | length) as $nbp
+    {{/* THE BLUEPRINTS ON THIS CLUSTER, one figure: status.usedBy when core-provider writes it (every definition
+         that names this target, whether or not the caller may list it), else the count of the definitions
+         the caller can see. Never both. The list below stays the caller's own reading: it has the rows. */}}
+    | (($t.usedBy // null) | usedByOf) as $ub
+    | (if $ub != null then $ub.count else ($refs | length) end) as $nbp
+    | (if $ub != null then usedByNames($ub) else ([ $refs[] | .name ] | sample) end) as $bpSample
+    | ($cdFailed and ($ub == null)) as $nbpFailed
     | (($nbp > 0) or ($cmRows | length) > 0) as $inUse
     | ($ver | if . == "" then "its Kubernetes version is unknown" else "Kubernetes " + . end) as $verText
     | {
@@ -377,7 +384,7 @@ spec:
         secretKey: $skey,
         version: $ver,
         lastProbe: ($t.lastProbe // ""),
-        blueprintCount: (if $cdFailed then null else $nbp end),
+        blueprintCount: (if $nbpFailed then null else $nbp end),
         compositionCount: (if $cmFailed then null else ($cmRows | length) end),
         overview: [
           { label: "Namespace", value: (if $found then $t.namespace else "—" end) },
@@ -385,7 +392,7 @@ spec:
           { label: "K8s version", value: (if $ver != "" then $ver else "—" end) },
           { label: "Last probe", value: (if ($t.probed // "") != "" then $t.probed else "—" end), format: (if ($t.probed // "") != "" then "ago" else "" end) },
           { label: "Probes", value: (if $down then "every 30 s while Down" elif $tconn == "Healthy" then "every 2 min while Healthy" else "—" end) },
-          { label: "Blueprints", value: (if $cdFailed then "—" else ($nbp | tostring) end) },
+          { label: "Blueprints", value: (if $nbpFailed then "—" else ($nbp | tostring) end) },
           { label: "Compositions", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
         blueprints: [ $refs[] | . as $b | (($b.ready == "False" and $b.reason == "RemoteChartUnreachable")) as $chartBad | {
           name: .name,

@@ -100,6 +100,75 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: compsError
+    {{/* WHERE THIS BLUEPRINT RUNS ("Deployed on"). A blueprint is deployed as one CompositionDefinition per cluster
+         (Deploy to clusters names each <prefix>-<cluster> and copies the origin's chart, so the link between them
+         is the chart, not a label): the definitions the caller may list that carry THIS definition's chart
+         (spec.chart.url and spec.chart.repo, equal, and not both empty). The origin is always one of them, even
+         for a caller who may list no definitions (the final filter adds it). ORDERED AFTER compdef, because the
+         filter reads it. Projected to what the card needs; nothing else leaves the stage. */}}
+    - name: peers
+      dependsOn:
+        name: compdef
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: peersError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: >
+        (.compdef // {} | .spec.chart // {}) as $o
+        | [ .peers.items[]?
+            | select((($o.url // "") != "" or ($o.repo // "") != "") and (.spec.chart.url // "") == ($o.url // "") and (.spec.chart.repo // "") == ($o.repo // ""))
+            | { name: (.metadata.name // ""),
+                ns: (.metadata.namespace // ""),
+                target: (.spec.deploy.targetRef.name // ""),
+                conds: (.status.conditions // []),
+                plural: (.status.resource // ""),
+                version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]
+    {{/* The targets those definitions name, as the CALLER may list them (a namespaced Role on kubernetestargets in
+         the definition's namespace, where core-provider resolves targetRef), projected by the one reading every
+         cluster picker shares (targetRow, _target-health.tpl): the probe verdict and the Ready reason. No
+         kubeconfigRef, no Secret. A caller who may not list them gets no row, and the cluster reads Unknown. */}}
+    - name: targets
+      path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: targetsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.namespace
+      filter: |
+        {{- include "portal.targetHealthDefs" . | nindent 8 }}
+        [ .targets.items[]? | targetRow ]
+    {{/* The compositions of those definitions, as the caller: one cluster-scope list per generated Kind (the
+         distinct plural and version of the definitions, and of the origin itself), counted per definition by the
+         labels each composition carries naming its definition. A definition on another chart version has its own
+         version of the Kind, which the origin's `comps` list above does not read. */}}
+    - name: peerComps
+      dependsOn:
+        name: peers
+        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | unique'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: peerCompsError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: '([ (.peers // []) | arrays | .[] | .plural ] + [ .compdef | objects | (.status.resource // "") ]) | map(select(. != "")) | unique'
+        namespaceFrom: .metadata.namespace
+      filter: '[ .peerComps.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") } ]'
     {{/* THE CALLER'S OWN ACCESS, asked of the authorizer, so the page leaves out the controls they
          cannot use (Diego, 2026-11-16: hide, not disable). Each probe is the request its control
          makes, in the same namespace and on the same name:
@@ -160,6 +229,7 @@ spec:
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.cdReadyDefs" . | nindent 4 }}
     {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # A control is left out only on an explicit no: the probe was evaluated and did not allow.
     # A probe that was skipped or failed keeps the control (see the stages above).
     def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
@@ -233,6 +303,41 @@ spec:
                  else ($comps | length | tostring) + (if ($comps | length) == 1 then " composition runs" else " compositions run" end) + " from it (" + ($notReady | tostring) + " not ready)" end)
               + ". Is it healthy, should I upgrade it, and what would an upgrade change for those compositions?") | @uri))
        else "" end) as $askHref
+    {{/* DEPLOYED ON: the definitions of this chart, each with its cluster, that cluster's health as every picker
+         reads it (targetClass, targetWhy), and how many compositions run from it. The origin is always a row.
+         A cluster is a (namespace, name): the target is looked up in the definition's own namespace. A target the
+         caller may not list (no row) is Unknown, and a count that could not be read is null, never 0. The card is
+         drawn only when it says something the page does not: more than one definition, or one on a remote cluster. */}}
+    | (.peers | if type == "array" then . else [] end) as $peerRows
+    | ((.targets | if type == "array" then . else [] end) | map(. + { class: targetClass })) as $tgRows
+    | ((.peerComps | if type == "array" then flatten else [] end) | map(.cdNs + "/" + .cd) | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $cmCount
+    | (((.peersError // null) | . != null and . != [] and . != "") or ((.peerCompsError // null) | . != null and . != [] and . != "")) as $depReadFailed
+    | ((.peerCompsError // null) | . != null and . != [] and . != "") as $cmReadFailed
+    | ({ name: $bpName, ns: $bpNs, target: ($d.spec.deploy.targetRef.name // ""), conds: ($d.status.conditions // []), plural: "", version: "" }) as $originRow
+    | (if ($found | not) then [] elif any($peerRows[]; .name == $bpName and .ns == $bpNs) then $peerRows else [ $originRow ] + $peerRows end) as $defRows
+    | ([ $defRows[]
+         | . as $r
+         | ($r.conds | cdState) as $st
+         | (if $r.target == "" then null else ([ $tgRows[] | select(.name == $r.target and .namespace == $r.ns) ] | first // null) end) as $t
+         | (if $r.target == "" then "" elif $t == null then "unknown" else $t.class end) as $cls
+         | (if $r.target == "" then "" elif $t == null then ($r.target + " could not be read, so its health is not known") else ($t | targetWhy) end) as $why
+         | (if $cmReadFailed then null else ($cmCount[$r.ns + "/" + $r.name] // 0) end) as $n
+         | { name: $r.name,
+             namespace: $r.ns,
+             current: ($r.name == $bpName and $r.ns == $bpNs),
+             cluster: (if $r.target == "" then hubLabel else $r.target end),
+             hub: ($r.target == ""),
+             href: (if $r.target == "" then "" else ("/clusters/" + $r.ns + "/" + $r.target) end),
+             health: $cls,
+             healthLabel: ({ "ok": "Healthy", "down": "Down", "below": "Below 1.36", "notready": "Not ready", "unknown": "Unknown" }[$cls] // ""),
+             compositions: $n,
+             definitionState: $st.state,
+             color: (if $cls == "down" or $st.state == "failed" then "red" elif ($cls | IN("below", "notready")) or ($st.state | IN("drift", "installing", "unobserved")) then "orange" elif $cls == "unknown" then "gray" else "green" end),
+             detail: (($r.name + " · " + (if $n == null then "compositions not read" elif $n == 1 then "1 composition" else (($n | tostring) + " compositions") end))
+                      + (if $r.ns != $bpNs then " · " + $r.ns else "" end)
+                      + (if $st.state == "failed" then " · not ready: " + (($st.reason // "") | .[0:140]) else "" end)
+                      + (if $cls != "" and $cls != "ok" then " · " + $why else "" end)) } ]
+       | sort_by([ (if .hub then 0 else 1 end), .cluster, .name ])) as $deployed
     | {
         askHref: $askHref,
         contents: $contents,
@@ -301,6 +406,8 @@ spec:
         detail: $d,
         compositions: $comps,
         compositionsCount: ($comps | length),
+        deployedOn: { rows: $deployed, count: ($deployed | length), readFailed: $depReadFailed,
+                      show: ((($deployed | length) > 1) or (($deployed | length) == 1 and ($deployed[0].hub | not))) },
         name: ($d.metadata.name // $n),
         namespace: ($d.metadata.namespace // $ns),
         # IA followup F3: forward cross-link to the marketplace catalog entry. $bp is the
