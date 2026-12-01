@@ -327,10 +327,21 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (healthy)')
     expect(f, 'page: no diagnosis', ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-top', 'cluster-detail-blueprints-card',
                                                          'cluster-detail-compositions-card'])
-    # Never probed: no diagnosis and the prerequisites are "not known", not met.
+    # Never probed (a cluster registered a moment ago): the prerequisites are "not known", not met, and the
+    # page says no probe has run, as an INFO notice that names no failure and no one to fix it (the register
+    # wizard's Verify step lands here).
     out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
     expect(f, 'never probed: unknown, not met', [p['state'] for p in out['prerequisites']], ['unknown', 'unknown', 'unknown', 'unknown'])
-    expect(f, 'never probed: no diagnosis, and it says so', (out['diagnosis']['show'], out['subtitle']), (False, 'krateo-system · not probed yet'))
+    expect(f, 'never probed: the subtitle', out['subtitle'], 'krateo-system · not probed yet')
+    dx = out['diagnosis']
+    expect(f, 'never probed: an info notice that names the wait, not a failure',
+           (dx['show'], dx['type'], dx['title'], dx['rows'], dx['details'], dx['tag'], 'Who fixes it' in dx['description'], 'Reload this page' in dx['description']),
+           (True, 'info', 'edge-milan is registered. Waiting for its first probe.', [], '', '', False, True))
+    alert = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='edge-milan'), 'diagnosis (not probed)')
+    expect(f, 'never probed: the Alert is info', (alert['type'], alert['title']), ('info', 'edge-milan is registered. Waiting for its first probe.'))
+    # A probe that recorded anything (here a Down one with a message) is not "not probed".
+    out, _ = run(chart, [target('edge-milan', 'Down', msg=DISCOVERY, probed_ago=60)], name='edge-milan')
+    expect(f, 'a probed cluster is never "waiting for its first probe"', out['cause'], 'DiscoveryFailed')
     return f
 
 

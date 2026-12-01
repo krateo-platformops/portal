@@ -678,6 +678,29 @@ jobs:
           jq --version
           python3 scripts/test-cluster-detail.py --floor
 
+  # The register-cluster wizard (the namespace the body names, the namespaces offered, the reserved name `hub`,
+  # the Secret typed and never read), over the chart's own jq, widgets validated against frontend-crds at the floor
+  # clusters-page declares. Its own job, as cluster-detail: it pulls the CRDs.
+  cluster-register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Cluster register, over the chart's own jq, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          python3 scripts/test-cluster-register.py --floor
+
   incident-reanalyze:
     runs-on: ubuntu-latest
     steps:

@@ -1,7 +1,7 @@
 {{/* The /clusters page header — title, subtitle, "Ask Agentiko →" and the register CTA, in one */}}
-{{/* CR. "Register cluster" is the one primary; the Agentiko button sits immediately left of it */}}
-{{/* and does not take that slot (P6). It carries its own apiRef (clusters-list), so this header */}}
-{{/* needs none. */}}
+{{/* CR. "Register cluster" (left out for a caller who may not register) is the one primary; the Agentiko button sits immediately left of it */}}
+{{/* and does not take that slot (P6). The header reads clusters-list itself, only to know whether the */}}
+{{/* caller may register (`mayRegister`); the Ask button carries its own apiRef. */}}
 {{/* */}}
 {{/* Replaces four: row.clusters-header, flex.clusters-title-stack (a vertical Flex holding the two */}}
 {{/* Paragraphs), paragraph.clusters-title and paragraph.clusters-subtitle. The Button stays — it */}}
@@ -29,6 +29,9 @@ spec:
   {{/* The page's filter params reach every widget below it; one this widget does not declare makes
        snowplow decline to cache it (F6, lint-keyextras). */}}
   keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Clusters
     subtitle: Registered clusters that blueprints and compositions can deploy to
@@ -38,6 +41,13 @@ spec:
     items:
     - resourceRefId: clusters-ask-agentiko
     - resourceRefId: register-cluster
+  {{/* Register cluster is mounted only for a caller the authorizer lets register in some namespace
+       (clusters-list `mayRegister`; hide, not disable; kept when the authorizer could not say, because the
+       apiserver still refuses a write the caller may not make). Ask Agentiko stays. `== false`, not
+       `// true`: jq's `//` replaces false as well as null. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "clusters-ask-agentiko" } ] + (if .mayRegister == false then [] else [ { resourceRefId: "register-cluster" } ] end) }'
   resourcesRefs:
     items:
     - id: clusters-ask-agentiko

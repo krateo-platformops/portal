@@ -1,0 +1,87 @@
+{{/* What the register wizard needs from the platform, computed here so the Form carries no rule of its own.
+
+     NAMESPACE. A KubernetesTarget is namespaced, and a blueprint resolves its targetRef in ITS OWN namespace only
+     (core-provider), so the registrant picks the namespace the cluster belongs to: the namespaces where the CALLER
+     may `create` kubernetestargets (userAccessFilter, the caller's own access: nothing is granted by this chart).
+     The default is the RELEASE namespace ({{ $.Release.Namespace }}) when the caller may create there: Deploy to
+     clusters creates its definitions in it, and a cluster is usable only by blueprints in its own namespace. Else
+     the one of the allowed namespaces that holds the most blueprints the caller can read; else the first.
+
+     WHAT IT NEVER DOES: read a Secret. The Secret's name, namespace and key are typed, so nothing here can say
+     whether the Secret exists; the first probe does, on the cluster's page.
+
+     TWO READS THAT FAIL are not "no namespace": the namespaces could not be listed (the caller may not list
+     them, or the read failed), which is said as such, and the caller who may create in none, which is said too.
+     Either way the Form cannot be submitted: a namespace is guessed from neither. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: cluster-register-formdef
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: namespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: namespacesError
+      userAccessFilter:
+        verb: create
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.name
+      filter: "[ .namespaces.items[]? | .metadata.name ]"
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[ .compdefs.items[]? | (.metadata.namespace // \"\") ]"
+  filter: |
+    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
+    (.namespaces // [] | if type == "array" then . else [] end) as $ns
+    | (.compdefs // [] | if type == "array" then . else [] end) as $cd
+    | errText(.namespacesError) as $nsErr
+    | ($nsErr != "") as $unread
+    | (($unread | not) and ($ns | length) == 0) as $none
+    # The namespace holding the most blueprints among those the caller may register in; ties by name.
+    | ([ $cd[] | select(. as $x | $ns | any(. == $x)) ] | group_by(.) | map({ ns: .[0], n: length }) | sort_by([-.n, .ns]) | first | .ns // null) as $busiest
+    | ({{ $.Release.Namespace | quote }}) as $release
+    | (if ($ns | any(. == $release)) then $release elif $busiest != null then $busiest else ($ns | first // "") end) as $default
+    | {
+        namespaces: $ns,
+        default: $default,
+        # Cannot submit: nowhere to register, or no way to know where.
+        blocked: ($unread or $none),
+        # A warning first (it stops the person), then what is true of every cluster: the Secret, the
+        # prerequisites, the reserved name.
+        notices: (
+          (if $unread then [ { type: "warning", title: "The namespaces you may register clusters in could not be read",
+                               description: [ "So no namespace is offered, and nothing is guessed. Reload in a minute; if it persists, tell an administrator.", ("The error was: " + ($nsErr | cap(300))) ] } ]
+           elif $none then [ { type: "warning", title: "You may not register a cluster in any namespace",
+                               description: [ "Registering a cluster is creating a KubernetesTarget, and your role may not create one in any namespace. Ask an administrator." ] } ]
+           else [] end)
+          + [ { title: "The Secret must already exist",
+                description: [ "It holds the cluster’s credential: a full kubeconfig, or a token and a server (and optionally ca.crt). Keep it in sync with External Secrets so it rotates.",
+                               "You type its name, namespace and key. This page never reads or shows the Secret, so it cannot tell you whether it exists; the first probe does, and says so on the cluster’s page.",
+                               "How to wire it: https://github.com/krateo-platformops/core-provider/blob/main/docs/how-to/remote-target-credentials.md" ] },
+              { title: "Before you register: what the cluster needs",
+                description: [ "Kubernetes 1.36 or later. It is needed for the admission policy that stamps the composition version.",
+                               "The cluster’s API server is reachable from this platform: its authorized networks allow this platform’s egress address.",
+                               "The identity in the kubeconfig can install CRDs, RBAC, Deployments and the admission policy. It needs bind and escalate on RBAC; a reference ClusterRole is docs/how-to/remote-target-rbac.yaml in core-provider.",
+                               "Blueprint charts are published to a registry the cluster can reach. A chart served from inside this platform cannot be pulled by another cluster." ] },
+              { title: "Names and namespaces",
+                description: [ "The name “hub” is reserved: it stands for this platform when deploying to several clusters, so a cluster cannot be registered under it.",
+                               "Blueprints in the namespace you choose can use the cluster. A blueprint in another namespace cannot see it." ] } ]) }
