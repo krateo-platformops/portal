@@ -92,6 +92,7 @@ spec:
           | { name: .metadata.name,
               namespace: (.metadata.namespace // ""),
               secretRef: (.spec.kubeconfigRef.name // ""),
+              usedBy: (.status.usedBy // null),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
               lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
@@ -206,6 +207,7 @@ spec:
     # reasons are core-provider's Ready.reason when it writes one; the two message prefixes are the
     # TEMPORARY fallback for a core-provider that writes none. An unparseable version is not "below".
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
+    {{- include "portal.usedByDefs" . | nindent 4 }}
     def chips: [
       { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
       { key: "down", label: "Down", noun: "clusters that are Down" },
@@ -231,13 +233,18 @@ spec:
     | ([ $tg[] | . as $t
         | ($t.name) as $name
         | ([ $cd[] | select(.target == $name and .ns == $t.namespace) ]) as $refs
-        | ($refs | length) as $count
+        {{/* DEFINITIONS PER TARGET, one figure: status.usedBy when core-provider writes it (2.13.155), else the
+             count of the definitions the caller may list. Never both; the health below keeps reading the
+             definitions it can see. */}}
+        | (($t.usedBy // null) | usedByOf) as $ub
+        | ($refs | length) as $nrefs
+        | (if $ub != null then $ub.count else $nrefs end) as $count
         | ($t.conn // "") as $tconn
         | ([ $refs[] | .conn ]) as $conns
         | (if $tconn == "Healthy" then "healthy"
            elif $tconn == "Down" then "failed"
            elif ($conns | any(. == "Down")) then "failed"
-           elif ($count > 0 and ($conns | all(. == "Healthy"))) then "healthy"
+           elif ($nrefs > 0 and ($conns | all(. == "Healthy"))) then "healthy"
            else "unknown" end) as $health
         | (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .ver ] | map(select(. != "")))[0] // "") end) as $version
         | ((($t.reason // "") == "VersionTooOld") or ($version | belowFloor)) as $below
@@ -269,7 +276,7 @@ spec:
             rank: (if $health == "failed" then 0 elif $health == "unknown" then 1 else 2 end),
             version: $version,
             belowFloor: $below,
-            blueprintCount: (if $cdFailed then null else $count end),
+            blueprintCount: (if ($cdFailed and ($ub == null)) then null else $count end),
             compositionCount: (if $cmFailed then null else ($uids | length) end),
             uids: $uids,
             secretRef: ($t.secretRef // ""),

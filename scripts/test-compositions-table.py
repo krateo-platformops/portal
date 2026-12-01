@@ -199,7 +199,7 @@ def cluster_cells(**kw):
 
 check('hub: plain text', cluster_cells(cluster='This platform', clusterHub=True, clusterConn='', clusterDown=False)[0],
       ('jsonSchemaType', 'This platform', None))
-check('Healthy cluster: a green Tag', cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False)[0],
+check('Healthy cluster: a green Tag', cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='green')[0],
       ('tag', 'prod-eu', 'green'))
 check('Unknown connection: a gray Tag', cluster_cells(cluster='edge', clusterHub=False, clusterConn='Unknown', clusterDown=False)[0],
       ('tag', 'edge', 'gray'))
@@ -207,10 +207,20 @@ check('no cluster known: blank text', cluster_cells(cluster='', clusterHub=False
       ('jsonSchemaType', '', None))
 check('rows from before the field: blank text, never a crash', cluster_cells()[0], ('jsonSchemaType', '', None))
 check('Down cluster: a red Tag, Status one gray Unknown pill, Reconcile Unknown',
-      cluster_cells(cluster='prod-us', clusterHub=False, clusterConn='Down', clusterDown=True, railState='unknown', state='unknown'),
+      cluster_cells(cluster='prod-us', clusterHub=False, clusterConn='Down', clusterDown=True, clusterTone='red', statusUntrusted=True, railState='unknown', state='unknown'),
       (('tag', 'prod-us', 'red'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+# The composition's own placement (core-provider 2.13.155): the tag names the label, its colour is the tone, and a
+# status that is not a current reading (statusUntrusted) is one gray Unknown pill, with or without a Down cluster.
+check('a problem placement: an orange Tag naming it, Status one gray Unknown pill',
+      cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='orange', statusUntrusted=True,
+                    placeShow=True, placeLabel='Blueprint not on cluster', railState='unknown', state='unknown'),
+      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+check('a state with no copy of its own: a gray Tag naming the state, the conditions kept',
+      cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='gray', statusUntrusted=False,
+                    placeShow=True, placeLabel='Pending')[0:2],
+      (('tag', 'prod-eu · Pending', 'gray'), [('Ready', 'green'), ('Synced', 'green')]))
 check('a healthy cluster leaves the Status cell as the conditions',
-      cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False)[1], [('Ready', 'green'), ('Synced', 'green')])
+      cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='green')[1], [('Ready', 'green'), ('Synced', 'green')])
 
 # The RA filter is where a composition is counted, so the dashboard's numbers come from here.
 portal = render('portal')

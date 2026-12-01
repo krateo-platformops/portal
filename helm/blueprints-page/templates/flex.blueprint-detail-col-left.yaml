@@ -1,4 +1,5 @@
-{{/* Left column (wider): the Details card (chart / versions / status / synced / created) */}}
+{{/* Left column (wider): the Details card (chart / versions / status / synced / created), the Deployed on card
+   (only when the blueprint runs on more than one definition or on a remote cluster) */}}
 {{/* + the Running compositions card (the blueprint's live instances — IA followup F1). Above them, */}}
 {{/* only after a migration left something to say, the values-check Alert (core-provider #623). */}}
 kind: Flex
@@ -28,7 +29,9 @@ spec:
     - forPath: items
       expression: >-
         ${ (if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-info" }, { resourceRefId: "card-blueprint-detail-metadata" }, { resourceRefId: "card-blueprint-detail-compositions" } ] }
+        + [ { resourceRefId: "card-blueprint-detail-info" } ]
+        + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-metadata" }, { resourceRefId: "card-blueprint-detail-compositions" } ] }
   resourcesRefs:
     items:
       - id: alert-blueprint-detail-migrated
@@ -40,6 +43,12 @@ spec:
       - id: card-blueprint-detail-info
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-info
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-deployed-on
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-deployed-on
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

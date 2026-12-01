@@ -53,7 +53,7 @@ spec:
              [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-gone" } ]
            else
              [ { resourceRefId: "composition-detail-page-header" } ]
-             + (if (.cluster.down // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
+             + (if (.placement.show // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
              + [ { resourceRefId: "composition-detail-status-row" } ]
              + (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end)
              + [ { resourceRefId: "composition-detail-tabs" } ]
