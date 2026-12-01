@@ -1,0 +1,30 @@
+{{/* The warning under the header of a composition whose cluster is Down (remote-deploy mockup frame 11).
+     A composition on a remote cluster is mirrored up to this platform, status included, so while the
+     cluster is down the status here is the last copy taken before it went down. This says so, once, and
+     the header pill reads Unknown.
+
+     DRAWN ONLY WHILE THE CLUSTER IS DOWN (page-composition-detail adds it from `cluster.down`). SHOWS NO
+     TIME: core-provider records no last-mirrored time on the composition (no condition, no field), so
+     a number of minutes would be invented. The copy is frame 11's, word for word. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-cluster-down
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: A cluster is unreachable
+    description: This status was copied from the cluster before it went down and may be out of date.
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ ((.cluster.name // "") | if . == "" then "A cluster" else . end) + " is unreachable" }'
+  resourcesRefs:
+    items: []

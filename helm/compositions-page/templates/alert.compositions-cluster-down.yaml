@@ -1,0 +1,30 @@
+{{/* The warning over the list when the cluster filter names a cluster that is Down (remote-deploy
+     mockup frame 10). A composition on such a cluster shows the last status copied from it, which is
+     stale from the moment it went down, so the page says so once instead of marking every row. The
+     title and the text are computed by compositions-list (clusterNotice) and the Alert is on the page
+     only while there is one (flex.page-compositions). It shows no time: core-provider does not record
+     when a composition was last mirrored. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-cluster-down
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    title: A cluster is Down
+    description: ''
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ .clusterNotice.title // "A cluster is Down" }'
+    - forPath: description
+      expression: '${ .clusterNotice.description // "" }'
+  resourcesRefs:
+    items: []

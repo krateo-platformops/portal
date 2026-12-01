@@ -9,7 +9,10 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
     - listies
@@ -20,6 +23,11 @@ spec:
     items:
     - resourceRefId: compositions-scope-label
     - resourceRefId: compositions-scope-chips
+  {{/* The Cluster group follows the scope on the same row, only where the cluster facet shows: with every
+       composition on this platform there is nothing to pick, so nothing is drawn. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "compositions-scope-label" }, { resourceRefId: "compositions-scope-chips" } ] + (if ((.clusterChips // []) | length) > 0 then [ { resourceRefId: "compositions-cluster-label" }, { resourceRefId: "compositions-cluster-chips" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: compositions-scope-label
@@ -31,6 +39,18 @@ spec:
     - id: compositions-scope-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: compositions-scope-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: compositions-cluster-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-cluster-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: compositions-cluster-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-cluster-chips
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET

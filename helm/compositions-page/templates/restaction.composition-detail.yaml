@@ -48,9 +48,28 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\"), group: (.status.apiVersion | split(\"/\")[0]), cdName: (.metadata.name // \"\"), cdNamespace: (.metadata.namespace // \"\")}]"
+      filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\"), group: (.status.apiVersion | split(\"/\")[0]), cdName: (.metadata.name // \"\"), cdNamespace: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
       continueOnError: true
       errorKey: crdsError
+    {{/* WHERE IT RUNS. The CompositionDefinition's spec.deploy.targetRef (the `target` of `crds`) names a
+         KubernetesTarget in the CD's own namespace; this stage reads the ones the CALLER may list (a
+         namespaced Role on kubernetestargets), projected to {name, ns, conn}: only the probe verdict leaves
+         the stage, no kubeconfigRef and no Secret. A caller who may not list them gets no row, and the
+         cluster reads Unknown rather than Healthy. Placement is per blueprint; the per-composition
+         krateo.io/target annotation is not read (core-provider ignores it under a local CD). */}}
+    - name: targets
+      path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.namespace
+      filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
+      continueOnError: true
+      errorKey: targetsError
     - name: found
       dependsOn:
         name: crds
@@ -103,6 +122,13 @@ spec:
     | ($d.metadata.namespace // $ns) as $cns
     | ([ .crds[]? | select((.kind // "") != "" and .kind == ($d.kind // "__none__")) ][0] // null) as $bp
     | ($d.status // {}) as $st
+    | ($d.metadata.labels // {}) as $lbl
+    | ([ .crds[]? | select(.cdName == ($lbl["krateo.io/composition-definition-name"] // "__none__") and .cdNamespace == ($lbl["krateo.io/composition-definition-namespace"] // "__none__")) ][0] // $bp) as $cd
+    | ($cd.target // null) as $tname
+    | (if $cd == null then {name: "", hub: false, conn: "", down: false, href: ""}
+       elif $tname == "" then {name: "This platform", hub: true, conn: "", down: false, href: ""}
+       else (([ (.targets // [])[]? | select(.name == $tname and .ns == ($cd.cdNamespace // "")) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
+         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $tname)} end) as $cluster
     | ([ ($st.conditions // [])[] | select(.type == "Ready") ][0] // null) as $ready
     | ($ready.reason // "") as $reason
     | (($st.url // "") | tostring) as $url
@@ -154,6 +180,7 @@ spec:
             elif $available then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
+        cluster: $cluster,
         gone: ($missing and ($readFailed | not)),
         unreadable: ($missing and $readFailed),
         detail: $d,

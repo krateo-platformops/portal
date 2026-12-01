@@ -12,6 +12,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: false
     gap: small
@@ -27,8 +30,19 @@ spec:
       - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-edit
       - resourceRefId: composition-detail-more
+  {{/* The Cluster link is drawn only for a composition on a remote cluster; on this platform there is no
+       cluster page to go to. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-edit" }, { resourceRefId: "composition-detail-more" } ] }'
   resourcesRefs:
     items:
+      - id: composition-detail-cluster
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: composition-detail-blueprint
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-blueprint

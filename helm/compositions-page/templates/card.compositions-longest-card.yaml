@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     title: "Needing attention longest"
     titleVariant: eyebrow

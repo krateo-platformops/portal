@@ -26,7 +26,7 @@ spec:
   {{/* it serves one namespace's header from another's cache cell. */}}
   {{/* Every widget on /compositions receives the page's filter params (krateo.io/filter-keys on
        page-compositions); one it does not declare makes snowplow decline to cache it (F6). */}}
-  keyExtras: [projects, namespace, scope, status, kind, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     title: Compositions
     allowedResources:

@@ -1,0 +1,28 @@
+{{/* The /compositions CLUSTER chip group (remote-deploy mockup frame 10): All, This platform, then each
+     cluster that runs a composition in view. Several clusters may be on at once; a chip toggles its
+     cluster in ?cluster= and All clears it. The routes are built by compositions-list (clusterChips),
+     which keeps every other filter param, as the scope chips' do. The group is only on the page where
+     the cluster facet shows (two or more clusters, or one picked): flex.compositions-scope-group. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-cluster-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .clusterChips // [] }'
+  resourcesRefs:
+    items: []

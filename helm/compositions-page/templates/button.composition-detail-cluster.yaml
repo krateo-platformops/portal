@@ -1,0 +1,36 @@
+{{/* "Cluster" — the link from a composition on a remote cluster to that cluster's page
+     (/clusters/{name}), beside the Blueprint link in the header. composition-detail projects the cluster
+     (`cluster.name`, `cluster.href`, server-built); the click is a plain literal navigate. The header
+     actions Flex draws this Button only for a remote cluster (flex.composition-detail-actions), so on
+     this platform it is not there. A Descriptions row cannot carry a link, which is why the link is a
+     Button and the Metadata card's Cluster row is text. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-cluster
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Cluster
+    type: link
+    size: middle
+    icon: fa-server
+    clickActionId: cluster
+    actions:
+      navigate:
+        - id: cluster
+          type: navigate
+          path: /clusters
+  widgetDataTemplate:
+    - forPath: label
+      expression: '${ "Cluster " + (.cluster.name // "") }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "cluster", type: "navigate", path: (if (.cluster.href // "") != "" then .cluster.href else "/clusters" end) } ] } }'
+  resourcesRefs:
+    items: []
