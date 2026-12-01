@@ -15,7 +15,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [from, projects, q, range, scope, status, to, namespace, kind, view]
+  keyExtras: [from, projects, q, range, scope, status, to, namespace, kind, cluster, view]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}

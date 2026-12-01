@@ -162,6 +162,16 @@ rules:
   verbs:
   - get
   - list
+{{/* kubernetestargets: the Compositions pages read each blueprint's target (its connectionStatus) as the
+     caller, under a userAccessFilter, to show where a composition runs and whether that cluster is Down.
+     Only the probe verdict is projected; the kubeconfig Secret is never read. */}}
+- apiGroups:
+  - core.krateo.io
+  resources:
+  - kubernetestargets
+  verbs:
+  - get
+  - list
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

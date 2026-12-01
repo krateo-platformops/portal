@@ -129,6 +129,13 @@ rules:
   - get
   - list
 - apiGroups:
+  - core.krateo.io
+  resources:
+  - kubernetestargets
+  verbs:
+  - get
+  - list
+- apiGroups:
   - widgets.templates.krateo.io
   resources:
   - '*'

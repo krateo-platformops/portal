@@ -5,6 +5,7 @@
        - the scope (My workloads, Platform, Everything) and, on the same row, the search; the kind
          or search the page is narrowed to, as removable chips;
        - the five figures: NotReady, Degraded, Drift, Paused, Ready;
+       - a warning under them, only while the cluster filter names a cluster that is Down;
        - one row: the compositions on the left two thirds (the state chips, Needs attention by
          default, then one card per composition, or with ?view=table the server-paged table), the
          charts on the right third (by state, by kind, needing attention longest).
@@ -28,15 +29,16 @@ metadata:
     "krateo.io/nav-label": "Compositions"
     "krateo.io/nav-order": "2"
     "krateo.io/nav-path": "/compositions"
-    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,q,view"
+    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
+    - alerts
     - pageheaders
     - flexes
     - listies
@@ -52,7 +54,7 @@ spec:
        By kind chart) gets its removable chips under the scope; nothing else does. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + [ { resourceRefId: "compositions-stats" }, { resourceRefId: "compositions-main" } ] }'
+    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + [ { resourceRefId: "compositions-stats" } ] + (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] }'
   resourcesRefs:
     items:
     - id: compositions-page-header
@@ -72,6 +74,12 @@ spec:
       name: compositions-active-filters
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: compositions-cluster-down
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-cluster-down
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
       verb: GET
     - id: compositions-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

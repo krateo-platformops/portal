@@ -35,6 +35,46 @@ spec:
     filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}] | unique"
     continueOnError: true
     errorKey: crdsError
+  {{/* WHERE EACH COMPOSITION RUNS (remote-deploy plan, J4). Placement is PER BLUEPRINT, a decided product */}}
+  {{/* rule: a composition runs where its CompositionDefinition's spec.deploy.targetRef points, and on this */}}
+  {{/* platform (the hub) when it has none. The per-composition `krateo.io/target` annotation is NOT read: */}}
+  {{/* core-provider never seeds an annotated spoke, so under a local CD it is silently ignored and showing */}}
+  {{/* it would name a cluster the composition does not run on. */}}
+  {{/* */}}
+  {{/* `cds`: every CompositionDefinition the CALLER may list (userAccessFilter, as `crds` above), projected */}}
+  {{/* to {name, ns, target}. ALL of them, not just the remote ones, so "this CD is local" (target "") and */}}
+  {{/* "this CD is not visible to the caller" (no row) stay apart: the second says nothing about the cluster */}}
+  {{/* and must not read as the hub. */}}
+  - name: cds
+    path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: core.krateo.io
+      resource: compositiondefinitions
+      namespaceFrom: .metadata.namespace
+    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+    continueOnError: true
+    errorKey: cdsError
+  {{/* `targets`: the KubernetesTargets the CALLER may list (a namespaced Role on kubernetestargets in the */}}
+  {{/* CD's namespace, where core-provider resolves targetRef), projected to {name, ns, conn}. Only the probe */}}
+  {{/* verdict leaves the stage: no kubeconfigRef, no Secret is read. A caller who may not list them gets no */}}
+  {{/* row, so the cluster still shows by name with an Unknown connection. */}}
+  - name: targets
+    path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: core.krateo.io
+      resource: kubernetestargets
+      namespaceFrom: .metadata.namespace
+    filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
+    continueOnError: true
+    errorKey: targetsError
   - name: allCompositions
     {{/* Phase 3' / portal-chart 0.30.177 — namespace-dim REMOVED from iterator. */}}
     {{/* */}}
@@ -63,7 +103,7 @@ spec:
       namespaceFrom: .metadata.namespace
     filter: >
       [.allCompositions.items[]?
-       | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+       | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
   {{/* widgets share this RA and read `.list` for totals, so it must NOT be date/status */}}
   {{/* filtered. The compositions PAGE reads `.filtered` (status + time-window applied) and */}}
@@ -147,14 +187,14 @@ spec:
      | ((.project // .namespace) // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
     | . as $in
-    | ["projects", "scope", "status", "kind", "q", "view"] as $keys
+    | ["projects", "scope", "status", "kind", "cluster", "q", "view"] as $keys
     {{/* THE STATE IS THE PAGE'S FILTER (the /incidents dashboard's layout, mockup A4). ?status= takes
          one state or several (healthy, failed, degraded, drift, pending, unreadable, unknown, paused, any
          case), `attention` (NotReady, Degraded, Children unreadable, Drift: compositionNeedsAttention, never
          Paused) or `all`; absent, it is `attention` on the Summary and `all` on the Full list (?view=table:
          the Full list shows everything unless a state was picked). Kind and search stay as narrowing params, for the links that carry them
          (Observability's by-kind rows, the by-kind chart here), each a removable chip. */}}
-    | ($in | fx_filters(["kind"])) as $flt0
+    | ($in | fx_filters(["kind", "cluster"])) as $flt0
     | ((($in.view // "") | tostring) == "table") as $tableView
     | (if $tableView then "all" else "attention" end) as $dflt
     | ((.status // "") | tostring | ascii_downcase | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | unique) as $rawSel
@@ -171,8 +211,26 @@ spec:
     | def enc($st; $table): if $st == (if $table then "all" else "attention" end) then "" else $st end;
       fx_set(($in | fx_params($keys)); "status"; enc($sel; $tableView)) as $p
     | def go($st; $table): fx_href("/compositions"; fx_set(fx_set($p; "status"; enc($st; $table)); "view"; (if $table then "table" else "" end)));
+    {{/* PLACEMENT, per blueprint. A composition's cluster is its CompositionDefinition's targetRef: the
+         CD is named by the composition's own labels (composition-definition-name and -namespace) and
+         the target is looked up in THAT namespace, where core-provider resolves it. No row for the CD
+         (the caller may not list it, or the composition carries no label) leaves the cluster empty,
+         which is neither the hub nor a remote cluster. The target's probe verdict is Healthy, Down, or
+         Unknown for anything else, and for a target the caller may not list. */}}
+    def lst: if type == "array" then . else [] end;
+    ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
+    | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
+    | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
+        | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
+        | if $t == null then { cluster: "", clusterHub: false, clusterConn: "", clusterDown: false }
+          elif $t == "" then { cluster: "This platform", clusterHub: true, clusterConn: "", clusterDown: false }
+          else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
+            | { cluster: $t, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
+      def downOverride: if .clusterDown then . + { state: "unknown", railState: "unknown", assessable: false,
+          rail: { percent: 0, state: "notAssessable", label: "Cluster down",
+                  reason: (.cluster + " is unreachable. This status was copied from the cluster before it went down and may be out of date.") } } else . end;
     now as $now
-    | ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.unreadable as $unreadable | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $unreadable then "unreadable" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: (($silent or $unreadable) | not), rail: (if ($silent or $unreadable) then {percent: 0, state: (if $silent then "notAssessable" else "unreadable" end), label: (if $silent then "No signal" else "Children unreadable" end), reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and (.reason == "ZeroEvidence" or .reason == "ChildrenForbidden")) | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)}))) as $all
+    | ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.unreadable as $unreadable | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $unreadable then "unreadable" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: (($silent or $unreadable) | not), rail: (if ($silent or $unreadable) then {percent: 0, state: (if $silent then "notAssessable" else "unreadable" end), label: (if $silent then "No signal" else "Children unreadable" end), reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and (.reason == "ZeroEvidence" or .reason == "ChildrenForbidden")) | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + placeOf) | map(downOverride)) as $all
     | $all as $dated
     | ($dated | map(select(if $scope == "all" then true elif $scope == "platform" then .platform else (.platform | not) end))) as $scoped
     | ($all | map(select(.assessable | not)) | length) as $na
@@ -200,11 +258,11 @@ spec:
         else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
           | (($k.message // "") | tostring) as $msg
           | if $msg != "" then $msg elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
-    ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")),
+    ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
     | ($base | map(select(inState($statusSel)))) as $filtered
-    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}) ] as $facets
+    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
     | ([ $facets[] | select((.active | length) > 0) | .label + ": " + ([ .values[] | select(.active) | .label ] | join(", ")) ] | join("; ")) as $facetDesc
@@ -237,9 +295,29 @@ spec:
     | ($readError != "" and ($all | length) == 0) as $failed
     | ([ $filtered[] | . + { order: (.railState as $r | ($order | index($r)) // 9) } ] | sort_by(.order, .kind, .name)) as $sorted
     | 48 as $cardCap
-    | ([ $facets[] as $fc | $fc.values[] | select(.active)
+    | ([ $facets[] | select(.key != "cluster") | . as $fc | $fc.values[] | select(.active)
          | { label: ($fc.label + ": " + .label), href: fx_href("/compositions"; fx_without($p; $fc.key; .value)), removable: true } ]
        + (if $q != "" then [ { label: ("Search: " + ((.q // "") | tostring | cap(40))), href: fx_href("/compositions"; fx_set($p; "q"; "")), removable: true } ] else [] end)) as $narrow
+    {{/* THE CLUSTER CHIP GROUP (mockup frame 10): All, This platform first, then each cluster by name.
+         A chip toggles its cluster in ?cluster= (several may be on); All clears it. The group shows
+         where the facet does: two or more clusters among the scope's compositions, or one is picked.
+         The notice is for the picked clusters that are Down, whose statuses are stale copies. */}}
+    | (($facets | map(select(.key == "cluster")) | .[0]) // { show: false, active: [], values: [] }) as $cf
+    | ($cf.active) as $cAct
+    | ([ $all[] | select(.clusterDown) | .cluster ] | unique) as $downNames
+    | ([ $cAct[] | select(. as $n | any($downNames[]; . == $n)) ]) as $selDown
+    | ([ { label: "All", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
+       + [ $cf.values | sort_by((if .value == "This platform" then 0 else 1 end), .value)[] | . as $v
+           | { label: .label, active: .active,
+               route: fx_href("/compositions"; fx_set($p; "cluster"; ((if .active then ($cAct - [$v.value]) else ($cAct + [$v.value]) end) | join(",")))) } ]) as $clusterChips
+    | ($selDown | join(", ")) as $downList
+    | ($selDown | length) as $nDown
+    | (if $nDown == 0 then { show: false, title: "", description: "" }
+       elif $nDown == ($cAct | length) then
+         { show: true, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
+           description: (if $nDown == 1 then "Statuses below were copied before the cluster went down and may be out of date." else "Statuses below were copied before the clusters went down and may be out of date." end) }
+       else { show: true, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
+              description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
        | map(. + { age: (if .since == null then null else (($now - .since) / 60) end) })) as $attn
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
@@ -277,7 +355,9 @@ spec:
              tile opens the list filtered to it; a failed read's tile has `route: ""`. */}}
         facets: $facets,
         filteredBy: $facetDesc,
-        filteredAny: (($narrow | length) > 0 or $status != $dflt),
+        filteredAny: (($narrow | length) > 0 or $status != $dflt or ($cAct | length) > 0),
+        clusterChips: (if $cf.show then $clusterChips else [] end),
+        clusterNotice: $clusterNotice,
         view: (if $tableView then "table" else "" end),
         chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
         stats: ([ { title: "NotReady", v: $stateCounts.failed, caption: ("of " + ($stateCounts.all | tostring)), tone: "failed" },
@@ -296,11 +376,12 @@ spec:
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | {
-                  name, ns, kind,
+                  name, ns, kind, cluster, clusterConn,
                   stateLabel: ($stateNames[.railState] // .railState),
                   tone: .railState,
                   description: (why | if . == "" then "—" else cap(220) end),
-                  foot: (.ns + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)
+                  foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" else "" end) else "" end)
+                         + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),

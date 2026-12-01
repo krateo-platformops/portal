@@ -181,6 +181,37 @@ check('children unreadable is its own reconcile tag, in the attention colour',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'unreadable'),
       ([('ReadyUnknown', 'gray')], ('Children unreadable', 'warning')))
 
+# --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
+# connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
+# copy taken before it went down).
+check('the Cluster column sits after Namespace', columns[columns.index('ns') + 1], 'cluster')
+
+
+def cluster_cells(**kw):
+    one = dict(row, **kw)
+    got = jq(source, {'filtered': [one], 'list': [one]})[0]
+    cell = next(c for c in got if c['valueKey'] == 'cluster')
+    status = next(c for c in got if c['valueKey'] == 'status')
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
+    return ((cell['kind'], cell['stringValue'], cell.get('color')),
+            [(p['type'], p['color']) for p in json.loads(status['stringValue'])], (tag['stringValue'], tag['color']))
+
+
+check('hub: plain text', cluster_cells(cluster='This platform', clusterHub=True, clusterConn='', clusterDown=False)[0],
+      ('jsonSchemaType', 'This platform', None))
+check('Healthy cluster: a green Tag', cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False)[0],
+      ('tag', 'prod-eu', 'green'))
+check('Unknown connection: a gray Tag', cluster_cells(cluster='edge', clusterHub=False, clusterConn='Unknown', clusterDown=False)[0],
+      ('tag', 'edge', 'gray'))
+check('no cluster known: blank text', cluster_cells(cluster='', clusterHub=False, clusterConn='', clusterDown=False)[0],
+      ('jsonSchemaType', '', None))
+check('rows from before the field: blank text, never a crash', cluster_cells()[0], ('jsonSchemaType', '', None))
+check('Down cluster: a red Tag, Status one gray Unknown pill, Reconcile Unknown',
+      cluster_cells(cluster='prod-us', clusterHub=False, clusterConn='Down', clusterDown=True, railState='unknown', state='unknown'),
+      (('tag', 'prod-us', 'red'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+check('a healthy cluster leaves the Status cell as the conditions',
+      cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False)[1], [('Ready', 'green'), ('Synced', 'green')])
+
 # The RA filter is where a composition is counted, so the dashboard's numbers come from here.
 portal = render('portal')
 ra = named(portal, 'compositions-list')

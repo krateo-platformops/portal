@@ -389,7 +389,7 @@ STATES = [bp_comp('paused', [('Ready', 'True', 'ReconcilePaused'), ('Synced', 'F
 rows = {r['name']: r for r in jq(detail_prog, {'name': 'web-app', 'namespace': 'krateo-system', 'compdef': CD, 'catalog': CATALOG,
                                                'comps': {'items': STATES}})['compositions']}
 listed = jq(named(portal, 'RESTAction', 'compositions-list')['spec']['filter'],
-            {'status': 'all', 'allCompositions': jq(named(portal, 'RESTAction', 'compositions-list')['spec']['api'][1]['filter'],
+            {'status': 'all', 'allCompositions': jq(next(st for st in named(portal, 'RESTAction', 'compositions-list')['spec']['api'] if st['name'] == 'allCompositions')['filter'],
                                                     {'allCompositions': {'items': STATES}})})
 cards = {r['name']: r for r in listed['rows']}
 check('blueprint detail: the fixture reaches both pages', (len(rows), sorted(cards) == sorted(rows)), (8, True))

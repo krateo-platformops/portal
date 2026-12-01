@@ -19,6 +19,7 @@ spec:
     vertical: true
     gap: middle
     allowedResources:
+      - alerts
       - pageheaders
       - rows
       - listies
@@ -51,7 +52,9 @@ spec:
         ${ if ((.gone // false) or (.unreadable // false)) then
              [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-gone" } ]
            else
-             [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-status-row" } ]
+             [ { resourceRefId: "composition-detail-page-header" } ]
+             + (if (.cluster.down // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
+             + [ { resourceRefId: "composition-detail-status-row" } ]
              + (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end)
              + [ { resourceRefId: "composition-detail-tabs" } ]
            end }
@@ -62,6 +65,12 @@ spec:
         name: card-composition-detail-gone
         namespace: {{ $.Values.namespace }}
         resource: cards
+        verb: GET
+      - id: composition-detail-cluster-down
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-cluster-down
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
         verb: GET
       - id: composition-detail-access
         apiVersion: widgets.templates.krateo.io/v1beta1

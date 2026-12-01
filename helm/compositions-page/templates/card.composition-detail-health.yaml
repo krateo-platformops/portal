@@ -24,6 +24,9 @@ spec:
     items:
       - resourceRefId: list-composition-detail-conditions
   widgetDataTemplate:
+    {{/* A remote composition's conditions are the copy mirrored up from its cluster, and the card says so. */}}
+    - forPath: title
+      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then "Conditions (mirrored)" else "Conditions" end }'
     - forPath: items
       expression: '${ (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then [ { resourceRefId: "paragraph-composition-detail-paused" } ] else [] end) + [ { resourceRefId: "list-composition-detail-conditions" } ] }'
   resourcesRefs:
