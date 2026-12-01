@@ -322,6 +322,11 @@ def placed(layout=None, **kw):
     return [i['resourceRefId'] for i in root['items']], root, out
 
 
+def placed_from(ds):
+    root = resolved('page-dashboard', 'Flex', ds)
+    return [i['resourceRefId'] for i in root['items']], root, ds
+
+
 OPEN = {'welcome': 'dashboard-section-welcome', 'stats': 'dashboard-section-stats', 'health': 'dashboard-section-health',
         'capacity': 'dashboard-section-capacity', 'needs': 'dashboard-needs-you', 'recent': 'dashboard-recent-changes'}
 FRAME = ['dashboard-page-header', 'dashboard-trial', 'dashboard-controls']
@@ -567,6 +572,68 @@ def _():
     check('it opens the drawer', (act['type'], act['resourceRefId'], act['title']), ('openDrawer', 'dashboard-customize-body', 'Customize dashboard'))
     header = named(DASH, 'PageHeader', 'dashboard-page-header')['spec']['widgetData']['items']
     check('it is in the page header, before Ask Agentiko and New composition', [i['resourceRefId'] for i in header], ['dashboard-customize', 'dashboard-ask-agentiko', 'new-composition'])
+
+
+# --- 6b. the layout cannot be computed at all ------------------------------------------------------------
+# snowplow#1697: a widget annotated `krateo.io/api-ref-on-error: template` whose apiRef fails (the RESTAction
+# does not compile, snowplow answers 5xx, a timeout) runs its widgetDataTemplate over
+# { available: false, reason: <fixed class>, status: <HTTP code or 0> } instead of failing whole. The marker
+# is told from the RESTAction's own answers by `state`: every answer of dashboard-layout carries one, the
+# marker never does.
+MARKERS = [{'available': False, 'reason': 'JQCompile', 'status': 0}, {'available': False, 'reason': 'Upstream5xx', 'status': 503},
+           {'available': False, 'reason': 'Timeout', 'status': 0}, {'available': False, 'reason': 'Forbidden', 'status': 403}]
+COULDNT = "Personalization couldn't be loaded"
+
+
+@case('every widget that reads the layout survives its failure: it declares it, and the marker is not an answer of the RESTAction')
+def _():
+    readers = [d for d in DASH if d.get('apiVersion', '').startswith('widgets.templates.krateo.io')
+               and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
+    check('the readers are the root, the Customize button, the writers, the menus and the note',
+          sorted({d['metadata']['name'] for d in readers if not d['metadata']['name'].startswith(('dashboard-act-', 'dashboard-menu-'))}),
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-hidden-note', 'page-dashboard'])
+    for d in readers:
+        check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
+              d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
+    for kw in (dict(), dict(layout=doc()), dict(error=STATUS(404)), dict(error=STATUS(403)), dict(error=STATUS(500)), dict(user=None)):
+        check(f'the RESTAction always says its state ({kw})', 'state' in layout_out(**kw), True)
+    meta = open(os.path.join(REPO, 'helm', 'dashboard-page', 'Chart.yaml'), encoding='utf-8').read()
+    check('the chart needs a snowplow that has the annotation', 'krateo.io/requires-snowplow: ">= 1.12.89"' in meta, True)
+
+
+@case('a layout that cannot be computed gives the default dashboard and a Customize that says why')
+def _():
+    for m in MARKERS:
+        items, root, _out = placed_from(m)
+        check(f'{m["reason"]}: today\'s dashboard, item for item', items, TODAY)
+        check(f'{m["reason"]}: no default Namespace, as for any default', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
+        d = resolved('dashboard-customize', 'Button', m)
+        check(f'{m["reason"]}: Customize disabled with the reason', (d['disabled'], d['tooltip']), (True, COULDNT))
+    # the states of the RESTAction keep their own words, and none of them says "couldn't be loaded"
+    def tip(**kw):
+        return resolved('dashboard-customize', 'Button', layout_out(**kw))['tooltip']
+    check('not enabled keeps its sentence', tip(error=STATUS(404)), "Personalization isn't enabled on this installation")
+    check('unreadable keeps its sentence', tip(error=STATUS(500)), 'Your layout could not be read. Try again in a moment.')
+    check('anonymous keeps its sentence', tip(user=None), "Personalization isn't enabled on this installation")
+    check('usable: no reason', tip(), '')
+
+
+@case('the other layout readers draw nothing, and say nothing false, when the layout cannot be computed')
+def _():
+    for m in MARKERS:
+        for s in IDS:
+            check(f'{m["reason"]}: the {s} menu has no item', resolved(f'dashboard-menu-{s}', 'Dropdown', m)['items'], [])
+        check(f'{m["reason"]}: the Pinned menu has no item', resolved('dashboard-menu-pinned', 'Dropdown', m)['items'], [])
+        check(f'{m["reason"]}: the hidden note is empty', resolved('dashboard-hidden-note', 'Paragraph', m)['text'], '')
+        check(f'{m["reason"]}: no writer has anything to patch', refs_of('dashboard-customize-reset', 'Button', m), [])
+        for s in IDS:
+            for a in ('hide', 'up', 'down', 'collapse'):
+                resolved(f'dashboard-act-{s}-{a}', 'Button', m)
+                check(f'{m["reason"]}: act {s}/{a} patches nothing', [r for r in refs_of(f'dashboard-act-{s}-{a}', 'Button', m) if r.get('id') == 'layout-cm'], [])
+        resolved('dashboard-act-pinned-clear', 'Button', m)
+        resolved('dashboard-customize-reset', 'Button', m)
+        form = resolved('dashboard-customize-form', 'Form', m)
+        check(f'{m["reason"]}: the form opens empty', form['initialValues'], {'sections': [], 'pinned': [], 'scope': []})
 
 
 def form_values(initial):
