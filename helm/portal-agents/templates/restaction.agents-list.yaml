@@ -163,6 +163,15 @@ spec:
                  else tostring end ]
              | map(select(. != "")) | unique | join("; ") )
       end;
+    # "Every entry of the stage's errorKey is a 404" is positive evidence the KIND is not served here
+    # (a tenant Platform has no Gateway API or agentgateway CRDs): the paths below are the served
+    # ones (HTTPRoute gateway.networking.k8s.io/v1, AgentgatewayPolicy agentgateway.dev/v1alpha1).
+    # Same test as dashboard-inbox. Anything else (403, 5xx, a mix) stays a failed read.
+    def notServed($e):
+      if $e == null then false
+      else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l
+           | (($l | length) > 0) and all($l[]; type == "object" and .code == 404)
+      end;
     {{- include "portal.agentsGateway" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     # THE FILTERS (portal.facets; root-pages UX slice 3a, build plan §3.4, mockup screen 09). One
@@ -202,6 +211,7 @@ spec:
     | agw_allow_exprs as $allowExprs
     | agw_known($rtErr; $polErr) as $gatewayKnown
     | agw_unknown_why($rtErr; $polErr) as $gatewayUnknownWhy
+    | (notServed(.routesError) or notServed(.policiesError)) as $gwAbsent
     | ( reduce ((.models.items // [])[]) as $m ({}; .[$m.metadata.name] = ($m.spec.model // "")) ) as $modelOf
     | ( if $srvErr != "" then null
         else ( [ (.servers.items // [])[] | (.status.discoveredTools // []) | length ] | add // 0 ) end ) as $toolsDiscovered
@@ -378,10 +388,9 @@ spec:
                           else " of them are Ready but not fully registered at the agent gateway" end )
                       + " — " + ( [ $unreg[] | .name ] | join(", ") )
                       + ". The Gateway column says what each one is missing; until it is fixed the gateway refuses the traffic." )
-                  elif ($gatewayKnown | not) then
-                    ( "  Gateway registration could not be checked (" + $gatewayUnknownWhy
-                      + "), so no agent here is shown as unreachable — that is a gap in this page, not a clean bill of health." )
                   else "" end ) ),
+              # No "could not be checked" sentence here: the gateway notice above the toolbar already
+              # says it, and the same words in the page description read as one fault reported twice.
             # Paragraph.type is a hard CRD enum (secondary|success|warning|danger) — never "".
             # Exception-only: `secondary` is the healthy default, `danger` only on a real failure.
             # An agent the gateway refuses IS a real failure, so it turns the subtitle red on the
@@ -500,8 +509,11 @@ spec:
         byModel: (if $agFailed or $agentN == 0 then [] else
                     [ .agentsInView[] | .model ] | group_by(.) | map({ name: .[0], count: length }) | sort_by(-.count, .name) | .[0:6]
                     | map(. + { percent: ((.count * 100 / $agentN) | round), label: (.count | tostring) }) end),
-        gatewayNotice: (if $agFailed or $gatewayKnown then "" else
-                          "Gateway registration could not be checked (" + $gatewayUnknownWhy + "), so no agent here is shown as unreachable." end),
+        gatewayNotice: (if $agFailed or $gatewayKnown then ""
+                        elif $gwAbsent then "Agent gateway isn't installed on this platform, so agents are not checked for gateway registration."
+                        else "Gateway registration could not be checked (" + $gatewayUnknownWhy + "), so no agent here is shown as unreachable." end),
+        # not installed is a fact about the platform, not a fault: secondary, not a warning
+        gatewayNoticeType: (if $gwAbsent then "secondary" else "warning" end),
         emptyType: (if $agFailed then "warning" else "secondary" end),
         emptyText: ( if $agFailed then "The agents could not be read (" + $agErr + "), so nothing on this tab counts them."
                      elif .matched == 0 and $q != "" then "No agent or tool server matches \"" + (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) + "\"."
