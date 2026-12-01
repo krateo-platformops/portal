@@ -1,0 +1,32 @@
+{{/* A target being deleted: core-provider's finalizer (core.krateo.io/projected-credentials) is removing the credential copies it made on the cluster. Shown in place of Edit and Retire (cluster-detail `may` is false for both). Drawn only while cluster-detail says so (`.retiringAlert.show`). Explains only; the portal never offers the abandon annotation. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-retiring-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Retiring
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ .retiringAlert.type // "warning" }'
+    - forPath: title
+      expression: '${ if (.retiringAlert.title // "") != "" then .retiringAlert.title else "Retiring" end }'
+    - forPath: description
+      expression: '${ .retiringAlert.description // "" }'
+    - forPath: rows
+      expression: '${ .retiringAlert.rows // [] }'
+    - forPath: details
+      expression: '${ .retiringAlert.details // "" }'
+    - forPath: tag
+      expression: '${ .retiringAlert.tag // "" }'
+  resourcesRefs:
+    items: []

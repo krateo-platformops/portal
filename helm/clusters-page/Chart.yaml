@@ -21,3 +21,7 @@ annotations:
   # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93, the computed tile border of clusters-stats), Segmented (1.8.109, clusters-view), the Table cell `tooltip` (1.8.38, the Why column), and, for the cluster detail page, the Alert `rows` and `details` (1.8.125, the last to arrive), the Form `notices[].type`, `submitDisabled` and `fieldHelp`, and the Descriptions item `format`.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.125"
+  # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
+  # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
+  # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
+  krateo.io/requires-core-provider: ">= 2.13.156"

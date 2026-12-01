@@ -30,6 +30,16 @@
      whether the cluster was unreachable or refused the credential, so the fallback does not claim either.
      The free-text message is always shown verbatim, as the detail.
 
+     PROJECTED CREDENTIALS (core-provider 2.13.156). core-provider copies a blueprint chart's credential Secrets to the
+     target and removes them again on delete (finalizer core.krateo.io/projected-credentials). Retire reads the
+     target's ProjectedCredentials condition reason FIRST, then status.projectedCredentials (count, truncated,
+     secrets[] {namespace, name, definitions[]}: names only, never values). ProjectedCredentialsLive blocks Retire
+     and lists the copies; ProjectedCredentialsUnknown (target unreachable) keeps the last readable list, said
+     "as of the last check", and blocks too; NoProjectedCredentials, or no condition at all (an older
+     core-provider), is the old behaviour; ProjectedCredentialsAbandoned is stated plainly, with the annotation's
+     reason. The portal EXPLAINS ONLY: it never offers or sets core.krateo.io/abandon-projected-credentials. A
+     target being deleted shows "Retiring: waiting for credential copies to be removed", with no Edit or Retire.
+
      WHAT THE CALLER MAY NOT LIST cannot be counted. The impact list of Retire is what the caller can see;
      it says so. A cluster the caller cannot list is "not found" here, and a failed read is told apart from
      it.
@@ -71,6 +81,11 @@ spec:
               secretKey: (.spec.kubeconfigRef.key // ""),
               secretVersion: (.status.kubeconfigSecretResourceVersion // ""),
               usedBy: (.status.usedBy // null),
+              deleting: ((.metadata.deletionTimestamp // "") != ""),
+              finalizing: ((.metadata.finalizers // []) | any(. == "core.krateo.io/projected-credentials")),
+              pcReason: (([ .status.conditions[]? | select(.type == "ProjectedCredentials") ] | first // {}).reason // ""),
+              pc: (.status.projectedCredentials // null),
+              abandonReason: ((.metadata.annotations // {})["core.krateo.io/abandon-projected-credentials"] // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
               lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
@@ -101,7 +116,6 @@ spec:
               target: (.spec.deploy.targetRef.name // ""),
               conn: (.status.target.connectionStatus // ""),
               ver: (.spec.chart.version // ""),
-              private: ((.spec.chart.credentials // null) != null),
               k8sVer: (.status.target.version // ""),
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
@@ -230,6 +244,18 @@ spec:
        else "" end) as $cause
     | ($t.secretRef // "") as $sref
     | ($t.secretNamespace // "") as $sns
+    # PROJECTED CREDENTIALS: the condition reason first; the field only explains it.
+    | ($t.pcReason // "") as $pcr
+    | (($t.pc // {}) | if type == "object" then . else {} end) as $pcd
+    | ($pcd.secrets | lst) as $pcs
+    | (($pcd.count // ($pcs | length)) | if type == "number" then . else ($pcs | length) end) as $pcn
+    | ($pcr == "ProjectedCredentialsLive") as $pcLive
+    | ($pcr == "ProjectedCredentialsUnknown") as $pcUnknown
+    | ($pcLive or $pcUnknown) as $pcHold
+    | ($found and ($t.deleting == true)) as $deleting
+    | ([ $pcs[0:10][] | (.namespace + "/" + .name
+          + (([ (.definitions | lst)[] | .namespace + "/" + .name ]) as $d | if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)) ]
+       + (if $pcn > ($pcs[0:10] | length) then [ "and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more" ] else [] end)) as $pcLines
     | (if $sref == "" then "the kubeconfig Secret" elif $sns != "" then ($sns + "/" + $sref) else $sref end) as $secret
     | (($t.secretKey // "") | if . == "" then "kubeconfig" else . end) as $skey
     | ($cms | length) as $ncm
@@ -329,15 +355,7 @@ spec:
          elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
          elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
          else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
-      ]
-      # TEMPORARY RULE (core-provider#759): a blueprint with a PRIVATE chart (spec.chart.credentials set) that
-      # targets a remote cluster fails to install there, because core-provider does not copy the chart
-      # credential Secret to the spoke. A fix is in progress. DELETE THIS ROW (and `private` in the compdefs
-      # projection, and its test) once a core-provider that carries the fix is pinned.
-      + ([ $refs[] | select(.private) | .name ] | if length == 0 then [] else
-          [ { label: "Private charts pullable from the cluster",
-              detail: ("Private chart: this cluster can\u0027t pull it until core-provider copies the chart credential (core-provider#759). Who fixes it: platform (core-provider upgrade). Affected: " + sample + "."),
-              state: "warn" } ] end)) as $prereqRaw
+      ]) as $prereqRaw
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
@@ -413,26 +431,51 @@ spec:
                            else (n($cmRows | length; "composition"; "compositions") + ", read from this platform as you.") end),
         compositions: $cmRows[0:100],
         stale: ($down and ($cmRows | length) > 0),
-        may: { edit: shown(.mayPatch), retire: shown(.mayDelete) },
+        may: { edit: (shown(.mayPatch) and ($deleting | not)), retire: (shown(.mayDelete) and ($deleting | not)) },
+        # A target being deleted: core-provider's finalizer is removing the credential copies it made on the cluster.
+        retiringAlert: { show: $deleting,
+                         type: "warning",
+                         title: (if ($t.finalizing == true) then "Retiring: waiting for credential copies to be removed" else "Retiring" end),
+                         description: (if ($t.finalizing == true) then "core-provider is removing the credential copies it made on this cluster. The cluster leaves the registry when that is done. Nothing can be edited or retired meanwhile." else "This cluster is being removed from the registry." end),
+                         rows: (if ($pcLines | length) > 0 then ((if $pcUnknown then [ "As of the last check (the cluster could not be reached):" ] else [ "Still copied:" ] end) + $pcLines) else [] end),
+                         details: (if $pcr == "ProjectedCredentialsAbandoned" then "Credential copies were left on the cluster on purpose." + (if ($t.abandonReason // "") != "" then " Reason given: " + $t.abandonReason else "" end) else "" end),
+                         tag: "Retiring" },
         # THE IMPACT OF RETIRING, what the caller can see. In use means a blueprint names this cluster (or an
         # instance of one runs on it): Retire is then refused and nothing is deleted. Never a cascade.
         retire: {
           title: ("Retire " + $n),
-          blocked: ($found and $inUse),
+          blocked: ($found and ($inUse or $pcHold)),
           confirm: $n,
           notices: (if ($found | not) then []
-                    elif $inUse then
+                    else
+                    (if $pcLive then
+                      [ { type: "warning", title: ("Credential copies are still on " + $n),
+                          description: ([ "Retire is unavailable while core-provider's copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values." ]
+                                        + $pcLines
+                                        + [ "Move or delete these blueprints first, then retire." ]) } ]
+                     elif $pcUnknown then
+                      [ { type: "warning", title: ("Credential copies may still be on " + $n),
+                          description: ([ "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again." ]
+                                        + (if ($pcLines | length) > 0 then $pcLines + [ "Move or delete these blueprints first, then retire." ] else [ "No list was recorded." ] end)) } ]
+                     elif $pcr == "ProjectedCredentialsAbandoned" then
+                      [ { type: "info", title: "Credential copies were left on the cluster on purpose",
+                          description: [ "An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + ".",
+                                         "Retiring will not remove them." ] } ]
+                     else [] end)
+                    + (if $inUse then
                       [ { type: "warning", title: ($n + " is still in use"),
                           description: ([ "Move or remove these first. Nothing is deleted from this dialog." ]
                                         + (if $nbp > 0 then [ n($nbp; "blueprint"; "blueprints") + ": " + $bpSample ] else [] end)
                                         + (if ($cmRows | length) > 0 then [ n($cmRows | length; "composition"; "compositions") + ": " + $cmSample ] else [] end)
                                         + [ "This is what your role can see; it may not list everything." ]) } ]
-                    else
+                      elif $pcHold then []
+                      else
                       [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"),
                           description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
                                          "This is what your role can see; it may not list everything." ] } ]
+                      end)
                     end),
-          schema: (if ($found | not) or $inUse then { type: "object", properties: {} }
+          schema: (if ($found | not) or $inUse or $pcHold then { type: "object", properties: {} }
                    else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", pattern: ("^" + ($n | esc) + "$") } } } end)
         },
         edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },

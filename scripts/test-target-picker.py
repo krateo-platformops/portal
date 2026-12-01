@@ -21,10 +21,9 @@ WHAT IT PINS, because each is a way the picker could send a deployment somewhere
   - The hub is worded "This platform (hub)", never the `local` sentinel. In Deploy to clusters it is
     one of the choices; in Marketplace install it is the default of "Deploy to cluster" and, chosen,
     leaves no spec.deploy in the POSTed definition.
-  - A blueprint whose chart is private (spec.chart.credentials) offers only the hub, with a notice, until
-    core-provider#759 copies the credential to a remote cluster (privateChartRule; temporary).
-  - Marketplace install, which cannot know a chart is private, says so beside the field whenever a remote
-    cluster is offered (and only then). Deploy to clusters offers the hub only when its origin runs remotely.
+  - A blueprint whose chart is private (spec.chart.credentials, either form) is offered every usable
+    cluster, with no notice: core-provider 2.13.156 projects the credential to the target. Deploy to
+    clusters offers the hub only when its origin runs remotely.
   - A list that could not be read is said, and offers only the hub: it is not "no clusters".
   - Deploy to clusters carries the origin CompositionDefinition's WHOLE spec but its deploy (chart
     with its credentials, upgradePolicy, controller, apiRef, statusDataTemplate), with the form's
@@ -108,7 +107,7 @@ def fleet_targets():
     ]
 
 
-# A private chart: credentials set (core-provider#759 keeps it off remote clusters for now).
+# A private chart: credentials set (core-provider 2.13.156 projects them to a remote cluster).
 CREDENTIALS_REF = {'username': 'ci', 'passwordRef': {'name': 'ghcr', 'namespace': NS, 'key': 'token'}}
 
 ORIGIN_SPEC = {
@@ -289,30 +288,19 @@ def check_fleet_lands_on_the_blueprint(chart):
     return f
 
 
-def check_a_private_chart_offers_only_the_hub(chart):
-    """core-provider#759: a remote cluster cannot pull a private chart yet. TEMPORARY rule; when it is
-    removed this check goes with it."""
+def check_a_private_chart_offers_the_usual_list(chart):
+    """core-provider 2.13.156 projects the chart credential to a target (both forms), so a private chart
+    is offered every usable cluster, with no notice, and the credentials travel with the definition."""
     f = []
-    private = origin_cd()
-    private['spec']['chart']['credentials'] = CREDENTIALS_REF
-    out, ex = fleet(chart, fleet_targets(), cd=private)
-    expect(f, 'private chart: only the hub', enum_of(out), [HUB])
-    titles = [n['title'] for n in notices_of(out)]
-    expect(f, 'the private-chart warning comes first', titles[0], "This blueprint's chart is private")
-    expect(f, 'its wording', notices_of(out)[0]['description'],
-           ["This blueprint's chart is private. Remote clusters can't pull private charts until core-provider copies the chart credential to them (core-provider#759)."])
-    # The hub still deploys, with the credentials carried.
-    values = {'name': 'payments-api', 'clusters': HUB, 'chart': {'url': ORIGIN_SPEC['chart']['url'], 'repo': '', 'version': '1.4.2'}}
-    _, spec = fleet_values(chart, out, ex, values)
-    expect(f, 'hub keeps the credentials', spec['chart']['credentials'], CREDENTIALS_REF)
-    # A public chart is unaffected, and so is an empty credentials object.
-    for credentials in (None, {}):
-        cd = origin_cd()
-        if credentials is not None:
-            cd['spec']['chart']['credentials'] = credentials
-        out, _ = fleet(chart, fleet_targets(), cd=cd)
-        expect(f, f'public chart ({credentials!r}): the usual list', enum_of(out), [HUB, 'ok-2', 'prod-eu'])
-        expect(f, f'public chart ({credentials!r}): no private-chart notice', [n['title'] for n in out['notices'] if 'private' in n['title']], [])
+    for label, credentials in (('username+passwordRef', CREDENTIALS_REF), ('pullSecretRef', {'pullSecretRef': {'name': 'ps', 'namespace': 'x'}})):
+        private = origin_cd()
+        private['spec']['chart']['credentials'] = credentials
+        out, ex = fleet(chart, fleet_targets(), cd=private)
+        expect(f, f'private chart ({label}): the usual list', enum_of(out), [HUB, 'ok-2', 'prod-eu'])
+        expect(f, f'private chart ({label}): no private-chart notice', [n['title'] for n in notices_of(out) if 'rivate' in n['title']], [])
+        values = {'name': 'payments-api', 'clusters': HUB, 'chart': {'url': ORIGIN_SPEC['chart']['url'], 'repo': '', 'version': '1.4.2'}}
+        _, spec = fleet_values(chart, out, ex, values)
+        expect(f, f'private chart ({label}): the credentials are carried', spec['chart']['credentials'], credentials)
     return f
 
 
@@ -428,18 +416,11 @@ def check_install_with_no_registered_cluster_is_unchanged(chart):
     return f
 
 
-def check_install_says_private_charts_stay_on_the_hub(chart):
-    """Marketplace install cannot know the chart is private, so whenever a remote cluster is offered it says
-    so beside the field (core-provider#759; TEMPORARY, with privateChartRule)."""
+def check_install_no_longer_warns_about_private_charts(chart):
+    """The install form carried a notice beside the field while core-provider could not copy a chart credential; it is gone."""
     f = []
-    want = [{'title': 'Private charts stay on this platform', 'description': [
-        "If this chart needs credentials (a private chart), choose This platform (hub): remote clusters can't pull private charts yet (core-provider#759)."]}]
-    ours = lambda out: [n for n in out['notices'] if 'Private charts' in n['title']]
-    out, _ = install(chart, fleet_targets())
-    expect(f, 'a remote cluster is offered: the notice, an info one', ours(out), want)
-    # Only the hub is offered (none usable, another namespace only, no targets, a failed read): no notice.
-    for label, targets, err in (('all Down', [target('d', 'Down', msg=DISCOVERY)], False),
-                                ('another namespace only', [target('s', 'Healthy', 'v1.36.0', ns='team-payments')], False),
+    ours = lambda out: [n for n in out['notices'] if 'rivate' in n['title']]
+    for label, targets, err in (('a remote cluster offered', fleet_targets(), False), ('all Down', [target('d', 'Down', msg=DISCOVERY)], False),
                                 ('no targets', [], False), ('failed read', [], True)):
         out, _ = install(chart, targets, err=err)
         expect(f, f'{label}: no private-chart notice', ours(out), [])
@@ -457,9 +438,9 @@ def check_the_forms_declare_the_notices(chart):
 
 FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason,
                 check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
-                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_only_the_hub, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
+                check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_the_usual_list, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
 INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_posts_no_deploy_for_the_hub,
-                  check_install_with_no_registered_cluster_is_unchanged, check_install_says_private_charts_stay_on_the_hub, check_the_forms_declare_the_notices]
+                  check_install_with_no_registered_cluster_is_unchanged, check_install_no_longer_warns_about_private_charts, check_the_forms_declare_the_notices]
 
 
 def main():

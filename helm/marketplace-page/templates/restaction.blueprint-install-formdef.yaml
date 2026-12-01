@@ -215,7 +215,7 @@ spec:
         # The hub's wording (the Form drops the deploy block when it is chosen) and the notices: the
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
-        notices: (if $hasTargetField then (targetNotices($choice; $targetsFailed) + privateChartInstallNotice($choice)) else [] end),
+        notices: (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",
