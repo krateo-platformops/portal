@@ -934,6 +934,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
 
+      # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
+      # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
+      # are offered, the rest are named in a warning notice, the hub is "This platform (hub)", Deploy to
+      # clusters carries the origin's whole spec and lands on its blueprint. Runs the charts' own jq.
+      - name: Target picker of Deploy to clusters and Marketplace install, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-target-picker.py
+
       # The Access card's gate lives in composition-detail's `access` object, so this runs that
       # filter over every state in the approved mockup, plus the gate's edges.
       - name: Composition Access card, over the chart's own jq
