@@ -41,6 +41,7 @@ metadata:
   namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -60,9 +61,9 @@ spec:
         headers: []
   widgetDataTemplate:
   - forPath: label
-    expression: '${ . as $l | ($l.sections | map(select(.id == {{ $id }})) | .[0].collapsed) as $c | {{ $x.label }} }'
+    expression: '${ (.sections = (.sections // [])) as $l | ($l.sections | map(select(.id == {{ $id }})) | .[0].collapsed) as $c | {{ $x.label }} }'
   - forPath: actions
-    expression: '${ . as $l | {{ $defs }} ($l.sections | map(select(.id == {{ $id }})) | .[0].collapsed) as $c | {{ $x.new }} as $new | { rest: [ { id: "act", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: ({{ $x.phrase }} + ". {{ $x.note }} Saved to your account."), okLabel: "Allow" }, successMessage: ({{ $x.toast }}), payload: { data: { "layout.json": layoutDoc($new; $l.pinned; $l.scope.namespaces) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: $l.raw } ] } } ] } }'
+    expression: '${ (.sections = (.sections // [])) as $l | {{ $defs }} ($l.sections | map(select(.id == {{ $id }})) | .[0].collapsed) as $c | {{ $x.new }} as $new | { rest: [ { id: "act", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: ({{ $x.phrase }} + ". {{ $x.note }} Saved to your account."), okLabel: "Allow" }, successMessage: ({{ $x.toast }}), payload: { data: { "layout.json": layoutDoc($new; $l.pinned; $l.scope.namespaces) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: $l.raw } ] } } ] } }'
   resourcesRefs:
     items: []
   {{- include "dashboard.layoutRef" $ | nindent 2 }}
@@ -76,6 +77,7 @@ metadata:
   namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, source]
   identityContext: [username]
@@ -95,7 +97,7 @@ spec:
         headers: []
   widgetDataTemplate:
   - forPath: actions
-    expression: '${ . as $l | {{ $defs }} { rest: [ { id: "act", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: "Unpin all compositions. Your compositions are not changed; Customize pins them again. Saved to your account.", okLabel: "Allow" }, successMessage: "Unpinned all compositions. Saved to your account.", payload: { data: { "layout.json": layoutDoc($l.sections; []; $l.scope.namespaces) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: $l.raw } ] } } ] } }'
+    expression: '${ (.sections = (.sections // [])) as $l | {{ $defs }} { rest: [ { id: "act", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: "Unpin all compositions. Your compositions are not changed; Customize pins them again. Saved to your account.", okLabel: "Allow" }, successMessage: "Unpinned all compositions. Saved to your account.", payload: { data: { "layout.json": layoutDoc($l.sections; []; $l.scope.namespaces) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: $l.raw } ] } } ] } }'
   resourcesRefs:
     items: []
   {{- include "dashboard.layoutRef" $ | nindent 2 }}
