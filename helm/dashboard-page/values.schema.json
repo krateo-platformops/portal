@@ -112,6 +112,24 @@
               "description": "The name of the page's root Flex."
             }
           }
+        },
+        "clusters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
         }
       }
     },

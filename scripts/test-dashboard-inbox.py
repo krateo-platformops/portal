@@ -72,6 +72,7 @@ NS = 'krateo-system'
 FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
 SHARED = [('_agents-gateway.tpl', 'portal-agents'), ('_audit.tpl', 'audit-page')]
 GATES = ['Incidents', 'Alerts', 'Agents', 'Reviews', 'Compositions']
+ALL_GATES = GATES + ['Clusters']
 TODAY = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%d')
 
 failures = []
@@ -299,7 +300,7 @@ def inbox(extras=None, gates=None, raw=None, errors=None):
     """One resolve: gates as the gate stages' filters leave them, each stage's own filter over raw."""
     raw = dict(BASE_RAW, **(raw or {}))
     d = dict(extras or {})
-    for g in GATES:
+    for g in ALL_GATES:
         d['gate' + g] = (gates or {}).get(g, True)
         if (gates or {}).get(g, True) is not True:
             d['gate' + g + 'Error'] = [{'message': f'flexes.widgets.templates.krateo.io "page-{g.lower()}" is forbidden'}]
@@ -1052,6 +1053,179 @@ def _():
                           ('one namespace and a trailing comma', {'projects': 'team-a,'}), ('not a namespace name', {'projects': 'Team_A'})):
         out = inbox(extras=extras, raw={'quotas': {'items': [quota('compute', {'pods': '10'}, {'pods': '1'})]}})
         check(f'{label}: no capacity, no card', (out['capacity'], 'dashboard-capacity' in page(out)['body']), (None, False))
+
+
+# --- 10d. remote deploy: the clusters and the compositions placed on them -------------------------------
+def target(name, ns=NS, conn='Healthy', ready='True', reason='Available', msg='', since='2026-11-30T10:00:00Z', version='v1.36.1'):
+    status = {'conditions': [{'type': 'Ready', 'status': ready, 'reason': reason, 'message': msg, 'lastTransitionTime': since}]} if ready else {'conditions': []}
+    if conn:
+        status['connectionStatus'] = conn
+    if version:
+        status['version'] = version
+    return {'metadata': {'name': name, 'namespace': ns}, 'status': status}
+
+
+def placed(name, tgt, state, ns=NS, message='', mirrored='2026-11-30T09:00:00Z'):
+    c = unknown(name, 'Available', 'True')
+    c['metadata']['namespace'] = ns
+    if state is not None:
+        c['status']['placement'] = {'mode': 'Remote', 'target': tgt, 'state': state, 'message': message, 'lastMirroredAt': mirrored}
+    return c
+
+
+def remote(targets, comps, **kw):
+    """The inbox over exactly these targets and compositions (the other sources stay as in BASE_RAW)."""
+    raw = {'targets': {'items': targets}, 'allCompositions': {'items': comps}}
+    return inbox(raw=raw, **kw)
+
+
+def cluster_cards(out):
+    return [c for c in page(out)['cards'] if c['subSecondaryText'] == 'Clusters']
+
+
+@case('remote deploy: a Down cluster is one row, with the compositions on it folded in')
+def _():
+    out = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable', msg='target discovery failed: dial tcp'), target('prod-eu'), target('edge-1')],
+                 [placed('ledger', 'prod-us', 'TargetUnreachable'), placed('checkout', 'prod-us', 'TargetUnreachable'), placed('ok-one', 'prod-eu', 'Placed')])
+    cl = out['clusters']
+    check('down: one row, no row per composition', [(r['title'], r['tag'], r['tone']) for r in cl['rows']],
+          [('Cluster prod-us is Down: Unreachable', 'Down', 'bad')])
+    check('down: the reason is the shared map\'s, the message after it, the time is a browser token',
+          [(r['meta'], r['body'], r['href'], r['cta']) for r in cl['rows']],
+          [('2 compositions on it · Went down {ago:2026-11-30T10:00:00Z}', 'target discovery failed: dial tcp', f'/clusters/{NS}/prod-us', 'Open cluster')])
+    check('down: counts', (cl['total'], cl['down'], cl['attention'], cl['groups'], cl['tone']), (3, 1, 1, 0, 'bad'))
+    cards = cluster_cards(out)
+    check('down: one red card to the cluster, listed among the others', [(c['primaryText'], c['navigateTo'], c['color'], c['cardCta']) for c in cards],
+          [('Cluster prod-us is Down: Unreachable', f'/clusters/{NS}/prod-us', 'red', 'Open cluster')])
+    tile = [t for t in page(out)['strip'] if t[0] == 'Clusters needing attention']
+    check('down: the tile', tile, [('Clusters needing attention', '1', 'of 3 clusters', 'red')])
+    check('down: the prompt names it', 'Cluster prod-us is Down' in page(out)['ask'][1], True)
+    # NO CLOCK: nothing the clusters block computes reads `now` (the result is cached with now frozen).
+    ra = open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', 'restaction.dashboard-inbox.yaml'), encoding='utf-8').read()
+    section = ra[ra.index('# ── clusters:'):ra.index('| { total: ($tg')]
+    check('no clock: the clusters block never reads now', re.search(r'\bnow\b', re.sub(r'#[^\n]*', '', section)), None)
+    check('no clock: its times are browser tokens', section.count('{ago:') >= 3, True)
+
+
+@case('remote deploy: a placement problem on a healthy cluster, and several compositions grouped per cluster')
+def _():
+    one = remote([target('prod-eu')], [placed('ledger', 'prod-eu', 'MirrorFailing', message='forbidden')])
+    check('one composition: a row that opens it', [(r['title'], r['tag'], r['href'], r['cta']) for r in one['clusters']['rows']],
+          [('1 composition on prod-eu: copy to cluster failing', 'Copy to cluster failing', f'/compositions/{NS}/ledger', 'Open composition')])
+    check('one composition: the sentence and the message, the last good copy as a token',
+          [(r['body'], r['meta']) for r in one['clusters']['rows']],
+          [('This platform cannot copy the composition to prod-eu, so this status may be out of date. forbidden', 'ledger · last copied {ago:2026-11-30T09:00:00Z}')])
+    many = remote([target('prod-eu'), target('prod-us')],
+                  [placed('a', 'prod-eu', 'TargetNotSeeded'), placed('b', 'prod-eu', 'TargetNotSeeded'), placed('c', 'prod-eu', 'TargetNotSeeded'),
+                   placed('d', 'prod-eu', 'TargetNotSeeded'), placed('e', 'prod-us', 'MirrorFailing')])
+    check('several on one cluster: ONE row for it, one for the other', [(r['title'], r['tone'], r['href']) for r in many['clusters']['rows']],
+          [('4 compositions on prod-eu: blueprint not on cluster', 'warn', f'/clusters/{NS}/prod-eu'),
+           ('1 composition on prod-us: copy to cluster failing', 'bad', f'/compositions/{NS}/e')])
+    check('several on one cluster: the names are capped', many['clusters']['rows'][0]['meta'].startswith('a, b, c and 1 more'), True)
+    mixed = remote([target('prod-eu')], [placed('a', 'prod-eu', 'TargetNotSeeded'), placed('b', 'prod-eu', 'MirrorFailing')])
+    check('mixed states on one cluster: one row naming that they differ', [(r['title'], r['tag'], r['body']) for r in mixed['clusters']['rows']],
+          [('2 compositions on prod-eu: placement problems', 'Placement', 'States: MirrorFailing, TargetNotSeeded.')])
+    gone = remote([], [placed('a', 'ghost', 'TargetNotFound'), placed('b', 'ghost', 'TargetNotFound')])
+    check('a cluster that is not registered (no target at all): the row stays, it opens the list filtered to it',
+          [(r['title'], r['href'], r['cta']) for r in gone['clusters']['rows']],
+          [('2 compositions on ghost: cluster not found', '/compositions?cluster=ghost', 'Open compositions')])
+    check('a cluster that is not registered: the source is on though no cluster is', [s['key'] for s in gone['sources']].count('clusters'), 1)
+    scoped = remote([target('prod-eu')], [placed('a', 'prod-eu', 'MirrorFailing', ns='team-a'), placed('b', 'prod-eu', 'MirrorFailing', ns='team-b')],
+                    extras={'projects': 'team-a'})
+    check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a'])
+    check('the scope is carried to the cluster tile\'s page', [s['href'] for s in scoped['sources'] if s['key'] == 'clusters'], ['/clusters?projects=team-a'])
+
+
+@case('remote deploy: healthy says nothing')
+def _():
+    out = remote([target('prod-eu'), target('prod-us'), target('fresh', conn='', ready='', version='')],
+                 [placed('a', 'prod-eu', 'Placed', mirrored='2026-01-01T00:00:00Z'), placed('b', 'prod-us', 'Placed'), placed('local', None, None)])
+    check('healthy: no row (Placed is quiet however old its copy; a never-probed cluster is not a fault)', out['clusters']['rows'], [])
+    check('healthy: no card', cluster_cards(out), [])
+    check('healthy: no clause in the calm line, no word in the prompt', ('cluster' in page(out)['quiet'].lower(), 'Cluster' in page(out)['ask'][1]), (False, False))
+    check('healthy: the tile is neutral and plain', [(t, c) for *t, c in page(out)['strip'] if t[0] == 'Clusters needing attention'] if False else
+          [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'], [('Clusters needing attention', '0', 'of 3 clusters', None)])
+    check('healthy: the facet does not count the source', 'Clusters' in [o[0] for o in page(out)['options']], False)
+    # Not ready, below the floor and a probe that says Ready=False are exceptions; Ready=Unknown is not.
+    bad = remote([target('a', ready='False', reason='VersionTooOld', version='v1.35.2'), target('b', ready='False', reason='AuthFailed'),
+                  target('c', ready='Unknown', reason='Probing')], [])
+    check('below the floor and not ready are rows; Ready=Unknown is not',
+          [(r['title'], r['tag'], r['tone'], r['meta']) for r in bad['clusters']['rows']],
+          [('Cluster a runs v1.35.2, below the 1.36 floor', 'Below 1.36', 'warn', ''), ('Cluster b is not ready: Credential rejected', 'Not ready', 'warn', 'Became not ready {ago:2026-11-30T10:00:00Z}')])
+
+
+@case('remote deploy: no KubernetesTargets, an older core-provider, a failed read, a closed gate')
+def _():
+    none = remote([], [placed('a', None, None)])
+    check('no targets, nothing placed: the source is absent, no card, no tile, no error', (none['clusters'], [s['key'] for s in none['sources']].count('clusters'),
+          cluster_cards(none), [t[0] for t in page(none)['strip']].count('Clusters needing attention')), (None, 0, [], 0))
+    check('no targets: nothing in the prompt says a cluster could not be read', 'could not be read' in page(none)['ask'][1] and 'Clusters' in page(none)['ask'][1], False)
+    absent = inbox(raw={'allCompositions': {'items': []}}, errors={'targetsError': [{'code': 404, 'reason': 'NotFound', 'message': 'the server could not find the requested resource'}]})
+    check('the kind is not served (404): not installed, absent, never "could not be read"', ([s['key'] for s in absent['sources']].count('clusters'), absent['clusters']), (0, None))
+    old = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [placed('a', 'prod-us', None), placed('b', None, None)])
+    check('older core-provider (no placement): the cluster row stands, with no count it cannot know',
+          [(r['title'], r['meta']) for r in old['clusters']['rows']], [('Cluster prod-us is Down: Unreachable', 'Went down {ago:2026-11-30T10:00:00Z}')])
+    broken = remote([], [], errors={'targetsError': [{'code': 403, 'reason': 'Forbidden', 'message': 'kubernetestargets is forbidden'}]})
+    check('a failed read is never quiet: its own card, its tile is "—", nothing claims the clusters are fine',
+          ([(c['primaryText'], c['secondaryText'], c['color']) for c in cluster_cards(broken)],
+           [r for r in page(broken)['strip'] if r[0] == 'Clusters needing attention'], page(broken)['quiet'].lower().count('cluster')),
+          ([('Clusters could not be read', 'Not read', 'orange')], [('Clusters needing attention', '', 'could not be read', 'orange')], 0))
+    closed = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [], gates={'Clusters': False})
+    check('the clusters page is not the caller\'s: absent everywhere', (closed['clusters'], cluster_cards(closed), 'Cluster' in page(closed)['ask'][1]), (None, [], False))
+    check('the gate is the clusters page\'s root Flex', STAGES['gateClusters']['path'], '/apis/widgets.templates.krateo.io/v1beta1/namespaces/krateo-clusters/flexes/page-clusters')
+    check('the targets are read through the caller\'s own list grant', STAGES['targets'].get('userAccessFilter', {}).get('resource'), 'kubernetestargets')
+
+
+def blueprint(name, target='', ready='False', reason='RemoteChartUnreachable', ns=NS, msg='chart URL is cluster-local', since='2026-11-30T08:00:00Z'):
+    spec = {'deploy': {'targetRef': {'name': target}}} if target else {}
+    return {'metadata': {'name': name, 'namespace': ns}, 'spec': spec,
+            'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': reason, 'message': msg, 'lastTransitionTime': since}]}}
+
+
+def with_defs(defs, targets=None, comps=None, **kw):
+    return inbox(raw={'targets': {'items': targets or []}, 'allCompositions': {'items': comps or []}, 'definitions': {'items': defs}}, **kw)
+
+
+@case('remote deploy: a blueprint whose chart a cluster cannot pull (RemoteChartUnreachable)')
+def _():
+    out = with_defs([blueprint('payments-api', 'prod-eu')], targets=[target('prod-eu')])
+    check('present: one row, the reason verbatim, the blueprint and its cluster, opening the blueprint',
+          [(r['title'], r['tag'], r['tone'], r['meta'], r['body'], r['href'], r['cta']) for r in out['clusters']['rows']],
+          [('payments-api cannot be pulled by prod-eu', 'RemoteChartUnreachable', 'bad', 'blueprint · failed {ago:2026-11-30T08:00:00Z}',
+            'chart URL is cluster-local', f'/blueprints/{NS}/payments-api', 'Open blueprint')])
+    check('present: a card with the reason as its tag', [(c['primaryText'], c['secondaryText'], c['navigateTo'], c['color']) for c in cluster_cards(out)],
+          [('payments-api cannot be pulled by prod-eu', 'RemoteChartUnreachable', f'/blueprints/{NS}/payments-api', 'red')])
+    check('present: the tile counts the cluster, not the blueprint rows', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
+          [('Clusters needing attention', '1', 'of 1 cluster', 'red')])
+    two = with_defs([blueprint('a', 'prod-eu'), blueprint('b', 'prod-eu'), blueprint('c', 'prod-us')], targets=[target('prod-eu'), target('prod-us')])
+    check('several on one cluster: one row for it (opens the cluster), a single one opens its blueprint',
+          [(r['title'], r['href'], r['meta'].split(' · ')[0]) for r in two['clusters']['rows']],
+          [('2 blueprints cannot be pulled by prod-eu', f'/clusters/{NS}/prod-eu', 'a, b'), ('c cannot be pulled by prod-us', f'/blueprints/{NS}/c', 'blueprint')])
+    check('two clusters: the tile says 2', two['clusters']['clusters'], 2)
+    both = with_defs([blueprint('a', 'prod-us')], targets=[target('prod-us', conn='Down', ready='False', reason='Unreachable')])
+    check('a Down cluster and its blueprint: two rows, one cluster', (len(both['clusters']['rows']), both['clusters']['clusters']), (2, 1))
+
+
+@case('remote deploy: no blueprint row without the reason (a local blueprint, a healthy one, another reason)')
+def _():
+    out = with_defs([blueprint('local-app', '', ready='True', reason='Available', msg=''), blueprint('remote-ok', 'prod-eu', ready='True', reason='Available', msg=''),
+                     blueprint('other', 'prod-eu', reason='ReconcileError'), blueprint('local-bad', '', reason='ReconcileError')],
+                    targets=[target('prod-eu')])
+    check('absent: no row, no card', (out['clusters']['rows'], cluster_cards(out)), ([], []))
+    none = with_defs([blueprint('local-app', '', ready='True', reason='Available', msg='')])
+    check('a local blueprint and no cluster at all: the source is absent', none['clusters'], None)
+    scoped = with_defs([blueprint('a', 'prod-eu', ns='team-a'), blueprint('b', 'prod-eu', ns='team-b')], targets=[target('prod-eu', ns='team-a')], extras={'projects': 'team-a'})
+    check('?projects narrows the blueprints as it does the compositions', [r['href'] for r in scoped['clusters']['rows']], ['/blueprints/team-a/a'])
+
+
+@case('remote deploy: the cap, and the cards stay bounded')
+def _():
+    out = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
+    cards = cluster_cards(out)
+    check('seven Down clusters: five cards and one that says how many more', [(c['primaryText'], c['navigateTo']) for c in cards][-2:],
+          [('Cluster c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more remote-deploy problems', '/clusters')])
+    check('seven Down clusters: the tile counts all seven', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
+          [('Clusters needing attention', '7', 'of 7 clusters', 'red')])
 
 
 # --- 11. the widgets against the CRDs ------------------------------------------------------------------------
