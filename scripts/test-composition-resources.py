@@ -467,7 +467,7 @@ _row = jq(prog, payload([{'type': 'Ready', 'status': 'False', 'reason': 'DriftNo
                         getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))['resources'][0]
 check('DriftNotConverging: unchanged', (_row['state'], _row['stateLabel'], _row.get('detail'), _row.get('action')),
       ('terminal', 'DriftNotConverging', '', ''))
-# NO POSITIVE "APPLIED". The provider cannot see an edit made before its 1.8.1 upgrade, so the
+# NO POSITIVE "APPLIED". The provider raises these only for some kinds, so the
 # absence of a warning proves nothing: a Ready=True resource carries no marker of any kind.
 _row = jq(prog, payload(conds(('Ready', 'True', 'Available'), ('Synced', 'True', 'ReconcileSuccess')),
                         getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))['resources'][0]
