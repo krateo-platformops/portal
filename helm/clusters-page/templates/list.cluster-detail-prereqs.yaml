@@ -1,0 +1,35 @@
+{{/* The prerequisites as dot rows: a dot in the state's colour, the requirement, the fact behind it and
+     the state in words (never colour alone). Not clickable: there is nowhere to go from a fact. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-prereqs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      iconVariant: dot
+      color:
+        value: '{state}'
+        map:
+          met: green
+          unmet: red
+        default: gray
+      primaryText: '{label}'
+      subPrimaryText: '{detail}'
+      secondaryText: '{stateLabel}'
+      secondaryTextAsTag: true
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .prerequisites // [] }'
+  resourcesRefs:
+    items: []

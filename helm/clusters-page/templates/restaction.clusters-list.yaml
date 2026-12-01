@@ -266,7 +266,7 @@ spec:
             probed: $probed,
             downSince: (if $health == "failed" and $tconn == "Down" and $t.ready == "False" then $since else "" end),
             why: $why,
-            href: ("/clusters/" + $name) } ]
+            href: ("/clusters/" + $t.namespace + "/" + $name) } ]
        | sort_by([.rank, .name, .namespace])) as $all
     # What the caller may not list leaves no trace in the list. The one evidence there is: a blueprint
     # the caller CAN read names a cluster, in its own namespace, that this list does not hold.

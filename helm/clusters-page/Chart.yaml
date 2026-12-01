@@ -18,6 +18,6 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93, the computed tile border of clusters-stats), Segmented (1.8.109, clusters-view) and the Table cell `tooltip` (1.8.38, the Why column). The same floor as service-desk-page, whose root this one follows.
+  # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93, the computed tile border of clusters-stats), Segmented (1.8.109, clusters-view), the Table cell `tooltip` (1.8.38, the Why column), and, for the cluster detail page, the Alert `rows` and `details` (1.8.125), the Button `openModal` action, `disabled` and `tooltip` (1.8.136, the last to arrive: the Retire Modal and its hint), the Form `notices[].type`, `submitDisabled` and `fieldHelp`, and the Descriptions item `format`.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.117"
+  krateo.io/requires-frontend-crd: ">= 1.8.136"

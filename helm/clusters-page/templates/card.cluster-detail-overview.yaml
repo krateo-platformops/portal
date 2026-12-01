@@ -1,5 +1,5 @@
-{{/* "Identity" card → the KubernetesTarget's registration + probe facts as a */}}
-{{/* Descriptions list (label/value rows), shaped by the cluster-detail RA. */}}
+{{/* "Overview" card (frame 5): the KubernetesTarget's registration and probe facts as a Descriptions */}}
+{{/* list (label/value rows), shaped by the cluster-detail RA. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,9 +9,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
   widgetData:
-    title: Identity
+    title: Overview
     titleVariant: eyebrow
     variant: outlined
     items:

@@ -1,0 +1,51 @@
+{{/* The header's actions, right-aligned by the PageHeader: Ask Agentiko, Edit credentials, and a "⋯" menu
+     with Retire. Edit credentials and the menu are mounted only for a caller the authorizer lets write
+     (cluster-detail `may`; hide, not disable; kept when the authorizer could not say, because the
+     apiserver still refuses a write the caller may not make). A cluster that was not found has neither.
+     As blueprints-page's blueprint-detail-actions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+      - dropdowns
+    vertical: false
+    gap: small
+    items:
+      - resourceRefId: cluster-detail-ask-agentiko
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "cluster-detail-ask-agentiko" } ]
+        + (if ((.found // false) and (.may.edit != false)) then [ { resourceRefId: "cluster-detail-edit" } ] else [] end)
+        + (if ((.found // false) and (.may.retire != false)) then [ { resourceRefId: "cluster-detail-more" } ] else [] end) }
+  resourcesRefs:
+    items:
+      - id: cluster-detail-ask-agentiko
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-ask-agentiko
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: cluster-detail-edit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-edit
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: cluster-detail-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-more
+        namespace: {{ $.Values.namespace }}
+        resource: dropdowns
+        verb: GET

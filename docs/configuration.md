@@ -50,18 +50,15 @@ kubectl get secret admin-password -n krateo-system -o jsonpath='{.data.password}
 | `tenant` | string | `krateo-enterprise` | Display name of the platform tenant — the sider tenant chip (`tag.tenant-chip`) and the page eyebrows (dashboard greeting, compositions, observability, incidents, alerts, builders). A deployer-set label, not derived data. |
 | `observabilityConsoleUrl` | string | `""` | URL of an external observability console (e.g. the clickstack/HyperDX UI). When set, "View in console" links appear on `/observability` and the alert-detail pages (`button.obs-console-link`, `button.alert-detail-hyperdx-*`); empty hides them. No default target is invented. |
 
-## Spoke read-back (W3-3)
+## Spoke read-back (removed)
 
-The `/clusters/{name}` detail page can show **live** compositions read directly from
-one registered spoke cluster's apiserver (`restaction.cluster-compositions`). snowplow
-`endpointRef` references are static, so the read-back is bound per-install to ONE
-spoke:
-
-| Value | Type | Default | Effect |
-|---|---|---|---|
-| `spokeReadbackCluster` | string | `krateo-spoke-demo` | Name of the one registered spoke whose detail page gets the live read-back. |
-| `spokeReadbackEndpointSecret` | string | `krateo-spoke-demo-endpoint` | Name of the **derived** endpoint Secret (snowplow shape: `server-url`/`token`/`insecure`/`certificate-authority-data`, with `server-url` carrying the `/apis` suffix) — derived from the spoke's kubeconfig Secret, *not* the kubeconfig Secret itself. |
-| `spokeReadbackEndpointNamespace` | string | `krateo-system` | Namespace of that Secret (must be readable by snowplow's ServiceAccount). |
+The `/clusters/{namespace}/{name}` detail page no longer reads a spoke's apiserver. Its
+"Compositions on this cluster" card reads the **hub**: the mirrored hub Compositions of the
+blueprints that target the cluster, listed as the caller. Nothing dials a spoke, so there is no
+`<name>-endpoint` Secret to create, and `restaction.cluster-compositions` and the
+`spokeReadbackEndpointNamespace` value of `clusters-page` are gone. The portal and portal-agents
+charts still declare `spokeReadbackCluster`, `spokeReadbackEndpointSecret` and
+`spokeReadbackEndpointNamespace`; nothing reads them any more.
 
 ## Page visibility (no value to set)
 

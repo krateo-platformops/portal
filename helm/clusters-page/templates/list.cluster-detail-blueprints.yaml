@@ -3,7 +3,8 @@
 {{/* Each row = a health dot (this blueprint's OWN status.target.connectionStatus — the */}}
 {{/* per-blueprint reachability core-provider probes each reconcile) + name + namespace */}}
 {{/* (mono) + a health Tag + the chart version. Rows navigate to the blueprint's detail */}}
-{{/* page (/blueprints/{namespace}/{name} — the existing nav route); an empty set renders */}}
+{{/* page (/blueprints/{namespace}/{name} — the existing nav route); a blueprint whose chart the cluster */}}
+{{/* cannot reach reads "Chart unreachable" (red) instead of its connection; an empty set renders */}}
 {{/* the honest antd empty state (a registered target no blueprint deploys to yet). */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -14,7 +15,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
   apiRef:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
@@ -26,15 +27,16 @@ spec:
       navigateTo: '/blueprints/{namespace}/{name}'
       iconVariant: dot
       color:
-        value: '{conn}'
+        value: '{state}'
         map:
           Healthy: green
           Down: red
+          ChartUnreachable: red
         default: gray
       primaryText: '{name}'
       subPrimaryText: '{namespace}'
       subPrimaryTextMono: true
-      secondaryText: '{connLabel}'
+      secondaryText: '{stateLabel}'
       secondaryTextAsTag: true
       subSecondaryText: '{versionLabel}'
   widgetDataTemplate:

@@ -1,0 +1,41 @@
+{{/* "Compositions on this cluster": the instances of the blueprints that name this cluster, read from the
+     HUB (the mirror) as the caller. It REPLACES the card that dialled the spoke through a hand-made
+     `<name>-endpoint` Secret: nothing here is read with a credential that is not the caller's.
+
+     On a Down cluster the statuses are the copy taken before it went down, so the card is tagged "status
+     may be stale" (gold, beside the title), with no time: core-provider ships no freshness signal for a
+     mirrored status. The line under the title says how many there are and that a failed read is a failed
+     read, never "none". */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-cluster-detail-compositions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Compositions on this cluster
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extraStatus: gold
+    items:
+      - resourceRefId: cluster-detail-compositions
+  widgetDataTemplate:
+    - forPath: headerLeft
+      expression: '${ .compositionsHead // "" }'
+    - forPath: extra
+      expression: '${ if (.stale // false) then "status may be stale" else "" end }'
+  resourcesRefs:
+    items:
+      - id: cluster-detail-compositions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-compositions
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET

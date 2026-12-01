@@ -1,0 +1,39 @@
+{{/* Overview and Prerequisites side by side (frame 5), as the compositions root's main row: both take the
+     full width at narrow widths or with the Agentiko rail open (Row xs: 24), and stay half and half from
+     lg up. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-top
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: top
+    items:
+    - resourceRefId: cluster-detail-overview-card
+      size: 12
+      xs: 24
+      lg: 12
+    - resourceRefId: cluster-detail-prereqs-card
+      size: 12
+      xs: 24
+      lg: 12
+  resourcesRefs:
+    items:
+    - id: cluster-detail-overview-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: card-cluster-detail-overview
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: cluster-detail-prereqs-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: card-cluster-detail-prereqs
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

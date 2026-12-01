@@ -1,0 +1,32 @@
+{{/* AuthnUnreachable on a composition (ApiResolved=False): its blueprint reads data that needs authn, and the controller on this cluster cannot reach one. A hint, so a warning, and only while the cluster is not Down (a Down cluster's mirrored statuses are old). Drawn only while cluster-detail says so (`.authnAlert.show`). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-authn-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: A blueprint needs an authn service on this cluster
+    type: error
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ .authnAlert.type // "error" }'
+    - forPath: title
+      expression: '${ if (.authnAlert.title // "") != "" then .authnAlert.title else "A blueprint needs an authn service on this cluster" end }'
+    - forPath: description
+      expression: '${ .authnAlert.description // "" }'
+    - forPath: rows
+      expression: '${ .authnAlert.rows // [] }'
+    - forPath: details
+      expression: '${ .authnAlert.details // "" }'
+    - forPath: tag
+      expression: '${ .authnAlert.tag // "" }'
+  resourcesRefs:
+    items: []

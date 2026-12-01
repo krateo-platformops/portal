@@ -1,4 +1,4 @@
-{{/* "Ask Agentiko →" on /clusters/{name} — the assistant entry point for this cluster. It navigates
+{{/* "Ask Agentiko →" on /clusters/{namespace}/{name} — the assistant entry point for this cluster. It navigates
      to THIS page with an ?ask seed the rail consumes on mount.
 
      Same object as service-desk-page's button.request-ask-agentiko — read the comment there. The
@@ -16,7 +16,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The extras keys that partition this widget's cache cell: the prompt differs per cluster. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
   apiRef:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}

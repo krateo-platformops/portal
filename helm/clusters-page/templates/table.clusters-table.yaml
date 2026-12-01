@@ -8,7 +8,7 @@
      string cell, except Why: a short label (Discovery failed, Credentials unreadable, Probed 40 s
      ago, Not probed yet) carrying the target's full Ready message as its tooltip, or the orange
      "Below 1.36" tag. A count that could not be read is a dash, never a 0.
-     Rows navigate to the per-cluster drill-down (/clusters/{name} -> page-cluster-detail:
+     Rows navigate to the per-cluster drill-down (/clusters/{namespace}/{name} -> page-cluster-detail:
      identity + probe verdict + the targeting blueprints). */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -28,7 +28,7 @@ spec:
     {{/* scroll.x: max-content, so leaving it out chooses the scrollbar by omission. */}}
     fitContent: true
     allowedResources: []
-    rowNavigateTo: /clusters/{name}
+    rowNavigateTo: /clusters/{namespace}/{name}
     bordered: false
     size: small
     columns:

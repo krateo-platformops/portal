@@ -1,0 +1,35 @@
+{{/* Retire cluster (frame 13): opens a Modal hosting the cluster-detail-retire Form, which shows the impact
+     (the blueprints and compositions on this cluster, computed server-side), and either refuses (in use:
+     the primary is disabled, nothing is deleted) or asks for the cluster's name and deletes the
+     KubernetesTarget. It never cascades. It sits under the header's "⋯" menu, as Uninstall does on a
+     blueprint, and is danger-styled for the same reason. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-retire
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    label: Retire cluster
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: open-retire
+    actions:
+      openModal:
+        - id: open-retire
+          type: openModal
+          resourceRefId: retire-form
+          title: Retire cluster
+  resourcesRefs:
+    items:
+      - id: retire-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-retire-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

@@ -291,7 +291,7 @@ def check_mixed_health(chart):
     expect(f, 'By health leaves out a state with none', out['byHealth'],
            [{'health': 'Healthy', 'count': 3}, {'health': 'Down', 'count': 1}, {'health': 'Unknown', 'count': 1}])
     expect(f, 'Down longest: how long, and how many compositions are on it', out['downLongest'],
-           [{'name': 'prod-us', 'href': '/clusters/prod-us', 'why': 'Down for 14 min · 3 compositions on it'}])
+           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for 14 min · 3 compositions on it'}])
     # Nothing down: zeros are neutral and plain, the figure says none.
     calm = [target('a', 'Healthy', 'v1.36.0', probed_ago=10), target('b', 'Healthy', 'v1.37.1', probed_ago=20)]
     o, _ = run(chart, calm, [], {}, {'health': 'all'})
@@ -400,8 +400,8 @@ def check_search_and_routes(chart):
     expect(f, 'the view is echoed', out['view'], 'table')
     expect(f, 'one card per cluster: where it is, and the why',
            [(c['name'], c['label'], c['meta'], c['foot'], c['tone'], c['href']) for c in out['cards']][:2],
-           [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/prod-us'),
-            ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed 40 s ago', 'healthy', '/clusters/prod-eu')])
+           [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/krateo-system/prod-us'),
+            ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed 40 s ago', 'healthy', '/clusters/krateo-system/prod-eu')])
     out, _ = run(chart, targets, cds, comps, {'health': 'nope'})
     expect(f, 'a ?health= that is not one', (out['healthValid'], out['matched'], out['emptyTitle']),
            (False, 0, 'That is not a health state'))
@@ -552,7 +552,9 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'table: a Probed label has no tooltip of its own', 'tooltip' in eu['why'], False)
     mil = {c['valueKey']: c for c in [r for r in tbl['dataSource'] if r[0]['stringValue'] == 'edge-milan'][0]}
     expect(f, 'table: no version is a dash', mil['version']['stringValue'], '—')
-    expect(f, 'table: a row opens the cluster', tbl['rowNavigateTo'], '/clusters/{name}')
+    expect(f, 'table: a row opens the cluster by namespace and name', tbl['rowNavigateTo'], '/clusters/{namespace}/{name}')
+    expect(f, 'table: every row carries both route params as cells, so the placeholders resolve',
+           [r for r in tbl['dataSource'] if not {'name', 'namespace'} <= {c['valueKey'] for c in r}], [])
     chips = widget_data(chart, 'Listy', 'clusters-health-chips', out, ex, 'chips')
     expect(f, 'chips: five, All selected', [(c['label'], c['active']) for c in chips['dataSource']],
            [('Needs attention', False), ('Down', False), ('Unknown', False), ('Healthy', False), ('All', True)])
@@ -563,7 +565,7 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'by health: colours are the pills\'', (pie['colorMap'], pie['data'][0]),
            ({'Healthy': 'green', 'Down': 'red', 'Unknown': 'gray'}, {'health': 'Healthy', 'count': 3}))
     dl = widget_data(chart, 'Listy', 'clusters-down-longest', out, ex, 'down longest')
-    expect(f, 'down longest: a row', [(d['name'], d['href']) for d in dl['dataSource']], [('prod-us', '/clusters/prod-us')])
+    expect(f, 'down longest: a row', [(d['name'], d['href']) for d in dl['dataSource']], [('prod-us', '/clusters/krateo-system/prod-us')])
     cards = widget_data(chart, 'Listy', 'clusters-cards', out, ex, 'cards')
     expect(f, 'cards: five', len(cards['dataSource']), 5)
     sv = widget_data(chart, 'Segmented', 'clusters-view', out, ex, 'view switch')
