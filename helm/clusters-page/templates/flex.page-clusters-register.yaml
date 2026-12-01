@@ -1,6 +1,6 @@
 {{/* Register page — the route /clusters/register renders here (page-<slug> convention). */}}
-{{/* Hosts the register-cluster Form, which POSTs a KubernetesTarget (registers a spoke). */}}
-{{/* Mirrors flex.page-blueprint-install. */}}
+{{/* Header, the Steps (Connect, Review, Verify) and the register-cluster Form in an outlined Card, as the
+     blueprint create page. The Form POSTs a KubernetesTarget (registers a cluster). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,14 +14,16 @@ spec:
   widgetData:
     allowedResources:
       - pageheaders
-      - forms
+      - steps
+      - cards
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     {{/* This root previously declared its own value; see design/03-composition.md P9. */}}
     gap: middle
     items:
       - resourceRefId: clusters-register-page-header
-      - resourceRefId: register-cluster-form
+      - resourceRefId: register-wizard
+      - resourceRefId: register-cluster-card
   resourcesRefs:
     items:
       - id: clusters-register-page-header
@@ -30,9 +32,15 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
-      - id: register-cluster-form
+      - id: register-wizard
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: register-cluster
+        name: register-wizard
         namespace: {{ $.Values.namespace }}
-        resource: forms
+        resource: steps
+        verb: GET
+      - id: register-cluster-card
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: register-cluster-card
+        namespace: {{ $.Values.namespace }}
+        resource: cards
         verb: GET

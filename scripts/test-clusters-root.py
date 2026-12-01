@@ -210,8 +210,11 @@ def fleet():
     return targets, cds, comps
 
 
-def run(chart, targets, cds, comps=None, extras=None):
-    resp = {'targets': targets, 'compdefs': cds, 'compositions': {'by_path': comps or {}}}
+def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',)):
+    # `register` is the registerNs step: the namespaces where the caller may create kubernetestargets
+    # (the userAccessFilter's output), or an Err for a read that failed.
+    resp = {'targets': targets, 'compdefs': cds, 'compositions': {'by_path': comps or {}},
+            'registerNs': register if isinstance(register, Err) else [{'metadata': {'name': n}} for n in register]}
     if isinstance(targets, Err):
         resp['targets'] = targets
     if isinstance(cds, Err):
@@ -588,6 +591,29 @@ def check_header_and_asks_are_unchanged(chart):
     return f
 
 
+def check_register_follows_the_authorizer(chart):
+    """The Register entry is the caller's own access, asked of the authorizer (the namespaces where the caller may
+    create kubernetestargets), and is hidden, not disabled, only on an explicit no. A read that failed says nothing,
+    so the entry stays. The empty registry's sentence stops pointing at a button that is not there."""
+    f = []
+    targets, cds, comps = fleet()
+    cases = [('may register in a namespace', ('krateo-system',), True, ['clusters-ask-agentiko', 'register-cluster']),
+             ('may register in several', ('krateo-system', 'team-payments'), True, ['clusters-ask-agentiko', 'register-cluster']),
+             ('may register nowhere', (), False, ['clusters-ask-agentiko']),
+             ('the authorizer could not say', Err(UNAVAILABLE_503), True, ['clusters-ask-agentiko', 'register-cluster'])]
+    for label, register, may, want in cases:
+        out, _ = run(chart, targets, cds, comps, register=register)
+        expect(f, f'{label}: mayRegister', out['mayRegister'], may)
+        hdr = widget_data(chart, 'PageHeader', 'clusters-page-header', out, {}, f'header ({label})')
+        expect(f, f'{label}: the header\'s actions', ids(hdr['items']), want)
+    out, _ = run(chart, [], [], {}, register=())
+    expect(f, 'nowhere to register and nothing registered: the sentence does not point at a missing button',
+           ('Use Register cluster above' in out['emptyText'], 'may not register' in out['emptyText']), (False, True))
+    out, _ = run(chart, [], [], {}, register=('krateo-system',))
+    expect(f, 'may register and nothing registered: it points at the button', 'Use Register cluster above' in out['emptyText'], True)
+    return f
+
+
 def check_every_widget_declares_the_filter_keys(chart):
     """lint-keyextras covers this from the repo root; this keeps the local reading honest too."""
     f = []
@@ -638,7 +664,7 @@ def check_used_by_is_the_blueprint_count_when_present(chart):
 
 CHECKS = [check_mixed_health, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
           check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes,
-          check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_every_widget_declares_the_filter_keys,
+          check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_register_follows_the_authorizer, check_every_widget_declares_the_filter_keys,
           check_used_by_is_the_blueprint_count_when_present]
 
 

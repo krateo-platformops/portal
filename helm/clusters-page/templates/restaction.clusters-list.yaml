@@ -101,6 +101,23 @@ spec:
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
               since: ($ready.lastTransitionTime // "") } ]
+    {{/* THE CALLER'S OWN ACCESS TO REGISTER: the namespaces where the caller may `create` kubernetestargets
+         (userAccessFilter, the request the register form makes), so the Register entry is left out only
+         for a caller who may create in NONE. A read that failed says nothing: the entry stays, and the
+         apiserver still refuses a write the caller may not make (as the cluster page's Edit and Retire). */}}
+    - name: registerNs
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: registerNsError
+      userAccessFilter:
+        verb: create
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.name
+      filter: "[ .registerNs.items[]? | .metadata.name ]"
     {{/* CompositionDefinitions carry the per-blueprint target reachability we roll up. This is a */}}
     {{/* cluster-scope LIST (compositiondefinitions is namespaced, but the cluster-scope LIST */}}
     {{/* endpoint returns all namespaces the caller may see — same shape compositions-list relies */}}
@@ -205,6 +222,7 @@ spec:
     | errText(.compositionsError) as $kErr
     | ([ (.targetsError // null) | if type == "array" then .[] else . end | objects | .code // empty ]) as $codes
     | ($tErr != "") as $failed
+    | ((errText(.registerNsError) != "") or (((.registerNs // []) | if type == "array" then . else [] end | length) > 0)) as $mayReg
     # Not served: the apiserver's 404 for a resource it does not know. Checked before 403, because a
     # cluster without the kind has nothing to be denied.
     | ($failed and (($codes | index(404)) != null or ($tErr | test("404|not found|could not find|no matches for"; "i")))) as $absent
@@ -328,6 +346,9 @@ spec:
           failed:  ($allDown | length),
           unknown: ($allUnk | length)
         },
+        # Whether to offer Register cluster: false only on an explicit no (the read worked and the caller
+        # may create in no namespace). `mayRegister` is false, not absent, so a template can test it.
+        mayRegister: $mayReg,
         failed: $failed,
         absent: $absent,
         denied: $denied,
@@ -367,7 +388,7 @@ spec:
                      elif $sel == "healthy" then "No cluster is Healthy."
                      else "No cluster to show." end),
         emptyText: (if $failed or ($shown | length) > 0 then ""
-                    elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. You need a Secret that holds the cluster’s kubeconfig, and Kubernetes 1.36 or later on the cluster. Use Register cluster above. Clusters you may not list are not counted here."
+                    elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. You need a Secret that holds the cluster’s kubeconfig, and Kubernetes 1.36 or later on the cluster. " + (if $mayReg then "Use Register cluster above." else "Your role may not register a cluster; ask an administrator to." end) + " Clusters you may not list are not counted here."
                     elif ($valid | not) then "The health in this page’s address is not one a cluster can have. Choose a chip above, or All to see every cluster."
                     elif $q != "" and $total == 0 then "Clear the search to see every cluster."
                     elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Choose All to see it." else "Every cluster here is Healthy. Choose All to see them." end)

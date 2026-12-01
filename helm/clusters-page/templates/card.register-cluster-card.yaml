@@ -1,0 +1,23 @@
+{{/* The register Form in an outlined Card under the stepper, as the blueprint create page's create-form-card. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: register-cluster-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Cluster
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+      - resourceRefId: register-cluster-form
+  resourcesRefs:
+    items:
+      - id: register-cluster-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: register-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

@@ -224,6 +224,9 @@ spec:
        elif $down and ($msg | startswith("target discovery failed")) then "DiscoveryFailed"
        elif $down then "Down"
        elif $below then "VersionTooOld"
+       # Nothing recorded at all: no connection state, no reason, no probe. Registered a moment ago, or
+       # core-provider has not reached it. Said as a fact (no probe has run), never as a failure.
+       elif $found and $health == "unknown" and $tconn == "" and $reason == "" and ($t.probed // "") == "" then "NotProbed"
        else "" end) as $cause
     | ($t.secretRef // "") as $sref
     | ($t.secretNamespace // "") as $sns
@@ -262,6 +265,10 @@ spec:
           what: (if $msg == "" then "core-provider marked the cluster Down and recorded no reason." else "core-provider marked the cluster Down." end),
           who: "the cluster owner",
           rows: [ "Read the message under Details.", "Ask Agentiko to diagnose it." ] },
+        "NotProbed": { type: "info", title: ($n + " is registered. Waiting for its first probe."),
+          what: "No probe has run yet. core-provider probes a new cluster within seconds. Reload this page to see Healthy, or what to fix.",
+          who: "",
+          rows: [] },
         "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
           what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
           who: "the cluster owner",
@@ -270,7 +277,7 @@ spec:
     | { show: ($found and $dx != null),
         type: ($dx.type // "error"),
         title: ($dx.title // ""),
-        description: (if $dx == null then "" else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
+        description: (if $dx == null then "" elif $dx.who == "" then $dx.what else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
         rows: ($dx.rows // []),
         details: (if $dx != null then $msg else "" end),
         tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld")) then $reason else "" end) } as $diagnosis

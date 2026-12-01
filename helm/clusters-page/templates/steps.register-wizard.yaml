@@ -1,0 +1,27 @@
+{{/* Wayfinding for the register flow (frame 4): Connect, Review, Verify. Review is REAL, as on the blueprint
+     create wizard: the Form (reviewBeforeSubmit) reveals the values as they will be sent before anything is
+     written, and `reviewCurrent: 1` moves the indicator to it while it lasts. Verify is the cluster's own page,
+     where the form navigates once the cluster is registered; the indicator is never on it because the page the
+     person lands on is not this one. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: register-wizard
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    current: 0
+    reviewCurrent: 1
+    size: small
+    items:
+      - title: Connect
+        eyebrow: Step 1
+        description: Name, namespace, credential
+      - title: Review
+        eyebrow: Step 2
+        description: Check before registering
+      - title: Verify
+        eyebrow: Step 3
+        description: The cluster's first probe
