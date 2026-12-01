@@ -55,10 +55,7 @@ kubectl get secret admin-password -n krateo-system -o jsonpath='{.data.password}
 The `/clusters/{namespace}/{name}` detail page no longer reads a spoke's apiserver. Its
 "Compositions on this cluster" card reads the **hub**: the mirrored hub Compositions of the
 blueprints that target the cluster, listed as the caller. Nothing dials a spoke, so there is no
-`<name>-endpoint` Secret to create, and `restaction.cluster-compositions` and the
-`spokeReadbackEndpointNamespace` value of `clusters-page` are gone. The portal and portal-agents
-charts still declare `spokeReadbackCluster`, `spokeReadbackEndpointSecret` and
-`spokeReadbackEndpointNamespace`; nothing reads them any more.
+`<name>-endpoint` Secret to create and no value to set.
 
 ## Page visibility (no value to set)
 

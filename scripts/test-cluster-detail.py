@@ -404,6 +404,15 @@ def check_a_private_chart_on_a_remote_target(chart):
     priv2 = cd('secret-app', 'prod-eu', 'Healthy', ns='team-payments', kind='Sec'); priv2['spec']['chart']['credentials'] = {'username': 'u'}
     out, _ = run(chart, t, [pub, priv2], {}, name='prod-eu')
     expect(f, 'another namespace adds no row', len(out['prerequisites']), 4)
+    # A private blueprint that does not target THIS cluster is not this cluster's warning: a local one (no
+    # targetRef, the hub) or one that targets another cluster, in the same namespace.
+    local = cd('local-private', None, kind='Loc'); local['spec']['chart']['credentials'] = {'username': 'u'}
+    other = cd('other-private', 'prod-us', 'Healthy', kind='Oth'); other['spec']['chart']['credentials'] = {'username': 'u'}
+    out, _ = run(chart, t, [pub, local, other], {}, name='prod-eu')
+    expect(f, 'a hub or other-cluster private blueprint adds no row', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
+    out, _ = run(chart, t, [pub, priv, local, other], {}, name='prod-eu')
+    expect(f, 'with this cluster\'s own private blueprint beside them, only it is named',
+           [p['detail'].rsplit('Affected: ', 1)[1] for p in out['prerequisites'] if p['state'] == 'warn'], ['secret-app.'])
     widget_data(chart, 'Listy', 'cluster-detail-prereqs', run(chart, t, [pub, priv], {}, name='prod-eu')[0], ex(name='prod-eu'), 'prereqs (private)')
     return f
 
@@ -470,7 +479,7 @@ def check_compositions_come_from_the_hub(chart):
     text = json.dumps(chart.docs)
     expect(f, 'no `-endpoint` Secret is named anywhere in the chart', '-endpoint' in text, False)
     expect(f, 'no endpointRef anywhere in the chart', 'endpointRef' in text, False)
-    expect(f, 'no spokeReadback value is read', 'spokeReadback' in text, False)
+    expect(f, 'no spoke read-back value is read', ('spoke' + 'Readback') in text, False)
     return f
 
 
@@ -719,7 +728,7 @@ def check_the_chart_leaves_the_old_spoke_values_behind(chart):
     f = []
     values = open(os.path.join(CHART_DIR, 'values.yaml'), encoding='utf-8').read()
     schema = json.load(open(os.path.join(CHART_DIR, 'values.schema.json'), encoding='utf-8'))
-    expect(f, 'values.yaml no longer carries the spoke read-back namespace', 'spokeReadback' in values, False)
+    expect(f, 'values.yaml no longer carries the spoke read-back namespace', ('spoke' + 'Readback') in values, False)
     expect(f, 'neither does the schema', sorted(schema['properties']), ['namespace', 'readerGroups'])
     return f
 

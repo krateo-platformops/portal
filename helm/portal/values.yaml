@@ -43,27 +43,6 @@ platformName: ""
 observabilityConsoleUrl: ""
 
 # @schema
-# description: W3-3 spoke read-back binding — the ONE registered spoke cluster whose /clusters/{name} detail page shows LIVE compositions read directly from the spoke apiserver (restaction cluster-compositions). snowplow endpointRef references are static (not jq-templated), so the read-back is bound per-install; generating a per-spoke RESTAction + endpoint Secret pair at registration time is the follow-up that removes this value.
-# type: string
-# default: "krateo-spoke-demo"
-# @schema
-spokeReadbackCluster: krateo-spoke-demo
-
-# @schema
-# description: Name of the DERIVED endpoint Secret for the spoke read-back — snowplow endpoint shape {server-url, token, insecure, certificate-authority-data}, derived from the registered spoke's kubeconfig Secret (NOT the kubeconfig Secret itself, which snowplow cannot consume). The server-url deliberately carries the /apis suffix; see restaction.cluster-compositions.yaml for why.
-# type: string
-# default: "krateo-spoke-demo-endpoint"
-# @schema
-spokeReadbackEndpointSecret: krateo-spoke-demo-endpoint
-
-# @schema
-# description: Namespace of the derived spoke endpoint Secret (must be readable by snowplow's ServiceAccount; the authn namespace krateo-system is the canonical home, same place the registration flow keeps the kubeconfig Secret).
-# type: string
-# default: "krateo-system"
-# @schema
-spokeReadbackEndpointNamespace: krateo-system
-
-# @schema
 # description: Where the portal reads the blueprint/operator marketplace catalog. `configmap` (default) reads the two indexes from the in-cluster ConfigMap that the krateo-marketplace-catalog composition renders — no external fetch, mirror-friendly, air-gap-safe. `external` keeps the legacy endpointRef GET of the blueprints-endpoint Helm repo (one-release rollback fallback). All catalog RESTActions switch together via templates/_catalog.tpl; the blueprints-endpoint Secret is only rendered when source=external.
 # type: object
 # @schema
