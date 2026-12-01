@@ -100,6 +100,7 @@ spec:
               target: (.spec.deploy.targetRef.name // ""),
               conn: (.status.target.connectionStatus // ""),
               ver: (.spec.chart.version // ""),
+              private: ((.spec.chart.credentials // null) != null),
               k8sVer: (.status.target.version // ""),
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
@@ -298,8 +299,8 @@ spec:
     # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
     # cannot be told from what core-provider records is "not known".
     | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
-    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" } }) as $st
-    | [
+    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
+    | ([
         (if $ver == "" then { label: "Kubernetes 1.36 or later", detail: "Not probed yet", state: "unknown" }
          elif $below then { label: "Kubernetes 1.36 or later", detail: ($ver + " is below 1.36"), state: "unmet" }
          else { label: "Kubernetes 1.36 or later", detail: $ver, state: "met" } end),
@@ -319,7 +320,15 @@ spec:
          elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
          elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
          else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
-      ] as $prereqRaw
+      ]
+      # TEMPORARY RULE (core-provider#759): a blueprint with a PRIVATE chart (spec.chart.credentials set) that
+      # targets a remote cluster fails to install there, because core-provider does not copy the chart
+      # credential Secret to the spoke. A fix is in progress. DELETE THIS ROW (and `private` in the compdefs
+      # projection, and its test) once a core-provider that carries the fix is pinned.
+      + ([ $refs[] | select(.private) | .name ] | if length == 0 then [] else
+          [ { label: "Private charts pullable from the cluster",
+              detail: ("Private chart: this cluster can\u0027t pull it until core-provider copies the chart credential (core-provider#759). Who fixes it: platform (core-provider upgrade). Affected: " + sample + "."),
+              state: "warn" } ] end)) as $prereqRaw
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.

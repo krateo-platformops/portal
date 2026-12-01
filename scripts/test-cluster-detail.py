@@ -384,6 +384,30 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     return f
 
 
+def check_a_private_chart_on_a_remote_target(chart):
+    """TEMPORARY, with the rule it pins (core-provider#759): delete with it once the fixed core-provider is pinned."""
+    f = []
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)]
+    pub = cd('web', 'prod-eu', 'Healthy', kind='Web', ready='True')
+    priv = cd('secret-app', 'prod-eu', 'Healthy', kind='Sec', ready='True')
+    priv['spec']['chart']['credentials'] = {'username': 'u', 'passwordRef': {'name': 'pw', 'namespace': 'x', 'key': 'k'}}
+    out, _ = run(chart, t, [pub, priv], {}, name='prod-eu')
+    rows = [p for p in out['prerequisites'] if p['state'] == 'warn']
+    expect(f, 'one warning row, orange, naming only the private blueprint', [(p['label'], p['color'], p['stateLabel']) for p in rows],
+           [('Private charts pullable from the cluster', 'orange', 'Warning')])
+    d = rows[0]['detail'] if rows else ''
+    expect(f, 'it says what, who fixes it, and which', ("Private chart: this cluster can't pull it until core-provider copies the chart credential (core-provider#759)." in d,
+                                                    'Who fixes it: platform (core-provider upgrade).' in d, 'Affected: secret-app.' in d), (True, True, True))
+    out, _ = run(chart, t, [pub], {}, name='prod-eu')
+    expect(f, 'a public chart adds no row', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
+    # another namespace's private blueprint is not this cluster's
+    priv2 = cd('secret-app', 'prod-eu', 'Healthy', ns='team-payments', kind='Sec'); priv2['spec']['chart']['credentials'] = {'username': 'u'}
+    out, _ = run(chart, t, [pub, priv2], {}, name='prod-eu')
+    expect(f, 'another namespace adds no row', len(out['prerequisites']), 4)
+    widget_data(chart, 'Listy', 'cluster-detail-prereqs', run(chart, t, [pub, priv], {}, name='prod-eu')[0], ex(name='prod-eu'), 'prereqs (private)')
+    return f
+
+
 def check_compositions_come_from_the_hub(chart):
     f = []
     targets, cds, comps = down_fleet(reason='Unreachable')
@@ -700,7 +724,7 @@ def check_the_chart_leaves_the_old_spoke_values_behind(chart):
 
 
 CHECKS = [check_each_reason, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
-          check_the_blueprint_side_and_the_authn_hint, check_compositions_come_from_the_hub, check_two_same_named_clusters,
+          check_the_blueprint_side_and_the_authn_hint, check_a_private_chart_on_a_remote_target, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind]
 

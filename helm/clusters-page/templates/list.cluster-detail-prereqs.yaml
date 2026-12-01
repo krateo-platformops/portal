@@ -23,6 +23,7 @@ spec:
         map:
           met: green
           unmet: red
+          warn: orange
         default: gray
       primaryText: '{label}'
       subPrimaryText: '{detail}'
