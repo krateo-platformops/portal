@@ -103,6 +103,11 @@ spec:
       expression: '${ if .noun == "controller" then "Controller registered" else "Blueprint installed" end }'
     - forPath: initialValues
       expression: '${ .initialValues }'
+    {{/* The clusters left out, with why, and the namespace note: a warning notice (needs the Form's */}}
+    {{/* notices[].type, frontend 1.8.125). The hub is chosen by the default "This platform (hub)" and */}}
+    {{/* is dropped from the POSTed spec by the two `spec` expressions below (it is no targetRef). */}}
+    - forPath: notices
+      expression: '${ .notices // [] }'
     - forPath: submitActionId
       expression: '${ if .projection != null then "submit-projected" else "submit" end }'
     - forPath: actions.rest[1].ops[0].payload
@@ -114,9 +119,9 @@ spec:
     {{/* The formdef's specBase (upgradePolicy, and a controller's resyncInterval) goes UNDER the */}}
     {{/* form's spec: what the person set wins, and an unopened section still writes the choice. */}}
     - forPath: actions.rest[0].payloadToOverride[2].value
-      expression: '${ "${ " + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end)) }" }'
+      expression: '${ "${ " + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | (if .deploy.targetRef.name == " + (.hub | tojson) + " then del(.deploy) else . end) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end)) }" }'
     - forPath: actions.rest[1].ops[1].payloadToOverride[2].value
-      expression: '${ "${ (" + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end))) + " + ({ apiRef: (.projection.apiRef // null), statusDataTemplate: (.projection.statusDataTemplate // null) } | tojson) + " }" }'
+      expression: '${ "${ (" + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | (if .deploy.targetRef.name == " + (.hub | tojson) + " then del(.deploy) else . end) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end))) + " + ({ apiRef: (.projection.apiRef // null), statusDataTemplate: (.projection.statusDataTemplate // null) } | tojson) + " }" }'
   resourcesRefs:
     items:
       {{/* POST target — create a CompositionDefinition in the release namespace. snowplow infers */}}

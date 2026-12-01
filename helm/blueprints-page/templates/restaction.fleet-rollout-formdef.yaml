@@ -5,14 +5,27 @@
 {{/* - stage `compdef` : the installed blueprint (?extras .namespace/.name, same read as */}}
 {{/* blueprint-detail) — its spec.chart {url,repo,version} is the chart context each */}}
 {{/* fanned-out CompositionDefinition must carry (nothing hardcoded client-side). */}}
-{{/* - stage `targets` : LIST of registered KubernetesTargets → the `clusters` multi-select */}}
-{{/* enum, LIVE names only (mirrors blueprint-install-formdef's targets step: list-UAF + */}}
-{{/* continueOnError so no grant / no spokes degrades instead of failing the widget). */}}
-{{/* The filter emits { schemaSpec, initialValues }: `name` (the per-op name prefix) + */}}
-{{/* `clusters` (array of enum strings → fixed-options multi-select; "local" is a computed */}}
-{{/* sentinel meaning "this hub, no targetRef") + `chart` (the blueprint context as pre-filled */}}
-{{/* form fields, the same way blueprint-install carries chart.{url,repo,version} through the */}}
-{{/* form values so payloadToOverride can read them from .json). */}}
+{{/* - stage `targets` : LIST of registered KubernetesTargets, projected to what the picker needs */}}
+{{/* (name, namespace, probe state, version, Ready reason and message; targetRow, shared */}}
+{{/* _target-health.tpl). list-UAF + continueOnError so no grant / no spokes degrades instead of failing */}}
+{{/* the widget; a failed read is said in a notice, never read as "no clusters". */}}
+{{/* The filter emits { schemaSpec, initialValues, specBase, notices, hub, detailPath }: */}}
+{{/* - `clusters` (array of enum strings → fixed-options multi-select) is the hub, worded */}}
+{{/* "This platform (hub)", plus the targets in THIS namespace that are Healthy, Ready and at or */}}
+{{/* above Kubernetes 1.36 (targetChoices). Down, never-probed, below-floor and not-ready targets are */}}
+{{/* left out and NAMED, with the reason, in a warning notice (the Form's notices[].type); an option */}}
+{{/* cannot carry its own disabled state, so nothing is offered that the form would refuse later. */}}
+{{/* A target is offered only from the namespace the new definitions are created in (the release */}}
+{{/* namespace, form.fleet-rollout), the only place core-provider resolves a targetRef. */}}
+{{/* A blueprint whose chart is private (spec.chart.credentials) offers only the hub, with a notice: privateChartRule, */}}
+{{/* temporary until core-provider#759 copies the chart credential to a remote cluster. */}}
+{{/* - `specBase` is the origin CompositionDefinition's WHOLE spec but its deploy (the chart with its */}}
+{{/* credentials, upgradePolicy, controller settings, apiRef, statusDataTemplate): form.fleet-rollout */}}
+{{/* writes it under what the person edits, so a fanned-out definition is the origin's, on another */}}
+{{/* cluster, and not a bare chart. */}}
+{{/* - `chart` (the blueprint context as pre-filled form fields, the same way blueprint-install carries */}}
+{{/* chart.{url,repo,version}) stays editable and wins over the origin's chart fields. */}}
+{{/* - `detailPath` is where a successful rollout lands: the origin blueprint's page. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -34,11 +47,10 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
-    {{/* Registered spokes: their names become the `clusters` enum (LIVE list — never hardcoded). */}}
-    {{/* KubernetesTarget is namespaced; the cluster-scope collection endpoint returns targets across */}}
-    {{/* all namespaces the caller may see. UAF gates each row by the user's per-namespace list grant on */}}
-    {{/* kubernetestargets; continueOnError so a narrow-RBAC user still gets the form (hub-only rollout */}}
-    {{/* via the "local" sentinel). */}}
+    {{/* Registered spokes. KubernetesTarget is namespaced; the cluster-scope collection endpoint returns */}}
+    {{/* targets across all namespaces the caller may see. UAF gates each row by the user's per-namespace */}}
+    {{/* list grant on kubernetestargets; continueOnError so a narrow-RBAC user still gets the form (a */}}
+    {{/* hub-only rollout). The projection is the one the pickers share (targetRow). */}}
     - name: targets
       path: /apis/core.krateo.io/v1alpha1/kubernetestargets
       verb: GET
@@ -51,43 +63,56 @@ spec:
         group: core.krateo.io
         resource: kubernetestargets
         namespaceFrom: .metadata.namespace
-      filter: "[.targets.items[]? | .metadata.name]"
+      filter: |
+        {{- include "portal.targetHealthDefs" . | nindent 8 }}
+        [.targets.items[]? | targetRow]
   filter: |
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     .name as $n
-    | ((.compdef // {}).spec.chart // {}) as $chart
-    | ((.targets // []) | map(select(. != null and . != ""))) as $targetNames
-    # "local" is a SENTINEL (deploy on this hub -> the Form omits spec.deploy.targetRef for
-    # that element), computed here — the real cluster names stay strictly the live list.
-    | (["local"] + $targetNames) as $clusterEnum
+    | (.namespace // "") as $ns
+    | ((.compdef // {}).spec // {}) as $spec
+    | ($spec.chart // {}) as $chart
+    | (targetChoices(.targets; "{{ $.Release.Namespace }}") | privateChartRule($spec)) as $choice
+    | (.targetsError != null) as $failed
+    # The hub is offered only when the origin runs on a remote cluster: a local origin (no
+    # deploy.targetRef) already runs on this platform, so a hub definition would duplicate it.
+    | (($spec.deploy.targetRef.name // "") != "") as $originRemote
+    | ((if $originRemote then [hubLabel] else [] end) + $choice.allowed) as $clusterEnum
     | {
+        hub: hubLabel,
+        # The origin's whole spec but its deploy, which each fanned-out definition sets for itself.
+        specBase: ($spec | del(.deploy)),
+        detailPath: (if $ns != "" and ($n // "") != "" then ("/blueprints/" + $ns + "/" + $n) else "/blueprints" end),
+        notices: (targetNotices($choice; $failed) + [ {
+          title: "One confirm, one definition per cluster",
+          description: [
+            "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.",
+            "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards." ] } ]),
         schemaSpec: {
           type: "object",
           required: ["name", "clusters"],
           properties: {
             name: {
               type: "string",
-              title: "Name",
-              description: "Name prefix for the rollout — each CompositionDefinition is named <name>-<cluster>"
+              title: "Name prefix",
+              description: "Each definition is named <prefix>-<cluster>; the hub is named <prefix>-hub."
             },
             clusters: {
               type: "array",
               title: "Target clusters",
-              # Guidance is CONDITIONAL: when no spokes are registered the only option is the
-              # "local" hub sentinel, so tell the user how to unlock a real fleet rollout
-              # (CTA-audit M2 — fresh-install "why only local?" dead-end). Live-list driven, no
-              # hardcoding: the note appears iff $targetNames is empty.
               description: (
-                (if ($targetNames | length) == 0
-                 then "No spoke clusters are registered yet — only this hub (\"local\") is available. Register a cluster (Clusters → Register cluster) to fan a blueprint out across your fleet. "
+                (if $originRemote then "" else "This blueprint already runs on this platform. " end)
+                + (if ($choice.allowed | length) == 0
+                 then "No cluster in {{ $.Release.Namespace }} can take a deployment yet. Register a cluster (Clusters → Register cluster) to deploy across your fleet. "
                  else "" end)
-                + "One CompositionDefinition is created per selected cluster, each deploying this blueprint on that cluster (spec.deploy.targetRef). Pick \"local\" to deploy on this (hub) cluster with no targetRef."
+                + "Only clusters in {{ $.Release.Namespace }} that can take a deployment are listed."
               ),
               items: { type: "string", enum: $clusterEnum }
             },
             chart: {
               type: "object",
               title: "Chart",
-              description: "The blueprint chart — pre-filled from this blueprint, carried into every created CompositionDefinition",
+              description: "Copied from this blueprint with its upgrade policy and controller settings.",
               properties: {
                 url:     { type: "string", title: "Chart URL" },
                 repo:    { type: "string", title: "Chart repo" },

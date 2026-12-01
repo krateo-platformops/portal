@@ -186,16 +186,11 @@ spec:
     def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     def span($s): ([$s, 0] | max) as $d | if $d < 60 then (($d | floor | tostring) + " s") elif $d < 3600 then (($d / 60 | floor | tostring) + " min") elif $d < 86400 then (($d / 3600 | floor | tostring) + " h") else (($d / 86400 | floor | tostring) + " d") end;
     def ago: epoch as $e | if $e == null then "" else span(now - $e) end;
-    # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".
-    def belowFloor: ([ (str | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
-    # Forward-compatible with core-provider's structured KubernetesTarget reasons (Ready.reason, to be
-    # confirmed at its review): when the reason is one of these four, it names the label. Available is
-    # the healthy case and has none.
-    def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": "Below 1.36" }[.] // null);
-    # TEMPORARY FALLBACK, for a core-provider that writes no reason: the short label comes from the TWO
-    # message prefixes it writes today and from nothing else; any other message is shown as it is.
-    # Delete once the reasons are the floor.
-    def whyLabel($msg): if ($msg | startswith("cannot build target clients")) then "Credentials unreadable" elif ($msg | startswith("target discovery failed")) then "Discovery failed" else $msg end;
+    # belowFloor, reasonLabel and whyLabel: portal.targetHealthDefs (_target-health.tpl), shared with the
+    # two deploy pickers so a cluster is read as Down, below 1.36 or unreadable ONE way everywhere. The
+    # reasons are core-provider's Ready.reason when it writes one; the two message prefixes are the
+    # TEMPORARY fallback for a core-provider that writes none. An unparseable version is not "below".
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     def chips: [
       { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
       { key: "down", label: "Down", noun: "clusters that are Down" },
