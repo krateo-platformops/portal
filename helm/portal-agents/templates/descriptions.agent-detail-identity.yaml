@@ -39,7 +39,7 @@ spec:
             { label: "Runtime", value: ($i.runtime // "") } ]
         + (if (($i.stream // "") != "") then [ { label: "Streaming", value: $i.stream } ] else [] end)
         + [ { label: "Owner", value: ($i.owner // "") },
-            { label: "Created", value: ($i.created // "") },
+            { label: "Created", value: ($i.created // ""), format: "ago" },
             { label: "Conditions", value: ($i.conditions // ""), span: 2 },
             { label: "Reachable at", value: ($i.inboundRoute // ""), span: 2 } ]
         + (if (($i.advisories // "") != "") then [ { label: "Advisory", value: $i.advisories, span: 2 } ] else [] end) }

@@ -225,7 +225,7 @@ spec:
        else [ $rows[] | select(.bucket == $state) ] end
        | sort_by(.at) | reverse | sort_by(.order)) as $shown
     | 48 as $cap
-    | def age: if .ts == null then "" else (($now - .ts) | if . < 0 then 0 else . end | durlabel) + " ago" end;
+    | def age: if .ts == null then "" else "{ago:" + (.ts | todate) + "}" end;
       def card: { name, recordName, label, tone: .bucket, color, icon: $icons[.bucket], meta,
                   description, foot: ([ .place, age ] | map(select(. != "")) | join(" · ")), href, cta };
       .
@@ -252,7 +252,7 @@ spec:
     | ([ $rows[] | select(.bucket == "review") | .ts | select(. != null) ] | min) as $oldestReview
     | ([ $sent[] | .mts | select(. != null and . >= $since) ] | length) as $mergedIn
     | def caption($c):
-        if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open " + (($now - $oldestReview) | durlabel) end)
+        if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open {age:" + ($oldestReview | todate) + "}" end)
         elif $c == "readyDrafts" then n($counts.ready; "ready to publish"; "ready to publish")
         elif $c == "merged" then n($mergedIn; "merged"; "merged") + " in " + $rangeText
         elif $c == "market" then n([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
@@ -305,7 +305,7 @@ spec:
         rangeText: $rangeText,
         ttmText: (if $ttmAll == null then "no merge in " + $rangeText else "median " + (($ttmAll * 86400) | durlabel) + " in " + $rangeText end),
         waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
-                  | map({ name, why: (.label + " · " + ((($now - .ts) | if . < 0 then 0 else . end) | durlabel)), href, tone: .bucket, color })),
+                  | map({ name, why: (.label + " · {age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
                     elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + ($readErr | clean | if . == "" then "no detail given" else . end) + "). Reload the page, or ask an administrator for access."
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."

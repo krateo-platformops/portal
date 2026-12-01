@@ -250,10 +250,6 @@ spec:
         else (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?<t>[0-9]{2}:[0-9]{2})") // null) as $m
           | if $m == null then "" else $m.d + " " + $m.t + " UTC" end end;
       def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
-      def durlabel: (. | round) as $m
-        | if $m < 60 then ($m | tostring) + " min"
-          elif $m < 1440 then (($m / 60 | floor) | tostring) + " h" + (if $m % 60 == 0 then "" else " " + (($m % 60) | tostring) + " min" end)
-          else (($m / 1440 | floor) | tostring) + " d" + (if ($m % 1440) < 60 then "" else " " + ((($m % 1440) / 60 | floor) | tostring) + " h" end) end;
       def why: if (.railState | IN("unreadable", "unknown")) then (.rail.reason // "")
         else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
           | (($k.message // "") | tostring) as $msg
@@ -319,7 +315,7 @@ spec:
        else { show: true, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
               description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
-       | map(. + { age: (if .since == null then null else (($now - .since) / 60) end) })) as $attn
+       ) as $attn
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
        | ($kinds | .[0].count // 1) as $max
        | [ $kinds[0:8][] | { name: .kind,
@@ -388,8 +384,8 @@ spec:
                   routeNs: .ns, routeName: .name } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
-        longest: ([ $attn[] | select(.age != null) ] | sort_by(-.age) | .[0:5]
-                  | map({ name, why: (($stateNames[.railState] // .railState) + " · " + (.age | durlabel)), tone: .railState, href: ("/compositions/" + .ns + "/" + .name) })),
+        longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
+                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: ("/compositions/" + .ns + "/" + .name) })),
         q: ((.q // "") | tostring),
         projects: ((.projects // "") | tostring)
       }
