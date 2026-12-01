@@ -16,8 +16,41 @@
 {{/* roll their connectionStatus up to a single per-cluster health cell (railState-style — */}}
 {{/* any Down ⇒ failed/red, all Healthy ⇒ healthy/green, otherwise unknown/gray) and count them. */}}
 {{/* Robust to absent status (a freshly-registered target with no referencing blueprint, or a */}}
-{{/* blueprint whose status.target hasn't been populated yet, reads "unknown"). Both list steps */}}
+{{/* blueprint whose status.target hasn't been populated yet, reads "unknown"). Every list step */}}
 {{/* continueOnError so the page degrades (empty rows) rather than failing the whole widget. */}}
+{{/* */}}
+{{/* THE ROOT PAGE (clusters-page flex.page-clusters) is the compositions root's pattern over this one */}}
+{{/* read, as service-desk-page is over zendesk-requests: the chips, the figures, the rows, the cards, */}}
+{{/* the side charts and the sentences for an empty or unreadable registry are all computed HERE, so */}}
+{{/* no widget carries a rule of its own and none can disagree about which clusters there are. */}}
+{{/* Extras: ?health= (attention, down, unknown, healthy, all; attention when absent), ?q= (the search), */}}
+{{/* ?view= (table; one card per cluster when absent, as /compositions). */}}
+{{/* */}}
+{{/* A CLUSTER IS A (namespace, name). A KubernetesTarget is namespaced and a blueprint resolves its */}}
+{{/* targetRef in ITS OWN namespace only (core-provider types.go, DeploymentTarget.TargetRef), so a */}}
+{{/* blueprint counts toward a cluster, and rolls its health up into it, only when it sits in the */}}
+{{/* cluster's namespace. */}}
+{{/* PLACEMENT IS PER BLUEPRINT (decided): a composition is counted on the cluster its blueprint */}}
+{{/* targets. The per-composition `krateo.io/target` annotation is ignored here on purpose. */}}
+{{/* compositions = the instances of those blueprints: for each remote blueprint, the instances of */}}
+{{/* its Kind (the CD's status.kind) in its namespace, read as the caller (userAccessFilter), so the */}}
+{{/* figure is what the caller may list, not the platform's. Where several blueprints in one namespace */}}
+{{/* share a Kind (one CD per cluster for the same chart) an instance is counted on each of their */}}
+{{/* clusters, so the per-cluster counts may sum above the figure, which counts each instance once. */}}
+{{/* */}}
+{{/* WHY comes from the target's Ready condition. When core-provider writes a structured reason */}}
+{{/* (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld; proposed, literals to be confirmed) */}}
+{{/* it names the label. A core-provider that writes none (today's) falls back to the TWO message */}}
+{{/* prefixes it writes (markDown) and then to the message as it is: TEMPORARY, to delete once the */}}
+{{/* reasons are the floor. The full message is always the tooltip. */}}
+{{/* */}}
+{{/* BELOW 1.36 is Ready.reason VersionTooOld (Ready False on a Healthy connection), else read from status.version. Kubernetes 1.36 is the floor for a remote target */}}
+{{/* (GA MutatingAdmissionPolicy, core-provider docs/how-to/remote-target-credentials.md). */}}
+{{/* */}}
+{{/* WHAT THE CALLER MAY NOT SEE cannot be counted. The userAccessFilter drops the targets the caller */}}
+{{/* may not list without a trace, so `partial` is only EVIDENCE: a blueprint the caller can read */}}
+{{/* names a cluster this list does not hold. A caller who can list neither leaves none, and sees a */}}
+{{/* smaller registry with no warning: that case is undecidable from here. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -42,6 +75,7 @@ spec:
         verb: list
         group: core.krateo.io
         resource: kubernetestargets
+        namespaceFrom: .metadata.namespace
       {{/* Project the LIST body's .items to the fields the final JOIN needs (status.target may be */}}
       {{/* absent on a freshly-registered target — read defensively). The step key then holds THIS */}}
       {{/* array (a step WITH a filter yields the filter output, not the raw body). */}}
@@ -49,17 +83,28 @@ spec:
       {{/* .status.connectionStatus / .status.version / .status.lastProbeTime — NOT nested under */}}
       {{/* .status.target (that nesting is the CompositionDefinition's shape). Read the target's own */}}
       {{/* probe as the primary health signal; the compdef roll-up (below) is a fallback. */}}
+      {{/* `msg` is the Ready condition's message (the "why"), `since` its lastTransitionTime (when */}}
+      {{/* Ready last changed: for a Down target, when it went down), `probed` the probe time as the */}}
+      {{/* status records it (`lastProbe` falls back to the creation time, for the Ask prompt). */}}
       filter: >
         [ .targets.items[]?
+          | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
           | { name: .metadata.name,
+              namespace: (.metadata.namespace // ""),
               secretRef: (.spec.kubeconfigRef.name // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
-              lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // "") } ]
+              lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
+              probed: (.status.lastProbeTime // ""),
+              msg: ($ready.message // ""),
+              ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
+              since: ($ready.lastTransitionTime // "") } ]
     {{/* CompositionDefinitions carry the per-blueprint target reachability we roll up. This is a */}}
     {{/* cluster-scope LIST (compositiondefinitions is namespaced, but the cluster-scope LIST */}}
     {{/* endpoint returns all namespaces the caller may see — same shape compositions-list relies */}}
-    {{/* on for its per-item UAF); we only read spec.deploy.targetRef + status.target here. */}}
+    {{/* on for its per-item UAF). We read spec.deploy.targetRef + status.target, and the Kind the */}}
+    {{/* blueprint generates (status.kind, status.resource, status.apiVersion) to count its instances. */}}
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -72,38 +117,109 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      {{/* Project the LIST body's .items to (targetRef.name, per-blueprint reachability). Only the */}}
-      {{/* blueprints that actually target a spoke matter for the roll-up (drop the target-less/local */}}
-      {{/* ones). The step key then holds THIS array. */}}
+      {{/* Project the LIST body's .items to (targetRef.name, namespace, per-blueprint reachability, */}}
+      {{/* generated Kind). Only the blueprints that actually target a spoke matter (drop the */}}
+      {{/* target-less/local ones). The step key then holds THIS array. */}}
       filter: >
         [ .compdefs.items[]?
           | { target: (.spec.deploy.targetRef.name // ""),
+              ns: (.metadata.namespace // ""),
               conn: (.status.target.connectionStatus // ""),
-              ver: (.status.target.version // "") }
+              ver: (.status.target.version // ""),
+              kind: (.status.kind // ""),
+              plural: (.status.resource // ""),
+              version: ((.status.apiVersion // "") | split("/") | .[1] // "") }
           | select(.target != "") ]
-  {{/* Build the registry rows. For each KubernetesTarget, JOIN the CompositionDefinitions whose */}}
-  {{/* spec.deploy.targetRef.name == target.metadata.name, roll their status.target.connectionStatus */}}
-  {{/* up to a health verdict, and count them. `counts` summarises the fleet for an optional header. */}}
+    {{/* The INSTANCES of those blueprints, read as the caller: one cluster-scope LIST per generated */}}
+    {{/* Kind (the shape compositions-list's allCompositions uses; the iterator is the distinct */}}
+    {{/* plural + version of the remote blueprints, so a Kind shared by several blueprints is read */}}
+    {{/* once, and no remote blueprint means no call). The per-item userAccessFilter keeps only the */}}
+    {{/* instances in namespaces where the caller may list that resource. */}}
+    - name: compositions
+      dependsOn:
+        name: compdefs
+        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | unique'
+      path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compositionsError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: '[ (.compdefs // [])[] | select(.plural != "") | .plural ] | unique'
+        namespaceFrom: .metadata.namespace
+      filter: >
+        [ .compositions.items[]?
+          | { uid: (.metadata.uid // ""), kind: (.kind // ""), ns: (.metadata.namespace // "") } ]
+  {{/* Build the page. For each KubernetesTarget, JOIN the CompositionDefinitions whose */}}
+  {{/* spec.deploy.targetRef.name == target.metadata.name IN THE TARGET'S NAMESPACE, roll their */}}
+  {{/* status.target.connectionStatus up to a health verdict, and count them and their instances. */}}
   {{/* */}}
-  {{/* `failed`/`readError` say when the targets read itself failed: under continueOnError an absent */}}
-  {{/* step and an empty registry were the same empty table. `askHref` is the "Ask Agentiko →" link */}}
-  {{/* (button.clusters-ask-agentiko): this page's route with an ?ask seed about the clusters on it, */}}
-  {{/* built here and @uri-encoded so the Button is a plain literal navigate. A failed read asks */}}
-  {{/* what the error means instead of describing a registry nobody managed to read. */}}
+  {{/* Output, by consumer: */}}
+  {{/* list, counts            the registry as the Ask prompt and older readers know it; */}}
+  {{/* rows, cards, matched    the clusters in view (the ?health= chip, the ?q= search), for the Table */}}
+  {{/* and the cards; */}}
+  {{/* chips, stats            the toolbar and the figures, over the clusters the search leaves; */}}
+  {{/* byHealth, downLongest   the side cards; */}}
+  {{/* partial, unavailable    the warning and the sentence that replaces the page; */}}
+  {{/* emptyTitle, emptyText   the sentence for a registry with nothing in it or a chip with nothing; */}}
+  {{/* failed, readError       when the targets read itself failed: under continueOnError an absent */}}
+  {{/* step and an empty registry were the same empty table; */}}
+  {{/* askHref                 the "Ask Agentiko →" link (button.clusters-ask-agentiko): this page's */}}
+  {{/* route with an ?ask seed about the clusters on it, @uri-encoded so the Button is a plain literal */}}
+  {{/* navigate. A failed read asks what the error means instead of describing a registry nobody read. */}}
   {{/* */}}
-  {{/* This filter is a FOLDED scalar (`>`): a line at its own indentation is joined onto the next, */}}
-  {{/* so the jq below carries no `#` comments. */}}
-  filter: >
+  {{/* A literal `|` block: the filter carries `#` comments, which a folded block would join into one */}}
+  {{/* line and so comment out the rest of the program. */}}
+  filter: |
+    {{- include "portal.tileDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
+    def str: if type == "string" then . else "" end;
+    def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
+    def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
+    # THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a
+    # message string or, for an HTTP failure, the apiserver's Status object.
     def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     def numbered: .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + .value) | join(" ");
+    def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
+    def span($s): ([$s, 0] | max) as $d | if $d < 60 then (($d | floor | tostring) + " s") elif $d < 3600 then (($d / 60 | floor | tostring) + " min") elif $d < 86400 then (($d / 3600 | floor | tostring) + " h") else (($d / 86400 | floor | tostring) + " d") end;
+    def ago: epoch as $e | if $e == null then "" else span(now - $e) end;
+    # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".
+    def belowFloor: ([ (str | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
+    # Forward-compatible with core-provider's structured KubernetesTarget reasons (Ready.reason, to be
+    # confirmed at its review): when the reason is one of these four, it names the label. Available is
+    # the healthy case and has none.
+    def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": "Below 1.36" }[.] // null);
+    # TEMPORARY FALLBACK, for a core-provider that writes no reason: the short label comes from the TWO
+    # message prefixes it writes today and from nothing else; any other message is shown as it is.
+    # Delete once the reasons are the floor.
+    def whyLabel($msg): if ($msg | startswith("cannot build target clients")) then "Credentials unreadable" elif ($msg | startswith("target discovery failed")) then "Discovery failed" else $msg end;
+    def chips: [
+      { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
+      { key: "down", label: "Down", noun: "clusters that are Down" },
+      { key: "unknown", label: "Unknown", noun: "clusters whose health is Unknown" },
+      { key: "healthy", label: "Healthy", noun: "healthy clusters" },
+      { key: "all", label: "All", noun: "clusters" } ];
+    def inChip($k): if $k == "all" then true elif $k == "attention" then (.health != "healthy") elif $k == "down" then (.health == "failed") elif $k == "unknown" then (.health == "unknown") elif $k == "healthy" then (.health == "healthy") else false end;
     errText(.targetsError) as $tErr
     | errText(.compdefsError) as $cErr
-    | (.compdefs // []) as $cd
-    | ([ (.targets // [])[]
-        | . as $t
+    | errText(.compositionsError) as $kErr
+    | ([ (.targetsError // null) | if type == "array" then .[] else . end | objects | .code // empty ]) as $codes
+    | ($tErr != "") as $failed
+    # Not served: the apiserver's 404 for a resource it does not know. Checked before 403, because a
+    # cluster without the kind has nothing to be denied.
+    | ($failed and (($codes | index(404)) != null or ($tErr | test("404|not found|could not find|no matches for"; "i")))) as $absent
+    | ($failed and ($absent | not) and (($codes | index(403)) != null or ($tErr | test("403|forbidden"; "i")))) as $denied
+    | (.targets // [] | if type == "array" then . else [] end) as $tg
+    | (.compdefs // [] | if type == "array" then . else [] end) as $cd
+    | (.compositions // [] | if type == "array" then flatten else [] end) as $cm
+    | ($cErr != "") as $cdFailed
+    | ($cErr != "" or $kErr != "") as $cmFailed
+    | ([ $tg[] | . as $t
         | ($t.name) as $name
-        | ([ $cd[] | select(.target == $name) ]) as $refs
+        | ([ $cd[] | select(.target == $name and .ns == $t.namespace) ]) as $refs
         | ($refs | length) as $count
         | ($t.conn // "") as $tconn
         | ([ $refs[] | .conn ]) as $conns
@@ -112,42 +228,185 @@ spec:
            elif ($conns | any(. == "Down")) then "failed"
            elif ($count > 0 and ($conns | all(. == "Healthy"))) then "healthy"
            else "unknown" end) as $health
+        | (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .ver ] | map(select(. != "")))[0] // "") end) as $version
+        | ((($t.reason // "") == "VersionTooOld") or ($version | belowFloor)) as $below
+        | ([ $cm[] | . as $c | select($refs | any(.kind != "" and .kind == $c.kind and .ns == $c.ns)) | .uid ] | unique) as $uids
+        | ($t.msg // "") as $msg
+        | ($t.probed // "") as $probed
+        | ($t.since // "") as $since
+        # WHY, one short label and, when there is more to say, the full text for the tooltip. A
+        # healthy cluster says when it was last probed, or that it is below the floor (a tag).
+        | (if $health == "healthy" then
+             (if $below then { label: "Below 1.36", tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") end) }
+              elif ($probed | ago) != "" then { label: ("Probed " + ($probed | ago) + " ago"), tag: false, color: "", text: "" }
+              else { label: "Healthy", tag: false, color: "", text: "" } end)
+           elif $health == "failed" then
+             (if $tconn == "Down" then
+                { label: ((($t.reason // "") | reasonLabel) // (if $msg != "" then whyLabel($msg) else "No reason recorded" end)), tag: false, color: "", text: $msg }
+              else { label: "Blueprints report it Down", tag: false, color: "", text: "The cluster has not been probed as Down; blueprints that target it report it Down." } end)
+           else
+             (if (($t.reason // "") | reasonLabel) != null then { label: (($t.reason // "") | reasonLabel), tag: false, color: "", text: $msg }
+              elif $msg != "" then { label: whyLabel($msg), tag: false, color: "", text: $msg }
+              else { label: "Not probed yet", tag: false, color: "", text: "" } end)
+           end) as $why
         | { name: $name,
+            namespace: $t.namespace,
             health: $health,
+            healthLabel: (if $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
             healthPercent: (if $health == "healthy" then 100 elif $health == "failed" then 20 else 50 end),
-            healthColor: (if $health == "healthy" then "green" elif $health == "failed" then "red" else "gray" end),
-            version: (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .ver ] | map(select(. != "")))[0] // "") end),
-            blueprintCount: $count,
+            healthColor: (if $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
+            rank: (if $health == "failed" then 0 elif $health == "unknown" then 1 else 2 end),
+            version: $version,
+            belowFloor: $below,
+            blueprintCount: (if $cdFailed then null else $count end),
+            compositionCount: (if $cmFailed then null else ($uids | length) end),
+            uids: $uids,
             secretRef: ($t.secretRef // ""),
-            lastProbe: ($t.lastProbe // "") } ]) as $rows
+            lastProbe: ($t.lastProbe // ""),
+            probed: $probed,
+            downSince: (if $health == "failed" and $tconn == "Down" and $t.ready == "False" then $since else "" end),
+            why: $why,
+            href: ("/clusters/" + $name) } ]
+       | sort_by([.rank, .name, .namespace])) as $all
+    # What the caller may not list leaves no trace in the list. The one evidence there is: a blueprint
+    # the caller CAN read names a cluster, in its own namespace, that this list does not hold.
+    # Said only when both reads worked, because a failed read leaves everything "missing".
+    | ($all | map([.namespace, .name])) as $seen
+    | (if $failed or $cdFailed then [] else ([ $cd[] | select(. as $c | ($seen | any(.[0] == $c.ns and .[1] == $c.target)) | not) | { ns, target } ] | unique) end) as $hidden
+    | ($hidden | map(.ns) | unique) as $hiddenNs
+    | ((.health // "") | str | ascii_downcase) as $hRaw
+    | ($hRaw != "") as $explicit
+    | (if $explicit then $hRaw else "attention" end) as $sel
+    | ((.view // "") | str | . == "table") as $tableView
+    | ((.q // "") | str | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
+    | ($qRaw | ascii_downcase) as $q
+    # A route leaves its view's defaults out of the URL: Needs attention and the cards.
+    | def href($h): ([ (if $h != "attention" then "health=" + ($h | @uri) else empty end),
+                       (if $tableView then "view=table" else empty end),
+                       (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ] | join("&")) as $qs
+                    | "/clusters" + (if $qs == "" then "" else "?" + $qs end);
+      .
+    | ([ chips[] | select(.key == $sel) ] | .[0]) as $chip
+    | ($chip != null) as $valid
+    | ($all | map(select($q == "" or ([ .name, .namespace, .version, .why.label, .healthLabel, .secretRef ] | map(ascii_downcase) | any(contains($q)))))) as $rows
+    | ($rows | length) as $total
+    | (chips | map(.key as $k | { key: $k, value: ([ $rows[] | select(inChip($k)) ] | length) }) | from_entries) as $counts
+    | (if $valid then [ $rows[] | select(inChip($sel)) ] else [] end) as $shown
     | ($rows | map(select(.health == "failed"))) as $down
     | ($rows | map(select(.health == "unknown"))) as $unk
-    | ($rows | length) as $total
-    | (if $tErr != "" then
+    | ($rows | map(select(.health == "healthy"))) as $ok
+    | ($all | map(select(.health == "failed"))) as $allDown
+    | ($all | map(select(.health == "unknown"))) as $allUnk
+    | ($all | length) as $registry
+    | ([ $rows[] | .uids[] ] | unique | length) as $remote
+    | ([ $down[] | .uids[] ] | unique | length) as $remoteDown
+    | ([ $rows[] | .namespace ] | unique | length) as $namespaces
+    | ([ $ok[] | .probed | epoch | select(. != null) ] | min) as $oldest
+    | (if $failed then
          "The cluster registry could not be read (" + ($tErr | cap(300)) + "). Explain what that error means and what an administrator has to fix."
-       elif $total == 0 then
+       elif $registry == 0 then
          "No cluster is registered on this platform yet. Explain what registering one does, what it needs, and how compositions are then deployed to it."
-       elif ($down | length) == 0 and ($unk | length) == 0 then
-         "Check my registered clusters: " + ($total | tostring) + " registered, all healthy. Tell me whether anything about them still needs attention."
+       elif ($allDown | length) == 0 and ($allUnk | length) == 0 then
+         "Check my registered clusters: " + ($registry | tostring) + " registered, all healthy. Tell me whether anything about them still needs attention."
        else
-         "Check my registered clusters: " + ($total | tostring) + " registered — "
-         + (($total - ($down | length) - ($unk | length)) | tostring) + " healthy, "
-         + ($down | length | tostring) + " down"
-         + (if ($down | length) > 0 then " (" + ($down | map(.name + " — " + (if .lastProbe != "" then "last probe " + .lastProbe else "no probe recorded" end)) | numbered) + ")" else "" end)
-         + ", " + ($unk | length | tostring) + " unknown"
-         + (if ($unk | length) > 0 then " (" + ($unk | map(.name) | numbered) + ")" else "" end)
+         "Check my registered clusters: " + ($registry | tostring) + " registered — "
+         + (($registry - ($allDown | length) - ($allUnk | length)) | tostring) + " healthy, "
+         + ($allDown | length | tostring) + " down"
+         + (if ($allDown | length) > 0 then " (" + ($allDown | map(.name + " — " + (if .lastProbe != "" then "last probe " + .lastProbe else "no probe recorded" end)) | numbered) + ")" else "" end)
+         + ", " + ($allUnk | length | tostring) + " unknown"
+         + (if ($allUnk | length) > 0 then " (" + ($allUnk | map(.name) | numbered) + ")" else "" end)
          + ". For each one that is not healthy, explain what its connection probe says and how to restore it."
        end
        + (if $tErr == "" and $cErr != "" then " The blueprints that target them could not be read (" + ($cErr | cap(200)) + "), so each cluster's health here comes from its own probe alone." else "" end)) as $prompt
     | {
-        list: $rows,
+        list: ($all | map(del(.uids))),
         counts: {
-          total: $total,
-          healthy: ($rows | map(select(.health == "healthy")) | length),
-          failed:  ($down | length),
-          unknown: ($unk | length)
+          total: $registry,
+          healthy: ($all | map(select(.health == "healthy")) | length),
+          failed:  ($allDown | length),
+          unknown: ($allUnk | length)
         },
-        failed: ($tErr != ""),
+        failed: $failed,
+        absent: $absent,
+        denied: $denied,
         readError: $tErr,
-        askHref: ("/clusters?ask=" + ($prompt | @uri))
+        health: $sel,
+        q: $qRaw,
+        view: (if $tableView then "table" else "" end),
+        healthValid: $valid,
+        matched: ($shown | length),
+        registry: $registry,
+        unavailable: (if $absent then
+                        { status: "info", title: "Remote clusters are not available on this platform",
+                          subTitle: "The portal can’t find the KubernetesTarget kind (core.krateo.io/v1alpha1), so it can’t list clusters or register one. This isn’t an empty registry. An administrator installs a core-provider that serves it." }
+                      elif $denied then
+                        { status: "warning", title: "Your access to clusters could not be confirmed",
+                          subTitle: "So this is not an empty registry: it is nothing at all. Tell an administrator." }
+                      elif $failed then
+                        { status: "error", title: "The cluster registry could not be read.",
+                          subTitle: ("The request to list clusters failed (" + ($tErr | cap(300)) + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                      else { status: "info", title: "", subTitle: "" } end),
+        partial: (if ($hidden | length) == 0 then { show: false, title: "", description: "" }
+                  else { show: true,
+                         title: "You may not see every cluster",
+                         description: ("Blueprints you can see deploy to " + n($hidden | length; "cluster"; "clusters") + " that this list does not show: "
+                                       + ($hidden[0:5] | map(.target + " (" + .ns + ")") | join(", ")) + (if ($hidden | length) > 5 then " and " + (($hidden | length) - 5 | tostring) + " more" else "" end)
+                                       + ". Your role may not be able to list clusters in " + (if ($hiddenNs | length) == 1 then "that namespace" else "those namespaces" end) + ", or a cluster may have been removed. Ask an administrator for read access to Clusters in " + ($hiddenNs | andjoin) + ".") } end),
+        # The sentence for a registry with nothing in it, or a chip or search with nothing: the page
+        # draws it in place of the table, because the Table hard-codes "No rows". Never on a failed
+        # read, where "no clusters" would be a claim about a list nobody managed to read.
+        emptyTitle: (if $failed or ($shown | length) > 0 then ""
+                     elif $registry == 0 then "No cluster is registered yet."
+                     elif ($valid | not) then "That is not a health state"
+                     elif $q != "" and $total == 0 then "No cluster matches \"" + ($qRaw | cap(80)) + "\"."
+                     elif $sel == "attention" then "No cluster needs attention."
+                     elif $sel == "down" then "No cluster is Down."
+                     elif $sel == "unknown" then "No cluster’s health is Unknown."
+                     elif $sel == "healthy" then "No cluster is Healthy."
+                     else "No cluster to show." end),
+        emptyText: (if $failed or ($shown | length) > 0 then ""
+                    elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. You need a Secret that holds the cluster’s kubeconfig, and Kubernetes 1.36 or later on the cluster. Use Register cluster above. Clusters you may not list are not counted here."
+                    elif ($valid | not) then "The health in this page’s address is not one a cluster can have. Choose a chip above, or All to see every cluster."
+                    elif $q != "" and $total == 0 then "Clear the search to see every cluster."
+                    elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Choose All to see it." else "Every cluster here is Healthy. Choose All to see them." end)
+                    elif $total == 1 then "1 cluster has another health. Choose All to see it."
+                    else ($total | tostring) + " clusters have another health. Choose All to see them." end),
+        askHref: ("/clusters?ask=" + ($prompt | @uri)),
+        chips: (chips | map({ label: .label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key) })),
+        # The five figures, over the clusters the search leaves. A state tile opens the list filtered
+        # to its state (its chip's route); Compositions remote is a total and is plain. Colour marks an
+        # exception (portal.tileDefs), highlighted above 0 only: Down red, and Compositions remote
+        # orange while some of them are on a Down cluster. A count that could not be read is an empty
+        # value (a muted "—") captioned "could not be read", never a 0.
+        stats: ([
+          { title: "Clusters", value: ($total | tostring), caption: ("in " + n($namespaces; "namespace"; "namespaces")), tone: "total", key: "all" },
+          { title: "Healthy", value: ($ok | length | tostring),
+            caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe " + span(now - $oldest) + " ago") end),
+            tone: "healthy", key: "healthy" },
+          { title: "Down", value: ($down | length | tostring),
+            caption: (if ($down | length) == 0 then "none down" else (($down[0:2] | map(.name) | join(", ")) + (if ($down | length) > 2 then " and " + (($down | length) - 2 | tostring) + " more" else "" end)) end),
+            tone: "down", key: "down" },
+          { title: "Unknown", value: ($unk | length | tostring), caption: (if ($unk | length) == 0 then "none unknown" else "never probed" end), tone: "unknown", key: "unknown" },
+          (if $cmFailed then { title: "Compositions remote", value: "", caption: "could not be read", tone: "unread", key: "" }
+           else { title: "Compositions remote", value: ($remote | tostring),
+                  caption: (if $remoteDown > 0 then ($remoteDown | tostring) + " on a Down cluster" elif $remote == 0 then "none on a cluster" else "none on a Down cluster" end),
+                  tone: (if $remoteDown > 0 then "remoteDown" else "remote" end), key: "" } end) ]
+          | map({ title, value, caption, tone, route: (if .key == "" then "" else href(.key) end) })
+          | map(tilePaint({ down: "red", remoteDown: "orange" }; {}))),
+        # What the Table draws: a cell each, the Why label carrying its full text.
+        rows: ($shown | map(del(.uids))),
+        cards: [ $shown[] | {
+          name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
+          meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
+          foot: .why.label } ],
+        byHealth: ([ { health: "Healthy", count: ($ok | length) }, { health: "Down", count: ($down | length) }, { health: "Unknown", count: ($unk | length) } ] | map(select(.count > 0))),
+        # The five clusters Down the longest: since Ready went False when the target says so, else
+        # since the last probe. Each row names how long and how many compositions are on it.
+        downLongest: ([ $down[] | . + { since: (if .downSince != "" then .downSince elif .probed != "" then .probed else "" end) } ]
+                      | sort_by(if .since == "" then "9999" else .since end) | .[0:5]
+                      | map({ name, href,
+                              why: ((if .downSince != "" then "Down for " + span(now - (.downSince | epoch // now))
+                                     elif .probed != "" then "Last probe " + (.probed | ago) + " ago"
+                                     else "No probe recorded" end)
+                                    + (if .compositionCount != null and .compositionCount > 0 then " · " + n(.compositionCount; "composition"; "compositions") + " on it" else "" end)) }))
       }

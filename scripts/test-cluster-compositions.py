@@ -253,8 +253,10 @@ def ask(href):
     return path, urllib.parse.parse_qs(query).get('ask', [''])[0]
 
 
-def target(name, conn='', version='', probe=''):
-    return {'metadata': {'name': name}, 'spec': {'kubeconfigRef': {'name': name + '-kc'}},
+def target(name, conn='', version='', probe='', ns='krateo-system'):
+    # A KubernetesTarget is namespaced, and a blueprint resolves its targetRef in ITS OWN namespace,
+    # so clusters-list joins on (namespace, name): the fixture carries the namespace a real one has.
+    return {'metadata': {'name': name, 'namespace': ns}, 'spec': {'kubeconfigRef': {'name': name + '-kc'}},
             'status': {'connectionStatus': conn, 'version': version, 'lastProbeTime': probe}}
 
 
@@ -334,7 +336,7 @@ def ask_checks(docs, failures):
             check('detail, not found -> no link', run(fleet, cds, {'name': 'nope'})['askHref'], '')
             check('detail, failed read -> no link', run(None, cds, {'name': 'hub', 'targetsError': 'x'})['askHref'], '')
 
-    for name, ra, fb, ke in (('clusters-ask-agentiko', 'clusters-list', '/clusters', None),
+    for name, ra, fb, ke in (('clusters-ask-agentiko', 'clusters-list', '/clusters', ['health', 'q', 'view']),
                              ('cluster-detail-ask-agentiko', 'cluster-detail', '/clusters', ['name'])):
         b = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == name][0]
         expr = [e for e in b['spec']['widgetDataTemplate'] if e['forPath'] == 'actions'][0]['expression'].strip()[2:-1]

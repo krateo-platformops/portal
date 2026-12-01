@@ -1,12 +1,15 @@
-{{/* Cluster registry table (hub-and-spoke Phase 1). Rows come from clusters-list `.list` */}}
-{{/* (one row per registered KubernetesTarget, with health rolled up from the blueprints that */}}
-{{/* target it). The Health column is a discrete colored `tag` pill — cluster connectivity is a */}}
-{{/* STATE (Healthy / Down / Unknown), not a progress-toward-target, so a Tag reads clearer than */}}
-{{/* the compositions-table reconciliation-rail bar (label + color derived server-side per row). */}}
-{{/* Everything else is a plain `jsonSchemaType` string cell (Last probe formatted `relative`). */}}
-{{/* Rows navigate to the per-cluster drill-down (/clusters/{name} -> page-cluster-detail: */}}
-{{/* identity + probe verdict + the targeting blueprints) -- the "Down" investigation path */}}
-{{/* the CTA audit called for (rowNavigateTo was parked until that page existed). */}}
+{{/* Cluster registry table (hub-and-spoke Phase 1), inside the clusters card of the root
+     (card.clusters-list-card). Rows come from clusters-list `.rows`: the clusters in view (the
+     ?health= chip and the ?q= search applied), Down first, with health rolled up from the target's
+     own probe and, failing that, the blueprints that target it. The Health column is a discrete
+     colored `tag` pill — cluster connectivity is a STATE (Healthy / Down / Unknown), not a
+     progress-toward-target, so a Tag reads clearer than the compositions-table reconciliation-rail
+     bar (label + color derived server-side per row). Everything else is a plain `jsonSchemaType`
+     string cell, except Why: a short label (Discovery failed, Credentials unreadable, Probed 40 s
+     ago, Not probed yet) carrying the target's full Ready message as its tooltip, or the orange
+     "Below 1.36" tag. A count that could not be read is a dash, never a 0.
+     Rows navigate to the per-cluster drill-down (/clusters/{name} -> page-cluster-detail:
+     identity + probe verdict + the targeting blueprints). */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,6 +18,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  {{/* Every widget on /clusters receives the page's filter params (krateo.io/filter-keys on */}}
+  {{/* page-clusters); one it does not declare makes snowplow decline to cache it (F6). */}}
+  keyExtras: [health, q, view]
   widgetData:
     {{/* fitContent: shrink columns to the container instead of the default horizontal scrollbar. */}}
     {{/* A wide cell ellipsis-truncates and carries its full value on hover (P19), which reads far */}}
@@ -30,22 +36,22 @@ spec:
       title: Name
     - valueKey: health
       title: Health
+    - valueKey: namespace
+      title: Namespace
     - valueKey: version
-      title: K8s Version
+      title: K8s
     - valueKey: blueprints
       title: Blueprints
-    - valueKey: secret
-      title: Kubeconfig Secret
-    - valueKey: lastProbe
-      title: Last Probe
+    - valueKey: compositions
+      title: Compos.
+    - valueKey: why
+      title: Why
     dataSource: []
   widgetDataTemplate:
-  {{/* One row per KubernetesTarget. `health` is a colored `tag` pill: stringValue = the state */}}
-  {{/* word (Healthy / Down / Unknown, mapped from the rolled-up verdict), color = the rolled-up */}}
-  {{/* health color (green healthy / red failed / gray unknown). blueprints is the count of */}}
-  {{/* targeting CompositionDefinitions; lastProbe renders relative when a timestamp is present. */}}
+  {{/* One row per cluster in view. `health` is a colored `tag` pill: stringValue = the state word, */}}
+  {{/* color = the rolled-up health color (green healthy / red failed / gray unknown). */}}
   - forPath: dataSource
-    expression: '${ [ .list[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"health",kind:"tag",stringValue:(if .health=="healthy" then "Healthy" elif .health=="failed" then "Down" else "Unknown" end),color:.healthColor}, {valueKey:"version",kind:"jsonSchemaType",type:"string",stringValue:(.version // "")}, {valueKey:"blueprints",kind:"jsonSchemaType",type:"string",stringValue:(.blueprintCount|tostring)}, {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secretRef // "")}, {valueKey:"lastProbe",kind:"jsonSchemaType",type:"string",stringValue:(.lastProbe // ""),format:"relative"} ] ] }'
+    expression: '${ [ .rows[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"health",kind:"tag",stringValue:.healthLabel,color:.healthColor}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"version",kind:"jsonSchemaType",type:"string",stringValue:(if (.version // "") == "" then "—" else .version end)}, {valueKey:"blueprints",kind:"jsonSchemaType",type:"string",stringValue:(if .blueprintCount == null then "—" else (.blueprintCount|tostring) end)}, {valueKey:"compositions",kind:"jsonSchemaType",type:"string",stringValue:(if .compositionCount == null then "—" else (.compositionCount|tostring) end)}, ((if .why.tag then {valueKey:"why",kind:"tag",stringValue:.why.label,color:.why.color} else {valueKey:"why",kind:"jsonSchemaType",type:"string",stringValue:.why.label} end) + (if (.why.text // "") != "" then {tooltip:.why.text} else {} end)) ] ] }'
   apiRef:
     name: clusters-list
     namespace: {{ $.Values.namespace }}

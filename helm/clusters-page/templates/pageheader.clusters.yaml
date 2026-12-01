@@ -26,9 +26,12 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  {{/* The page's filter params reach every widget below it; one this widget does not declare makes
+       snowplow decline to cache it (F6, lint-keyextras). */}}
+  keyExtras: [health, q, view]
   widgetData:
     title: Clusters
-    subtitle: Registered hub + spoke clusters compositions can deploy to
+    subtitle: Registered clusters that blueprints and compositions can deploy to
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget — no Row/Col split, no `alignment: right` on the Button. */}}

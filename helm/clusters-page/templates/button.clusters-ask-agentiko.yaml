@@ -19,6 +19,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [health, q, view]
   apiRef:
     name: clusters-list
     namespace: {{ $.Values.namespace }}

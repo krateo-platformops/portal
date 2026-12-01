@@ -1,0 +1,31 @@
+{{/* The ONE warning above the page when a blueprint the caller can read deploys to a cluster this
+     list does not hold: the caller may not list KubernetesTargets in that namespace (or the target
+     was removed). It names the clusters and who fixes it. Drawn only when clusters-list says so
+     (`.partial.show`); the page root leaves it out otherwise, so nothing marks the healthy case.
+
+     A warning and not an error: the person did nothing wrong, and the clusters are still there.
+     It is EVIDENCE, not a count: what the caller may not list leaves no trace, so a caller who can
+     list neither the clusters nor the blueprints gets no warning (see restaction.clusters-list). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-partial
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: You may not see every cluster
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ if (.partial.title // "") != "" then .partial.title else "You may not see every cluster" end }'
+    - forPath: description
+      expression: '${ .partial.description // "" }'
+  resourcesRefs:
+    items: []

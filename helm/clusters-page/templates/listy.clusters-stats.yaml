@@ -1,0 +1,37 @@
+{{/* The five figures over the clusters in view (narrowed by the search when there is one):
+     Clusters (in how many namespaces), Healthy, Down, Unknown and Compositions remote (how many of
+     them are on a Down cluster). The colour and the highlighted border come computed (clusters-list
+     `color`, `highlight`; portal.tileDefs, frontend >= 1.8.93): Down is red and Compositions remote
+     orange while some are on a Down cluster, above 0 only; a 0, Clusters, Healthy and Unknown are
+     neutral. The title says the state too, so colour is never the only signal. A count that could
+     not be read is an empty value (a muted "—") captioned "could not be read", never a 0, in orange
+     and highlighted. A state tile opens the list filtered to that state: its `route` is that
+     chip's route (it keeps ?q and ?view); Compositions remote has none and is plain. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-stats
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: statistic
+      primaryText: '{title}'
+      secondaryText: '{value}'
+      subPrimaryText: '{caption}'
+      navigateTo: '{route}'
+      color:
+        value: '{color}'
+      highlight: '{highlight}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .stats // [] }'
+  resourcesRefs:
+    items: []

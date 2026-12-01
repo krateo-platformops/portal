@@ -1,0 +1,32 @@
+{{/* The five clusters Down the longest, measured from the moment the target's Ready condition went
+     False (for a cluster whose target says so), else from its last probe; each row says how long
+     and how many compositions are on it, and opens the cluster. The dot is red: every row is Down. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-down-longest
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: true
+    itemTemplate:
+      iconVariant: dot
+      color:
+        value: red
+      primaryText: '{name}'
+      subPrimaryText: '{why}'
+      navigateTo: '{href}'
+      ellipsis: true
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .downLongest // [] }'
+  resourcesRefs:
+    items: []
