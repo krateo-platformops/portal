@@ -4,7 +4,7 @@
        - the header, with Ask Agentiko and Register cluster (the one primary);
        - the Health chips (Needs attention by default) and, on the same row, the search;
        - the five figures: Clusters, Healthy, Down, Unknown, Compositions remote;
-       - one row: the clusters on the left two thirds (the table, or with ?view=cards one card per
+       - one row: the clusters on the left two thirds (one card per cluster, or with ?view=table the table; the compositions root's default)
          cluster), the Down-longest and By-health cards on the right third.
 
      IT READS clusters-list AND TEMPLATES ITS ITEMS, from the same RESTAction, with the same

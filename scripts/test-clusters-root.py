@@ -394,10 +394,10 @@ def check_search_and_routes(chart):
     out, _ = run(chart, targets, cds, comps, {'q': 'nothing like it'})
     expect(f, 'a search that matches nothing says so', (out['matched'], out['emptyTitle'], out['emptyText']),
            (0, 'No cluster matches "nothing like it".', 'Clear the search to see every cluster.'))
-    out, _ = run(chart, targets, cds, comps, {'health': 'all', 'view': 'cards', 'q': 'prod'})
-    expect(f, 'routes keep the cards view', out['chips'][0]['route'], '/clusters?view=cards&q=prod')
-    expect(f, 'routes keep the cards view, with a health', out['chips'][1]['route'], '/clusters?health=down&view=cards&q=prod')
-    expect(f, 'the view is echoed', out['view'], 'cards')
+    out, _ = run(chart, targets, cds, comps, {'health': 'all', 'view': 'table', 'q': 'prod'})
+    expect(f, 'routes keep the table view', out['chips'][0]['route'], '/clusters?view=table&q=prod')
+    expect(f, 'routes keep the cards view, with a health', out['chips'][1]['route'], '/clusters?health=down&view=table&q=prod')
+    expect(f, 'the view is echoed', out['view'], 'table')
     expect(f, 'one card per cluster: where it is, and the why',
            [(c['name'], c['label'], c['meta'], c['foot'], c['tone'], c['href']) for c in out['cards']][:2],
            [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/prod-us'),
@@ -525,10 +525,10 @@ def check_widgets_draw_what_the_data_says(chart):
     page = widget_data(chart, 'Flex', 'page-clusters', out, ex, 'page (mixed)')
     expect(f, 'page: header, the warning (the stray blueprint), toolbar, figures, main', ids(page['items']),
            ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-stats', 'clusters-main'])
-    card = widget_data(chart, 'Card', 'clusters-list-card', out, ex, 'list card (table)')
-    expect(f, 'card: the table by default', ids(card['items']), ['clusters-table'])
-    ccards = widget_data(chart, 'Card', 'clusters-list-card', out | {'view': 'cards'}, ex, 'list card (cards)')
-    expect(f, 'card: with ?view=cards, the cards', ids(ccards['items']), ['clusters-cards'])
+    card = widget_data(chart, 'Card', 'clusters-list-card', out, ex, 'list card (cards)')
+    expect(f, 'card: the cards by default, as /compositions', ids(card['items']), ['clusters-cards'])
+    ctable = widget_data(chart, 'Card', 'clusters-list-card', out | {'view': 'table'}, ex, 'list card (table)')
+    expect(f, 'card: with ?view=table, the table', ids(ctable['items']), ['clusters-table'])
     empty = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
     cempty = widget_data(chart, 'Card', 'clusters-list-card', empty, {}, 'list card (empty chip)')
     expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty'])
@@ -566,7 +566,8 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'down longest: a row', [(d['name'], d['href']) for d in dl['dataSource']], [('prod-us', '/clusters/prod-us')])
     cards = widget_data(chart, 'Listy', 'clusters-cards', out, ex, 'cards')
     expect(f, 'cards: five', len(cards['dataSource']), 5)
-    widget_data(chart, 'Segmented', 'clusters-view', out, ex, 'view switch')
+    sv = widget_data(chart, 'Segmented', 'clusters-view', out, ex, 'view switch')
+    expect(f, 'view switch: the compositions root\'s param, default and values', (sv['queryParam'], sv['defaultValue'], [o['value'] for o in sv['options']]), ('view', 'summary', ['summary', 'table']))
     widget_data(chart, 'Input', 'clusters-search', out, ex, 'search')
     widget_data(chart, 'PageHeader', 'clusters-page-header', out, ex, 'header')
     return f

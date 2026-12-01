@@ -24,7 +24,7 @@
 {{/* the side charts and the sentences for an empty or unreadable registry are all computed HERE, so */}}
 {{/* no widget carries a rule of its own and none can disagree about which clusters there are. */}}
 {{/* Extras: ?health= (attention, down, unknown, healthy, all; attention when absent), ?q= (the search), */}}
-{{/* ?view= (cards; the table when absent). */}}
+{{/* ?view= (table; one card per cluster when absent, as /compositions). */}}
 {{/* */}}
 {{/* A CLUSTER IS A (namespace, name). A KubernetesTarget is namespaced and a blueprint resolves its */}}
 {{/* targetRef in ITS OWN namespace only (core-provider types.go, DeploymentTarget.TargetRef), so a */}}
@@ -277,12 +277,12 @@ spec:
     | ((.health // "") | str | ascii_downcase) as $hRaw
     | ($hRaw != "") as $explicit
     | (if $explicit then $hRaw else "attention" end) as $sel
-    | ((.view // "") | str | . == "cards") as $cardView
+    | ((.view // "") | str | . == "table") as $tableView
     | ((.q // "") | str | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
-    # A route leaves its view's defaults out of the URL: Needs attention and the table.
+    # A route leaves its view's defaults out of the URL: Needs attention and the cards.
     | def href($h): ([ (if $h != "attention" then "health=" + ($h | @uri) else empty end),
-                       (if $cardView then "view=cards" else empty end),
+                       (if $tableView then "view=table" else empty end),
                        (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ] | join("&")) as $qs
                     | "/clusters" + (if $qs == "" then "" else "?" + $qs end);
       .
@@ -332,7 +332,7 @@ spec:
         readError: $tErr,
         health: $sel,
         q: $qRaw,
-        view: (if $cardView then "cards" else "" end),
+        view: (if $tableView then "table" else "" end),
         healthValid: $valid,
         matched: ($shown | length),
         registry: $registry,

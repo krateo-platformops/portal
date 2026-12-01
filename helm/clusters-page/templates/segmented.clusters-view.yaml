@@ -1,6 +1,8 @@
-{{/* "Table | Cards", top right of the clusters card: the same clusters as the table or as one card
-     each (?view=cards). Table is the default, so picking it removes ?view; ?health and ?q stay, so a
-     chip picked on one view stays picked on the other. */}}
+{{/* "Cards | Table", top right of the clusters card: the same clusters as one card each or as the
+     table (?view=table). Cards are the default, so picking them removes ?view; ?health and ?q stay, so
+     a chip picked on one view stays picked on the other. The same values, default and param as
+     segmented.compositions-view.yaml (queryParam view, defaultValue summary, table), so the
+     two root pages answer the same URL the same way. */}}
 kind: Segmented
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,12 +15,12 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Clusters view
-    defaultValue: table
+    defaultValue: summary
     size: small
     options:
+    - value: summary
+      label: Cards
     - value: table
       label: Table
-    - value: cards
-      label: Cards
   resourcesRefs:
     items: []
