@@ -1,0 +1,66 @@
+{{/* Retire Form (frame 13), in a Drawer (see button.cluster-detail-retire). cluster-detail `retire` decides everything, server-side:
+       in use    a warning notice with the impact (the blueprints and compositions the caller can see,
+                 "a, b, +2"), no field, and the primary DISABLED. Nothing is deleted from here;
+       empty     an info notice (the Secret is not touched), one field, "Type the cluster name to
+                 confirm", whose pattern is the name, so the form submits only with the name typed.
+     The submit is a DELETE of the one KubernetesTarget, as the caller (/call). It NEVER cascades: it
+     touches no blueprint, no composition and no Secret. The engine's own write confirmation follows the
+     typed name, in this action's words. The apiserver has the last word for a role that may not delete.
+
+     The body carries the target's apiVersion, kind and metadata, because the engine addresses a Form's
+     write by the body's metadata (a DELETE sends no body, but the URL is built from it). */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-retire-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: retire
+    schema: {}
+    buttonConfig:
+      primary:
+        label: Retire cluster
+      secondary:
+        hidden: true
+    actions:
+      rest:
+        - id: retire
+          type: rest
+          resourceRefId: delete-target
+          headers:
+            - 'Accept: application/json'
+          successMessage: Cluster retired
+          onSuccessNavigateTo: /clusters
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ .retire.title // "Retire cluster" }'
+    - forPath: notices
+      expression: '${ .retire.notices // [] }'
+    - forPath: schema
+      expression: '${ .retire.schema // { type: "object", properties: {} } }'
+    - forPath: submitDisabled
+      expression: '${ (.retire.blocked == false | not) }'
+    - forPath: fieldHelp
+      expression: '${ if (.retire.blocked == false | not) then [] else [ { name: "confirm", text: ("Type " + .name + " exactly, as shown, to enable Retire cluster.") } ] end }'
+    - forPath: actions.rest[0].payload
+      expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
+    - forPath: actions.rest[0].confirmation
+      expression: '${ { title: ("Retire " + .name + "?"), message: "This removes the cluster from the registry. Nothing else is deleted: no blueprint, no composition, and not the kubeconfig Secret.", okLabel: "Retire cluster" } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: delete-target
+        apiVersion: core.krateo.io/v1alpha1
+        resource: kubernetestargets
+        name: ${ .name }
+        namespace: ${ .namespace }
+        verb: DELETE

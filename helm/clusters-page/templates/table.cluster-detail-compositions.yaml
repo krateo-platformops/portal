@@ -1,0 +1,42 @@
+{{/* The compositions on this cluster, one row each, newest first (at most 100; the card's line says when
+     there are more). Name, Namespace (two compositions of one name may live in two namespaces, and the row
+     opens the composition by both), Type (its Kind), Status and Created. Status is a tag whose word and
+     colour cluster-detail computed: the Ready condition's, or Unknown on a Down cluster, where the copy is
+     old. A row opens /compositions/{namespace}/{name}. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-compositions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* fitContent: shrink columns to the container instead of a horizontal scrollbar (unset is NOT
+         neutral: it sets scroll.x: max-content). */}}
+    fitContent: true
+    allowedResources: []
+    rowNavigateTo: /compositions/{namespace}/{name}
+    bordered: false
+    size: small
+    columns:
+    - valueKey: name
+      title: Name
+    - valueKey: namespace
+      title: Namespace
+    - valueKey: kind
+      title: Type
+    - valueKey: status
+      title: Status
+    - valueKey: created
+      title: Created
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ .compositions[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")}, {valueKey:"status",kind:"tag",stringValue:(.readyLabel // "Unknown"),color:(.readyColor // "gray")}, {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"} ] ] }'
+  resourcesRefs:
+    items: []

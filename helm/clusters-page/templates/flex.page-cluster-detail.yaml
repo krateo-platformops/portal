@@ -1,13 +1,22 @@
-{{/* Convention page root for /clusters/{name} — the cluster drill-down ("why is this */}}
-{{/* cluster Down, and what does it take with it?"). A clusters-table row click lands */}}
-{{/* here. Single column, top-to-bottom: title line (name + probe-verdict Tag) → */}}
-{{/* identity card (Descriptions: secret ref / k8s version / last probe) → the */}}
-{{/* targeting-blueprints Listy (each row → its /blueprints/{namespace}/{name} */}}
-{{/* detail) → the 'Live on this cluster' card (W3-3: the spoke's ACTUAL compositions + */}}
-{{/* reconcile health, read directly from the spoke apiserver by cluster-compositions). */}}
-{{/* Every figure is shaped server-side by the cluster-detail / cluster-compositions RAs. */}}
-{{/* #88 §0.3: the "Back to clusters" link is gone (dead weight next to the */}}
-{{/* breadcrumb, which already carries that navigation). */}}
+{{/* Convention page root for /clusters/{namespace}/{name}: the cluster drill-down ("why is this cluster
+     Down, and what does it take with it?"). A clusters-root row, card or search hit, and a composition's
+     Cluster row, land here. The route carries the namespace because a cluster is a (namespace, name): two
+     KubernetesTargets may share a name in different namespaces, and the old /clusters/{name} would have
+     shown one for both. That route is gone; a link that still has one segment matches no page.
+
+     Top to bottom, over the one cluster-detail read:
+       - the header: name, health pill, its second line, Ask Agentiko, Edit credentials, and a menu with
+         Retire (the last two only for a caller the authorizer lets write);
+       - the diagnosis, ONLY while there is something to say: what failed, who fixes it, the next steps,
+         the message verbatim as the detail. Up to three: the cluster's own, the blueprint side
+         (RemoteChartUnreachable) and the authn hint;
+       - Overview and Prerequisites, side by side;
+       - the blueprints that name this cluster;
+       - the compositions on it, read from the HUB (the mirror) as the caller. The card that dialled the
+         spoke through a hand-made `<name>-endpoint` Secret is gone.
+     A cluster the caller cannot see, or a failed read, is a Result in place of all of it.
+
+     allowedResources lists the child PLURALS: adding a widget below means adding its plural here. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,22 +24,36 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-order": "918"
-    "krateo.io/nav-path": "/clusters/{name}"
+    "krateo.io/nav-path": "/clusters/{namespace}/{name}"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: true
     gap: middle
     allowedResources:
       - pageheaders
+      - alerts
+      - results
+      - rows
       - cards
     items:
       - resourceRefId: cluster-detail-page-header
-      - resourceRefId: cluster-detail-overview-card
-      - resourceRefId: cluster-detail-blueprints-card
-      - resourceRefId: cluster-detail-live-card
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "cluster-detail-page-header" } ]
+        + (if (.found // false) | not then [ { resourceRefId: "cluster-detail-missing" } ]
+           else
+             (if (.diagnosis.show // false) then [ { resourceRefId: "cluster-detail-diagnosis" } ] else [] end)
+             + (if (.chartAlert.show // false) then [ { resourceRefId: "cluster-detail-chart-alert" } ] else [] end)
+             + (if (.authnAlert.show // false) then [ { resourceRefId: "cluster-detail-authn-alert" } ] else [] end)
+             + [ { resourceRefId: "cluster-detail-top" }, { resourceRefId: "cluster-detail-blueprints-card" }, { resourceRefId: "cluster-detail-compositions-card" } ]
+           end) }
   resourcesRefs:
     items:
       - id: cluster-detail-page-header
@@ -39,11 +62,35 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
-      - id: cluster-detail-overview-card
+      - id: cluster-detail-missing
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-cluster-detail-overview
+        name: cluster-detail-missing
         namespace: {{ $.Values.namespace }}
-        resource: cards
+        resource: results
+        verb: GET
+      - id: cluster-detail-diagnosis
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-diagnosis
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: cluster-detail-chart-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-chart-alert
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: cluster-detail-authn-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-authn-alert
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: cluster-detail-top
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-top
+        namespace: {{ $.Values.namespace }}
+        resource: rows
         verb: GET
       - id: cluster-detail-blueprints-card
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -51,9 +98,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: cluster-detail-live-card
+      - id: cluster-detail-compositions-card
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-cluster-detail-live
+        name: card-cluster-detail-compositions
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

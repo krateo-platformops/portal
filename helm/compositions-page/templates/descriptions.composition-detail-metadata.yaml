@@ -25,7 +25,7 @@ spec:
     - forPath: items
       {{/* CLUSTER: where the blueprint runs this composition, from the composition-detail RA (`cluster`): "This
      platform" for the hub, "<cluster> · Healthy|Down|Unknown" for a remote one, no row when the
-     blueprint is not readable. A Descriptions value is plain text, so the link to /clusters/{name} is the
+     blueprint is not readable. A Descriptions value is plain text, so the link to /clusters/{namespace}/{name} is the
      header's Cluster button (button.composition-detail-cluster), as the Blueprint link is. */}}
 {{/* Only what the page does not already say. Namespace and age are in the header's subtitle and */}}
       {{/* every label is in the Manifest beside this card, so the card was ~1,100px of repetition. */}}

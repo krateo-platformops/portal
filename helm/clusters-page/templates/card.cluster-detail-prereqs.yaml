@@ -1,0 +1,28 @@
+{{/* "Prerequisites" card (frame 5): what a remote target needs, each met, not met or not known, with the
+     fact behind it. Computed by cluster-detail (`prerequisites`) from what core-provider records: the
+     Kubernetes version (status.version and the VersionTooOld reason), whether the API server answered, whether
+     the credential was usable (the reason), and whether the blueprints' charts are reachable (their
+     RemoteChartUnreachable). A fact core-provider does not record is "not known", never a guess. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-cluster-detail-prereqs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    title: Prerequisites
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+      - resourceRefId: cluster-detail-prereqs
+  resourcesRefs:
+    items:
+      - id: cluster-detail-prereqs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-prereqs
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

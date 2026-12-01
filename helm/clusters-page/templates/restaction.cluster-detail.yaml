@@ -1,25 +1,42 @@
-{{/* Cluster drill-down data source — ONE KubernetesTarget (from ?extras .name — the */}}
-{{/* /clusters/{name} route param) plus the CompositionDefinitions that TARGET it, all */}}
-{{/* shaped server-side (nothing-hardcoded). Mirrors clusters-list's two stages and its */}}
-{{/* health grammar, narrowed to a single spoke: */}}
-{{/* targets  : collection LIST of KubernetesTargets (they live on the hub) — the per-name */}}
-{{/* row is selected in jq (LIST-then-select, same resolution shape as */}}
-{{/* incident-detail; avoids a per-name GET and degrades to "NotFound" instead */}}
-{{/* of failing the widget). KubernetesTarget is NAMESPACED (core-provider 2.8.0), */}}
-{{/* but the collection endpoint returns all visible namespaces AND we select in */}}
-{{/* jq, so no per-name GET path (which would need the namespace segment) is used — */}}
-{{/* the read works unchanged after the scope migration. A target's OWN status is FLAT */}}
-{{/* (.status.connectionStatus/.version/.lastProbeTime — probed directly by */}}
-{{/* core-provider) and is the primary health signal. */}}
-{{/* compdefs : LIST of CompositionDefinitions — each carries spec.deploy.targetRef.name */}}
-{{/* (the spoke it targets) and status.target.{connectionStatus,version} */}}
-{{/* (per-blueprint reachability). The filter JOINs them to this target: */}}
-{{/* `blueprints` rows (name/namespace/per-blueprint health, each linking to */}}
-{{/* the existing /blueprints/{namespace}/{name} route) + the roll-up */}}
-{{/* fallback when the target's own probe is silent. */}}
-{{/* Health verdict = clusters-list's exact mapping (own probe first, compdef roll-up as */}}
-{{/* fallback): Healthy → green, Down → red, otherwise Unknown → gray. Both list steps */}}
-{{/* continueOnError so the page degrades (NotFound / empty rows), never a broken widget. */}}
+{{/* Cluster drill-down data source: ONE KubernetesTarget, named by the route /clusters/{namespace}/{name}
+     (extras .namespace and .name), and everything the page says about it, shaped here, server-side.
+
+     A CLUSTER IS A (namespace, name). Two KubernetesTargets may share a name in different namespaces,
+     and a blueprint resolves its targetRef only in its OWN namespace (core-provider), so the target is
+     selected on both, the blueprints that point at it are the CompositionDefinitions of that namespace,
+     and the route carries both. Nothing here reads the name alone.
+
+     READS, all as the caller (userAccessFilter), none of them a Secret:
+       targets       the KubernetesTargets the caller may list, with the Ready condition (reason, message);
+       compdefs      the CompositionDefinitions the caller may list that name a target, with their Ready
+                     condition (RemoteChartUnreachable lives there, on the blueprint, never on the cluster);
+       compositions  the instances of THIS cluster's blueprints, read from the HUB (the mirror), one LIST per
+                     generated Kind, as the caller. This replaces the card that dialled the spoke through a
+                     hand-made `<name>-endpoint` Secret: no endpointRef, no Secret, no credential that is not
+                     the caller's;
+       mayPatch, mayDelete  the caller's own access to this target, asked of the authorizer, so the page
+                     leaves out a control the caller cannot use (hide, not disable). The writes themselves
+                     are the caller's own too: /call as the caller, and the apiserver has the last word.
+
+     PLACEMENT IS PER BLUEPRINT (decided). A composition is on the cluster its blueprint targets; the
+     `krateo.io/target` annotation is ignored. The composition names its blueprint by its own labels
+     (composition-definition-name and -namespace), so a composition with no such label belongs to no
+     cluster here, and a Kind shared by blueprints on several clusters is attributed exactly, not twice.
+
+     THE DIAGNOSIS keys on the target's Ready.reason (core-provider 2.13.155: Available, CredentialsUnreadable,
+     AuthFailed, Unreachable, VersionTooOld). A core-provider that writes none falls back to the TWO message
+     prefixes it wrote before (`cannot build target clients`, `target discovery failed`), as clusters-list does:
+     TEMPORARY, to delete once the reasons are the floor. The prefix `target discovery failed` does not say
+     whether the cluster was unreachable or refused the credential, so the fallback does not claim either.
+     The free-text message is always shown verbatim, as the detail.
+
+     WHAT THE CALLER MAY NOT LIST cannot be counted. The impact list of Retire is what the caller can see;
+     it says so. A cluster the caller cannot list is "not found" here, and a failed read is told apart from
+     it.
+
+     STALE. core-provider ships no freshness signal for a mirrored status (no lastMirroredAt), so on a Down
+     cluster the compositions are tagged "status may be stale" with no time, and their status reads Unknown,
+     as /compositions reads it. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -29,10 +46,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-    {{/* KubernetesTarget is namespaced (core.krateo.io/v1alpha1) as of core-provider 2.8.0, but */}}
-    {{/* this is the collection LIST endpoint (no namespace segment → all visible namespaces) and */}}
-    {{/* the per-name row is selected in jq. UAF gates the LIST by the user's list grant on */}}
-    {{/* kubernetestargets; a narrow-RBAC user simply sees "NotFound". */}}
+    {{/* The collection LIST (no namespace segment, all namespaces the caller may see); the one row is
+         selected in jq on (namespace, name). UAF gates it per namespace by the caller's list grant. */}}
     - name: targets
       path: /apis/core.krateo.io/v1alpha1/kubernetestargets
       verb: GET
@@ -44,18 +59,27 @@ spec:
         verb: list
         group: core.krateo.io
         resource: kubernetestargets
-      {{/* Same thin projection as clusters-list (status read defensively — a freshly-registered */}}
-      {{/* target may carry none). The step key then holds THIS array. */}}
+        namespaceFrom: .metadata.namespace
+      {{/* Only what the page uses. `kubeconfigRef` is three NAMES, never the Secret. */}}
       filter: >
         [ .targets.items[]?
-          | { name: .metadata.name,
+          | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
+          | { name: (.metadata.name // ""),
+              namespace: (.metadata.namespace // ""),
               secretRef: (.spec.kubeconfigRef.name // ""),
               secretNamespace: (.spec.kubeconfigRef.namespace // ""),
+              secretKey: (.spec.kubeconfigRef.key // ""),
+              secretVersion: (.status.kubeconfigSecretResourceVersion // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
-              lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // "") } ]
-    {{/* CompositionDefinitions — cluster-scope LIST (same shape clusters-list relies on); we */}}
-    {{/* keep name+namespace here (unlike clusters-list) so each row can link to its detail page. */}}
+              lastProbe: (.status.lastProbeTime // .metadata.creationTimestamp // ""),
+              probed: (.status.lastProbeTime // ""),
+              ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
+              msg: ($ready.message // ""),
+              since: ($ready.lastTransitionTime // "") } ]
+    {{/* The blueprints that name a target, with the Ready condition each carries and the Kind it
+         generates (to find its instances). */}}
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -70,26 +94,114 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [ .compdefs.items[]?
-          | { name: .metadata.name,
-              namespace: .metadata.namespace,
+          | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
+          | { name: (.metadata.name // ""),
+              namespace: (.metadata.namespace // ""),
               target: (.spec.deploy.targetRef.name // ""),
               conn: (.status.target.connectionStatus // ""),
               ver: (.spec.chart.version // ""),
-              k8sVer: (.status.target.version // "") }
+              private: ((.spec.chart.credentials // null) != null),
+              k8sVer: (.status.target.version // ""),
+              ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
+              msg: ($ready.message // ""),
+              kind: (.status.kind // ""),
+              plural: (.status.resource // ""),
+              version: ((.status.apiVersion // "") | split("/") | .[1] // "") }
           | select(.target != "") ]
-  {{/* Select THIS target by the sanitised route param, JOIN its targeting blueprints and */}}
-  {{/* derive the single health verdict (clusters-list's mapping). `blueprints` rows carry */}}
-  {{/* everything the Listy renders — per-row health label/colour computed HERE (server-side */}}
-  {{/* value→presentation), versionLabel pre-formatted so an absent version renders empty. */}}
-  {{/* `askHref` is the "Ask Agentiko →" link (button.cluster-detail-ask-agentiko): this page's */}}
-  {{/* route with an ?ask seed about this cluster, built here and @uri-encoded. "" when the cluster */}}
-  {{/* was not found, so the Button falls back to /clusters rather than asking about nothing. */}}
-  {{/* FOLDED scalar (`>`): no `#` comments in the jq. */}}
-  filter: >
+    {{/* The INSTANCES of this cluster's blueprints, on the hub (the mirror), as the caller: one
+         cluster-scope LIST per generated Kind, the iterator being the distinct plural and version of
+         the blueprints that name THIS target in THIS namespace (the route's extras), so another
+         cluster's Kinds are never read and a cluster with no blueprint dials nothing. The per-item
+         userAccessFilter keeps the instances in the namespaces where the caller may list that resource. */}}
+    - name: compositions
+      dependsOn:
+        name: compdefs
+        iterator: '((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns | [ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.target == $n and .namespace == $ns and .plural != "" and .version != "") | { plural, version } ] | unique'
+      path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compositionsError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: '[ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.plural != "") | .plural ] | unique'
+        namespaceFrom: .metadata.namespace
+      filter: >
+        [ .compositions.items[]?
+          | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
+          | ([ .status.conditions[]? | select(.type == "ApiResolved") ] | first // {}) as $api
+          | { name: (.metadata.name // ""),
+              ns: (.metadata.namespace // ""),
+              kind: (.kind // ""),
+              created: (.metadata.creationTimestamp // ""),
+              cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""),
+              cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""),
+              ready: ($ready.status // ""),
+              reason: ($ready.reason // ""),
+              apiStatus: ($api.status // ""),
+              apiReason: ($api.reason // "") } ]
+    {{/* The caller's own access to this target, one probe per control, the request the control makes.
+         A control is left out only on an explicit NO (evaluated and not allowed); a probe that could
+         not be evaluated keeps it, and the apiserver still refuses a write the caller may not make.
+         Same probe shape as blueprint-detail's mayDelete and mayPatch. */}}
+    - name: mayPatch
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayPatchError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
+      filter: >
+        {allowed: (.mayPatch.status.allowed == true), evaluated: ((.mayPatch.status // null) != null)}
+    - name: mayDelete
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayDeleteError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
+      filter: >
+        {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+  {{/* A literal `|` block: the program carries `#` comments, which a folded block would join into one
+       line and so comment out the rest. */}}
+  filter: |
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    def str: if type == "string" then . else "" end;
+    def lst: if type == "array" then . else [] end;
+    def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
+    def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
+    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    # "a, b, +2": the first two names and how many more.
+    def sample: if length == 0 then "" else ((.[0:2] | join(", ")) + (if length > 2 then ", +" + ((length - 2) | tostring) else "" end)) end;
+    # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".
+    def belowFloor: ([ (str | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
+    # A hidden control is left out only on an explicit no: evaluated, and not allowed.
+    def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    def esc: gsub("\\."; "\\.");
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
-    | ([ (.targets // [])[] | select(.name == $n) ] | first // {}) as $t
-    | ((($t.name // "") == $n) and ($n != "")) as $found
-    | ([ (.compdefs // [])[] | select(.target == $n) ]) as $refs
+    | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns
+    | errText(.targetsError) as $tErr
+    | (.targets | lst) as $tg
+    | ([ $tg[] | select(.name == $n and .namespace == $ns) ] | first // {}) as $t
+    | (($n != "") and ($ns != "") and ($t.name // "") == $n) as $found
+    | ([ (.compdefs | lst)[] | select(.target == $n and .namespace == $ns) ]) as $refs
+    | (errText(.compdefsError) != "") as $cdFailed
+    | (errText(.compositionsError) != "" or $cdFailed) as $cmFailed
+    # The instances of this cluster's blueprints, by the labels they carry naming their blueprint.
+    | ([ (.compositions | lst | flatten)[] | . as $c | select($refs | any(.name == $c.cd and .namespace == $c.cdNs)) ]) as $cms
     | ($t.conn // "") as $tconn
     | ([ $refs[] | .conn ]) as $conns
     | (if $tconn == "Healthy" then "healthy"
@@ -97,32 +209,225 @@ spec:
        elif ($conns | any(. == "Down")) then "failed"
        elif ((($refs | length) > 0) and ($conns | all(. == "Healthy"))) then "healthy"
        else "unknown" end) as $health
-    | (if $health == "healthy" then "Healthy" elif $health == "failed" then "Down" else "Unknown" end) as $hl
     | (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .k8sVer ] | map(select(. != "")))[0] // "") end) as $ver
-    | ([ $refs[] | select(.conn == "Down") ] | length) as $refsDown
+    | ($t.reason // "") as $reason
+    | ($t.msg // "") as $msg
+    | ((($reason == "VersionTooOld") or ($ver | belowFloor))) as $below
+    | ($tconn == "Down") as $down
+    # THE CAUSE. The structured reason wins; failing that, the two message prefixes an older core-provider
+    # writes; failing that, the cluster is simply Down with whatever message there is. VersionTooOld is
+    # Ready False on a HEALTHY connection, so it is a cause only when the connection is not Down.
+    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable")) then $reason
+       elif $down and ($msg | startswith("cannot build target clients")) then "CredentialsUnreadable"
+       elif $down and ($msg | startswith("target discovery failed")) then "DiscoveryFailed"
+       elif $down then "Down"
+       elif $below then "VersionTooOld"
+       else "" end) as $cause
+    | ($t.secretRef // "") as $sref
+    | ($t.secretNamespace // "") as $sns
+    | (if $sref == "" then "the kubeconfig Secret" elif $sns != "" then ($sns + "/" + $sref) else $sref end) as $secret
+    | (($t.secretKey // "") | if . == "" then "kubeconfig" else . end) as $skey
+    | ($cms | length) as $ncm
+    | (if $down and $ncm > 0 then " " + n($ncm; "composition on this cluster shows"; "compositions on this cluster show") + " the status copied before it went down; it may be out of date." else "" end) as $staleLine
+    # THE DIAGNOSIS: what failed, who fixes it, the next steps. Same shape as the blueprint pages' reason
+    # actions (_reason-actions.tpl): a title, one sentence, who acts, then the steps. The message is the
+    # detail, verbatim.
+    | ({
+        "CredentialsUnreadable": { type: "error", title: ("The kubeconfig Secret for " + $n + " cannot be used"),
+          what: ("core-provider could not build a client from " + $secret + ", so it never contacted the cluster."),
+          who: "whoever manages the Secret or its ExternalSecret",
+          rows: [ ("Check the Secret exists in " + (if $sns != "" then $sns else "the namespace named on this page" end) + "."),
+                  ("Check it holds the key " + $skey + ", and that the key holds a kubeconfig (or the Secret holds a token and a server)."),
+                  "If an ExternalSecret writes it, check that it is Ready." ] },
+        "AuthFailed": { type: "error", title: ("The cluster rejected the credential for " + $n),
+          what: ("The cluster answered, but did not accept the identity in " + $secret + "."),
+          who: "the cluster owner",
+          rows: [ "The token or certificate may have expired. If an ExternalSecret renews it, check that it is Ready.",
+                  "Check the identity still holds the RBAC a remote target needs." ] },
+        "Unreachable": { type: "error", title: (($n) + " cannot be reached"),
+          what: "The probe reached no working API server.",
+          who: "the cluster owner or the network team",
+          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
+                  "Check the cluster's authorized networks allow this platform's egress address.",
+                  ("If the Secret was rotated, check " + $secret + " still holds a valid credential.") ] },
+        "DiscoveryFailed": { type: "error", title: ($n + " could not be probed"),
+          what: "The probe got no usable answer from the cluster: the API server was unreachable or it refused the credential, and this version of core-provider does not say which.",
+          who: "the cluster owner",
+          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
+                  "Check the cluster's authorized networks allow this platform's egress address.",
+                  "Check the credential has not expired." ] },
+        "Down": { type: "error", title: ($n + " is Down"),
+          what: (if $msg == "" then "core-provider marked the cluster Down and recorded no reason." else "core-provider marked the cluster Down." end),
+          who: "the cluster owner",
+          rows: [ "Read the message under Details.", "Ask Agentiko to diagnose it." ] },
+        "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
+          what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
+          who: "the cluster owner",
+          rows: [ "Upgrade the cluster to Kubernetes 1.36 or later." ] }
+      }[$cause] // null) as $dx
+    | { show: ($found and $dx != null),
+        type: ($dx.type // "error"),
+        title: ($dx.title // ""),
+        description: (if $dx == null then "" else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
+        rows: ($dx.rows // []),
+        details: (if $dx != null then $msg else "" end),
+        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld")) then $reason else "" end) } as $diagnosis
+    # THE BLUEPRINT SIDE: RemoteChartUnreachable is a Ready=False on the CompositionDefinition, not on the
+    # cluster, and the fix is the blueprint's chart URL. The blueprints are named; their rows below carry
+    # the tag and the link.
+    | ([ $refs[] | select(.ready == "False" and .reason == "RemoteChartUnreachable") ]) as $unreach
+    | { show: ($found and ($unreach | length) > 0),
+        type: "error",
+        title: ("The chart is not reachable from " + $n),
+        description: (n($unreach | length; "blueprint on this cluster points"; "blueprints on this cluster point") + " at a chart URL the cluster cannot pull. This is on the blueprint, not on the cluster. Who fixes it: an administrator."),
+        rows: [ "Point each blueprint at a chart URL both this platform and the cluster can reach, for example a registry the cluster can pull from.",
+                ("Affected: " + ([ $unreach[] | .name ] | sample) + ".") ],
+        details: ([ $unreach[0:3][] | .name + ": " + .msg ] | join("\n")),
+        tag: "RemoteChartUnreachable" } as $chartAlert
+    # AuthnUnreachable on a composition: its blueprint needs authn, and the cluster has none the controller
+    # can reach. Said only while the cluster is not Down, because a Down cluster's mirrored statuses are old.
+    | ([ $cms[] | select(.apiStatus == "False" and .apiReason == "AuthnUnreachable") | .name ]) as $authnNames
+    | { show: ($found and ($down | not) and ($authnNames | length) > 0),
+        type: "warning",
+        title: ("A blueprint needs an authn service on " + $n),
+        description: (n($authnNames | length; "composition cannot"; "compositions cannot") + " reach authn on this cluster (ApiResolved, AuthnUnreachable). Who fixes it: an administrator."),
+        rows: [ "Install authn on the cluster, or make it reachable.",
+                "If authn is not at the default Service address, set authnUrl on the cluster's KubernetesTarget.",
+                ("Affected: " + ($authnNames | sample) + ".") ],
+        details: "",
+        tag: "AuthnUnreachable" } as $authnAlert
+    # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
+    # cannot be told from what core-provider records is "not known".
+    | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
+    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
+    | ([
+        (if $ver == "" then { label: "Kubernetes 1.36 or later", detail: "Not probed yet", state: "unknown" }
+         elif $below then { label: "Kubernetes 1.36 or later", detail: ($ver + " is below 1.36"), state: "unmet" }
+         else { label: "Kubernetes 1.36 or later", detail: $ver, state: "met" } end),
+        (if $tconn == "Healthy" then { label: "API server reachable", detail: "Answered the last probe", state: "met" }
+         elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", state: "met" }
+         elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer", state: "unmet" }
+         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", state: "unknown" }
+         elif $down then { label: "API server reachable", detail: "The last probe failed", state: "unmet" }
+         else { label: "API server reachable", detail: "Not probed yet", state: "unknown" } end),
+        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it", state: "unmet" }
+         elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), state: "met" }
+         elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", state: "unknown" }
+         else { label: "Credential readable and accepted", detail: "Not probed yet", state: "unknown" } end),
+        (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", state: "unknown" }
+         elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
+         elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
+         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
+      ]
+      # TEMPORARY RULE (core-provider#759): a blueprint with a PRIVATE chart (spec.chart.credentials set) that
+      # targets a remote cluster fails to install there, because core-provider does not copy the chart
+      # credential Secret to the spoke. A fix is in progress. DELETE THIS ROW (and `private` in the compdefs
+      # projection, and its test) once a core-provider that carries the fix is pinned.
+      + ([ $refs[] | select(.private) | .name ] | if length == 0 then [] else
+          [ { label: "Private charts pullable from the cluster",
+              detail: ("Private chart: this cluster can\u0027t pull it until core-provider copies the chart credential (core-provider#759). Who fixes it: platform (core-provider upgrade). Affected: " + sample + "."),
+              state: "warn" } ] end)) as $prereqRaw
+    | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label })) as $prereqs
+    # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
+    # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
+    | (if $down then "Unknown" else null end) as $override
+    | ([ $cms[] | . as $c
+         | (if $override != null then { readyLabel: "Unknown", readyColor: "gray" }
+            elif ($c.ready == "True" and ($c.reason == "ReconcilePaused" or $c.reason == "ReconcileGracefullyPaused")) then { readyLabel: "Paused", readyColor: "slate" }
+            elif $c.ready == "True" then { readyLabel: "Ready", readyColor: "green" }
+            elif ($c.ready == "False" and ($c.reason | isConvergingFalse)) then { readyLabel: readyFalseConverging[$c.reason], readyColor: "blue" }
+            elif $c.ready == "False" then { readyLabel: "NotReady", readyColor: "red" }
+            else { readyLabel: "Unknown", readyColor: "gray" } end) as $s
+         | { name: $c.name, namespace: $c.ns, kind: $c.kind, created: $c.created, readyLabel: $s.readyLabel, readyColor: $s.readyColor } ]
+       | sort_by(.created) | reverse) as $cmRows
+    | ($refs | map(.name + " (" + .namespace + ")")) as $bpNames
+    | ([ $refs[] | .name ] | sample) as $bpSample
+    | ([ $cmRows[] | .name ] | sample) as $cmSample
+    | ($refs | length) as $nbp
+    | (($nbp > 0) or ($cmRows | length) > 0) as $inUse
+    | ($ver | if . == "" then "its Kubernetes version is unknown" else "Kubernetes " + . end) as $verText
     | {
-        askHref: (if $found then ("/clusters/" + ($n | @uri) + "?ask="
-          + (("Diagnose cluster \"" + $n + "\": its connection is " + $hl
-              + (if ($t.lastProbe // "") != "" then " (last probe " + $t.lastProbe + ")" else " (no probe recorded)" end)
-              + ", " + (if $ver != "" then "Kubernetes " + $ver else "its Kubernetes version is unknown" end)
-              + ", and " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint targets it" else " blueprints target it" end)
-              + " (" + ($refsDown | tostring) + " report it Down). Is it reachable and healthy? If not, explain why and how to restore it.") | @uri)) else "" end),
         found: $found,
         name: (if $found then $t.name else $n end),
+        namespace: (if $found then $t.namespace else $ns end),
         health: $health,
-        healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then "Healthy" elif $health == "failed" then "Down" else "Unknown" end),
-        healthColor: (if ($found | not) then "gray" elif $health == "healthy" then "green" elif $health == "failed" then "red" else "gray" end),
-        secretRef: ($t.secretRef // ""),
-        secretNamespace: ($t.secretNamespace // ""),
-        version: (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .k8sVer ] | map(select(. != "")))[0] // "") end),
+        healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
+        healthColor: (if ($found | not) then "gray" elif $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
+        # The header's second line. Times are tokens the browser writes (a time formatted here would be
+        # frozen in snowplow's cache): {moment:...} is a point in time, {ago:...} how long ago.
+        subtitle: (if ($found | not) then ""
+                   else ($t.namespace
+                         + (if $down and ($t.since // "") != "" then " · Down since {moment:" + $t.since + "}"
+                            elif ($t.probed // "") != "" then " · last probe {ago:" + $t.probed + "}"
+                            else " · not probed yet" end)) end),
+        cause: $cause,
+        diagnosis: $diagnosis,
+        chartAlert: $chartAlert,
+        authnAlert: $authnAlert,
+        prerequisites: $prereqs,
+        # Why the page has no cluster to show: a failed read is not "no such cluster", and neither is a
+        # cluster the caller may not list, which is undecidable from here.
+        missing: (if $found then { status: "info", title: "", subTitle: "" }
+                  elif $tErr != "" then { status: "error", title: "The cluster could not be read.", subTitle: ("The request to read clusters failed (" + $tErr + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                  else { status: "info", title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + " that you may see. It may have been retired, or your role may not list clusters in that namespace.") } end),
+        secretRef: $sref,
+        secretNamespace: $sns,
+        secretKey: $skey,
+        version: $ver,
         lastProbe: ($t.lastProbe // ""),
-        blueprintCount: ($refs | length),
-        blueprints: [ $refs[] | {
+        blueprintCount: (if $cdFailed then null else $nbp end),
+        compositionCount: (if $cmFailed then null else ($cmRows | length) end),
+        overview: [
+          { label: "Namespace", value: (if $found then $t.namespace else "—" end) },
+          { label: "Kubeconfig Secret", value: (if $sref == "" then "—" else ($secret + " (key " + $skey + ")") end) },
+          { label: "K8s version", value: (if $ver != "" then $ver else "—" end) },
+          { label: "Last probe", value: (if ($t.probed // "") != "" then $t.probed else "—" end), format: (if ($t.probed // "") != "" then "ago" else "" end) },
+          { label: "Probes", value: (if $down then "every 30 s while Down" elif $tconn == "Healthy" then "every 2 min while Healthy" else "—" end) },
+          { label: "Blueprints", value: (if $cdFailed then "—" else ($nbp | tostring) end) },
+          { label: "Compositions", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
+        blueprints: [ $refs[] | . as $b | (($b.ready == "False" and $b.reason == "RemoteChartUnreachable")) as $chartBad | {
           name: .name,
           namespace: .namespace,
-          conn: (.conn // ""),
-          connLabel: (if .conn == "Healthy" then "Healthy" elif .conn == "Down" then "Down" else "Unknown" end),
-          connColor: (if .conn == "Healthy" then "green" elif .conn == "Down" then "red" else "gray" end),
-          versionLabel: (.ver // "" | if . == "" then "" else "v" + . end)
-        } ]
+          state: (if $chartBad then "ChartUnreachable" else (.conn // "") end),
+          stateLabel: (if $chartBad then "Chart unreachable" elif .conn == "Healthy" then "Healthy" elif .conn == "Down" then "Down" else "Unknown" end),
+          versionLabel: (.ver // "" | if . == "" then "" else "v" + . end) } ],
+        compositionsHead: (if $cmFailed then "The compositions could not be read."
+                           elif ($cmRows | length) == 0 then "No composition runs on this cluster yet."
+                           elif ($cmRows | length) > 100 then ("The 100 newest of " + ($cmRows | length | tostring) + ", read from this platform as you.")
+                           else (n($cmRows | length; "composition"; "compositions") + ", read from this platform as you.") end),
+        compositions: $cmRows[0:100],
+        stale: ($down and ($cmRows | length) > 0),
+        may: { edit: shown(.mayPatch), retire: shown(.mayDelete) },
+        # THE IMPACT OF RETIRING, what the caller can see. In use means a blueprint names this cluster (or an
+        # instance of one runs on it): Retire is then refused and nothing is deleted. Never a cascade.
+        retire: {
+          title: ("Retire " + $n),
+          blocked: ($found and $inUse),
+          confirm: $n,
+          notices: (if ($found | not) then []
+                    elif $inUse then
+                      [ { type: "warning", title: ($n + " is still in use"),
+                          description: ([ "Move or remove these first. Nothing is deleted from this dialog." ]
+                                        + (if $nbp > 0 then [ n($nbp; "blueprint"; "blueprints") + ": " + $bpSample ] else [] end)
+                                        + (if ($cmRows | length) > 0 then [ n($cmRows | length; "composition"; "compositions") + ": " + $cmSample ] else [] end)
+                                        + [ "This is what your role can see; it may not list everything." ]) } ]
+                    else
+                      [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"),
+                          description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
+                                         "This is what your role can see; it may not list everything." ] } ]
+                    end),
+          schema: (if ($found | not) or $inUse then { type: "object", properties: {} }
+                   else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", pattern: ("^" + ($n | esc) + "$") } } } end)
+        },
+        edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },
+        askHref: (if $found then ("/clusters/" + ($t.namespace | @uri) + "/" + ($n | @uri) + "?ask="
+          + (("Diagnose cluster \"" + $n + "\": its connection is " + (if $health == "healthy" then "Healthy" elif $health == "failed" then "Down" else "Unknown" end)
+              + (if ($t.lastProbe // "") != "" then " (last probe " + $t.lastProbe + ")" else " (no probe recorded)" end)
+              + ", " + $verText
+              + ", and " + ($nbp | tostring) + (if $nbp == 1 then " blueprint targets it" else " blueprints target it" end)
+              + " (" + ([ $refs[] | select(.conn == "Down") ] | length | tostring) + " report it Down)."
+              + (if $msg != "" then " Its Ready message is: " + $msg + "." else "" end)
+              + " Is it reachable and healthy? If not, explain why and how to restore it.") | @uri)) else "" end)
       }

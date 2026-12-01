@@ -1,25 +1,15 @@
-{{/* The /clusters/{name} page header — the cluster's name, its health pill and "Ask Agentiko →" */}}
-{{/* (button.cluster-detail-ask-agentiko, the header's only action), in one CR. */}}
-{{/* */}}
-{{/* Replaces three: flex.cluster-detail-title-line (a horizontal Flex holding the two), */}}
-{{/* paragraph.cluster-detail-header and tag.cluster-detail-status. */}}
-{{/* */}}
-{{/* THE TAG BECOMES `tags`, not a referenced child. PageHeader draws status pills natively, through */}}
-{{/* the same StatusPill the Tag widget uses — so the pill keeps its leading status dot rather than */}}
-{{/* becoming a bare coloured lozenge. (It would have lost the dot silently until frontend#218: the */}}
-{{/* widget used to render `tags` with a plain antd Tag, same hex and same word, no dot.) */}}
-{{/* */}}
-{{/* `color: gray` is the static default, NOT the Tag's old `color: default`. PageHeader's tags take a */}}
-{{/* palette colour NAME from a closed enum (the colour vocabulary, frontend#805), and */}}
-{{/* `default` is not in it; the strict CRD would have rejected the CR. `gray` is also what */}}
-{{/* restaction.cluster-detail itself falls back to when the cluster is not found, so the static and */}}
-{{/* the computed value now agree instead of differing by one word. */}}
-{{/* */}}
-{{/* Both absorbed CRs read the SAME apiRef (cluster-detail) and declare the SAME keyExtras ([name]), */}}
-{{/* which is why this merges at all: a PageHeader has one apiRef, and one was all this page used. */}}
-{{/* */}}
-{{/* The title line tightens from `gap: middle` (16px) to PageHeader's `gap: small` (8px) between the */}}
-{{/* H1 and the pill — the same spacing the twelve already-migrated headers use. */}}
+{{/* The /clusters/{namespace}/{name} page header: the cluster's name, its health pill, its second line
+     (namespace, and when it went Down or was last probed), and the actions: Ask Agentiko, Edit
+     credentials, and a menu with Retire.
+
+     THE PILL is PageHeader's native status pill (StatusPill, with its dot). `color: gray` is the static
+     default, which is also what the RA gives a cluster that was not found.
+
+     THE SECOND LINE carries times as tokens the browser writes ({moment:...}, {ago:...}), never a time
+     formatted in jq: that would be frozen in snowplow's cache.
+
+     THE ACTIONS are one Flex (flex.cluster-detail-actions), as blueprint-detail's: a PageHeader holds
+     Flexes, and the Flex holds the Buttons and the Dropdown. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -28,10 +18,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. Carried verbatim — */}}
-  {{/* both absorbed CRs and the Flex declared exactly [name]. Dropping it serves one cluster's */}}
-  {{/* header from another cluster's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
   apiRef:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
@@ -41,23 +28,22 @@ spec:
     - label: Unknown
       color: gray
     allowedResources:
-    - buttons
+    - flexes
     items:
-    - resourceRefId: cluster-detail-ask-agentiko
+    - resourceRefId: cluster-detail-actions
   widgetDataTemplate:
-    {{/* Was paragraph.cluster-detail-header's `forPath: text`. */}}
     - forPath: title
       expression: '${ .name // "cluster" }'
-    {{/* Was TWO templates on the Tag (forPath: label, forPath: color). PageHeader takes the pill as */}}
-    {{/* one array, so both collapse into a single expression that must emit the whole shape — */}}
-    {{/* emitting a bare string here would be pruned by the strict CRD without an error. */}}
+    - forPath: subtitle
+      expression: '${ .subtitle // "" }'
+    {{/* The pill is one array, so the expression emits the whole shape. */}}
     - forPath: tags
       expression: '${ [ { label: (.healthLabel // "Unknown"), color: (.healthColor // "gray") } ] }'
   resourcesRefs:
     items:
-    - id: cluster-detail-ask-agentiko
+    - id: cluster-detail-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: cluster-detail-ask-agentiko
+      name: cluster-detail-actions
       namespace: {{ $.Values.namespace }}
-      resource: buttons
+      resource: flexes
       verb: GET

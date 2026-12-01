@@ -1,0 +1,33 @@
+{{/* Edit credentials: opens a Drawer hosting the cluster-detail-edit Form, which patches the target's
+     `kubeconfigRef` (Secret name, namespace, key). As alert-detail-edit: the button only points the drawer at
+     the form; the form resolves the cluster from the route and owns the PATCH. Mounted only for a caller the
+     authorizer lets patch this target (cluster-detail `may.edit`). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-edit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    label: Edit credentials
+    icon: fa-key
+    type: default
+    size: middle
+    clickActionId: open-edit
+    actions:
+      openDrawer:
+        - id: open-edit
+          type: openDrawer
+          resourceRefId: edit-form
+          title: Edit credentials
+  resourcesRefs:
+    items:
+      - id: edit-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-edit-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

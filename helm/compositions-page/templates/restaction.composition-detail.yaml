@@ -128,7 +128,7 @@ spec:
     | (if $cd == null then {name: "", hub: false, conn: "", down: false, href: ""}
        elif $tname == "" then {name: "This platform", hub: true, conn: "", down: false, href: ""}
        else (([ (.targets // [])[]? | select(.name == $tname and .ns == ($cd.cdNamespace // "")) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
-         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $tname)} end) as $cluster
+         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + ($cd.cdNamespace // "") + "/" + $tname)} end) as $cluster
     | ([ ($st.conditions // [])[] | select(.type == "Ready") ][0] // null) as $ready
     | ($ready.reason // "") as $reason
     | (($st.url // "") | tostring) as $url

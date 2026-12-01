@@ -1,0 +1,27 @@
+{{/* What the page says IN PLACE OF the diagnosis and the cards when there is no cluster to show: the
+     route names no cluster the caller may see, or the read failed. A failed read is not "no such
+     cluster", so the two read differently. The words are cluster-detail's `missing`. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-missing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No such cluster
+  widgetDataTemplate:
+    - forPath: status
+      expression: '${ .missing.status // "info" }'
+    - forPath: title
+      expression: '${ if (.missing.title // "") != "" then .missing.title else "No such cluster" end }'
+    - forPath: subTitle
+      expression: '${ .missing.subTitle // "" }'
+  resourcesRefs:
+    items: []

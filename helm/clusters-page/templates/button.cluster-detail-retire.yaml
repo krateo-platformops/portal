@@ -1,0 +1,42 @@
+{{/* Retire cluster (frame 13): opens a Drawer, not a Modal, hosting the cluster-detail-retire Form, which shows the impact
+     (the blueprints and compositions on this cluster, computed server-side), and either refuses (in use:
+     the primary is disabled, nothing is deleted) or asks for the cluster's name and deletes the
+     KubernetesTarget. It never cascades. It sits under the header's "⋯" menu, as Uninstall does on a
+     blueprint, and is danger-styled for the same reason.
+
+     WHY A DRAWER AND NOT `openModal` (frontend 1.8.136 and 1.8.143, ui/src): a successful write calls
+     ctx.closeDrawer() (hooks/useHandleActions.ts:565, :620) and nothing ever calls closeModal, so a Form in
+     a Modal would stay open over /clusters after the DELETE. The Dropdown renders its items as real Button
+     widgets (widgets/Dropdown/Dropdown.tsx:28-33), and the Drawer lives in a module store mounted in the
+     Shell (widgets/Drawer/Drawer.tsx:31-52, components/Shell/Shell.tsx:169), so closing the menu does not
+     close it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-retire
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    label: Retire cluster
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: open-retire
+    actions:
+      openDrawer:
+        - id: open-retire
+          type: openDrawer
+          resourceRefId: retire-form
+          title: Retire cluster
+  resourcesRefs:
+    items:
+      - id: retire-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-retire-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

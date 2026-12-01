@@ -131,7 +131,7 @@ spec:
               title: (.name // ""),
               subtitle: ("Cluster · " + (.ns // "")),
               type: "cluster",
-              link: ("/clusters/" + (.name // ""))
+              link: ("/clusters/" + (.ns // "") + "/" + (.name // ""))
             } ]
           + [ (.incidents // [])[] | {
               title: (.title // .name // ""),

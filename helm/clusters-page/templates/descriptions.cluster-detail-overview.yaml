@@ -1,7 +1,8 @@
-{{/* Cluster identity — the KubernetesTarget's real kubeconfig secret ref, kubernetes */}}
-{{/* version, last probe time and targeting-blueprint count as label/value rows */}}
-{{/* (mirrors the component-detail overview Descriptions). Every value comes straight */}}
-{{/* off the cluster-detail RA; absent facts render "—", never invented. */}}
+{{/* Cluster overview: the namespace, the kubeconfig Secret reference (three NAMES, never the Secret), the
+     Kubernetes version, the last probe, how often it is probed, and the blueprint and composition counts, as
+     label/value rows. cluster-detail shapes every row, so the label, the value and how a time is written
+     live there; an absent fact is a dash, never a guess, and a count that could not be read is a dash, not 0.
+     The last probe is an ISO time with `format: ago`, which the browser writes in the viewer's zone. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [namespace, name]
   apiRef:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
@@ -23,6 +24,6 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Kubeconfig secret", value: ((.secretRef // "") as $s | (.secretNamespace // "") as $sn | if $s == "" then "—" elif $sn != "" then ($sn + "/" + $s) else $s end) }, { label: "K8s version", value: (if (.version // "") != "" then .version else "—" end) }, { label: "Last probe", value: (if (.lastProbe // "") != "" then .lastProbe else "—" end) }, { label: "Targeting blueprints", value: ((.blueprintCount // 0) | tostring) } ] }'
+      expression: '${ [ .overview[]? | { label, value } + (if (.format // "") != "" then { format } else {} end) ] }'
   resourcesRefs:
     items: []

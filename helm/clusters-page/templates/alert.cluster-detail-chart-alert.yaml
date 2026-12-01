@@ -1,0 +1,32 @@
+{{/* The blueprint side of a remote failure: a CompositionDefinition that targets this cluster reports Ready=False / RemoteChartUnreachable (its chart URL is cluster-local to the platform). It is on the BLUEPRINT, not on the cluster, and the fix is the blueprint's chart URL, so this says so and names the blueprints; the Blueprints card below carries the tag and the link to each. Drawn only while cluster-detail says so (`.chartAlert.show`). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-chart-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The chart is not reachable from this cluster
+    type: error
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ .chartAlert.type // "error" }'
+    - forPath: title
+      expression: '${ if (.chartAlert.title // "") != "" then .chartAlert.title else "The chart is not reachable from this cluster" end }'
+    - forPath: description
+      expression: '${ .chartAlert.description // "" }'
+    - forPath: rows
+      expression: '${ .chartAlert.rows // [] }'
+    - forPath: details
+      expression: '${ .chartAlert.details // "" }'
+    - forPath: tag
+      expression: '${ .chartAlert.tag // "" }'
+  resourcesRefs:
+    items: []

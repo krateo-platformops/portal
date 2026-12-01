@@ -1,5 +1,5 @@
 {{/* "Cluster" — the link from a composition on a remote cluster to that cluster's page
-     (/clusters/{name}), beside the Blueprint link in the header. composition-detail projects the cluster
+     (/clusters/{namespace}/{name}, the namespace being the blueprint's: a target resolves only there), beside the Blueprint link in the header. composition-detail projects the cluster
      (`cluster.name`, `cluster.href`, server-built); the click is a plain literal navigate. The header
      actions Flex draws this Button only for a remote cluster (flex.composition-detail-actions), so on
      this platform it is not there. A Descriptions row cannot carry a link, which is why the link is a

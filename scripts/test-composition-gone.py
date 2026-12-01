@@ -189,8 +189,8 @@ def main():
     unlisted = on([dict(base, target='edge')], [], [labelled()])
     nocd = on([], [], [labelled()])
     check('cluster: the hub', hub['cluster'], {'name': 'This platform', 'hub': True, 'conn': '', 'down': False, 'href': ''})
-    check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/prod-eu'})
-    check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/prod-us'})
+    check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/krateo-system/prod-eu'})
+    check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/krateo-system/prod-us'})
     check('cluster: a target the caller cannot list is Unknown', unlisted['cluster']['conn'], 'Unknown')
     check('cluster: no readable CD, no cluster (never the hub)', nocd['cluster'], {'name': '', 'hub': False, 'conn': '', 'down': False, 'href': ''})
     check('cluster: the annotation is never read, so the stages carry none',
@@ -229,9 +229,9 @@ def main():
            'composition-detail-edit', 'composition-detail-more'])
     check('cluster: every action it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')
-    check('cluster: the link goes to /clusters/{name}',
+    check('cluster: the link goes to /clusters/{namespace}/{name}',
           (jq(template(button, 'label'), down), jq(template(button, 'actions'), down)),
-          ('Cluster prod-us', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/prod-us'}]}))
+          ('Cluster prod-us', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/krateo-system/prod-us'}]}))
     health = named(docs, 'Card', 'card-composition-detail-health')
     check('cluster: a remote composition\'s Conditions are said to be mirrored',
           [jq(template(health, 'title'), o) for o in (hub, down)], ['Conditions', 'Conditions (mirrored)'])

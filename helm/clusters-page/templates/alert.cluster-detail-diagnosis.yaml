@@ -1,0 +1,32 @@
+{{/* The cluster's own diagnosis, above everything else, ONLY while cluster-detail has one (`.diagnosis.show`; the page root leaves it out otherwise, so nothing marks the healthy case). What failed, who fixes it, the next steps, and the target's Ready message verbatim under Details. The case is the Ready.reason (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld), or for an older core-provider that writes none, the two message prefixes it wrote; the words are the RESTAction's, so the page root and this widget read one decision. Error for a cluster that cannot be used, warning for one below Kubernetes 1.36. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-diagnosis
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: This cluster needs attention
+    type: error
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ .diagnosis.type // "error" }'
+    - forPath: title
+      expression: '${ if (.diagnosis.title // "") != "" then .diagnosis.title else "This cluster needs attention" end }'
+    - forPath: description
+      expression: '${ .diagnosis.description // "" }'
+    - forPath: rows
+      expression: '${ .diagnosis.rows // [] }'
+    - forPath: details
+      expression: '${ .diagnosis.details // "" }'
+    - forPath: tag
+      expression: '${ .diagnosis.tag // "" }'
+  resourcesRefs:
+    items: []

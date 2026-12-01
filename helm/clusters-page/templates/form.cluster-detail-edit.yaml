@@ -1,0 +1,82 @@
+{{/* Edit credentials Form: a merge-PATCH of the KubernetesTarget's spec.kubeconfigRef, as the caller. The
+     three fields are the Secret's NAME, NAMESPACE and KEY, typed: a RESTAction never reads a Secret, so
+     there is no picker and nothing here can tell whether the Secret exists. The first probe after the save
+     says so (the diagnosis names CredentialsUnreadable if core-provider cannot use it). The form opens on the
+     current reference (cluster-detail `edit`), and Save stays disabled until a field differs from it.
+
+     The write is the caller's own: /call as the caller, so the apiserver refuses it for a role that may not
+     patch kubernetestargets (the button is also left out for such a role). It changes nothing else: the body
+     is the one reference, never the object. A change to the Secret's CONTENTS under the same name needs no
+     edit: core-provider watches the Secret and re-reconciles.
+
+     The body also carries the target's apiVersion, kind and metadata (name and namespace, from the route):
+     the engine addresses the write by the body's metadata, so a form that carried none would aim it at
+     name=undefined. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-edit-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    submitDisabledWhenPristine: true
+    notice: Enter the names of an existing Secret. This page never reads the Secret, so it cannot tell you whether it exists or holds a usable credential; the next probe does, and says so on this page.
+    schema:
+      type: object
+      required:
+        - secretName
+        - secretNamespace
+        - secretKey
+      properties:
+        secretName:
+          type: string
+          title: Kubeconfig secret name
+          description: Name of the Secret that holds the cluster's credential
+        secretNamespace:
+          type: string
+          title: Kubeconfig secret namespace
+          description: Namespace of that Secret
+        secretKey:
+          type: string
+          title: Kubeconfig secret key
+          description: Key within the Secret that holds the kubeconfig (leave it kubeconfig for a Secret that holds a token and a server)
+    buttonConfig:
+      primary:
+        label: Save credentials
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: patch-target
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Credentials updated. The next probe will use them.
+          payloadToOverride:
+            - { name: spec.kubeconfigRef.name, value: '${ .json.secretName }' }
+            - { name: spec.kubeconfigRef.namespace, value: '${ .json.secretNamespace }' }
+            - { name: spec.kubeconfigRef.key, value: '${ .json.secretKey }' }
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { secretName: (.edit.secretName // ""), secretNamespace: (.edit.secretNamespace // ""), secretKey: (.edit.secretKey // "kubeconfig") } }'
+    - forPath: actions.rest[0].payload
+      expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
+    - forPath: actions.rest[0].confirmation
+      expression: '${ { title: ("Change the credentials for " + .name + "?"), message: "core-provider will build its client from the Secret you name, from the next probe on. The Secret is not read here, so a wrong name shows up as a diagnosis on this page.", okLabel: "Save credentials" } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: patch-target
+        apiVersion: core.krateo.io/v1alpha1
+        resource: kubernetestargets
+        name: ${ .name }
+        namespace: ${ .namespace }
+        verb: PATCH

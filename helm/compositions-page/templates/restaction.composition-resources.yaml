@@ -423,7 +423,7 @@ spec:
                    string as a colour NAME, and getColorCode returns near-black for a name it does
                    not know — so a new state renders as dark ink and nothing reports it.
 
-                   `cluster-compositions` already computes readyLabel/readyColor server-side for
+                   clusters-page's `cluster-detail` already computes readyLabel/readyColor server-side for
                    exactly this reason. Doing the same here makes the vocabulary and the palette one
                    decision in one place, and the label verbatim rather than re-cased: the status
                    pill rule is a single PascalCase K8s-native token, taken from the object where
