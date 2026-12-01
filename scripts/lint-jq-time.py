@@ -30,7 +30,8 @@ and payloads, and every widgetDataTemplate expression and `${ ... }` string):
 Runs its own controls first: a planted "3m ago", a planted `now - $t`, and the shapes that must NOT be
 flagged ({ago:} tokens, "ago" as a format, `.now`, `$now`, a key, `now` inside a string).
 
-Uses the `helm` binary. Usage: lint-jq-time.py [--list]. Exit code = findings.
+Uses the `helm` binary. Usage: lint-jq-time.py [--list]. Exit code = findings. LINT_JQ_TIME_REPO=<tree> lints another
+tree (scripts/test-lint-jq-time.py plants defects in a copy).
 """
 import os
 import re
@@ -41,7 +42,7 @@ import tempfile
 
 import yaml
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.environ.get('LINT_JQ_TIME_REPO') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NS = 'krateo-system'
 ALLOWED_FILE = os.path.join(REPO, 'scripts', 'jq-now-allowed.txt')
 CATEGORIES = ('window', 'unique', 'stamp', 'verdict')
