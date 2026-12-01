@@ -162,13 +162,22 @@ def check_the_post_ref_and_the_body_agree(chart):
 
 def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     f = []
-    # Default: the namespace with the most blueprints among those the caller may create in; ties by name.
-    out, _ = formdef(chart, ns_items('team-a', 'krateo-system', 'team-b'), cd_items('krateo-system', 'team-b', 'team-b', 'elsewhere', 'elsewhere', 'elsewhere'))
-    expect(f, 'choices are exactly the namespaces the authorizer allowed', out['namespaces'], ['team-a', 'krateo-system', 'team-b'])
+    # Default: the release namespace when the caller may create there (Deploy to clusters creates its definitions
+    # in it, and a cluster is usable only by blueprints in its own namespace), whatever holds more blueprints.
+    rel = tbi.NS
+    out, _ = formdef(chart, ns_items('team-b', rel), cd_items('team-b', 'team-b', rel))
+    expect(f, 'the release namespace wins when allowed', out['default'], rel)
+    w = form(chart, out, 'register (release default)')
+    expect(f, 'the field says which namespace blueprints can use, and that Deploy to clusters uses the release one',
+           w['schema']['properties']['namespace']['description'],
+           f'Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {rel}.')
+    # Not allowed there: the namespace with the most blueprints among those the caller may create in; ties by name.
+    out, _ = formdef(chart, ns_items('team-a', 'other', 'team-b'), cd_items('other', 'team-b', 'team-b', 'elsewhere', 'elsewhere', 'elsewhere'))
+    expect(f, 'choices are exactly the namespaces the authorizer allowed', out['namespaces'], ['team-a', 'other', 'team-b'])
     expect(f, 'the default is the busiest of those (blueprints in a namespace the caller may not use do not count)', out['default'], 'team-b')
     expect(f, 'it can be submitted', out['blocked'], False)
     w = form(chart, out, 'register (a tenant)')
-    expect(f, 'the Select offers them', w['schema']['properties']['namespace']['enum'], ['team-a', 'krateo-system', 'team-b'])
+    expect(f, 'the Select offers them', w['schema']['properties']['namespace']['enum'], ['team-a', 'other', 'team-b'])
     expect(f, 'it opens on the default, the Secret\'s namespace following it, the key conventional',
            w['initialValues'], {'namespace': 'team-b', 'secretNamespace': 'team-b', 'secretKey': 'kubeconfig'})
     expect(f, 'submit is enabled', w['submitDisabled'], False)

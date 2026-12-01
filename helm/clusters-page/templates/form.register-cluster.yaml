@@ -50,7 +50,7 @@ spec:
         namespace:
           type: string
           title: Namespace
-          description: Blueprints in this namespace can use the cluster. A blueprint in another namespace cannot see it.
+          description: Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {{ $.Release.Namespace }}.
           enum: []
         secretName:
           type: string

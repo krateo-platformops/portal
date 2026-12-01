@@ -3,8 +3,9 @@
      NAMESPACE. A KubernetesTarget is namespaced, and a blueprint resolves its targetRef in ITS OWN namespace only
      (core-provider), so the registrant picks the namespace the cluster belongs to: the namespaces where the CALLER
      may `create` kubernetestargets (userAccessFilter, the caller's own access: nothing is granted by this chart).
-     The default is the one of those namespaces that holds the most blueprints the caller can read, which is where
-     a cluster is most likely to be used; else the first.
+     The default is the RELEASE namespace ({{ $.Release.Namespace }}) when the caller may create there: Deploy to
+     clusters creates its definitions in it, and a cluster is usable only by blueprints in its own namespace. Else
+     the one of the allowed namespaces that holds the most blueprints the caller can read; else the first.
 
      WHAT IT NEVER DOES: read a Secret. The Secret's name, namespace and key are typed, so nothing here can say
      whether the Secret exists; the first probe does, on the cluster's page.
@@ -57,7 +58,8 @@ spec:
     | (($unread | not) and ($ns | length) == 0) as $none
     # The namespace holding the most blueprints among those the caller may register in; ties by name.
     | ([ $cd[] | select(. as $x | $ns | any(. == $x)) ] | group_by(.) | map({ ns: .[0], n: length }) | sort_by([-.n, .ns]) | first | .ns // null) as $busiest
-    | (if $busiest != null then $busiest else ($ns | first // "") end) as $default
+    | ({{ $.Release.Namespace | quote }}) as $release
+    | (if ($ns | any(. == $release)) then $release elif $busiest != null then $busiest else ($ns | first // "") end) as $default
     | {
         namespaces: $ns,
         default: $default,
