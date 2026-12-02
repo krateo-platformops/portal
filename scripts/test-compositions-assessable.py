@@ -9,7 +9,7 @@ reason (`rail.reason`, "Ready=Unknown · ZeroEvidence: <the controller's message
 
 `ChildrenForbidden` (core-provider 2.13.82, cdc childhealth.go) is the other Unknown that cannot be
 judged: the controller was REFUSED reading every child it could not otherwise assess, an RBAC
-defect. Since the owner's decision of 2026-11-10 it is set aside too (not Pending: nothing converges),
+defect. Since the decision of 2026-11-10 it is set aside too (not Pending: nothing converges),
 but labelled as the defect it is: `.state` and `.railState` are `unreadable` (the Compositions page
 says "Children unreadable"), its rail state is `unreadable`, and its reason is kept.
 

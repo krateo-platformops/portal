@@ -89,7 +89,7 @@ spec:
   {{/*                      RBAC an operator can fix, so its rail row is the attention colour, */}}
   {{/*                      "Children unreadable" (rail.state `unreadable`): set aside like */}}
   {{/*                      ZeroEvidence, but not passed off as a quiet one. */}}
-  {{/* This used to keep ChildrenForbidden assessable (Pending) for being a defect; the owner's */}}
+  {{/* This used to keep ChildrenForbidden assessable (Pending) for being a defect; the */}}
   {{/* decision of 2026-11-10 replaced that: a defect is shown as one, not as progress. The */}}
   {{/* match is on those two REASONS, exactly as core-provider emits them: Unknown also comes */}}
   {{/* with InventoryNotRecorded (transient by design), and the set of reasons is open, so any */}}

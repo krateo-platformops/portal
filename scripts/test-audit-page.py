@@ -618,7 +618,7 @@ def check_access_predicate_is_the_callers_own(c):
 
 
 def check_scope_is_the_explicit_audit_grant(c):
-    """The owner's rule (installer#415, 2026-11-09): a namespace is in the caller's list iff the caller
+    """The rule (installer#415, 2026-11-09): a namespace is in the caller's list iff the caller
     may `list` auditrecords.audit.krateo.io there, and "all" iff it may do so cluster-wide. Nothing
     else counts — not compositions, not broad reads."""
     p = []

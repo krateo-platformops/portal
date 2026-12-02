@@ -17,7 +17,7 @@ THE RULES IT HOLDS THE CHARTS TO:
   * A detail page's link is "" when the object was not read, and its Button then falls back to the
     list — never a 404.
 
-And the Marketplace tile's installed state and its action (UX audit MKT-2, the owner: "same name
+And the Marketplace tile's installed state and its action (UX audit MKT-2: "same name
 counts"): a CD installed from oci://…/<name> is an install of catalog chart <name>, as is a
 helm-repo CD from the card's repo; such a card offers Configure (its blueprint page), every other
 Install, through the grid's {actionLabel} row action and its "/${actionPath}" route.
