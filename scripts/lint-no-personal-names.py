@@ -6,9 +6,9 @@ This repository is public, and people's names do not belong in it: not in a comm
 something (write the date and the decision reference instead), not as a fixture identity (use a neutral one such as
 "jordan.lee"). Git history is not rewritten; the current files are.
 
-HOW. Each tracked text file is read line by line. A line is cut into runs of letters and digits (`diego-name`,
-`some_name`, `user@host` all split), each run is lowercased, and every window of the listed lengths inside it is
-hashed with sha256 and looked up in HASHES. So `DiegoName`, `diego.name`, `DIEGO-NAME` and `diegoname` all match,
+HOW. Each tracked text file is read line by line. A line is cut into runs of letters and digits (`first-last`,
+`first_last`, `user@host` all split), each run is lowercased, and every window of the listed lengths inside it is
+hashed with sha256 and looked up in HASHES. So `FirstLast`, `first.last`, `FIRST-LAST` and `firstlast` all match,
 while this file holds only hashes and never the names themselves. A match is reported as file:line, never echoed.
 
 THE LIST. HASHES maps sha256(lowercase token) to the token's length. To add a name:
