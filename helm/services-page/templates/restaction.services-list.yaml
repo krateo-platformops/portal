@@ -1,28 +1,39 @@
-{{/* THE ONBOARDED SERVICES, for /services: one row per service, with its chart, its contract, its last test
-     and its rollout stage. Everything the page says is computed HERE, so no widget carries a rule of its own.
+{{/* THE ONBOARDED SERVICES, for /services: one row per registered service, with the version tenants are served, its
+     contract, its last test and its rollout stage. Everything the page says is computed HERE, so no widget carries a
+     rule of its own.
 
-     WHERE THE DATA LIVES (the records the wizard and the sandbox write; read as the CALLER, no endpointRef):
-       service record  a ConfigMap in `serviceNamespace` labelled krateo.io/cmp-service=true, one per service,
-                       `data`: `service` (the id, "openstack"), `name` (what the page calls it), `chart` (the
-                       chart URL), `chartVersion`, `contractVersion`.
-       rollout         ONE ConfigMap `service-rollout` in `serviceNamespace`; `data[<service id>]` is a JSON
-                       document { "stage": 1 | 2 | 3, "lastTest": { "result": "pass" | "fail", "at": <ISO time> } }.
-                       Absent until the first test or the first stage change.
-     These two shapes are what this page assumes until acmp (service-rollout, A2) and the adoption step of the
-     wizard define them; changing a key is a change here and in test-services-root.py.
+     SOURCE OF THE DATA, from acmp (A2 / service-rollout), 2026-12-02. THE KEYS MARKED (pending) ARE ACMP'S PROPOSAL,
+     NOT YET WRITTEN BY ANYTHING: this RESTAction and test-services-root.py follow them and change with them.
+       registered service  a CompositionDefinition labelled `krateo.io/cmp-service=<svc>`. Its `spec.chart.version` is the
+                           version tenants are SERVED. (A service with no such CompositionDefinition is not in the list.)
+       service record      ConfigMap `krateo-system/cmp-service-<svc>`, `data`: `chart.url`, `chart.version`,
+                           `descriptor.path`, `descriptor.commit`, `contract.version`; (pending) `validated.version`,
+                           `validated.commit`, `validated.at`, `validated.by`. Written by the wizard on Register.
+       rollout             ONE ConfigMap `krateo-system/service-rollout`, flat keys per service:
+                             `<svc>.stage`      platform | selected | all (the portal writes it; raise-only)
+                             `<svc>.tenants`    comma list of krateo.io/tenant-user values (the portal writes it)
+                             `<svc>.last-test`  `Passed|Failed;<runId>;<finishedAt>` (Kyverno writes it)
+                             `<svc>.tested-rv`  the service record's resourceVersion that run covered (Kyverno writes it)
 
-     THREE READS, each its own failure:
-       services   the LIST of service records. A failed read is never an empty list ("failed"), a 403 is said apart
-                  ("denied": the caller may not read the records).
-       rollout    the one ConfigMap. A 404 is normal (nothing tested or rolled out yet) and shows "Not tested" and
-                  "Not rolled out"; any other failure shows "—" in those cells, never an invented state.
-       mayOnboard the namespaces where the caller may `create` BuilderPublish, the claim the wizard files
-                  (userAccessFilter). Onboarding is left offered only where the caller may; a read that failed says
-                  nothing and leaves it offered, as clusters-list does for Register: the apiserver still refuses a
-                  write the caller may not make. The page is read-only for everyone else.
+     WHAT THE ROW SAYS. The chart-version cell is the version tenants are served; when the latest VALIDATED version is a
+     different one, that is said under it. The last test is the run's result, unless the record has changed since the run
+     (tested-rv is not the record's resourceVersion): then it is "Not tested for <validated version>", never the old result as
+     if it covered the new one. No `last-test` is "Never tested". A service with no rollout entry is Stage 1.
 
-     THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a message string or,
-     for an HTTP failure, the apiserver's Status object (`.code`). */}}
+     READS, each its own failure:
+       services    the LIST of labelled CompositionDefinitions, as the caller (userAccessFilter: only those the caller may
+                   list). A failed read is never an empty list ("failed"); a 403 is said apart ("denied").
+       records     one GET per service record, as the caller. A GET that failed leaves NO element (snowplow's iterator
+                   contract: no null, no error object), so a record is matched to its service by its OWN name, never by
+                   position; a service without one shows a dash for the contract.
+       rollout     the one ConfigMap. A 404 is normal (nothing tested or rolled out yet); any other failure shows a dash
+                   in the test and stage cells, never an invented state.
+       mayOnboard  the namespaces where the caller may `create` BuilderPublish, the claim the wizard files
+                   (userAccessFilter). A read that failed says nothing and leaves onboarding offered, as clusters-list does
+                   for Register: the apiserver still refuses a write the caller may not make.
+
+     THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a message string or, for an
+     HTTP failure, the apiserver's Status object (`.code`). */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -33,17 +44,36 @@ metadata:
 spec:
   api:
     - name: services
-      path: /api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps?labelSelector=krateo.io%2Fcmp-service%3Dtrue
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions?labelSelector=krateo.io%2Fcmp-service
       verb: GET
       headers:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: servicesError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
       filter: >
         [ .services.items[]?
-          | { service: (.data.service // ""), name: (.data.name // ""),
-              chart: (.data.chart // ""), chartVersion: (.data.chartVersion // ""),
-              contractVersion: (.data.contractVersion // "") } ]
+          | { service: (.metadata.labels["krateo.io/cmp-service"] // ""),
+              served: (.spec.chart.version // "") } ]
+    - name: records
+      dependsOn:
+        name: services
+        iterator: >-
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          [ (.services // [])[] | .service | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))
+            | { _gvpath: ("/api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps/cmp-service-" + .) } ]
+          | unique_by(._gvpath)
+          | [ .[] | (._gvpath | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" . }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
     - name: rollout
       dependsOn:
         name: services
@@ -73,13 +103,15 @@ spec:
     def errText($e): ([ errItems($e)[] | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; "));
     def codes($e): [ errItems($e)[] | objects | .code // empty ];
     def str: if type == "string" then . else "" end;
-    def stageLabel: if . == 1 then "Stage 1 · Platform admins only" elif . == 2 then "Stage 2 · Selected tenants" elif . == 3 then "Stage 3 · All tenants" else "" end;
+    # every record an answered GET returned, from whatever shape the stage left: unset, one object, an array
+    def records: [ (.records // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ];
     errText(.servicesError) as $sErr
     | ($sErr != "") as $failed
     | ($failed and (codes(.servicesError) | index(403)) != null) as $denied
     | (errText(.rolloutError) != "" and ((codes(.rolloutError) | index(404)) == null)) as $rolloutUnread
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     | ((.services // []) | if type == "array" then . else [] end) as $sv
+    | (records) as $recs
     | ((errText(.onboardNsError) != "") or (((.onboardNs // []) | if type == "array" then . else [] end | length) > 0)) as $mayOnboard
     | { failed: $failed,
         denied: $denied,
@@ -88,20 +120,26 @@ spec:
         rows: [ $sv[]
           | select(.service != "")
           | . as $s
-          | (($ro[$s.service] // null) | if type == "string" then (try fromjson catch null) else null end) as $r
-          | (if ($r | type) == "object" then $r else {} end) as $rd
-          | (($rd.lastTest // {}) | if type == "object" then . else {} end) as $lt
-          | (($rd.stage // null) | if type == "number" then (. | floor) else null end) as $stage
+          | ([ $recs[] | select(.metadata.name == ("cmp-service-" + $s.service)) ] | first // null) as $rec
+          | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
+          | (($rd["validated.version"] // $rd["chart.version"] // "") | str) as $validated
+          | (($ro[$s.service + ".last-test"] // "") | str | split(";")) as $lt
+          | (($ro[$s.service + ".tested-rv"] // "") | str) as $trv
+          | (($ro[$s.service + ".stage"] // "") | str) as $stage
+          | ((($ro[$s.service + ".tenants"] // "") | str | split(",") | map(select(. != "")) | length)) as $nt
           | { service: $s.service,
-              name: (if $s.name != "" then $s.name else $s.service end),
-              chart: $s.chart,
-              chartVersion: $s.chartVersion,
-              contractVersion: $s.contractVersion,
+              name: $s.service,
+              chartVersion: $s.served,
+              behind: (if $validated != "" and $s.served != "" and $validated != $s.served then ($validated + " validated, not rolled out") else "" end),
+              contractVersion: ($rd["contract.version"] // "" | str),
               test: (if $rolloutUnread then { label: "—", color: "", at: "" }
-                     elif ($lt.result | str) == "pass" then { label: "Passed", color: "green", at: ($lt.at | str) }
-                     elif ($lt.result | str) == "fail" then { label: "Failed", color: "red", at: ($lt.at | str) }
-                     else { label: "Not tested", color: "default", at: "" } end),
+                     elif ($lt[0] // "") == "" then { label: "Never tested", color: "default", at: "" }
+                     elif $rec != null and $trv != "" and $trv != ($rec.metadata.resourceVersion // "") then { label: ("Not tested for " + $validated), color: "orange", at: "" }
+                     elif $lt[0] == "Passed" then { label: "Passed", color: "green", at: ($lt[2] // "") }
+                     elif $lt[0] == "Failed" then { label: "Failed", color: "red", at: ($lt[2] // "") }
+                     else { label: "Never tested", color: "default", at: "" } end),
               stage: (if $rolloutUnread then { label: "—", color: "" }
-                      elif ($stage | stageLabel) != "" then { label: ($stage | stageLabel), color: (if $stage == 3 then "green" else "blue" end) }
-                      else { label: "Not rolled out", color: "default" } end) } ]
+                      elif $stage == "all" then { label: "Stage 3 · All tenants", color: "green" }
+                      elif $stage == "selected" then { label: ("Stage 2 · " + ($nt | tostring) + (if $nt == 1 then " tenant" else " tenants" end)), color: "blue" }
+                      else { label: "Stage 1 · Admins only", color: "default" } end) } ]
           | sort_by(.name | ascii_downcase) }
