@@ -1,9 +1,0 @@
-{{/* The chart creates its own target namespace rather than requiring one to pre-exist: a Helm release
-     cannot create the namespace it is installed INTO, so the release stays where the composition is
-     created and every page object renders into `.Values.namespace`, which this creates. */}}
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: {{ .Values.namespace }}
-  labels:
-    krateo.io/page-set: services
