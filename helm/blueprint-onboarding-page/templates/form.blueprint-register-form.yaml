@@ -11,7 +11,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, url, version]
+  keyExtras: [name, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state

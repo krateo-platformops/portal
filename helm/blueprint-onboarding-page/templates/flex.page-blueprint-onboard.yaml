@@ -10,10 +10,10 @@ metadata:
   annotations:
     "krateo.io/nav-order": "917"
     "krateo.io/nav-path": "/blueprints/onboard"
-    "krateo.io/filter-keys": "name,url,version"
+    "krateo.io/filter-keys": "name,step,url,version"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, url, version]
+  keyExtras: [name, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -29,9 +29,12 @@ spec:
     - resourceRefId: blueprint-onboard-header
     - resourceRefId: blueprint-onboard-rail
     - resourceRefId: blueprint-onboard-register
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
   resourcesRefs:
     items:
-{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" }}
+{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1
