@@ -266,6 +266,7 @@ def main():
     vf = DOCS[('Form', 'blueprint-validate-form')]
     okst = vstate(validate=OK, username='Admin.User@Example')
     vpay = tpl(vf, okst, 'actions.rest[0].payload')
+    # Not catchable on purpose: writing pin.digest instead of validation.digest changes nothing observable, because Validate is offered only when the two are equal.
     check('Validate writes the version, the SERVICE digest and who, byte for byte', vpay, {'data': {'validated.version': '0.3.1', 'validated.digest': DIGEST, 'validated.by': 'Admin.User@Example'}})
     vover = vf['spec']['widgetData']['actions']['rest'][0].get('payloadToOverride') or []
     vstamp = next((o for o in vover if o.get('name') == 'data["validated.at"]'), None)
