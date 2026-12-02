@@ -26,7 +26,7 @@ the chart's one Role IS the definition of what is public. Rendered from the char
   6. The forms post only to identity-lifecycle's three intake paths, with no snowplow write
      (`actions`/`submitActionId`), and send only fragment keys the root declares.
   7. Every intake answer is mapped (README @66b93b8), `retry` falling to `otherwise` by design, and
-     the owner-approved copy added to mockup v3 is present verbatim.
+     the approved copy added to mockup v3 is present verbatim.
   8. The country select: the complete ISO 3166-1 alpha-2 set (249 codes, Norway included — a bare
      NO is YAML false), `enum` and `oneOf` naming the same codes; cross-checked against pycountry
      wherever it is installed.
