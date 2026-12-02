@@ -36,3 +36,4 @@ annotations:
   # Its copy of the shared target-health reasons follows core-provider 2.13.156: TargetIsHub, and no private-chart rule
   # (that release projects a chart's credentials to a target). The component is `core-provider`.
   krateo.io/requires-core-provider: ">= 2.13.156"
+  krateo.io/requires-core-provider-reason: "its copy of the shared target-health helper drops the private-chart rule and names TargetIsHub; below 2.13.156 core-provider cannot copy chart credentials to a target and does not write that reason"
