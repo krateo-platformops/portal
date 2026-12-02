@@ -58,6 +58,7 @@ TEMPLATES = 'helm/dashboard-page/templates'
 
 # (name, file, old, new, the cases that must fail when the rule is gone)
 MUTATIONS = [
+    ('a failed access stage fails the RESTAction', '_admin-access.tpl', '  continueOnError: true\n  errorKey: adminError\n', '', ['not an admin']),
     ('admin gate removed', 'restaction.dashboard-tenants.yaml', 'isAdmin as $admin', 'true as $admin', ['not an admin']),
     ('namespaces read for everyone', 'restaction.dashboard-tenants.yaml',
      '''name: namespaces
@@ -359,6 +360,8 @@ def _():
 
 @case('not an admin')
 def _():
+    check('a FAILED access stage does not fail the RESTAction: it continues on error and keeps its error under adminError',
+          (STAGES['admin'].get('continueOnError'), STAGES['admin'].get('errorKey')), (True, 'adminError'))
     for label, kwargs in (('the check says no', {'admin': False}), ('the check has no answer', {'admin': None}), ('the check answers an empty list', {'admin': 'empty'}), ('the check FAILED (an errorKey entry, no result)', {'admin': None, 'errors': {'adminError': [{'message': 'evaluation failed'}]}})):
         out = tenants(GOOD_NS, GOOD_COMPS, quotas=[quota('tenant-acme', {'pods': '10'}, {'pods': '1'})], **kwargs)
         check(f'{label}: nothing but the refusal is returned', out, {'admin': False, 'show': False, 'state': 'hidden', 'error': '', 'total': 0, 'more': 0, 'summary': '', 'rows': []})
