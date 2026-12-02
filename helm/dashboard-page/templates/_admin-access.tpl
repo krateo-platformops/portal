@@ -12,8 +12,8 @@
   admins read role grants it). A widget template cannot read `allowed`, and this must not be built from a probe (a
   SelfSubjectAccessReview stage, a name-selector LIST, a userAccessFilter trick).
 
-  Anything but an explicit true (false, an empty list, a stage that was not answered) is "not an admin": the
-  gate fails closed.
+  Anything but an explicit true (false, an empty list, a stage that FAILED: an `adminError` entry and no result) is
+  "not an admin": the gate fails closed, and `continueOnError` keeps a failed stage from failing the RESTAction.
 
   ONE SEAM, three defines, all driven by the one stage name `admin`:
     portal.adminAccessStage    the stage: one list item at column 0 (the includer indents it into its `api:`),
@@ -33,6 +33,10 @@
     group: composition.krateo.io
     resource: "*"
     namespace: ""
+  {{- /* A failed access stage (a template or RBAC evaluation error, which snowplow#1731 says FAILS the stage) must not fail
+         the whole RESTAction: it is an errorKey entry and no result, which isAdmin reads as "not an admin". */}}
+  continueOnError: true
+  errorKey: adminError
 {{- end -}}
 {{- define "portal.adminAccessDefs" -}}
 def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);
