@@ -1,0 +1,212 @@
+"""The write set the portal's admin-facing pages offer, DERIVED from the rendered charts.
+
+Companion of _admin_reads.py (same rendering, same exclusions). Used by scripts/derive-admin-writes.py (writes the
+ClusterRole rules into helm/portal/templates/rbac.admins-write.yaml) and scripts/test-admins-write.py (the guard).
+
+WHAT COUNTS. Every non-GET item of a widget's resourcesRefs / resourcesRefsTemplate (an action a person clicks)
+and every non-GET RESTAction stage that is not a self-service review (selfsubjectaccessreviews is open to every
+authenticated user). POST -> create, PUT -> update, PATCH -> patch, DELETE -> delete.
+
+RESOLVING A KIND. A literal apiVersion/resource is read as written. A computed one (`${ .gvr.apiVersion }`) is
+resolved from the literals the widget's apiRef RESTAction puts in that object (`gvr: { apiVersion: "...",
+resource: "..." }`, or the formdef's `apiVersion, kind, resource` triple). Compositions are the one family
+whose kind is a runtime CRD: any computed kind in an RA that names the composition.krateo.io group, plus the
+widgets in COMPOSITION_WIDGETS, resolve to (composition.krateo.io, `*`), the same carve-out the read role has.
+A write whose kind cannot be resolved and is not in DATA_DRIVEN makes the derivation FAIL: a new action must be
+placed on purpose, never dropped silently.
+
+DATA_DRIVEN. The kind is chosen by the data at click time (the incident remediation's apply-target, the resource
+page's clear-create-pending, the controller builder's configuration CR). Covering them needs `*`, so they are
+deliberately NOT granted: the apiserver answers 403 and the portal shows the refused-action message.
+
+SECRETS. `create` only (a Secret is written, never read back), and only where an action really creates one.
+RBAC cannot name a Secret that does not exist yet, so a create rule has no resourceNames.
+"""
+import json
+import re
+
+import _admin_reads as ar
+
+VERB = {'POST': 'create', 'PUT': 'update', 'PATCH': 'patch', 'DELETE': 'delete'}
+WRITE_VERBS = ['create', 'update', 'patch', 'delete']
+COMPOSITION_GROUP = 'composition.krateo.io'
+# Widgets whose target is a composition of a blueprint's generated kind although their RA does not name the group.
+COMPOSITION_WIDGETS = {'review-open-pr-form'}
+# (widget, item id) -> why no grant. Kept explicit so a new data-driven write is a decision, not an accident.
+DATA_DRIVEN = {
+    ('incident-rem-apply', 'apply-target-post'): 'incident remediation applies a patch to a kind the remediation names',
+    ('incident-rem-apply', 'apply-target-put'): 'same',
+    ('incident-rem-apply', 'apply-target-patch'): 'same',
+    ('incident-rem-apply', 'apply-target-delete'): 'same',
+    ('resource-detail-clear-create-pending', 'create-pending-target'): 'the stuck object is any kind the resource page shows',
+    ('controller-configure', 'create-configuration'): 'the configuration CR kind comes from the chosen RestDefinition',
+}
+# Kinds whose cluster-wide write is far wider than any action here needs (delete or patch ANY ConfigMap or
+# Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
+# ClusterRole. An action on one of them with a computed namespace makes the derivation fail.
+NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
+# Namespaces whose writes belong to someone else's per-person grant (the dashboard layout ConfigMap of the caller).
+EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned outside these charts'}
+# A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
+PLACEHOLDER_NAMES = {'select-a-draft'}
+# Namespaces a Role rendered by THIS chart may live in (the release namespace always exists). Any other namespace
+# (krateo-preview, owned by the preview sandbox) would fail the install if absent, so its writes are reported, not rendered.
+OWNED_NAMESPACES = {'krateo-system'}
+SELF_REVIEWS = ('selfsubjectaccessreviews', 'selfsubjectrulesreviews', 'localsubjectaccessreviews')
+PAIR = re.compile(r'apiVersion:\s*\\*"([^"\\]+)\\*"[^}]{0,160}?resource:\s*\\*"([^"\\]+)\\*"')
+
+
+def _dyn(x):
+    return '$' in str(x)
+
+
+def _group(api_version):
+    return api_version.split('/')[0] if '/' in api_version else ''
+
+
+def _resolve(item, ra_text, key):
+    """-> (group, resource) or None."""
+    av, res = str(item.get('apiVersion') or ''), str(item.get('resource') or item.get('plural') or '')
+    if not _dyn(av) and not _dyn(res):
+        return _group(av), res
+    pairs = [m for m in PAIR.finditer(ra_text or '')]
+    if key:
+        pairs = [m for m in pairs if key in ra_text[max(0, m.start() - 60):m.start()]]
+    uniq = {(m.group(1), m.group(2)) for m in pairs}
+    if len(uniq) == 1:
+        a, r = next(iter(uniq))
+        return _group(a), r
+    if COMPOSITION_GROUP in (ra_text or ''):
+        return COMPOSITION_GROUP, '*'
+    return None
+
+
+def _items(widget):
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get('verb'), str) and 'resource' in o or isinstance(o.get('verb'), str) and 'plural' in o:
+                if o['verb'].upper() in VERB:
+                    out.append(o)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    sp = widget.get('spec') or {}
+    walk({k: sp[k] for k in ('resourcesRefs', 'resourcesRefsTemplate') if k in sp})
+    return out
+
+
+def derive(repo=ar.REPO):
+    """-> (writes, uncovered, unresolved, actions, nswrites, excluded). writes: {(group, resource): {verb: set(names)|None}} where a verb maps to
+    the set of literal names every use of it carries, or None when any use is unnamed. uncovered: [(page, widget,
+    verb, why)]. unresolved: [(page, widget, id)]. actions: list of dicts for the inventory."""
+    ras, widgets = {}, []
+    for chart in ar.charts():
+        for d in ar.render(chart, repo):
+            if d.get('kind') == 'RESTAction':
+                ras[d['metadata']['name']] = (chart, d)
+            elif isinstance(d.get('spec'), dict):
+                widgets.append((chart, d))
+    writes, uncovered, unresolved, actions = {}, [], [], []
+    nswrites, excluded = {}, []
+
+    def add(group, res, verb, name, where, ns=None):
+        if ns in EXCLUDED_NAMESPACES:
+            excluded.append((where, ns))
+            return
+        if (group, res) in NAMESPACED_ONLY:
+            if not ns or _dyn(ns):
+                unresolved.append((where, 'namespace of a namespaced-only kind', res))
+                return
+            e = nswrites.setdefault(ns, {}).setdefault((group, res), {})
+        else:
+            e = writes.setdefault((group, res), {})
+        n = name if name and not _dyn(name) and name not in PLACEHOLDER_NAMES and verb != 'create' else None
+        if verb in e:
+            e[verb] = None if (e[verb] is None or n is None) else e[verb] | {n}
+        else:
+            e[verb] = {n} if n else None
+        actions.append((where, group, res, verb))
+
+    for chart, w in widgets:
+        wname = w['metadata']['name']
+        ref = ((w['spec'].get('apiRef') or {}).get('name'))
+        ra_text = json.dumps(ras[ref][1]['spec']) if ref in ras else ''
+        for it in _items(w):
+            verb = VERB[it['verb'].upper()]
+            iid = it.get('id') or ''
+            if (wname, iid) in DATA_DRIVEN:
+                uncovered.append((chart, wname, verb, DATA_DRIVEN[(wname, iid)]))
+                continue
+            key = None
+            m = re.match(r'\$\{\s*\.(\w+)\.(?:apiVersion|resource)', str(it.get('apiVersion') or ''))
+            if m:
+                key = m.group(1)
+            r = _resolve(it, ra_text, key)
+            if r is None and wname in COMPOSITION_WIDGETS:
+                r = (COMPOSITION_GROUP, '*')
+            if r is None:
+                unresolved.append((chart, wname, iid))
+                continue
+            add(r[0], r[1], verb, it.get('name'), f'{chart}/{wname}', it.get('namespace'))
+    for chart, (c, d) in ras.items():
+        for st in (d['spec'].get('api') or []):
+            if st.get('endpointRef') or (st.get('verb') or 'GET').upper() not in VERB:
+                continue
+            p = ar.parse(st.get('path'))
+            if p is None or p[1] in SELF_REVIEWS:
+                continue
+            if '{}' in p[:2] or p[0] == '?':
+                unresolved.append((c, d['metadata']['name'], st.get('name')))
+                continue
+            add(p[0], p[1], VERB[st['verb'].upper()], None, f'{c}/{d["metadata"]["name"]}/{st.get("name")}', p[2])
+    return writes, uncovered, unresolved, actions, nswrites, excluded
+
+
+def rules(writes):
+    """One rule per (apiGroup, verbs, resourceNames): resources sharing them are merged. A verb that every use
+    names by literal (a PATCH of themes/app-theme) carries resourceNames; create never does."""
+    buckets = {}
+    for (g, res), vmap in sorted(writes.items()):
+        by = {}
+        for verb, names in vmap.items():
+            by.setdefault(tuple(sorted(names)) if names else (), []).append(verb)
+        for names, verbs in by.items():
+            verbs = [v for v in WRITE_VERBS if v in verbs]
+            buckets.setdefault((g, tuple(verbs), names), []).append(res)
+    out = []
+    for (g, verbs, names), res in sorted(buckets.items()):
+        r = {'apiGroups': [g], 'resources': sorted(res)}
+        if names:
+            r['resourceNames'] = list(names)
+        r['verbs'] = list(verbs)
+        out.append(r)
+    return out
+
+
+def allows(rule_list, group, resource, verb, name=None):
+    for r in rule_list:
+        if group not in r.get('apiGroups', []) or verb not in r.get('verbs', []):
+            continue
+        if resource not in r.get('resources', []) and not ('*' in r.get('resources', []) and group == COMPOSITION_GROUP):
+            continue
+        rn = r.get('resourceNames')
+        if rn and (name is None or name not in rn):
+            continue
+        return True
+    return False
+
+
+def missing(rule_list, writes):
+    out = []
+    for (g, res), vmap in sorted(writes.items()):
+        for verb, names in sorted(vmap.items()):
+            if names:
+                out += [f'{verb} {g or "core"}/{res}/{n}' for n in sorted(names) if not allows(rule_list, g, res, verb, n)]
+            elif not any(not r.get('resourceNames') and g in r['apiGroups'] and verb in r['verbs'] and res in r['resources']
+                         for r in rule_list):
+                out.append(f'{verb} {g or "core"}/{res}')
+    return out
