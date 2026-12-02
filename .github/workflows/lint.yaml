@@ -5,6 +5,10 @@
 name: lint
 
 on:
+  # The merge queue runs every required check on the PR merged into main plus the PRs ahead of it
+  # (the merge_group event); a workflow without this trigger reports nothing there and would block the queue.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches: [main]

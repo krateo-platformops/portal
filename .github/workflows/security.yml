@@ -1,6 +1,10 @@
 name: security
 
 on:
+  # The merge queue runs every required check on the PR merged into main plus the PRs ahead of it
+  # (the merge_group event); a workflow without this trigger reports nothing there and would block the queue.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   pull_request:
@@ -15,3 +19,19 @@ permissions:
 jobs:
   security:
     uses: krateo-platformops/.github/.github/workflows/security.yml@b030d3f907066ce4029582a4ff2ef17d0215c7ab # main @ 2026-11-23
+
+  # One stable name for the whole reusable pipeline. Its inner jobs are named by what the repo contains
+  # (a go matrix has one job per module, codeql's name follows the detected languages), so a required check
+  # naming them would break when a module is added or removed. A skipped inner job passes; a failed one
+  # makes `security` fail, and this fails with it.
+  security-result:
+    if: always()
+    needs: security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every inner security job passed or was skipped by its own detect-gate
+        env:
+          RESULT: ${{ needs.security.result }}
+        run: |
+          echo "security: $RESULT"
+          [ "$RESULT" = success ]
