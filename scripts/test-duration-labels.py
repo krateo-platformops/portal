@@ -2,7 +2,7 @@
 """Every duration statistic reads the same way, over each chart's OWN jq.
 
 WHY. The composition page showed "p95 duration 1,189 ms". The comma was antd Statistic's English
-thousands separator, and an Italian reader takes it for a decimal point: 1.189 ms. The owner decided
+thousands separator, and an Italian reader takes it for a decimal point: 1.189 ms. It was decided
 (2026-11-13): under one second, whole milliseconds ("830 ms"); from one second up, seconds with ONE
 decimal ("1.2 s"); no thousands separator anywhere.
 
