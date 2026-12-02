@@ -1,0 +1,206 @@
+{{- if .Values.adminGroupReadAccess }}
+{{/* READ-ONLY cluster access for the `admins` group, WITHOUT cluster-admin.
+     `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform
+     whose admins sign in through an identity provider runs with it off, and then the group holds only
+     the page-namespace reads of each page chart: every data read the pages make (incidents, alerts,
+     compositions, users, ...) comes back forbidden, and a userAccessFilter stage, which narrows by what
+     the caller may read, comes back empty ("0 of 0").
+     This grants `admins` get/list/watch on exactly the kinds the portal's RESTActions read, and nothing
+     else: no write verb, no Secrets, no wildcard resource. The rule list is GENERATED from the rendered
+     charts (scripts/derive-admin-reads.py --write) and re-derived in CI (scripts/test-admins-read.py),
+     so a page that starts reading a new kind fails the build here rather than going blank for demo
+     admins. Stages whose kind is chosen by the data (the generic resource browser) are deliberately not
+     covered: a read-only role cannot name them without `*`, and `*` includes Secrets.
+     Independent of enableAdminUser: with both on, the cluster-admin binding already covers this. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-admins-read
+# BEGIN GENERATED RULES (scripts/derive-admin-reads.py --write)
+rules:
+  - apiGroups:
+    - ''
+    resources:
+    - configmaps
+    - events
+    - namespaces
+    - pods
+    - resourcequotas
+    - services
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - agentgateway.dev
+    resources:
+    - agentgatewaybackends
+    - agentgatewaypolicies
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - apiextensions.k8s.io
+    resources:
+    - customresourcedefinitions
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - apps
+    resources:
+    - deployments
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - basic.authn.krateo.io
+    resources:
+    - users
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - composition.krateo.io
+    resources:
+    - '*'
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - core.krateo.io
+    resources:
+    - compositiondefinitions
+    - kubernetestargets
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - gateway.networking.k8s.io
+    resources:
+    - gateways
+    - httproutes
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - git.krateo.io
+    resources:
+    - localresources
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - github.krateo.io
+    resources:
+    - pullrequests
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - kagent.dev
+    resources:
+    - agents
+    - modelconfigs
+    - remotemcpservers
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - observability.krateo.io
+    resources:
+    - alerts
+    - incidentapplies
+    - incidents
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - ogen.krateo.io
+    resources:
+    - restdefinitions
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - rbac.authorization.k8s.io
+    resources:
+    - rolebindings
+    - roles
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - review.krateo.io
+    resources:
+    - proposals
+    - reviewruns
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - widgets.templates.krateo.io
+    resources:
+    - flexes
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - zendesk.ogen.krateo.io
+    resources:
+    - zendeskrequestconfigurations
+    - zendeskrequests
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - batch
+    resources:
+    - cronjobs
+    resourceNames:
+    - nightly-review
+    verbs:
+    - get
+    - list
+    - watch
+  - apiGroups:
+    - widgets.templates.krateo.io
+    resources:
+    - themes
+    resourceNames:
+    - app-theme
+    verbs:
+    - get
+    - list
+    - watch
+# END GENERATED RULES
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-admins-read
+subjects:
+- kind: Group
+  name: admins
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: {{ .Release.Name }}-admins-read
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
