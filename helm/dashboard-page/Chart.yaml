@@ -27,6 +27,10 @@ annotations:
   # hiddenFields, and the rest actions' confirmAgentOnly and undo (frontend-crds 1.8.136). The floor
   # before it was 1.8.93.
   krateo.io/requires-frontend-crd: ">= 1.8.136"
+  # 1.8.176 writes {count:today:<ISO>,...} (the Needs you card's "N new today", counted on the viewer's own day)
+  # and the time switches {until:}/{from:}. Below it the card would show the token as text.
+  krateo.io/requires-frontend: ">= 1.8.176"
+  krateo.io/requires-frontend-reason: "dashboard-inbox sends the creation times of the proposals waiting for a decision and the Needs you card counts the ones created today as {count:today:...} in the browser (frontend 1.8.176); before it the card shows the token as written"
   # 1.12.87 has the sha256 builtin (snowplow#1664); 1.12.89 has krateo.io/api-ref-on-error: template
   # (snowplow#1697), which lets the dashboard draw its default layout when dashboard-layout fails as a whole.
   krateo.io/requires-snowplow: ">= 1.12.89"
