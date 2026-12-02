@@ -23,3 +23,8 @@ annotations:
   krateo.io/requires-frontend-crd: ">= 1.8.136"
   # Resolving a chart's digest is the render service's (helm-render-service >= the release that returns `digest`, #31): without it
   # Register refuses to pin, and says so.
+  # The page cannot work without the namespace for its records, the rollout guard and the rollout list, all rendered by acmp's blueprint-rollout
+  # chart; 0.2.86 is the first release that creates krateo-blueprint-records. The floor is on THIS chart, not on the portal: it protects the feature,
+  # and a portal on a cluster that does not onboard blueprints must not be refused (the portal's records Role is opt-in and carries no floor).
+  krateo.io/requires-blueprint-rollout: ">= 0.2.86"
+  krateo.io/requires-blueprint-rollout-reason: "the page reads and writes blueprint-record-<name> in krateo-blueprint-records, which blueprint-rollout 0.2.86 and later creates, and its guard and rollout list are that chart's"
