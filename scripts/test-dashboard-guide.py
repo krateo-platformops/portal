@@ -200,7 +200,8 @@ def main():
     ng = guide_stage({'data': {'onboarding.json': json.dumps(none)}})
     check('a guide with no access steps: nothing to ask, nothing ticked, nothing broken', (jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': ng})[0], run(U, guide=ng, access=[])['failed']), ([], False))
     check('an empty answer ticks nothing', states(run(U, access=[]))[1:4], ['progress', 'wait', 'wait'])
-    check('both stages keep going past a failure and name an errorKey', [(STAGES[n].get('continueOnError'), STAGES[n].get('errorKey')) for n in ('stepAccess', 'admin')], [(True, 'stepAccessError'), (True, 'adminError')])
+    check('stepAccess keeps going past a failure and names an errorKey', (STAGES['stepAccess'].get('continueOnError'), STAGES['stepAccess'].get('errorKey')), (True, 'stepAccessError'))
+    check('the admin stage is the shared helper\'s, byte for byte (portal.adminAccessStage)', STAGES['admin'], {'name': 'admin', 'access': {'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''}})
     failed = {'stepAccessError': [{'message': 'rbac evaluation failed'}]}
     d = {'username': U, 'guide': guide_stage(), **failed}
     out = jq(RA['spec']['filter'], d)[0]
