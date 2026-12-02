@@ -249,6 +249,9 @@ def main():
     check('section placed for a tenant, with the progress in the header', [(p['key'], p['label'], p['extra'], p['resourceRefId'], p['extraRefId']) for p in placed],
           [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
     check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'acme-krateo'), get=[U], create=[U]))[0]], ['5 of 6 steps'])
+    adm = [acc('list', '', resource='*')]
+    check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
+    check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
     check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', [p['extra'] for p in jq(e, run(U, 'UNSET'))[0]], ['1 of 6 steps'])
     check('an unreadable guide: nothing is drawn', jq(e, run(U, 'UNSET', None))[0], [])
     steps = named('Steps', 'dashboard-guide-steps')
