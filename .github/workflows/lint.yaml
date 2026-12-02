@@ -965,6 +965,9 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-defaults-notice.py
+          # The number|string type-check warning (core-provider 2.13.157): TypeCheckFailed alone draws, with the
+          # message verbatim; Checked, NotChecked and an older core-provider draw nothing.
+          python3 scripts/test-blueprint-type-check.py
 
       # Every sidebar page item names the root its ref names, so a ref snowplow could not check still has
       # an address (frontend#533). A control drops the namespace.

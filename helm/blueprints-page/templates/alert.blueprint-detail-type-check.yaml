@@ -1,0 +1,34 @@
+{{/* The number|string admission policy of this blueprint's kind failed its type check (core-provider 2.13.157: */}}
+{{/* the CompositionDefinition condition NumberOrStringPolicyChecked=False, reason TypeCheckFailed). It does NOT */}}
+{{/* affect Ready, so this is a WARNING, never the red definition-failed Alert. The condition's message is the */}}
+{{/* collapsed "Details", verbatim; the body is one plain line. Built by blueprint-detail's typeCheckAlert, mounted */}}
+{{/* by page-blueprint-detail under the header only when there is one (Checked, NotChecked and an older */}}
+{{/* core-provider draw nothing). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-blueprint-detail-type-check
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    title: ""
+    type: warning
+    showIcon: true
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ .typeCheckAlert.title // "" }'
+    - forPath: description
+      expression: '${ .typeCheckAlert.description // "" }'
+    - forPath: tag
+      expression: '${ .typeCheckAlert.reason // "" }'
+    - forPath: details
+      expression: '${ .typeCheckAlert.message // "" }'
+  resourcesRefs:
+    items: []

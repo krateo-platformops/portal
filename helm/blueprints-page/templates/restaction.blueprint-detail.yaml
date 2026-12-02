@@ -384,6 +384,18 @@ spec:
         # (cdState), and the Ready a pause left is not this pass's.
         definitionAlert: (($d.status.conditions // []) as $conds
           | if ($conds | cdState | .state) != "paused" then ($conds | cdReadyFailedAlert) else null end),
+        # The warning Alert under the header when the admission policy for the schema's number|string fields
+        # fails its type check (core-provider 2.13.157, NumberOrStringPolicyChecked=False/TypeCheckFailed): as
+        # {title, description, reason, message}, the message verbatim. It does not affect Ready, so it is a
+        # warning beside any failed Alert, not a verdict. Checked, NotChecked, absent (an older core-provider,
+        # or a schema with no number|string field) and any other reason say nothing: null, and nothing is mounted.
+        typeCheckAlert: (([ ($d.status.conditions // [])[]? | objects | select(.type == "NumberOrStringPolicyChecked") ] | first // {}) as $nsc
+          | if ($nsc.status == "False" and $nsc.reason == "TypeCheckFailed")
+            then { title: "The number|string type check failed",
+                   description: "Writes of this kind can be refused until the chart\u0027s schema is fixed.",
+                   reason: "TypeCheckFailed",
+                   message: ($nsc.message // "") }
+            else null end),
         # The "Upgrades" row (portal#558): how a new version of this definition reaches its
         # compositions (spec.upgradePolicy). Manual says what it means for the reader; Automatic, or
         # any other value, is its word alone; no field (an older core-provider) is no row ({line: ""}).
