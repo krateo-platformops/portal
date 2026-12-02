@@ -160,6 +160,7 @@ rules:
     - configmaps
     resourceNames:
     - portal-language
+    - service-rollout
     verbs:
     - patch
   - apiGroups:

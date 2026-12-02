@@ -7,3 +7,11 @@ metadata:
   name: {{ .Values.namespace }}
   labels:
     krateo.io/page-set: services
+---
+{{/* The rollout page's own namespace: who may open step 4 is a RoleBinding here (rolloutReaderGroups, admins), apart from the list page's readers. */}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.rolloutNamespace }}
+  labels:
+    krateo.io/page-set: services-rollout

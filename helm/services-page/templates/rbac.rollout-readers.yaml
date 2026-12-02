@@ -1,0 +1,37 @@
+{{/* WHO OPENS STEP 4 (/services/{service}/rollout): the admin groups only, in the rollout page's own namespace. The list page's readers (tenants included) have no grant here, so this is admin-only by RBAC, not only by navigation. Same mechanism as rbac.page-readers.yaml. */}}
+{{- range $g := .Values.rolloutReaderGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-read-services-rollout-pages
+  namespace: {{ $.Values.rolloutNamespace }}
+rules:
+- apiGroups:
+  - widgets.templates.krateo.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - templates.krateo.io
+  resources:
+  - restactions
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-read-services-rollout-pages
+  namespace: {{ $.Values.rolloutNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-read-services-rollout-pages
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

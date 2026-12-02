@@ -19,7 +19,7 @@ apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
   name: service-rollout-state
-  namespace: {{ $.Values.namespace }}
+  namespace: {{ $.Values.rolloutNamespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:

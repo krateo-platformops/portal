@@ -2,7 +2,7 @@
      `Off` otherwise. Stage 1 has no control. Stage 2 holds the tenant list and its form; Stage 3 holds the confirm to offer the
      service to every tenant. A control is present only where a raise is offered (canStage2 / canStage3); there is no control
      that lowers anything. */}}
-{{- $nsv := $.Values.namespace }}
+{{- $nsv := $.Values.rolloutNamespace }}
 ---
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1

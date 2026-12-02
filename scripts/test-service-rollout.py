@@ -160,6 +160,13 @@ def main():
     check('stage 3 always asks (not confirmAgentOnly)', btn['spec']['widgetData']['actions']['rest'][0].get('confirmAgentOnly'), None)
     check('one tenant reads as one', tpl(btn, state(rollout={**PASSED, 'openstack.stage': 'selected'}, tenants=1), 'actions.rest[0].confirmation.title'), 'Offer openstack to all 1 tenant?')
 
+    # --- the page is admin-only by RBAC and has no back button (the breadcrumb is the way back)
+    check('no back button', [k for k in DOCS if k[1] == 'service-rollout-back'], [])
+    check('the rollout page is in its own namespace, with its own readers', (page['metadata']['namespace'], DOCS[('Role', 'admins-read-services-rollout-pages')]['metadata']['namespace']), ('krateo-services-rollout', 'krateo-services-rollout'))
+    check('only admins read it (the tenants group of the list page has no role there)', sorted(k[1] for k in DOCS if k[0] == 'RoleBinding' and DOCS[k]['metadata']['namespace'] == 'krateo-services-rollout'), ['admins-read-services-rollout-pages'])
+    check('every rollout widget is in that namespace', sorted({d['metadata']['namespace'] for k, d in DOCS.items() if k[1].startswith('service-rollout') or k[1] == 'page-service-rollout'}), ['krateo-services-rollout'])
+    check('the list page is not readable by tenants into the rollout namespace', [k for k in DOCS if k[0] == 'RoleBinding' and 'tenants' in k[1] and DOCS[k]['metadata']['namespace'] == 'krateo-services-rollout'], [])
+
     # --- one ref, a PATCH of service-rollout, and only with a service
     for d in (form, btn):
         t = d['spec']['resourcesRefsTemplate']

@@ -5,7 +5,7 @@ kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: page-service-rollout
-  namespace: {{ $.Values.namespace }}
+  namespace: {{ $.Values.rolloutNamespace }}
   annotations:
     "krateo.io/nav-order": "919"
     "krateo.io/nav-path": "/services/{service}/rollout"
@@ -15,7 +15,7 @@ spec:
   keyExtras: [service]
   apiRef:
     name: service-rollout-state
-    namespace: {{ $.Values.namespace }}
+    namespace: {{ $.Values.rolloutNamespace }}
   widgetData:
     allowedResources:
     - pageheaders
@@ -38,7 +38,7 @@ spec:
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: {{ index $p 0 }}
-      namespace: {{ $.Values.namespace }}
+      namespace: {{ $.Values.rolloutNamespace }}
       resource: {{ index $p 1 }}
       verb: GET
 {{- end }}

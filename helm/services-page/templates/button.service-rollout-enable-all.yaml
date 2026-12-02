@@ -5,14 +5,14 @@ kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: service-rollout-enable-all
-  namespace: {{ $.Values.namespace }}
+  namespace: {{ $.Values.rolloutNamespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [service]
   apiRef:
     name: service-rollout-state
-    namespace: {{ $.Values.namespace }}
+    namespace: {{ $.Values.rolloutNamespace }}
   widgetData:
     label: Enable for all tenants
     type: primary

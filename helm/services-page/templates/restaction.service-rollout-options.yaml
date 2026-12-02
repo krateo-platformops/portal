@@ -6,7 +6,7 @@ apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
   name: service-rollout-options
-  namespace: {{ $.Values.namespace }}
+  namespace: {{ $.Values.rolloutNamespace }}
   annotations:
     "krateo.io/verbose": "true"
     "krateo.io/form-options": "true"

@@ -22,6 +22,21 @@
       "minLength": 1,
       "title": "serviceNamespace",
       "type": "string"
+    },
+    "rolloutNamespace": {
+      "default": "krateo-services-rollout",
+      "description": "The namespace the step-4 rollout page (/services/{service}/rollout) lives in. A SEPARATE namespace, so that who may open it is a RoleBinding here, not a grant on the list page: rolling a service out is an admin act and its page reads every tenant namespace (a cluster-scoped read the caller dials), so only an admin group may read it.",
+      "minLength": 1,
+      "title": "rolloutNamespace",
+      "type": "string"
+    },
+    "rolloutReaderGroups": {
+      "description": "Groups granted read of the rollout page in `rolloutNamespace`. Admins only: the read of the tenant namespaces is cluster-scoped and the writes are admin writes. No schema default: the chart default lives in values.yaml.",
+      "items": {
+        "type": "string"
+      },
+      "title": "rolloutReaderGroups",
+      "type": "array"
     }
   },
   "type": "object"

@@ -1,30 +1,21 @@
+{{/* The way back is the breadcrumb (the portal's route trail), never a button: design rule P1. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: service-rollout-header
-  namespace: {{ $.Values.namespace }}
+  namespace: {{ $.Values.rolloutNamespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [service]
   apiRef:
     name: service-rollout-state
-    namespace: {{ $.Values.namespace }}
+    namespace: {{ $.Values.rolloutNamespace }}
   widgetData:
     title: Staged rollout
     subtitle: Who can add this service.
-    allowedResources:
-    - buttons
-    items:
-    - resourceRefId: service-rollout-back
   widgetDataTemplate:
   - forPath: subtitle
     expression: '${ if .known then (.service + " " + .version + " · last test: " + .lastTest.label) else (.service + " · Who can add this service.") end }'
   resourcesRefs:
-    items:
-    - id: service-rollout-back
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: service-rollout-back
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
+    items: []
