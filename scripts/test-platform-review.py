@@ -53,6 +53,9 @@ fixture, is validated against its CRD, closed the way the apiserver's strict val
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
 Usage: test-platform-review.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import copy
 import datetime
 import importlib.util

@@ -8,6 +8,9 @@ iterated stage can hand the final filter a flat array, a nested one, an empty on
 
 Run: python3 -I scripts/test-composition-events-routes.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 

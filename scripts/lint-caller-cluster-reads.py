@@ -39,6 +39,9 @@ instead.
 
 Usage: lint-caller-cluster-reads.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import os
 import re

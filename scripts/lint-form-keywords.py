@@ -21,6 +21,9 @@ the lists below are closed on purpose rather than matching the prefix.
 
 Usage: lint-form-keywords.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import importlib.util
 import json

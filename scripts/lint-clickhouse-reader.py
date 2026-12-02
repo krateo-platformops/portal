@@ -19,6 +19,9 @@ refuses a pin below it, so a portal can't land where the Secret is missing and e
 The component name is krateo-observability (installer-confirmed), not observability or krateo-observability-crds.
 A control runs first on planted steps.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import sys

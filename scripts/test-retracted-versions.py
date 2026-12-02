@@ -17,6 +17,9 @@ written, the way krateo-platformops/frontend checks its own (crdgen/retracted_te
 Usage: test-retracted-versions.py [--offline]. Exit code = number of failures. Runs its controls first:
 an unknown chart, a component name, a bad semver and use == version must each be refused.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--offline',))
 import glob
 import os
 import re

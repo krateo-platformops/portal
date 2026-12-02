@@ -13,6 +13,9 @@ and runs it with jq over representative composition-resources outputs. A control
 expression with its filter widened to every resource and requires that to FAIL the healthy case, so the
 cases are known to look at the filter.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

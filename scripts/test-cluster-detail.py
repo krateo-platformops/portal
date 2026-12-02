@@ -34,6 +34,9 @@ SAY they will do.
 With --crds DIR or --floor, every widget resolved here is validated against its CRD.
 Usage: test-cluster-detail.py [--crds DIR | --floor]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import glob
 import datetime

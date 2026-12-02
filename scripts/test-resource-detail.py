@@ -10,6 +10,9 @@ resource outside their namespaces.
 Renders helm/resources-page and runs the RESTAction's own filter rather than keeping a copy of the
 program here: a test holding its own copy passes while the chart drifts away from it.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

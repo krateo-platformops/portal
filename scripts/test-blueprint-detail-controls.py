@@ -27,6 +27,9 @@ Marketplace's Install; every blueprint on it is installed already.
 
 Uses `helm` and `jq`. Exit code = number of failures.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import itertools
 import json
 import os

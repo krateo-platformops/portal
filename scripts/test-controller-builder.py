@@ -24,6 +24,9 @@ snowplow's resolver (dependsOn order, iterators, the cluster-list collapse, user
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
 Usage: test-controller-builder.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import copy
 import importlib.util
 import json

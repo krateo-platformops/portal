@@ -8,6 +8,9 @@
   - the re-read button is labelled "Refresh", not "Sync": it only GETs the composition again for the
     page (the controller does not reconcile), so it keeps its icon and its GET.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

@@ -1259,6 +1259,11 @@ jobs:
       - name: No chart package ships a CompositionDefinition
         run: python3 scripts/test-no-cd-in-chart-packages.py
 
+      # A flag a script does not implement used to be ignored, so a typo in a workflow ran the check
+      # without what the flag asked for and printed a pass. Every script rejects an unknown argument.
+      - name: Every test and lint script rejects an unknown argument
+        run: python3 scripts/test-scripts-reject-unknown-args.py
+
       - name: Dashboard inbox, evaluated and validated
         run: |
           set -euo pipefail

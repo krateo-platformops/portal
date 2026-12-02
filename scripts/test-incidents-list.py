@@ -57,6 +57,9 @@ against its CRD.
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
 Usage: test-incidents-list.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import datetime
 import importlib.util
 import os

@@ -34,6 +34,9 @@ With --crds DIR or --floor, every widget resolved here is validated against its 
 Usage: test-incident-tickets.py [--crds DIR | --floor]. INCIDENTS_CHART / SERVICE_DESK_CHART=<dir>
 render other copies (the control run against main). Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
 import os

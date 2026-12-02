@@ -25,6 +25,9 @@ chart cannot ship a snowplow jq module. So this checks:
 Uses the `jq` binary; JQ=gojq runs the same checks on the engine snowplow uses. Needs `helm`.
 Exit code = number of failed checks (capped at 125).
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import re

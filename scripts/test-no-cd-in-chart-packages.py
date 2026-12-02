@@ -15,6 +15,9 @@ Usage: test-no-cd-in-chart-packages.py [root]. Exit code = number of findings. R
 first: a CompositionDefinition in a chart directory, and one in a chart's parent, must be caught;
 one at a directory release-oci prunes (examples/) must not.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(positionals=1)
 import os
 import sys
 import tempfile

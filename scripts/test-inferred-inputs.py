@@ -19,6 +19,9 @@ side (B_crdAnyValue: the fields a person sees), not its report (`lists[]` where 
 since plumbing v1.105.0 the report also lists `empty[]`, so the two counts agree).
 A control: treating an `items: {}` array as typed must lose `lists` and `mixedKinds`.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

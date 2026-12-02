@@ -28,6 +28,9 @@ The RA's own jq (both stages) runs over it.
 
 Usage: test-compositions-assessable.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import copy
 import json
 import os

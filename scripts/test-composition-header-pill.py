@@ -12,6 +12,9 @@ seen live on krateo-057. A Go identifier is not a value: `ReasonReconcilePausedR
 `ReconcilePaused`, and no reason is called `Paused`. A misspelling here would pass silently, because
 the fallback for an unrecognised reason is simply the old pill.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

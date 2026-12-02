@@ -37,6 +37,9 @@ compositions-list lives in helm/portal; the widgets in helm/compositions-page.
 
 Usage: test-compositions-overview.py [--crds DIR]. JQ=gojq runs the same on snowplow's engine.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import datetime
 import glob
 import json

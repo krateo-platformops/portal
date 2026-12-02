@@ -26,6 +26,9 @@ every stage path rendered by snowplow's own renderer):
 
 Usage: test-obs-latency-by-controller.py [--crds DIR | --floor]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import importlib.util
 import os
 import sys

@@ -20,6 +20,9 @@ HOW. test-builder-install.py's model of snowplow's RESTAction resolution over th
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
 Usage: test-controller-render-draft.py [chart-dir]   (default helm/portal). Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(positionals=1)
 import importlib.util
 import json
 import os

@@ -14,6 +14,9 @@ card-composition-detail-health (whether the note leads the card) over:
   not observed                                    Ready=Unknown -> unknown (gray)
 A control: colouring by the raw status again must fail the paused case.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

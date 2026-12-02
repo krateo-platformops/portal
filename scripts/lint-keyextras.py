@@ -55,6 +55,9 @@ USAGE:
 
 Requires: helm on PATH, PyYAML.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import re
 import shutil

@@ -22,6 +22,9 @@ tests) are a different family: they have no portal source, and this test leaves 
 Usage: test-copied-helpers.py [root]. Exit code = number of failures. Runs its own controls first:
 a one-byte edit in a copy and a copy stripped of its header must both be caught.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(positionals=1)
 import difflib
 import glob
 import os

@@ -41,6 +41,9 @@ Exit 1 on any that does not resolve.
 
 Run: python3 scripts/lint-dangling-refs.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import json
 import os

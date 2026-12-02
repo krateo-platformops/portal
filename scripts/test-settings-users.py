@@ -24,6 +24,9 @@ like krateo-057 (admin and cyberjoker User CRs; grants as form.access-grant writ
 
 Usage: test-settings-users.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import importlib.util
 import os
 import sys

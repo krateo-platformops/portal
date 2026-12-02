@@ -50,6 +50,9 @@ admits from 1.8.43) passed it at a floor of 1.8.35 that would not have admitted 
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
 Usage: test-observability-a4.py [--crds DIR | --floor]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
 import json

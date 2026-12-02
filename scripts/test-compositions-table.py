@@ -25,6 +25,9 @@ UNKNOWN. ZeroEvidence (no child publishes a readiness the controller can read) i
 composition's own page says (Diego, 2026-11-24): neither Pending nor Needs attention. Every other
 Unknown stays Pending.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import re

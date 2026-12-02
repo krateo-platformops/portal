@@ -15,6 +15,9 @@ depend on an order nobody decided. So the charts are rendered together, as a clu
 `check(docs)` returns the findings, so test-sidebar-nav can hold it against a control. Exit code =
 number of findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import sys

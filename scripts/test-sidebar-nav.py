@@ -24,6 +24,9 @@ the floor, or, before the frontend that adds it is released, by the CRDs given a
 
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import importlib.util
 import json
 import os

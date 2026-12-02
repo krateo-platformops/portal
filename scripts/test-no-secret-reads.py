@@ -16,6 +16,9 @@ portal.fetchableDefs; this resolves them and checks what that means on the page:
 
 Usage: test-no-secret-reads.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import copy
 import importlib.util
 import os

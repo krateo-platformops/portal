@@ -23,6 +23,9 @@ Usage: test-cd-ready-reasons.py [--json-dir DIR]   (default: fetch the JSON at t
 Exit code = number of failures. Runs its controls first: an added reason, a reclassified reason, a
 verdict map missing a reason and a card jq without the verdict table must each be caught.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--json-dir',))
 import importlib.util
 import json
 import os

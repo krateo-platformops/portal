@@ -24,6 +24,9 @@ Controls: the Alert's description is also checked against the table with its ent
 says nothing instead of a stale sentence), and a chart that does not carry the notice fails every case.
 BLUEPRINTS_CHART=<dir> runs it against another checkout of the chart (the failing control).
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

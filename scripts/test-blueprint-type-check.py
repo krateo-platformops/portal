@@ -11,6 +11,9 @@ is fixed." (the admission policy has failurePolicy Fail). Checked, NotChecked, a
 This runs, over the chart as rendered, blueprint-detail's filter, the page's mounted items and the Alert's
 widgetDataTemplate as they ship. The failing control: BLUEPRINTS_CHART=<dir> against a checkout without the change.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

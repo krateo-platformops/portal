@@ -10,6 +10,9 @@ Resolved by test-ra-input-gates' model of snowplow's resolver: the SubjectAccess
 the page reads. The control looks the user up as before. JQ=gojq runs the same checks on gojq.
 Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import copy
 import importlib.util
 import os

@@ -24,6 +24,9 @@ here: the PullRequest (gated on its CRD and on every LocalResource's commit) and
 Secret (gated on a live LocalResource still referencing it). They are classified below from the
 templates, but the classification check only sees what renders offline.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import re
 import subprocess

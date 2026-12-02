@@ -22,6 +22,9 @@ relations list's colour map. A state missing from it falls through to the raw st
 palette colour NAME, and getColorCode returns near-black for a name it does not know — so the row
 renders as dark ink and nothing reports it.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',))
 import importlib.util
 import json
 import sys
