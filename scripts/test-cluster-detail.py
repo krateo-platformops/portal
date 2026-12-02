@@ -957,7 +957,23 @@ def check_used_by_is_the_definition_count_when_present(chart):
     return f
 
 
-CHECKS = [check_each_reason, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+def check_two_definitions_of_one_kind_list_apart(chart):
+    """One chart on two clusters, both definitions serving one kind: each cluster lists its own composition, and one applied by hand
+    (no labels) is on the target core-provider wrote in its status.placement."""
+    f = []
+    targets = [target('cluster-a', 'Healthy', 'v1.36.2', probed_ago=60), target('cluster-b', 'Down', 'v1.36.1', probed_ago=900, msg=DISCOVERY, down_ago=900)]
+    cds = [cd('def-a', 'cluster-a', 'Healthy', kind='Api'), cd('def-b', 'cluster-b', 'Down', kind='Api')]
+    hand = comp('comp-c', 'Api', 'x', label=False)
+    hand['status']['placement'] = {'mode': 'Remote', 'target': 'cluster-b', 'state': 'TargetUnreachable'}
+    comps = {PATHS['apis']: [comp('comp-a', 'Api', 'def-a'), comp('comp-b', 'Api', 'def-b'), hand]}
+    for cluster, want in (('cluster-a', ['comp-a']), ('cluster-b', ['comp-c', 'comp-b'])):
+        out, _ = run(chart, targets, cds, comps, name=cluster)
+        got = sorted(c['name'] for c in out['compositions'])
+        expect(f, f'{cluster}: its own compositions', (got, out['compositionCount']), (sorted(want), len(want)))
+    return f
+
+
+CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

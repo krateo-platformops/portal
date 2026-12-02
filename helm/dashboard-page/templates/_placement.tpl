@@ -33,6 +33,17 @@
     untrusted  the status on the hub is not a current reading (a problem state), so a page says Unknown instead of the copy;
     down       the target is unreachable, which the pages already treat as a Down cluster.
 
+  compositionPlace($cds; $tgs) — WHERE A COMPOSITION RUNS, one answer for every surface that counts or colours a composition by
+  its cluster (the /clusters rows and tiles, the cluster detail, the dashboard's Needs-you and health tiles). Input: a composition
+  object with `ns`, `cd` and `cdNs` (the krateo.io/composition-definition-name and -namespace labels, "" when absent) and
+  `placement` (status.placement or null); $cds the definitions the caller may list, as {name, ns, target} (target "" is a local
+  one); $tgs the targets, as {name, ns, conn}. The composition is on a cluster when its definition's targetRef names that
+  target in the definition's namespace: the definition is the one its labels name. A composition with no such labels (applied by
+  hand) or whose definition the caller may not list is on the target core-provider wrote in its status.placement, in the
+  composition's own namespace (a composition lives in its definition's namespace). Never by kind: two definitions may serve one
+  kind. Output: {found, hub, ns, name, conn (Healthy, Down or Unknown, "" on the hub), down, untrusted}; `down` and `untrusted` read
+  the placement when it names a state (placementNote) and the target's connection otherwise, as the /compositions rows do.
+
   Defs only (no `#` comment lines: this is included into folded blocks): it opens a jq program in a filter
   block, never a single-quoted string.
 */}}
@@ -40,4 +51,5 @@
 def placementEpoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
 def placementNoteRaw($pl; $cluster): (if ($pl | type) == "object" then $pl else {} end) as $p | ($p.state // "") as $s | (($p.message // "") | if type == "string" then .[0:512] else "" end) as $m | ($cluster | if type == "string" and . != "" then . else (($p.target // "") | if type == "string" and . != "" then . else "the cluster" end) end) as $c | def say($base): $base + (if $m != "" then " " + $m else "" end); def note($tone; $label; $text; $untrusted): { known: true, state: $s, tone: $tone, label: $label, text: say($text), show: true, untrusted: $untrusted, down: ($s == "TargetUnreachable") }; if ($s | type) != "string" or $s == "" then { known: false, state: "", tone: "", label: "", text: "", show: false, untrusted: false, down: false } elif $s == "Placed" then { known: true, state: $s, tone: "", label: "", text: "", show: false, untrusted: false, down: false } elif $s == "TargetNotFound" then note("problem"; "Cluster not found"; ($c + " is not registered as a cluster on this platform."); true) elif $s == "TargetUnreachable" then note("problem"; "Cluster unreachable"; ($c + " cannot be reached, so this status may be out of date."); true) elif $s == "TargetNotSeeded" then note("problem"; "Blueprint not on cluster"; ("This blueprint has not been installed on " + $c + " yet."); true) elif $s == "MirrorFailing" then note("problem"; "Copy to cluster failing"; ("This platform cannot copy the composition to " + $c + ", so this status may be out of date."); true) else note("info"; $s; ($s + (if $m != "" then ":" else "." end)); false) end;
 def placementNote($pl; $cluster): placementNoteRaw($pl; $cluster) | . + { mirroredAt: (if ($pl | type) == "object" and .known and ((($pl.lastMirroredAt // "") | placementEpoch) != null) then $pl.lastMirroredAt else "" end) };
+def compositionPlace($cds; $tgs): . as $c | ($c.cd // "") as $cdn | ($c.cdNs // "") as $cdns | ([ ($cds | if type == "array" then . else [] end)[] | select(type == "object" and .name == $cdn and .ns == $cdns) ] | .[0]) as $d | (($c.placement | if type == "object" then (.target // "") else "" end) | if type == "string" then . else "" end) as $pt | (if $cdn != "" and $cdns != "" and $d != null then { ns: $d.ns, name: ($d.target // "") } elif $pt != "" then { ns: ($c.ns // ""), name: $pt } else null end) as $w | if $w == null then { found: false, hub: false, ns: "", name: "", conn: "", down: false, untrusted: false } else placementNote($c.placement; $w.name) as $n | (if $w.name == "" then "" else (([ ($tgs | if type == "array" then . else [] end)[] | select(type == "object" and .name == $w.name and .ns == $w.ns) ] | .[0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) end) as $conn | { found: true, hub: ($w.name == ""), ns: $w.ns, name: $w.name, conn: $conn, down: (if $n.known then $n.down else ($conn == "Down") end), untrusted: (if $n.known then $n.untrusted else ($conn == "Down") end) } end;
 {{- end -}}

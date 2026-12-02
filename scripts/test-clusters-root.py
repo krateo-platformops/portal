@@ -123,8 +123,14 @@ def cd(name, tgt, conn='', ns='krateo-system', kind=None, ver='', plural=None, a
     return {'metadata': {'name': name, 'namespace': ns}, 'spec': spec, 'status': st}
 
 
-def comp(uid, kind, ns='krateo-system'):
-    return {'kind': kind, 'metadata': {'uid': uid, 'name': uid, 'namespace': ns}}
+def comp(uid, kind, ns='krateo-system', cdns=None, placement=None, labelled=True):
+    """An instance. It names its definition by the labels core-provider writes (the definition is kind.lower() in the
+    instance's namespace unless cdns says otherwise); labelled=False is one applied by hand, which carries status.placement only."""
+    lbl = {'krateo.io/composition-definition-name': kind.lower(), 'krateo.io/composition-definition-namespace': cdns or ns} if labelled else {}
+    out = {'kind': kind, 'metadata': {'uid': uid, 'name': uid, 'namespace': ns, 'labels': lbl}}
+    if placement:
+        out['status'] = {'placement': placement}
+    return out
 
 
 def expr(s):
@@ -201,7 +207,7 @@ def fleet():
         cd('local-only', None, kind='Localk'),
     ]
     comps = {
-        '/apis/composition.krateo.io/v1-2-0/webs': [comp('w1', 'Web'), comp('w2', 'Web'), comp('w3', 'Web', ns='other')],
+        '/apis/composition.krateo.io/v1-2-0/webs': [comp('w1', 'Web'), comp('w2', 'Web'), comp('w3', 'Web', ns='other', cdns='other')],
         '/apis/composition.krateo.io/v1-2-0/dbs': [comp('d1', 'Db'), comp('d2', 'Db'), comp('d3', 'Db')],
         '/apis/composition.krateo.io/v1-2-0/apis': [comp('a1', 'Api'), comp('a2', 'Api'), comp('a3', 'Api')],
         '/apis/composition.krateo.io/v1-2-0/caches': [],
@@ -675,7 +681,36 @@ def check_used_by_is_the_blueprint_count_when_present(chart):
     return f
 
 
-CHECKS = [check_mixed_health, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
+def shared_kind_fleet():
+    """One chart on two clusters: a definition per cluster, BOTH serving the one kind. One instance each, and a third applied by
+    hand (no definition labels) whose status.placement names cluster-b."""
+    targets = [target('cluster-a', 'Healthy', 'v1.36.2', probed_ago=40), target('cluster-b', 'Down', 'v1.36.1', probed_ago=900, msg=DISCOVERY, down_ago=900)]
+    cds = [cd('def-a', 'cluster-a', 'Healthy', kind='Shared'), cd('def-b', 'cluster-b', 'Down', kind='Shared')]
+    items = [dict(comp('comp-a', 'Shared'), metadata={'uid': 'comp-a', 'name': 'comp-a', 'namespace': 'krateo-system',
+                                                      'labels': {'krateo.io/composition-definition-name': 'def-a', 'krateo.io/composition-definition-namespace': 'krateo-system'}}),
+             dict(comp('comp-b', 'Shared'), metadata={'uid': 'comp-b', 'name': 'comp-b', 'namespace': 'krateo-system',
+                                                      'labels': {'krateo.io/composition-definition-name': 'def-b', 'krateo.io/composition-definition-namespace': 'krateo-system'}})]
+    return targets, cds, items
+
+
+def check_two_definitions_of_one_kind_count_apart(chart):
+    """A composition is on the cluster ITS definition names, not on every cluster of the definitions that share its kind."""
+    f = []
+    targets, cds, items = shared_kind_fleet()
+    path = '/apis/composition.krateo.io/v1-2-0/shareds'
+    out, _ = run(chart, targets, cds, {path: items}, {'health': 'all'})
+    expect(f, 'each cluster counts its own composition', {r['name']: r['compositionCount'] for r in out['rows']}, {'cluster-a': 1, 'cluster-b': 1})
+    expect(f, 'remote total counts each once, one of them on a Down cluster',
+           [(s['value'], s['caption']) for s in out['stats'] if s['title'] == 'Compositions remote'], [('2', '1 on a Down cluster')])
+    expect(f, 'Down longest: one composition on the Down cluster', [(d['name'], d['why'].endswith(' · 1 composition on it')) for d in out['downLongest']], [('cluster-b', True)])
+    # Applied by hand: no labels, the placement core-provider wrote names the target.
+    hand = dict(comp('comp-c', 'Shared', labelled=False), status={'placement': {'mode': 'Remote', 'target': 'cluster-b', 'state': 'TargetUnreachable'}})
+    out, _ = run(chart, targets, cds, {path: items + [hand]}, {'health': 'all'})
+    expect(f, 'an instance without labels is on the target its placement names', {r['name']: r['compositionCount'] for r in out['rows']}, {'cluster-a': 1, 'cluster-b': 2})
+    return f
+
+
+CHECKS = [check_mixed_health, check_two_definitions_of_one_kind_count_apart, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
           check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes,
           check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_register_follows_the_authorizer, check_every_widget_declares_the_filter_keys,
           check_used_by_is_the_blueprint_count_when_present]
