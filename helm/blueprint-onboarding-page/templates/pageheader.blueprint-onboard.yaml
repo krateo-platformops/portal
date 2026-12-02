@@ -1,0 +1,15 @@
+{{/* The way back is the breadcrumb (Blueprints / Onboard), never a button: design rule P1. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, url, version]
+  widgetData:
+    title: Onboard a blueprint
+    subtitle: Register a blueprint's chart, validate and test it, approve it, then expose it to tenants in stages.
+  resourcesRefs:
+    items: []

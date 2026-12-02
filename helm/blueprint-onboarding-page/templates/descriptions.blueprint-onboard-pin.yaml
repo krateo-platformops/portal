@@ -1,0 +1,25 @@
+{{/* THE PIN: the chart, its version and its digest as the render service resolved them, and when and by whom it was registered. The digest is
+     the pin: from here on the blueprint is the chart at this digest, not at its version tag, so a moved tag cannot change what is validated,
+     tested or exposed. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-pin
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The pin
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .pin == null then [] else [ { label: "Chart", value: .pin.url }, { label: "Version", value: .pin.version }, { label: "Digest", value: .pin.digest } ] + (if .registered != null then [ { label: "Registered", value: ((if (.registered.at // "") != "" then "{moment:" + .registered.at + "}" else "" end) + (if (.registered.by // "") != "" then " by " + .registered.by else "" end)) } ] else [] end) end }'
+  resourcesRefs:
+    items: []

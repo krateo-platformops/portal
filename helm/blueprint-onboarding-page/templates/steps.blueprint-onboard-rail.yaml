@@ -1,0 +1,29 @@
+{{/* The five steps of the lifecycle, the same rail on every step. Step 1 is the only one drawn here; the others wait until their pages exist. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-rail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: horizontal
+    size: small
+    current: 0
+    items:
+    - { eyebrow: Step 1, title: Register, description: Pinned }
+    - { eyebrow: Step 2, title: Validate, description: Render and values schema }
+    - { eyebrow: Step 3, title: Sandbox test, description: Fresh sandbox }
+    - { eyebrow: Step 4, title: Approve, description: Who and when }
+    - { eyebrow: Step 5, title: Expose to tenants, description: Three stages }
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { eyebrow: "Step 1", title: "Register", description: (if .state == "failed" then "Not registered" elif .state == "registered" then "Pinned" else "Chart and version" end), status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }, { eyebrow: "Step 2", title: "Validate", description: "Render and values schema", status: "wait" }, { eyebrow: "Step 3", title: "Sandbox test", description: "Fresh sandbox", status: "wait" }, { eyebrow: "Step 4", title: "Approve", description: "Who and when", status: "wait" }, { eyebrow: "Step 5", title: "Expose to tenants", description: "Three stages", status: "wait" } ] }'
+  resourcesRefs:
+    items: []
