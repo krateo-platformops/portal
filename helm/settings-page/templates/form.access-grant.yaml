@@ -98,6 +98,10 @@ spec:
       {{/* POST collections — namespaced targets; the frontend injects name+namespace */}}
       {{/* into each op's /call path from that op's built payload metadata */}}
       {{/* (updateNameNamespace), so the refs stay name-free like every create form. */}}
+      {{/* `allowed` is checked cluster-wide (these refs name no namespace; readerGroups is `admins`, who
+           are cluster-wide); a caller who can create only in a different, user-chosen namespace is blocked here. The real gate is the apiserver and /call RBAC on the chosen namespace.
+           If such callers appear, make resourceRefId a submit-time jq expression (see portal #639/#640
+           discussion). */}}
       - id: create-role
         apiVersion: rbac.authorization.k8s.io/v1
         resource: roles

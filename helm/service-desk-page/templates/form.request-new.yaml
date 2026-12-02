@@ -136,6 +136,10 @@ spec:
          is the cluster-wide check, which a namespaced requester fails, so the frontend finds no ref and
          sends nothing. No `name`: the frontend puts name and namespace into the /call path from the built
          payload's metadata. */}}
+    {{/* `allowed` is checked against the first (sorted) organisation's namespace when there are several; a caller who can create only in a different, user-chosen
+         namespace is blocked here. The real gate is the apiserver and /call RBAC on the chosen namespace.
+         If such callers appear, make resourceRefId a submit-time jq expression (see portal #639/#640
+         discussion). */}}
     - template:
         id: create-request
         apiVersion: {{ include "servicedesk.zendeskRequestAPIVersion" . }}

@@ -27,7 +27,7 @@ below is a jq expression or a ref nobody had evaluated:
 Each is checked on fixtures shaped like the objects they were written against. With --crds DIR (a
 frontend-crds chart) every widget and every Theme body is also validated against its CRD.
 
-Usage: test-settings-platform.py [--crds DIR]. Exit code = failed checks.
+Usage: test-settings-platform.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -785,6 +785,14 @@ def resolve_widgets():
             tbi.RESOLVED.append((f'{d["kind"]}/{d["metadata"]["name"]}', copy.deepcopy(d)))
 
 
+def _load_pinned():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('pinned', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lint-pinned-crds.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def main():
     global CHART, CRDS
     args = sys.argv[1:]
@@ -792,6 +800,14 @@ def main():
         i = args.index('--crds')
         CRDS = args[i + 1]
         del args[i:i + 2]
+    elif '--floor' in args:
+        pinned = _load_pinned()
+        version, CRDS = pinned.floor_crds('settings-page')
+        print(f'validating against frontend-crds {version}, the floor settings-page declares')
+        args.remove('--floor')
+    if args:
+        # An unknown flag used to be ignored, so `--floor` ran with no CRD check and still printed a pass.
+        raise SystemExit(f'unknown arguments {args}; usage: test-settings-platform.py [--crds DIR | --floor]')
     CHART = tbi.Chart(tbi.render_portal_and_pages())
     failed = 0
     for check in CHECKS:
