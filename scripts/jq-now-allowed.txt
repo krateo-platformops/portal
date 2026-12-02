@@ -13,7 +13,6 @@ RESTAction/audit-records	window	ClickHouse query range and bucket axis ending no
 RESTAction/blueprint-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/controller-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/portal-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
-RESTAction/composition-detail	verdict	the Access card is "ended" when status.expiresAt <= now (access.ended): FROZEN WHILE CACHED; needs a client-side threshold or a decision
 RESTAction/dashboard-inbox	verdict	newToday counts what was created on today's UTC date: frozen across midnight while cached
 RESTAction/incidents-list	verdict	counts of incidents active/closed within the range chip and opened in the last 24 h compare timestamps to now: frozen while cached
 RESTAction/obs-alerts	verdict	"back to ok within 24 h" and the series axis compare to now: frozen while cached
