@@ -195,7 +195,7 @@ jobs:
   # back on — which is why the fix was to change the question, not to shrink the grant.
   # adminGroupReadAccess: the `admins` read-only ClusterRole must cover every read an admin page makes and grant
   # nothing else (scripts/test-admins-read.py re-derives the read set from the rendered charts, then proves its own
-  # checks fail on seven mutations). The rules in rbac.admins-read.yaml are generated, so a page that reads a new kind
+  # checks fail on eight mutations). The rules in rbac.admins-read.yaml are generated, so a page that reads a new kind
   # fails here until `scripts/derive-admin-reads.py --write` is run.
   admins-read:
     runs-on: ubuntu-latest

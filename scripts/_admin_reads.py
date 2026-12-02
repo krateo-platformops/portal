@@ -177,6 +177,10 @@ def derive(repo=REPO):
                     e['named'].add(name)
                 else:
                     e['whole'] = True
+    # REQUIRED, not only derived: the platform-admin gate asks "may list composition.krateo.io `*` at cluster
+    # scope" (the literal RBAC wildcard), and composition kinds are CRDs created at runtime, so the rule must
+    # exist even on a platform whose stages happen not to name a composition plural.
+    reads.setdefault(('composition.krateo.io', '*'), {'named': set(), 'whole': True})['whole'] = True
     return reads, sorted(set(dynamic)), secret_reads
 
 

@@ -12,7 +12,7 @@ platform that runs with enableAdminUser off. Its rules are generated from the re
      do not read (rendered rules == derived rules, so the generated block cannot go stale either way);
   4. flag off: no ClusterRole renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
-Then it proves the checks can fail: each of seven in-memory mutations of the rendered role (drop a read, drop a
+Then it proves the checks can fail: each of eight in-memory mutations of the rendered role (drop a read, drop a
 verb, add `delete`, add Secrets, add `*`, narrow a whole-kind read to resourceNames, add an unread kind) must
 produce a finding. A guard that has never been seen to fail is a guard that might not look.
 
@@ -49,6 +49,10 @@ def check(role, bind, reads, name):
             [(s['kind'], s['name']) for s in bind.get('subjects', [])] != [('Group', 'admins')]:
         f.append(f'ClusterRoleBinding {name} must bind exactly Group admins to ClusterRole {name}')
     rl = role.get('rules') or []
+    # The platform-admin gate (snowplow #1730) asks for the literal wildcard; get/list/watch only.
+    if {'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list', 'watch']} not in rl:
+        f.append('the rule {apiGroups: [composition.krateo.io], resources: ["*"], verbs: [get, list, watch]} '
+                 'is required by the platform-admin gate and is absent')
     f += [f'MISSING read: {m}' for m in ar.missing(rl, reads)]
     for r in rl:
         bad = WRITE & set(r.get('verbs', []))
@@ -104,6 +108,8 @@ def main():
             'add secrets': lambda rl: rl.append({'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['get']}),
             'add a wildcard': lambda rl: rl.append({'apiGroups': ['*'], 'resources': ['*'], 'verbs': ['get']}),
             'narrow a whole-kind read to resourceNames': lambda rl: incidents(rl).update(resourceNames=['x']),
+            'drop the composition.krateo.io wildcard': lambda rl: rl.remove(
+                next(r for r in rl if r['resources'] == ['*'])),
             'add a kind no page reads': lambda rl: rl.append(
                 {'apiGroups': ['example.io'], 'resources': ['widgets'], 'verbs': ['get', 'list', 'watch']}),
         }
