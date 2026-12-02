@@ -1,0 +1,134 @@
+{{/* THE TREND CHARTS' WIDGETS (see _slo-series.tpl): per chart a Card (title, the caption under it), a LineChart
+     and the Alert that stands in for the chart when there is nothing to draw: "No samples in this window"
+     with what to look at, or "Couldn’t read this from ClickHouse." for that chart alone. The Card chooses
+     which, from the RESTAction's `state`; a LineChart given no data would only say "No data". */}}
+{{- range $c := (include "obs-slo-series.charts" . | fromYamlArray) }}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-{{ $c.name }}-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    title: {{ $c.title | quote }}
+    titleVariant: eyebrow
+    variant: outlined
+    headerLeft: {{ $c.note | quote }}
+    allowedResources:
+    - linecharts
+    - alerts
+    items:
+    - resourceRefId: obs-slo-{{ $c.name }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.charts.{{ $c.key }}.state // "ok") == "ok" then [ { resourceRefId: "obs-slo-{{ $c.name }}" } ] else [ { resourceRefId: "obs-slo-{{ $c.name }}-empty" } ] end }'
+  apiRef:
+    name: {{ $c.ra }}
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items:
+    - id: obs-slo-{{ $c.name }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-{{ $c.name }}
+      namespace: {{ $.Values.namespace }}
+      resource: linecharts
+      verb: GET
+    - id: obs-slo-{{ $c.name }}-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-{{ $c.name }}-empty
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+---
+kind: LineChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-{{ $c.name }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    xField: t
+    yField: v
+    colorField: series
+    slotField: slot
+    {{- if $c.colors }}
+    colorMap: {{ $c.colors | toJson }}
+    {{- end }}
+    legend: {{ $c.legend }}
+    height: {{ $c.height }}
+    xTimeUnit: hour
+    scale:
+      "y":
+        zero: true
+        domainMin: 0
+        tickCount: 4
+    axis:
+      x:
+        tickCount: 6
+      "y":
+        tickCount: 4
+        title: {{ $c.yTitle | quote }}
+    {{- if $c.target }}
+    annotations:
+    - type: lineY
+      data:
+      - v: {{ $c.target }}
+      encode:
+        "y": v
+      labels:
+      - text: {{ $c.targetLabel | quote }}
+        position: right
+        dy: -6
+        style: { fill: "#7A748F", fontSize: 11 }
+      style: { stroke: "#7A748F", lineWidth: 1.25, lineDash: [5, 4] }
+    {{- end }}
+    data: []
+  widgetDataTemplate:
+  - forPath: data
+    expression: '${ .charts.{{ $c.key }}.data // [] }'
+  - forPath: scale
+    expression: '${ {"y": {zero: true, domainMin: 0, domainMax: (.charts.{{ $c.key }}.max // 1), tickCount: 4}} }'
+  - forPath: xTimeUnit
+    expression: '${ if (.window.range // "24h") == "7d" then "day" else "hour" end }'
+  apiRef:
+    name: {{ $c.ra }}
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-{{ $c.name }}-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    type: info
+    showIcon: true
+    title: 'No samples in this window'
+    description: {{ $c.empty | quote }}
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "warning" else "info" end }'
+  - forPath: title
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "Couldn’t read this from ClickHouse." else "No samples in this window" end }'
+  - forPath: description
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "This chart only; the others are unaffected." else {{ $c.empty | quote }} end }'
+  apiRef:
+    name: {{ $c.ra }}
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []
+{{- end }}

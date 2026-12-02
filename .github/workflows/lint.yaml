@@ -1416,6 +1416,15 @@ jobs:
           set -euo pipefail
           python3 scripts/test-obs-slo.py --floor
 
+      # The SLOs tab's trend charts (X5): the 12 tiles of the HyperDX dashboard "CMP performance SLOs". Each stage
+      # sends its vendored statement verbatim with the range's window and step; the filter over the answers of a
+      # REAL ClickHouse (scripts/fixtures/obs-slo-series, cut by scripts/gen-obs-slo-series-fixtures.py) draws every
+      # slot, "No data" is never a zero; the widgets are validated against the CRDs at the chart's declared floor.
+      - name: SLOs tab trend charts, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/test-obs-slo-series.py --floor
+
   # The /audit page (AUDIT-9, installer#415) reads an audit trail, so a row in the wrong reader's table
   # is a disclosure. This resolves audit-records and audit-facets as a team member, an admin and a
   # caller with no namespace: every stage path rendered by snowplow's own renderer, every

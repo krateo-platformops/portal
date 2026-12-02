@@ -1,0 +1,30 @@
+{{/* The body of the folded Diagnostics panel: fetched when the panel is opened. */}}
+kind: Col
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-diag-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - rows
+    items:
+    - resourceRefId: obs-slo-diag-counters
+    - resourceRefId: obs-slo-diag-traffic
+  resourcesRefs:
+    items:
+    - id: obs-slo-diag-counters
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-diag-counters
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-slo-diag-traffic
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-diag-traffic
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET

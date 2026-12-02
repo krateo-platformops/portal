@@ -1,0 +1,71 @@
+{{/* THE SLOs TAB'S DIAGNOSTICS, the four tiles of the HyperDX dashboard "CMP performance SLOs" that
+     are not charts of an SLI: the traffic behind every SLI (SLI spans counted, by span name), the two
+     RUM-ingest counters (attributes dropped, spans dropped for their name) and the abandoned share,
+     which reads SAMPLED traces. Statements from files/slo/series/, verbatim; the window, the step and
+     the no-data rule are _slo-series.tpl's.
+
+     Exposes {window, summary: {text, attention}, charts: {spans, attrs, names, abandoned}}. `summary`
+     is the one line the folded group shows: "All quiet" with its figures, or what needs a look. Only a
+     spans dropped for their NAME makes it attention (the tile's own words: a naming mistake if > 0); a
+     read that failed is said, never read as zero. */}}
+{{- $q := dict -}}
+{{- range $id := list "sli-spans-by-name" "rum-attributes-dropped" "rum-spans-dropped-name" "abandoned-share" -}}
+{{- $_ := set $q $id (include "obs-slo-series.sql" (dict "Files" $.Files "id" $id)) -}}
+{{- end -}}
+{{- $stages := list (dict "name" "spans" "tile" "sli-spans-by-name") (dict "name" "attrs" "tile" "rum-attributes-dropped") (dict "name" "names" "tile" "rum-spans-dropped-name") (dict "name" "abandoned" "tile" "abandoned-share") -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: obs-slo-diagnostics
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+{{- range $s := $stages }}
+    - name: {{ $s.name }}
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ $.Release.Namespace }}
+      path: '${ {{ include "obs-slo-series.window" $ }} + "{{ index $q $s.tile }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: {{ $s.name }}Error
+      filter: '(.{{ $s.name }}.data // [])'
+{{- end }}
+  filter: |
+    {{- include "obs-slo-series.jq" . | nindent 4 }}
+    . as $in
+    | (.range // "24h") as $r
+    | ({"1h": [120, 30], "6h": [600, 36], "24h": [1800, 48], "7d": [14400, 42]}[$r] // [1800, 48]) as $sn
+    | $sn[0] as $step | $sn[1] as $n
+    | (now | floor) as $now
+    | ((($now / $step) | floor) * $step) as $cur
+    | ($cur - ($n - 1) * $step) as $from
+    {{- include "obs-slo-series.lines" . | nindent 4 }}
+    ((.spans // []) as $rows | chart($rows; lines($rows; .span_name; (.calls | num)); failed("spansError"); 0)) as $spans
+    | ((.attrs // []) as $rows | chart($rows; line("dropped attributes"; $rows; (.["dropped attributes"] | num)); failed("attrsError"); 0)) as $attrs
+    | ((.names // []) as $rows | chart($rows; line("dropped for their name"; $rows; (.dropped_name | num)); failed("namesError"); 0)) as $names
+    | ((.abandoned // []) as $rows | chart($rows; lines($rows; .SpanName; (.abandoned | num | if . == null then null else . * 100 end)); failed("abandonedError"); 0)) as $abandoned
+    | def total($c): [ $c.data[] | .v // 0 ] | add // 0;
+      def said($c; $ok; $none): if $c.state == "error" then "couldn’t read this" elif $c.state == "noSamples" then $none else $ok end;
+      def count($k; $one; $many): ($k | round) as $r | ($r | commas) + " " + (if $r == 1 then $one else $many end);
+      def pct: (. * 10 | round) / 10 | tostring;
+      (total($names)) as $dropped
+    | ([ $abandoned.data[] | select(.v != null) | .v ]) as $ab
+    | ($names.state == "error" or ($dropped > 0)) as $attention
+    | {
+        window: {range: $r, from: $from, step: $step, current: $cur,
+                 label: ("DIAGNOSTICS · " + (spanWords[$r] // "last 24 hours") + " · one point per " + (stepWords[$r] // "30 minutes"))},
+        summary: {
+          attention: $attention,
+          text: ((if $attention then "Needs a look" else "All quiet" end) + " · "
+                 + ([ said($names; (if $dropped > 0 then count($dropped; "span"; "spans") + " dropped for their name, a naming mistake" else "0 spans dropped for their name" end); "no dropped-span counter in this window"),
+                      said($attrs; count(total($attrs); "attribute dropped"; "attributes dropped"); "no dropped-attribute counter in this window"),
+                      (if $abandoned.state == "ok" and ($ab | length) > 0 then "abandoned share " + (($ab | min) | pct) + "–" + (($ab | max) | pct) + " %" else said($abandoned; "no sampled interactions"; "no sampled interactions in this window") | "abandoned share: " + . end),
+                      said($spans; count(total($spans); "SLI span"; "SLI spans"); "no SLI spans in this window") ] | join(" · ")))
+        },
+        charts: {spans: $spans, attrs: $attrs, names: $names, abandoned: $abandoned}
+      }

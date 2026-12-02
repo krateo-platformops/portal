@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The SLI cut (scripts/vendor-sli-sql.py): it stops at the DASHBOARD SERIES marker.
+"""The SLI cut (scripts/vendor-sli-sql.py): it stops at the DASHBOARD SERIES marker; the series cut reads below it.
 
 Offline, on synthetic sources. Cases: statements below the marker are ignored; a source without the
 marker and with the same number of statements as NAMES still cuts (the pre-marker pin); a source
@@ -61,5 +61,33 @@ except SystemExit as e:
 check('no marker and extra statements fails naming the marker', got, 'marker')
 check('CONTROL: without the marker handling the series statements are counted (what NAMES rejects)',
       len(old_cut(text)) != N, True)
+
+
+# THE SERIES CUT: each statement under a tile marker, by tile id, from below the DASHBOARD SERIES line.
+def tiles(*ids, kind='SERIES'):
+    return ''.join(f'-- === {kind} tile={i} ===\n-- {i}: a heading\nSELECT {i}\nFROM t\nORDER BY ts;\n\n' for i in ids)
+
+
+body = src(N) + tiles('a', 'b') + '-- ##### a banner between tiles\n-- more\n\n' + tiles('c', kind='DIAGNOSTIC')
+got = v.cut_series(body)
+check('the series cut: one statement per tile, the heading and the `;` dropped', got, {'a': 'SELECT a\nFROM t\nORDER BY ts\n', 'b': 'SELECT b\nFROM t\nORDER BY ts\n', 'c': 'SELECT c\nFROM t\nORDER BY ts\n'})
+check('the SLI cut still sees only what is above the marker', len(v.cut(body)), N)
+
+
+def refused(text):
+    try:
+        v.cut_series(text); return 'cut'
+    except SystemExit as e:
+        return str(e)
+
+
+check('a source without the marker has no series', 'no `' + v.MARKER in refused(src(N, marker=False)), True)
+check('a statement above any tile marker is refused', 'above any tile marker' in refused(src(N) + 'SELECT x\nFROM t;\n'), True)
+check('a tile named twice is refused', 'appears twice' in refused(src(N) + tiles('a', 'a')), True)
+check('a tile with two statements is refused', 'more than one statement' in refused(src(N) + tiles('a')[:-1] + 'SELECT b\nFROM t;\n'), True)
+check('a tile statement that is not closed is refused', 'not closed' in refused(src(N) + '-- === SERIES tile=a ===\nSELECT a\n-- === SERIES tile=b ===\nSELECT b;\n'), True)
+check('every tile the HyperDX dashboard has is named here (12: 9 series, 3 diagnostics)', (len(v.SERIES), len(set(v.SERIES))), (12, 12))
+# CONTROL: the SLI cut alone would not hand the series over; and a tile added upstream is not silently dropped.
+check('CONTROL: the SLI cut returns no tile statements', all('tile' not in s for s in v.cut(body)), True)
 print(f'{"FAILED" if failed else "ok"}: {failed} failure(s)')
 sys.exit(1 if failed else 0)
