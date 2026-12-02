@@ -120,3 +120,10 @@ readerGroups: []
 # @schema
 layout:
   namespace: krateo-user-layouts
+
+# @schema
+# description: Where the blueprint onboarding records live: the ConfigMaps `blueprint-record-<name>` (one per onboarded blueprint) in this namespace, written by the onboarding wizard and guarded by acmp. /blueprints reads the names there, as the caller, to tell an onboarded blueprint from one installed outside the wizard ("Not onboarded"); a caller who may not read it simply sees no stage. No schema default: the default lives here.
+# type: object
+# @schema
+onboarding:
+  recordsNamespace: krateo-blueprint-records
