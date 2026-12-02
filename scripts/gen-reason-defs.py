@@ -66,7 +66,10 @@ import urllib.request
 # and this is the commit that adds Ready=False/TeardownAwaitingDecision (a remote definition's deletion held
 # because its target cannot be reached; #790's "registry or plain-https chart repo 5xx or 429" in the
 # Unavailable meaning is earlier in the same history). Re-pin to the tag that contains it once it exists.
-CORE_PROVIDER_REF = '4d5adf07273328bcb259810e55ad4d06bc316c75'
+# Then moved to d15c6c0397bb7f708c42a2edc81e3a83b87fc0a9 (core-provider main, #796): NumberOrStringPolicyChecked/TypeCheckFailed
+# has new meaning and action text, and TeardownAwaitingDecision is sinceVersion 2.13.158. Not in a release yet: re-pin to the tag
+# after 2.13.158.
+CORE_PROVIDER_REF = 'd15c6c0397bb7f708c42a2edc81e3a83b87fc0a9'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))

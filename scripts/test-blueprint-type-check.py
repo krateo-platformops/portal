@@ -4,8 +4,9 @@
 core-provider 2.13.157 writes the CompositionDefinition condition NumberOrStringPolicyChecked, only when the
 chart's schema has a number|string field: Checked (True), TypeCheckFailed (False), NotChecked (Unknown). It does
 NOT affect Ready. The blueprint page draws ONE warning under the header for TypeCheckFailed alone, with the
-condition's message verbatim and one plain line, "Writes of this kind can be refused until the chart's schema
-is fixed." (the admission policy has failurePolicy Fail). Checked, NotChecked, any other reason and no condition
+condition's message verbatim, core-provider's title and core-provider's own action as the body (the generated
+cdReasonAction, one source: no write is refused, so the hand-written "writes can be refused" line is gone, and
+so is the old advice to set compositionTypePolicy.actions to Warn). Checked, NotChecked, any other reason and no condition
 (an older core-provider) draw nothing: exceptions only, and no floor is needed.
 
 This runs, over the chart as rendered, blueprint-detail's filter, the page's mounted items and the Alert's
@@ -20,14 +21,41 @@ import subprocess
 import sys
 import tempfile
 
+import importlib.util
+
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(ROOT, 'helm', 'blueprints-page')
 JQ = os.environ.get('JQ', 'jq')
+_spec = importlib.util.spec_from_file_location('gen_reason_defs', os.path.join(HERE, 'gen-reason-defs.py'))
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
 ID = 'alert-blueprint-detail-type-check'
+TITLE = "This blueprint's number-or-string admission policy has type-check warnings"
+OLD_LINE = 'can be refused until'
+OLD_ADVICE = 'compositionTypePolicy.actions to Warn'
 MESSAGE = 'ValidatingAdmissionPolicy shops-number-or-string: expression type check: found no matching overload for _+_ applied to (int, string)'
+
+
+def upstream_action():
+    """core-provider's action for NumberOrStringPolicyChecked=False/TypeCheckFailed, from the JSON at the generator's pin."""
+    doc = gen.load_tables()[gen.CD]
+    return next(e['action'] for e in doc['reasons']
+                if (e['condition'], e['status'], e['reason']) == ('NumberOrStringPolicyChecked', 'False', 'TypeCheckFailed'))
+
+
+def rendered_text(chart):
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', chart, copy], check=True)
+        meta = os.path.join(copy, 'Chart.yaml')
+        text = open(meta, encoding='utf-8').read()
+        for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
+            text = text.replace(ph, '0.0.0-test')
+        open(meta, 'w', encoding='utf-8').write(text)
+        return subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=True).stdout
 
 
 def render(chart):
@@ -71,6 +99,7 @@ def nsc(status, reason, message=''):
 def main():
     docs = render(CHART)
     bad = []
+    ACTION = upstream_action()
 
     def check(label, got, want):
         if got != want:
@@ -91,6 +120,10 @@ def main():
                 drawn[t['forPath']] = jq(expr(alert, t['forPath']), out)
         return mounted, drawn
 
+    for name, chart in (('blueprints-page', CHART), ('portal', os.path.join(ROOT, 'helm', 'portal'))):
+        text = rendered_text(chart)
+        check(f'{name}: the old sentence and the Warn advice appear nowhere in the rendered chart',
+              (OLD_LINE in text, OLD_ADVICE in text.replace('\\u0027', "'")), (False, False))
     check('the chart carries the Alert', alert is not None, True)
     if alert is None:
         return 1
@@ -98,7 +131,7 @@ def main():
     check('TypeCheckFailed: mounted under the header', mounted[:2], ['blueprint-detail-page-header', ID])
     check('TypeCheckFailed: a warning with the message verbatim, the reason as its tag and the one plain line',
           (w['type'], w['title'], w['description'], w['tag'], w['details'], w['showIcon']),
-          ('warning', 'The number|string type check failed', "Writes of this kind can be refused until the chart's schema is fixed.", 'TypeCheckFailed', MESSAGE, True))
+          ('warning', TITLE, ACTION, 'TypeCheckFailed', MESSAGE, True))
     # It sits beside a failed Ready (it does not affect Ready) and does not replace that Alert.
     failed = compdef(nsc('False', 'TypeCheckFailed', MESSAGE))
     failed['status']['conditions'][0] = {'type': 'Ready', 'status': 'False', 'reason': 'Unavailable', 'message': 'x'}
