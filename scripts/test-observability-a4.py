@@ -950,6 +950,9 @@ Y_TITLES = {
     'sp-dep-marks': 'marks', 'sp-dep-records': 'records', 'sp-fallthrough': 'requests', 'sp-http-mean': 'seconds', 'sp-http-status': 'responses',
     'sp-informer-freshness': 'seconds', 'sp-informer-stale': 'GVRs', 'sp-l1-lookups': 'lookups', 'sp-log-levels': 'lines', 'sp-queue-depth': 'items',
     'sp-refresher-outcomes': 'refreshes', 'sp-uaf-declines': 'requests',
+    # The SLOs tab's trend charts (test-obs-slo-series.py): a p95 in ms, a share in percent, a count of calls.
+    'obs-slo-ui-p95': 'ms', 'obs-slo-api-p95': 'ms', 'obs-slo-api-fail': '%', 'obs-slo-wf-fail': '%', 'obs-slo-wf-4xx': 'calls',
+    'obs-slo-spans': 'calls', 'obs-slo-attrs': 'attributes', 'obs-slo-names': 'spans', 'obs-slo-abandoned': '%',
 }
 
 
