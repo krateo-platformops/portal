@@ -70,6 +70,9 @@ spec:
         version: $version,
         stage: $stage,
         tenants: $tenants,
+        # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written
+        # back, because dropping one would be a removal and the guard refuses that; the page says they are no longer present.
+        gone: ($tenants - [ (.tenantNamespaces // [])[] | .user ] | unique),
         total: (eligibleTenants | length),
         lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
                    elif ($fresh | not) then { label: ("Not tested for " + $version), at: "" }

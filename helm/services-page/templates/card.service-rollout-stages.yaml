@@ -52,6 +52,7 @@ spec:
     extraStatus: default
     allowedResources:
     - forms
+    - alerts
     items: []
   widgetDataTemplate:
   - forPath: extra
@@ -59,9 +60,15 @@ spec:
   - forPath: extraStatus
     expression: '${ if .stage >= 2 then "success" else "default" end }'
   - forPath: items
-    expression: '${ if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "service-rollout-form-stage-2" } ] else [] end }'
+    expression: '${ (if (.gone // []) | length > 0 then [ { resourceRefId: "service-rollout-gone" } ] else [] end) + (if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "service-rollout-form-stage-2" } ] else [] end) }'
   resourcesRefs:
     items:
+    - id: service-rollout-gone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-rollout-gone
+      namespace: {{ $nsv }}
+      resource: alerts
+      verb: GET
     - id: service-rollout-form-stage-2
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: service-rollout-form-stage-2

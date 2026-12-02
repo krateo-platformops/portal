@@ -141,7 +141,7 @@ def main():
     check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, 'openstack.stage': 'selected'}))[-1], 'service-rollout-withdraw-note')
     check('route', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras']), ('/services/{service}/rollout', ['service']))
     st = lambda n: DOCS[('Card', f'service-rollout-stage-{n}')]  # noqa: E731
-    s2 = state(rollout={**PASSED, 'openstack.stage': 'selected', 'openstack.tenants': 'a'})
+    s2 = state(rollout={**PASSED, 'openstack.stage': 'selected', 'openstack.tenants': 'a'}, namespaces=[tenant_ns('tenant-a', 'a')])
     check('live / off', [tpl(st(n), s2, 'extra') for n in (1, 2, 3)], ['Live', 'Live', 'Off'])
     check('stage 2 form: from stage 1, and to add more at stage 2', ([i['resourceRefId'] for i in tpl(st(2), state(rollout=PASSED), 'items')], [i['resourceRefId'] for i in tpl(st(2), s2, 'items')]),
           (['service-rollout-form-stage-2'], ['service-rollout-form-stage-2']))
@@ -211,6 +211,24 @@ def main():
         check(f'{d["metadata"]["name"]}: a message that is the prefix already is kept', refusal('service-rollout: only rollout approvers can change a service\'s stage or tenants.', d), 'service-rollout: only rollout approvers can change a service\'s stage or tenants.')
         check(f'{d["metadata"]["name"]}: any other failure is shown as it came', refusal('connection refused', d), 'connection refused')
         check(f'{d["metadata"]["name"]}: no message is an empty one, not a crash', refusal(None, d), '')
+
+    # --- the guard's other messages, and what the page can send
+    unknown = 'admission webhook "x" denied the request: service-rollout: openstack: unknown stage bogus; use platform, selected or all.'
+    for d in (form, btn):
+        check(f'{d["metadata"]["name"]}: an unknown-stage refusal reads from the prefix on', refusal(unknown, d), 'service-rollout: openstack: unknown stage bogus; use platform, selected or all.')
+    sent = {o['value'] for o in ov if o['name'].endswith('.stage"]')} | {tpl(btn, s2, 'actions.rest[0].payload')['data']['openstack.stage']}
+    check('the page can only ever send selected or all (never an unknown stage, never platform)', sent <= {'selected', 'all'}, True)
+
+    # --- a tenant on the list whose namespace is gone (the trial reaper deleted it) stays, is said to be gone, and is written back
+    gnss = [tenant_ns('tenant-a', 'owner-a')]
+    sg = state(rollout={**PASSED, 'openstack.stage': 'selected', 'openstack.tenants': 'owner-a,owner-gone'}, namespaces=gnss)
+    check('a tenant whose namespace is gone is on the list and marked gone', (sg['tenants'], sg['gone']), (['owner-a', 'owner-gone'], ['owner-gone']))
+    check('a tenant that is still there is not marked gone', state(rollout={**PASSED, 'openstack.stage': 'selected', 'openstack.tenants': 'owner-a'}, namespaces=gnss)['gone'], [])
+    check('the page says so, naming it', tpl(DOCS[('Alert', 'service-rollout-gone')], sg, 'description'), 'owner-gone is on the Stage 2 list but its namespace no longer exists.')
+    check('the stage-2 card shows that note, with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['service-rollout-gone', 'service-rollout-form-stage-2'])
+    check('no note when none is gone', [i['resourceRefId'] for i in tpl(st(2), s2, 'items')], ['service-rollout-form-stage-2'])
+    check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
+    check('and it is not offered as a choice', 'owner-gone' in [o['value'] for o in options(gnss, {'items': [{'metadata': {'namespace': 'tenant-a'}}]})], False)
 
     # --- one ref, a PATCH of service-rollout, and only with a service
     for d in (form, btn):

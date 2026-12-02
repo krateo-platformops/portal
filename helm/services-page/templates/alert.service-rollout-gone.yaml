@@ -1,0 +1,24 @@
+{{/* Tenants on the Stage 2 list whose namespace no longer exists (the trial reaper deleted it). They stay on the list, and in what the
+     form writes back: taking one off is a withdraw, which is not supported yet and which acmp's guard refuses. The page says they are
+     no longer present instead of hiding them or dropping them. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-gone
+  namespace: {{ $.Values.rolloutNamespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $.Values.rolloutNamespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Some tenants are no longer present
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ (.gone // []) as $g | ($g | join(", ")) + (if ($g | length) == 1 then " is on the Stage 2 list but its namespace no longer exists." else " are on the Stage 2 list but their namespaces no longer exist." end) }'
+  resourcesRefs:
+    items: []
