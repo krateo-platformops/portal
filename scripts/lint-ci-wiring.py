@@ -13,6 +13,11 @@ EXEMPT below with its reason. An EXEMPT entry whose script is wired, or that no 
 
 Runs its own controls first: a script no workflow names fails, a script named only in a comment fails, an exempt one
 passes, a stale exemption fails. Usage: lint-ci-wiring.py [root]. Exit code = findings.
+
+ALSO: every workflow that runs in the merge queue (merge_group) and has two or more jobs ends in `<name>-result`, a
+job that needs EVERY other job of the workflow. The merge queue's required checks are those result jobs; a job added
+without being put in that `needs:` would run, not be required, and nothing would say so. Same controls style: a job
+missing from needs fails, a missing result job fails, a result job without always() fails.
 """
 if __name__ == '__main__':
     import _args
@@ -21,6 +26,8 @@ import glob
 import os
 import re
 import sys
+
+import yaml
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -69,18 +76,78 @@ def controls():
     return problems
 
 
+def triggers(doc):
+    on = doc.get('on', doc.get(True))
+    return set(on) if isinstance(on, (dict, list)) else {on}
+
+
+def result_job_findings(path, doc):
+    """A workflow that runs in the merge queue and has two or more jobs must end in `<name>-result`: it needs
+    EVERY other job, runs `if: always()`, and judges `toJSON(needs)`. Else a job added later runs but is not
+    required, and nothing says so."""
+    if 'merge_group' not in triggers(doc):
+        return []
+    jobs = doc.get('jobs') or {}
+    result = f"{doc['name']}-result"
+    others = [j for j in jobs if j != result]
+    if result not in jobs and len(others) < 2:
+        return []   # a single-job workflow: that job's own name is its required check
+    if result not in jobs:
+        return [f'{path}: no job `{result}` (a merge_group workflow with {len(others)} jobs needs one that needs: {", ".join(others)})']
+    job, found = jobs[result], []
+    needs = job.get('needs') or []
+    needs = {needs} if isinstance(needs, str) else set(needs)
+    for j in sorted(set(others) - needs):
+        found.append(f'{path}: job `{j}` is not in `{result}` needs: it would run but never be required')
+    for j in sorted(needs - set(others)):
+        found.append(f'{path}: `{result}` needs `{j}`, which is not a job of this workflow')
+    if 'always()' not in str(job.get('if')):
+        found.append(f'{path}: `{result}` must be `if: always()`, or a failed job leaves it skipped (a pass)')
+    if 'toJSON(needs)' not in str(job.get('steps')):
+        found.append(f'{path}: `{result}` must judge `toJSON(needs)` so every needed job is read, and printed')
+    if 'name' in job:
+        found.append(f'{path}: `{result}` must not set `name:`: the required check is the job id')
+    return found
+
+
+GOOD = {'name': 'w', 'on': {'merge_group': None, 'pull_request': None}, 'jobs': {
+    'a': {}, 'b': {}, 'w-result': {'if': 'always()', 'needs': ['a', 'b'], 'steps': [{'env': {'N': '${{ toJSON(needs) }}'}}]}}}
+
+
+def result_controls():
+    import copy
+    bad = []
+    if result_job_findings('c', GOOD):
+        bad.append('control: a complete result job must pass')
+    planted = copy.deepcopy(GOOD); planted['jobs']['c'] = {}
+    if not any('`c` is not in' in f for f in result_job_findings('c', planted)):
+        bad.append('control: a job missing from needs must fail')
+    nores = copy.deepcopy(GOOD); del nores['jobs']['w-result']
+    if not result_job_findings('c', nores):
+        bad.append('control: a missing result job must fail')
+    noalways = copy.deepcopy(GOOD); noalways['jobs']['w-result']['if'] = 'success()'
+    if not result_job_findings('c', noalways):
+        bad.append('control: a result job without always() must fail')
+    nopr = copy.deepcopy(GOOD); nopr['on'] = {'pull_request': None}; del nopr['jobs']['w-result']
+    if result_job_findings('c', nopr):
+        bad.append('control: a workflow outside the merge queue is not judged')
+    return bad
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else REPO
-    bad = controls()
+    bad = controls() + result_controls()
     if bad:
         print('\n'.join(bad))
         return len(bad)
     scripts = {os.path.basename(p) for pat in ('test-*.py', 'lint-*.py') for p in glob.glob(os.path.join(root, 'scripts', pat))}
     texts = [open(p, encoding='utf-8').read() for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.y*ml'))]
     findings = check(scripts, texts, EXEMPT)
+    for p in sorted(glob.glob(os.path.join(root, '.github', 'workflows', '*.y*ml'))):
+        findings += result_job_findings(os.path.relpath(p, root), yaml.safe_load(open(p, encoding='utf-8')))
     for f in findings:
         print(f'FAIL: {f}')
-    print(f'{"FAIL" if findings else "ok"}: {len(scripts)} test/lint scripts, {len(findings)} not wired')
+    print(f'{"FAIL" if findings else "ok"}: {len(scripts)} test/lint scripts, {len(findings)} findings')
     return len(findings)
 
 

@@ -62,18 +62,25 @@ import re
 import subprocess
 import tempfile
 import urllib.parse
+from datetime import datetime, timedelta, timezone
 
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
+_ts = importlib.util.spec_from_file_location('timeswitch', os.path.join(os.path.dirname(os.path.abspath(__file__)), '_timeswitch.py'))
+timeswitch = importlib.util.module_from_spec(_ts)
+_ts.loader.exec_module(timeswitch)
 NS = 'krateo-system'
 FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
 SHARED = [('_agents-gateway.tpl', 'portal-agents'), ('_audit.tpl', 'audit-page')]
 GATES = ['Incidents', 'Alerts', 'Agents', 'Reviews', 'Compositions']
 ALL_GATES = GATES + ['Clusters']
-TODAY = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%d')
+# The browser's clock for what a person sees: FIXED, so a test reads the same result on any day (the RESTAction no
+# longer reads `now`: it sends instants and the browser decides, frontend 1.8.176). CLOCK is what a case changes.
+CLOCK = {'now': datetime(2026, 12, 2, 10, 0, 0, tzinfo=timezone.utc), 'tz': 'UTC'}
+TODAY = CLOCK['now'].strftime('%Y-%m-%d')
 
 failures = []
 
@@ -321,7 +328,8 @@ def resolved(name, kind, out):
     for entry in doc['spec'].get('widgetDataTemplate') or []:
         program = query(entry['expression'])
         data[entry['forPath']] = jq(program, out) if program else entry['expression']
-    return data
+    # The browser writes the time switches of what it was handed, on its own clock and in its own zone (WidgetRenderer).
+    return timeswitch.resolve_tree(data, CLOCK['now'], CLOCK['tz'])
 
 
 def page(out):
@@ -438,8 +446,73 @@ def _():
     check('present: the prompt covers every source', prompt,
           'Brief me on what needs me on my platform: 5 open incidents from 2 alerts, 3 of them from probe; '
           '1 alert firing (Probe failing); 1 agent not reachable through the gateway (nightly-review-agent: not routed · no Allow rule), '
-          '1 tool server not Accepted (cujbench-evidence); 4 review proposals waiting for a decision (1 new today) and 1 with a change request open; '
+          '1 tool server not Accepted (cujbench-evidence); 4 review proposals waiting for a decision and 1 with a change request open; '
           'no composition needing attention (79 of 82 Ready). Tell me what to look at first and why, grounded in the evidence on those pages.')
+
+
+# --- 1b. "new today" is the viewer's day, decided by the browser ---------------------------------------
+@case('the inbox reads no clock: new today is counted in the browser')
+def _():
+    # 1. No jq `now` in any program of the chart's RESTAction (the lint's own scanner, so the two cannot disagree).
+    lint = importlib.util.spec_from_file_location('lintjq', os.path.join(HERE, 'lint-jq-time.py'))
+    mod = importlib.util.module_from_spec(lint)
+    lint.loader.exec_module(mod)
+    ra = named(DASH, 'RESTAction', 'dashboard-inbox')
+    reads = [where for where, program in mod.programs(ra) if mod.scan(program)[1]]
+    check('the RESTAction reads no jq `now`', reads, [])
+    # 2. What it sends: the creation times of the proposals waiting for a decision, and no count.
+    out = inbox()
+    check('it sends when each waiting proposal was created, not how many are new', (out['reviews'].get('createdAt'), 'newToday' in out['reviews']),
+          (','.join(['2026-11-01T10:00:00Z'] * 2 + [TODAY + 'T01:00:00Z'] + ['2026-11-01T10:00:00Z']), False))
+    # 3. The card carries the token, and the browser writes the count for ITS day: the same cached data, before and after midnight.
+    card = lambda: page(out)['cards'][3]['subPrimaryText']  # noqa: E731
+    seen = {}
+    for label, now, tz in [('UTC 23:59:59 on the day', '2026-12-02T23:59:59+00:00', 'UTC'), ('UTC 00:00:01 the next day', '2026-12-03T00:00:01+00:00', 'UTC'),
+                           ('Rome 23:59:59 on the day', '2026-12-02T22:59:59+00:00', 'Europe/Rome'), ('Rome 00:00:01 the next day', '2026-12-02T23:00:01+00:00', 'Europe/Rome'),
+                           ('Los Angeles 23:59:59 on the 1st', '2026-12-02T07:59:59+00:00', 'America/Los_Angeles'),
+                           ('Los Angeles 00:00:01 on the 2nd', '2026-12-02T08:00:01+00:00', 'America/Los_Angeles')]:
+        CLOCK.update(now=datetime.fromisoformat(now), tz=tz)
+        seen[label] = card().split(' · ')[0]
+    CLOCK.update(now=datetime(2026, 12, 2, 10, 0, 0, tzinfo=timezone.utc), tz='UTC')
+    # The proposal was created at 01:00Z on the 2nd: that is the 2nd in UTC and Rome, but 17:00 on the 1st in Los Angeles.
+    check('new today flips at the VIEWER\'s midnight, from the one cached result', seen, {
+        'UTC 23:59:59 on the day': '1 new today', 'UTC 00:00:01 the next day': '0 new today',
+        'Rome 23:59:59 on the day': '1 new today', 'Rome 00:00:01 the next day': '0 new today',
+        'Los Angeles 23:59:59 on the 1st': '1 new today', 'Los Angeles 00:00:01 on the 2nd': '0 new today'})
+    # 4. A proposal created at 23:30Z on the 1st is the 2nd in Rome and the 1st in UTC: the viewer's day, not the server's.
+    edge = {'proposals': {'items': [proposal('late', 'Proposed', created='2026-12-01T23:30:00Z')]}}
+    out2 = inbox(raw=edge)
+    CLOCK.update(tz='Europe/Rome')
+    rome = page(out2)['cards'][-1]['subPrimaryText'].split(' · ')[0]
+    CLOCK.update(tz='UTC')
+    utc = page(out2)['cards'][-1]['subPrimaryText'].split(' · ')[0]
+    CLOCK.update(tz='UTC')
+    check('the same proposal is new today in Rome and not in UTC', (rome, utc), ('1 new today', '0 new today'))
+    # 5. The Ask Agentiko prompt goes to an agent, not through the browser's token writer: it carries no token and no count.
+    prompt = page(out)['ask'][1]
+    check('the prompt carries no token and no "new today"', ('{count' in prompt, 'new today' in prompt, '{until' in prompt), (False, False, False))
+
+
+@case('the time switches port matches the frontend (its own vectors)')
+def _():
+    ts = timeswitch
+    at = lambda iso: datetime.fromisoformat(iso.replace('Z', '+00:00'))  # noqa: E731
+    end = '2026-12-02T12:00:00Z'
+    token = f'plan {{until:{end}|trial}}{{from:{end}|ended}}'
+    got = [ts.resolve_text(token, at(t)) for t in ('2026-12-02T11:59:59.999Z', end, '2026-12-02T12:00:00.001Z')]
+    check('until/from flip exactly at the instant', got, ['plan trial', 'plan ended', 'plan ended'])
+    nested = f'{{until:{end}|Ends {{ago:{end}}}}}{{from:{end}|Ended}}'
+    check('nested: an {ago:} stays for the text widget', ts.resolve_text(nested, at('2026-12-02T11:00:00Z')), f'Ends {{ago:{end}}}')
+    check('escapes inside a switch only', (ts.resolve_text(f'{{from:{end}|a \\{{b\\}} c}}', at('2026-12-03T00:00:00Z')), ts.resolve_text('x \\{ y', at(end))),
+          ('a {b} c', 'x \\{ y'))
+    check('unreadable stays as written', ts.resolve_text('{until:2026-13-45T99:99:99Z|x}', at(end)), '{until:2026-13-45T99:99:99Z|x}')
+    now = at('2026-12-02T10:00:00Z')
+    check('today in Rome / UTC / Los Angeles', [ts.resolve_text('{count:today:2026-12-01T23:30:00Z}', now, tz) for tz in ('Europe/Rome', 'UTC', 'America/Los_Angeles')], ['1', '0', '0'])
+    check('a date alone is that day; garbage is not counted; empty is 0', [ts.resolve_text(t, now) for t in (
+        '{count:today:2026-12-02,2026-12-01}', '{count:today:soon,5,,2026-13-45}', '{count:today:}')], ['1', '0', '0'])
+    tree = {'items': [{'resourceRefId': 'open', 'showUntil': end}, {'resourceRefId': 'ended', 'showFrom': end}, {'resourceRefId': 'always'}]}
+    check('showFrom / showUntil', [[i['resourceRefId'] for i in ts.resolve_tree(tree, at(t))['items']] for t in ('2026-12-02T11:59:59Z', end)],
+          [['open', 'always'], ['ended', 'always']])
 
 
 # --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden in --------------------------
@@ -936,7 +1009,7 @@ def cap_out(quotas=None, ns='team-a', errors=None):
 def ra_defs():
     """The RESTAction filter's own defs (everything before the program's first binding)."""
     f = RA['filter']
-    return f[:f.index('(now | todate')]
+    return f[:f.index('((.projects // "") | tostring) as $projects')]
 
 
 @case('capacity: one namespace with a quota')

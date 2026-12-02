@@ -1,10 +1,14 @@
 # jq `now` readers, allowed by scripts/lint-jq-time.py. One line per document: Kind/name, a category, the reason.
-# window   a query or series window ending now          unique   a per-call unique value, never shown as a time
-# stamp    a time written to a resource, not read back   verdict  a threshold judgment: FROZEN WHILE CACHED
-#          (snowplow caches a result: lazy L1 TTL 3600 s, no resync), not fixable without a client-side threshold,
-#          each one needs a decision. An age TEXT is never allowed here: pass the ISO time through ({ago:} tokens,
+# window   a query or series window ending now, or a MEMBERSHIP: which rows a list or chip shows. Resolved live on every
+#          view and never cached (snowplow #1704), so it cannot go stale.
+# unique   a per-call unique value, never shown as a time        stamp    a time written to a resource, not read back
+# verdict  a threshold judgment whose answer is shown (ended, overdue, today): move it to the browser, which decides
+#          from the instants the server sends ({until:<ISO>|..}, {from:<ISO>|..}, {count:today:<ISO>,..}, showFrom,
+#          showUntil: frontend 1.8.176). An age TEXT is never allowed here: pass the ISO time through ({ago:} tokens,
 #          format: ago). The lint fails on a stale entry (a document that no longer reads `now`).
 Button/component-detail-restart	stamp	restartedAt annotation written to the Deployment on click; written, never read back as an age
+Button/incident-rem-run-apply	unique	a unique name suffix (seconds) for the IncidentApply CR created on click (resourcesRefsTemplate); never shown as a time
+Button/reviews-run-now	unique	a unique name suffix (seconds) for the manual review Job created on click (resourcesRefsTemplate); never shown as a time
 Form/request-new	unique	a unique name suffix (seconds) for the ticket CR; never shown
 LineChart/incidents-ttr	window	the weekly bucket axis ends this week; a series axis, not an age
 RESTAction/agents-cost	window	ClickHouse query range and bucket axis ending now
@@ -13,15 +17,13 @@ RESTAction/audit-records	window	ClickHouse query range and bucket axis ending no
 RESTAction/blueprint-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/controller-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/portal-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
-RESTAction/composition-detail	verdict	the Access card is "ended" when status.expiresAt <= now (access.ended): FROZEN WHILE CACHED; needs a client-side threshold or a decision
-RESTAction/dashboard-inbox	verdict	newToday counts what was created on today's UTC date: frozen across midnight while cached
-RESTAction/incidents-list	verdict	counts of incidents active/closed within the range chip and opened in the last 24 h compare timestamps to now: frozen while cached
-RESTAction/obs-alerts	verdict	"back to ok within 24 h" and the series axis compare to now: frozen while cached
+RESTAction/incidents-list	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
+RESTAction/obs-alerts	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/obs-reconcile-metrics	window	the metrics window and step end now
-RESTAction/obs-reconciliation	verdict	a composition is OVERDUE when its last reconcile is over 5 min before now (counts, icon, chip): frozen while cached; the age text is a browser token now
+RESTAction/obs-reconciliation	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/obs-resource-usage-series	window	ClickHouse query window and bucket axis ending now
 RESTAction/obs-slo	window	the SLO window [now - range, now + 1 s) of its ClickHouse queries
-RESTAction/platform-reviews	verdict	the Today flag (UTC date) and the decisions counted within the range chip compare to now: frozen while cached
+RESTAction/platform-reviews	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/sp-authz-memo	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-cache-evictions	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-cache-size	window	ClickHouse query window: the bucket-aligned end of the range chip
@@ -36,5 +38,4 @@ RESTAction/sp-log-levels	window	ClickHouse query window: the bucket-aligned end 
 RESTAction/sp-queue-depth	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-refresher-outcomes	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-uaf-declines	window	ClickHouse query window: the bucket-aligned end of the range chip
-RESTAction/tenant-trial	verdict	`expired` (expiresAt <= now) and the orange under 48 h (secondsLeft): frozen while cached; the countdown text is a browser token now
 RESTAction/zendesk-requests	window	the trend bucket axis and its "since" cut
