@@ -89,5 +89,14 @@ check('a tile statement that is not closed is refused', 'not closed' in refused(
 check('every tile the HyperDX dashboard has is named here (12: 9 series, 3 diagnostics)', (len(v.SERIES), len(set(v.SERIES))), (12, 12))
 # CONTROL: the SLI cut alone would not hand the series over; and a tile added upstream is not silently dropped.
 check('CONTROL: the SLI cut returns no tile statements', all('tile' not in s for s in v.cut(body)), True)
+
+# THE PIN: tag, commit and the file's git blob sha.
+check('the blob sha is git\'s (`printf "hello\\n" | git hash-object --stdin`)', v.blob_sha(b'hello\n'), 'ce013625030ba8dba906f756967f9e9ca394464a')
+check('CONTROL: another byte, another blob', v.blob_sha(b'hello\r\n') != v.blob_sha(b'hello\n'), True)
+check('the pin names a tag, a commit and a blob', sorted(v.pin()), ['blob', 'commit', 'tag'])
+check('the pinned blob is a 40-hex git sha, the commit another', all(len(v.pin()[k]) == 40 and set(v.pin()[k]) <= set('0123456789abcdef') for k in ('blob', 'commit')), True)
+old, new = src(N) + tiles('a', 'b'), src(N) + tiles('a', 'b').replace('SELECT b', 'SELECT b, c')
+check('upstream drift names the tile that changed (and not the one that did not)', v.tiles_changed(old, new), ['b'])
+check('CONTROL: an unchanged source drifts nowhere', v.tiles_changed(old, old), [])
 print(f'{"FAILED" if failed else "ok"}: {failed} failure(s)')
 sys.exit(1 if failed else 0)

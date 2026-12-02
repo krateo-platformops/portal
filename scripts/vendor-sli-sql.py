@@ -8,7 +8,15 @@ statement in helm/observability-page/files/slo/, cut from the file at the commit
 
   vendor-sli-sql.py            re-cut the statements from the pinned commit and write them
   vendor-sli-sql.py --check    fail if the vendored files differ from that cut (CI)
-  vendor-sli-sql.py --pin SHA  move the pin to SHA, then re-cut
+  vendor-sli-sql.py --pin SHA --tag TAG   move the pin to the commit SHA (release TAG), then re-cut
+  vendor-sli-sql.py --check --verify-tag  also: the tag still points at that file (GitHub's own blob sha of
+                                          the path at the tag), not only the commit (CI, network)
+  vendor-sli-sql.py --upstream            fail when observability's main has moved past the pin: the file's
+                                          blob there differs (the daily run; read what changed, then move the pin)
+
+THE PIN is files/slo/SOURCE: the release TAG, the COMMIT it points at and the git BLOB sha of the file there. The
+blob names the file's exact bytes, so a pin that was edited by hand, a file that was re-cut from other bytes, or a
+tag that was moved is a red --check, not a silent change of what the tab asks ClickHouse.
 
 THE CUT. A statement runs from its first line that is neither blank nor a `--` comment to the line
 that ends with `;`, which is dropped. Comments between statements (each statement's heading) are
@@ -29,6 +37,8 @@ version older than that has no series statements and no marker. If the marker is
 file has more statements than NAMES, the cut fails and says so, rather than guessing which
 statements are SLIs.
 """
+import hashlib
+import json
 import os
 import re
 import sys
@@ -70,17 +80,46 @@ SERIES = [
 TILE = re.compile(r'^-- === (SERIES|DIAGNOSTIC) tile=(\S+) ===\s*$')
 
 
-def pinned():
+def pin():
+    """{tag, commit, blob} from SOURCE."""
+    out = {}
     for line in open(SOURCE, encoding='utf-8'):
-        if line.startswith('commit: '):
-            return line.split(':', 1)[1].strip()
-    raise SystemExit(f'{SOURCE}: no "commit:" line')
+        key, _, value = line.partition(':')
+        if key in ('tag', 'commit', 'blob'):
+            out[key] = value.strip()
+    missing = [k for k in ('tag', 'commit', 'blob') if k not in out]
+    if missing:
+        raise SystemExit(f'{SOURCE}: no {", ".join(missing)} line')
+    return out
+
+
+def pinned():
+    return pin()['commit']
+
+
+def blob_sha(data):
+    """git's blob id of these bytes: what GitHub calls the file's sha."""
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+
+def fetch_bytes(ref):
+    url = f'https://raw.githubusercontent.com/{REPO}/{ref}/{PATH}'
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        return resp.read()
 
 
 def fetch(sha):
-    url = f'https://raw.githubusercontent.com/{REPO}/{sha}/{PATH}'
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        return resp.read().decode('utf-8')
+    return fetch_bytes(sha).decode('utf-8')
+
+
+def api_blob(ref):
+    """GitHub's own blob sha of the file at a tag or branch (the contents API)."""
+    request = urllib.request.Request(f'https://api.github.com/repos/{REPO}/contents/{PATH}?ref={ref}',
+                                     headers={'Accept': 'application/vnd.github+json'})
+    if os.environ.get('GITHUB_TOKEN'):
+        request.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+    with urllib.request.urlopen(request, timeout=30) as resp:
+        return json.load(resp)['sha']
 
 
 def cut(text):
@@ -143,19 +182,52 @@ def cut_series(text):
     return out
 
 
+def tiles_changed(old, new):
+    """Which statements and tiles differ between two sources, by name (for the daily run's message)."""
+    before = dict(zip(NAMES, cut(old))); after = dict(zip(NAMES, cut(new)))
+    before.update(cut_series(old)); after.update(cut_series(new))
+    return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+
+
 def main(argv):
+    if '--upstream' in argv:
+        have, mine = pin(), None
+        main_bytes = fetch_bytes('main')
+        now = blob_sha(main_bytes)
+        if now == have['blob']:
+            print(f'[PASS] observability main has not moved past the pin ({have["tag"]}, blob {have["blob"][:12]})')
+            return 0
+        try:
+            changed = tiles_changed(fetch(have['commit']), main_bytes.decode('utf-8'))
+        except SystemExit as exc:
+            changed = [f'(could not tell which: {exc})']
+        print(f'[FAIL] observability main has moved past the pin: {PATH} is blob {now[:12]} there, {have["blob"][:12]} here '
+              f'({have["tag"]}). Statements or tiles that differ: {", ".join(changed) or "none, only comments or layout"}. '
+              'Decide what the tab shows of the change, then run scripts/vendor-sli-sql.py --pin <commit> --tag <tag>.')
+        return 1
     if '--pin' in argv:
         sha = argv[argv.index('--pin') + 1]
+        tag = argv[argv.index('--tag') + 1] if '--tag' in argv else ''
+        if not tag:
+            raise SystemExit('--pin needs --tag: the release the commit belongs to')
         with open(SOURCE, 'w', encoding='utf-8') as fh:
             fh.write(f'# Cut by scripts/vendor-sli-sql.py; edit only through it.\n'
-                     f'repo: {REPO}\npath: {PATH}\ncommit: {sha}\n')
-    sha = pinned()
-    fetch_cached = fetch(sha)
+                     f'repo: {REPO}\npath: {PATH}\ntag: {tag}\ncommit: {sha}\nblob: {blob_sha(fetch_bytes(sha))}\n')
+    have = pin()
+    sha = have['commit']
+    raw = fetch_bytes(sha)
+    fetch_cached = raw.decode('utf-8')
     statements = cut(fetch_cached)
     if len(statements) != len(NAMES):
         raise SystemExit(f'{PATH}@{sha[:12]} has {len(statements)} statements; this tab names {len(NAMES)} '
                          f'({", ".join(NAMES)}). Name the new one in NAMES and give it a tile, or drop it there.')
     problems = []
+    if blob_sha(raw) != have['blob']:
+        problems.append(f'{PATH}@{sha[:12]} is blob {blob_sha(raw)[:12]}, the pin says {have["blob"][:12]}: the pin was edited, or the commit does not hold the file it names')
+    if '--verify-tag' in argv:
+        at_tag = api_blob(have['tag'])
+        if at_tag != have['blob']:
+            problems.append(f'the tag {have["tag"]} points at {PATH} blob {at_tag[:12]}, the pin says {have["blob"][:12]}: the tag moved')
     for name, stmt in zip(NAMES, statements):
         path = os.path.join(DIR, name + '.sql')
         if '--check' in argv:
