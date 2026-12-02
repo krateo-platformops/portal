@@ -1,14 +1,14 @@
 {{/* THE TENANTS TABLE (approved mockup C6, "Tenants" card; platform admins only): one row per tenant, its
      compositions by health state and its quota in use.
 
-     WHO SEES IT. A PERMISSION, not a group: the caller may `list` every composition kind cluster-wide
-     (`mayList`, a SelfSubjectAccessReview per kind with no namespace, which is what a cluster-wide list needs,
-     the same probe blueprint-palette makes). `admin` is true when there is at least one kind and every one is
-     allowed; a probe that could not be answered is not an allow, so the card fails closed. For anyone else the
-     answer is `{ admin: false }` and nothing else: the Namespace and quota reads are not made (their iterators
-     are gated on `admin`) and no tenant name or count leaves this RESTAction. The compositions are read, as
-     everywhere, narrowed per item to the caller (the same two stages every list uses, shared with the inbox's
-     stage cache), so a person who is not an admin never has another tenant's compositions in hand at all.
+     WHO SEES IT. A PERMISSION, not a group: the caller may `list` every composition cluster-wide, which is
+     `access.admin.allowed` (snowplow#1730, declared once in portal.adminAccessDecl, _admin-access.tpl; TODO there:
+     nothing declares it yet, so until it ships the gate reads as "not an admin" and every caller has today's page).
+     For anyone else the answer is `{ admin: false }` and nothing else: the Namespace and quota reads are not made
+     (their iterators start with portal.adminAccessGate and yield nothing) and no tenant name or count leaves this
+     RESTAction. The compositions are read, as everywhere, narrowed per item to the caller (the same two stages every
+     list uses, shared with the inbox's stage cache), so a person who is not an admin never has another tenant's
+     compositions in hand at all.
 
      WHAT A TENANT IS. A namespace labelled `krateo.io/tenant` belongs to a tenant; its name is the namespace's
      `krateo.io/tenant-user` label (acmp's onboarding policy writes it), or the namespace's own name where that
@@ -39,28 +39,13 @@ metadata:
 spec:
   api:
     {{- include "dashboard.compositionStages" . | nindent 4 }}
-    {{/* The permission probe, one per composition kind. The path has no namespace: "may I list this kind in
-         every namespace". Dialled as the caller (no endpointRef, no userAccessFilter), which is the point. */}}
-    - name: mayList
-      dependsOn:
-        name: crds
-        iterator: ".crds"
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: mayListError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "composition.krateo.io", resource: .plural, verb: "list"}}} | tojson }'
-      filter: '[{allowed: (.mayList.status.allowed == true)}]'
     {{/* The tenants' namespaces, under the same userAccessFilter the namespace picker uses (where the caller
-         may list a composition kind), and read ONLY for an admin: the iterator yields one element when the
-         probes above all said yes and none otherwise, so no request is made for anyone else (lint-ra-paths). */}}
+         may list a composition kind), and read ONLY for an admin: the iterator yields one element for an admin
+         and none otherwise, so no request is made for anyone else (lint-ra-paths). */}}
     - name: namespaces
       dependsOn:
-        name: mayList
-        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]'
+        name: ""
+        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
       path: /api/v1/namespaces
       verb: GET
       userAccessFilter:
@@ -75,8 +60,8 @@ spec:
          the namespaces; admin only. */}}
     - name: quotas
       dependsOn:
-        name: mayList
-        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]'
+        name: ""
+        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
       path: /api/v1/resourcequotas
       verb: GET
       userAccessFilter:
@@ -89,6 +74,7 @@ spec:
       errorKey: quotasError
   filter: |
     include "quantity";
+    {{- include "portal.adminAccessDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
@@ -110,8 +96,7 @@ spec:
                      | (if $used == null then "—" elif $used == 0 then "0" else (($used / $hu[1]) | rnd(10) | tostring) end) + " of " + ($hard | bytesIn($hu))
                    end) }
       end;
-    (.mayList // []) as $may
-    | (($may | length) > 0 and all($may[]; .allowed == true)) as $admin
+    isAdmin as $admin
     | if ($admin | not) then
         { admin: false, show: false, state: "hidden", error: "", total: 0, more: 0, summary: "", rows: [] }
       else

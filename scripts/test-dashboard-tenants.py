@@ -2,11 +2,12 @@
 """The Dashboard's Tenants card (approved mockup C6, admins only), over the chart's OWN jq.
 
 WHAT IT GUARDS.
-  - WHO SEES IT. A permission, not a group: the caller may list every composition kind cluster-wide
-    (one SelfSubjectAccessReview per kind). One kind denied, a probe with no answer, or no kind at all is
-    "not an admin": the RESTAction answers `{ admin: false }` and nothing else (no tenant name, no count, no
-    quota), the Namespace and quota reads are NOT made (their iterators yield nothing), and the section and
-    the inbox body's placement draw nothing, so a caller who is not an admin has today's dashboard.
+  - WHO SEES IT. A permission, not a group: `access.admin.allowed` (snowplow#1730; the one declaration and gate
+    are portal.adminAccess*, _admin-access.tpl). Anything but an explicit true (false, an unanswered or absent
+    check) is "not an admin": the RESTAction answers `{ admin: false }` and nothing else (no tenant name, no
+    count, no quota), the Namespace and quota reads are NOT made (their iterators yield nothing), and the
+    section and the inbox body's placement draw nothing, so a caller who is not an admin has today's dashboard.
+    The fixtures set `access.admin.allowed`; nothing declares it on a cluster until snowplow#1730 ships.
   - WHAT A TENANT IS. A Namespace labelled krateo.io/tenant, named by its krateo.io/tenant-user label (the
     namespace's own name where that is missing); Namespaces with one name are ONE tenant; unlabelled
     Namespaces are not tenants.
@@ -57,28 +58,27 @@ TEMPLATES = 'helm/dashboard-page/templates'
 
 # (name, file, old, new, the cases that must fail when the rule is gone)
 MUTATIONS = [
-    ('admin gate removed', 'restaction.dashboard-tenants.yaml',
-     '(($may | length) > 0 and all($may[]; .allowed == true)) as $admin', 'true as $admin', ['not an admin']),
+    ('admin gate removed', 'restaction.dashboard-tenants.yaml', 'isAdmin as $admin', 'true as $admin', ['not an admin']),
     ('namespaces read for everyone', 'restaction.dashboard-tenants.yaml',
      '''name: namespaces
       dependsOn:
-        name: mayList
-        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]\'''',
+        name: ""
+        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]\'''',
      '''name: namespaces
       dependsOn:
-        name: mayList
+        name: ""
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
     ('quotas read for everyone', 'restaction.dashboard-tenants.yaml',
      '''name: quotas
       dependsOn:
-        name: mayList
-        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]\'''',
+        name: ""
+        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]\'''',
      '''name: quotas
       dependsOn:
-        name: mayList
+        name: ""
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
-    ('one denied kind still admin', 'restaction.dashboard-tenants.yaml',
-     '(($may | length) > 0 and all($may[]; .allowed == true)) as $admin', '(($may | length) > 0 and any($may[]; .allowed == true)) as $admin', ['not an admin']),
+    ('anything but false is admin', '_admin-access.tpl',
+     'def isAdmin: ((.access.admin.allowed // false) == true);', 'def isAdmin: ((.access.admin.allowed // true) == true);', ['not an admin']),
     ('section drawn for everyone', 'collapse.dashboard-sections.yaml',
      '"cond" "($r.show // false) == true"', '"cond" "true"', ['not an admin']),
     ('plain section drawn for everyone', 'card.dashboard-tenants.yaml',
@@ -246,17 +246,16 @@ def load():
     STAGES.update({s['name']: s for s in RA['api']})
 
 
-def tenants(namespaces=(), compositions=(), quotas=(), may=(True,), errors=None, kinds=1):
+def tenants(namespaces=(), compositions=(), quotas=(), admin=True, errors=None):
     """One resolve of dashboard-tenants: each stage's own filter over the raw objects, a stage whose
-    iterator yields nothing making no read (READS records the ones that were made)."""
+    iterator yields nothing making no read (READS records the ones that were made). `admin` is what snowplow's
+    access check would put at access.admin.allowed: True, False, or None for no answer at all."""
     READS.clear()
     d = {}
-    d['crds'] = jq(STAGES['crds']['filter'], {'crds': {'items': CRDS[:kinds] if kinds else []}})
+    d['crds'] = jq(STAGES['crds']['filter'], {'crds': {'items': CRDS}})
     d['allCompositions'] = jq(STAGES['allCompositions']['filter'], {'allCompositions': {'items': list(compositions)}})
-    answers = [{'status': {'allowed': bool(a)}} for a in may]
-    d['mayList'] = [r for a in answers for r in jq(STAGES['mayList']['filter'], {'mayList': a})]
-    if not may:
-        d.pop('mayList')
+    if admin is not None:
+        d['access'] = {'admin': {'allowed': admin}}
     for name, raw in (('namespaces', {'items': list(namespaces)}), ('quotas', {'items': list(quotas)})):
         elements = jq(STAGES[name]['dependsOn']['iterator'], d)
         if elements:
@@ -358,8 +357,7 @@ def _():
 
 @case('not an admin')
 def _():
-    for label, kwargs in (('one kind denied', {'may': (True, False), 'kinds': 2}), ('every kind denied', {'may': (False,)}),
-                          ('no probe answered', {'may': ()}), ('no composition kind', {'may': (), 'kinds': 0})):
+    for label, kwargs in (('the check says no', {'admin': False}), ('the check has no answer', {'admin': None})):
         out = tenants(GOOD_NS, GOOD_COMPS, quotas=[quota('tenant-acme', {'pods': '10'}, {'pods': '1'})], **kwargs)
         check(f'{label}: nothing but the refusal is returned', out, {'admin': False, 'show': False, 'state': 'hidden', 'error': '', 'total': 0, 'more': 0, 'summary': '', 'rows': []})
         text = json.dumps(out)
@@ -562,7 +560,7 @@ def crd_case(crds_dir):
     ns = [ns_obj(f'tenant-{n}', 'true', n) for n in ('a', 'b')]
     outs = {'rows': tenants(ns, comps('tenant-a', healthy=1, failed=1), [quota('tenant-a', {'requests.cpu': '4'}, {'requests.cpu': '4'})]),
             'empty': tenants([], []), 'unreadable': tenants([], [], errors={'namespacesError': ERR403}),
-            'not an admin': tenants(ns, [], may=(False,))}
+            'not an admin': tenants(ns, [], admin=False)}
     for d in mine:
         validate(f'authored {d["kind"]} {d["metadata"]["name"]}', d)
         for label, out in outs.items():
