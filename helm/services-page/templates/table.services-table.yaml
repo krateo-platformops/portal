@@ -1,0 +1,36 @@
+{{/* The onboarded services. One row per service from services-list `.rows`. Last test and Rollout stage are tag
+     pills (the state words, coloured as the portal's status pills); the time of the last test is the pill's
+     tooltip, because a tag cell carries no second line. A cell that could not be read is a dash. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: services-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    columns:
+    - valueKey: service
+      title: Service
+    - valueKey: chartVersion
+      title: Chart version
+    - valueKey: contractVersion
+      title: Contract version
+    - valueKey: test
+      title: Last test
+    - valueKey: stage
+      title: Rollout stage
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ .rows[]? | [ {valueKey:"service",kind:"jsonSchemaType",type:"string",stringValue:.name,secondaryText:.service}, {valueKey:"chartVersion",kind:"jsonSchemaType",type:"string",stringValue:(if .chartVersion == "" then "—" else .chartVersion end)}, {valueKey:"contractVersion",kind:"jsonSchemaType",type:"string",stringValue:(if .contractVersion == "" then "—" else .contractVersion end)}, ({valueKey:"test",kind:"tag",stringValue:.test.label,color:.test.color} + (if .test.at != "" then {tooltip:.test.at} else {} end)), {valueKey:"stage",kind:"tag",stringValue:.stage.label,color:.stage.color} ] ] }'
+  resourcesRefs:
+    items: []

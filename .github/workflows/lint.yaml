@@ -654,6 +654,28 @@ jobs:
           jq --version
           python3 scripts/test-clusters-root.py --floor
 
+  # The /services page (S10) over the chart's own jq: the rows, the "not tested" and unread-rollout cells, a failed read
+  # that is never an empty list, and who is offered Onboard. Pure helm + jq + python, no CRDs to pull.
+  services-root:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Services root, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-services-root.py
+
   # The /clusters/{namespace}/{name} detail page over the chart's own jq (the diagnosis for each Ready.reason and
   # for an older core-provider, the prerequisites, the compositions read from the hub, Retire in use and empty,
   # Edit credentials, two same-named clusters in two namespaces), every widget validated against the

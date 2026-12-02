@@ -1,0 +1,54 @@
+{{/* Root of /services, the platform admin's list of onboarded services. A nav page in the Administration group
+     next to Settings (31) and Clusters (32). Top to bottom:
+       - the header, with Onboard a service (the one primary);
+       - when the caller may not onboard, the note that says so, so the reason is visible without hovering;
+       - the list, in a panel, or the sentence for an empty or an unreadable list.
+     It reads services-list and templates its items from it, with the same keyExtras as every widget below, so
+     none can disagree about which services there are. allowedResources lists the child PLURALS. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-services
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-icon": "fa-puzzle-piece"
+    "krateo.io/nav-label": "Services"
+    "krateo.io/nav-order": "33"
+    "krateo.io/nav-path": "/services"
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: services-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - alerts
+    - flexes
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: services-page-header
+    - resourceRefId: services-list-card
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ [ { resourceRefId: "services-page-header" } ]
+      + (if (.failed // false) then [ { resourceRefId: "services-unavailable" } ]
+         else
+           (if (.mayOnboard == false) then [ { resourceRefId: "services-readonly" } ] else [] end)
+           + [ { resourceRefId: "services-list-card" } ]
+         end) }
+  resourcesRefs:
+    items:
+{{- range $id := list "services-page-header:pageheaders" "services-readonly:alerts" "services-unavailable:flexes" "services-list-card:cards" }}
+{{- $p := splitList ":" $id }}
+    - id: {{ index $p 0 }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ index $p 0 }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ index $p 1 }}
+      verb: GET
+{{- end }}

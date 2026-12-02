@@ -1,0 +1,19 @@
+# @schema
+# description: The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for: a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows /services and the page body 403s on a deep link.
+# type: string
+# default: "krateo-services"
+# @schema
+namespace: krateo-services
+
+# @schema
+# description: Groups granted read of this page in `namespace`. A group listed here sees /services in the sidebar and can open it, read-only; whether it can also onboard is decided by what the caller may create (BuilderPublish), not by this list.
+# type: array
+# @schema
+readerGroups:
+  - admins
+
+# @schema
+# description: The namespace that holds the service records (ConfigMaps labelled krateo.io/cmp-service=true, one per onboarded service) and the ConfigMap service-rollout, which carries each service's last test and rollout stage.
+# type: string
+# @schema
+serviceNamespace: krateo-system

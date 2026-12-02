@@ -1,0 +1,107 @@
+{{/* THE ONBOARDED SERVICES, for /services: one row per service, with its chart, its contract, its last test
+     and its rollout stage. Everything the page says is computed HERE, so no widget carries a rule of its own.
+
+     WHERE THE DATA LIVES (the records the wizard and the sandbox write; read as the CALLER, no endpointRef):
+       service record  a ConfigMap in `serviceNamespace` labelled krateo.io/cmp-service=true, one per service,
+                       `data`: `service` (the id, "openstack"), `name` (what the page calls it), `chart` (the
+                       chart URL), `chartVersion`, `contractVersion`.
+       rollout         ONE ConfigMap `service-rollout` in `serviceNamespace`; `data[<service id>]` is a JSON
+                       document { "stage": 1 | 2 | 3, "lastTest": { "result": "pass" | "fail", "at": <ISO time> } }.
+                       Absent until the first test or the first stage change.
+     These two shapes are what this page assumes until acmp (service-rollout, A2) and the adoption step of the
+     wizard define them; changing a key is a change here and in test-services-root.py.
+
+     THREE READS, each its own failure:
+       services   the LIST of service records. A failed read is never an empty list ("failed"), a 403 is said apart
+                  ("denied": the caller may not read the records).
+       rollout    the one ConfigMap. A 404 is normal (nothing tested or rolled out yet) and shows "Not tested" and
+                  "Not rolled out"; any other failure shows "—" in those cells, never an invented state.
+       mayOnboard the namespaces where the caller may `create` BuilderPublish, the claim the wizard files
+                  (userAccessFilter). Onboarding is left offered only where the caller may; a read that failed says
+                  nothing and leaves it offered, as clusters-list does for Register: the apiserver still refuses a
+                  write the caller may not make. The page is read-only for everyone else.
+
+     THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a message string or,
+     for an HTTP failure, the apiserver's Status object (`.code`). */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: services-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: services
+      path: /api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps?labelSelector=krateo.io%2Fcmp-service%3Dtrue
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servicesError
+      filter: >
+        [ .services.items[]?
+          | { service: (.data.service // ""), name: (.data.name // ""),
+              chart: (.data.chart // ""), chartVersion: (.data.chartVersion // ""),
+              contractVersion: (.data.contractVersion // "") } ]
+    - name: rollout
+      dependsOn:
+        name: services
+      path: /api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps/service-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
+    {{/* The namespaces where the caller may create a BuilderPublish: Onboard is offered only where there is one. */}}
+    - name: onboardNs
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: onboardNsError
+      userAccessFilter:
+        verb: create
+        group: composition.krateo.io
+        resource: builderpublishes
+        namespaceFrom: .metadata.name
+      filter: "[ .onboardNs.items[]? | .metadata.name ]"
+  filter: |
+    def errItems($e): if $e == null then [] else [ $e | if type == "array" then .[] else . end ] end;
+    def errText($e): ([ errItems($e)[] | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; "));
+    def codes($e): [ errItems($e)[] | objects | .code // empty ];
+    def str: if type == "string" then . else "" end;
+    def stageLabel: if . == 1 then "Stage 1 · Platform admins only" elif . == 2 then "Stage 2 · Selected tenants" elif . == 3 then "Stage 3 · All tenants" else "" end;
+    errText(.servicesError) as $sErr
+    | ($sErr != "") as $failed
+    | ($failed and (codes(.servicesError) | index(403)) != null) as $denied
+    | (errText(.rolloutError) != "" and ((codes(.rolloutError) | index(404)) == null)) as $rolloutUnread
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    | ((.services // []) | if type == "array" then . else [] end) as $sv
+    | ((errText(.onboardNsError) != "") or (((.onboardNs // []) | if type == "array" then . else [] end | length) > 0)) as $mayOnboard
+    | { failed: $failed,
+        denied: $denied,
+        mayOnboard: $mayOnboard,
+        count: ($sv | length),
+        rows: [ $sv[]
+          | select(.service != "")
+          | . as $s
+          | (($ro[$s.service] // null) | if type == "string" then (try fromjson catch null) else null end) as $r
+          | (if ($r | type) == "object" then $r else {} end) as $rd
+          | (($rd.lastTest // {}) | if type == "object" then . else {} end) as $lt
+          | (($rd.stage // null) | if type == "number" then (. | floor) else null end) as $stage
+          | { service: $s.service,
+              name: (if $s.name != "" then $s.name else $s.service end),
+              chart: $s.chart,
+              chartVersion: $s.chartVersion,
+              contractVersion: $s.contractVersion,
+              test: (if $rolloutUnread then { label: "—", color: "", at: "" }
+                     elif ($lt.result | str) == "pass" then { label: "Passed", color: "green", at: ($lt.at | str) }
+                     elif ($lt.result | str) == "fail" then { label: "Failed", color: "red", at: ($lt.at | str) }
+                     else { label: "Not tested", color: "default", at: "" } end),
+              stage: (if $rolloutUnread then { label: "—", color: "" }
+                      elif ($stage | stageLabel) != "" then { label: ($stage | stageLabel), color: (if $stage == 3 then "green" else "blue" end) }
+                      else { label: "Not rolled out", color: "default" } end) } ]
+          | sort_by(.name | ascii_downcase) }

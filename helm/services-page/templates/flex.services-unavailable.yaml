@@ -1,0 +1,34 @@
+{{/* The sentence in place of the list when the service records could not be read. An error is not an empty list,
+     so it never looks like one; "Try again" reads the list again. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - alerts
+    - buttons
+    align: flex-start
+    gap: middle
+    vertical: true
+    items:
+    - resourceRefId: services-unavailable-alert
+    - resourceRefId: services-retry
+  resourcesRefs:
+    items:
+    - id: services-unavailable-alert
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: services-unavailable-alert
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: services-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: services-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
