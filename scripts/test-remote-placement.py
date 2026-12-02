@@ -314,8 +314,8 @@ def check_the_detail_names_the_definition_the_composition_names(chart):
         expect(f, f'{label}: pill, banner, Metadata row', (s[0], s[1], s[2] and s[2][0], s[3]), ('Unknown', True, 'cluster-b is unreachable', ['cluster-b \u00b7 Down']))
     # No labels: the owner is not recorded. No blueprint, no cluster, however many definitions serve the kind and whatever the placement
     # names (a target join is unsound: two definitions of one namespace may share a target).
-    for label, kw in (('unlabelled, two definitions of the kind', {}), ('unlabelled, placement names a target', {'pl': placement('TargetUnreachable', 'i/o timeout', target='cluster-b')})):
-        out = two_definitions_out(chart, labels=False, crds_has_b=True, **kw)
+    for label, kw in (('unlabelled, two definitions of the kind', {'crds_has_b': True}), ('unlabelled, exactly one definition serves the kind', {'crds_has_b': False}), ('unlabelled, placement names a target', {'pl': placement('TargetUnreachable', 'i/o timeout', target='cluster-b')})):
+        out = two_definitions_out(chart, labels=False, **{'crds_has_b': True, **kw})
         expect(f, f'{label}: no cluster, no blueprint, said as not recorded', (out['cluster']['name'], out['blueprintName'], out['blueprintHref'], out['ownerKnown']), ('', '', '/blueprints', False))
         rows = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out) if i['label'] == 'Cluster']
         expect(f, f'{label}: the Cluster row', rows, ['Owner not recorded yet'])
