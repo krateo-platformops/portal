@@ -25,3 +25,4 @@ annotations:
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
   # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
   krateo.io/requires-core-provider: ">= 2.13.156"
+  krateo.io/requires-core-provider-reason: "the portal no longer blocks private-chart blueprints from remote clusters and reads ProjectedCredentials/SeedOwnership (Retire reads status.projectedCredentials, the cluster detail reads SeedOwnership and TargetIsHub); below 2.13.156 core-provider cannot copy chart credentials to a target and does not write those fields"
