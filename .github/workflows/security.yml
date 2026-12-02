@@ -20,18 +20,19 @@ jobs:
   security:
     uses: krateo-platformops/.github/.github/workflows/security.yml@b030d3f907066ce4029582a4ff2ef17d0215c7ab # main @ 2026-11-23
 
-  # One stable name for the whole reusable pipeline. Its inner jobs are named by what the repo contains
-  # (a go matrix has one job per module, codeql's name follows the detected languages), so a required check
-  # naming them would break when a module is added or removed. A skipped inner job passes; a failed one
-  # makes `security` fail, and this fails with it.
+  # The ONE required check for this workflow (merge queue ruleset): it needs every other job here, runs
+  # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
+  # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
+  # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
   security-result:
     if: always()
-    needs: security
+    needs:
+      - security
     runs-on: ubuntu-latest
     steps:
-      - name: Every inner security job passed or was skipped by its own detect-gate
+      - name: Every job passed or was skipped
         env:
-          RESULT: ${{ needs.security.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "security: $RESULT"
-          [ "$RESULT" = success ]
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
