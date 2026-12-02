@@ -700,6 +700,51 @@ def frontend_body(form, values):
     return prune(body)
 
 
+def create_ref(chart, out, extras):
+    """The create-request ref as snowplow resolves it: each resourcesRefsTemplate field is a literal or a
+    jq over the apiRef output + extras (resourcesrefstemplate/resolve.go createResourceRef). Items in
+    resourcesRefs.items are served as written."""
+    spec = chart.get('Form', 'request-new')['spec']
+    dic = dict(extras, **out)
+    refs = [dict(i) for i in spec['resourcesRefs'].get('items') or []]
+    for t in spec.get('resourcesRefsTemplate') or []:
+        r = {}
+        for k, v in t['template'].items():
+            e = expr(v) if isinstance(v, str) else None
+            r[k] = tbi.jq(e, dic) if e is not None else v
+        refs.append(r)
+    return next(r for r in refs if r['id'] == 'create-request')
+
+
+def namespaced_requester_allowed(ref, can_create_in):
+    """snowplow's `allowed` (resourcesrefs/resolve.go): rbac.UserCan with Namespace = ref.namespace. An
+    empty namespace is the all-namespaces check, true only for a cluster-wide grant."""
+    return ref.get('namespace', '') in can_create_in
+
+
+def check_create_ref_is_in_the_target_namespace(chart):
+    f = []
+    values = {'subject': 's', 'description': 'd', 'kind': 'Bug', 'priority': 'low'}
+    # A caller who may create requests in acme-retail only (no cluster-wide grant: the '' key is absent).
+    grants = {'acme-retail'}
+    out, ex = raise_ctx(chart, configs(('acme-retail', 'zendesk-acme')))
+    form = widget(chart, 'Form', 'request-new', out, ex, 'form (one)')
+    ref = create_ref(chart, out, ex)
+    body = frontend_body(form, values)
+    expect(f, 'the ref names the namespace the body is created in', ref.get('namespace'), body['metadata'].get('namespace'))
+    expect(f, 'a namespaced-only requester is allowed the ref (else the frontend finds no ref and sends nothing)',
+           namespaced_requester_allowed(ref, grants), True)
+    # Several organisations: the ref is checked against the first, sorted; the submit goes where chosen.
+    out, ex = raise_ctx(chart, configs(('tern-logistics', 'zendesk-tern'), ('acme-retail', 'zendesk-acme')))
+    ref = create_ref(chart, out, ex)
+    expect(f, 'several: the ref has a namespace, never the cluster-wide check', bool(ref.get('namespace')), True)
+    # No organisation (none): no form is drawn, and the page says why instead of a button that does nothing.
+    out, ex = raise_ctx(chart, configs())
+    root = widget(chart, 'Flex', 'page-request-new', out, {}, 'raise root (none)')
+    expect(f, 'none: the form is not drawn, the unavailable result is', ids(root['items'])[-1], 'request-new-unavailable')
+    return f
+
+
 def check_form_submit(chart):
     f = []
     values = {'subject': 'Raise the CPU quota in payments-staging to 24 cores', 'description': 'The quota caps requests.cpu at 16.',
@@ -722,8 +767,8 @@ def check_form_submit(chart):
            (body['metadata'].get('labels'), body['metadata'].get('annotations')),
            ({'krateo.io/raised-by': 'claude-user1-krateo.io'}, {'krateo.io/raised-by': 'claude-user1@krateo.io'}))
     expect(f, 'the kind', (body.get('apiVersion'), body.get('kind')), (ZAPI, 'ZendeskRequest'))
-    ref = chart.get('Form', 'request-new')['spec']['resourcesRefs']['items'][0]
-    expect(f, 'the POST collection', (ref['apiVersion'], ref['resource'], ref['verb'], 'namespace' in ref), (ZAPI, 'zendeskrequests', 'POST', False))
+    ref = create_ref(chart, out, ex)
+    expect(f, 'the POST collection', (ref['apiVersion'], ref['resource'], ref['verb'], ref['id']), (ZAPI, 'zendeskrequests', 'POST', 'create-request'))
     action = form['actions']['rest'][0]
     expect(f, 'on success, the new request\'s page',
            tbi.jq(expr(action['onSuccessNavigateTo']), {'json': body, 'response': {}}), f'/service-desk/acme-retail/{name}')
@@ -1024,7 +1069,7 @@ def check_against_the_served_crds(chart):
 
 
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_raise_context, check_form_submit, check_raised_from_an_incident, check_request_page,
+          check_empty_queue, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

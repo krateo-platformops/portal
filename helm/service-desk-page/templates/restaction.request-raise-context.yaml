@@ -179,10 +179,15 @@ spec:
     # The overrides that say WHERE the request goes. With one configuration they are literals, fixed
     # here; with several they read the organisation the person chose ("<namespace>/<name>"). The
     # name and krateo_reference are added by the form, which owns the clock (form.request-new.yaml).
+    # The namespace the request is created in, said ONCE: the form's POST ref (resourcesRefsTemplate)
+    # reads `createNamespace`, so snowplow checks `create` in that namespace and not cluster-wide, and
+    # the "one" overrides below use the same value. With several organisations the person's choice is
+    # only known at submit, so the ref is checked against the first (sorted) one.
+    | (if ($configs | length) > 0 then $configs[0].namespace else "" end) as $createNs
     | (if $state == "one" then
-         [ { name: "metadata.namespace", value: $configs[0].namespace },
+         [ { name: "metadata.namespace", value: $createNs },
            { name: "spec.configurationRef.name", value: $configs[0].name },
-           { name: "spec.configurationRef.namespace", value: $configs[0].namespace } ]
+           { name: "spec.configurationRef.namespace", value: $createNs } ]
        else
          [ { name: "metadata.namespace", value: "${ (.json.organisation // \"\") | split(\"/\") | .[0] }" },
            { name: "spec.configurationRef.name", value: "${ (.json.organisation // \"\") | split(\"/\") | .[1] // \"\" }" },
@@ -202,6 +207,7 @@ spec:
         cancelTo: (if $fromIncident then $incidentPath else "/service-desk" end),
         hasForm: ($state == "one" or $state == "several"),
         stringSchema: $schema,
+        createNamespace: $createNs,
         overrides: ($where + [
           { name: "spec.subject", value: "${ .json.subject // \"\" }" },
           { name: "spec.description", value: "${ .json.description // \"\" }" },
