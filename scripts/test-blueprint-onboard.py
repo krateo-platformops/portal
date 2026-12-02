@@ -119,7 +119,10 @@ def main():
         s = state({'url': url, 'version': '1.0.0'}, resolve=OK)
         check(f'a name that is not lowercase DNS-style ({label}) is refused', (s['state'], at(s, 'failure', 'title')), ('failed', 'The chart name is not a valid blueprint name'))
     s = state({'url': 'https://charts.example.com/blueprint-a', 'version': '1.0.0'})
-    check('only OCI charts', (s['state'], at(s, 'failure', 'title')), ('failed', 'Only OCI charts can be registered'))
+    check('only OCI charts: refused, with the reason (their digest pins the version)', (s['state'], at(s, 'failure', 'title'), at(s, 'failure', 'summary')),
+          ('failed', 'Only OCI charts can be registered', 'Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.'))
+    for kind, u in (('a .tgz', 'https://charts.example.com/blueprint-a-1.0.0.tgz'), ('a helm repo', 'https://charts.example.com')):
+        check(f'{kind} is never sent to the render service', jq(STAGES['resolve']['dependsOn']['iterator'], {'url': u, 'version': '1.0.0'}), [])
     check('a version is needed', state({'url': URL, 'version': ''})['failure']['title'], 'A chart URL and a version are needed')
 
     # --- the digest is the service's, never typed

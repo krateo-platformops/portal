@@ -86,7 +86,7 @@ spec:
         username: ((.username // "") | str),
         failure: (if $state != "failed" then null
                   elif $url == "" or $ver == "" then { title: "A chart URL and a version are needed", summary: "Type both, then register again.", detail: "", private: false }
-                  elif $notOci then { title: "Only OCI charts can be registered", summary: "The chart URL must start with oci://.", detail: $url, private: false }
+                  elif $notOci then { title: "Only OCI charts can be registered", summary: "Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.", detail: $url, private: false }
                   elif ($nameOk | not) then { title: "The chart name is not a valid blueprint name", summary: "The blueprint is named after the last part of the URL, which must be a lowercase name (letters, digits and dashes).", detail: $name, private: false }
                   elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
                                         else { title: "The chart could not be resolved", summary: "Nothing was registered. Check the URL and the version, then register again.", detail: $err, private: false } end)
