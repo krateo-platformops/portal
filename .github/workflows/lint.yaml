@@ -1582,6 +1582,7 @@ jobs:
       - lint
       - keyextras
       - values-schema
+      - dashboard-guide
       - release-size
       - crd-retention
       - crd-tightening
