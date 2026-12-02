@@ -184,9 +184,12 @@ def check_placement_wins_over_the_connection(chart):
     # TargetUnreachable on a target whose probe still reads Healthy: the placement is the news.
     r = rowof(listing(chart, [item('unreach-on-healthy', 'eu-bp', placement('TargetUnreachable'))]), 'unreach-on-healthy')
     expect(f, 'placement present: unreachable wins over a Healthy probe', (r['clusterDown'], r['statusUntrusted'], r['railState']), (True, True, 'unknown'))
-    # The blueprint cannot be read by the caller, but the placement names the cluster: the cluster is not left blank.
+    # The owner cannot be read by the caller: the placement names a target, but a target is not an owner, so no cluster is attributed from it;
+    # the status is still untrusted, which is the placement's own news. An unlabelled composition says its owner is not recorded.
     r = rowof(listing(chart, [item('hidden-bp', 'secret-bp', placement('MirrorFailing', target='edge-milan'))]), 'hidden-bp')
-    expect(f, 'no readable blueprint: the placement names the cluster', (r['cluster'], r['clusterHub'], r['clusterConn']), ('edge-milan', False, 'Unknown'))
+    expect(f, 'no readable blueprint: no cluster from the placement, the status still untrusted', (r['cluster'], r['clusterHub'], r['ownerKnown'], r['statusUntrusted']), ('', False, True, True))
+    r = rowof(listing(chart, [dict(item('unowned', '', placement('Placed', target='edge-milan')), cdNs='')]), 'unowned')
+    expect(f, 'no labels: no cluster, owner not recorded', (r['cluster'], r['clusterHub'], r['ownerKnown']), ('', False, False))
     r = rowof(listing(chart, [item('hidden-plain', 'secret-bp')]), 'hidden-plain')
     expect(f, 'no readable blueprint and no placement: still blank, never the hub', (r['cluster'], r['clusterHub']), ('', False))
     return f
@@ -196,7 +199,7 @@ def check_the_table_cell_and_the_status_pill(chart):
     f = []
     out = listing(chart, [item('stale', 'eu-bp', placement('Placed', mirrored_ago=30 * 60)), item('placed', 'eu-bp', placement('Placed')),
                           item('failing', 'eu-bp', placement('MirrorFailing', MSG)), item('pending', 'eu-bp', placement('Pending')),
-                          item('absent-down', 'us-bp'), item('local', 'hub-bp')])
+                          item('absent-down', 'us-bp'), item('local', 'hub-bp'), dict(item('unowned', ''), cdNs='')])
     rows = tbi.jq(chart.expression('Table', 'compositions-table', 'dataSource'), out)
     tbi.resolved_widget(chart, 'Table', 'compositions-table', out, {}, 'compositions table (placement)')
     cells = {r[0]['stringValue']: {c['valueKey']: c for c in r} for r in rows}
@@ -212,6 +215,7 @@ def check_the_table_cell_and_the_status_pill(chart):
     expect(f, 'no placement, Down target: as before, a red tag and an Unknown pill', (cluster('absent-down'), status('absent-down')),
            (('tag', 'prod-us', 'red'), [('Unknown', 'gray')]))
     expect(f, 'local: plain text', cluster('local'), ('jsonSchemaType', 'This platform', None))
+    expect(f, 'no owner labels: said, never a cluster', cluster('unowned'), ('jsonSchemaType', 'Owner not recorded yet', None))
     return f
 
 
@@ -284,6 +288,65 @@ def check_the_detail_says_the_same(chart):
     expect(f, 'Last mirrored: not drawn without a placement, or without a time', (last(detail_out(chart)), last(detail_out(chart, pl=placement('Placed', mirrored_ago=None)))), ([], []))
     page = chart.get('Flex', 'page-composition-detail')
     expect(f, 'the Alert the page can mount is declared', 'composition-detail-cluster-down' in {r['id'] for r in page['spec']['resourcesRefs']['items']}, True)
+    return f
+
+
+def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart):
+    """The resources of a remote composition are on its cluster; this platform reads none of them. The Resources tab says where they are
+    (one info Alert and the link to the cluster), and the Status card draws no verdict, rail, counts or problems built from that read."""
+    f = []
+    ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
+    local_tab = ['composition-detail-architecture-row', 'card-composition-detail-relations']
+    derived = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'composition-detail-status-facts', 'list-composition-detail-problems']
+    for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
+                                        ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
+                                        ('local', detail_out(chart, target='', conn=''), local_tab, True)):
+        expect(f, f'{label}: the Resources tab', ids('Flex', 'composition-detail-tab-resources', out), tab)
+        got = ids('Card', 'card-composition-detail-status', out)
+        expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], derived if status_has else [])
+        expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
+    out = detail_out(chart)
+    alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'title'), out), chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
+    expect(f, 'the Alert says where they are', alert, ('The resources of this composition run on prod-eu', 'info'))
+    tbi.resolved_widget(chart, 'Alert', 'composition-detail-remote-resources', out, {'name': 'demo', 'namespace': 'tenant-bob'}, 'remote resources Alert')
+    page = chart.get('Flex', 'composition-detail-tab-resources')
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'card-composition-detail-relations']))
+    return f
+
+
+def two_definitions_out(chart, labels=True, crds_has_b=False, pl=None):
+    """A composition of definition bp-b (cluster-b, Down) when bp-a (cluster-a, Healthy) serves the SAME kind. bp-a is read first."""
+    live = {'kind': 'K', 'apiVersion': 'composition.krateo.io/v1',
+            'metadata': {'name': 'demo', 'namespace': 'tenant-bob', 'creationTimestamp': ts(86400),
+                         'labels': ({'krateo.io/composition-definition-name': 'bp-b', 'krateo.io/composition-definition-namespace': 'krateo-system'} if labels else {})},
+            'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}]}}
+    if pl is not None:
+        live['status']['placement'] = pl
+    crds = [dict(BASE_CD, cdName='bp-a', target='cluster-a')] + ([dict(BASE_CD, cdName='bp-b', target='cluster-b')] if crds_has_b else [])
+    data = {'crds': crds, 'cds': [{'name': 'bp-a', 'ns': 'krateo-system', 'target': 'cluster-a'}, {'name': 'bp-b', 'ns': 'krateo-system', 'target': 'cluster-b'}],
+            'targets': [{'name': 'cluster-a', 'ns': 'krateo-system', 'conn': 'Healthy'}, {'name': 'cluster-b', 'ns': 'krateo-system', 'conn': 'Down'}],
+            'found': [live], 'name': 'demo', 'namespace': 'tenant-bob'}
+    return tbi.jq(chart.get('RESTAction', 'composition-detail')['spec']['filter'], data)
+
+
+def check_the_detail_names_the_definition_the_composition_names(chart):
+    """Two definitions serve one kind, one local-looking and healthy, one on a Down cluster. The composition's own labels
+    name the second; the page must say the second: cluster, banner and blueprint link. The kind alone never decides."""
+    f = []
+    for label, kw in (('definition missing from the served-kind list', {}), ('definition in both lists', {'crds_has_b': True})):
+        out = two_definitions_out(chart, **kw)
+        expect(f, f'{label}: cluster', (out['cluster']['name'], out['cluster']['down'], out['cluster']['href']), ('cluster-b', True, '/clusters/krateo-system/cluster-b'))
+        expect(f, f'{label}: blueprint', (out['blueprintName'], out['blueprintHref']), ('bp-b', '/blueprints/krateo-system/bp-b'))
+        s = surface(chart, out)
+        expect(f, f'{label}: pill, banner, Metadata row', (s[0], s[1], s[2] and s[2][0], s[3]), ('Unknown', True, 'cluster-b is unreachable', ['cluster-b \u00b7 Down']))
+    # No labels: the owner is not recorded. No blueprint, no cluster, however many definitions serve the kind and whatever the placement
+    # names (a target join is unsound: two definitions of one namespace may share a target).
+    for label, kw in (('unlabelled, two definitions of the kind', {'crds_has_b': True}), ('unlabelled, exactly one definition serves the kind', {'crds_has_b': False}), ('unlabelled, placement names a target', {'pl': placement('TargetUnreachable', 'i/o timeout', target='cluster-b')})):
+        out = two_definitions_out(chart, labels=False, **{'crds_has_b': True, **kw})
+        expect(f, f'{label}: no cluster, no blueprint, said as not recorded', (out['cluster']['name'], out['blueprintName'], out['blueprintHref'], out['ownerKnown']), ('', '', '/blueprints', False))
+        rows = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out) if i['label'] == 'Cluster']
+        expect(f, f'{label}: the Cluster row', rows, ['Owner not recorded yet'])
+        expect(f, f'{label}: the Blueprint button', tbi.jq(chart.expression('Button', 'composition-detail-blueprint', 'label'), dict(out, detail={'status': {}})), 'Blueprint: owner not recorded yet')
     return f
 
 
@@ -556,7 +619,7 @@ def iso_of(seconds):
 
 
 CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
-          check_the_detail_says_the_same, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
+          check_the_detail_says_the_same, check_the_detail_names_the_definition_the_composition_names, check_a_remote_composition_draws_no_figures_derived_from_its_resources, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
           check_the_card_is_mounted_and_drawn, check_deploy_copy_names_deployed_on]
 
 
