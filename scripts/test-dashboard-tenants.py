@@ -2,12 +2,12 @@
 """The Dashboard's Tenants card (approved mockup C6, admins only), over the chart's OWN jq.
 
 WHAT IT GUARDS.
-  - WHO SEES IT. A permission, not a group: `access.admin.allowed` (snowplow#1730; the one declaration and gate
+  - WHO SEES IT. A permission, not a group: the `admin` access stage's `.admin[0].allowed` (snowplow#1730; the one stage and gate
     are portal.adminAccess*, _admin-access.tpl). Anything but an explicit true (false, an unanswered or absent
     check) is "not an admin": the RESTAction answers `{ admin: false }` and nothing else (no tenant name, no
     count, no quota), the Namespace and quota reads are NOT made (their iterators yield nothing), and the
     section and the inbox body's placement draw nothing, so a caller who is not an admin has today's dashboard.
-    The fixtures set `access.admin.allowed`; nothing declares it on a cluster until snowplow#1730 ships.
+    The fixtures set `.admin[0].allowed`, as the stage's answer; the chart needs the snowplow that has the stage kind.
   - WHAT A TENANT IS. A Namespace labelled krateo.io/tenant, named by its krateo.io/tenant-user label (the
     namespace's own name where that is missing); Namespaces with one name are ONE tenant; unlabelled
     Namespaces are not tenants.
@@ -78,7 +78,7 @@ MUTATIONS = [
         name: ""
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
     ('anything but false is admin', '_admin-access.tpl',
-     'def isAdmin: ((.access.admin.allowed // false) == true);', 'def isAdmin: ((.access.admin.allowed // true) == true);', ['not an admin']),
+     'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),
     ('section drawn for everyone', 'collapse.dashboard-sections.yaml',
      '"cond" "($r.show // false) == true"', '"cond" "true"', ['not an admin']),
     ('plain section drawn for everyone', 'card.dashboard-tenants.yaml',
@@ -249,13 +249,15 @@ def load():
 def tenants(namespaces=(), compositions=(), quotas=(), admin=True, errors=None):
     """One resolve of dashboard-tenants: each stage's own filter over the raw objects, a stage whose
     iterator yields nothing making no read (READS records the ones that were made). `admin` is what snowplow's
-    access check would put at access.admin.allowed: True, False, or None for no answer at all."""
+    access stage would put at .admin[0].allowed: True, False, or None for no answer at all."""
     READS.clear()
     d = {}
     d['crds'] = jq(STAGES['crds']['filter'], {'crds': {'items': CRDS}})
     d['allCompositions'] = jq(STAGES['allCompositions']['filter'], {'allCompositions': {'items': list(compositions)}})
-    if admin is not None:
-        d['access'] = {'admin': {'allowed': admin}}
+    if admin == 'empty':
+        d['admin'] = []
+    elif admin is not None:
+        d['admin'] = [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': '', 'name': '', 'allowed': admin}]
     for name, raw in (('namespaces', {'items': list(namespaces)}), ('quotas', {'items': list(quotas)})):
         elements = jq(STAGES[name]['dependsOn']['iterator'], d)
         if elements:
@@ -357,7 +359,7 @@ def _():
 
 @case('not an admin')
 def _():
-    for label, kwargs in (('the check says no', {'admin': False}), ('the check has no answer', {'admin': None})):
+    for label, kwargs in (('the check says no', {'admin': False}), ('the check has no answer', {'admin': None}), ('the check answers an empty list', {'admin': 'empty'}), ('the check FAILED (an errorKey entry, no result)', {'admin': None, 'errors': {'adminError': [{'message': 'evaluation failed'}]}})):
         out = tenants(GOOD_NS, GOOD_COMPS, quotas=[quota('tenant-acme', {'pods': '10'}, {'pods': '1'})], **kwargs)
         check(f'{label}: nothing but the refusal is returned', out, {'admin': False, 'show': False, 'state': 'hidden', 'error': '', 'total': 0, 'more': 0, 'summary': '', 'rows': []})
         text = json.dumps(out)

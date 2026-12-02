@@ -1,9 +1,8 @@
 {{/* THE TENANTS TABLE (approved mockup C6, "Tenants" card; platform admins only): one row per tenant, its
      compositions by health state and its quota in use.
 
-     WHO SEES IT. A PERMISSION, not a group: the caller may `list` every composition cluster-wide, which is
-     `access.admin.allowed` (snowplow#1730, declared once in portal.adminAccessDecl, _admin-access.tpl; TODO there:
-     nothing declares it yet, so until it ships the gate reads as "not an admin" and every caller has today's page).
+     WHO SEES IT. A PERMISSION, not a group: the caller may `list` every composition in every namespace, which is
+     the `admin` access stage (snowplow#1730, portal.adminAccessStage, _admin-access.tpl): `.admin[0].allowed`.
      For anyone else the answer is `{ admin: false }` and nothing else: the Namespace and quota reads are not made
      (their iterators start with portal.adminAccessGate and yield nothing) and no tenant name or count leaves this
      RESTAction. The compositions are read, as everywhere, narrowed per item to the caller (the same two stages every
@@ -38,6 +37,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "portal.adminAccessStage" . | nindent 4 }}
     {{- include "dashboard.compositionStages" . | nindent 4 }}
     {{/* The tenants' namespaces, under the same userAccessFilter the namespace picker uses (where the caller
          may list a composition kind), and read ONLY for an admin: the iterator yields one element for an admin
