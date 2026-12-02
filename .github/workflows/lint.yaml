@@ -1581,6 +1581,7 @@ jobs:
       - pinned-uses
       - lint
       - keyextras
+      - services-root
       - values-schema
       - release-size
       - crd-retention
