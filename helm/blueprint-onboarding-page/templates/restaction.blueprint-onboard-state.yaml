@@ -17,6 +17,13 @@
                    private-registry case is named, because the render service pulls anonymously only (public charts)
        resolved    the chart resolved to a digest and there is no record: Register is offered
        registered  a record exists: its pin and who and when
+
+     STEP 2, VALIDATE (?step=validate, with a record): the PINNED chart (the record's chart.url and chart.version, at its default values) is
+     rendered by the render service, whose answer says whether the chart renders and whether its default values match its own
+     values.schema.json (helm validates them at render, verified against the service's Render). The service's `digest` must equal the
+     record's chart.digest: if the tag has moved the chart is NOT the one pinned, and nothing is validated against it.
+       validation.state   pending (not asked) | invalid | moved | valid | validated (the record already holds validated.digest == chart.digest)
+       validation.errors  the schema errors one by one, or the render error verbatim; the checks the mockup draws are `checks`
      The digest is the pin. It is NEVER taken from the typed version: only from the render service's answer. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -59,6 +66,25 @@ spec:
       continueOnError: true
       errorKey: resolveError
       payload: '${ { chart: { url: (.url | tostring), version: (.version | tostring) } } | tojson }'
+    {{/* Step 2: the pinned chart, rendered with its own defaults, only when asked (?step=validate) and registered. */}}
+    - name: validate
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | select((($d.step // "") | tostring) == "validate" and ($d.record // null) != null)
+            | ($d.record.data // {}) as $r
+            | select((($r["chart.url"] // "") | test("^oci://[^ ]+$")) and (($r["chart.version"] // "") != ""))
+            | { url: $r["chart.url"], version: $r["chart.version"] } ]
+      endpointRef:
+        name: blueprint-render-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: /render
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+      continueOnError: true
+      errorKey: validateError
+      payload: '${ { chart: { url: .url, version: .version } } | tojson }'
   filter: |
     def str: if type == "string" then . else "" end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
@@ -78,6 +104,31 @@ spec:
        elif $digest == "" then "failed"
        else "resolved" end) as $state
     | ($err | test("unauthori[sz]ed|denied|authentication required|\\b40[13]\\b|forbidden|requires? auth"; "i")) as $private
+    | (($rec.data // {}) as $rd
+       | ((.validate // null) | if type == "object" then . else {} end) as $v
+       | (($v.error // "") | str) as $vsvc
+       | (if $vsvc != "" then $vsvc else errmsg(.validateError) end) as $verr
+       | (($v.digest // "") | str) as $vdig
+       | (($rd["chart.digest"] // "") | str) as $pinned
+       | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr
+       | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
+       | {
+           state: (if ($rd["validated.digest"] // "") != "" and ($rd["validated.digest"] // "") == $pinned then "validated"
+                   elif $verr != "" then "invalid"
+                   elif $vdig == "" then "pending"
+                   elif $vdig != $pinned then "moved"
+                   else "valid" end),
+           errors: (if $verr == "" then []
+                    elif $schemaErr then (if ($schemaLines | length) > 0 then $schemaLines else [ $verr ] end)
+                    else [ $verr ] end),
+           checks: [ { check: "digest pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
+                     { check: "chart renders", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
+                     { check: "values match values.schema.json", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ],
+           objects: (($v.objects // []) | length),
+           digest: $vdig,
+           pinned: $pinned,
+           recorded: { version: (($rd["validated.version"] // "") | str), digest: (($rd["validated.digest"] // "") | str), at: (($rd["validated.at"] // "") | str), by: (($rd["validated.by"] // "") | str) }
+         }) as $validation
     | { state: $state,
         name: $name,
         nameOk: $nameOk,
@@ -85,6 +136,8 @@ spec:
         version: $ver,
         recordsNamespace: "{{ .Values.recordsNamespace }}",
         username: ((.username // "") | str),
+        step: ((.step // "") | tostring),
+        validation: (if $rec == null or (((.step // "") | tostring) != "validate") then null else $validation end),
         failure: (if $state != "failed" then null
                   elif $url == "" or $ver == "" then { title: "A chart URL and a version are needed", summary: "Type both, then register again.", detail: "", private: false }
                   elif $notOci then { title: "Only OCI charts can be registered", summary: "Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.", detail: $url, private: false }

@@ -1,0 +1,51 @@
+{{/* Validate: records the result on the blueprint's record, a merge PATCH of blueprint-record-<name>: validated.version and validated.digest (the
+     digest the render service just returned, which equals the pinned chart.digest: that is the only state this form is offered in),
+     validated.by (the caller's username, unchanged) and validated.at (stamped at click time). acmp's guard requires validated.digest ==
+     chart.digest before an approval; the page offers Validate only when it holds. The form has no field. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-validate-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: validate
+    buttonConfig:
+      primary:
+        label: Validate
+    stringSchema: '{"type":"object","properties":{}}'
+    actions:
+      rest:
+      - id: validate
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        successMessage: Validated
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["validated.at"]', value: '${ now | todate }' }
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: { "validated.version": .pin.version, "validated.digest": .validation.digest, "validated.by": .username } } }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=validate" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.validation.state == "valid" and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

@@ -170,7 +170,7 @@ def main():
     check('form', ids(state({})), ['blueprint-resolve-form'])
     check('failed: the failure and the inputs again', ids(state({'url': URL, 'version': '9'}, resolve={'error': 'x'})), ['blueprint-onboard-failed', 'blueprint-resolve-form'])
     check('resolved: the pin and Register', ids(state({'url': URL, 'version': '0.3.1'}, resolve=OK)), ['blueprint-onboard-pin', 'blueprint-register-form'])
-    check('registered: the result and the pin, and nothing to continue to', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin'])
+    check('registered: the result, the pin, and the way on to step 2', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-onboard-continue-validate'])
     rail = DOCS[('Steps', 'blueprint-onboard-rail')]
     st = lambda s: [i['status'] for i in tpl(rail, s, 'items')]  # noqa: E731
     check('rail: registered', st(state({'name': 'blueprint-a'}, record=record())), ['finish', 'wait', 'wait', 'wait', 'wait'])
@@ -208,13 +208,90 @@ def main():
     offered = lambda s: jq(expr(ref['iterator']), s)  # noqa: E731
     check('Register is offered only for a resolved chart and a caller with a username', (len(offered(rs)), offered(state({'url': URL, 'version': '0.3.1'}, resolve=OK, username='')), offered(state({}))), (1, [], []))
 
+    # --- step 2, Validate: the pinned chart, rendered with its own defaults
+    def vstate(validate=None, validate_error=None, rec=None, step='validate', username='admin-a'):
+        return _vstate({'name': 'blueprint-a', 'step': step}, validate, validate_error, rec, username)
+
+    def _vstate(d, validate, validate_error, rec, username):
+        x = dict(d)
+        x['username'] = username
+        x['record'] = rec if rec is not None else record()
+        if validate is not None:
+            x['validate'] = validate
+        if validate_error is not None:
+            x['validateError'] = validate_error
+        return jq(RA['spec']['filter'], x)
+
+    check('no step=validate: nothing is validated or asked', at(vstate(step=''), 'validation'), None)
+    it2 = STAGES['validate']['dependsOn']['iterator']
+    check('the pinned chart is rendered only for step=validate with a record', (jq(it2, {'step': 'validate', 'record': record()}), jq(it2, {'step': '', 'record': record()}), jq(it2, {'step': 'validate'})),
+          ([{'url': URL, 'version': '0.3.1'}], [], []))
+    check('validate calls the render service as a POST of the pinned chart', (STAGES['validate']['endpointRef']['name'], STAGES['validate']['path'], STAGES['validate']['verb']), ('blueprint-render-endpoint', '/render', 'POST'))
+    v = at(vstate(validate={**OK, 'objects': [{}, {}, {}]}), 'validation')
+    check('valid: the service digest is the pin', (v['state'], [c['result'] for c in v['checks']], v['objects']), ('valid', ['Pass', 'Pass', 'Pass'], 3))
+    v = at(vstate(validate={**OK, 'digest': 'sha256:' + 'ff' * 32}), 'validation')
+    check('the tag moved: not the chart that was pinned, never "valid"', (v['state'], v['checks'][0]['result']), ('moved', 'The tag now points to another chart'))
+    schema_err = "values don't meet the specifications of the schema(s) in the following chart(s):\nblueprint-a:\n- at '/replicaCount': got string, want integer\n- at '/image/tag': missing property 'tag'\n"
+    v = at(vstate(validate={'error': schema_err}), 'validation')
+    check('values that break the schema: the errors one by one, the render itself passes', (v['state'], v['errors'], [c['result'] for c in v['checks']]),
+          ('invalid', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"], ['Not checked', 'Pass', '2 errors']))
+    tmpl_err = 'template: blueprint-a/templates/deployment.yaml:14:20: executing "blueprint-a/templates/deployment.yaml" at <.Values.image.tag>: nil pointer evaluating interface {}.tag'
+    v = at(vstate(validate={'error': tmpl_err}), 'validation')
+    check('a chart that does not render: the error verbatim, the schema not checked', (v['state'], v['errors'], [c['result'] for c in v['checks']]), ('invalid', [tmpl_err], ['Not checked', '1 error', 'Not checked']))
+    v = at(vstate(validate_error=[{'message': 'connection refused'}]), 'validation')
+    check('the service unreachable is invalid, never valid', (v['state'], v['errors']), ('invalid', ['connection refused']))
+    check('no answer yet: pending', at(vstate(), 'validation')['state'], 'pending')
+    done = record()
+    done['data'].update({'validated.version': '0.3.1', 'validated.digest': DIGEST, 'validated.at': '2026-12-03T15:00:00Z', 'validated.by': 'admin-a'})
+    v = at(vstate(validate=OK, rec=done), 'validation')
+    check('a record already validated at its pinned digest is validated, and says what it recorded', (v['state'], v['recorded']), ('validated', {'version': '0.3.1', 'digest': DIGEST, 'at': '2026-12-03T15:00:00Z', 'by': 'admin-a'}))
+    stale = record()
+    stale['data'].update({'validated.digest': 'sha256:' + '00' * 32})
+    check('validated at another digest is not validated', at(vstate(validate=OK, rec=stale), 'validation')['state'], 'valid')
+
+    vcard = DOCS[('Card', 'blueprint-onboard-validate')]
+    vids = lambda st: [i['resourceRefId'] for i in tpl(vcard, st, 'items')]  # noqa: E731
+    check('valid: the result, the checks and Validate', vids(vstate(validate=OK)), ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-form'])
+    check('invalid: the errors, the checks and Validate again, and NO Validate', vids(vstate(validate={'error': tmpl_err})), ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-again'])
+    check('moved: no Validate either', 'blueprint-validate-form' in vids(vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32})), False)
+    check('validated: what it recorded', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again'])
+    res = DOCS[('Alert', 'blueprint-validate-result')]
+    st_invalid = vstate(validate={'error': schema_err})
+    check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), [r['value'] for r in tpl(res, st_invalid, 'rows')]),
+          ('error', 'Not valid: 2 errors', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
+    check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'title')), ('success', 'Valid'))
+    check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'title'), 'The tag now points to another chart')
+    rec_d = DOCS[('Descriptions', 'blueprint-validate-recorded')]
+    check('what it records: the four keys, the time as a token', [(i['label'], i['value']) for i in tpl(rec_d, vstate(validate=OK, rec=done), 'items')],
+          [('validated.version', '0.3.1'), ('validated.digest', DIGEST), ('validated.at', '{moment:2026-12-03T15:00:00Z}'), ('validated.by', 'admin-a')])
+    vf = DOCS[('Form', 'blueprint-validate-form')]
+    okst = vstate(validate=OK, username='Admin.User@Example')
+    vpay = tpl(vf, okst, 'actions.rest[0].payload')
+    # Not catchable on purpose: writing pin.digest instead of validation.digest changes nothing observable, because Validate is offered only when the two are equal.
+    check('Validate writes the version, the SERVICE digest and who, byte for byte', vpay, {'data': {'validated.version': '0.3.1', 'validated.digest': DIGEST, 'validated.by': 'Admin.User@Example'}})
+    vover = vf['spec']['widgetData']['actions']['rest'][0].get('payloadToOverride') or []
+    vstamp = next((o for o in vover if o.get('name') == 'data["validated.at"]'), None)
+    check('validated.at is stamped at click time', (vstamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', (jq(expr(vstamp['value']), {'json': {}}) if vstamp else '') or '') is not None), (True, True))
+    check('it is a merge patch', vf['spec']['widgetData']['actions']['rest'][0]['headers'], ['Content-Type: application/merge-patch+json'])
+    vref = vf['spec']['resourcesRefsTemplate'][0]
+    check('it patches the one record of this blueprint, in the records namespace', (vref['template']['verb'], vref['template']['resource'], vref['template']['namespace'], jq(expr(vref['template']['name']), okst)),
+          ('PATCH', 'configmaps', RECORDS, 'blueprint-record-blueprint-a'))
+    voffer = lambda s: jq(expr(vref['iterator']), s)  # noqa: E731
+    check('Validate is offered only for a valid chart and a caller with a username', (len(voffer(okst)), voffer(vstate(validate=OK, username='')), voffer(vstate(validate={'error': tmpl_err})), voffer(vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}))), (1, [], [], []))
+    check('after Validate the page shows the result', jq(expr(vf['spec']['widgetDataTemplate'][1]['expression']), okst), '/blueprints/onboard?name=blueprint-a&step=validate')
+    cont = DOCS[('Button', 'blueprint-onboard-continue-validate')]
+    check('Continue to validate opens step 2', tpl(cont, state({'name': 'blueprint-a'}, record=record()), 'actions.navigate[0].path'), '/blueprints/onboard?name=blueprint-a&step=validate')
+    check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-onboard-continue-validate'])
+    check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({}), 'items')][-1]),
+          ('blueprint-onboard-validate', 'blueprint-onboard-register'))
+
     # --- admin-only by RBAC, and nothing it cannot back
     roles = [k for k in DOCS if k[0] == 'RoleBinding']
     check('the only reader is the admins group, in the page namespace', [(DOCS[k]['subjects'][0]['name'], DOCS[k]['metadata']['namespace']) for k in roles], [('admins', 'krateo-blueprint-onboarding')])
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
-          ('/blueprints/onboard', ['name', 'url', 'version'], False))
-    check('no button on the page (the way back is the breadcrumb; no dead Continue)', [k for k in DOCS if k[0] == 'Button'], [])
+          ('/blueprints/onboard', ['name', 'step', 'url', 'version'], False))
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-onboard-continue-validate', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)

@@ -202,6 +202,7 @@ rules:
     - configmaps
     verbs:
     - create
+    - patch
 # END GENERATED RECORDS RULES
 ---
 apiVersion: rbac.authorization.k8s.io/v1
