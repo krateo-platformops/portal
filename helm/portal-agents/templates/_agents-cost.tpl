@@ -68,7 +68,7 @@
      `cmp` marks the incident comparison: a call by the comparison caller's own identity that did
      not come from an agent runtime (every agent reaches the model through an OpenAI SDK client;
      the alert provider's comparison is a plain HTTP POST). Split around $bk, $tier and the window. */}}
-{{- /* agentgateway 1.6+ (Diego chose v1.7.0, observability's heads-up 2026-11-21) moves its OTLP access log
+{{- /* agentgateway 1.6+ (the owner chose v1.7.0, observability's heads-up 2026-11-21) moves its OTLP access log
      from scope `request` to `agentgateway.access`, and `src.addr` (ip:port) becomes `client.address` (ip,
      no port). Both shapes are read, so the cost page keeps its numbers across the gateway roll and must
      be live BEFORE it: the scope is IN (both), and the source is src.addr when present (today's records,

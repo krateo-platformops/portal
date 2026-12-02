@@ -32,7 +32,7 @@
      how many changes the week holds while it shows five. Previews (dry runs) are not changes and are
      left out, as the /audit table leaves them out.
 
-     ONLY WRITES THAT HAPPENED (live check on 057, 2026-11-14, Diego's decisions). The panel is "what
+     ONLY WRITES THAT HAPPENED (live check on 057, 2026-11-14, the owner's decisions). The panel is "what
      changed", so:
        - a failed or denied request is not a change. Three failed table-export POSTs (400) read as
          "Create tables/trace-detail-spans" ×3. The outcome filter is /audit's own (`oc`, fixed to

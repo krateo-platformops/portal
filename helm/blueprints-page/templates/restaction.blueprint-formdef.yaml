@@ -44,7 +44,7 @@ spec:
     {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On 057 every CD lives in */}}
     {{/* krateo-system, so the two coincide. On demo a blueprint outside it 404s here, and a tenant */}}
     {{/* (no CRD read) gets the "still being registered" state: acmp, 2026-11-16. */}}
-    {{/* Diego's decision the same day: core-provider writes the CM NEXT TO its CD (it is the CD's */}}
+    {{/* The owner's decision the same day: core-provider writes the CM NEXT TO its CD (it is the CD's */}}
     {{/* published schema; nothing else reads it), and installer's readerGroups grants the readers */}}
     {{/* `get` on it by resourceNames. So this read stays where it is: the fix is upstream of it. */}}
     {{/* Do not "fix" it by reading krateo-system: tenants have, and should get, no grant there. */}}

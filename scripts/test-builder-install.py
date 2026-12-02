@@ -1321,7 +1321,7 @@ def check_my_drafts_are_the_callers_own(chart):
     appear; the prewarm (no username, no extras, no response) resolves to no rows, never an error.
     Every widget on it is resolved and recorded for the CRD validation."""
     f = []
-    me = 'Diego.Braga@Example.com'
+    me = 'Jordan.Lee@Example.com'
     owner = draft_owner(me)
     items = [
         draft_record('blueprint', owner, 'catalog-service', '2026-09-29T10:58:00Z', thread='thread-1'),
@@ -1373,7 +1373,7 @@ def check_my_drafts_are_the_callers_own(chart):
     expect(f, 'a kind no builder declares is never listed, even asked for', listed, [])
 
     # The sanitizer, against the kernel, on names that exercise every step of it.
-    for username in ('Diego.Braga@Example.com', 'ADMIN', '--a__b--', 'x' * 39 + '-yyyy', 'élodie', 'cyberjoker'):
+    for username in ('Jordan.Lee@Example.com', 'ADMIN', '--a__b--', 'x' * 39 + '-yyyy', 'élodie', 'cyberjoker'):
         got = resolve(chart, 'my-drafts', {'records': {'items': []}}, {'username': username})['owner']
         expect(f, f'owner of {username!r} matches the kernel', got, draft_owner(username))
 
@@ -1458,9 +1458,9 @@ def check_unowned_drafts_are_the_legacy_roots(chart):
         flex('page-agentprobe3-body', '2026-09-21T14:12:00Z'),
         flex('page-pod-sizing', '2026-09-24T18:49:00Z', children=[('pageheaders', 'h'), ('cards', 'c'), ('tables', 't'), ('rows', 'r')]),
         flex('page-alert-catalog', '2026-09-16T10:05:00Z', children=[('pageheaders', 'h')]),
-        flex('page-mine', '2026-09-29T10:00:00Z', owner='diego'),
+        flex('page-mine', '2026-09-29T10:00:00Z', owner='riley'),
         # An owner-scoped root as the frontend names them since #390: page-<slug>-<owner tag>.
-        flex('page-service-catalog-3f9a1c2e', '2026-09-29T11:00:00Z', owner='diego', children=[('pageheaders', 'h')]),
+        flex('page-service-catalog-3f9a1c2e', '2026-09-29T11:00:00Z', owner='riley', children=[('pageheaders', 'h')]),
         flex('page-shipped', '2026-09-20T10:00:00Z', purpose='page'),
         flex('layout-row', '2026-09-20T10:00:00Z'),
     ]

@@ -1,7 +1,7 @@
 {{/* HEALTH OF COMPOSITIONS (approved mockup C6, option A): OK, Warning, Critical, Unknown from each */}}
 {{/* composition's Ready verdict, counted by dashboard-inbox; paused shown apart in the header ("1 paused */}}
 {{/* · 94 in all"), never as a health state. Each tile opens the compositions list filtered to it. The */}}
-{{/* tiles' number colour is the data's, their icons beside the title. Diego chose framed, neutral tiles */}}
+{{/* tiles' number colour is the data's, their icons beside the title. The owner chose framed, neutral tiles */}}
 {{/* on 2026-11-30: the default (outlined) tile, and highlight bound to 'false' so the border stays */}}
 {{/* neutral on every condition (absent, the border would follow the colour). Shown only while the */}}
 {{/* compositions source is in the caller's inbox and its read worked. */}}

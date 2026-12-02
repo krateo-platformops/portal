@@ -2,7 +2,7 @@
 {{/* both the items entry and the resourcesRefs entry that reach this CR. Without the guard here */}}
 {{/* the CR rendered, applied and reconciled on every install while nothing could ever reach it. */}}
 {{- if (.Values.observability | default dict).reconcileTracing }}
-{{/* Reconcile latency, two ways (Diego, 2026-11-15; mockup approved): By composition (the default, */}}
+{{/* Reconcile latency, two ways (decided 2026-11-15; mockup approved): By composition (the default, */}}
 {{/* the per-composition table as it was) or By controller (one row per Kind, exact span p95). The */}}
 {{/* choice is URL state, ?latencyBy=controller, written by the chips (obs-latency-chips). No */}}
 {{/* apiRef: snowplow merges the request extras into a no-apiRef widget's template data, so */}}

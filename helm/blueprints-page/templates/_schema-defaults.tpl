@@ -1,6 +1,6 @@
 {{/*
   portal.schemaDefaultsDefs — a blueprint's form defaults against its chart's values (core-provider
-  2.13.137, portal#576). Approved mockup (Diego): https://claude.ai/artifact/WmME7NoHKtz4LE78EVPk35.
+  2.13.137, portal#576). Approved mockup: https://claude.ai/artifact/WmME7NoHKtz4LE78EVPk35.
   Exception-only: nothing unless status.schemaDefaults is present, which core-provider omits when the
   two agree, when another definition owns the chart, and on a version older than 2.13.137. Absent
   therefore renders nothing; it is never read from the condition's message.

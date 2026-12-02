@@ -8,7 +8,7 @@
   Install form's `name` was installed on the tile only, and a same-named chart from a foreign repo on
   the page only.
 
-  CHART IDENTITY (Diego, 2026-11-25: "same name counts"). A CompositionDefinition is an install of
+  CHART IDENTITY (decided 2026-11-25: "same name counts"). A CompositionDefinition is an install of
   catalog chart <name> when
     helm-repo  spec.chart.repo is <name> and spec.chart.url is the base of one of the entry's versions
                (a version's tarball URL with the file name dropped, or the live channel's base it

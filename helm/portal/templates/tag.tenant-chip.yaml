@@ -1,6 +1,6 @@
 {{- if .Values.platformName }}
 {{/* The PLATFORM's name: this installation, as the deployer names it (platformName). No name, no */}}
-{{/* chip: the old default "krateo-enterprise" named nothing real (Diego, 2026-11-24). */}}
+{{/* chip: the old default "krateo-enterprise" named nothing real (decided 2026-11-24). */}}
 {{/* Tenant (= cluster) identity chip for the shell sider. Per the platform model the */}}
 {{/* TENANT is the Kubernetes cluster; its name is deployer config (the apiserver has */}}
 {{/* no honest self-name), so it comes from the Helm value `.Values.tenant` (set per */}}

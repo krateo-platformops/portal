@@ -732,7 +732,7 @@ def check_traces(c):
 def check_recon_paused(on):
     """A paused composition (visual audit CMP-9): Paused, as on /compositions; never overdue, since
     Krateo is not reconciling it on purpose; named apart in the bars ("1 paused"), neutral; never
-    one that needs attention (Diego, 2026-11-25), in the count, the figure or the chip."""
+    one that needs attention (decided 2026-11-25), in the count, the figure or the chip."""
     f = []
     paused = comp('Portal', 'krateo-system', 'held', '2026-09-01T10:00:00Z',
                   [cond('Ready', 'True', 'ReconcilePaused'), cond('Synced', 'False', 'ReconcilePaused')])
@@ -988,7 +988,7 @@ SP_SERIES = {
 }
 
 
-# Charts split in two, one unit per axis (Diego, 2026-11-26): the chart that stays -> the one split out of it,
+# Charts split in two, one unit per axis (decided 2026-11-26): the chart that stays -> the one split out of it,
 # which reads the same RESTAction.
 SP_SPLIT = {'sp-dep-marks': 'sp-dep-records', 'sp-informer-freshness': 'sp-informer-stale'}
 RA_OF = {moved: kept for kept, moved in SP_SPLIT.items()}

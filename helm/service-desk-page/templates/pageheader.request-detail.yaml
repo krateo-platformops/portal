@@ -4,7 +4,7 @@
 
      NO "OPEN IN ZENDESK" AND NO OTHER ACTION. The requester Zendesk records is the organisation's
      support account, so a person following status.html_url would land on a page their own Zendesk
-     login cannot open; the portal is the window onto the request (Diego, 2026-11-13). No edit and no
+     login cannot open; the portal is the window onto the request (decided 2026-11-13). No edit and no
      delete either: every spec field but krateo_reference is create-only, and deleting a
      ZendeskRequest never touches Zendesk, so neither would do what its label says.
 

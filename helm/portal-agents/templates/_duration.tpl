@@ -2,7 +2,7 @@
   duration.label — how every duration STATISTIC in the portal reads: a number of milliseconds in,
   one label out. Under one second it is whole milliseconds ("830 ms"); from one second up it is
   seconds with ONE decimal ("1.2 s"). No thousands separator, ever: "1,189 ms" was antd Statistic's
-  English grouping, and an Italian reader takes that comma for a decimal point (Diego, 2026-11-13).
+  English grouping, and an Italian reader takes that comma for a decimal point (decided 2026-11-13).
 
   ONE DEFINITION, carried BYTE-FOR-BYTE by compositions-page, observability-page and portal-agents.
   A `define` lives in the chart that declares it, and snowplow's shared jq modules cannot be shipped

@@ -57,7 +57,7 @@ spec:
       {{/* telegraph that it provisions an instance, not a settings page (CTA-audit B1). */}}
       {{/* SECONDARY (type: default), not the orange primary: a grid of cards each with a primary */}}
       {{/* button has no primary at all, and the card's own click (the detail page) is the main path. */}}
-      {{/* UX review round 3, Diego: "Keep, make secondary". Needs frontend >= 1.8.59 (RowAction type). */}}
+      {{/* UX review round 3: "Keep, make secondary". Needs frontend >= 1.8.59 (RowAction type). */}}
       rowActions:
         - actionId: configure
           label: Create

@@ -408,7 +408,7 @@ def check_tickets_card(chart):
     expect(f, 'lists ZendeskRequests across namespaces', [d for d in dialled if d[0] == 'zendeskRequests'], [('zendeskRequests', ZR_PATH)])
     step = [st for st in chart.get('RESTAction', 'incident-tickets')['spec']['api'] if st['name'] == 'zendeskRequests'][0]
     # THE PAGE STAYS LIVE: snowplow never caches a RESTAction with a userAccessFilter stage (snowplow#561),
-    # so one in incident-detail would take the refresh key off every widget on the page (Diego, 2026-11-21:
+    # so one in incident-detail would take the refresh key off every widget on the page (decided 2026-11-21:
     # a re-analysis showed "no sign of life" until a reload). The Zendesk read keeps its caller-access rule
     # in incident-tickets; incident-detail must hold none.
     expect(f, 'incident-detail has no userAccessFilter stage (the page stays cacheable, so it live-refreshes)',

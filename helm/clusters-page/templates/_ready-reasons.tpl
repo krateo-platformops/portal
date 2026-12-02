@@ -12,7 +12,7 @@
   ready-reasons workflow) fails when this file is not what it would write, and
   scripts/test-ready-reasons.py checks the keys against the JSON on its own.
 
-  Labels (Diego, 2026-11-15) are the portal's, kept in the generator (PILL_LABELS), which refuses a
+  Labels (decided 2026-11-15) are the portal's, kept in the generator (PILL_LABELS), which refuses a
   converging reason without one: Creating and Deleting print their own reason;
   HelmOperationInProgress and PendingHelmOperation, both timer-bounded helm operations, read Pending.
   Each is orange (blue in the cluster view's palette), never red. The condition's message, with its

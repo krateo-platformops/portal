@@ -1,4 +1,4 @@
-{{/* THE SLOs TAB (Diego, 2026-11-16: the approved mockup, a tab on /observability, admins only like
+{{/* THE SLOs TAB (decided 2026-11-16: the approved mockup, a tab on /observability, admins only like
      every observability widget since OTEL-11). Data: restaction.obs-slo, which runs the SLI statements
      from observability's sli-span-metrics.sql verbatim. */}}
 kind: Col

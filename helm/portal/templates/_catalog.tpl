@@ -130,7 +130,7 @@ true
                compared case-insensitively, as GitHub resolves it: the builders write `sources` with the
                owner as the person typed it, so Krateo-Blueprints/<repo> is the same repository. The
                prefix keeps its trailing slash, so krateo-blueprints-evil/<repo> is not. THE LIVE INDEX
-               LEADS (Diego, 2026-11-07): for a name both carry, the live versions come first and the
+               LEADS (decided 2026-11-07): for a name both carry, the live versions come first and the
                catalog's versions the live index lacks stay below them, newest first by version. So a
                publish shows on the next read, and the catalog is the fallback for offline or air-gapped
                installs and for names the live index does not have. A live chart with neither signal

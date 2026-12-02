@@ -2,7 +2,7 @@
   portal.marketplaceCategoryDefs — a Marketplace chart's CATEGORY. ONE rule for the catalog grid's
   tile tag and icon and its category chips (restaction.blueprints-catalog) and the chart's detail
   page's Category row (marketplace-detail), so a tile, a chip and a page cannot disagree (UX audit
-  MKT-4 and MKT-5; Diego, 2026-11-25: the category worked out from keywords shows everywhere).
+  MKT-4 and MKT-5; decided 2026-11-25: the category worked out from keywords shows everywhere).
 
   THE RULE, first that applies:
     annotation  the chart's krateo.io/category, when it is one of the eight categories (any case);

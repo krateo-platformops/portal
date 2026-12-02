@@ -89,21 +89,21 @@ spec:
   {{/*                      RBAC an operator can fix, so its rail row is the attention colour, */}}
   {{/*                      "Children unreadable" (rail.state `unreadable`): set aside like */}}
   {{/*                      ZeroEvidence, but not passed off as a quiet one. */}}
-  {{/* This used to keep ChildrenForbidden assessable (Pending) for being a defect; Diego's */}}
+  {{/* This used to keep ChildrenForbidden assessable (Pending) for being a defect; the owner's */}}
   {{/* decision of 2026-11-10 replaced that: a defect is shown as one, not as progress. The */}}
   {{/* match is on those two REASONS, exactly as core-provider emits them: Unknown also comes */}}
   {{/* with InventoryNotRecorded (transient by design), and the set of reasons is open, so any */}}
   {{/* other Unknown stays assessable and Pending. `.state` and `.railState` are `unreadable` for */}}
-  {{/* ChildrenForbidden too (Diego, 2026-11-10, the same day), so the Compositions page says */}}
+  {{/* ChildrenForbidden too (decided 2026-11-10, the same day), so the Compositions page says */}}
   {{/* "Children unreadable" rather than "Pending" and the Pending counts there and on the */}}
   {{/* Observability page leave it out; ?status=unreadable filters to them (counts.unreadable). */}}
-  {{/* AN UNRECOGNISED Ready=Unknown WHOSE RECONCILE FAILS IS FAILED (Diego, 2026-11-14). Synced=False */}}
+  {{/* AN UNRECOGNISED Ready=Unknown WHOSE RECONCILE FAILS IS FAILED (decided 2026-11-14). Synced=False */}}
   {{/* is the reconcile's own verdict, so Ready=Unknown with any reason other than ZeroEvidence or     */}}
   {{/* ChildrenForbidden, together with Synced=False, is `failed`, not `pending`. alerts-page on       */}}
   {{/* krateo-057 read Unknown/ObserveFailed + Synced=False/ReconcileError and showed as pending, as if */}}
   {{/* converging. With Synced True or absent it stays pending (a first observe in flight). The       */}}
   {{/* Dashboard inbox (cclass) and the composition header pill apply the same rule.                    */}}
-  {{/* ZeroEvidence is `unknown` there (Diego, 2026-11-24): not a defect to point at, and not       */}}
+  {{/* ZeroEvidence is `unknown` there (decided 2026-11-24): not a defect to point at, and not       */}}
   {{/* converging either, so it is neither Pending nor Needs attention. It was Pending, while the     */}}
   {{/* composition's own page said Unknown. `rail` */}}
   {{/* is the dashboard rail's bar, and `assessment` + `conditionCoverage` are its card and */}}

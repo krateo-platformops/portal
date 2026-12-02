@@ -16,7 +16,7 @@
 {{/* object is "not readable with your access", never "not ready". Each instance's `phase` comes from */}}
 {{/* the RESTAction, so the rules that decide a state are written once. */}}
 {{/* THE NAME IS THE RESOURCE'S FULL NAME. It used to drop the composition's own prefix ("…-source") */}}
-{{/* and write a range first … last ("…-000 … 007"); Diego's decision (2026-11-13) is every resource */}}
+{{/* and write a range first … last ("…-000 … 007"); the owner's decision (2026-11-13) is every resource */}}
 {{/* by its full name, never trimmed here. Fitting it to the card is the widget's job: the card */}}
 {{/* discloses `names` (the full name) and `version` on hover, and its accessible name carries it. */}}
 kind: FlowChart

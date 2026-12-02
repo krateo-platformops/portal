@@ -18,7 +18,7 @@ WHAT IT GUARDS.
   - An agent gateway that could not be checked (no route or no Allow policy visible) is said, as a
     tile and a card, never as "all registered" (portal.agentsGateway).
   - Not Ready leaves out Ready=Unknown/ZeroEvidence; a paused composition is paused, not not Ready.
-  - A paused composition needs no one (Diego, 2026-11-25): it is never in Needs you, the strip, the
+  - A paused composition needs no one (decided 2026-11-25): it is never in Needs you, the strip, the
     facet's count or the prompt's list, and never counted Ready; the calm line names it apart. A
     composition's class is portal.compositionStateDefs' state, and what needs someone is its
     compositionNeedsAttention plus Pending (copied byte-identical from helm/portal).
@@ -466,7 +466,7 @@ def _():
     zero = [i for i in COMPS057 if i['status']['conditions'][0]['reason'] == 'ZeroEvidence']
     out = inbox(raw={'allCompositions': {'items': zero}})
     check('only ZeroEvidence: nothing not Ready, nothing needs anyone', (out['compositions']['notReady'], out['sources'][4]['items']), (0, 0))
-    # An unrecognised Unknown whose reconcile fails (Synced=False) is failed, not pending (Diego,
+    # An unrecognised Unknown whose reconcile fails (Synced=False) is failed, not pending (decided
     # 2026-11-14): alerts-page on 057 read Unknown/ObserveFailed + Synced=False/ReconcileError.
     def failing(item):
         item['status']['conditions'][1].update(status='False', reason='ReconcileError')
@@ -489,7 +489,7 @@ def _():
     check('health: a failed read of the compositions shows no health card', (failed['health'], 'dashboard-health' in page(failed)['body']), (None, False))
 
 
-# --- 2b. a paused composition needs no one (Diego, 2026-11-25) --------------------------------------
+# --- 2b. a paused composition needs no one (decided 2026-11-25) --------------------------------------
 @case('a paused composition needs no one')
 def _():
     paused = [i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']
@@ -516,7 +516,7 @@ def _():
           (2, '2 compositions not Ready', 'broken, creating', '2 not Ready'))
 
 
-# --- 2c. a drifting composition is not Ready (Diego, 2026-11-25) ----------------------------------
+# --- 2c. a drifting composition is not Ready (decided 2026-11-25) ----------------------------------
 def drifting(name):
     item = unknown(name, 'Available', 'True')
     item['status']['conditions'][1].update(status='False', reason='ReconcileError')
@@ -537,7 +537,7 @@ def _():
     check('drift: the prompt names it drifted', '; 1 drifted composition (drifted).' in got['ask'][1], True)
 
 
-# --- 2d. the not Ready tile's colour, computed by dashboard-inbox (Diego, 2026-11-25) --------------
+# --- 2d. the not Ready tile's colour, computed by dashboard-inbox (decided 2026-11-25) --------------
 @case('the not Ready tile is red for a failure, orange for converging')
 def _():
     base = QUIET_RAW['allCompositions']['items']

@@ -73,7 +73,7 @@ KNOWN_SCHEMA_VERSIONS = (1,)
 VERDICTS = ('healthy', 'converging', 'failed', 'unevaluated')
 STATUSES = ('True', 'False', 'Unknown')
 
-# The portal's words for a converging Ready=False reason on a pill (Diego, 2026-11-15): Creating and
+# The portal's words for a converging Ready=False reason on a pill (decided 2026-11-15): Creating and
 # Deleting print their own reason; HelmOperationInProgress and PendingHelmOperation, both
 # timer-bounded helm operations, read Pending. The generator refuses a converging reason without a
 # label, and a label for a reason that is not one, so a reason core-provider adds or reclassifies is
@@ -86,7 +86,7 @@ PILL_LABELS = {
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a
-# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved by Diego
+# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved
 # 2026-11-25). The JSON carries no short meaning to title an Alert with (its per-case `meaning` is
 # prose for core-provider's readers), so the titles are the portal's, and this is the one place they
 # are written. The body is core-provider's `action`; the reason is the Alert's tag and the condition's

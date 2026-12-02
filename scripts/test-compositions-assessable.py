@@ -9,7 +9,7 @@ reason (`rail.reason`, "Ready=Unknown · ZeroEvidence: <the controller's message
 
 `ChildrenForbidden` (core-provider 2.13.82, cdc childhealth.go) is the other Unknown that cannot be
 judged: the controller was REFUSED reading every child it could not otherwise assess, an RBAC
-defect. Since Diego's decision of 2026-11-10 it is set aside too (not Pending: nothing converges),
+defect. Since the owner's decision of 2026-11-10 it is set aside too (not Pending: nothing converges),
 but labelled as the defect it is: `.state` and `.railState` are `unreadable` (the Compositions page
 says "Children unreadable"), its rail state is `unreadable`, and its reason is kept.
 
@@ -220,7 +220,7 @@ for reason in ('HelmOperationInProgress', 'Deleting'):
 only_creating = compositions_list([CREATING])['assessment']
 check('only Creating: one pending, all of the assessable', (only_creating['pending'], only_creating['pendingPercent']), (1, 100))
 
-# --- 2b. an unrecognised Ready=Unknown whose reconcile is FAILING is failed (Diego, 2026-11-14) -----
+# --- 2b. an unrecognised Ready=Unknown whose reconcile is FAILING is failed (decided 2026-11-14) -----
 # alerts-page on krateo-057 read Ready=Unknown/ObserveFailed with Synced=False/ReconcileError: its helm
 # upgrade was refused on every attempt, and it showed as "pending", as if it were converging. Synced=False
 # is the reconcile's own verdict, so an unrecognised Unknown with it is a failure. With Synced True or

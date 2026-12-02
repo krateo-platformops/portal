@@ -170,7 +170,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: '[ .peerComps.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") } ]'
     {{/* THE CALLER'S OWN ACCESS, asked of the authorizer, so the page leaves out the controls they
-         cannot use (Diego, 2026-11-16: hide, not disable). Each probe is the request its control
+         cannot use (decided 2026-11-16: hide, not disable). Each probe is the request its control
          makes, in the same namespace and on the same name:
            mayDelete  Uninstall        DELETE compositiondefinitions/<name> in the blueprint's ns
            mayPatch   Update version   PATCH  compositiondefinitions/<name> in the blueprint's ns

@@ -38,7 +38,7 @@ CASES = [
     ('False', 'Creating', False, 'Creating', 'orange'),
     # PendingHelmOperation: core-provider writes it only inside its grace period (a helm operation in
     # flight); past the grace it rolls the release back and normal conditions replace it. Converging,
-    # so orange Pending, never red (Diego, 2026-11-15).
+    # so orange Pending, never red (decided 2026-11-15).
     ('False', 'PendingHelmOperation', None, 'Pending', 'orange'),
     ('False', 'PendingHelmOperation', False, 'Pending', 'orange'),
     # The other two Ready=False reasons core-provider's generated table marks converging.
@@ -177,7 +177,7 @@ def main():
             failures += 1
             print(f'FAIL Ready={status}/{reason} workloadHealthy={healthy}: '
                   f'got {got["label"]}/{got["color"]}, want {label}/{color}')
-    # An unrecognised Unknown whose reconcile fails is NotReady, not Unknown (Diego, 2026-11-14).
+    # An unrecognised Unknown whose reconcile fails is NotReady, not Unknown (decided 2026-11-14).
     for status, reason, synced, label, color in [
             ('Unknown', 'ObserveFailed', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'NotReady', 'red'),

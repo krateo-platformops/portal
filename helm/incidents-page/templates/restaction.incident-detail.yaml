@@ -304,7 +304,7 @@ spec:
         title: $title,
         state: $state,
         flagged: $flagged,
-        # WHAT IS IN PROGRESS, AND SINCE WHEN (PageHeader `progress`; Diego's re-analysis that showed "no sign
+        # WHAT IS IN PROGRESS, AND SINCE WHEN (PageHeader `progress`; the owner's re-analysis that showed "no sign
         # of life", approved mockup). An absolute time only: the page is cached until the incident changes, so
         # the ticking minutes are the browser's (live: true), never a "12 min" computed here. No ETA: an
         # analysis usually takes 2-3 min and took 17 when the model was rate-limited (observability).

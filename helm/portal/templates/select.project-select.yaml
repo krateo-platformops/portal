@@ -20,7 +20,7 @@ spec:
   widgetData:
     name: projects
     queryParam: projects
-    {{/* Wording (Diego, 2026-11-24): a namespace is a place, a tenant is a customer, "project" is */}}
+    {{/* Wording (decided 2026-11-24): a namespace is a place, a tenant is a customer, "project" is */}}
     {{/* not used. `label` is the panel's eyebrow, `placeholder` the master row and the closed */}}
     {{/* control with nothing picked; several picked read as one line (`summary`). */}}
     label: Namespaces

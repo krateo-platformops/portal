@@ -17,7 +17,7 @@ THE RULES IT HOLDS THE CHARTS TO:
   * A detail page's link is "" when the object was not read, and its Button then falls back to the
     list — never a 404.
 
-And the Marketplace tile's installed state and its action (UX audit MKT-2, Diego: "same name
+And the Marketplace tile's installed state and its action (UX audit MKT-2, the owner: "same name
 counts"): a CD installed from oci://…/<name> is an install of catalog chart <name>, as is a
 helm-repo CD from the card's repo; such a card offers Configure (its blueprint page), every other
 Install, through the grid's {actionLabel} row action and its "/${actionPath}" route.
@@ -547,7 +547,7 @@ check('the rule is one definition, included by both', all('def installedOf(' in 
 # --- ONE RULE for a chart's category (portal.marketplaceCategoryDefs, UX audit MKT-4/MKT-5) ------
 # The krateo.io/category annotation when it is one of the eight, else the first of the chart's own
 # keywords the fixed table lists (whole tokens), else none. The tile's tag, the chips and the detail
-# page's Category row all read it (Diego, 2026-11-25: the derived category shows everywhere).
+# page's Category row all read it (decided 2026-11-25: the derived category shows everywhere).
 def entry(name, keywords=None, category=None, version='1.0.0'):
     e = {'name': name, 'version': version, 'urls': [f'{BASE}/{name}-{version}.tgz'], 'keywords': keywords or []}
     if category is not None:
@@ -573,7 +573,7 @@ check('category rule: the key beside the word', {n: c.get('categoryKey') for n, 
 # --- THE TILE (UX audit MKT-5, approved mockup 2026-11-25) -----------------------------------------
 # The glyph is the category's (the same rule as the tag), else the type's; every tile has two title
 # lines (the tag, and the version badge) so every icon is 48 px; the footer names the type in words;
-# one neutral tint for every tile (Diego, 2026-11-25), colour staying for the installed check.
+# one neutral tint for every tile (decided 2026-11-25), colour staying for the installed check.
 WANT_GLYPH = {'aws-rds-stack': 'fa-database', 'rds-chart': 'fa-database', 'acm-chart': 'fa-shield-halved',
               'autoscaling-chart': 'fa-server', 'agentgateway': 'fa-network-wired', 'kube-thing': 'fa-layer-group',
               'odd-annotation': 'fa-hard-drive', 'acme-feedback': 'fa-layer-group', 'cert-manager': 'fa-shield-halved'}

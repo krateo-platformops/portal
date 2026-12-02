@@ -4,7 +4,7 @@
   served version refuses (core-provider #623, condition MigratedValuesValid). Editing a refused field
   is refused until its value satisfies the new version; the composition keeps running.
 
-  Approved mockup (Diego, 2026-11-23): https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Exception-only:
+  Approved mockup (decided 2026-11-23): https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Exception-only:
   nothing when every composition passed or before any migration.
 
   Input: the CompositionDefinition's status.migratedValues (or null) and its MigratedValuesValid

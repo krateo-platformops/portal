@@ -1,4 +1,4 @@
-{{/* "Ask Agentiko →" on /alerts: about the alerts on screen (Diego, 2026-11-14, Q4 (a)). It navigates
+{{/* "Ask Agentiko →" on /alerts: about the alerts on screen (decided 2026-11-14, Q4 (a)). It navigates
      to THIS page with an ?ask seed the rail consumes on mount, keeping every param (?status, ?range,
      ?view) and the ?projects= scope, so the conversation starts on the same view. The prompt
      (obs-alerts `viewAskHref`) names the state on screen and what is firing, what went

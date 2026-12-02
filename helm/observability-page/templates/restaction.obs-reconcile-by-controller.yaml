@@ -1,7 +1,7 @@
 {{/* GUARDED by observability.reconcileTracing, like every widget that reads it (the latency card's
      By controller view): the timings come from composition-dynamic-controller traces. */}}
 {{- if (.Values.observability | default dict).reconcileTracing }}
-{{/* RECONCILE LATENCY BY CONTROLLER (Diego, 2026-11-15; mockup approved): one row per composition
+{{/* RECONCILE LATENCY BY CONTROLLER (decided 2026-11-15; mockup approved): one row per composition
      Kind, controller versions merged, with the EXACT p95 of its reconcile spans.
 
      WHY SPANS, NOT THE HISTOGRAM. observability compared both on krateo-057 (72 controllers): the

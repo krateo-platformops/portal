@@ -33,7 +33,7 @@ spec:
     {{/* Right-aligned by the widget, so the page composition no longer needs a justify:flex-end */}}
     {{/* wrapper to place them. `alerts-new` is the page's primary, and P6 allows exactly one. */}}
     items:
-    {{/* Two buttons (Diego, 2026-11-14, after the live check): "Ask Agentiko →" and "New alert". There */}}
+    {{/* Two buttons (decided 2026-11-14, after the live check): "Ask Agentiko →" and "New alert". There */}}
     {{/* were three, but design rule A4 labels every Agentiko entry point "Ask Agentiko →", so the */}}
     {{/* conversational create route arrived as a second, identical button nobody could tell apart. Its */}}
     {{/* prompt moved into Ask's (obs-alerts viewAskHref), which now also offers to author a new alert. */}}
