@@ -16,6 +16,16 @@
       },
       "type": "object"
     },
+    "adminGroupReadAccess": {
+      "description": "Grant the `admins` group a READ-ONLY ClusterRole (get/list/watch on the kinds the portal's RESTActions read: incidents, alerts, compositions and their definitions, users, namespaces, targets, events, ...), WITHOUT cluster-admin. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). No write verb, no Secrets. The rule list is generated from the rendered charts (scripts/derive-admin-reads.py) and re-derived in CI. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the ClusterRole ships only where an install turns it on.",
+      "title": "adminGroupReadAccess",
+      "type": "boolean"
+    },
+    "adminGroupWriteAccess": {
+      "description": "Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
+      "title": "adminGroupWriteAccess",
+      "type": "boolean"
+    },
     "enableAdminUser": {
       "default": true,
       "description": "Enable admin user (basic authentication) with cluster-admin permissions",
