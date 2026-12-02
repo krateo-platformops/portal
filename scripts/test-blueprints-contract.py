@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""/blueprints: the "Has a blueprint contract" filter and each blueprint's stage (S10), over the charts' OWN jq.
+
+WHAT IT PINS, because each is a way the page could mislead:
+  - A blueprint carries a contract when its CompositionDefinition has `krateo.io/blueprint-contract: "true"` (v2) OR the legacy
+    `krateo.io/cmp-service` label with any value (v1), during the migration window. The v2 label with another value is not one.
+  - ?contract=1 is a second filter, INDEPENDENT of the origin chips: it narrows the cards, the origin counts follow it, the chip
+    itself counts the cards that would show under the origin chosen, and every route keeps the other filters (origin, q, projects)
+    and the contract flag. Toggling it off drops it from the route. The Ask Agentiko link keeps it and says so.
+  - The stage of a blueprint comes from the onboarding records and `blueprint-rollout`: a record and no rollout entry is Stage 1,
+    selected is Stage 2 with the tenant count, all is Stage 3, no record is "Not onboarded". A caller who cannot read the records
+    gets NO stage, never "Not onboarded" for everything. The stage replaces the origin tag only on the contract-filtered view.
+  - Every widget of the page declares the `contract` extra (snowplow does not cache a widget that receives one it does not).
+Usage: test-blueprints-contract.py. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+JQ = os.environ.get('JQ', 'jq')
+failures = []
+
+
+def check(label, got, want):
+    if got != want:
+        failures.append(f'{label}: {got!r} != {want!r}')
+
+
+def render(chart):
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), copy], check=True)
+        meta = os.path.join(copy, 'Chart.yaml')
+        text = open(meta, encoding='utf-8').read()
+        for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
+            text = text.replace(ph, '0.0.0-test')
+        open(meta, 'w', encoding='utf-8').write(text)
+        proc = subprocess.run(['helm', 'template', 'c', copy], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise SystemExit(f'helm template {chart} failed: {proc.stderr.strip()[:400]}')
+    return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(proc.stdout) if d}
+
+
+def jq(program, data):
+    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
+    return json.loads(p.stdout)
+
+
+portal = render('portal')
+page = render('blueprints-page')
+RA = portal[('RESTAction', 'blueprints-cards')]
+STAGES = {s['name']: s for s in RA['spec']['api']}
+FINAL = RA['spec']['filter']
+
+
+def cd(name, labels=None, ns='krateo-system'):
+    return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
+            'metadata': {'name': name, 'namespace': ns, 'labels': labels or {}}, 'spec': {'chart': {'version': '1.0.0', 'url': f'oci://example/{name}'}},
+            'status': {'kind': name.title(), 'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}, {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
+
+
+def cards(*cds):
+    return jq(STAGES['compdefs']['filter'], {'compdefs': {'items': list(cds)}})
+
+
+def answer(cds, extras=None, records='UNSET', rollout=None):
+    d = dict(extras or {})
+    d['compdefs'] = cards(*cds)
+    if records != 'UNSET':
+        d['records'] = jq(STAGES['records']['filter'], {'records': records})
+    if rollout is not None:
+        d['rollout'] = jq(STAGES['rollout']['filter'], {'rollout': {'data': rollout}})
+    return jq(FINAL, d)
+
+
+V2 = {'krateo.io/blueprint-contract': 'true'}
+V1 = {'krateo.io/cmp-service': 'true'}
+V1NAMED = {'krateo.io/cmp-service': 'blueprint-b'}
+CDS = [cd('blueprint-a'), cd('blueprint-b', V2), cd('blueprint-c', V1), cd('blueprint-d', V1NAMED), cd('blueprint-e', {'krateo.io/blueprint-contract': 'false'}),
+       cd('blueprint-f', {'krateo.io/composition-kind': 'Installer', **V2})]
+
+
+def main():
+    # --- which blueprints carry a contract
+    out = answer(CDS)
+    by = {c['metadata']['name']: c['contract'] for c in out['cards']}
+    check('v2 label "true", the legacy label with any value, in either place', by,
+          {'blueprint-a': False, 'blueprint-b': True, 'blueprint-c': True, 'blueprint-d': True, 'blueprint-e': False, 'blueprint-f': True})
+    check('no filter: every blueprint is shown', len(out['cards']), 6)
+
+    # --- the filter
+    out = answer(CDS, {'contract': '1'})
+    check('?contract=1 narrows the cards', sorted(c['metadata']['name'] for c in out['cards']), ['blueprint-b', 'blueprint-c', 'blueprint-d', 'blueprint-f'])
+    check('?contract=true is the same', len(answer(CDS, {'contract': 'true'})['cards']), 4)
+    check('any other value is no filter', len(answer(CDS, {'contract': 'yes'})['cards']), 6)
+    check('the chip says what it would show and that it is on', (out['contractChip']['count'], out['contractChip']['active'], out['contractActive']), (4, True, True))
+    off = answer(CDS)
+    check('the chip off: the count, and a route that turns it on', (off['contractChip']['count'], off['contractChip']['active'], off['contractChip']['route']), (4, False, '/blueprints?contract=1'))
+    check('on: the chip route turns it off', out['contractChip']['route'], '/blueprints')
+
+    # --- independent of the origin chips, and the routes keep everything
+    both = answer(CDS, {'contract': '1', 'origin': 'platform', 'q': 'blue', 'projects': 'krateo-system'})
+    check('contract and origin together', [c['metadata']['name'] for c in both['cards']], ['blueprint-f'])
+    check('the chip counts the cards under the chosen origin', both['contractChip']['count'], 1)
+    check('its route keeps origin, q and projects', both['contractChip']['route'], '/blueprints?origin=platform&q=blue&projects=krateo-system')
+    rts = {o['label']: o['route'] for o in out['origins']}
+    check('the origin chips keep the contract flag', rts, {'All': '/blueprints?contract=1', 'Platform': '/blueprints?origin=platform&contract=1', 'Added': '/blueprints?origin=added&contract=1'})
+    check('the origin counts follow the contract filter', {o['label']: o['count'] for o in out['origins']}, {'All': 4, 'Platform': 1, 'Added': 3})
+    check('without the filter the origin counts are the whole set', {o['label']: o['count'] for o in answer(CDS)['origins']}, {'All': 6, 'Platform': 1, 'Added': 5})
+    ask = urllib.parse.urlparse(out['askHref'])
+    q = urllib.parse.parse_qs(ask.query)
+    check('Ask Agentiko keeps the contract filter and says it', (q.get('contract'), 'has a blueprint contract' in q['ask'][0]), (['1'], True))
+
+    # --- the stage
+    ro = {'blueprint-b.stage': 'selected', 'blueprint-b.tenants': 'owner-a,owner-b', 'blueprint-c.stage': 'all', 'blueprint-d.stage': 'selected', 'blueprint-d.tenants': 'owner-a'}
+    recs = {'items': [{'metadata': {'name': f'blueprint-record-{n}'}} for n in ('blueprint-b', 'blueprint-c', 'blueprint-d', 'blueprint-f')] + [{'metadata': {'name': 'unrelated'}}]}
+    st = {c['metadata']['name']: c['stage'] for c in answer(CDS, records=recs, rollout=ro)['cards']}
+    check('stage per blueprint', st, {'blueprint-a': 'Not onboarded', 'blueprint-b': 'Stage 2 · 2 tenants', 'blueprint-c': 'Stage 3 · All tenants', 'blueprint-d': 'Stage 2 · 1 tenant',
+                                       'blueprint-e': 'Not onboarded', 'blueprint-f': 'Stage 1 · Admins only'})
+    st = {c['metadata']['name']: c['stage'] for c in answer(CDS, records=recs)['cards']}
+    check('no rollout ConfigMap yet (a 404): onboarded blueprints are Stage 1', st['blueprint-b'], 'Stage 1 · Admins only')
+    check('a caller who cannot read the records gets no stage, not "Not onboarded"', {c['stage'] for c in answer(CDS, rollout=ro)['cards']}, {''})
+    check('the records stage keeps going past a refusal', (STAGES['records'].get('continueOnError'), STAGES['rollout'].get('continueOnError')), (True, True))
+    check('the records are read in the configured namespace', STAGES['records']['path'], '/api/v1/namespaces/krateo-blueprint-records/configmaps')
+    check('the rollout ConfigMap is acmp\'s', STAGES['rollout']['path'], '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout')
+
+    # --- the tile: the stage replaces the origin tag only on the contract-filtered view
+    grid = page[('Listy', 'blueprints-grid')]
+    expr = next(t['expression'] for t in grid['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
+    staged = answer(CDS, {'contract': '1'}, records=recs, rollout=ro)
+    tags = {r['name']: r['originTag'] for r in jq(expr, staged)}
+    check('filtered: the stage is the tag', (tags['blueprint-b'], tags['blueprint-f']), ('Stage 2 · 2 tenants', 'Stage 1 · Admins only'))
+    plain = {r['name']: r['originTag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
+    check('not filtered: the origin tag stays', (plain['blueprint-a'], plain['blueprint-f']), ('Added', ''))
+    unknown = {r['name']: r['originTag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
+    check('filtered but no stage known: the origin tag stays', unknown['blueprint-b'], 'Added')
+
+    # --- every widget of the page declares the extra
+    for kind, name in (('Listy', 'blueprints-grid'), ('Listy', 'blueprints-category-chips'), ('Button', 'blueprints-ask-agentiko')):
+        check(f'{kind} {name} declares contract', 'contract' in page[(kind, name)]['spec']['keyExtras'], True)
+    chips = page[('Listy', 'blueprints-category-chips')]
+    cexpr = next(t['expression'] for t in chips['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
+    check('the contract chip comes after the origin chips', [c['label'] for c in jq(cexpr, out)], ['All', 'Platform', 'Added', 'Has a blueprint contract'])
+
+    for f in failures:
+        print('FAIL', f)
+    print(f'test-blueprints-contract: {len(failures)} failure(s)')
+    return len(failures)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

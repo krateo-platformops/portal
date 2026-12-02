@@ -34,7 +34,7 @@
     },
     "enableCyberjokerUser": {
       "default": false,
-      "description": "Enable the `cyberjoker` DEMO user (basic authentication, namespace-scoped). OFF by default \u2014 this is a sample user for demos and walkthroughs, not a platform account, so a production install should not ship it. See the template for what it grants.",
+      "description": "Enable the `cyberjoker` DEMO user (basic authentication, namespace-scoped). OFF by default — this is a sample user for demos and walkthroughs, not a platform account, so a production install should not ship it. See the template for what it grants.",
       "title": "enableCyberjokerUser",
       "type": "boolean"
     },
@@ -86,7 +86,7 @@
     },
     "observabilityConsoleUrl": {
       "default": "",
-      "description": "Optional URL of the external observability console (e.g. the clickstack/HyperDX UI). When set, a \"View in console\" link appears on the /observability page and opens it in a new tab; empty hides the link. No default target is invented \u2014 a deployer must point this at their own console.",
+      "description": "Optional URL of the external observability console (e.g. the clickstack/HyperDX UI). When set, a \"View in console\" link appears on the /observability page and opens it in a new tab; empty hides the link. No default target is invented — a deployer must point this at their own console.",
       "title": "observabilityConsoleUrl",
       "type": "string"
     },
@@ -114,6 +114,20 @@
       },
       "title": "readerGroups",
       "type": "array"
+    },
+    "onboarding": {
+      "title": "onboarding",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the blueprint onboarding records live: the ConfigMaps `blueprint-record-<name>` (one per onboarded blueprint) in this namespace, written by the onboarding wizard and guarded by acmp. /blueprints reads the names there, as the caller, to tell an onboarded blueprint from one installed outside the wizard (\"Not onboarded\"); a caller who may not read it simply sees no stage. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "recordsNamespace": {
+          "type": "string",
+          "minLength": 1,
+          "title": "recordsNamespace",
+          "description": "The namespace of the blueprint-record-<name> ConfigMaps."
+        }
+      }
     }
   },
   "type": "object"
