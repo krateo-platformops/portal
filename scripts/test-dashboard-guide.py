@@ -245,10 +245,10 @@ def main():
         check(f'section{suffix}: the menu and the body are its refs', sorted(r['id'] for r in c['spec']['resourcesRefs']['items']), ['dashboard-guide-steps', 'dashboard-menu-guide'])
         ids[suffix] = e
     e = ids['']
-    placed = jq(e, run(U, [sk_list(sk(U, 'acme-krateo', 'True'))], get=[U], create=[U]))[0]
+    placed = jq(e, run(U, [sk_list(sk(U, 'acme-krateo', 'True'))], access=FULL))[0]
     check('section placed for a tenant, with the progress in the header', [(p['key'], p['label'], p['extra'], p['resourceRefId'], p['extraRefId']) for p in placed],
           [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
-    check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'acme-krateo'), get=[U], create=[U]))[0]], ['5 of 6 steps'])
+    check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'acme-krateo'), access=FULL))[0]], ['5 of 6 steps'])
     adm = [acc('list', '', resource='*')]
     check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
     check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
@@ -257,14 +257,14 @@ def main():
     steps = named('Steps', 'dashboard-guide-steps')
     check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
     se = steps['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
-    its = jq(se, run(U, sk(U, 'acme-krateo', 'False', 'Creating', 'creating the helm release'), get=[U], create=[U]))[0]
+    its = jq(se, run(U, sk(U, 'acme-krateo', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
     check('steps: status per state', [i['status'] for i in its], ['finish'] * 5 + ['process', 'wait', 'wait'])
     check('steps: who acts', [i['eyebrow'] for i in its][:2] + [its[4]['eyebrow']], ['Step 1 · You', 'Step 2 · The platform', 'Step 5 · You'])
     check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in acme-events' in its[1]['description'], its[1]['status']), (True, 'finish'))
     check('steps: checked from', 'Checked from: SelfserviceKrateo acme-krateo in acme-events' in its[4]['description'], True)
     check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
-    its = jq(se, run(U, sk(U, 'acme-krateo', 'False', 'InstallFailing', 'helm install failed: timed out'), get=[U], create=[U]))[0]
+    its = jq(se, run(U, sk(U, 'acme-krateo', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
     check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'InstallFailing: helm install failed: timed out' in its[5]['description']), ('error', True))
 
     for f in failures:
