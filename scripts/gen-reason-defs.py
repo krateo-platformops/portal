@@ -62,7 +62,11 @@ import urllib.request
 # status.apiRefRBAC.unresolvedStages and unresolvedStagesDropped with the widened ApiRefRBACComplete
 # False/StageUnresolvable row (2.13.140); the ApiRefRBACComplete rows first shipped in 2.13.139
 # (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
-CORE_PROVIDER_REF = '2.13.157'
+# Moved from 2.13.157 to 4d5adf07273328bcb259810e55ad4d06bc316c75 (core-provider main, #785): the next tag is not cut yet,
+# and this is the commit that adds Ready=False/TeardownAwaitingDecision (a remote definition's deletion held
+# because its target cannot be reached; #790's "registry or plain-https chart repo 5xx or 429" in the
+# Unavailable meaning is earlier in the same history). Re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = '4d5adf07273328bcb259810e55ad4d06bc316c75'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,7 +77,7 @@ KNOWN_SCHEMA_VERSIONS = (1,)
 VERDICTS = ('healthy', 'converging', 'failed', 'unevaluated')
 STATUSES = ('True', 'False', 'Unknown')
 
-# The portal's words for a converging Ready=False reason on a pill (Diego, 2026-11-15): Creating and
+# The portal's words for a converging Ready=False reason on a pill: Creating and
 # Deleting print their own reason; HelmOperationInProgress and PendingHelmOperation, both
 # timer-bounded helm operations, read Pending. The generator refuses a converging reason without a
 # label, and a label for a reason that is not one, so a reason core-provider adds or reclassifies is
@@ -86,7 +90,7 @@ PILL_LABELS = {
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a
-# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved by Diego
+# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved
 # 2026-11-25). The JSON carries no short meaning to title an Alert with (its per-case `meaning` is
 # prose for core-provider's readers), so the titles are the portal's, and this is the one place they
 # are written. The body is core-provider's `action`; the reason is the Alert's tag and the condition's
@@ -102,6 +106,8 @@ CD_FAILED_TITLES = {
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
+    'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
 
 READY_TPL = os.path.join('helm', 'portal', 'templates', '_ready-reasons.tpl')
