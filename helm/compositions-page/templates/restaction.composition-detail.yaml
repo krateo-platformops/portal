@@ -149,8 +149,11 @@ spec:
     | (($st.plan // "") | tostring) as $plan
     | (($st.urlLabel // "") | tostring) as $urlLabel
     | ((($st.expiresAt // "") | tostring | fromdateiso8601?) // null) as $end
-    | ($end != null and $end <= now) as $ended
-    | ($reason == "Creating") as $creating
+    | (if $end == null then "" else ($st.expiresAt | tostring) end) as $endsAt
+    {{/* A plan is a person's word and goes inside a browser token ({until:<ISO>|text}), where a brace or a backslash
+         would end the text early: written with a backslash before it, as the frontend reads it. */}}
+    | def tesc: gsub("(?<c>[\\\\{}])"; "\\" + .c);
+      ($reason == "Creating") as $creating
     | ($reason == "ReconcilePaused" or $reason == "ReconcileGracefullyPaused") as $paused
     | ($ready.status == "True" and ($reason == "Available" or $reason == "AvailablePartialCoverage")) as $available
     {{/* STALE ADDRESS. Two signs, either one suffices (decided 2026-11-16, with core-provider):
@@ -167,24 +170,24 @@ spec:
     | ([ ($st.conditions // [])[] | select(.type == "ApiResolved" and .status == "False" and (.reason // "") != "ApiPartiallyResolved") ] | length > 0) as $resolveFailed
     | (($st.unrefreshedFields // []) | if type == "array" then any(.[]; . == "url") else false end) as $urlUnrefreshed
     | ($resolveFailed or $urlUnrefreshed) as $stale
-    | ($available and ($stale | not) and ($ended | not) and ($url | startswith("https://"))) as $open
+    | ($available and ($stale | not) and ($url | startswith("https://"))) as $open
     | (if $end == null then "" else
          (($end | strftime("%d") | ltrimstr("0")) + " " + ($end | strftime("%b, %H:%M")) + " UTC") end) as $when
     | {
         access: {
           visible: ($url != "" or $plan != ""),
+          endsAt: $endsAt,
           open: $open,
           label: (if $urlLabel != "" then $urlLabel else "Open" end),
           url: (if $open then $url else "" end),
-          plainUrl: (if $url == "" or $open or $ended or $creating then "" else $url end),
+          plainUrl: (if $url == "" or $open or $creating then "" else $url end),
           plan: (if $plan == "" then ""
-                 elif $ended then (($plan[0:1] | ascii_upcase) + $plan[1:] + " ended")
-                 else ("plan: " + $plan) end),
-          planColor: (if $ended then "gray" else "blue" end),
-          when: (if $when == "" then "" elif $ended then ("ended " + $when) else ("ends " + $when) end),
+                 elif $endsAt == "" then ("plan: " + $plan)
+                 else ("{until:" + $endsAt + "|plan: " + ($plan | tesc) + "}{from:" + $endsAt + "|" + ((($plan[0:1] | ascii_upcase) + $plan[1:]) | tesc) + " ended}") end),
+          planColor: (if $endsAt == "" then "blue" else ("{until:" + $endsAt + "|blue}{from:" + $endsAt + "|gray}") end),
+          when: (if $when == "" then "" else ("{until:" + $endsAt + "|ends}{from:" + $endsAt + "|ended} " + $when) end),
           message: (
-            if $ended then "This has ended, so there’s nothing to open."
-            elif $creating then "Setting up. The link appears here when it’s ready."
+            if $creating then "Setting up. The link appears here when it’s ready."
             elif $url == "" then ""
             elif $paused then "Reconciliation is paused, so this address can’t be confirmed."
             elif $stale then "The address couldn’t be refreshed, so this one may be out of date."
