@@ -176,9 +176,8 @@ def check_cards(program, snap):
 ACTIONS = os.path.join(REPO, 'helm', 'portal', 'templates', '_reason-actions.tpl')
 TEARDOWN = 'TeardownAwaitingDecision'
 TEARDOWN_TITLE = "This blueprint can't be removed: its remote cluster can't be reached"
-TEARDOWN_ACTION = ('An admin brings the target cluster back, or decides to leave what was deployed there: annotate the '
-                   'blueprint core.krateo.io/abandon-remote-seed with a reason, which releases the deletion. Nothing on '
-                   'the target is deleted.')
+TEARDOWN_ACTION = ('Bring the target back. If it is gone for good, an admin can release the blueprint by recording a reason for '
+                   'leaving the target as it is: nothing on it is deleted. The message says how.')
 UNAVAILABLE_MEANING = 'registry or plain-https chart repo 5xx or 429'
 
 

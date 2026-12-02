@@ -77,7 +77,7 @@ KNOWN_SCHEMA_VERSIONS = (1,)
 VERDICTS = ('healthy', 'converging', 'failed', 'unevaluated')
 STATUSES = ('True', 'False', 'Unknown')
 
-# The portal's words for a converging Ready=False reason on a pill (Diego, 2026-11-15): Creating and
+# The portal's words for a converging Ready=False reason on a pill: Creating and
 # Deleting print their own reason; HelmOperationInProgress and PendingHelmOperation, both
 # timer-bounded helm operations, read Pending. The generator refuses a converging reason without a
 # label, and a label for a reason that is not one, so a reason core-provider adds or reclassifies is
@@ -90,7 +90,7 @@ PILL_LABELS = {
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a
-# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved by Diego
+# CompositionDefinition (portal#542; mockup revision 3, "cannot be served", approved
 # 2026-11-25). The JSON carries no short meaning to title an Alert with (its per-case `meaning` is
 # prose for core-provider's readers), so the titles are the portal's, and this is the one place they
 # are written. The body is core-provider's `action`; the reason is the Alert's tag and the condition's
@@ -106,20 +106,8 @@ CD_FAILED_TITLES = {
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
-    # Ready=False while the blueprint is being DELETED, so it is not "offered" at all (Diego, 2026-12-02).
+    # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
-}
-
-# The portal's own action sentence for a CompositionDefinition Ready=False reason, when core-provider's
-# `action` is not what the screen should say (Diego, 2026-12-02). Explain only: the step is an admin's
-# deliberate `kubectl annotate`, so the sentence names the annotation and no control is generated (the
-# JSON carries neither `control` nor `annotation` for it, and cdReadyFailedAlert draws only
-# title, action, reason and message). The generator refuses an override for a reason the table does not
-# list, so a reason core-provider renames is decided here.
-CD_ACTION_TEXT = {
-    'TeardownAwaitingDecision': 'An admin brings the target cluster back, or decides to leave what was deployed there: '
-                                'annotate the blueprint core.krateo.io/abandon-remote-seed with a reason, which releases '
-                                'the deletion. Nothing on the target is deleted.',
 }
 
 READY_TPL = os.path.join('helm', 'portal', 'templates', '_ready-reasons.tpl')
@@ -271,19 +259,11 @@ def cd_failed_titles(doc):
     return {r: CD_FAILED_TITLES[r] for r in want}
 
 
-def reason_actions(doc, texts=None):
-    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries).
-    texts {Ready=False reason: sentence} replaces the JSON's action for those reasons (CD_ACTION_TEXT)."""
-    texts = texts or {}
-    stray = sorted(set(texts) - {e['reason'] for e in ready_entries(doc) if e['status'] == 'False'})
-    if stray:
-        raise ValueError(f'CD_ACTION_TEXT names {", ".join(stray)}, which core-provider does not list as a Ready=False '
-                         'reason: decide what the screen says now, then drop the text')
+def reason_actions(doc):
+    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries)."""
     listed, fallback = {}, {}
     for e in doc['reasons']:
         step = {'action': e.get('action', '')}
-        if e['condition'] == 'Ready' and e['status'] == 'False' and e['reason'] in texts:
-            step['action'] = texts[e['reason']]
         for k in ('control', 'annotation', 'actors'):
             if e.get(k) is not None:
                 step[k] = e[k]
@@ -331,7 +311,7 @@ ACTIONS_HEADER = """{{/*
 def actions_tpl(tables):
     defs = []
     for prefix, name in (('composition', COMPOSITION), ('cd', CD)):
-        listed, fallback = reason_actions(tables[name], CD_ACTION_TEXT if name == CD else None)
+        listed, fallback = reason_actions(tables[name])
         defs.append(f'def {prefix}ReasonActions: {jq(listed)};')
         defs.append(f'def {prefix}ReasonActionFrom: {jq(fallback)};')
         defs.append(f'def {prefix}ReasonAction: . as $c | {prefix}ReasonActions[$c.type // ""][$c.status // ""]'

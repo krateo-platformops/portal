@@ -124,11 +124,8 @@ def run_jq(program, data):
     return json.loads(proc.stdout)
 
 
-def step(e, texts=None):
-    """The step the screen carries: core-provider's entry, with the portal's own sentence where the generator
-    has one for a CompositionDefinition Ready=False reason (gen.CD_ACTION_TEXT)."""
-    action = (texts or {}).get(e['reason'], e.get('action', '')) if e['condition'] == 'Ready' and e['status'] == 'False' else e.get('action', '')
-    return {'action': action, **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
+def step(e):
+    return {'action': e.get('action', ''), **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
 
 
 def check_actions(defs, tables):
@@ -137,8 +134,7 @@ def check_actions(defs, tables):
         for e in tables[name]['reasons']:
             if e['reason'] is not None:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]}/{e["reason"]}',
-                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']},
-                              step(e, gen.CD_ACTION_TEXT if name == gen.CD else None)))
+                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, step(e)))
             else:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]} with a reason {e["reasonFrom"]} sent',
                               {'type': e['condition'], 'status': e['status'], 'reason': 'SomethingAuthnSent'}, step(e)))
