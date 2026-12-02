@@ -153,8 +153,10 @@ def check_the_submit_action_follows_the_read():
     expect(f, 'the two actions', sorted(actions), ['save-create', 'save-update'])
     refs = {r['id']: r for r in spec['resourcesRefs']['items']}
     create, update = refs[actions['save-create']['resourceRefId']], refs[actions['save-update']['resourceRefId']]
-    expect(f, 'create is a POST to the collection: no name, no namespace',
-           {k: create.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'POST', 'resource': 'themes', 'name': None, 'namespace': None})
+    # The namespace is on the ref: snowplow's `allowed` is a create check IN it, and an empty one is the
+    # cluster-wide check, which a namespaced editor (editorGroups) fails, so the save would send nothing.
+    expect(f, 'create is a POST to the collection in the Theme\'s namespace: no name',
+           {k: create.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'POST', 'resource': 'themes', 'name': None, 'namespace': NS})
     expect(f, 'update is a PATCH of app-theme in the shell\'s namespace',
            {k: update.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'PATCH', 'resource': 'themes', 'name': 'app-theme', 'namespace': NS})
     expect(f, 'create sends application/json', actions['save-create']['headers'], ['Content-Type: application/json'])
