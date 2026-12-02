@@ -185,6 +185,22 @@ def main():
     check('matched by coordinates, whatever the order or the shape', (states(run(U, access=[acc('create', U), acc('get', U)]))[1:4], states(run(U, access=acc('get', U)))[1:4]), (['done', 'done', 'done'], ['done', 'done', 'progress']))
     check('another resource is not the same check', states(run(U, access=[acc('get', U, resource='openstacks'), acc('create', U, resource='openstacks')]))[1:4], ['progress', 'wait', 'wait'])
     check('the stage not answered (not released, or prewarm): the access steps are not done, never ticked', states(run(U))[1:4], ['progress', 'wait', 'wait'])
+    # the refinements snowplow's review asked for
+    none = json.loads(json.dumps(GUIDE))
+    for s in none['steps']:
+        if 'access' in s['doneWhen']:
+            s['doneWhen'] = {'manual': True}
+    ng = guide_stage({'data': {'onboarding.json': json.dumps(none)}})
+    check('a guide with no access steps: nothing to ask, nothing ticked, nothing broken', (jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': ng})[0], run(U, guide=ng, access=[])['failed']), ([], False))
+    check('an empty answer ticks nothing', states(run(U, access=[]))[1:4], ['progress', 'wait', 'wait'])
+    check('both stages keep going past a failure and name an errorKey', [(STAGES[n].get('continueOnError'), STAGES[n].get('errorKey')) for n in ('stepAccess', 'admin')], [(True, 'stepAccessError'), (True, 'adminError')])
+    failed = {'stepAccessError': [{'message': 'rbac evaluation failed'}]}
+    d = {'username': U, 'guide': guide_stage(), **failed}
+    out = jq(RA['spec']['filter'], d)[0]
+    check('a failed stepAccess is unknown: the list is absent, no step is ticked, and it is not a "no" either', (states(out)[1:4], out['failed']), (['progress', 'wait', 'wait'], False))
+    out = jq(RA['spec']['filter'], {**d, 'adminError': [{'message': 'template render error'}]})[0]
+    check('a failed admin stage is not-admin: the guide is shown', out['isAdmin'], False)
+    check('...and a stored allowed:false is also not-admin, not confused with a failure', run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], False)
     check('hasTenant once an access step is seen', (run(U, access=[acc('get', U)])['hasTenant'], run(U)['hasTenant']), (True, False))
     check('admin gate: allowed is an admin, not allowed is not, unanswered is not', (run(U, admin=[acc('list', '', resource='*')])['isAdmin'], run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], run(U)['isAdmin']), (True, False, False))
 
