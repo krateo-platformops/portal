@@ -9,10 +9,17 @@
      `doneWhen` is one of
        {authenticated: true}                    sign-in: done while the caller is signed in (a username resolved)
        {manual: true}                           the tenant's own act, which no read can see: never checkable
+       {access: {verb, group, resource, namespace}}
+                                                an ACCESS CHECK, evaluated as the caller. SEAM, NOT WIRED: the way to ask it
+                                                (snowplow's per-identity RBAC) cannot be read by a widget's own template, and the
+                                                GET-based probes cannot answer it for a tenant (they need rights a tenant lacks), so
+                                                these steps are `uncheckable` with why "access" until that is decided. The branch is
+                                                `kind_of` below; a test pins that it never ticks.
        {cluster: child, checkable: false, ...}  inside the tenant's own Krateo: never checkable from here
-       {cluster: parent, apiVersion, kind, resource, namespace?, name, labels?, condition?}
-                                                an object to GET (an exact `name`) or LIST (`name: <instance>`, any
-                                                object of that kind in the namespace); `condition` must also hold.
+       {cluster: parent, group, kind, resource, namespace?, name, labels?, condition?}
+                                                an object to GET (an exact `name`) or LIST (`name: <instance>`, any object of that
+                                                kind in the namespace); `condition` must also hold. NO VERSION: the served version
+                                                of the kind is resolved (stages groups, versions, checks).
      `<user>` in a doneWhen is the signed-in username (acmp has already written namespaceTemplate into them).
 
      HOW THE CHECKS ARE READ (snowplow's contract for an iterator stage, answered from its code, 2026-12-02):
@@ -60,26 +67,65 @@ spec:
                           | { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
-    {{/* ONE GET per distinct object the checkable parent steps name (steps 5 and 6 name the same list, so it is read
-         once). Skipped altogether without a username (a prewarm): the namespace would be half-built. */}}
-    - name: checks
+    {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
+         broke when the CRD moved on). Three reads, none of them a write and none of them Secrets (every path is under /apis/):
+           groups    GET /apis/<group> for each distinct group the checkable steps name: its versions and the preferred one
+           versions  GET /apis/<group>/<version> for each of those: the resources that version serves
+           checks    then ONE GET per distinct object, at the version that serves the step's resource (the group's preferred
+                     version when it does, else the last that does). Without a version that serves it the step reads nothing and
+                     stays not done. Skipped altogether without a username, or for one that is not a DNS label (a half-built
+                     namespace). */}}
+    - name: groups
       dependsOn:
         name: guide
         iterator: >-
-          {{- include "portal.fetchableDefs" . | nindent 10 }}
           . as $d | ($d.username // "") as $u
           | [ select($u != "" and ($u | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")))
               | ($d.guide.steps // [])[]
               | select((.doneWhen.cluster // "") == "parent" and ((.doneWhen.checkable // true) != false)
-                       and ((.doneWhen.resource // "") != "") and ((.doneWhen.apiVersion // "") != ""))
+                       and ((.doneWhen.group // "") != "") and ((.doneWhen.resource // "") != ""))
+              | { group: .doneWhen.group } ]
+          | unique_by(.group)
+      path: ${ "/apis/" + .group }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: groupsError
+    - name: versions
+      dependsOn:
+        name: groups
+        iterator: >-
+          [ (.groups // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIGroup")
+            | .name as $g | (.versions // [])[] | { group: $g, version: .version } ]
+          | unique_by([.group, .version])
+      path: ${ "/apis/" + .group + "/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: versionsError
+    - name: checks
+      dependsOn:
+        name: versions
+        iterator: >-
+          . as $d | ($d.username // "") as $u
+          | ([ ($d.groups // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIGroup") | { key: .name, value: (.preferredVersion.version // "") } ] | from_entries) as $pref
+          | ([ ($d.versions // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIResourceList")
+               | (.groupVersion | split("/")) as $gv | { group: $gv[0], version: ($gv[1] // ""), names: [ (.resources // [])[] | .name ] } ]) as $served
+          | [ select($u != "" and ($u | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")))
+              | ($d.guide.steps // [])[]
+              | select((.doneWhen.cluster // "") == "parent" and ((.doneWhen.checkable // true) != false)
+                       and ((.doneWhen.group // "") != "") and ((.doneWhen.resource // "") != ""))
               | .doneWhen as $w
-              | ((if (($w.apiVersion // "") | contains("/")) then "/apis/" else "/api/" end) + $w.apiVersion
-                 + (if (($w.namespace // "") != "") then "/namespaces/" + ($w.namespace | sub("<user>"; $u)) else "" end)
-                 + "/" + $w.resource
-                 + (($w.name // "") | if . == "" or . == "<instance>" then "" else "/" + sub("<user>"; $u) end)) | { _gvpath: . } ]
-          | unique_by(._gvpath)
-          | [ .[] | (._gvpath | fetchableTarget) ]
-      path: ${ {{ include "portal.targetPath" . }} }
+              | ([ $served[] | select(.group == $w.group and (.names | index($w.resource)) != null) ]) as $c
+              | (([ $c[] | select(.version == ($pref[$w.group] // "")) ] + $c) | last) as $v
+              | select($v != null)
+              | { group: $w.group, version: $v.version, resource: $w.resource,
+                  namespace: (($w.namespace // "") | sub("<user>"; $u)),
+                  name: (($w.name // "") | if . == "<instance>" then "" else sub("<user>"; $u) end) } ]
+          | unique_by([.group, .version, .namespace, .resource, .name])
+      path: ${ "/apis/" + .group + "/" + .version + (if .namespace != "" then "/namespaces/" + .namespace else "" end) + "/" + .resource + (if .name != "" then "/" + .name else "" end) }
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -100,7 +146,7 @@ spec:
       def has_labels($want): . as $o | ($want // {}) | to_entries | all(.[]; (($o.metadata.labels // {})[.key]) == .value);
       def matches($w): . as $o
         | ($o.kind == $w.kind)
-        and (($w.apiVersion // "") == "" or $o.apiVersion == $w.apiVersion)
+        and (($w.group // "") == "" or (($o.apiVersion // "") | split("/") | .[0]) == $w.group)
         and (($w.namespace // "") == "" or ($o.metadata.namespace // "") == ($w.namespace | sub_user))
         and (($w.name // "") == "<instance>" or ($w.name // "") == "" or ($o.metadata.name // "") == ($w.name | sub_user))
         and ($o | has_labels($w.labels));
@@ -111,6 +157,7 @@ spec:
       def kind_of($s): $s.doneWhen
         | if (.manual // false) then "manual"
           elif (.authenticated // false) then "signin"
+          elif (.access // null) != null then "access"
           elif (.cluster // "") == "child" or (.checkable // true) == false then "child"
           elif (.cluster // "") == "parent" then "parent"
           else "other" end;
@@ -131,13 +178,13 @@ spec:
                               elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + ", condition " + $w.condition.type + " is " + $w.condition.status)
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
                            else "" end),
-             why: (if $k == "manual" then "manual" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
+             why: (if $k == "manual" then "manual" elif $k == "access" then "access" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
              rf: (if ($k == "parent" and ($r.done | not) and $r.found) then ([ $r.objs[] | readyFalse | select(. != null) ] | first // null) else null end) }))
       as $rows
     # the first checkable step that is not done is `progress`, unless it has failed (then `attention`); those after wait
     | ([ $rows | to_entries[] | select((.value.kind == "signin" or .value.kind == "parent") and (.value.done | not)) | .key ] | first // null) as $cur
     | ($rows | to_entries | map(.key as $i | .value as $v
-        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "other" then "uncheckable"
+        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "access" or $v.kind == "other" then "uncheckable"
                          elif $v.done then "done"
                          elif $i == $cur then (if ($v.rf != null and (($v.rf.reason // "") | isConvergingFalse | not)) then "attention" else "progress" end)
                          else "wait" end) }
