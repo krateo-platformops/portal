@@ -1,6 +1,6 @@
 {{/* Data source for the Zendesk side of ONE incident's page (/incidents/{namespace}/{name}): the */}}
 {{/* requests raised for it and Agentiko's proposal to raise one. Split out of incident-detail */}}
-{{/* (Diego, 2026-11-21: "applied the fix and re-analyzed, no sign of life for minutes"): the requests */}}
+{{/* (decided 2026-11-21: "applied the fix and re-analyzed, no sign of life for minutes"): the requests */}}
 {{/* are read under a userAccessFilter, and snowplow never caches a RESTAction with one (snowplow#561), */}}
 {{/* so while they lived in incident-detail the WHOLE page had no refresh key and only changed on a */}}
 {{/* reload. Here they keep the caller-access rule they need, and only the two cards that read this */}}

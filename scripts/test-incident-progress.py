@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The incident header's progress line (PageHeader `progress`), over the chart's OWN jq.
 
-Diego re-ran an analysis and the page showed "no sign of life" for 17 minutes (rate-limited model
+The owner re-ran an analysis and the page showed "no sign of life" for 17 minutes (rate-limited model
 calls, observability). The header now says what is in progress and since when; the browser ticks the
 minutes while `live`. This runs restaction.incident-detail's filter, exactly as it ships, over one
 incident per state and checks the line it emits:

@@ -142,7 +142,7 @@ CASES = [
      conds(('Ready', 'False', 'SomeNewReason2028'),), 'converging', 'SomeNewReason2028'),
     ('Ready=False/Creating (a child Composition)',
      conds(('Ready', 'False', 'Creating'),), 'converging', 'Creating'),
-    # A timer-bounded helm operation reads Pending (portal.readyReasonDefs, Diego 2026-11-15).
+    # A timer-bounded helm operation reads Pending (portal.readyReasonDefs, decided 2026-11-15).
     ('Ready=False/HelmOperationInProgress',
      conds(('Ready', 'False', 'HelmOperationInProgress'),), 'converging', 'Pending'),
     ('Ready=False/Unavailable', conds(('Ready', 'False', 'Unavailable'),), 'failed', 'NotReady'),

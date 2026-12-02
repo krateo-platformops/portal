@@ -212,7 +212,7 @@ spec:
          + (if ($okOpen | length) > 0 then " OK but still with unresolved incidents: " + names($okOpen) + "." else "" end)
          + " Tell me which alert to look at first and why, whether any of them is noisy or mis-tuned, and the next step for each — grounded in the evidence on this page."
        end)
-       # One Ask button on the header (Diego, 2026-11-14): the alert-authoring route that used to be a
+       # One Ask button on the header (decided 2026-11-14): the alert-authoring route that used to be a
        # second, identically labelled "Ask Agentiko →" button is offered here instead. Not on a failed read.
        + (if $failed then "" else " If I want a new alert instead, help me author it: what to watch (the telemetry query), the threshold and comparison, and the evaluation interval, then create it once I confirm." end)) as $viewPrompt
     | {

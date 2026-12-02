@@ -1,7 +1,7 @@
 {{- if (.Values.observability | default dict).snowplowSli }}
 {{/* How many GVRs have been stale for over an hour, per bucket: the `gvrs_stale_over_hour` stat of
      sp-informer-freshness, drawn apart from the oldest event age in the same card, one unit per axis (charts
-     mockup, CHART-4; Diego, 2026-11-26). Unsmoothed, the bucket holding now partial (the RESTAction's `current`,
+     mockup, CHART-4; decided 2026-11-26). Unsmoothed, the bucket holding now partial (the RESTAction's `current`,
      from feat/chart-time-slots; absent, nothing is). */}}
 kind: LineChart
 apiVersion: widgets.templates.krateo.io/v1beta1

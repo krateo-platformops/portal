@@ -208,7 +208,7 @@ DOCUMENTED_REASONS = [
     # rest-dynamic-controller's retries are spent: bounded (REST_CONTROLLER_MAX_ERROR_RETRIES, default 5,
     # 1s..90s), counted over the object's lifetime, and once spent the resource is dropped with nothing
     # set (read at oasgen-provider 0.84.0, go/rest-dynamic-controller/main.go:194-196). So it is not the
-    # same refused request still being worked: an operator must look (Diego, 2026-11-22).
+    # same refused request still being worked: an operator must look (decided 2026-11-22).
     ('Zendesk kept refusing the filing for over an hour', 'rest-dynamic-controller (oasgen-provider#846)',
      [cond('Ready', 'False', 'CreateRefusedPersistently', 'the vendor has refused this create and the resource has not been Ready for 1h2m0s (last status 422): unexpected status: 422.'
                                                                   ' The in-cycle retry budget is spent, and the controller will try again on the next resync -- it has NOT stopped retrying'),

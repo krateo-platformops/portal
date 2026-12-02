@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lint-pinned-uses — every `uses:` in .github/workflows names a full commit SHA, or a local ./ path.
 
-WHY (Diego, 2026-11-23, extending installer #778 of 2026-11-09). krateo-platformops/.github made
+WHY (decided 2026-11-23, extending installer #778 of 2026-11-09). krateo-platformops/.github made
 `index_channel` a required input of the shared release-oci at 21:37Z on 2026-11-22. Callers on `@main`
 had their release path changed with no commit of their own: frontend 1.8.70 published its image and
 none of its charts, behind a green release-tag. A tag (`@v5`) moves the same way. So each `uses:` is

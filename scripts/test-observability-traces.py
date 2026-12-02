@@ -428,7 +428,7 @@ def check_filters_reach_the_sql_as_one_predicate_each(c):
         ({'traceUser': 'system:serviceaccount:krateo-system:snowplow'},
          HIDE + " AND SpanAttributes['jwt.sub'] = 'system:serviceaccount:krateo-system:snowplow'"),
         ({'traceUser': 'CgVhZG1pbhIF+bG9j/YWw='}, HIDE + " AND SpanAttributes['jwt.sub'] = 'CgVhZG1pbhIF+bG9j/YWw='"),
-        ({'traceUser': 'diego.braga@kiratech.it'}, HIDE + " AND SpanAttributes['jwt.sub'] = 'diego.braga@kiratech.it'"),
+        ({'traceUser': 'jordan.lee@example.com'}, HIDE + " AND SpanAttributes['jwt.sub'] = 'jordan.lee@example.com'"),
         ({'traceStatus': 'Error'}, HIDE + " AND StatusCode = 'Error'"),
         ({'traceService': 'snowplow', 'traceUser': 'admin', 'traceStatus': 'Ok', 'range': '1h'},
          " AND ServiceName = 'snowplow' AND SpanAttributes['jwt.sub'] = 'admin' AND StatusCode = 'Ok'"),

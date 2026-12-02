@@ -28,7 +28,7 @@
      Every count follows the range, the chips and the search: they are counted with the same
      predicates as the rows.
 
-     WHO SEES WHICH ROWS — the access model, decided on installer#415 (Diego, 2026-11-09). A
+     WHO SEES WHICH ROWS — the access model, decided on installer#415 (decided 2026-11-09). A
      RESTAction's dict carries no caller namespace, only the extras (and username/groups when
      injected), so the namespaces come from two apiserver stages that snowplow dials as its own
      ServiceAccount and narrows per item through the CALLER's RBAC (userAccessFilter,

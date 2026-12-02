@@ -69,7 +69,7 @@ spec:
     {{/* single-button agents-new-cta: a reader looking for "how do I add a policy" should not have to */}}
     {{/* discover it on another page. */}}
     {{/* No summary band above the tabs any more: the Overview tab's strip replaces it (root-pages */}}
-    {{/* UX slice 3a, Diego 2026-11-14 Q3 (a)). */}}
+    {{/* UX slice 3a, decided 2026-11-14 Q3 (a)). */}}
     {{/* THE PAGE IS TABBED. Every section below was already built and verified; they were simply */}}
     {{/* stacked, which is also why "the sections are not clearly divided" was reported — the mockup */}}
     {{/* never divided them, it separated them into tabs. */}}

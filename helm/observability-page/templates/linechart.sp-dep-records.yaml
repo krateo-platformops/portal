@@ -1,6 +1,6 @@
 {{- if (.Values.observability | default dict).snowplowSli }}
 {{/* Dependency records held, per bucket: the `records` stat of sp-dep-marks, drawn apart from the dirty marks
-     (sp-dep-marks) in the same card, one unit per axis (charts mockup, CHART-4; Diego, 2026-11-26). Unsmoothed,
+     (sp-dep-marks) in the same card, one unit per axis (charts mockup, CHART-4; decided 2026-11-26). Unsmoothed,
      the bucket holding now partial (the RESTAction's `current`, from feat/chart-time-slots; absent, nothing is). */}}
 kind: LineChart
 apiVersion: widgets.templates.krateo.io/v1beta1

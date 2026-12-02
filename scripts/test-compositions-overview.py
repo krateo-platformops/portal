@@ -7,7 +7,7 @@ WHAT IT GUARDS:
   - a ReconcilePaused composition is Paused: its own state, never counted Ready or healthy (it
     reports Ready=True on purpose, and the old RA counted it healthy);
   - the state chips are the page's filter: Needs attention (NotReady, Degraded, Children unreadable,
-    Drift; never Paused, Diego 2026-11-25) by default, then each state some composition is in, in
+    Drift; never Paused, decided 2026-11-25) by default, then each state some composition is in, in
     triage order, then All,
     each counted over the scope; ?status= keeps the old values (healthy, failed, degraded, drift,
     pending, unreadable, paused), any case, several, and `all`;

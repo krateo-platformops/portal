@@ -1,7 +1,7 @@
 {{- if (.Values.observability | default dict).snowplowSli }}
 {{/* How stale the informers are: the oldest event age, in seconds. A rising max_event_age means a watch has gone
      quiet. The GVRs stale over an hour are their own chart beside it in the same card (sp-informer-stale, the same
-     RESTAction): one unit per axis (charts mockup, CHART-4; Diego, 2026-11-26). */}}
+     RESTAction): one unit per axis (charts mockup, CHART-4; decided 2026-11-26). */}}
 kind: LineChart
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

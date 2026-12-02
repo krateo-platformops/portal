@@ -153,7 +153,7 @@ spec:
     | ($reason == "Creating") as $creating
     | ($reason == "ReconcilePaused" or $reason == "ReconcileGracefullyPaused") as $paused
     | ($ready.status == "True" and ($reason == "Available" or $reason == "AvailablePartialCoverage")) as $available
-    {{/* STALE ADDRESS. Two signs, either one suffices (Diego, 2026-11-16, with core-provider):
+    {{/* STALE ADDRESS. Two signs, either one suffices (decided 2026-11-16, with core-provider):
          - ApiResolved=False for a WHOLE-resolve failure: no stage's data was used this pass. Every
            False reason except ApiPartiallyResolved is one (ApiEmpty, Authn*, ResolveFailed, ...),
            and a reason not yet known is treated as one, so a new failure never reads as fresh.

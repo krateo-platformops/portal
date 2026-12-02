@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The observability page's SLOs tab (Diego, 2026-11-16: the approved mockup, a tab, admins only).
+"""The observability page's SLOs tab (decided 2026-11-16: the approved mockup, a tab, admins only).
 
 Over the chart as rendered, and through snowplow's own path renderer:
   - every stage sends its statement from files/slo/ VERBATIM as ClickHouse's `query`, with

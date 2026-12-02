@@ -22,7 +22,7 @@ table's reconcile tag says "Children unreadable" (`warning`) rather than "Pendin
 Pending chip and the Observability Pending stat, and ?status=unreadable filters to it.
 
 UNKNOWN. ZeroEvidence (no child publishes a readiness the controller can read) is `unknown`, as the
-composition's own page says (Diego, 2026-11-24): neither Pending nor Needs attention. Every other
+composition's own page says (decided 2026-11-24): neither Pending nor Needs attention. Every other
 Unknown stays Pending.
 """
 if __name__ == '__main__':

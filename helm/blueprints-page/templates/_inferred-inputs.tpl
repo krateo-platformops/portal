@@ -2,7 +2,7 @@
   portal.inferredInputsDefs — say when a blueprint's inputs were INFERRED from its chart's
   values.yaml instead of described by a values.schema.json (core-provider #568 child 7).
 
-  Approved mockup (Diego, 2026-11-22): https://claude.ai/artifact/TqxGgtmyM8smwiE83BMEjD — an info
+  Approved mockup (decided 2026-11-22): https://claude.ai/artifact/TqxGgtmyM8smwiE83BMEjD — an info
   notice on the Create form (with core-provider's condition under Details), a shorter one on the Edit
   form, and an "Inputs" line on the blueprint's Details page. Nothing at all for an authored schema.
 

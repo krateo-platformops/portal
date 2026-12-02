@@ -276,7 +276,7 @@ spec:
                shows, `l` its label, and `c` the class the counts are made of — core-provider's
                verdict — when it differs from `s`. They differ in one place: a Ready=True child with
                Synced=False SHOWS "drift" (Synced is a separate fact and still an exception) and is
-               COUNTED healthy, as core-provider counts it (Diego, 2026-11-25).
+               COUNTED healthy, as core-provider counts it (decided 2026-11-25).
                The page's other finer states stay inside core-provider's buckets and never cross the
                healthy or noReadiness boundary (the test asserts it): Ready=Unknown split into
                notObserved / readyNotSet / unknown, and DriftNotConverging / AuthorizationDenied

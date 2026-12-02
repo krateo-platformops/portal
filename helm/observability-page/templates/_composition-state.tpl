@@ -20,7 +20,7 @@
     pending     anything else: converging, or no verdict yet.
 
   NEEDS ATTENTION is failed, degraded, unreadable and drift: the states a person should look at.
-  A paused composition is never one of them (Diego, 2026-11-25; portal #530: paused is never Ready,
+  A paused composition is never one of them (decided 2026-11-25; portal #530: paused is never Ready,
   attention or overdue): Krateo is not reconciling it on purpose, and it keeps its own Paused chip.
   compositionNeedsAttention reads a state (`.railState | compositionNeedsAttention`); it is the only
   place the set is written, and scripts/test-compositions-overview.py fails on a second one.

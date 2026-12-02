@@ -618,7 +618,7 @@ def check_access_predicate_is_the_callers_own(c):
 
 
 def check_scope_is_the_explicit_audit_grant(c):
-    """Diego's rule (installer#415, 2026-11-09): a namespace is in the caller's list iff the caller
+    """The owner's rule (installer#415, 2026-11-09): a namespace is in the caller's list iff the caller
     may `list` auditrecords.audit.krateo.io there, and "all" iff it may do so cluster-wide. Nothing
     else counts — not compositions, not broad reads."""
     p = []
@@ -1076,7 +1076,7 @@ def check_chart_conventions(c):
         ('Namespace', '', NS),
         ('Role', NS, 'admins-read-audit-pages'), ('Role', NS, 'devs-read-audit-pages'),
         ('RoleBinding', NS, 'admins-read-audit-pages'), ('RoleBinding', NS, 'devs-read-audit-pages')])
-    # Diego, 2026-11-10: the table caption is a sentence in plain text, like the Traces tab's; the eyebrow
+    # decided 2026-11-10: the table caption is a sentence in plain text, like the Traces tab's; the eyebrow
     # (uppercase since frontend#654) is for the four short chip-group labels only.
     expect(p, 'paragraph variants', {n: c.get('Paragraph', n)['spec']['widgetData'].get('variant') for n in
                                      ['audit-table-caption', 'audit-range-label', 'audit-namespace-label',
@@ -1283,7 +1283,7 @@ def check_figures(c):
     expect(p, 'figures are statistic tiles, colour and border from the data (portal.tileDefs)',
            (stats['itemTemplate']['rowVariant'], stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')),
            ('statistic', {'value': '{color}'}, '{highlight}'))
-    # Colour marks the exceptions (Diego, 2026-11-26): a success is gray, only Failure and Denied are coloured.
+    # Colour marks the exceptions (decided 2026-11-26): a success is gray, only Failure and Denied are coloured.
     expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange'})
     expect(p, 'above 0, Failure and Denied wear their card colour, highlighted; Records, Success and Untraced neutral',
            looks(out), [('', False), ('', False), (cmap['map']['failure'], True), (cmap['map']['denied'], True), ('', False)])

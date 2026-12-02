@@ -1,4 +1,4 @@
-{{/* THE SLOs TAB'S DATA (Diego, 2026-11-16: mockup approved, a tab on /observability, admins only).
+{{/* THE SLOs TAB'S DATA (decided 2026-11-16: mockup approved, a tab on /observability, admins only).
 
      ONE SOURCE. Every figure comes from a statement in krateo-platformops/observability
      ops/slo-alert/sli-span-metrics.sql, the file the cmp-slo-* alerts and the HyperDX dashboard read.

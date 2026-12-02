@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test-obs-latency-by-controller — the Reconciliation tab's Reconcile latency card, By composition | By
-controller (Diego, 2026-11-15; mockup approved), evaluated end to end.
+controller (decided 2026-11-15; mockup approved), evaluated end to end.
 
 WHAT IT GUARDS, each through the chart's own jq (widgets via test-ra-input-gates' model of snowplow,
 every stage path rendered by snowplow's own renderer):

@@ -1,6 +1,6 @@
 {{/*
   portal.installRecoveryDefs: the automatic retries of a composition's first install (core-provider #636,
-  core-provider > 2.13.128), shown only while the composition is not Ready (Diego, 2026-11-23). Approved
+  core-provider > 2.13.128), shown only while the composition is not Ready (decided 2026-11-23). Approved
   mockup: https://claude.ai/artifact/6yK98K3k8CGHzeZEGewt3f
 
   Input: the composition. status.installRecovery {kind, lastAt, count, reason, message, revision} counts

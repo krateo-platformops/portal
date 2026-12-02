@@ -29,7 +29,7 @@
 {{/* workloadHealthy branch would paint it red if it ran first. A paused one reports Ready=True, so */}}
 {{/* without this it reads as a healthy green Ready while nothing reconciles. The strings are the */}}
 {{/* values core-provider emits, not its Go identifiers: there is no reason called Paused. */}}
-{{/* Every Ready=False reason core-provider marks CONVERGING reads orange, never red (Diego, */}}
+{{/* Every Ready=False reason core-provider marks CONVERGING reads orange, never red (decided, */}}
 {{/* 2026-11-15): Creating and Deleting print their own reason, HelmOperationInProgress and */}}
 {{/* PendingHelmOperation read Pending. The set and labels are _ready-reasons.tpl, checked against */}}
 {{/* core-provider's generated table by scripts/test-ready-reasons.py. Messages (with their */}}

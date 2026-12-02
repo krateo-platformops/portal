@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The automatic retries of a first install (core-provider #636), over compositions-page's OWN jq.
 
-Shown only while the composition is not Ready (Diego, 2026-11-23; approved mockup
+Shown only while the composition is not Ready (decided 2026-11-23; approved mockup
 https://claude.ai/artifact/6yK98K3k8CGHzeZEGewt3f). The inputs are core-provider's samples from a test on
 the real runtime (PR #643, 2026-11-24), with the final field names. Runs the Status card's item list and
 the two Paragraphs as they ship. A control drops the not-Ready condition and must show a retry on a Ready

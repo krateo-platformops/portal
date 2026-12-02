@@ -1,7 +1,7 @@
 {{/* The pause note above the composition's conditions, shown only while it is paused (the Conditions */}}
 {{/* card includes it then, card.composition-detail-health). UX review round 3: a paused composition */}}
 {{/* showed Ready=True in green and Synced=False in red, both "ReconcilePaused", which read as broken. */}}
-{{/* Diego chose a muted gray line (antd Typography secondary) over a blue info Alert or a non-antd */}}
+{{/* The owner chose a muted gray line (antd Typography secondary) over a blue info Alert or a non-antd */}}
 {{/* neutral strip: https://claude.ai/artifact/2DzX7yxTtVAb72mTgs1YE7#pause-note. */}}
 {{/* "Since" is when a condition took the ReconcilePaused reason (its lastTransitionTime): the */}}
 {{/* krateo.io/paused annotation carries no time. With none, the line says only that it is paused. */}}

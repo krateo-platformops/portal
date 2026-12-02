@@ -31,10 +31,10 @@
      A composition's class is its state, the one every page reads (portal.compositionStateDefs,
      copied into this chart). What needs someone is what needs attention there
      (compositionNeedsAttention: NotReady, Degraded, Children unreadable, Drift) and what is not
-     Ready yet (Pending). A paused composition is neither (Diego, 2026-11-25): it reports Ready=True
+     Ready yet (Pending). A paused composition is neither (decided 2026-11-25): it reports Ready=True
      on purpose, it is never Ready (portal #530) and never needs attention, so it is counted apart
      and named among what is fine. READY is the shared state healthy only: a drifting composition
-     reports Ready=True but is not Ready (Diego, 2026-11-25); it is in Needs you (it needs
+     reports Ready=True but is not Ready (decided 2026-11-25); it is in Needs you (it needs
      attention) and the calm line names it apart.
      THE NOT READY TILE'S COLOUR is computed here (`notReadyTone`): "bad" (red) when one counted
      composition has failed (NotReady, Degraded, Children unreadable: compositionNeedsAttention, as
