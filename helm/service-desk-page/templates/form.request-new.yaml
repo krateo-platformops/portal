@@ -128,11 +128,17 @@ spec:
     - forPath: actions.rest[0].payload.metadata.annotations
       expression: '${ if ((.username // "") | type) == "string" and (.username // "") != "" then { "krateo.io/raised-by": .username } else {} end }'
   resourcesRefs:
-    {{/* The POST collection. No `name` and no `namespace`: the frontend puts both into the /call
-         path from the built payload's metadata, as every create form in this repo does, so the
-         target namespace is said once, in the overrides. */}}
-    items:
-      - id: create-request
+    items: []
+  resourcesRefsTemplate:
+    {{/* The POST collection. It carries the namespace the request is created in
+         (request-raise-context's `createNamespace`, the same value the overrides use for one
+         organisation): snowplow's `allowed` is a `create` check in the ref's namespace, and with none it
+         is the cluster-wide check, which a namespaced requester fails, so the frontend finds no ref and
+         sends nothing. No `name`: the frontend puts name and namespace into the /call path from the built
+         payload's metadata. */}}
+    - template:
+        id: create-request
         apiVersion: {{ include "servicedesk.zendeskRequestAPIVersion" . }}
         resource: zendeskrequests
+        namespace: '${ .createNamespace }'
         verb: POST
