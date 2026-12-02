@@ -106,9 +106,12 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: rows
         verb: GET
-      {{/* The create: a POST to the collection (no name, no namespace: both go in the body). */}}
+      {{/* The create: a POST to the collection in the Theme's namespace (no name: it goes in the body). The
+           namespace is on the ref because snowplow's `allowed` is a `create` check IN the ref's namespace;
+           with none it is the cluster-wide check, which an editorGroups member (a namespaced Role) fails. */}}
       - id: theme-create
         apiVersion: widgets.templates.krateo.io/v1beta1
+        namespace: {{ $ns }}
         resource: themes
         verb: POST
       {{/* The update: a PATCH of app-theme, in the namespace the shell reads it from. */}}

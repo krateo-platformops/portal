@@ -91,6 +91,8 @@ CROSS_CHART = {
     # Reset PUTs it, in the release namespace, where the shell reads it from.
     ('settings-page', 'theme-update'): 'the tenant Theme, which the shell reads and Settings writes',
     ('settings-page', 'theme-replace'): 'the tenant Theme, which the shell reads and Settings writes',
+    # The first save creates it, in the same namespace (a create ref needs it: `allowed` is a create check there).
+    ('settings-page', 'theme-create'): 'the tenant Theme, which the shell reads and Settings creates',
     # REMOVED, and the reason is worth keeping: ('observability-page', 'stat-healthy') and
     # ('observability-page', 'stat-failed') were exempted here as "a Dashboard Statistic that stays
     # with the portal" -- which was never true. That Statistic moved to dashboard-page/

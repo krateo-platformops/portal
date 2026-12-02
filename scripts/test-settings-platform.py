@@ -27,7 +27,7 @@ below is a jq expression or a ref nobody had evaluated:
 Each is checked on fixtures shaped like the objects they were written against. With --crds DIR (a
 frontend-crds chart) every widget and every Theme body is also validated against its CRD.
 
-Usage: test-settings-platform.py [--crds DIR]. Exit code = failed checks.
+Usage: test-settings-platform.py [--crds DIR | --floor]. Exit code = failed checks.
 """
 import copy
 import importlib.util
@@ -153,8 +153,10 @@ def check_the_submit_action_follows_the_read():
     expect(f, 'the two actions', sorted(actions), ['save-create', 'save-update'])
     refs = {r['id']: r for r in spec['resourcesRefs']['items']}
     create, update = refs[actions['save-create']['resourceRefId']], refs[actions['save-update']['resourceRefId']]
-    expect(f, 'create is a POST to the collection: no name, no namespace',
-           {k: create.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'POST', 'resource': 'themes', 'name': None, 'namespace': None})
+    # The namespace is on the ref: snowplow's `allowed` is a create check IN it, and an empty one is the
+    # cluster-wide check, which a namespaced editor (editorGroups) fails, so the save would send nothing.
+    expect(f, 'create is a POST to the collection in the Theme\'s namespace: no name',
+           {k: create.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'POST', 'resource': 'themes', 'name': None, 'namespace': NS})
     expect(f, 'update is a PATCH of app-theme in the shell\'s namespace',
            {k: update.get(k) for k in ('verb', 'resource', 'name', 'namespace')}, {'verb': 'PATCH', 'resource': 'themes', 'name': 'app-theme', 'namespace': NS})
     expect(f, 'create sends application/json', actions['save-create']['headers'], ['Content-Type: application/json'])
@@ -783,6 +785,14 @@ def resolve_widgets():
             tbi.RESOLVED.append((f'{d["kind"]}/{d["metadata"]["name"]}', copy.deepcopy(d)))
 
 
+def _load_pinned():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('pinned', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lint-pinned-crds.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def main():
     global CHART, CRDS
     args = sys.argv[1:]
@@ -790,6 +800,14 @@ def main():
         i = args.index('--crds')
         CRDS = args[i + 1]
         del args[i:i + 2]
+    elif '--floor' in args:
+        pinned = _load_pinned()
+        version, CRDS = pinned.floor_crds('settings-page')
+        print(f'validating against frontend-crds {version}, the floor settings-page declares')
+        args.remove('--floor')
+    if args:
+        # An unknown flag used to be ignored, so `--floor` ran with no CRD check and still printed a pass.
+        raise SystemExit(f'unknown arguments {args}; usage: test-settings-platform.py [--crds DIR | --floor]')
     CHART = tbi.Chart(tbi.render_portal_and_pages())
     failed = 0
     for check in CHECKS:
