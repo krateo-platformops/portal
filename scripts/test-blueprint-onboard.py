@@ -53,6 +53,13 @@ def render():
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(done.stdout) if d}
 
 
+def at(d, *path):
+    """d[path...] or None: a missing piece is a failed assertion, never a crash."""
+    for k in path:
+        d = d.get(k) if isinstance(d, dict) else None
+    return d
+
+
 def jq(program, data):
     p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
@@ -110,27 +117,27 @@ def main():
     check('?name= wins', state({'name': 'other-name', 'url': URL, 'version': '0.3.1'}, resolve=OK)['name'], 'other-name')
     for label, url in (('uppercase', 'oci://r.example.com/charts/Blueprint_A'), ('underscore', 'oci://r.example.com/charts/blueprint_a')):
         s = state({'url': url, 'version': '1.0.0'}, resolve=OK)
-        check(f'a name that is not lowercase DNS-style ({label}) is refused', (s['state'], s['failure']['title']), ('failed', 'The chart name is not a valid blueprint name'))
+        check(f'a name that is not lowercase DNS-style ({label}) is refused', (s['state'], at(s, 'failure', 'title')), ('failed', 'The chart name is not a valid blueprint name'))
     s = state({'url': 'https://charts.example.com/blueprint-a', 'version': '1.0.0'})
-    check('only OCI charts', (s['state'], s['failure']['title']), ('failed', 'Only OCI charts can be registered'))
+    check('only OCI charts', (s['state'], at(s, 'failure', 'title')), ('failed', 'Only OCI charts can be registered'))
     check('a version is needed', state({'url': URL, 'version': ''})['failure']['title'], 'A chart URL and a version are needed')
 
     # --- the digest is the service's, never typed
     s = state({'url': URL, 'version': 'sha256:abc'}, resolve={'objects': []})
-    check('no digest from the service: not resolved, not pinnable, whatever was typed', (s['state'], s['failure']['title'], s['pin']), ('failed', 'The chart has no digest to pin', None))
+    check('no digest from the service: not resolved, not pinnable, whatever was typed', (s['state'], at(s, 'failure', 'title'), s['pin']), ('failed', 'The chart has no digest to pin', None))
     s = state({'url': URL, 'version': '0.3.1'}, resolve={'digest': 'not-from-typed-input'})
-    check('the pin is exactly the service digest', s['pin']['digest'], 'not-from-typed-input')
+    check('the pin is exactly the service digest', at(s, 'pin', 'digest'), 'not-from-typed-input')
 
     # --- a chart that cannot be resolved
     s = state({'url': URL, 'version': '0.3.9'}, resolve={'error': f'{URL}:0.3.9: not found'})
-    check('a 200-with-error answer: failed, generic, nothing registered', (s['state'], s['failure']['private'], s['failure']['summary'], s['failure']['detail']),
+    check('a 200-with-error answer: failed, generic, nothing registered', (s['state'], at(s, 'failure', 'private'), at(s, 'failure', 'summary'), at(s, 'failure', 'detail')),
           ('failed', False, 'Nothing was registered. Check the URL and the version, then register again.', f'{URL}:0.3.9: not found'))
     for msg in ('pull oci://r/x: GET "https://r/v2/x/manifests/1": unauthorized: authentication required', 'denied: requested access to the resource is denied', 'HTTP 403 forbidden', 'unexpected status 401'):
         s = state({'url': URL, 'version': '0.3.1'}, resolve={'error': msg})
-        check(f'private registry named: {msg[:30]}', (s['state'], s['failure']['private'], s['failure']['summary'], s['failure']['detail']),
+        check(f'private registry named: {msg[:30]}', (s['state'], at(s, 'failure', 'private'), at(s, 'failure', 'summary'), at(s, 'failure', 'detail')),
               ('failed', True, "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", msg))
     s = state({'url': URL, 'version': '0.3.1'}, resolve_error=[{'message': 'connection refused'}])
-    check('the stage itself failing is the same failure', (s['state'], s['failure']['detail']), ('failed', 'connection refused'))
+    check('the stage itself failing is the same failure', (s['state'], at(s, 'failure', 'detail')), ('failed', 'connection refused'))
 
     # --- a record means registered; the chart is not pulled again
     s = state({'name': 'blueprint-a'}, record=record())
@@ -182,8 +189,10 @@ def main():
     pay = tpl(rg, rs, 'actions.rest[0].payload')
     check('the record: kind, name, namespace', (pay['kind'], pay['metadata']), ('ConfigMap', {'name': 'blueprint-record-blueprint-a', 'namespace': RECORDS}))
     check('the record: the pin and who registered it, byte for byte', pay['data'], {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': DIGEST, 'registered.by': 'Admin.User@Example'})
-    over = rg['spec']['widgetData']['actions']['rest'][0]['payloadToOverride']
-    check('registered.at is stamped at click time', (over[0]['name'], re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', jq(expr(over[0]['value']), {'json': {}})) is not None), ('data["registered.at"]', True))
+    over = rg['spec']['widgetData']['actions']['rest'][0].get('payloadToOverride') or []
+    stamp = next((o for o in over if o.get('name') == 'data["registered.at"]'), None)
+    stamped = jq(expr(stamp['value']), {'json': {}}) if stamp else None
+    check('registered.at is stamped at click time: present, and an ISO time', (stamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', stamped or '') is not None), (True, True))
     check('after Register the page shows the record', jq(expr(rg['spec']['widgetData']['actions']['rest'][0]['onSuccessNavigateTo']), {'json': pay}), '/blueprints/onboard?name=blueprint-a')
     ref = rg['spec']['resourcesRefsTemplate'][0]
     check('Register is a POST of a ConfigMap into the records namespace', (ref['template']['verb'], ref['template']['resource'], ref['template']['namespace']), ('POST', 'configmaps', RECORDS))
