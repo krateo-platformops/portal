@@ -18,6 +18,7 @@ fresh keeps the button.
 if __name__ == '__main__':
     import _args
     _args.check()
+import importlib.util
 import json
 import os
 import subprocess
@@ -25,11 +26,18 @@ import sys
 import tempfile
 
 import yaml
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 CHART = os.path.join(REPO, 'helm', 'compositions-page')
 JQ = os.environ.get('JQ', 'jq')
+_ts = importlib.util.spec_from_file_location('timeswitch', os.path.join(HERE, '_timeswitch.py'))
+timeswitch = importlib.util.module_from_spec(_ts)
+_ts.loader.exec_module(timeswitch)
+# What a person sees is the browser's reading of what the RESTAction sent, on its own clock (frontend 1.8.176, WidgetRenderer):
+# a fixed one here, so the test reads the same on any day. CLOCK is what a case changes.
+CLOCK = {'now': datetime(2026, 12, 2, 10, 0, 0, tzinfo=timezone.utc)}
 
 URL = 'https://acme.example'
 FUTURE = '2099-11-08T14:00:00Z'
@@ -60,7 +68,9 @@ def jq(program, data):
         fh.write(program)
         path = fh.name
     try:
-        proc = subprocess.run([JQ, '-c', '-f', path], input=json.dumps(data), capture_output=True, text=True, check=False)
+        # LC_ALL=C: jq's strftime names the month in the machine's language; snowplow's engine always says Dec.
+        proc = subprocess.run([JQ, '-c', '-f', path], input=json.dumps(data), capture_output=True, text=True, check=False,
+                              env=dict(os.environ, LC_ALL='C'))
         if proc.returncode != 0:
             raise AssertionError(f'jq failed: {proc.stderr.strip()}')
         return json.loads(proc.stdout)
@@ -95,7 +105,7 @@ def main():
             failures.append(f'{label}: got {got!r}, want {want!r}')
 
     def state(label, want, **kw):
-        a = access(program, **kw)['access']
+        a = timeswitch.resolve_tree(access(program, **kw)['access'], CLOCK['now'])
         check(label, {k: a[k] for k in want}, want)
 
     # Every state in the mockup.
@@ -110,8 +120,10 @@ def main():
     state('ready with unhealthy workloads', {'open': True, 'url': URL,
                                              'message': 'Some workloads are unhealthy, so parts of it may not respond.'},
           url=URL, plan='trial', workloadHealthy=False)
-    state('trial ended', {'open': False, 'url': '', 'plainUrl': '', 'plan': 'Trial ended', 'planColor': 'gray',
-                          'when': 'ended 8 Nov, 14:00 UTC', 'message': 'This has ended, so there’s nothing to open.'},
+    # THE DEADLINE IS THE BROWSER'S: the data keeps the gate as it stands without it (`open`, `url`), and the card's Button,
+    # link and live message carry showUntil, the ended message showFrom, so what a person sees changes at the instant.
+    state('trial ended: the text, the colour and the "ended" are the browser\'s reading', {'open': True, 'url': URL, 'plainUrl': '', 'plan': 'Trial ended',
+                          'planColor': 'gray', 'when': 'ended 8 Nov, 14:00 UTC', 'message': ''},
           url=URL, plan='trial', expiresAt=PAST)
     state('not ready after being ready', {'open': False, 'url': '', 'plainUrl': URL,
                                           'message': 'Unavailable. This address won’t work until it’s back.'},
@@ -179,7 +191,8 @@ def main():
     declared = {r['id'] for r in card['spec']['resourcesRefs']['items']}
 
     def mounted(**kw):
-        return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in jq(items, access(program, **kw))]
+        sent = jq(items, access(program, **kw))
+        return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, CLOCK['now'])]
 
     check('ready: meta, button, link', mounted(url=URL, plan='trial'), ['meta', 'open', 'url'])
     check('stale: no button and no link', mounted(api='False', url=URL, plan='trial'), ['meta', 'plain-url', 'message'])
@@ -188,11 +201,39 @@ def main():
     check('partial, address fresh: meta, button, link',
           mounted(api='False', api_reason='ApiPartiallyResolved', url=URL, plan='trial', unrefreshedFields=['plan']),
           ['meta', 'open', 'url'])
-    check('ended: nothing to open', mounted(url=URL, plan='trial', expiresAt=PAST), ['meta', 'message'])
+    check('ended: nothing to open, and it says so', mounted(url=URL, plan='trial', expiresAt=PAST), ['meta', 'ended'])
+    check('before the deadline: the Button and the link, not the ended message', mounted(url=URL, plan='trial', expiresAt=FUTURE), ['meta', 'open', 'url'])
+    check('no deadline: nothing is ever timed', [i for i in jq(items, access(program, url=URL, plan='team', expiresAt='')) if 'showUntil' in i or 'showFrom' in i], [])
     check('setting up: no address', mounted(ready=('False', 'Creating'), plan='trial'), ['meta', 'message'])
     for kw in ({'url': URL, 'plan': 'trial'}, {'api': 'False', 'url': URL}, {'url': URL, 'expiresAt': PAST, 'plan': 'p'}):
-        for item in jq(items, access(program, **kw)):
+        for item in jq(items, access(program, **kw)):  # as sent: every item, before the browser takes any away
             check('every item is declared', item['resourceRefId'] in declared, True)
+
+    # The instant, from ONE cached result: either side of the deadline, to the millisecond, and in any viewer's zone.
+    sent = jq(items, access(program, url=URL, plan='trial', expiresAt='2026-12-02T12:00:00Z'))
+    data = access(program, url=URL, plan='trial', expiresAt='2026-12-02T12:00:00Z')['access']
+    for label, at, want_items, want_plan, want_color, want_when in [
+            ('1 ms before', '2026-12-02T11:59:59.999+00:00', ['meta', 'open', 'url'], 'plan: trial', 'blue', 'ends 2 Dec, 12:00 UTC'),
+            ('at the instant', '2026-12-02T12:00:00+00:00', ['meta', 'ended'], 'Trial ended', 'gray', 'ended 2 Dec, 12:00 UTC'),
+            ('1 ms after', '2026-12-02T12:00:00.001+00:00', ['meta', 'ended'], 'Trial ended', 'gray', 'ended 2 Dec, 12:00 UTC')]:
+        now = datetime.fromisoformat(at)
+        got = timeswitch.resolve_tree(data, now)
+        check(f'{label}: the card items', [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, now)], want_items)
+        check(f'{label}: plan, colour, when', (got['plan'], got['planColor'], got['when']), (want_plan, want_color, want_when))
+    check('the deadline is a time, not a zone: the same either side in Rome', [
+        timeswitch.resolve_text(data['plan'], datetime.fromisoformat(t), 'Europe/Rome') for t in ('2026-12-02T11:59:59+00:00', '2026-12-02T12:00:01+00:00')],
+        ['plan: trial', 'Trial ended'])
+    check('a plan with braces and a backslash survives the token', (
+        lambda a: (timeswitch.resolve_text(a['plan'], datetime(2026, 12, 2, tzinfo=timezone.utc)), timeswitch.resolve_text(a['plan'], datetime(2026, 12, 3, tzinfo=timezone.utc))))(
+            access(program, url=URL, plan='a}b{c\\d', expiresAt='2026-12-02T12:00:00Z')['access']),
+        ('plan: a}b{c\\d', 'A}b{c\\d ended'))
+    # The RESTAction no longer reads jq `now` (the lint's own scanner, so the two cannot disagree).
+    lint = importlib.util.spec_from_file_location('lintjq', os.path.join(HERE, 'lint-jq-time.py'))
+    mod = importlib.util.module_from_spec(lint)
+    lint.loader.exec_module(mod)
+    check('composition-detail reads no jq `now`', [w for w, p in mod.programs(named(docs, 'composition-detail')) if mod.scan(p)[1]], [])
+    ended = next((d for d in docs if d.get('metadata', {}).get('name') == 'composition-detail-access-ended'), None)
+    check('the ended message is a widget, in the old words', ended and ended['spec']['widgetData']['text'], 'This has ended, so there’s nothing to open.')
 
     # The plain address must not be a widget that links it.
     plain = named(docs, 'composition-detail-access-plain-url')

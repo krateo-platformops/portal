@@ -1,0 +1,17 @@
+{{/* What the Access card says once the access has ended: in place of the live message, from access.endsAt on */}}
+{{/* (the Card item carries showFrom, frontend 1.8.176). Static text: the deadline is the browser's, not this chart's. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-ended
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    text: This has ended, so there’s nothing to open.
+    type: secondary
+  resourcesRefs:
+    items: []

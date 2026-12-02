@@ -4,6 +4,12 @@
 {{/* composition-detail's `access` object decides everything. These widgets only show it, so the */}}
 {{/* gate is in one tested place (scripts/test-composition-access.py). An item is left out rather */}}
 {{/* than hidden, so the Button doesn't exist until the gate passes. */}}
+{{/* */}}
+{{/* A DEADLINE IS THE BROWSER'S. The card is cached, so "has it ended" cannot be answered here. The RESTAction sends */}}
+{{/* access.endsAt (the ISO time) and the items the ended state replaces carry showUntil (the Button, the link, the */}}
+{{/* address, the live message), the one that replaces them showFrom (frontend 1.8.176). The browser takes each away */}}
+{{/* or brings it at the instant, on the viewer's clock, with the page open: the Button stops existing when the access */}}
+{{/* ends, as it did when the server decided. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -30,10 +36,13 @@ spec:
     - forPath: items
       expression: >-
         ${ .access as $a
-        | (if ($a.plan != "" or $a.when != "") then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
-        + (if $a.open then [ { resourceRefId: "composition-detail-access-open" }, { resourceRefId: "composition-detail-access-url" } ] else [] end)
-        + (if $a.plainUrl != "" then [ { resourceRefId: "composition-detail-access-plain-url" } ] else [] end)
-        + (if $a.message != "" then [ { resourceRefId: "composition-detail-access-message" } ] else [] end) }
+        | ($a.endsAt // "") as $e
+        | (if $e == "" then {} else { showUntil: $e } end) as $live
+        | (if $a.plan != "" or $a.when != "" then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
+        + (if $a.open then [ ({ resourceRefId: "composition-detail-access-open" } + $live), ({ resourceRefId: "composition-detail-access-url" } + $live) ] else [] end)
+        + (if $a.plainUrl != "" then [ ({ resourceRefId: "composition-detail-access-plain-url" } + $live) ] else [] end)
+        + (if $a.message != "" then [ ({ resourceRefId: "composition-detail-access-message" } + $live) ] else [] end)
+        + (if $e != "" then [ { resourceRefId: "composition-detail-access-ended", showFrom: $e } ] else [] end) }
   resourcesRefs:
     items:
       - id: composition-detail-access-meta
@@ -63,6 +72,12 @@ spec:
       - id: composition-detail-access-message
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access-message
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-access-ended
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-ended
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET
