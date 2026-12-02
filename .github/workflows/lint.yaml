@@ -213,11 +213,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins ClusterRole covers every admin read and grants nothing else
+      - name: The admins read and write roles cover every admin read and write and grant nothing else
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-admins-read.py
+          python3 scripts/test-admins-write.py
 
   caller-cluster-reads:
     runs-on: ubuntu-latest

@@ -21,6 +21,11 @@
       "title": "adminGroupReadAccess",
       "type": "boolean"
     },
+    "adminGroupWriteAccess": {
+      "description": "Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
+      "title": "adminGroupWriteAccess",
+      "type": "boolean"
+    },
     "enableAdminUser": {
       "default": true,
       "description": "Enable admin user (basic authentication) with cluster-admin permissions",
