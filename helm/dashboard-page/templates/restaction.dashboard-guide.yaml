@@ -11,15 +11,8 @@
        {manual: true}                           the tenant's own act, which no read can see: never checkable
        {access: {verb, group, resource, namespace}}
                                                 an ACCESS CHECK, as the caller: done when the caller may do `verb` on `resource` of
-                                                `group` in `namespace`. It is a READ (so it is cached, makes no write and no audit
-                                                record): the namespaces, narrowed by userAccessFilter to those the caller may act in
-                                                (snowplow dispatches the list with its own account and re-filters each item against
-                                                the caller, so a tenant needs no right to list namespaces). A step is done iff its
-                                                namespace is in the answer. A namespace that does not exist yet is not in it, which is
-                                                exactly "the platform has not made it yet". userAccessFilter's verb, group and resource
-                                                are fixed per stage, so only the probes written below (get and create on
-                                                composition.krateo.io selfservicekrateoes) can be answered; an access check for anything
-                                                else is `uncheckable` with why "access", never ticked.
+                                                `group` in `namespace` (stage stepAccess, snowplow#1730: see below). The namespace is
+                                                the tenant's own, <user>, so it needs no listing of namespaces.
        {cluster: child, checkable: false, ...}  inside the tenant's own Krateo: never checkable from here
        {cluster: parent, group, kind, resource, namespace?, name, labels?, condition?}
                                                 an object to GET (an exact `name`) or LIST (`name: <instance>`, any object of that
@@ -136,36 +129,37 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: checksError
-    {{/* THE ACCESS PROBES: the namespaces where the caller may `get`, and may `create`, selfservicekrateoes (acmp's access
-         steps). Each is the request a step names, so the answer is the platform's own RBAC (a RoleBinding the platform made
-         shows up here as soon as it exists), read as a list a tenant may not have the right to make: userAccessFilter does
-         it with snowplow's account and keeps only what the caller may act on, as clusters-list's registerNs does. */}}
-    - name: accessGet
-      path: /api/v1/namespaces
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: accessGetError
-      userAccessFilter:
-        verb: get
+    {{/* THE ACCESS STEPS AND THE ADMIN GATE, asked of the caller's RBAC with snowplow's `access` stage kind (snowplow#1730, NOT
+         RELEASED YET: until a snowplow and snowplow-crds that carry it are pinned, the CRD refuses this stage, so #649 and #650
+         stay unmerged; the tests run on fixtures of its answer). A stage of that kind has an `access` block instead of path,
+         and its result is ALWAYS a list, in iterator order, [{verb, group, resource, namespace, name, allowed}], evaluated with the
+         same RBAC check as a widget ref's `allowed`: cached per identity, read-only, refreshed when RBAC changes, no apiserver
+         call and no audit record, and it works in prewarm.
+           stepAccess  one check per access step the guide names, with <user> filled in. A step is matched to its answer by
+                       (verb, group, resource, namespace), never by position.
+           admin       "may this caller list compositions anywhere?": the platform-admin gate. The guide is for tenants and is
+                       not shown to a platform admin (approved frame 6c). Shared with the Tenants card (C6): when that helper
+                       lands, include it instead of this stage. */}}
+    - name: stepAccess
+      dependsOn:
+        name: guide
+        iterator: >-
+          . as $d | ($d.username // "") as $u
+          | [ select($u != "" and ($u | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")))
+              | ($d.guide.steps // [])[] | select((.doneWhen.access // null) != null) | .doneWhen.access as $a
+              | { verb: $a.verb, group: $a.group, resource: $a.resource, namespace: (($a.namespace // "") | sub("<user>"; $u)) } ]
+          | unique_by([.verb, .group, .resource, .namespace])
+      access:
+        verb: ${ .verb }
+        group: ${ .group }
+        resource: ${ .resource }
+        namespace: ${ .namespace }
+    - name: admin
+      access:
+        verb: list
         group: composition.krateo.io
-        resource: selfservicekrateoes
-        namespaceFrom: .metadata.name
-      filter: "[ .accessGet.items[]? | .metadata.name ]"
-    - name: accessCreate
-      path: /api/v1/namespaces
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: accessCreateError
-      userAccessFilter:
-        verb: create
-        group: composition.krateo.io
-        resource: selfservicekrateoes
-        namespaceFrom: .metadata.name
-      filter: "[ .accessCreate.items[]? | .metadata.name ]"
+        resource: "*"
+        namespace: ""
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     ((.username // "") | if type == "string" then . else "" end) as $u
@@ -189,17 +183,16 @@ spec:
       def readyFalse: [ (.status.conditions // [])[] | select(.type == "Ready" and .status == "False") ] | first // null;
       def at($w): "" + ($w.kind // "") + (if (($w.name // "") != "" and $w.name != "<instance>") then " " + ($w.name | sub_user) else "" end)
                   + (if (($w.namespace // "") != "") then " in " + ($w.namespace | sub_user) else "" end);
-      # the probes the stages above answer: (verb, group, resource) -> the namespaces the caller may act in
-      def probes: { get: ((.accessGet // []) | if type == "array" then . else [] end), create: ((.accessCreate // []) | if type == "array" then . else [] end) };
-      def probe_known($a): ($a.group == "composition.krateo.io") and ($a.resource == "selfservicekrateoes") and ($a.verb == "get" or $a.verb == "create");
+      # the answers of the stepAccess stage, always a list
+      def accesses: [ (.stepAccess // empty) | [ . ] | flatten | .[] | objects ];
       def kind_of($s): $s.doneWhen
         | if (.manual // false) then "manual"
           elif (.authenticated // false) then "signin"
-          elif (.access // null) != null then (if probe_known(.access) then "access" else "accessUnknown" end)
+          elif (.access // null) != null then "access"
           elif (.cluster // "") == "child" or (.checkable // true) == false then "child"
           elif (.cluster // "") == "parent" then "parent"
           else "other" end;
-    probes as $probe
+    accesses as $acc
     | ($steps != null) as $readable
     | ((if $readable then $steps else [] end)
        | map(. as $s | kind_of($s) as $k | .doneWhen as $w
@@ -210,7 +203,7 @@ spec:
               | { done: (($ok | length) > 0), found: (($m | length) > 0), objs: $m }
             elif $k == "access" then
               (($w.access.namespace // "") | sub_user) as $ns
-              | (($ns != "") and (($probe[$w.access.verb] // []) | index($ns)) != null) as $ok
+              | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
          | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, kind: $k,
@@ -222,13 +215,13 @@ spec:
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
                            elif $k == "access" then ("you may " + $w.access.verb + " " + $w.access.resource + " in " + (($w.access.namespace // "") | sub_user))
                            else "" end),
-             why: (if $k == "manual" then "manual" elif $k == "accessUnknown" then "access" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
+             why: (if $k == "manual" then "manual" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
              rf: (if ($k == "parent" and ($r.done | not) and $r.found) then ([ $r.objs[] | readyFalse | select(. != null) ] | first // null) else null end) }))
       as $rows
     # the first checkable step that is not done is `progress`, unless it has failed (then `attention`); those after wait
     | ([ $rows | to_entries[] | select((.value.kind == "signin" or .value.kind == "parent" or .value.kind == "access") and (.value.done | not)) | .key ] | first // null) as $cur
     | ($rows | to_entries | map(.key as $i | .value as $v
-        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "accessUnknown" or $v.kind == "other" then "uncheckable"
+        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "other" then "uncheckable"
                          elif $v.done then "done"
                          elif $i == $cur then (if ($v.rf != null and (($v.rf.reason // "") | isConvergingFalse | not)) then "attention" else "progress" end)
                          else "wait" end) }
@@ -240,4 +233,5 @@ spec:
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),
+        isAdmin: ((([ (.admin // empty) | [ . ] | flatten | .[] | objects ] | first // {}) | .allowed) == true),
         hasTenant: (([ $rows[] | select((.kind == "parent" or .kind == "access") and .found) ] | length) > 0) }

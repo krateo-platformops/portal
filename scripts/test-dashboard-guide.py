@@ -100,15 +100,20 @@ def reads(user, guide=None, groups='DEFAULT', versions='DEFAULT'):
     return jq(STAGES['checks']['dependsOn']['iterator'], d)[0]
 
 
-def run(user, checks='UNSET', guide='DEFAULT', get=None, create=None):
-    """`get` and `create`: the namespaces the access probes answered (userAccessFilter: where the caller may act)."""
+def acc(verb, namespace, allowed=True, resource='selfservicekrateoes'):
+    """One answer of an `access` stage (snowplow#1730): {verb, group, resource, namespace, name, allowed}."""
+    return {'verb': verb, 'group': 'composition.krateo.io', 'resource': resource, 'namespace': namespace, 'name': '', 'allowed': allowed}
+
+
+def run(user, checks='UNSET', guide='DEFAULT', access=None, admin=None):
+    """`access`: the stepAccess stage's answer (a list, in iterator order, or one object). `admin`: the admin stage's answer."""
     d = {'username': user, 'guide': guide_stage() if guide == 'DEFAULT' else guide}
     if checks != 'UNSET':
         d['checks'] = checks
-    if get is not None:
-        d['accessGet'] = get
-    if create is not None:
-        d['accessCreate'] = create
+    if access is not None:
+        d['stepAccess'] = access
+    if admin is not None:
+        d['admin'] = admin
     return jq(RA['spec']['filter'], d)[0]
 
 
@@ -128,6 +133,7 @@ def states(a):
 
 
 U = 'acme-events'
+FULL = [acc('get', U), acc('create', U)]
 # sign-in is done for a caller who resolved; the manual and child steps are never checkable here.
 TAIL = ['uncheckable', 'uncheckable']
 
@@ -169,23 +175,25 @@ def main():
     check('0 counts', a['counts'], {'done': 1, 'checkable': 6})
     check('0 hasTenant', (a['hasTenant'], a['allDone'], a['failed']), (False, False, False))
 
-    # --- the access steps: done iff the namespace is where the caller may act (the probes' answers, userAccessFilter)
-    check('the probes are reads narrowed by the caller\'s own rights, in the namespaces', [(STAGES[n]['userAccessFilter']['verb'], STAGES[n]['userAccessFilter']['group'], STAGES[n]['userAccessFilter']['resource'],
-          STAGES[n]['path'], STAGES[n]['verb']) for n in ('accessGet', 'accessCreate')],
-          [('get', 'composition.krateo.io', 'selfservicekrateoes', '/api/v1/namespaces', 'GET'), ('create', 'composition.krateo.io', 'selfservicekrateoes', '/api/v1/namespaces', 'GET')])
-    check('a probe answer is the namespace names', jq(STAGES['accessGet']['filter'], {'accessGet': {'items': [{'metadata': {'name': U}}, {'metadata': {'name': 'x'}}]}})[0], [U, 'x'])
-    a = run(U, get=[U])
+    # --- the access steps and the admin gate: snowplow#1730's `access` stage kind (fixtures of its answer until it is released)
+    check('stepAccess: one check per access step, <user> filled in, and not before there is a user', (sorted(jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': guide_stage()})[0], key=lambda x: x['verb']),
+          jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': '', 'guide': guide_stage()})[0]),
+          ([{'verb': 'create', 'group': 'composition.krateo.io', 'resource': 'selfservicekrateoes', 'namespace': U},
+            {'verb': 'get', 'group': 'composition.krateo.io', 'resource': 'selfservicekrateoes', 'namespace': U}], []))
+    check('stepAccess is an access stage with templated fields, and no path, endpoint or payload', ({k: v for k, v in STAGES['stepAccess']['access'].items()}, [k for k in ('path', 'endpointRef', 'payload', 'verb') if k in STAGES['stepAccess']]),
+          ({'verb': '${ .verb }', 'group': '${ .group }', 'resource': '${ .resource }', 'namespace': '${ .namespace }'}, []))
+    check('admin: list compositions, anywhere', STAGES['admin']['access'], {'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''})
+    a = run(U, access=[acc('get', U)])
     check('get only: tenant-namespace and tenant-reader done, tenant-admin is next', states(a), ['done', 'done', 'done', 'progress', 'wait', 'wait'] + TAIL)
     check('access checked from', [s['checkedFrom'] for s in a['steps']][1:4], ['you may get selfservicekrateoes in acme-events', 'you may get selfservicekrateoes in acme-events', 'you may create selfservicekrateoes in acme-events'])
-    check('create only: the namespace step is still next', states(run(U, get=[], create=[U]))[1:4], ['progress', 'wait', 'done'])
-    check('rights in another namespace are not this tenant\'s', states(run(U, get=['northwind'], create=['northwind']))[1:4], ['progress', 'wait', 'wait'])
-    check('a namespace that does not exist yet is not in the answer: in progress', states(run(U, get=[], create=[]))[1], 'progress')
-    check('hasTenant once an access step is seen', (run(U, get=[U])['hasTenant'], run(U)['hasTenant']), (True, False))
-    unk = json.loads(json.dumps(GUIDE))
-    unk['steps'][1]['doneWhen']['access']['verb'] = 'delete'
-    ua = run(U, guide=guide_stage({'data': {'onboarding.json': json.dumps(unk)}}), get=[U])
-    check('a probe that is not written is uncheckable with why "access", never ticked', (ua['steps'][1]['state'], ua['steps'][1]['why']), ('uncheckable', 'access'))
-    check('...and not counted', ua['counts']['checkable'], 5)
+    check('create only: the namespace step is still next', states(run(U, access=[acc('create', U)]))[1:4], ['progress', 'wait', 'done'])
+    check('rights in another namespace are not this tenant\'s', states(run(U, access=[acc('get', 'northwind'), acc('create', 'northwind')]))[1:4], ['progress', 'wait', 'wait'])
+    check('an answer that says not allowed is not done', states(run(U, access=[acc('get', U, allowed=False), acc('create', U, allowed=False)]))[1:4], ['progress', 'wait', 'wait'])
+    check('matched by coordinates, whatever the order or the shape', (states(run(U, access=[acc('create', U), acc('get', U)]))[1:4], states(run(U, access=acc('get', U)))[1:4]), (['done', 'done', 'done'], ['done', 'done', 'progress']))
+    check('another resource is not the same check', states(run(U, access=[acc('get', U, resource='openstacks'), acc('create', U, resource='openstacks')]))[1:4], ['progress', 'wait', 'wait'])
+    check('the stage not answered (not released, or prewarm): the access steps are not done, never ticked', states(run(U))[1:4], ['progress', 'wait', 'wait'])
+    check('hasTenant once an access step is seen', (run(U, access=[acc('get', U)])['hasTenant'], run(U)['hasTenant']), (True, False))
+    check('admin gate: allowed is an admin, not allowed is not, unanswered is not', (run(U, admin=[acc('list', '', resource='*')])['isAdmin'], run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], run(U)['isAdmin']), (True, False, False))
 
     # --- 1 answer: a bare object (the request, not Ready yet)
     a = run(U, sk(U, 'acme-krateo'))
@@ -194,26 +202,26 @@ def main():
 
     # --- N answers, in any order, with a List standing for its items
     n = [sk_list(sk(U, 'acme-krateo', 'True'))]
-    a = run(U, n, get=[U], create=[U])
+    a = run(U, n, access=FULL)
     check('a List stands for its items', states(a), ['done'] * 6 + TAIL)
     check('counts', (a['counts'], a['allDone']), ({'done': 6, 'checkable': 6}, True))
     check('checked from', [s['checkedFrom'] for s in a['steps']][4:6], ['SelfserviceKrateo acme-krateo in acme-events', 'SelfserviceKrateo acme-krateo, condition Ready is True'])
-    check('array of arrays, and several answers in any order', states(run(U, [[sk('northwind', 'other')], [sk(U, 'acme-krateo', 'True')]], get=[U], create=[U]))[4:6], ['done', 'done'])
+    check('array of arrays, and several answers in any order', states(run(U, [[sk('northwind', 'other')], [sk(U, 'acme-krateo', 'True')]], access=FULL))[4:6], ['done', 'done'])
 
     # --- not this tenant's, and not another version of the same name
-    check('another namespace is not done', states(run(U, [sk('northwind', 'acme-krateo', 'True')], get=[U], create=[U]))[4:6], ['progress', 'wait'])
-    check('the version does not matter: the served one is whichever answered', states(run(U, [sk(U, 'acme-krateo', 'True', version='v0-9-9')], get=[U], create=[U]))[4:6], ['done', 'done'])
-    check('another group is not done', states(run(U, [{**sk(U, 'x', 'True'), 'apiVersion': 'other.io/v1'}], get=[U], create=[U]))[4:6], ['progress', 'wait'])
+    check('another namespace is not done', states(run(U, [sk('northwind', 'acme-krateo', 'True')], access=FULL))[4:6], ['progress', 'wait'])
+    check('the version does not matter: the served one is whichever answered', states(run(U, [sk(U, 'acme-krateo', 'True', version='v0-9-9')], access=FULL))[4:6], ['done', 'done'])
+    check('another group is not done', states(run(U, [{**sk(U, 'x', 'True'), 'apiVersion': 'other.io/v1'}], access=FULL))[4:6], ['progress', 'wait'])
 
     # --- step 6, Ready
-    a = run(U, sk(U, 'acme-krateo', 'False', 'Creating', 'creating the helm release'), get=[U], create=[U])
+    a = run(U, sk(U, 'acme-krateo', 'False', 'Creating', 'creating the helm release'), access=FULL)
     check('creating', states(a)[4:6], ['done', 'progress'])
     check('creating reason', a['steps'][5]['rf'], {'reason': 'Creating', 'message': 'creating the helm release', 'converging': True})
-    a = run(U, sk(U, 'acme-krateo', 'False', 'InstallFailing', 'helm install failed: timed out waiting for the condition'), get=[U], create=[U])
+    a = run(U, sk(U, 'acme-krateo', 'False', 'InstallFailing', 'helm install failed: timed out waiting for the condition'), access=FULL)
     check('failing', states(a)[4:6], ['done', 'attention'])
     check('failing message as it came', a['steps'][5]['rf'], {'reason': 'InstallFailing', 'message': 'helm install failed: timed out waiting for the condition', 'converging': False})
     check('failing not allDone', a['allDone'], False)
-    check('no Ready condition yet', states(run(U, sk(U, 'acme-krateo'), get=[U], create=[U]))[5], 'progress')
+    check('no Ready condition yet', states(run(U, sk(U, 'acme-krateo'), access=FULL))[5], 'progress')
 
     # --- the uncheckable steps say why and are never counted
     a = run(U, n)
