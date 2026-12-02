@@ -49,7 +49,3 @@ annotations:
   # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
   krateo.io/requires-core-provider: ">= 2.13.156"
   krateo.io/requires-core-provider-reason: "the portal no longer blocks private-chart blueprints from remote clusters (the shared target-health helper drops the private-chart rule) and names TargetIsHub; below 2.13.156 core-provider cannot copy chart credentials to a target and does not write that reason"
-  # adminWriteBlueprintRecords renders a Role in krateo-blueprint-records, the namespace acmp's blueprint-rollout chart creates (0.2.86 is the first
-  # release that does, and it renders no RBAC for the portal's writes). The Role is off by default; this floor is what makes turning it on safe.
-  krateo.io/requires-blueprint-rollout: ">= 0.2.86"
-  krateo.io/requires-blueprint-rollout-reason: "the opt-in Role admins-write-blueprint-records lives in the namespace krateo-blueprint-records, which blueprint-rollout 0.2.86 and later creates; a Role in an absent namespace fails the portal install"

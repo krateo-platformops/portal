@@ -34,16 +34,17 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* The record is read by a LITERAL core path ("/api/v1/namespaces/<records>/configmaps/" + name), with the name checked as a DNS label by the
+         iterator, so the derivation of the admin read role sees exactly which kind this page reads (a path built by the fetchable guard is
+         "dynamic" to it and would leave an admin without cluster-admin unable to read the record). */}}
     - name: record
       dependsOn:
         name: ""
         iterator: >-
-          {{- include "portal.fetchableDefs" . | nindent 10 }}
           [ . as $d | (($d.name // "") | tostring) as $n
             | select($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200))
-            | { _gvpath: ("/api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-record-" + $n) } ]
-          | [ .[] | (._gvpath | fetchableTarget) ]
-      path: ${ {{ include "portal.targetPath" . }} }
+            | { name: $n } ]
+      path: ${ "/api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-record-" + .name }
       verb: GET
       headers:
         - 'Accept: application/json'
