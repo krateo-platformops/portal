@@ -36,5 +36,4 @@ RESTAction/sp-log-levels	window	ClickHouse query window: the bucket-aligned end 
 RESTAction/sp-queue-depth	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-refresher-outcomes	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-uaf-declines	window	ClickHouse query window: the bucket-aligned end of the range chip
-RESTAction/tenant-trial	verdict	`expired` (expiresAt <= now) and the orange under 48 h (secondsLeft): frozen while cached; the countdown text is a browser token now
 RESTAction/zendesk-requests	window	the trend bucket axis and its "since" cut
