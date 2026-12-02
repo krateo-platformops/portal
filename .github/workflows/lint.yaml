@@ -193,6 +193,33 @@ jobs:
   # cluster-wide grant. The two ClusterRoles this chart used to ship existed for exactly that and
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
+  # adminGroupReadAccess: the `admins` read-only ClusterRole must cover every read an admin page makes and grant
+  # nothing else (scripts/test-admins-read.py re-derives the read set from the rendered charts, then proves its own
+  # checks fail on eight mutations). The rules in rbac.admins-read.yaml are generated, so a page that reads a new kind
+  # fails here until `scripts/derive-admin-reads.py --write` is run.
+  admins-read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+
+      - name: The admins read and write roles cover every admin read and write and grant nothing else
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-admins-read.py
+          python3 scripts/test-admins-write.py
+
   caller-cluster-reads:
     runs-on: ubuntu-latest
     steps:
