@@ -28,8 +28,9 @@ annotations:
   # before it was 1.8.93.
   krateo.io/requires-frontend-crd: ">= 1.8.136"
   # 1.12.87 has the sha256 builtin (snowplow#1664); 1.12.89 has krateo.io/api-ref-on-error: template
-  # (snowplow#1697), which lets the dashboard draw its default layout when dashboard-layout fails as a whole.
-  krateo.io/requires-snowplow: ">= 1.12.89"
+  # (snowplow#1697), which lets the dashboard draw its default layout when dashboard-layout fails as a whole;
+  # 1.12.92 has the `access` stage kind (snowplow#1731), which the Tenants card's admin gate is (portal.adminAccessStage).
+  krateo.io/requires-snowplow: ">= 1.12.92"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"
