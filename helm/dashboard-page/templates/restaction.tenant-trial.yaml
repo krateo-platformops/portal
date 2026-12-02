@@ -6,11 +6,10 @@
 {{/* No ConfigMap = not a trial: the step's error is kept under `trialError`, the filter */}}
 {{/* returns {trial: null} and the card hides itself. */}}
 {{/* */}}
-{{/* THE COUNTDOWN TEXT IS THE BROWSER'S: the card names `expiresAt` as a {ago:<ISO>} token ("Trial ends in 3 days"), */}}
-{{/* never a number computed here: snowplow caches this result (a lazy L1 TTL of 3600 s, no resync), so a */}}
-{{/* countdown computed from `now` freezes. `expired` and `secondsLeft` ARE still computed from `now`: they */}}
-{{/* are verdicts (ended; under 48 h is orange) and can lag by the cache's age. Listed in */}}
-{{/* scripts/jq-now-allowed.txt for a decision (no client-side threshold exists yet). */}}
+{{/* THE CLOCK IS THE BROWSER'S. The card names `expiresAt` as a {ago:<ISO>} token ("Trial ends in 3 days") and decides */}}
+{{/* the rest from two instants this result sends, never from `now`: `expiresAt` (ended from then on) and `warnFrom`, */}}
+{{/* 48 hours before it (orange from then on). The card writes {until:<ISO>|..}{from:<ISO>|..} (frontend 1.8.176), so */}}
+{{/* the name, icon, colour and text change at the instant, with the page open, however long the result was held. */}}
 {{/* */}}
 {{/* Read as the caller (no UAF, a namespaced path): whoever can read ConfigMaps in this */}}
 {{/* namespace sees the card; anyone else gets the error branch and no card. */}}
@@ -35,12 +34,10 @@ spec:
         (($exp | fromdateiso8601?) // null) as $end
         | if $end == null then {trial: null}
           else
-            (($end - now) | floor) as $left
-            | {trial: {
+            {trial: {
                 expiresAt: $exp,
-                plan: ((.trialCm.data.plan) // "trial"),
-                secondsLeft: $left,
-                expired: ($left <= 0)
+                warnFrom: (($end - 172800) | todate),
+                plan: ((.trialCm.data.plan) // "trial")
               }}
           end
       end

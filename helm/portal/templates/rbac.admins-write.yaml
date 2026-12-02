@@ -1,0 +1,186 @@
+{{- if .Values.adminGroupWriteAccess }}
+{{/* WRITE access for the `admins` group, WITHOUT cluster-admin: exactly the writes the portal's admin pages offer
+     (create/update/patch/delete, never get/list, never `*`). Companion of adminGroupReadAccess, and independent of
+     it and of enableAdminUser. The rule lists are GENERATED from the rendered charts
+     (scripts/derive-admin-writes.py --write) and re-derived in CI (scripts/test-admins-write.py).
+     NOT covered, on purpose: writes whose kind is chosen by the data at click time (an incident remediation's
+     apply-target, the resource page's clear-create-pending, the controller builder's configuration CR): covering them
+     needs `*`. The apiserver answers 403 and the portal shows its refused-action message.
+     ConfigMaps and Deployments are granted as a Role in krateo-system, not here: a cluster-wide patch or delete of
+     either is far wider than any action needs. The dashboard layout (krateo-user-layouts) is a per-person Role
+     provisioned elsewhere. Secrets: `create` only, for the two actions that create one; RBAC cannot name a Secret that
+     does not exist yet, so that rule has no resourceNames. Creating roles and rolebindings is subject to the apiserver's
+     escalation check: an admin can grant only what they hold themselves (no `escalate` or `bind` here). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-admins-write
+# BEGIN GENERATED CLUSTER RULES (scripts/derive-admin-writes.py --write)
+rules:
+  - apiGroups:
+    - ''
+    resources:
+    - secrets
+    verbs:
+    - create
+  - apiGroups:
+    - agentgateway.dev
+    resources:
+    - agentgatewaypolicies
+    verbs:
+    - create
+  - apiGroups:
+    - authorization.k8s.io
+    resources:
+    - subjectaccessreviews
+    verbs:
+    - create
+  - apiGroups:
+    - basic.authn.krateo.io
+    resources:
+    - users
+    verbs:
+    - create
+  - apiGroups:
+    - batch
+    resources:
+    - jobs
+    verbs:
+    - create
+  - apiGroups:
+    - composition.krateo.io
+    resources:
+    - '*'
+    verbs:
+    - create
+    - patch
+    - delete
+  - apiGroups:
+    - core.krateo.io
+    resources:
+    - compositiondefinitions
+    - kubernetestargets
+    verbs:
+    - create
+    - patch
+    - delete
+  - apiGroups:
+    - kagent.dev
+    resources:
+    - agents
+    verbs:
+    - create
+  - apiGroups:
+    - observability.krateo.io
+    resources:
+    - incidentapplies
+    verbs:
+    - create
+  - apiGroups:
+    - observability.krateo.io
+    resources:
+    - alerts
+    verbs:
+    - create
+    - patch
+    - delete
+  - apiGroups:
+    - observability.krateo.io
+    resources:
+    - incidents
+    verbs:
+    - patch
+    - delete
+  - apiGroups:
+    - rbac.authorization.k8s.io
+    resources:
+    - rolebindings
+    - roles
+    verbs:
+    - create
+    - delete
+  - apiGroups:
+    - review.krateo.io
+    resources:
+    - proposals
+    verbs:
+    - patch
+  - apiGroups:
+    - templates.krateo.io
+    resources:
+    - restactions
+    verbs:
+    - create
+  - apiGroups:
+    - widgets.templates.krateo.io
+    resources:
+    - themes
+    verbs:
+    - create
+  - apiGroups:
+    - widgets.templates.krateo.io
+    resources:
+    - themes
+    resourceNames:
+    - app-theme
+    verbs:
+    - update
+    - patch
+  - apiGroups:
+    - zendesk.ogen.krateo.io
+    resources:
+    - zendeskrequests
+    verbs:
+    - create
+# END GENERATED CLUSTER RULES
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-admins-write
+subjects:
+- kind: Group
+  name: admins
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: {{ .Release.Name }}-admins-write
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-admins-write
+  namespace: krateo-system
+# BEGIN GENERATED NAMESPACE RULES (scripts/derive-admin-writes.py --write)
+rules:
+  - apiGroups:
+    - ''
+    resources:
+    - configmaps
+    resourceNames:
+    - portal-language
+    verbs:
+    - patch
+  - apiGroups:
+    - apps
+    resources:
+    - deployments
+    verbs:
+    - patch
+# END GENERATED NAMESPACE RULES
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-admins-write
+  namespace: krateo-system
+subjects:
+- kind: Group
+  name: admins
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: {{ .Release.Name }}-admins-write
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
