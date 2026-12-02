@@ -62,7 +62,11 @@ import urllib.request
 # status.apiRefRBAC.unresolvedStages and unresolvedStagesDropped with the widened ApiRefRBACComplete
 # False/StageUnresolvable row (2.13.140); the ApiRefRBACComplete rows first shipped in 2.13.139
 # (2.13.138 published no charts, though the JSON reads sinceVersion 2.13.138 for those rows).
-CORE_PROVIDER_REF = '2.13.157'
+# Moved from 2.13.157 to 4d5adf07273328bcb259810e55ad4d06bc316c75 (core-provider main, #785): the next tag is not cut yet,
+# and this is the commit that adds Ready=False/TeardownAwaitingDecision (a remote definition's deletion held
+# because its target cannot be reached; #790's "registry or plain-https chart repo 5xx or 429" in the
+# Unavailable meaning is earlier in the same history). Re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = '4d5adf07273328bcb259810e55ad4d06bc316c75'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +106,20 @@ CD_FAILED_TITLES = {
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    # Ready=False while the blueprint is being DELETED, so it is not "offered" at all (Diego, 2026-12-02).
+    'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
+}
+
+# The portal's own action sentence for a CompositionDefinition Ready=False reason, when core-provider's
+# `action` is not what the screen should say (Diego, 2026-12-02). Explain only: the step is an admin's
+# deliberate `kubectl annotate`, so the sentence names the annotation and no control is generated (the
+# JSON carries neither `control` nor `annotation` for it, and cdReadyFailedAlert draws only
+# title, action, reason and message). The generator refuses an override for a reason the table does not
+# list, so a reason core-provider renames is decided here.
+CD_ACTION_TEXT = {
+    'TeardownAwaitingDecision': 'An admin brings the target cluster back, or decides to leave what was deployed there: '
+                                'annotate the blueprint core.krateo.io/abandon-remote-seed with a reason, which releases '
+                                'the deletion. Nothing on the target is deleted.',
 }
 
 READY_TPL = os.path.join('helm', 'portal', 'templates', '_ready-reasons.tpl')
@@ -253,11 +271,19 @@ def cd_failed_titles(doc):
     return {r: CD_FAILED_TITLES[r] for r in want}
 
 
-def reason_actions(doc):
-    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries)."""
+def reason_actions(doc, texts=None):
+    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries).
+    texts {Ready=False reason: sentence} replaces the JSON's action for those reasons (CD_ACTION_TEXT)."""
+    texts = texts or {}
+    stray = sorted(set(texts) - {e['reason'] for e in ready_entries(doc) if e['status'] == 'False'})
+    if stray:
+        raise ValueError(f'CD_ACTION_TEXT names {", ".join(stray)}, which core-provider does not list as a Ready=False '
+                         'reason: decide what the screen says now, then drop the text')
     listed, fallback = {}, {}
     for e in doc['reasons']:
         step = {'action': e.get('action', '')}
+        if e['condition'] == 'Ready' and e['status'] == 'False' and e['reason'] in texts:
+            step['action'] = texts[e['reason']]
         for k in ('control', 'annotation', 'actors'):
             if e.get(k) is not None:
                 step[k] = e[k]
@@ -305,7 +331,7 @@ ACTIONS_HEADER = """{{/*
 def actions_tpl(tables):
     defs = []
     for prefix, name in (('composition', COMPOSITION), ('cd', CD)):
-        listed, fallback = reason_actions(tables[name])
+        listed, fallback = reason_actions(tables[name], CD_ACTION_TEXT if name == CD else None)
         defs.append(f'def {prefix}ReasonActions: {jq(listed)};')
         defs.append(f'def {prefix}ReasonActionFrom: {jq(fallback)};')
         defs.append(f'def {prefix}ReasonAction: . as $c | {prefix}ReasonActions[$c.type // ""][$c.status // ""]'

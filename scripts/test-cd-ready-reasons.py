@@ -19,6 +19,13 @@ that what is there means what the JSON says. Checks, in order:
      per Ready entry with Synced=True, shows the state that entry's verdict means; and the cases where
      Synced decides (paused, a failed pass, drift) show theirs, with the reason core-provider wrote.
 
+  3. What a person reads for Ready=False/TeardownAwaitingDecision (a remote blueprint being deleted whose
+     target cannot be reached): the blueprint page's Alert is titled "can't be removed", its body is the
+     portal's explain-only sentence naming core.krateo.io/abandon-remote-seed, the actors are the admin,
+     and there is NO control and NO annotation step (so no button can be drawn); the message is the
+     condition's own, verbatim. And the JSON's Unavailable meaning says "registry or plain-https chart
+     repo 5xx or 429" (core-provider#790), so the pin carries that wording.
+
 Usage: test-cd-ready-reasons.py [--json-dir DIR]   (default: fetch the JSON at the generator's pin)
 Exit code = number of failures. Runs its controls first: an added reason, a reclassified reason, a
 verdict map missing a reason and a card jq without the verdict table must each be caught.
@@ -166,6 +173,43 @@ def check_cards(program, snap):
     return out
 
 
+ACTIONS = os.path.join(REPO, 'helm', 'portal', 'templates', '_reason-actions.tpl')
+TEARDOWN = 'TeardownAwaitingDecision'
+TEARDOWN_TITLE = "This blueprint can't be removed: its remote cluster can't be reached"
+TEARDOWN_ACTION = ('An admin brings the target cluster back, or decides to leave what was deployed there: annotate the '
+                   'blueprint core.krateo.io/abandon-remote-seed with a reason, which releases the deletion. Nothing on '
+                   'the target is deleted.')
+UNAVAILABLE_MEANING = 'registry or plain-https chart repo 5xx or 429'
+
+
+def run_defs(text, expr, data):
+    """Evaluate a jq expression with the generated define body (one line between its define and end) in scope."""
+    m = re.search(r'\{\{- define "portal.reasonActionsDefs" -\}\}\n(.*)\n\{\{- end -\}\}', text, re.S)
+    if not m:
+        raise AssertionError('portal.reasonActionsDefs not found in _reason-actions.tpl')
+    proc = subprocess.run([JQ, '-c', m.group(1) + ' ' + expr], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(f'jq failed: {proc.stderr.strip()[:300]}')
+    return json.loads(proc.stdout)
+
+
+def check_teardown(doc, actions_text):
+    out = []
+    unavailable = [c for e in doc['reasons'] if e['condition'] == 'Ready' and e['reason'] == 'Unavailable' and e['status'] == 'False'
+                   for c in e.get('cases', [])]
+    if not any(UNAVAILABLE_MEANING in c.get('meaning', '') for c in unavailable):
+        out.append(f'the JSON\'s Ready=False/Unavailable meaning does not say {UNAVAILABLE_MEANING!r}: the pin is older than core-provider#790')
+    msg = 'cannot read the kubeconfig Secret <cause>'
+    conds = [{'type': 'Ready', 'status': 'False', 'reason': TEARDOWN, 'message': msg}]
+    step = run_defs(actions_text, '{type: "Ready", status: "False", reason: "%s"} | cdReasonAction' % TEARDOWN, None)
+    if step != {'action': TEARDOWN_ACTION, 'actors': ['admin']}:
+        out.append(f'{TEARDOWN} action: got {step}, want only the explain-only action and actors [admin] (no control, no annotation)')
+    alert = run_defs(actions_text, 'cdReadyFailedAlert', conds)
+    if alert != {'title': TEARDOWN_TITLE, 'action': TEARDOWN_ACTION, 'reason': TEARDOWN, 'message': msg}:
+        out.append(f'{TEARDOWN} Alert: got {alert}')
+    return out
+
+
 def controls(snap, program):
     """Each mutant must be caught. The verdict map they are checked against, and the one put in the
     cards' jq, are built from the JSON itself, and each mutant picks an entry the JSON has, so the
@@ -214,13 +258,22 @@ def main():
         defs_text = fh.read()
     program = render_portal()
     problems = controls(snap, program)
+    with open(ACTIONS, encoding='utf-8') as fh:
+        actions_text = fh.read()
+    doc = gen.load_tables(json_dir)[gen.CD]
+    for label, mutant in (('a generic title and a control in the teardown step', actions_text.replace(TEARDOWN_TITLE.replace("'", '\\u0027'), "x").replace('"actors": ["admin"]}, "CreateWithheldByPolicy"', '"actors": ["admin"], "control": "Retire"}, "CreateWithheldByPolicy"')),):
+        if mutant == actions_text or not check_teardown(doc, mutant):
+            problems.append(f'control: {label} was NOT caught')
     if problems:
         for p in problems:
             print(f'[FAIL] {p}')
         return len(problems)
     print('[PASS] controls: an added, a reclassified and a removed Ready reason, a paused reason the JSON lacks, an empty '
           'table, a verdict map missing or contradicting a reason and the cards without the verdict table are caught')
-    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap)
+    with open(ACTIONS, encoding='utf-8') as fh:
+        actions_text = fh.read()
+    doc = gen.load_tables(json_dir)[gen.CD]
+    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap) + check_teardown(doc, actions_text)
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:
