@@ -160,6 +160,11 @@ def collect(sets_for):
     """(defined, refs) across the fleet for one flag state. `sets_for(chart)` gives that chart's
     --set list, so a flag is applied only to the chart that declares it."""
     defined, refs = set(), []
+    # RESTActions are kept apart: an apiRef resolves ONLY to a RESTAction, so a widget that happens to
+    # share its name must not satisfy it. (Collapse `dashboard-recent-changes-collapsed` apiRef'd a
+    # RESTAction of the same name that no chart defines, and passed because the Collapse itself is
+    # in `defined`.)
+    restactions = set()
     for chart in CHARTS:
         docs = render(chart, sets_for(chart))
         if docs is None:
@@ -170,6 +175,8 @@ def collect(sets_for):
                 continue
             meta = d.get('metadata') or {}
             defined.add((meta.get('name'), meta.get('namespace')))
+            if d.get('kind') == 'RESTAction':
+                restactions.add((meta.get('name'), meta.get('namespace')))
         for d in docs:
             meta = d.get('metadata') or {}
             owner, owner_ns = meta.get('name'), meta.get('namespace')
@@ -179,15 +186,15 @@ def collect(sets_for):
                     continue
                 if it.get('name'):
                     refs.append((it['name'], it.get('namespace'),
-                                 os.path.basename(chart), owner))
+                                 os.path.basename(chart), owner, False))
             # apiRef carries no apiVersion -- it always names a RESTAction. It can sit at the top
             # of a spec or nested inside one, so walk rather than index. An omitted namespace
             # resolves to the owner's own, which is how snowplow reads it.
             for ref in find_api_refs(d.get('spec') or {}):
                 if ref.get('name'):
                     refs.append((ref['name'], ref.get('namespace', owner_ns),
-                                 os.path.basename(chart), owner))
-    return defined, refs
+                                 os.path.basename(chart), owner, True))
+    return (defined, restactions), refs
 
 
 def main():
@@ -207,18 +214,21 @@ def main():
 
     total = 0
     for label, overrides in states:
-        defined, refs = collect(lambda c: overrides.get(c, ()))
-        if defined is None:
+        found, refs = collect(lambda c: overrides.get(c, ()))
+        if found is None:
             print(f'lint-dangling-refs: FAILED — a chart did not render in state {label}',
                   file=sys.stderr)
             return 1
-        bad = sorted({r for r in refs if (r[0], r[1]) not in defined and (r[0], r[1]) not in RUNTIME_OWNED})
+        defined, restactions = found
+        bad = sorted({r[:4] + (r[4],) for r in refs
+                      if (r[0], r[1]) not in (restactions if r[4] else defined)
+                      and (r[0], r[1]) not in RUNTIME_OWNED})
         if bad:
             print(f'  state {label}: {len(bad)} dangling ref(s)')
-            for name, ns, chart, owner in bad:
-                where = sorted({dns for dn, dns in defined if dn == name})
+            for name, ns, chart, owner, is_api in bad:
+                where = sorted({dns for dn, dns in (restactions if is_api else defined) if dn == name})
                 hint = f' — a {name} exists in {where}' if where else ' — defined nowhere'
-                print(f'    {chart}: {owner} refs {name} @ {ns}{hint}')
+                print(f'    {chart}: {owner} refs {name} @ {ns} ({'apiRef, a RESTAction' if is_api else 'resourcesRefs'}){hint}')
             total += len(bad)
 
     print(f'lint-dangling-refs: {len(CHARTS)} chart(s), {len(states)} flag state(s), '

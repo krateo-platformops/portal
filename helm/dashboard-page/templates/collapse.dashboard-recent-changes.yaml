@@ -17,7 +17,7 @@ metadata:
 spec:
   keyExtras: [projects, source]
   apiRef:
-    name: dashboard-recent-changes{{ $suffix }}
+    name: dashboard-recent-changes
     namespace: {{ $.Values.namespace }}
   widgetData:
     defaultActiveKey: {{ if eq $suffix "" }}[recent]{{ else }}[]{{ end }}
