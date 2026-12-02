@@ -17,7 +17,6 @@ RESTAction/audit-records	window	ClickHouse query range and bucket axis ending no
 RESTAction/blueprint-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/controller-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/portal-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
-RESTAction/composition-detail	verdict	the Access card is "ended" when status.expiresAt <= now (access.ended): FROZEN WHILE CACHED; needs a client-side threshold or a decision
 RESTAction/incidents-list	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/obs-alerts	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/obs-reconcile-metrics	window	the metrics window and step end now
