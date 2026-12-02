@@ -46,17 +46,9 @@ spec:
       continueOnError: true
       errorKey: rolloutError
       filter: '(.rollout.data // {})'
-    - name: tenantNamespaces
-      path: /api/v1/namespaces?labelSelector=krateo.io%2Ftenant
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: tenantNamespacesError
-      filter: >
-        [ .tenantNamespaces.items[]?
-          | ((.metadata.labels["krateo.io/tenant-user"] // "") as $u | if $u != "" then $u else .metadata.name end) ]
+  {{- include "services.tenantStages" . | nindent 4 }}
   filter: |
+    {{- include "services.tenantDefs" . | nindent 4 }}
     def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     def str: if type == "string" then . else "" end;
     (.service // "" | str) as $svc
@@ -78,7 +70,7 @@ spec:
         version: $version,
         stage: $stage,
         tenants: $tenants,
-        total: ((.tenantNamespaces // []) | if type == "array" then length else 0 end),
+        total: (eligibleTenants | length),
         lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
                    elif ($fresh | not) then { label: ("Not tested for " + $version), at: "" }
                    else { label: ($lt[0]), at: ($lt[2] // "") } end),

@@ -39,6 +39,9 @@ spec:
         resourceRefId: rollout-cm
         confirmAgentOnly: true
         successMessage: Stage 2 saved.
+        # A refusal by acmp's rollout guard says why in its own words: every message starts `service-rollout:`, and the
+        # admission error wraps it with the policy's name, so the page shows it from that prefix on.
+        errorMessage: '${ {{ include "services.guardRefusal" . }} }'
         headers:
         - 'Content-Type: application/merge-patch+json'
         payloadToOverride: []

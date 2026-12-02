@@ -84,14 +84,25 @@ def rec(rv='100', version='0.3.46'):
             'data': {'chart.version': version, 'contract.version': 'v1'}}
 
 
-def state(record='DEFAULT', rollout=None, tenants=3, errors=None, service='openstack'):
+def tenant_ns(name, user, tenant='true'):
+    labels = {'krateo.io/tenant': tenant}
+    if user:
+        labels['krateo.io/tenant-user'] = user
+    return {'metadata': {'name': name, 'labels': labels}}
+
+
+def state(record='DEFAULT', rollout=None, tenants=3, errors=None, service='openstack', namespaces=None, selfservices=None):
+    """`tenants`: n generic tenants, each with a namespace, an owner label and a SelfserviceKrateo; or give `namespaces` and `selfservices` (the raw answers)."""
     d = dict(errors or {})
     d['service'] = service
     r = rec() if record == 'DEFAULT' else record
     if r is not None:
         d['records'] = r
     d['rollout'] = jq(STAGES['rollout']['filter'], {'rollout': {'data': rollout or {}}})
-    d['tenantNamespaces'] = [f't{i}' for i in range(tenants)]
+    nss = namespaces if namespaces is not None else [tenant_ns(f'tenant-{i}', f'owner-{i}') for i in range(tenants)]
+    sss = selfservices if selfservices is not None else {'items': [{'metadata': {'namespace': n['metadata']['name'], 'name': 'x'}} for n in nss]}
+    d['tenantNamespaces'] = jq(STAGES['tenantNamespaces']['filter'], {'tenantNamespaces': {'items': nss}})
+    d['selfservices'] = jq(STAGES['selfservices']['filter'], {'selfservices': sss})
     return jq(RA['spec']['filter'], d)
 
 
@@ -166,6 +177,40 @@ def main():
     check('only admins read it (the tenants group of the list page has no role there)', sorted(k[1] for k in DOCS if k[0] == 'RoleBinding' and DOCS[k]['metadata']['namespace'] == 'krateo-services-rollout'), ['admins-read-services-rollout-pages'])
     check('every rollout widget is in that namespace', sorted({d['metadata']['namespace'] for k, d in DOCS.items() if k[1].startswith('service-rollout') or k[1] == 'page-service-rollout'}), ['krateo-services-rollout'])
     check('the list page is not readable by tenants into the rollout namespace', [k for k in DOCS if k[0] == 'RoleBinding' and 'tenants' in k[1] and DOCS[k]['metadata']['namespace'] == 'krateo-services-rollout'], [])
+
+    # --- the tenants a service can be offered to (product rule: a tenant reaches a service through its child platform)
+    opt = DOCS[('RESTAction', 'service-rollout-options')]
+    ostages = {s['name']: s for s in opt['spec']['api']}
+
+    def options(namespaces, selfservices):
+        d = {'tenantNamespaces': jq(ostages['tenantNamespaces']['filter'], {'tenantNamespaces': {'items': namespaces}}),
+             'selfservices': jq(ostages['selfservices']['filter'], {'selfservices': selfservices})}
+        return jq(opt['spec']['filter'], d)
+
+    nsl = [tenant_ns('tenant-a', 'owner-a'), tenant_ns('tenant-b', 'owner-b'), tenant_ns('svc-ns', 'owner-svc')]
+    ss = {'items': [{'metadata': {'namespace': 'tenant-a'}}, {'metadata': {'namespace': 'tenant-b'}}, {'metadata': {'namespace': 'tenant-a'}}]}
+    check('a tenant namespace with no SelfserviceKrateo is not offered', [o['label'] for o in options(nsl, ss)], ['tenant-a', 'tenant-b'])
+    check('the value written is the tenant-user label, never the namespace name', [(o['label'], o['value']) for o in options(nsl, ss)], [('tenant-a', 'owner-a'), ('tenant-b', 'owner-b')])
+    check('a tenant namespace without the owner label is not offered', [o['label'] for o in options([tenant_ns('tenant-a', ''), tenant_ns('tenant-b', 'owner-b')], ss)], ['tenant-b'])
+    check('nothing is offered while no SelfserviceKrateo is readable', options(nsl, {'items': []}), [])
+    check('the same set counts for the Stage 3 confirm', state(namespaces=nsl, selfservices=ss)['total'], 2)
+    check('tenants are selected by krateo.io/tenant=true', ostages['tenantNamespaces']['path'], '/api/v1/namespaces?labelSelector=krateo.io%2Ftenant%3Dtrue')
+    check('the served version of SelfserviceKrateo is resolved, not pinned', ('v0-' in json.dumps(ostages)), False)
+    sel = ostages['selfservices']['dependsOn']['iterator']
+    grp = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'version': 'v-new'}, 'versions': [{'version': 'v-old'}, {'version': 'v-new'}]}
+    vs = [{'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v-old', 'resources': [{'name': 'selfservicekrateoes'}]},
+          {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v-new', 'resources': [{'name': 'openstacks'}]}]
+    check('the version that serves the resource is read, though the preferred one does not', jq(sel, {'groups': grp, 'versions': vs}), [{'group': 'composition.krateo.io', 'version': 'v-old'}])
+    check('no version serves it: nothing is read', jq(sel, {'groups': grp, 'versions': [vs[1]]}), [])
+
+    # --- the guard's refusal is the action's error, from the prefix on
+    refusal = lambda msg, d: jq(expr(d['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': {'message': msg}})  # noqa: E731
+    wrapped = 'admission webhook "validate.kyverno.svc-fail" denied the request: policy ConfigMap/krateo-system/service-rollout for resource violation: service-rollout-guard: service-rollout: openstack: lowering the stage from all to selected is not allowed. Withdrawing a service is not supported yet.'
+    for d in (form, btn):
+        check(f'{d["metadata"]["name"]}: a guard refusal reads from the prefix on', refusal(wrapped, d), 'service-rollout: openstack: lowering the stage from all to selected is not allowed. Withdrawing a service is not supported yet.')
+        check(f'{d["metadata"]["name"]}: a message that is the prefix already is kept', refusal('service-rollout: only rollout approvers can change a service\'s stage or tenants.', d), 'service-rollout: only rollout approvers can change a service\'s stage or tenants.')
+        check(f'{d["metadata"]["name"]}: any other failure is shown as it came', refusal('connection refused', d), 'connection refused')
+        check(f'{d["metadata"]["name"]}: no message is an empty one, not a crash', refusal(None, d), '')
 
     # --- one ref, a PATCH of service-rollout, and only with a service
     for d in (form, btn):

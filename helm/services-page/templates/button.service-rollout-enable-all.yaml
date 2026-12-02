@@ -23,6 +23,8 @@ spec:
         type: rest
         resourceRefId: rollout-cm
         successMessage: Offered to all tenants.
+        # A refusal by acmp's rollout guard says why in its own words (see services.guardRefusal).
+        errorMessage: '${ {{ include "services.guardRefusal" . }} }'
         headers:
         - 'Content-Type: application/merge-patch+json'
         payload:
