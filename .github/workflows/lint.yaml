@@ -1606,6 +1606,7 @@ jobs:
       - services-root
       - values-schema
       - release-size
+      - service-rollout
       - crd-retention
       - crd-tightening
       - admins-read
