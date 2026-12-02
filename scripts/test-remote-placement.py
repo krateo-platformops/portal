@@ -287,6 +287,35 @@ def check_the_detail_says_the_same(chart):
     return f
 
 
+def two_definitions_out(chart, labels=True, crds_has_b=False):
+    """A composition of definition bp-b (cluster-b, Down) when bp-a (cluster-a, Healthy) serves the SAME kind. bp-a is read first."""
+    live = {'kind': 'K', 'apiVersion': 'composition.krateo.io/v1',
+            'metadata': {'name': 'demo', 'namespace': 'tenant-bob', 'creationTimestamp': ts(86400),
+                         'labels': ({'krateo.io/composition-definition-name': 'bp-b', 'krateo.io/composition-definition-namespace': 'krateo-system'} if labels else {})},
+            'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}]}}
+    crds = [dict(BASE_CD, cdName='bp-a', target='cluster-a')] + ([dict(BASE_CD, cdName='bp-b', target='cluster-b')] if crds_has_b else [])
+    data = {'crds': crds, 'cds': [{'name': 'bp-a', 'ns': 'krateo-system', 'target': 'cluster-a'}, {'name': 'bp-b', 'ns': 'krateo-system', 'target': 'cluster-b'}],
+            'targets': [{'name': 'cluster-a', 'ns': 'krateo-system', 'conn': 'Healthy'}, {'name': 'cluster-b', 'ns': 'krateo-system', 'conn': 'Down'}],
+            'found': [live], 'name': 'demo', 'namespace': 'tenant-bob'}
+    return tbi.jq(chart.get('RESTAction', 'composition-detail')['spec']['filter'], data)
+
+
+def check_the_detail_names_the_definition_the_composition_names(chart):
+    """Two definitions serve one kind, one local-looking and healthy, one on a Down cluster. The composition's own labels
+    name the second; the page must say the second: cluster, banner and blueprint link. The kind alone never decides."""
+    f = []
+    for label, kw in (('definition missing from the served-kind list', {}), ('definition in both lists', {'crds_has_b': True})):
+        out = two_definitions_out(chart, **kw)
+        expect(f, f'{label}: cluster', (out['cluster']['name'], out['cluster']['down'], out['cluster']['href']), ('cluster-b', True, '/clusters/krateo-system/cluster-b'))
+        expect(f, f'{label}: blueprint', (out['blueprintName'], out['blueprintHref']), ('bp-b', '/blueprints/krateo-system/bp-b'))
+        s = surface(chart, out)
+        expect(f, f'{label}: pill, banner, Metadata row', (s[0], s[1], s[2] and s[2][0], s[3]), ('Unknown', True, 'cluster-b is unreachable', ['cluster-b \u00b7 Down']))
+    # No labels and two definitions of the kind: not known, said as not known (no first-of-kind guess).
+    out = two_definitions_out(chart, labels=False, crds_has_b=True)
+    expect(f, 'unlabelled, two definitions of the kind: no cluster, the generic blueprint link', (out['cluster']['name'], out['blueprintName'], out['blueprintHref']), ('', '', '/blueprints'))
+    return f
+
+
 # --------------------------------------------------------------------------------------------------------------
 # Deployed on
 # --------------------------------------------------------------------------------------------------------------
@@ -556,7 +585,7 @@ def iso_of(seconds):
 
 
 CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
-          check_the_detail_says_the_same, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
+          check_the_detail_says_the_same, check_the_detail_names_the_definition_the_composition_names, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
           check_the_card_is_mounted_and_drawn, check_deploy_copy_names_deployed_on]
 
 

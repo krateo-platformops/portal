@@ -70,6 +70,24 @@ spec:
       filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
       continueOnError: true
       errorKey: targetsError
+    {{/* EVERY definition the caller may list, unfiltered, projected to {name, ns, target}: the list's own
+         reading (restaction.compositions-list `cds`). `crds` above keeps only definitions whose status names
+         a served kind, so a definition without one (a remote one whose chart is not reachable yet) is absent
+         from it, and a composition that names it by label would read as another definition of the same kind.
+         The composition's own labels name its definition; this stage is where that name is looked up. */}}
+    - name: cds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+      continueOnError: true
+      errorKey: cdsError
     - name: found
       dependsOn:
         name: crds
@@ -121,15 +139,25 @@ spec:
     | ($d.apiVersion // "") as $av
     | ($d.metadata.name // $n) as $cn
     | ($d.metadata.namespace // $ns) as $cns
-    | ([ .crds[]? | select((.kind // "") != "" and .kind == ($d.kind // "__none__")) ][0] // null) as $bp
     | ($d.status // {}) as $st
     | ($d.metadata.labels // {}) as $lbl
-    | ([ .crds[]? | select(.cdName == ($lbl["krateo.io/composition-definition-name"] // "__none__") and .cdNamespace == ($lbl["krateo.io/composition-definition-namespace"] // "__none__")) ][0] // $bp) as $cd
+    {{/* WHICH DEFINITION IT IS. The composition's own labels name its CompositionDefinition (name and namespace),
+         the one unambiguous link: two definitions may serve the same kind (one local, one on a cluster), so
+         the kind says nothing about which one this composition came from. `$cdn`/`$cdns` are that name; the
+         target and the blueprint link are both read from THAT definition, never from "the first definition of
+         this kind". Only a composition with NO such labels (written before core-provider labelled them) falls
+         back to the kind, and only when exactly one definition serves it: with two, it is not known. */}}
+    | ($lbl["krateo.io/composition-definition-name"] // "") as $cdn
+    | ($lbl["krateo.io/composition-definition-namespace"] // "") as $cdns
+    | ([ .crds[]? | select((.kind // "") != "" and .kind == ($d.kind // "__none__")) ] | unique_by([.cdNamespace, .cdName])) as $byKind
+    | (if $cdn != "" and $cdns != "" then {name: $cdn, ns: $cdns, target: ((([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0].target) // ([ .crds[]? | select(.cdName == $cdn and .cdNamespace == $cdns) ][0].target)) // null)}
+       elif ($byKind | length) == 1 then {name: $byKind[0].cdName, ns: $byKind[0].cdNamespace, target: $byKind[0].target}
+       else null end) as $cd
     | ($cd.target // null) as $tname
-    | (if $cd == null then {name: "", hub: false, conn: "", down: false, href: ""}
+    | (if $cd == null or $tname == null then {name: "", hub: false, conn: "", down: false, href: ""}
        elif $tname == "" then {name: "This platform", hub: true, conn: "", down: false, href: ""}
-       else (([ (.targets // [])[]? | select(.name == $tname and .ns == ($cd.cdNamespace // "")) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
-         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + ($cd.cdNamespace // "") + "/" + $tname)} end) as $cluster
+       else (([ (.targets // [])[]? | select(.name == $tname and .ns == $cd.ns) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
+         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $cd.ns + "/" + $tname)} end) as $cluster
     {{/* WHAT THE COMPOSITION'S OWN PLACEMENT SAYS (status.placement, core-provider 2.13.155; one reading for
          every surface, portal.placementDefs, _placement.tpl). When it is there it wins: Placed is quiet however old its
          copy (no stale verdict: a result computed from `now` freezes in snowplow's cache; the age is the browser's, from mirroredAt), and TargetNotFound, TargetUnreachable,
@@ -211,9 +239,9 @@ spec:
           name: $cn,
           namespace: $cns
         },
-        blueprintName: ($bp.cdName // ""),
-        blueprintNamespace: ($bp.cdNamespace // ""),
-        blueprintHref: (if $bp != null then ("/blueprints/" + ($bp.cdNamespace // "") + "/" + ($bp.cdName // "")) else "/blueprints" end),
+        blueprintName: ($cd.name // ""),
+        blueprintNamespace: ($cd.ns // ""),
+        blueprintHref: (if $cd != null then ("/blueprints/" + $cd.ns + "/" + $cd.name) else "/blueprints" end),
         diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?ask="
           + (("Diagnose composition \"" + $cn + "\" in namespace \"" + $cns
              + "\": is it healthy? If not, explain what is wrong from its conditions and managed"
