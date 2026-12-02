@@ -1,0 +1,14 @@
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    status: info
+    title: No service is onboarded yet.
+    subTitle: Onboard a service to make it available to tenants.
+  resourcesRefs:
+    items: []

@@ -1,0 +1,15 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-readonly
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: info
+    showIcon: true
+    title: You can look, not change.
+    description: Only platform admins can onboard services. You can see what is onboarded and how each test went.
+  resourcesRefs:
+    items: []

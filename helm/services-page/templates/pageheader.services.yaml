@@ -1,0 +1,26 @@
+{{/* The /services header: title, subtitle, and Onboard a service, the one primary. The button is drawn for every
+     caller and DISABLED, with the reason as its tooltip, for one who may not onboard (the page also says it in an
+     Alert, which matters on a phone where a tooltip is out of reach). */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Services
+    subtitle: The services tenants can add to their Krateo, and how far each one has been rolled out.
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: onboard-service
+  resourcesRefs:
+    items:
+    - id: onboard-service
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: onboard-service
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

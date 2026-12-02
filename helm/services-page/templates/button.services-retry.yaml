@@ -1,0 +1,27 @@
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: services-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Try again
+    type: default
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: services-list-read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: services-list-read
+        apiVersion: templates.krateo.io/v1
+        name: services-list
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET
