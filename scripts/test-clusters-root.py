@@ -703,10 +703,10 @@ def check_two_definitions_of_one_kind_count_apart(chart):
     expect(f, 'remote total counts each once, one of them on a Down cluster',
            [(s['value'], s['caption']) for s in out['stats'] if s['title'] == 'Compositions remote'], [('2', '1 on a Down cluster')])
     expect(f, 'Down longest: one composition on the Down cluster', [(d['name'], d['why'].endswith(' · 1 composition on it')) for d in out['downLongest']], [('cluster-b', True)])
-    # Applied by hand: no labels, the placement core-provider wrote names the target.
+    # Applied by hand: no labels. The owner is NOT RECORDED, so it is on no cluster, whatever its placement names.
     hand = dict(comp('comp-c', 'Shared', labelled=False), status={'placement': {'mode': 'Remote', 'target': 'cluster-b', 'state': 'TargetUnreachable'}})
     out, _ = run(chart, targets, cds, {path: items + [hand]}, {'health': 'all'})
-    expect(f, 'an instance without labels is on the target its placement names', {r['name']: r['compositionCount'] for r in out['rows']}, {'cluster-a': 1, 'cluster-b': 2})
+    expect(f, 'an instance without labels is on no cluster', {r['name']: r['compositionCount'] for r in out['rows']}, {'cluster-a': 1, 'cluster-b': 1})
     return f
 
 

@@ -466,11 +466,15 @@ spec:
       def tfind($name; $ns): ([ $tg[] | select(.name == $name) ]) as $m | (([ $m[] | select(.namespace == $ns) ] | .[0]) // ($m | .[0]));
       ([ $tg[] | select(.class | IN("down", "below", "notready")) ] | sort_by(.name)) as $badT
     | ([ $badT[] | tkey ]) as $badKeys
-    | ([ $comps[] | select(.at.found and (.at.hub | not))
-         | . + { pcluster: .at.name, pn: placementNote(.placement; .at.name) }
-         | . + { tk: (tfind(.pcluster; .at.ns) | if . == null then "" else tkey end) } ]) as $placed
+    {{/* PLACEMENT PROBLEMS are core-provider's own report about a composition (its status.placement names its target and
+         the state), so they are rows whoever owns the composition. The COUNT of compositions on a cluster is another
+         thing, and is only through the owner (the labels, portal.compositionPlace): `$owned`. */}}
+    | ([ $comps[] | select((.placement | type) == "object")
+         | . + { pcluster: ((.placement.target // "") | if type == "string" then . else "" end), pn: placementNote(.placement; (.placement.target // "")) }
+         | . + { tk: (tfind(.pcluster; .ns) | if . == null then "" else tkey end) } ]) as $placed
+    | ([ $comps[] | select(.at.found and (.at.hub | not)) | . + { tk: (tfind(.at.name; .at.ns) | if . == null then "" else tkey end) } ]) as $owned
     | ([ $placed[] | select(.pn.tone == "problem") ]) as $pprob
-    | ([ $badT[] | . as $t | ([ $placed[] | select(.tk == ($t | tkey)) ]) as $on
+    | ([ $badT[] | . as $t | ([ $owned[] | select(.tk == ($t | tkey)) ]) as $on
          | (if ($t.since | placementEpoch) != null then $t.since else "" end) as $since
          | { title: ("Cluster " + ($t | targetWhy)),
              ck: $t.name,

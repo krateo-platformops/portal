@@ -959,14 +959,14 @@ def check_used_by_is_the_definition_count_when_present(chart):
 
 def check_two_definitions_of_one_kind_list_apart(chart):
     """One chart on two clusters, both definitions serving one kind: each cluster lists its own composition, and one applied by hand
-    (no labels) is on the target core-provider wrote in its status.placement."""
+    (no labels) is on no cluster: the owner is not recorded."""
     f = []
     targets = [target('cluster-a', 'Healthy', 'v1.36.2', probed_ago=60), target('cluster-b', 'Down', 'v1.36.1', probed_ago=900, msg=DISCOVERY, down_ago=900)]
     cds = [cd('def-a', 'cluster-a', 'Healthy', kind='Api'), cd('def-b', 'cluster-b', 'Down', kind='Api')]
     hand = comp('comp-c', 'Api', 'x', label=False)
     hand['status']['placement'] = {'mode': 'Remote', 'target': 'cluster-b', 'state': 'TargetUnreachable'}
     comps = {PATHS['apis']: [comp('comp-a', 'Api', 'def-a'), comp('comp-b', 'Api', 'def-b'), hand]}
-    for cluster, want in (('cluster-a', ['comp-a']), ('cluster-b', ['comp-c', 'comp-b'])):
+    for cluster, want in (('cluster-a', ['comp-a']), ('cluster-b', ['comp-b'])):
         out, _ = run(chart, targets, cds, comps, name=cluster)
         got = sorted(c['name'] for c in out['compositions'])
         expect(f, f'{cluster}: its own compositions', (got, out['compositionCount']), (sorted(want), len(want)))
