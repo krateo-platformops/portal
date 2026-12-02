@@ -14,6 +14,7 @@
      used to place it by:
        stats     a source is in view                               (dashboard-inbox)
        health    the compositions source is in view and was read   (dashboard-inbox)
+       tenants   the caller may list every composition kind cluster-wide (dashboard-tenants: a permission, not a group)
        capacity  ?projects names exactly one Namespace             (dashboard-inbox)
        welcome   the caller owns no composition yet                (compositions-list)
      A section a person hid is not placed by the root at all; this hides the ones that have nothing to say. */}}
@@ -24,6 +25,8 @@
         "cond" "($v | length) > 0" "extra" "")
   (dict "id" "health" "label" "Health of compositions" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-health-body" "bodyKind" "cards"
         "cond" "$r.health != null and any($v[]; .key == \"compositions\")" "extra" "($r.health.summary // \"\")")
+  (dict "id" "tenants" "label" "Tenants" "api" "dashboard-tenants" "apiNs" $ns "keys" "projects, source" "body" "dashboard-tenants-body" "bodyKind" "cards"
+        "prefix" ". as $r | " "cond" "($r.show // false) == true" "extra" "($r.summary // \"\")")
   (dict "id" "capacity" "label" "Capacity in use" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-capacity-body" "bodyKind" "cards"
         "cond" "$r.capacity != null" "extra" "\"from the quota of the Namespace, now\"")
   (dict "id" "welcome" "label" "Welcome cards" "api" "compositions-list" "apiNs" $.Release.Namespace "keys" "projects, q, scope, source" "body" "onboarding-empty-body" "bodyKind" "listies"
@@ -50,7 +53,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ {{ $inbox }}if {{ $s.cond }} then [ { key: {{ $s.id | quote }}, label: {{ $s.label | quote }}, extraRefId: "dashboard-menu-{{ $s.id }}", resourceRefId: {{ $s.body | quote }}{{ if $s.extra }}, extra: {{ $s.extra }}{{ end }} } ] else [] end }'
+    expression: '${ {{ $s.prefix | default $inbox }}if {{ $s.cond }} then [ { key: {{ $s.id | quote }}, label: {{ $s.label | quote }}, extraRefId: "dashboard-menu-{{ $s.id }}", resourceRefId: {{ $s.body | quote }}{{ if $s.extra }}, extra: {{ $s.extra }}{{ end }} } ] else [] end }'
   resourcesRefs:
     items:
     - id: {{ $s.body }}

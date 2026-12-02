@@ -1309,6 +1309,18 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-dashboard-layout.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The Tenants card (mockup C6, platform admins only): the permission gate (a caller who may not list every
+      # composition kind cluster-wide gets nothing, and the Namespace and quota reads are not made), the counts as
+      # the Health card's states, the order and the cap, the quota sum and its 90% flag, the empty and unreadable
+      # states, the click, and the placement; then each rule broken one at a time, and the case that guards it
+      # must fail (--controls).
+      - name: Dashboard tenants card, evaluated, validated and controlled
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-dashboard-tenants.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          python3 scripts/test-dashboard-tenants.py --controls
+
       # /compositions (the dashboard: a ReconcilePaused composition is Paused, never Ready; the state
       # chips with Needs attention first; the figures, the cards, by state, by kind, needing attention
       # longest; a kind or search from a link as removable chips; the server-paged table at

@@ -1,0 +1,155 @@
+{{/* THE TENANTS TABLE (approved mockup C6, "Tenants" card; platform admins only): one row per tenant, its
+     compositions by health state and its quota in use.
+
+     WHO SEES IT. A PERMISSION, not a group: the caller may `list` every composition kind cluster-wide
+     (`mayList`, a SelfSubjectAccessReview per kind with no namespace, which is what a cluster-wide list needs,
+     the same probe blueprint-palette makes). `admin` is true when there is at least one kind and every one is
+     allowed; a probe that could not be answered is not an allow, so the card fails closed. For anyone else the
+     answer is `{ admin: false }` and nothing else: the Namespace and quota reads are not made (their iterators
+     are gated on `admin`) and no tenant name or count leaves this RESTAction. The compositions are read, as
+     everywhere, narrowed per item to the caller (the same two stages every list uses, shared with the inbox's
+     stage cache), so a person who is not an admin never has another tenant's compositions in hand at all.
+
+     WHAT A TENANT IS. A namespace labelled `krateo.io/tenant` belongs to a tenant; its name is the namespace's
+     `krateo.io/tenant-user` label (acmp's onboarding policy writes it), or the namespace's own name where that
+     is missing. Namespaces with the same name label are ONE tenant. Unlabelled namespaces are not tenants and are
+     not rows; the Health card above still counts their compositions.
+
+     COUNTS use the Health card's mapping, from the same state every page reads (portal.compositionStateDefs):
+     OK = healthy; Warning = pending, drift, degraded; Critical = failed; Unknown = unknown, unreadable; paused
+     apart, never a health state. scripts/test-dashboard-tenants.py holds the two to the same totals.
+
+     QUOTA is the tightest ResourceQuota per resource in each of the tenant's namespaces (as the Capacity card
+     reads it), SUMMED over the namespaces: used and limit. `hi` is true when ANY one namespace has passed 90% of
+     its limit, so a full namespace is not hidden by a roomy one. No quota on a resource in any namespace is
+     "none"; a failed quota read is "unreadable", said on the cell, and the rows stay.
+
+     ORDER AND CAP: Critical (most first), then Warning, then name; the first 10 are rows and the rest are `more`.
+
+     DATA, NOT PRESENTATION: numbers, names and routes. A row's `route` is the dashboard scoped to the tenant's
+     namespaces (?projects=, comma-joined), so selecting a tenant uses the Namespace picker's own scoping.
+     No jq `now`: nothing here depends on the time. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-tenants
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{/* The permission probe, one per composition kind. The path has no namespace: "may I list this kind in
+         every namespace". Dialled as the caller (no endpointRef, no userAccessFilter), which is the point. */}}
+    - name: mayList
+      dependsOn:
+        name: crds
+        iterator: ".crds"
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayListError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "composition.krateo.io", resource: .plural, verb: "list"}}} | tojson }'
+      filter: '[{allowed: (.mayList.status.allowed == true)}]'
+    {{/* The tenants' namespaces, under the same userAccessFilter the namespace picker uses (where the caller
+         may list a composition kind), and read ONLY for an admin: the iterator yields one element when the
+         probes above all said yes and none otherwise, so no request is made for anyone else (lint-ra-paths). */}}
+    - name: namespaces
+      dependsOn:
+        name: mayList
+        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]'
+      path: /api/v1/namespaces
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: "[ (.crds // [])[] | .plural ]"
+        namespaceFrom: .metadata.name
+      filter: '[.namespaces.items[]? | select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
+      continueOnError: true
+      errorKey: namespacesError
+    {{/* Every ResourceQuota the caller may read, one cluster-wide list narrowed per item to the caller, as for
+         the namespaces; admin only. */}}
+    - name: quotas
+      dependsOn:
+        name: mayList
+        iterator: '[ select(((.mayList // []) | length) > 0 and all(.mayList[]; .allowed == true)) | {admin: true} ]'
+      path: /api/v1/resourcequotas
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: ""
+        resource: resourcequotas
+        namespaceFrom: .metadata.namespace
+      filter: '[.quotas.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // ""), hard: (.status.hard // {}), used: (.status.used // {})}]'
+      continueOnError: true
+      errorKey: quotasError
+  filter: |
+    include "quantity";
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "dashboard.readDefs" . | nindent 4 }}
+    # The Health card's four states from a composition's state; paused is none of them.
+    def bucket: {healthy: "ok", pending: "warning", drift: "warning", degraded: "warning", failed: "critical", unknown: "unknown", unreadable: "unknown", paused: "paused"}[.] // "unknown";
+    def cap: 10;
+    # A resource's cell, from the tenant's per-namespace figures: [{hard, used}] (one per namespace that has a quota on it).
+    def cell($unit; $per; $qFailed):
+      if $qFailed then {state: "unreadable", text: "Quota could not be read", hi: false}
+      elif ($per | length) == 0 then {state: "none", text: "No quota", hi: false}
+      else ([ $per[].hard ] | add) as $hard
+        | (if any($per[]; .used == null) then null else ([ $per[].used ] | add) end) as $used
+        | { state: "quota", hard: $hard, used: $used,
+            hi: any($per[]; .used != null and .hard > 0 and (.used / .hard) > 0.9),
+            text: (if $unit == "cores" then
+                     (if $used == null then "—" else ($used | coresText) end) + " of " + ($hard | coresText) + (if $hard == 1 then " core" else " cores" end)
+                   else
+                     ($hard | bytesUnit) as $hu
+                     | (if $used == null then "—" elif $used == 0 then "0" else (($used / $hu[1]) | rnd(10) | tostring) end) + " of " + ($hard | bytesIn($hu))
+                   end) }
+      end;
+    (.mayList // []) as $may
+    | (($may | length) > 0 and all($may[]; .allowed == true)) as $admin
+    | if ($admin | not) then
+        { admin: false, show: false, state: "hidden", error: "", total: 0, more: 0, summary: "", rows: [] }
+      else
+        shortErr(.namespacesError) as $nsErr
+        | shortErr(.allCompositionsError) as $cErr
+        | (if (.namespaces | type) == "array" then .namespaces else null end) as $nsList
+        | if $nsErr != "" or $cErr != "" or $nsList == null then
+            { admin: true, show: true, state: "unreadable", error: (if $nsErr != "" then $nsErr elif $cErr != "" then $cErr else "no answer" end),
+              total: 0, more: 0, summary: "could not be read", rows: [] }
+          else
+            shortErr(.quotasError) as $qErr
+            | (if $qErr != "" or ((.quotas | type) != "array") then true else false end) as $qFailed
+            | ([ (.allCompositions // [])[] | select(type == "object") | . + {class: (compositionVerdict.state)} ]) as $comps
+            | ([ (.quotas // [])[] | select(type == "object") ]) as $quotas
+            | ($nsList | group_by(if .tenant != "" then .tenant else .ns end)) as $groups
+            | def perNs($ns; $names):
+                [ $quotas[] | select(.ns == $ns) as $q | $names[] as $k
+                  | (($q.hard // {})[$k] | quantity) as $h | select($h != null)
+                  | { hard: $h, used: (($q.used // {})[$k] | quantity) } ]
+                | sort_by(.hard, -(.used // 0)) | .[0] // empty;
+              ([ $groups[]
+                 | . as $g
+                 | ([ $g[].ns ] | unique) as $nss
+                 | (if ($g[0].tenant != "") then $g[0].tenant else $g[0].ns end) as $name
+                 | ([ $comps[] | select(.ns as $n | $nss | index($n) != null) | .class | bucket ]) as $b
+                 | def n($k): [ $b[] | select(. == $k) ] | length;
+                   { name: $name, namespaces: $nss,
+                     route: ("/dashboard?projects=" + ($nss | join(",") | @uri)),
+                     ok: n("ok"), warning: n("warning"), critical: n("critical"), unknown: n("unknown"), paused: n("paused"),
+                     cpu: cell("cores"; [ $nss[] as $ns | perNs($ns; ["requests.cpu", "cpu"]) ]; $qFailed),
+                     memory: cell("bytes"; [ $nss[] as $ns | perNs($ns; ["requests.memory", "memory"]) ]; $qFailed) } ]
+               | sort_by(-.critical, -.warning, .name)) as $all
+            | { admin: true, show: true,
+                state: (if ($all | length) == 0 then "empty" else "rows" end),
+                error: "",
+                total: ($all | length),
+                more: ((($all | length) - cap) | if . > 0 then . else 0 end),
+                summary: ((($all | length) | tostring) + (if ($all | length) == 1 then " tenant" else " tenants" end) + " · quota now, not over time"),
+                rows: $all[0:cap] }
+          end
+      end

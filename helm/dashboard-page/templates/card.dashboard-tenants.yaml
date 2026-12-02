@@ -1,0 +1,184 @@
+{{/* TENANTS (approved mockup C6; platform admins only). The body is a Card of one Table and one note:
+       rows        the Table (a row per tenant; a click on it scopes the dashboard to that tenant's Namespaces, the
+                   Namespace picker's own ?projects=) and a footnote that explains the figures, and says how many
+                   tenants the first ten leave out;
+       empty       one sentence: no Namespace carries the tenant label;
+       unreadable  one sentence with the reason, never "no tenants".
+     dashboard-tenants (the RESTAction) answers `show` only to a caller who may list every composition kind
+     cluster-wide, so for anyone else the section Collapse below holds no panel and draws nothing: no frame, no
+     "admins only" line.
+     WHERE IT IS PLACED. In a person's layout it is the section `tenants` (collapse.dashboard-sections.yaml: hide,
+     move, fold, after Health of compositions). Where personalization is not enabled the root is today's dashboard,
+     and the inbox body places `dashboard-tenants` (the same Collapse, with no menu) after the Health card.
+     QUOTA CELLS are text: a Table has no neutral meter, and its `bar` cell is a reconciliation gauge with a target at
+     100%. A resource past 90% in any one of the tenant's Namespaces is an orange tag, otherwise plain text. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: borderless
+    allowedResources:
+    - tables
+    - paragraphs
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" }, { resourceRefId: "dashboard-tenants-footnote" } ] elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: dashboard-tenants-footnote
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-footnote
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-tenants-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+---
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    {{/* The whole template is one placeholder, so the row's `route` cell is the path as built (its query kept). */}}
+    rowNavigateTo: '{route}'
+    columns:
+    - valueKey: tenant
+      title: Tenant
+    - valueKey: ok
+      title: OK
+    - valueKey: warning
+      title: Warning
+    - valueKey: critical
+      title: Critical
+    - valueKey: unknown
+      title: Unknown
+    - valueKey: paused
+      title: Paused
+    - valueKey: cpu
+      title: CPU
+    - valueKey: memory
+      title: Memory
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >-
+      ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
+           + (if $v == 0 then { color: "faint" } elif $mark != "" then { color: $mark } else {} end);
+         def quota($k; $c): if $c.hi then { valueKey: $k, kind: "tag", stringValue: $c.text, color: "orange" }
+                            else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.text }
+                                 + (if $c.state == "quota" then {} else { color: "faint" } end) end;
+         [ (.rows // [])[]
+           | [ { valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name, secondaryText: (.namespaces | join(", ")) },
+               num("ok"; .ok; ""), num("warning"; .warning; "orange"), num("critical"; .critical; "red"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
+               quota("cpu"; .cpu), quota("memory"; .memory),
+               { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route } ] ] }
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-footnote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ (if (.more // 0) > 0 then "and " + (.more | tostring) + " more " + (if .more == 1 then "tenant" else "tenants" end) + ", in the Namespaces picker. " else "" end) + "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces, orange when any one of them has passed 90%. Tenants only: other Namespaces are in the totals above." }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if .state == "unreadable" then "The tenants could not be read: " + ((.error // "") | rtrimstr(".")) + "." else "No tenants yet. No Namespace is labelled krateo.io/tenant. A Namespace joins this list when onboarding labels it." end }'
+  - forPath: type
+    expression: '${ if .state == "unreadable" then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []
+---
+{{/* THE SECTION WHERE PERSONALIZATION IS NOT ENABLED: the same Collapse, with no section menu (there is no layout to
+     change). Placed by dashboard-inbox-body after the Health card; a Collapse with no panel draws nothing, so a
+     caller who is not an admin sees today's dashboard. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    defaultActiveKey: [tenants]
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.show // false) == true then [ { key: "tenants", label: "Tenants", resourceRefId: "dashboard-tenants-body", extra: (.summary // "") } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-body
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
