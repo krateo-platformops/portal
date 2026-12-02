@@ -42,13 +42,11 @@
         "assembly/parent-isolation/kyverno/01-tenant-namespace-on-login.yaml"
       ],
       "doneWhen": {
-        "cluster": "parent",
-        "apiVersion": "v1",
-        "kind": "Namespace",
-        "resource": "namespaces",
-        "name": "<user>",
-        "labels": {
-          "krateo.io/tenant": "true"
+        "access": {
+          "verb": "get",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
         }
       }
     },
@@ -61,12 +59,12 @@
         "assembly/capability-catalog/values.yaml"
       ],
       "doneWhen": {
-        "cluster": "parent",
-        "apiVersion": "rbac.authorization.k8s.io/v1",
-        "kind": "RoleBinding",
-        "resource": "rolebindings",
-        "namespace": "<user>",
-        "name": "krateo-tenant-reader"
+        "access": {
+          "verb": "get",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
+        }
       }
     },
     {
@@ -81,12 +79,12 @@
         "assembly/onboarding/tenant-admin/kyverno-background-rbac.yaml"
       ],
       "doneWhen": {
-        "cluster": "parent",
-        "apiVersion": "rbac.authorization.k8s.io/v1",
-        "kind": "RoleBinding",
-        "resource": "rolebindings",
-        "namespace": "<user>",
-        "name": "krateo-tenant-admin"
+        "access": {
+          "verb": "create",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
+        }
       }
     },
     {
@@ -106,7 +104,7 @@
       ],
       "doneWhen": {
         "cluster": "parent",
-        "apiVersion": "composition.krateo.io/v0-1-12",
+        "group": "composition.krateo.io",
         "kind": "SelfserviceKrateo",
         "resource": "selfservicekrateoes",
         "namespace": "<user>",
@@ -120,7 +118,7 @@
       "description": "The platform provisions an isolated Krateo for the tenant and seeds its admin.",
       "doneWhen": {
         "cluster": "parent",
-        "apiVersion": "composition.krateo.io/v0-1-12",
+        "group": "composition.krateo.io",
         "kind": "SelfserviceKrateo",
         "resource": "selfservicekrateoes",
         "namespace": "<user>",
@@ -148,7 +146,7 @@
       "service": "openstack",
       "doneWhen": {
         "cluster": "child",
-        "apiVersion": "composition.krateo.io/v0-3-46",
+        "group": "composition.krateo.io",
         "kind": "Openstack",
         "resource": "openstacks",
         "condition": {
