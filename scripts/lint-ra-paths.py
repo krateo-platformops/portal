@@ -52,6 +52,9 @@ snowplow SLI page on):
 
 Uses the `jq` binary. Usage: lint-ra-paths.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import fnmatch
 import json
 import os

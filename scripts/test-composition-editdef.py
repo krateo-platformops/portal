@@ -14,6 +14,9 @@ filter, exactly as it ships, over:
   values                   untouched, injected keys included, so a save keeps them
 A control: with the key list emptied, the controller-keys-only case must fail.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import re

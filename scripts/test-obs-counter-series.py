@@ -29,6 +29,9 @@ CONTROLS. Each RESTAction's previous query, swapped into the same rendered reque
 
 Usage: test-obs-counter-series.py. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import copy
 import importlib.util
 import os

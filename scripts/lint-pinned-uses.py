@@ -11,6 +11,9 @@ pinned to a 40-hex commit, with the ref it was taken from as a trailing comment
 Usage: lint-pinned-uses.py [workflows-dir]. Exit code = findings. A control runs first: a synthetic
 unpinned line must be found, or the check is refused as one that cannot see.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(positionals=1)
 import os
 import re
 import sys

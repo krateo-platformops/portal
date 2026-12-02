@@ -17,6 +17,9 @@ unchanged.
 
 CHART_DIR overrides the chart (the failing control runs the same cases over origin/main's).
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

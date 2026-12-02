@@ -14,6 +14,9 @@ EXEMPT below with its reason. An EXEMPT entry whose script is wired, or that no 
 Runs its own controls first: a script no workflow names fails, a script named only in a comment fails, an exempt one
 passes, a stale exemption fails. Usage: lint-ci-wiring.py [root]. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(positionals=1)
 import glob
 import os
 import re

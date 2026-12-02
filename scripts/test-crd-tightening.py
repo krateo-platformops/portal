@@ -13,6 +13,9 @@ The negatives matter as much as the positives. This gate is deliberately one-dir
 LOOSENING is not a finding — and a gate that fired on both directions would be rejected within a
 week for noise, taking the tightening check with it.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import sys
 

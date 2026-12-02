@@ -32,6 +32,9 @@ WHAT IT GUARDS:
 
 Usage: test-builders-overview.py [--crds DIR]. JQ=gojq runs the same on snowplow's engine.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import datetime
 import importlib.util
 import json

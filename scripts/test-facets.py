@@ -25,6 +25,9 @@ cannot ship a snowplow jq module, so each chart that filters carries its own cop
 
 Usage: test-facets.py        (JQ=/path/to/gojq to run the same checks on gojq)
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import json
 import os

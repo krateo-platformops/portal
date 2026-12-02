@@ -60,6 +60,9 @@ portal-agents) are skipped: they have one namespace and the distinction does not
 
 Usage: lint-ref-namespace.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import json
 import os

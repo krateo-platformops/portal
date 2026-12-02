@@ -53,6 +53,9 @@ Usage: lint-pinned-crds.py. Exit code = findings.
 FRONTEND_CRDS_VERSION=<v> overrides only the informational installer-main pin (and the
 pinned_version() other scripts use).
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import json
 import os

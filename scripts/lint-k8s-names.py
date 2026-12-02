@@ -21,6 +21,9 @@ value are checked as rendered, which is what the apiserver sees.
 Usage: lint-k8s-names.py. Exit code = number of findings (capped at 125). Runs a control first: an
 uppercase name, an underscore and a trailing dash must each be refused, and a valid name accepted.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import re

@@ -32,6 +32,9 @@ Re-derive against the live record with:
       -l owner=helm,name=portal,status=deployed -o jsonpath='{.data.release}' \
       | base64 -d | base64 -d | gunzip | wc -c
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import base64
 import gzip
 import io

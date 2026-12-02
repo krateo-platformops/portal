@@ -22,6 +22,9 @@ counts"): a CD installed from oci://…/<name> is an install of catalog chart <n
 helm-repo CD from the card's repo; such a card offers Configure (its blueprint page), every other
 Install, through the grid's {actionLabel} row action and its "/${actionPath}" route.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

@@ -52,6 +52,9 @@ Uses the `jq` binary; JQ=gojq runs the same checks on it. Needs `go` and `git` f
 renderer (SNOWPLOW_SRC=<checkout> skips the clone of the pinned tag).
 Usage: test-observability-traces.py [--crds DIR | --floor]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
 import json

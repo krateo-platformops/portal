@@ -32,6 +32,9 @@ Exit code = number of failures. Runs its controls first: a reclassified reason, 
 reason, an Unknown reason that is failed, a removed named reason and a definition missing a converging
 key must each be caught.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--json-dir',))
 import copy
 import importlib.util
 import json

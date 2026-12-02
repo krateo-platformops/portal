@@ -25,6 +25,9 @@ helm/ renders:
 
 Uses the `jq` binary (JQ=gojq to use gojq). Usage: lint-form-options.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import re

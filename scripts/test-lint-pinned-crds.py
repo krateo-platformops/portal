@@ -11,6 +11,9 @@ Form `notices`, frontend 1.8.68) passed at a floor that does not declare it. The
 reports and what it tolerates, with the same rules as undeclared(): a preserve-unknown or opaque node admits
 anything below it, additionalProperties admits any name, and an index steps into `items`.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import sys

@@ -36,6 +36,9 @@ the chart's one Role IS the definition of what is public. Rendered from the char
 
 Usage: test-public-pages.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import glob
 import json
 import os

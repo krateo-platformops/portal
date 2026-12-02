@@ -11,6 +11,9 @@ The `projects` RESTAction's own filter is run over namespace lists. Controls: th
 tenant first and names none; an old-default chip renders with no platformName.
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import json
 import os

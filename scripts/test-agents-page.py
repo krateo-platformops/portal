@@ -18,6 +18,9 @@ Ready, and so does a Ready delegate's Status (plain text: colour is for exceptio
 left off a card whose agent is <x>; Created does not repeat its date; a card's body is the whole
 description (the card clamps it to two lines), not one cut mid-word at 120 characters.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

@@ -32,6 +32,9 @@ THE OTHER TABS:
 
 Usage: test-agents-overview.py [--crds DIR]. JQ=gojq runs the same on snowplow's engine.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import importlib.util
 import os
 import sys

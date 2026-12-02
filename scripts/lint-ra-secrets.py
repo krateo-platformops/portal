@@ -79,6 +79,9 @@ ALLOWED lists steps that predate this lint. It is empty and stays empty.
 
 Usage: lint-ra-secrets.py. Exit code = violations.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import json
 import os

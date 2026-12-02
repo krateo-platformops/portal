@@ -42,6 +42,9 @@ With --crds DIR or --floor, every widget resolved here is validated against its 
 Usage: test-service-desk.py [--crds DIR | --floor]. SERVICE_DESK_CHART=<dir> renders another copy
 of the chart (the control run against main's templates). Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import datetime
 import importlib.util

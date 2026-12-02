@@ -19,6 +19,9 @@ Usage: lint-yaml11-booleans.py. Exit code = number of findings (capped at 125). 
 each of the sixteen words, as a key and as a value, must be found; quoted forms and true/false must
 not be.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import re

@@ -29,6 +29,9 @@ frontend-crds chart) every widget and every Theme body is also validated against
 
 Usage: test-settings-platform.py [--crds DIR | --floor]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
 import json

@@ -41,6 +41,9 @@ validation closes it: snowplow refuses a resolved widget its CRD does not admit 
 
 Usage: test-builder-install.py [chart-dir] [--crds DIR]   (default helm/portal). Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import copy
 import glob
 import json

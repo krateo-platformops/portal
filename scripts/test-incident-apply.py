@@ -37,6 +37,9 @@ each element, as snowplow's resourcesrefstemplate.Resolve does.
 With --crds DIR (a frontend-crds chart), every widget resolved here is validated against its CRD.
 Usage: test-incident-apply.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import copy
 import importlib.util
 import os

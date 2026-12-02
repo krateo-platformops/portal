@@ -15,6 +15,9 @@ ApiPartiallyResolved) or when core-provider lists `url` in status.unrefreshedFie
 did not write it this pass and an old value is still there. A partial failure that left the address
 fresh keeps the button.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

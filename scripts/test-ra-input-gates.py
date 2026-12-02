@@ -40,6 +40,9 @@ renderer (SNOWPLOW_SRC=<checkout> skips the clone of the pinned tag); the same c
 jq modules are passed as -L, so a filter's `include "quantity";` is snowplow's module.
 Usage: test-ra-input-gates.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',))
 import copy
 import importlib.util
 import json

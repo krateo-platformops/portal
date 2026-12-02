@@ -8,6 +8,9 @@ says one column at `xs` (below 576px), at most two at `sm` and `md`, and `column
 
 Usage: test-card-grid-breakpoints.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import subprocess
 import sys

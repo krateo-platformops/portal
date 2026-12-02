@@ -21,6 +21,9 @@ snowplow#1664) is supplied by a one-line shim that returns the SHA-256 of the ca
 
 Usage: test-user-locale.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import hashlib
 import json
 import os

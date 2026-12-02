@@ -22,6 +22,9 @@ WHAT THIS SCRIPT DOES:
     - absent pod cell   -> inert
   Pure, no cluster/helm needed; exit non-zero on any mismatch.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import re
 import sys
 from urllib.parse import quote

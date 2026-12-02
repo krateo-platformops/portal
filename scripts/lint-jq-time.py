@@ -33,6 +33,9 @@ flagged ({ago:} tokens, "ago" as a format, `.now`, `$now`, a key, `now` inside a
 Uses the `helm` binary. Usage: lint-jq-time.py [--list]. Exit code = findings. LINT_JQ_TIME_REPO=<tree> lints another
 tree (scripts/test-lint-jq-time.py plants defects in a copy).
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--list',))
 import os
 import re
 import shutil

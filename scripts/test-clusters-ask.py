@@ -20,6 +20,9 @@ from it, which is the failure this file exists to prevent a repeat of.
 jq is preinstalled on GitHub's ubuntu runners. JQ=<gojq built against krateo-platformops/gojq> runs
 the same checks on the engine snowplow actually uses.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

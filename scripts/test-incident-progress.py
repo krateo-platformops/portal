@@ -20,6 +20,9 @@ incident per state and checks the line it emits:
 A control: with the Analyzing branch forced off, the re-analysis case must fail.
 Another: ignoring ChecksUnknown must make the gave-up Verifying case tick again, and fail.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

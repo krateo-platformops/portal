@@ -15,6 +15,9 @@ This runs blueprint-detail's filter, the info Descriptions, the left column's it
 composition-editdef's filter with the Edit Form's notices, as they ship.
 A control: dropping the refused branch must lose the Edit form's warning.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

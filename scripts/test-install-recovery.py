@@ -7,6 +7,9 @@ the real runtime (PR #643, 2026-11-24), with the final field names. Runs the Sta
 the two Paragraphs as they ship. A control drops the not-Ready condition and must show a retry on a Ready
 composition. JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import json
 import os

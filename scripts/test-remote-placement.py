@@ -30,6 +30,9 @@ element), so a stage that reads a key its predecessor has not written fails here
 Usage: test-remote-placement.py [--crds DIR | --floor]. RD_HELM=<path> points it at another tree's helm directory (the control:
 the pre-change chart must fail it). Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import datetime
 import importlib.util

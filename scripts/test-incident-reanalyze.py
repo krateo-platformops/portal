@@ -31,6 +31,9 @@ like krateo-057's Incidents, and the widgets are evaluated over its output.
 With --crds DIR (a frontend-crds chart), every widget resolved here is validated against its CRD.
 Usage: test-incident-reanalyze.py [--crds DIR]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
 import importlib.util
 import os
 import sys

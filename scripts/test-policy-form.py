@@ -9,6 +9,9 @@ created (visual audit, 2026-11-24, krateo-057). The stage now yields names, like
 Resolved by test-ra-input-gates' model of snowplow's resolver. The control drops the filter.
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import copy
 import importlib.util
 import os

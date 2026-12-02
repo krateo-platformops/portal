@@ -5,6 +5,9 @@ Walks the page from its root and asserts two things a later edit could silently 
   - the order: header, Status card, (Access when shown), then the four tabs, in their approved order;
   - NO CARD IS LOST: every card the page had before the tabs is still reachable from the root.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import subprocess
 import sys

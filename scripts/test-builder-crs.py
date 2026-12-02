@@ -43,6 +43,9 @@ WHY A PINNED REVISION AND NOT main.
 
 Usage: test-builder-crs.py [--fixtures DIR | --frontend-ref REF]. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--fixtures', '--frontend-ref'), positionals=1)
 import hashlib
 import importlib.util
 import os

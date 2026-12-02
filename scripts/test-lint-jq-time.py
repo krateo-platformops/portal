@@ -6,6 +6,9 @@ Planted: (1) a jq-formatted age ("3m ago") in a widgetDataTemplate; (2) a new re
 (3) the same age written as the browser's token, which must pass; (4) a stale allowlist entry; (5) a malformed entry.
 Usage: test-lint-jq-time.py. Exit code = failed checks.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import shutil
 import subprocess

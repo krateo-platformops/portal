@@ -56,6 +56,9 @@ was never declared-and-validated to begin with.
 Env: PORTAL_BASELINE_VERSION=<v> pins the baseline for every chart (useful for reproducing a
 finding). Exit code = findings. A baseline that cannot be FETCHED is a finding, not a skip.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import os
 import re

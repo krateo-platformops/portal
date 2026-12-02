@@ -6,6 +6,9 @@ marker and with the same number of statements as NAMES still cuts (the pre-marke
 without the marker and with extra statements fails naming the marker. CONTROL: the same source cut
 by the old rule (no marker handling) yields extra statements, which is what the NAMES check rejects.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import importlib.util
 import os
 import sys

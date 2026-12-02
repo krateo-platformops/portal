@@ -36,6 +36,9 @@ the DATA, and the only data these charts own is in their own CRDs.
 
 Usage: lint-crd-retention.py. Exit code = findings.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import glob
 import os
 import re

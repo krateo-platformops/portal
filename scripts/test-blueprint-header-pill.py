@@ -45,6 +45,9 @@ THE STRINGS ARE THE VALUES core-provider EMITS (its condition types and reasons,
 listed them for this change). A misspelt type would pass silently, because an unknown type is simply
 ignored by the new rule.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import re
 import os

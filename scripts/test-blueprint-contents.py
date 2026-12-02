@@ -29,6 +29,9 @@ is one word, no field is no row; "{n} compositions on an older version", linked 
 kind, counts the compositions whose krateo.io/composition-version differs from the served version,
 and says nothing when none are behind or the compositions could not be listed.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import json
 import os
 import subprocess

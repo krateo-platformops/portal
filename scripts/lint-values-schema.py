@@ -20,6 +20,9 @@ Checks, in both directions:
 
 Exit 1 on any disagreement. Run: python3 scripts/lint-values-schema.py
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import io
 import glob
 import json
