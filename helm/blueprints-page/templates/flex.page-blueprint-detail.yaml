@@ -50,6 +50,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
         + (if (.definitionAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-definition-failed" } ] else [] end)
+        + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
         + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
@@ -64,6 +65,12 @@ spec:
       - id: alert-blueprint-detail-definition-failed
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-detail-definition-failed
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-blueprint-detail-type-check
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-blueprint-detail-type-check
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
