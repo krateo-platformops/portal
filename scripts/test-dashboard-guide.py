@@ -271,6 +271,8 @@ def main():
           [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
     check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'acme-krateo'), access=FULL))[0]], ['5 of 6 steps'])
     adm = [acc('list', '', resource='*')]
+    erroring = jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]
+    check('an erroring admin stage still shows the guide', [p['key'] for p in jq(e, erroring)[0]], ['guide'])
     check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
     check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
     check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', [p['extra'] for p in jq(e, run(U, 'UNSET'))[0]], ['1 of 6 steps'])
