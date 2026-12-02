@@ -141,23 +141,30 @@ spec:
     | ($d.metadata.namespace // $ns) as $cns
     | ($d.status // {}) as $st
     | ($d.metadata.labels // {}) as $lbl
-    {{/* WHICH DEFINITION IT IS. The composition's own labels name its CompositionDefinition (name and namespace),
-         the one unambiguous link: two definitions may serve the same kind (one local, one on a cluster), so
-         the kind says nothing about which one this composition came from. `$cdn`/`$cdns` are that name; the
-         target and the blueprint link are both read from THAT definition, never from "the first definition of
-         this kind". Only a composition with NO such labels (written before core-provider labelled them) falls
-         back to the kind, and only when exactly one definition serves it: with two, it is not known. */}}
+    {{/* WHICH DEFINITION, WHICH CLUSTER. Two definitions may serve one kind (one local, one on a cluster), so the
+         kind says nothing about which one this composition came from, and is the last thing read.
+           1. The composition's own labels name its definition (composition-definition-name and -namespace): that
+              definition's targetRef is the cluster, resolved in that definition's namespace, and it is the
+              blueprint the header links to.
+           2. A composition without those labels (one applied by hand, or written before core-provider labelled
+              them) still carries status.placement.target, which core-provider wrote for it: that target, in the
+              composition's own namespace (a composition lives in its definition's namespace), is the cluster.
+           3. Neither: a definition that is the ONLY one of the kind. With two it is not known, and the page says
+              no cluster rather than the first one's. */}}
     | ($lbl["krateo.io/composition-definition-name"] // "") as $cdn
     | ($lbl["krateo.io/composition-definition-namespace"] // "") as $cdns
     | ([ .crds[]? | select((.kind // "") != "" and .kind == ($d.kind // "__none__")) ] | unique_by([.cdNamespace, .cdName])) as $byKind
-    | (if $cdn != "" and $cdns != "" then {name: $cdn, ns: $cdns, target: ((([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0].target) // ([ .crds[]? | select(.cdName == $cdn and .cdNamespace == $cdns) ][0].target)) // null)}
-       elif ($byKind | length) == 1 then {name: $byKind[0].cdName, ns: $byKind[0].cdNamespace, target: $byKind[0].target}
-       else null end) as $cd
-    | ($cd.target // null) as $tname
-    | (if $cd == null or $tname == null then {name: "", hub: false, conn: "", down: false, href: ""}
-       elif $tname == "" then {name: "This platform", hub: true, conn: "", down: false, href: ""}
-       else (([ (.targets // [])[]? | select(.name == $tname and .ns == $cd.ns) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
-         | {name: $tname, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $cd.ns + "/" + $tname)} end) as $cluster
+    | (if $cdn != "" and $cdns != "" then {name: $cdn, ns: $cdns, target: ((([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0].target) // ([ .crds[]? | select(.cdName == $cdn and .cdNamespace == $cdns) ][0].target)) // null)} else null end) as $byLabel
+    | (if $byLabel != null then $byLabel elif ($byKind | length) == 1 then {name: $byKind[0].cdName, ns: $byKind[0].cdNamespace, target: $byKind[0].target} else null end) as $cd
+    | (($st.placement // {}) | if type == "object" then (.target // "") else "" end | if type == "string" then . else "" end) as $ptarget
+    | (if $byLabel != null and $byLabel.target != null then {t: $byLabel.target, ns: $byLabel.ns}
+       elif $ptarget != "" then {t: $ptarget, ns: $cns}
+       elif $cd != null and $cd.target != null then {t: $cd.target, ns: $cd.ns}
+       else null end) as $where
+    | (if $where == null then {name: "", hub: false, conn: "", down: false, href: ""}
+       elif $where.t == "" then {name: "This platform", hub: true, conn: "", down: false, href: ""}
+       else (([ (.targets // [])[]? | select(.name == $where.t and .ns == $where.ns) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
+         | {name: $where.t, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $where.ns + "/" + $where.t)} end) as $cluster
     {{/* WHAT THE COMPOSITION'S OWN PLACEMENT SAYS (status.placement, core-provider 2.13.155; one reading for
          every surface, portal.placementDefs, _placement.tpl). When it is there it wins: Placed is quiet however old its
          copy (no stale verdict: a result computed from `now` freezes in snowplow's cache; the age is the browser's, from mirroredAt), and TargetNotFound, TargetUnreachable,

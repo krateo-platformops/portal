@@ -287,12 +287,14 @@ def check_the_detail_says_the_same(chart):
     return f
 
 
-def two_definitions_out(chart, labels=True, crds_has_b=False):
+def two_definitions_out(chart, labels=True, crds_has_b=False, pl=None):
     """A composition of definition bp-b (cluster-b, Down) when bp-a (cluster-a, Healthy) serves the SAME kind. bp-a is read first."""
     live = {'kind': 'K', 'apiVersion': 'composition.krateo.io/v1',
             'metadata': {'name': 'demo', 'namespace': 'tenant-bob', 'creationTimestamp': ts(86400),
                          'labels': ({'krateo.io/composition-definition-name': 'bp-b', 'krateo.io/composition-definition-namespace': 'krateo-system'} if labels else {})},
             'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}]}}
+    if pl is not None:
+        live['status']['placement'] = pl
     crds = [dict(BASE_CD, cdName='bp-a', target='cluster-a')] + ([dict(BASE_CD, cdName='bp-b', target='cluster-b')] if crds_has_b else [])
     data = {'crds': crds, 'cds': [{'name': 'bp-a', 'ns': 'krateo-system', 'target': 'cluster-a'}, {'name': 'bp-b', 'ns': 'krateo-system', 'target': 'cluster-b'}],
             'targets': [{'name': 'cluster-a', 'ns': 'krateo-system', 'conn': 'Healthy'}, {'name': 'cluster-b', 'ns': 'krateo-system', 'conn': 'Down'}],
@@ -310,6 +312,9 @@ def check_the_detail_names_the_definition_the_composition_names(chart):
         expect(f, f'{label}: blueprint', (out['blueprintName'], out['blueprintHref']), ('bp-b', '/blueprints/krateo-system/bp-b'))
         s = surface(chart, out)
         expect(f, f'{label}: pill, banner, Metadata row', (s[0], s[1], s[2] and s[2][0], s[3]), ('Unknown', True, 'cluster-b is unreachable', ['cluster-b \u00b7 Down']))
+    # No labels (a composition applied by hand): the placement core-provider wrote names the target, in the composition's namespace.
+    out = two_definitions_out(chart, labels=False, crds_has_b=True, pl=placement('TargetUnreachable', 'i/o timeout', target='cluster-b'))
+    expect(f, 'unlabelled with a placement: its target is the cluster, not the first definition of the kind', (out['cluster']['name'], out['blueprintName'], out['blueprintHref']), ('cluster-b', '', '/blueprints'))
     # No labels and two definitions of the kind: not known, said as not known (no first-of-kind guess).
     out = two_definitions_out(chart, labels=False, crds_has_b=True)
     expect(f, 'unlabelled, two definitions of the kind: no cluster, the generic blueprint link', (out['cluster']['name'], out['blueprintName'], out['blueprintHref']), ('', '', '/blueprints'))
