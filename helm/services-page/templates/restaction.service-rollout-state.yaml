@@ -1,0 +1,90 @@
+{{/* THE STATE OF ONE SERVICE'S ROLLOUT, for /services/{service}/rollout (step 4). Everything the page says is computed here.
+
+     INPUT: the route's `service` (an extra). READS, as the caller: the record `cmp-service-<service>` (one GET through the
+     fetchable guard, matched by its own name), the ConfigMap `service-rollout` and the tenant namespaces. The keys are acmp's
+     (see restaction.services-list.yaml); `validated.*` is pending their A2.
+
+     WHAT IT SAYS
+       stage          1 platform | 2 selected | 3 all (no entry is 1)
+       tenants        the Stage 2 list, kept when Stage 3 is on
+       total          how many tenants there are (namespaces labelled krateo.io/tenant)
+       lastTest       the run's result, "Not tested for <version>" when the record changed since it (tested-rv)
+       tested         the last test is a Pass that covers the record as it is now: the only state a stage can be raised from
+       canStage2/3    which raise is offered: Stage 2 from Stage 1 when tested, Stage 3 from Stage 2 when tested. A stage is
+                      never lowered here (no `canLower`: withdrawing is not supported yet, see _rollout.tpl).
+       why            the sentence under a raise that is not offered, in the words of the page
+     A record that could not be read leaves `known` false and every raise off: the page never offers a write for a service it
+     could not see. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: service-rollout-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: records
+      dependsOn:
+        name: ""
+        iterator: >-
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          [ . as $d | select((($d.service // "") | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")))
+            | { _gvpath: ("/api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps/cmp-service-" + $d.service) } ]
+          | [ .[] | (._gvpath | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" . }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+    - name: rollout
+      path: /api/v1/namespaces/{{ .Values.serviceNamespace }}/configmaps/service-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
+    - name: tenantNamespaces
+      path: /api/v1/namespaces?labelSelector=krateo.io%2Ftenant
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: tenantNamespacesError
+      filter: >
+        [ .tenantNamespaces.items[]?
+          | ((.metadata.labels["krateo.io/tenant-user"] // "") as $u | if $u != "" then $u else .metadata.name end) ]
+  filter: |
+    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    def str: if type == "string" then . else "" end;
+    (.service // "" | str) as $svc
+    | ([ (.records // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("cmp-service-" + $svc)) ] | first // null) as $rec
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    | (errText(.rolloutError) != "" and ((.rolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)) as $rolloutUnread
+    | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
+    | (($rd["validated.version"] // $rd["chart.version"] // "") | str) as $version
+    | (($ro[$svc + ".stage"] // "") | str) as $s
+    | (if $s == "all" then 3 elif $s == "selected" then 2 else 1 end) as $stage
+    | (($ro[$svc + ".tenants"] // "") | str | split(",") | map(select(. != ""))) as $tenants
+    | (($ro[$svc + ".last-test"] // "") | str | split(";")) as $lt
+    | (($ro[$svc + ".tested-rv"] // "") | str) as $trv
+    | ($rec != null and $trv != "" and $trv == ($rec.metadata.resourceVersion // "")) as $fresh
+    | (($lt[0] // "") == "Passed" and $fresh) as $tested
+    | ($rec != null and ($rolloutUnread | not)) as $known
+    | { service: $svc,
+        known: $known,
+        version: $version,
+        stage: $stage,
+        tenants: $tenants,
+        total: ((.tenantNamespaces // []) | if type == "array" then length else 0 end),
+        lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
+                   elif ($fresh | not) then { label: ("Not tested for " + $version), at: "" }
+                   else { label: ($lt[0]), at: ($lt[2] // "") } end),
+        tested: $tested,
+        canStage2: ($known and $tested and $stage == 1),
+        canStage3: ($known and $tested and $stage == 2),
+        why: (if ($known | not) then "This service could not be read, so its rollout cannot be changed."
+              elif ($tested | not) then ("Pass a sandbox test for " + $version + " first (step 3).")
+              else "" end) }

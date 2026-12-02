@@ -1,0 +1,27 @@
+{{/* THE TENANTS A STAGE 2 LIST CAN HOLD, as options of the step-4 form's closed pick-list: `[{ label, value, description }]`.
+     A tenant is a namespace labelled krateo.io/tenant; `value` is what service-rollout stores (its krateo.io/tenant-user
+     label, the namespace name where there is none), `label` the namespace. Read as the caller: only an admin who may list
+     namespaces gets a list. At most 1000, by name. Takes no input. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: service-rollout-options
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/form-options": "true"
+spec:
+  api:
+    - name: tenantNamespaces
+      path: /api/v1/namespaces?labelSelector=krateo.io%2Ftenant
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: tenantNamespacesError
+      filter: >
+        [ .tenantNamespaces.items[]?
+          | { label: .metadata.name,
+              value: ((.metadata.labels["krateo.io/tenant-user"] // "") as $u | if $u != "" then $u else .metadata.name end),
+              description: "" } ]
+  filter: '(.tenantNamespaces // []) | sort_by(.label) | .[0:1000]'

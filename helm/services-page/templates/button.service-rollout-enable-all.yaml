@@ -1,0 +1,43 @@
+{{/* STAGE 3: offer the service to every tenant. One write, behind a confirm that names the effect (the tenant count) and the last
+     test, in the words the approved mockup draws (4b). No type-to-confirm. Offered only from Stage 2 with a Pass for the
+     record as it is now. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-enable-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Enable for all tenants
+    type: primary
+    clickActionId: enable-all
+    actions:
+      rest:
+      - id: enable-all
+        type: rest
+        resourceRefId: rollout-cm
+        successMessage: Offered to all tenants.
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          data: {}
+        confirmation:
+          title: Offer this service to all tenants?
+          message: Every tenant namespace, today's and any created later, will see this service in its Marketplace.
+          okLabel: Enable for all tenants
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: { (.service + ".stage"): "all" } } }'
+  - forPath: actions.rest[0].confirmation.title
+    expression: '${ "Offer " + .service + " to all " + (.total | tostring) + (if .total == 1 then " tenant?" else " tenants?" end) }'
+  - forPath: actions.rest[0].confirmation.message
+    expression: '${ "Every tenant namespace, today''s and any created later, will see " + .service + " " + .version + " in its Marketplace. Last test: " + .lastTest.label + ". Withdrawing it is not supported yet." }'
+  resourcesRefs:
+    items: []
+  {{- include "services.rolloutRef" $ | nindent 2 }}

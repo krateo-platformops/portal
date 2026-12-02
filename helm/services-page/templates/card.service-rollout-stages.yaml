@@ -1,0 +1,108 @@
+{{/* The three stages, one Card each, drawn from service-rollout-state. A stage is `Live` when the service is at it or past it,
+     `Off` otherwise. Stage 1 has no control. Stage 2 holds the tenant list and its form; Stage 3 holds the confirm to offer the
+     service to every tenant. A control is present only where a raise is offered (canStage2 / canStage3); there is no control
+     that lowers anything. */}}
+{{- $nsv := $.Values.namespace }}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-stage-1
+  namespace: {{ $nsv }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $nsv }}
+  widgetData:
+    title: "Stage 1 · Platform admins only"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Live"
+    extraStatus: success
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 1 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 1 then "success" else "default" end }'
+  resourcesRefs:
+    items: []
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-stage-2
+  namespace: {{ $nsv }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $nsv }}
+  widgetData:
+    title: "Stage 2 · Selected tenants"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Off"
+    extraStatus: default
+    allowedResources:
+    - forms
+    items: []
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 2 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 2 then "success" else "default" end }'
+  - forPath: items
+    expression: '${ if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "service-rollout-form-stage-2" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: service-rollout-form-stage-2
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-rollout-form-stage-2
+      namespace: {{ $nsv }}
+      resource: forms
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-stage-3
+  namespace: {{ $nsv }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $nsv }}
+  widgetData:
+    title: "Stage 3 · All tenants"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Off"
+    extraStatus: default
+    allowedResources:
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 3 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 3 then "success" else "default" end }'
+  - forPath: items
+    expression: '${ if .canStage3 then [ { resourceRefId: "service-rollout-enable-all" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: service-rollout-enable-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-rollout-enable-all
+      namespace: {{ $nsv }}
+      resource: buttons
+      verb: GET

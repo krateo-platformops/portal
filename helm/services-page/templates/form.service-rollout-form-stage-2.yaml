@@ -1,0 +1,60 @@
+{{/* STAGE 2: the tenants that can add the service. A closed pick-list of the tenants (service-rollout-options), saved as one
+     merge PATCH of service-rollout: `<svc>.stage` = selected and `<svc>.tenants` = the comma list.
+
+     RAISE-ONLY. The list written is the tenants already on it PLUS the ones picked, so no tenant is taken off by this form
+     whatever it shows (taking one off is a withdraw: see _rollout.tpl). The tenants already on the list are the form's
+     initial values. The person's own click writes at once; Agentiko's press asks first (confirmAgentOnly). */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-rollout-form-stage-2
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: save
+    notice: Tenants already on the list stay on it. Withdrawing a service is not supported yet.
+    noticeVariant: alert
+    buttonConfig:
+      primary:
+        label: Enable Stage 2
+    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","items":{"type":"string"}}}}'
+    autocomplete:
+    - name: tenants
+      resourceRefId: tenant-options
+      closed: true
+      fallback: manual
+    initialValues:
+      tenants: []
+    actions:
+      rest:
+      - id: save
+        type: rest
+        resourceRefId: rollout-cm
+        confirmAgentOnly: true
+        successMessage: Stage 2 saved.
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payloadToOverride: []
+  widgetDataTemplate:
+  - forPath: initialValues
+    expression: '${ { tenants: (.tenants // []) } }'
+  - forPath: buttonConfig.primary.label
+    expression: '${ if .stage >= 2 then "Add tenants" else "Enable Stage 2" end }'
+  - forPath: actions.rest[0].payloadToOverride
+    expression: '${ [ { name: ("data[\"" + .service + ".stage\"]"), value: "selected" }, { name: ("data[\"" + .service + ".tenants\"]"), value: ("${ ((" + ((.tenants // []) | tojson) + " + (.json.tenants // [])) | unique | join(\",\")) }") } ] }'
+  resourcesRefs:
+    items:
+    - id: tenant-options
+      apiVersion: templates.krateo.io/v1
+      name: service-rollout-options
+      namespace: {{ $.Values.namespace }}
+      resource: restactions
+      verb: GET
+  {{- include "services.rolloutRef" $ | nindent 2 }}

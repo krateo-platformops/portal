@@ -1,0 +1,44 @@
+{{/* Root of /services/{service}/rollout: step 4 of onboarding, the staged rollout of one service. A hidden route (no
+     nav label), reached from the wizard and, later, from a service's row. Top to bottom: the header, a note when the
+     rollout cannot be changed (and why), then the three stages. Raise-only for now: see _rollout.tpl. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-service-rollout
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "919"
+    "krateo.io/nav-path": "/services/{service}/rollout"
+    "krateo.io/filter-keys": "service"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [service]
+  apiRef:
+    name: service-rollout-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - alerts
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: service-rollout-header
+    - resourceRefId: service-rollout-stage-1
+    - resourceRefId: service-rollout-stage-2
+    - resourceRefId: service-rollout-stage-3
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "service-rollout-header" } ] + (if (.why // "") != "" then [ { resourceRefId: "service-rollout-why" } ] else [] end) + [ { resourceRefId: "service-rollout-stage-1" }, { resourceRefId: "service-rollout-stage-2" }, { resourceRefId: "service-rollout-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "service-rollout-withdraw-note" } ] else [] end) }'
+  resourcesRefs:
+    items:
+{{- range $id := list "service-rollout-header:pageheaders" "service-rollout-why:alerts" "service-rollout-stage-1:cards" "service-rollout-stage-2:cards" "service-rollout-stage-3:cards" "service-rollout-withdraw-note:alerts" }}
+{{- $p := splitList ":" $id }}
+    - id: {{ index $p 0 }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ index $p 0 }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ index $p 1 }}
+      verb: GET
+{{- end }}
