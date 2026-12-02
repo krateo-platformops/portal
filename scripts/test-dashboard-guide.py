@@ -201,13 +201,17 @@ def main():
     check('a guide with no access steps: nothing to ask, nothing ticked, nothing broken', (jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': ng})[0], run(U, guide=ng, access=[])['failed']), ([], False))
     check('an empty answer ticks nothing', states(run(U, access=[]))[1:4], ['progress', 'wait', 'wait'])
     check('stepAccess keeps going past a failure and names an errorKey', (STAGES['stepAccess'].get('continueOnError'), STAGES['stepAccess'].get('errorKey')), (True, 'stepAccessError'))
-    check('the admin stage is the shared helper\'s, byte for byte (portal.adminAccessStage)', STAGES['admin'], {'name': 'admin', 'access': {'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''}})
+    check('the admin stage is the shared helper\'s (portal.adminAccessStage): the check, and it keeps going past a failure under adminError',
+          (STAGES['admin']['access'], STAGES['admin'].get('continueOnError'), STAGES['admin'].get('errorKey')),
+          ({'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''}, True, 'adminError'))
     failed = {'stepAccessError': [{'message': 'rbac evaluation failed'}]}
     d = {'username': U, 'guide': guide_stage(), **failed}
     out = jq(RA['spec']['filter'], d)[0]
     check('a failed stepAccess is unknown: the list is absent, no step is ticked, and it is not a "no" either', (states(out)[1:4], out['failed']), (['progress', 'wait', 'wait'], False))
     out = jq(RA['spec']['filter'], {**d, 'adminError': [{'message': 'template render error'}]})[0]
     check('a failed admin stage is not-admin: the guide is shown', out['isAdmin'], False)
+    check('an erroring admin stage (adminError, no list): the RA still answers, and the caller is not an admin',
+          (lambda o: (o['failed'], o['isAdmin']))(jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]), (False, False))
     check('...and a stored allowed:false is also not-admin, not confused with a failure', run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], False)
     check('hasTenant once an access step is seen', (run(U, access=[acc('get', U)])['hasTenant'], run(U)['hasTenant']), (True, False))
     check('admin gate: allowed is an admin, not allowed is not, unanswered is not', (run(U, admin=[acc('list', '', resource='*')])['isAdmin'], run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], run(U)['isAdmin']), (True, False, False))
