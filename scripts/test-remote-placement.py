@@ -184,9 +184,12 @@ def check_placement_wins_over_the_connection(chart):
     # TargetUnreachable on a target whose probe still reads Healthy: the placement is the news.
     r = rowof(listing(chart, [item('unreach-on-healthy', 'eu-bp', placement('TargetUnreachable'))]), 'unreach-on-healthy')
     expect(f, 'placement present: unreachable wins over a Healthy probe', (r['clusterDown'], r['statusUntrusted'], r['railState']), (True, True, 'unknown'))
-    # The blueprint cannot be read by the caller, but the placement names the cluster: the cluster is not left blank.
+    # The owner cannot be read by the caller: the placement names a target, but a target is not an owner, so no cluster is attributed from it;
+    # the status is still untrusted, which is the placement's own news. An unlabelled composition says its owner is not recorded.
     r = rowof(listing(chart, [item('hidden-bp', 'secret-bp', placement('MirrorFailing', target='edge-milan'))]), 'hidden-bp')
-    expect(f, 'no readable blueprint: the placement names the cluster', (r['cluster'], r['clusterHub'], r['clusterConn']), ('edge-milan', False, 'Unknown'))
+    expect(f, 'no readable blueprint: no cluster from the placement, the status still untrusted', (r['cluster'], r['clusterHub'], r['ownerKnown'], r['statusUntrusted']), ('', False, True, True))
+    r = rowof(listing(chart, [dict(item('unowned', '', placement('Placed', target='edge-milan')), cdNs='')]), 'unowned')
+    expect(f, 'no labels: no cluster, owner not recorded', (r['cluster'], r['clusterHub'], r['ownerKnown']), ('', False, False))
     r = rowof(listing(chart, [item('hidden-plain', 'secret-bp')]), 'hidden-plain')
     expect(f, 'no readable blueprint and no placement: still blank, never the hub', (r['cluster'], r['clusterHub']), ('', False))
     return f
@@ -196,7 +199,7 @@ def check_the_table_cell_and_the_status_pill(chart):
     f = []
     out = listing(chart, [item('stale', 'eu-bp', placement('Placed', mirrored_ago=30 * 60)), item('placed', 'eu-bp', placement('Placed')),
                           item('failing', 'eu-bp', placement('MirrorFailing', MSG)), item('pending', 'eu-bp', placement('Pending')),
-                          item('absent-down', 'us-bp'), item('local', 'hub-bp')])
+                          item('absent-down', 'us-bp'), item('local', 'hub-bp'), dict(item('unowned', ''), cdNs='')])
     rows = tbi.jq(chart.expression('Table', 'compositions-table', 'dataSource'), out)
     tbi.resolved_widget(chart, 'Table', 'compositions-table', out, {}, 'compositions table (placement)')
     cells = {r[0]['stringValue']: {c['valueKey']: c for c in r} for r in rows}
@@ -212,6 +215,7 @@ def check_the_table_cell_and_the_status_pill(chart):
     expect(f, 'no placement, Down target: as before, a red tag and an Unknown pill', (cluster('absent-down'), status('absent-down')),
            (('tag', 'prod-us', 'red'), [('Unknown', 'gray')]))
     expect(f, 'local: plain text', cluster('local'), ('jsonSchemaType', 'This platform', None))
+    expect(f, 'no owner labels: said, never a cluster', cluster('unowned'), ('jsonSchemaType', 'Owner not recorded yet', None))
     return f
 
 

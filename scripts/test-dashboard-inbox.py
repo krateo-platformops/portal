@@ -1158,8 +1158,12 @@ def cluster_cards(out):
 
 @case('remote deploy: a Down cluster is one row, with the compositions on it folded in')
 def _():
-    out = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable', msg='target discovery failed: dial tcp'), target('prod-eu'), target('edge-1')],
-                 [placed('ledger', 'prod-us', 'TargetUnreachable'), placed('checkout', 'prod-us', 'TargetUnreachable'), placed('ok-one', 'prod-eu', 'Placed')])
+    def owned(c, cd):
+        c['metadata']['labels'] = {'krateo.io/composition-definition-name': cd, 'krateo.io/composition-definition-namespace': NS}
+        return c
+    out = with_defs([blueprint('bp-us', 'prod-us', ready='True', reason='Available', msg=''), blueprint('bp-eu', 'prod-eu', ready='True', reason='Available', msg='')],
+                    targets=[target('prod-us', conn='Down', ready='False', reason='Unreachable', msg='target discovery failed: dial tcp'), target('prod-eu'), target('edge-1')],
+                    comps=[owned(placed('ledger', 'prod-us', 'TargetUnreachable'), 'bp-us'), owned(placed('checkout', 'prod-us', 'TargetUnreachable'), 'bp-us'), owned(placed('ok-one', 'prod-eu', 'Placed'), 'bp-eu')])
     cl = out['clusters']
     check('down: one row, no row per composition', [(r['title'], r['tag'], r['tone']) for r in cl['rows']],
           [('Cluster prod-us is Down: Unreachable', 'Down', 'bad')])
@@ -1289,6 +1293,35 @@ def _():
     check('a local blueprint and no cluster at all: the source is absent', none['clusters'], None)
     scoped = with_defs([blueprint('a', 'prod-eu', ns='team-a'), blueprint('b', 'prod-eu', ns='team-b')], targets=[target('prod-eu', ns='team-a')], extras={'projects': 'team-a'})
     check('?projects narrows the blueprints as it does the compositions', [r['href'] for r in scoped['clusters']['rows']], ['/blueprints/team-a/a'])
+
+
+@case('remote deploy: a composition whose cluster is Down is Unknown in the health tiles, as /compositions reads it, and counts on its own cluster')
+def _():
+    def labelled(name, cd, state=None, tgt=None):
+        c = placed(name, tgt, state) if state else unknown(name, 'Available', 'True')
+        c['metadata']['labels'] = {'krateo.io/composition-definition-name': cd, 'krateo.io/composition-definition-namespace': NS}
+        return c
+    # Two definitions serving ONE kind (cluster-a Healthy, cluster-b Down), an instance each, and one applied by hand (no labels) on cluster-b.
+    targets = [target('cluster-a'), target('cluster-b', conn='Down', ready='False', reason='Unreachable', msg='target discovery failed')]
+    defs = [blueprint('def-a', 'cluster-a', ready='True', reason='Available', msg=''), blueprint('def-b', 'cluster-b', ready='True', reason='Available', msg='')]
+    hand = placed('comp-c', 'cluster-b', 'TargetUnreachable')
+    out = with_defs(defs, targets=targets, comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b', 'TargetUnreachable', 'cluster-b'), hand])
+    tiles = {t['key']: t['value'] for t in out['health']['tiles']}
+    check('health: the ones whose status is not a current reading are Unknown (placement says so, owner or not), the one on the Healthy cluster is OK',
+          (tiles['ok'], tiles['unknown']), ('1', '2'))
+    check('not Ready is left alone: Unknown is not a failure', out['compositions']['notReady'], 0)
+    check('on it: the Down cluster row counts the one its owner puts there; the unlabelled one is on no cluster, the other cluster\'s is not counted',
+          [(r['title'], r['meta']) for r in out['clusters']['rows']],
+          [('Cluster cluster-b is Down: Unreachable', '1 composition on it · Went down {ago:2026-11-30T10:00:00Z}')])
+    # Labels only (an older core-provider writes no placement): the definition's cluster, read as the list reads it.
+    out = with_defs(defs, targets=targets, comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b')])
+    tiles = {t['key']: t['value'] for t in out['health']['tiles']}
+    check('labels only: the one on the Down cluster is Unknown', (tiles['ok'], tiles['unknown']), ('1', '1'))
+    check('labels only: it counts on cluster-b, one', [r['meta'].split(' · ')[0] for r in out['clusters']['rows']], ['1 composition on it'])
+    # A healthy cluster leaves the tiles as they were.
+    out = with_defs(defs, targets=[target('cluster-a'), target('cluster-b')], comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b')])
+    tiles = {t['key']: t['value'] for t in out['health']['tiles']}
+    check('both clusters Healthy: both OK', (tiles['ok'], tiles['unknown']), ('2', '0'))
 
 
 @case('remote deploy: the cap, and the cards stay bounded')
