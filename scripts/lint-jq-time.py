@@ -10,20 +10,27 @@ The portal's frontend writes a time itself, in the viewer's zone and from the vi
 (RFC 3339) time it is handed (frontend ui/src/utils/dateFormat.ts, components/TimeText):
   - `{ago:<ISO>}`, `{age:<ISO>}`, `{moment:<ISO>}`, `{date:<ISO>}` inside the text of an Alert, Paragraph, Tag,
     PageHeader subtitle, Card extra, or a Listy / Collapse text slot;
-  - `format: ago | age | moment | date` on a Descriptions item, a Table cell or a Statistic value.
+  - `format: ago | age | moment | date` on a Descriptions item, a Table cell or a Statistic value;
+  and, for a VERDICT, the browser decides from the instants jq sends (frontend 1.8.176, utils/timeSwitch):
+  - `{until:<ISO>|text}` / `{from:<ISO>|text}` in any text, colour or icon value: the text while now is before the
+    time / from the time on (nestable: `{until:E|Ends {ago:E}}{from:E|Ended}`);
+  - `{count:today:<ISO>,<ISO>,...}`: how many of the times fall on the viewer's own day;
+  - `showFrom` / `showUntil` on an entry of a Card, Flex, Col or Row's `items`: the entry is there from / until then.
 So jq passes the time THROUGH, as the ISO string, and never subtracts it from now.
 
 WHAT THIS CHECKS, on every jq program every chart in helm/ renders (a RESTAction's filters, iterators, paths
-and payloads, and every widgetDataTemplate expression and `${ ... }` string):
+payloads and headers, every widgetDataTemplate expression, and every `${ ... }` anywhere in a string of a widget's
+spec: widgetData, resourcesRefs, resourcesRefsTemplate):
   1. A string literal that says an age: the word `ago` (outside a `{ago:...}` token and not the bare literal
      "ago" that names a `format`), or `just now`. No allowlist: use the browser's tokens.
   2. jq's `now` itself (not `.now`, `$now`, a key, or text in a string). It is allowed only for a document
      named in scripts/jq-now-allowed.txt, with a category and the reason:
-        window      a query or series window ending now (a ClickHouse query, a bucket axis, a "since" cut);
+        window      a query or series window ending now (a ClickHouse query, a bucket axis, a "since" cut), or a
+                    MEMBERSHIP: which rows a list or chip shows. Resolved live on every view, never cached (snowplow #1704);
         unique      a value made unique per call (a name suffix), never shown as a time;
         stamp       a time WRITTEN to a resource (restartedAt), not read back as an age;
-        verdict     a threshold judgment (expired, overdue, under 48 h, within 24 h, today): FROZEN WHILE
-                    CACHED, and not fixable without a client-side threshold, so each needs a decision.
+        verdict     a threshold judgment whose answer is shown (expired, overdue, under 48 h, today): move it to the
+                    browser with the tokens above; an entry here is a decision not made yet.
      An allowlisted document that no longer reads `now` is an error (the entry is stale), so the list only
      shrinks by deleting entries and only grows by writing one down.
 
@@ -119,7 +126,7 @@ def scan(program):
 
 AGO = re.compile(r'\bago\b', re.I)
 JUST_NOW = re.compile(r'\bjust now\b', re.I)
-TOKEN = re.compile(r'\{(?:ago|age|moment|date):[^}]*(?:\}|$)')
+TOKEN = re.compile(r'\{(?:ago|age|moment|date|until|from|count):[^}]*(?:\}|$)')
 
 
 def age_literals(literals):
@@ -287,6 +294,10 @@ def controls():
     check('now after a pipe', '$x | now', False, True)
     check('an {ago:} token', '"Opened {ago:" + $iso + "}"', False, False)
     check('an {age:} token', '"for {age:" + .at + "}"', False, False)
+    check('a {count:today:} token', '"{count:today:" + .createdAt + "} new today"', False, False)
+    check('an {until:}/{from:} token', '"{until:" + .end + "|ends}{from:" + .end + "|ended}"', False, False)
+    check('an {until:} token holding an {ago:} token', '"{until:" + .end + "|Trial ends {ago:" + .end + "}}"', False, False)
+    check('a planted age beside a token still fails', '"{count:today:" + .a + "} new, 3m ago"', True, False)
     check('the bare literal "ago" (a format)', '{valueKey: "x", format: "ago"}', False, False)
     check('.now is a field', '.spans[0].now | tonumber', False, False)
     check('$now is a variable', '$now - 5', False, False)

@@ -3,7 +3,7 @@
 makes it fail for its own reason. A lint that never fails on the defect it names is not a gate.
 
 Planted: (1) a jq-formatted age ("3m ago") in a widgetDataTemplate; (2) a new reader of `now` that is not allowlisted;
-(3) the same age written as the browser's token, which must pass; (4) a stale allowlist entry; (5) a malformed entry;
+(3) the same age written as the browser's token, which must pass; (4) a stale allowlist entry; (5) a malformed entry; and the browser's verdict tokens ({count:today:}, {until:}, {from:}) beside an age, which must pass or fail on the age alone.;
 (6-10) `now` where the lint once did not look: a resourcesRefsTemplate field and iterator, a RESTAction stage header, and
 mid-string in a stage path and in a stage payload (each must FAIL as a new reader of `now`).
 Usage: test-lint-jq-time.py. Exit code = failed checks.
@@ -22,6 +22,9 @@ REPO = os.path.dirname(HERE)
 LINT = os.path.join(HERE, 'lint-jq-time.py')
 PLANT_DIR = 'helm/compositions-page/templates'
 PLANT_FILE = f'{PLANT_DIR}/paragraph.composition-detail-paragraph-planted.yaml'
+
+
+TOTAL = 9 + 5   # the main checks, plus the five blind-spot plants (BLIND)
 
 
 def run(tree):
@@ -111,6 +114,12 @@ def main():
         case('a planted jq-formatted age fails', True, 'a jq-formatted age')
         open(plant, 'w').write(paragraph('"created {ago:" + (.created // "") + "}"'))
         case('the same time written as the browser\'s token passes', False, 'ok:')
+        open(plant, 'w').write(paragraph('"{count:today:" + (.created // "") + "} new today"'))
+        case('a {count:today:} token passes', False, 'ok:')
+        open(plant, 'w').write(paragraph('"{until:" + (.end // "") + "|Ends {ago:" + (.end // "") + "}}{from:" + (.end // "") + "|Ended}"'))
+        case('{until:}/{from:} tokens, with an {ago:} inside, pass', False, 'ok:')
+        open(plant, 'w').write(paragraph('"{count:today:" + (.created // "") + "} new, " + (.age | tostring) + "m ago"'))
+        case('a planted age beside a {count:} token still fails', True, 'a jq-formatted age')
         open(plant, 'w').write(paragraph('(now - (.t | fromdateiso8601)) | floor | tostring'))
         case('a planted new reader of `now` fails', True, 'Paragraph/planted reads jq `now`')
         os.unlink(plant)
@@ -128,8 +137,7 @@ def main():
             open(blind, 'w').write(body)
             case(f'a planted {label} fails', True, needle)
         os.unlink(blind)
-    total = 5 + len(BLIND)
-    print(f'\n{total - len(failed)} of {total} checks passed' if not failed else f'\nFAILED: {len(failed)} of {total}')
+    print(f'\n{TOTAL - len(failed)} of {TOTAL} checks passed' if not failed else f'\nFAILED: {len(failed)} of {TOTAL}')
     return len(failed)
 
 
