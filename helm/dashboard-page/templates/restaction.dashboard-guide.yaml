@@ -158,16 +158,11 @@ spec:
         group: ${ .group }
         resource: ${ .resource }
         namespace: ${ .namespace }
-    - name: admin
-      continueOnError: true
-      errorKey: adminError
-      access:
-        verb: list
-        group: composition.krateo.io
-        resource: "*"
-        namespace: ""
+    {{/* The platform-admin gate, defined ONCE (portal.adminAccessStage, shared with the dashboard's Tenants card). */}}
+    {{- include "portal.adminAccessStage" . | nindent 4 }}
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.adminAccessDefs" . | nindent 4 }}
     ((.username // "") | if type == "string" then . else "" end) as $u
     | ((.guide // null) | if type == "object" and ((.steps // null) | type) == "array" then .steps else null end) as $steps
     # Every object an answered check returned, from whatever shape the stage left: unset, one object, an array, an
@@ -239,5 +234,5 @@ spec:
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),
-        isAdmin: ((([ (.admin // empty) | [ . ] | flatten | .[] | objects ] | first // {}) | .allowed) == true),
+        isAdmin: isAdmin,
         hasTenant: (([ $rows[] | select((.kind == "parent" or .kind == "access") and .found) ] | length) > 0) }
