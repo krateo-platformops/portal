@@ -5,6 +5,8 @@
 #          each one needs a decision. An age TEXT is never allowed here: pass the ISO time through ({ago:} tokens,
 #          format: ago). The lint fails on a stale entry (a document that no longer reads `now`).
 Button/component-detail-restart	stamp	restartedAt annotation written to the Deployment on click; written, never read back as an age
+Button/incident-rem-run-apply	unique	a unique name suffix (seconds) for the IncidentApply CR created on click (resourcesRefsTemplate); never shown as a time
+Button/reviews-run-now	unique	a unique name suffix (seconds) for the manual review Job created on click (resourcesRefsTemplate); never shown as a time
 Form/request-new	unique	a unique name suffix (seconds) for the ticket CR; never shown
 LineChart/incidents-ttr	window	the weekly bucket axis ends this week; a series axis, not an age
 RESTAction/agents-cost	window	ClickHouse query range and bucket axis ending now

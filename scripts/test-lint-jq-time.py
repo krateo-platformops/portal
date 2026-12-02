@@ -3,7 +3,9 @@
 makes it fail for its own reason. A lint that never fails on the defect it names is not a gate.
 
 Planted: (1) a jq-formatted age ("3m ago") in a widgetDataTemplate; (2) a new reader of `now` that is not allowlisted;
-(3) the same age written as the browser's token, which must pass; (4) a stale allowlist entry; (5) a malformed entry.
+(3) the same age written as the browser's token, which must pass; (4) a stale allowlist entry; (5) a malformed entry;
+(6-10) `now` where the lint once did not look: a resourcesRefsTemplate field and iterator, a RESTAction stage header, and
+mid-string in a stage path and in a stage payload (each must FAIL as a new reader of `now`).
 Usage: test-lint-jq-time.py. Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -44,6 +46,49 @@ spec:
 '''
 
 
+def restaction(step):
+    return f'''kind: RESTAction
+apiVersion: templates.krateo.io/v1
+metadata:
+  name: planted-ra
+  namespace: {{{{ $.Values.namespace }}}}
+spec:
+  api:
+    - name: s
+{step}
+'''
+
+
+def button(refs):
+    return f'''kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: planted
+  namespace: {{{{ $.Values.namespace }}}}
+spec:
+  widgetData:
+    label: x
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+{refs}
+'''
+
+
+BLIND = [
+    ('now in a resourcesRefsTemplate field', 'Button/planted reads jq `now`',
+     button('    - template:\n        id: x\n        apiVersion: v1\n        resource: jobs\n        name: ${ "a-" + (now | floor | tostring) }\n        verb: POST')),
+    ('now in a resourcesRefsTemplate iterator', 'Button/planted reads jq `now`',
+     button("    - iterator: '${ [ now ] }'\n      template:\n        id: x\n        resource: jobs\n        verb: POST")),
+    ('now in a RESTAction stage header', 'RESTAction/planted-ra reads jq `now`',
+     restaction('      path: /x\n      headers:\n        - \'${ "If-Modified-Since: " + (now | tostring) }\'')),
+    ('now mid-string in a stage path', 'RESTAction/planted-ra reads jq `now`',
+     restaction("      path: '/x?since=${ now | floor | tostring }&a=1'")),
+    ('now mid-string in a stage payload', 'RESTAction/planted-ra reads jq `now`',
+     restaction("      path: /x\n      verb: POST\n      payload: '{\"at\": ${ now }}'")),
+]
+
+
 def main():
     failed = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -77,7 +122,14 @@ def main():
         with open(allowed, 'a') as fh:
             fh.write('Paragraph/x\tbecause\tbad category\n')
         case('a malformed allowlist entry fails', True, 'want `Kind/name category reason`')
-    print(f'\n{5 - len(failed)} of 5 checks passed' if not failed else f'\nFAILED: {len(failed)} of 5')
+        shutil.copy(os.path.join(HERE, 'jq-now-allowed.txt'), allowed)
+        blind = os.path.join(tree, PLANT_DIR, 'planted-blind.yaml')
+        for label, needle, body in BLIND:
+            open(blind, 'w').write(body)
+            case(f'a planted {label} fails', True, needle)
+        os.unlink(blind)
+    total = 5 + len(BLIND)
+    print(f'\n{total - len(failed)} of {total} checks passed' if not failed else f'\nFAILED: {len(failed)} of {total}')
     return len(failed)
 
 

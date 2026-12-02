@@ -149,49 +149,88 @@ def render(chart_dir, extra):
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
 
 
-def unwrap(s):
-    t = s.strip()
-    return t[2:-1] if t.startswith('${') and t.endswith('}') else None
+def embedded(s):
+    """Every jq program in one string: the brace-balanced `${ ... }` occurrences, wherever they sit in it.
+
+    The evaluators (plumbing jqutil.MaybeQuery in snowplow, the frontend's own template reader) find a `${` ANYWHERE in
+    a string and read to its balancing `}`, so `"/api?since=${ now }"` is a program as much as `"${ now }"` is. An
+    unbalanced `${` is read to the end of the string: a lint reads more than the evaluator, never less."""
+    out, i = [], 0
+    while True:
+        start = s.find('${', i)
+        if start == -1:
+            return out
+        start += 2
+        depth, end = 1, start
+        while end < len(s):
+            if s[end] == '{':
+                depth += 1
+            elif s[end] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        out.append(s[start:end].strip())
+        i = end + 1
+
+
+def walk(v, path, out, skip=()):
+    """Every `${ ... }` program in every string under v. `skip` is a set of paths not to enter."""
+    if path in skip:
+        return
+    if isinstance(v, dict):
+        for k, x in v.items():
+            walk(x, f'{path}.{k}', out, skip)
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            walk(x, f'{path}[{i}]', out, skip)
+    elif isinstance(v, str):
+        for prog in embedded(v):
+            out.append((path, prog))
 
 
 def programs(doc):
-    """(where, program) for every jq program in a rendered document."""
+    """(where, program) for every jq program in a rendered document.
+
+    A RESTAction: spec.filter; per stage the raw programs (filter, dependsOn.iterator, userAccessFilter resourcesFrom /
+    namespaceFrom / nameFrom) and every `${}` in every other string of the stage (path, payload, headers, endpointRef,
+    verb, ...). Anything else, a widget: the `expression` of each widgetDataTemplate entry, and every `${}` in every
+    string of the rest of spec (widgetData, resourcesRefs, resourcesRefsTemplate: iterator and the template's id,
+    apiVersion, name, namespace, resource, ...), so a key a future widget adds is read too."""
     kind = doc.get('kind', '')
     spec = doc.get('spec') or {}
     out = []
+    skip = {'spec.widgetDataTemplate'}
     if kind == 'RESTAction':
+        skip |= {'spec.api', 'spec.filter'}
         if isinstance(spec.get('filter'), str):
             out.append(('filter', spec['filter']))
-        for step in spec.get('api') or []:
+        for n, step in enumerate(spec.get('api') or []):
             name = step.get('name', '?')
-            for key in ('filter', 'payload'):
-                v = step.get(key)
-                if isinstance(v, str):
-                    out.append((f'{name}.{key}', unwrap(v) if key == 'payload' and unwrap(v) is not None else v if key == 'filter' else None))
-            if isinstance(step.get('path'), str) and unwrap(step['path']) is not None:
-                out.append((f'{name}.path', unwrap(step['path'])))
+            raw = {}
+            if isinstance(step.get('filter'), str):
+                raw['filter'] = step['filter']
             dep = step.get('dependsOn') or {}
             if isinstance(dep.get('iterator'), str):
-                out.append((f'{name}.iterator', dep['iterator']))
+                raw['iterator'] = dep['iterator']
             uaf = step.get('userAccessFilter') or {}
-            for key in ('resourcesFrom', 'namespaceFrom', 'namesFrom'):
+            for key in ('resourcesFrom', 'namespaceFrom', 'nameFrom'):
                 if isinstance(uaf.get(key), str):
-                    out.append((f'{name}.userAccessFilter.{key}', uaf[key]))
+                    raw[f'userAccessFilter.{key}'] = uaf[key]
+            for key, prog in raw.items():
+                out.append((f'{name}.{key}', prog))
+            stage = []
+            walk(step, '', stage, skip={'.filter', '.dependsOn.iterator', '.userAccessFilter.resourcesFrom',
+                                        '.userAccessFilter.namespaceFrom', '.userAccessFilter.nameFrom'})
+            out += [(f'{name}{w}', p) for w, p in stage]
     for entry in spec.get('widgetDataTemplate') or []:
         if isinstance(entry, dict) and isinstance(entry.get('expression'), str):
-            out.append((f'widgetDataTemplate[{entry.get("forPath", "?")}]', unwrap(entry['expression']) or entry['expression']))
-
-    def walk(v, path):
-        if isinstance(v, dict):
-            for k, x in v.items():
-                walk(x, f'{path}.{k}')
-        elif isinstance(v, list):
-            for i, x in enumerate(v):
-                walk(x, f'{path}[{i}]')
-        elif isinstance(v, str) and unwrap(v) is not None and not path.startswith('spec.widgetDataTemplate'):
-            out.append((path, unwrap(v)))
-    for key in ('widgetData', 'resourcesRefs'):
-        walk(spec.get(key), f'spec.{key}')
+            where = f'widgetDataTemplate[{entry.get("forPath", "?")}]'
+            for prog in embedded(entry['expression']) or [entry['expression']]:
+                out.append((where, prog))
+    rest = []
+    walk(spec, 'spec', rest, skip)
+    out += rest
     return [(w, p) for w, p in out if isinstance(p, str)]
 
 
