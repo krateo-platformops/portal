@@ -21,8 +21,10 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # Steps item eyebrow/status, Descriptions variant form, Alert rows and the Form notice: the floor the blueprints and clusters pages declare for the same set.
   krateo.io/requires-frontend-crd: ">= 1.8.136"
-  # Resolving a chart's digest is the render service's (helm-render-service >= the release that returns `digest`, #31): without it
-  # Register refuses to pin, and says so.
+  # Resolving a chart's digest is the render service's: blueprint-render-service 0.6.0 is the first release whose POST /render returns `digest` for an OCI chart
+  # (0.5.0 does not). Without it Register refuses to pin, and says so, and Validate cannot tell a moved tag from the pinned chart.
+  krateo.io/requires-blueprint-render-service: ">= 0.6.0"
+  krateo.io/requires-blueprint-render-service-reason: "Register pins a chart by the digest POST /render returns for an OCI chart, and Validate compares it with the pin; blueprint-render-service 0.5.0 and earlier return none"
   # The page cannot work without the namespace for its records, the rollout guard and the rollout list, all rendered by acmp's blueprint-rollout
   # chart; 0.2.86 is the first release that creates krateo-blueprint-records. The floor is on THIS chart, not on the portal: it protects the feature,
   # and a portal on a cluster that does not onboard blueprints must not be refused (the portal's records Role is opt-in and carries no floor).
