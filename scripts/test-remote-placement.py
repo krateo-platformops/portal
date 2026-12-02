@@ -287,6 +287,29 @@ def check_the_detail_says_the_same(chart):
     return f
 
 
+def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart):
+    """The resources of a remote composition are on its cluster; this platform reads none of them. The Resources tab says where they are
+    (one info Alert and the link to the cluster), and the Status card draws no verdict, rail, counts or problems built from that read."""
+    f = []
+    ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
+    local_tab = ['composition-detail-architecture-row', 'card-composition-detail-relations']
+    derived = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'composition-detail-status-facts', 'list-composition-detail-problems']
+    for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
+                                        ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
+                                        ('local', detail_out(chart, target='', conn=''), local_tab, True)):
+        expect(f, f'{label}: the Resources tab', ids('Flex', 'composition-detail-tab-resources', out), tab)
+        got = ids('Card', 'card-composition-detail-status', out)
+        expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], derived if status_has else [])
+        expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
+    out = detail_out(chart)
+    alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'title'), out), chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
+    expect(f, 'the Alert says where they are', alert, ('The resources of this composition run on prod-eu', 'info'))
+    tbi.resolved_widget(chart, 'Alert', 'composition-detail-remote-resources', out, {'name': 'demo', 'namespace': 'tenant-bob'}, 'remote resources Alert')
+    page = chart.get('Flex', 'composition-detail-tab-resources')
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'card-composition-detail-relations']))
+    return f
+
+
 def two_definitions_out(chart, labels=True, crds_has_b=False, pl=None):
     """A composition of definition bp-b (cluster-b, Down) when bp-a (cluster-a, Healthy) serves the SAME kind. bp-a is read first."""
     live = {'kind': 'K', 'apiVersion': 'composition.krateo.io/v1',
@@ -592,7 +615,7 @@ def iso_of(seconds):
 
 
 CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
-          check_the_detail_says_the_same, check_the_detail_names_the_definition_the_composition_names, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
+          check_the_detail_says_the_same, check_the_detail_names_the_definition_the_composition_names, check_a_remote_composition_draws_no_figures_derived_from_its_resources, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
           check_the_card_is_mounted_and_drawn, check_deploy_copy_names_deployed_on]
 
 
