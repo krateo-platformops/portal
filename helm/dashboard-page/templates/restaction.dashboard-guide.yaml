@@ -10,11 +10,16 @@
        {authenticated: true}                    sign-in: done while the caller is signed in (a username resolved)
        {manual: true}                           the tenant's own act, which no read can see: never checkable
        {access: {verb, group, resource, namespace}}
-                                                an ACCESS CHECK, evaluated as the caller. SEAM, NOT WIRED: the way to ask it
-                                                (snowplow's per-identity RBAC) cannot be read by a widget's own template, and the
-                                                GET-based probes cannot answer it for a tenant (they need rights a tenant lacks), so
-                                                these steps are `uncheckable` with why "access" until that is decided. The branch is
-                                                `kind_of` below; a test pins that it never ticks.
+                                                an ACCESS CHECK, as the caller: done when the caller may do `verb` on `resource` of
+                                                `group` in `namespace`. It is a READ (so it is cached, makes no write and no audit
+                                                record): the namespaces, narrowed by userAccessFilter to those the caller may act in
+                                                (snowplow dispatches the list with its own account and re-filters each item against
+                                                the caller, so a tenant needs no right to list namespaces). A step is done iff its
+                                                namespace is in the answer. A namespace that does not exist yet is not in it, which is
+                                                exactly "the platform has not made it yet". userAccessFilter's verb, group and resource
+                                                are fixed per stage, so only the probes written below (get and create on
+                                                composition.krateo.io selfservicekrateoes) can be answered; an access check for anything
+                                                else is `uncheckable` with why "access", never ticked.
        {cluster: child, checkable: false, ...}  inside the tenant's own Krateo: never checkable from here
        {cluster: parent, group, kind, resource, namespace?, name, labels?, condition?}
                                                 an object to GET (an exact `name`) or LIST (`name: <instance>`, any object of that
@@ -131,6 +136,36 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: checksError
+    {{/* THE ACCESS PROBES: the namespaces where the caller may `get`, and may `create`, selfservicekrateoes (acmp's access
+         steps). Each is the request a step names, so the answer is the platform's own RBAC (a RoleBinding the platform made
+         shows up here as soon as it exists), read as a list a tenant may not have the right to make: userAccessFilter does
+         it with snowplow's account and keeps only what the caller may act on, as clusters-list's registerNs does. */}}
+    - name: accessGet
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: accessGetError
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resource: selfservicekrateoes
+        namespaceFrom: .metadata.name
+      filter: "[ .accessGet.items[]? | .metadata.name ]"
+    - name: accessCreate
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: accessCreateError
+      userAccessFilter:
+        verb: create
+        group: composition.krateo.io
+        resource: selfservicekrateoes
+        namespaceFrom: .metadata.name
+      filter: "[ .accessCreate.items[]? | .metadata.name ]"
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     ((.username // "") | if type == "string" then . else "" end) as $u
@@ -154,14 +189,18 @@ spec:
       def readyFalse: [ (.status.conditions // [])[] | select(.type == "Ready" and .status == "False") ] | first // null;
       def at($w): "" + ($w.kind // "") + (if (($w.name // "") != "" and $w.name != "<instance>") then " " + ($w.name | sub_user) else "" end)
                   + (if (($w.namespace // "") != "") then " in " + ($w.namespace | sub_user) else "" end);
+      # the probes the stages above answer: (verb, group, resource) -> the namespaces the caller may act in
+      def probes: { get: ((.accessGet // []) | if type == "array" then . else [] end), create: ((.accessCreate // []) | if type == "array" then . else [] end) };
+      def probe_known($a): ($a.group == "composition.krateo.io") and ($a.resource == "selfservicekrateoes") and ($a.verb == "get" or $a.verb == "create");
       def kind_of($s): $s.doneWhen
         | if (.manual // false) then "manual"
           elif (.authenticated // false) then "signin"
-          elif (.access // null) != null then "access"
+          elif (.access // null) != null then (if probe_known(.access) then "access" else "accessUnknown" end)
           elif (.cluster // "") == "child" or (.checkable // true) == false then "child"
           elif (.cluster // "") == "parent" then "parent"
           else "other" end;
-    ($steps != null) as $readable
+    probes as $probe
+    | ($steps != null) as $readable
     | ((if $readable then $steps else [] end)
        | map(. as $s | kind_of($s) as $k | .doneWhen as $w
          | (if $k == "signin" then { done: ($u != ""), found: ($u != ""), objs: [] }
@@ -169,6 +208,10 @@ spec:
               ([ $seen[] | select(matches($w)) ]) as $m
               | (if ($w.condition // null) != null then ([ $m[] | select(cond($w.condition)) ]) else $m end) as $ok
               | { done: (($ok | length) > 0), found: (($m | length) > 0), objs: $m }
+            elif $k == "access" then
+              (($w.access.namespace // "") | sub_user) as $ns
+              | (($ns != "") and (($probe[$w.access.verb] // []) | index($ns)) != null) as $ok
+              | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
          | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, kind: $k,
              done: $r.done, found: $r.found,
@@ -177,23 +220,24 @@ spec:
                              (if ($w.kind == "Namespace" and (($w.name // "") != "")) then ("Namespace " + ($w.name | sub_user) + (if (($w.labels // {}) | length) > 0 then " labelled " + (($w.labels | keys)[0]) else "" end))
                               elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + ", condition " + $w.condition.type + " is " + $w.condition.status)
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
+                           elif $k == "access" then ("you may " + $w.access.verb + " " + $w.access.resource + " in " + (($w.access.namespace // "") | sub_user))
                            else "" end),
-             why: (if $k == "manual" then "manual" elif $k == "access" then "access" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
+             why: (if $k == "manual" then "manual" elif $k == "accessUnknown" then "access" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
              rf: (if ($k == "parent" and ($r.done | not) and $r.found) then ([ $r.objs[] | readyFalse | select(. != null) ] | first // null) else null end) }))
       as $rows
     # the first checkable step that is not done is `progress`, unless it has failed (then `attention`); those after wait
-    | ([ $rows | to_entries[] | select((.value.kind == "signin" or .value.kind == "parent") and (.value.done | not)) | .key ] | first // null) as $cur
+    | ([ $rows | to_entries[] | select((.value.kind == "signin" or .value.kind == "parent" or .value.kind == "access") and (.value.done | not)) | .key ] | first // null) as $cur
     | ($rows | to_entries | map(.key as $i | .value as $v
-        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "access" or $v.kind == "other" then "uncheckable"
+        | $v + { state: (if $v.kind == "manual" or $v.kind == "child" or $v.kind == "accessUnknown" or $v.kind == "other" then "uncheckable"
                          elif $v.done then "done"
                          elif $i == $cur then (if ($v.rf != null and (($v.rf.reason // "") | isConvergingFalse | not)) then "attention" else "progress" end)
                          else "wait" end) }
         | del(.found) | del(.done) | del(.kind)
         | . + { rf: (if .state == "attention" or .state == "progress" then (.rf | if . == null then null else ((.reason // "") as $r | { reason: $r, message: (.message // ""), converging: ($r | isConvergingFalse) }) end) else null end) }
         | if .rf == null then del(.rf) else . end)) as $out
-    | ([ $rows[] | select(.kind == "signin" or .kind == "parent") ]) as $chk
+    | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
     | { failed: ($steps == null),
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),
-        hasTenant: (([ $rows[] | select(.kind == "parent" and .found) ] | length) > 0) }
+        hasTenant: (([ $rows[] | select((.kind == "parent" or .kind == "access") and .found) ] | length) > 0) }
