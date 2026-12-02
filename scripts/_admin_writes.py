@@ -50,7 +50,9 @@ EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned o
 # A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
 PLACEHOLDER_NAMES = {'select-a-draft'}
 # Namespaces a Role rendered by THIS chart may live in (the release namespace always exists). Any other namespace
-# (krateo-preview, owned by the preview sandbox) would fail the install if absent, so its writes are reported, not rendered.
+# (krateo-preview) would fail the install if absent, so its writes are reported, not rendered. krateo-preview is
+# owned by the frontend chart (previewSandbox.enabled), whose preview-sandbox-author Role already grants configmaps
+# delete to its `authors` (default: Group admins), so the draft discard is covered there, in the namespace's owner.
 OWNED_NAMESPACES = {'krateo-system'}
 SELF_REVIEWS = ('selfsubjectaccessreviews', 'selfsubjectrulesreviews', 'localsubjectaccessreviews')
 PAIR = re.compile(r'apiVersion:\s*\\*"([^"\\]+)\\*"[^}]{0,160}?resource:\s*\\*"([^"\\]+)\\*"')

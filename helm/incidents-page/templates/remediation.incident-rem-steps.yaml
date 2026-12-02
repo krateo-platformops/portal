@@ -330,6 +330,7 @@ spec:
         | ("apply-target-" + (($a.verb // "PATCH") | ascii_downcase)) as $t
         | { rest: [ { id: "apply", type: "rest", resourceRefId: $t, headers: [],
                       loading: { display: true },
+                      errorMessage: ("Could not apply the fix to " + ($a.resource // "the target") + ". If you were refused (forbidden): the platform admin role does not cover writes to arbitrary resource kinds, so this fix must be applied by someone with rights on that kind. Otherwise the object may be gone or have changed: reload the incident."),
                       ops: [ ({ resourceRefId: $t } + (if ($a.verb // "") == "DELETE" then {} else { payload: ($a.payload // {}) } end)),
                              { resourceRefId: "apply-mark-incident", payload: { spec: { applied: true } } } ] } ] } }
   resourcesRefs:
