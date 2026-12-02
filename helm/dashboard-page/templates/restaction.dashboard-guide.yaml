@@ -134,7 +134,9 @@ spec:
          stay unmerged; the tests run on fixtures of its answer). A stage of that kind has an `access` block instead of path,
          and its result is ALWAYS a list, in iterator order, [{verb, group, resource, namespace, name, allowed}], evaluated with the
          same RBAC check as a widget ref's `allowed`: cached per identity, read-only, refreshed when RBAC changes, no apiserver
-         call and no audit record, and it works in prewarm.
+         call and no audit record, and it works in prewarm. A render or RBAC evaluation error FAILS the stage (an errorKey entry,
+         the list absent, nothing cached): it is never a stored `allowed: false`, so a failed stage is UNKNOWN, not "no": a step is
+         not ticked and the admin gate reads as not-admin (the guide is shown). An empty iterator answers [] and ticks nothing.
            stepAccess  one check per access step the guide names, with <user> filled in. A step is matched to its answer by
                        (verb, group, resource, namespace), never by position.
            admin       "may this caller list compositions anywhere?": the platform-admin gate. The guide is for tenants and is
@@ -149,12 +151,16 @@ spec:
               | ($d.guide.steps // [])[] | select((.doneWhen.access // null) != null) | .doneWhen.access as $a
               | { verb: $a.verb, group: $a.group, resource: $a.resource, namespace: (($a.namespace // "") | sub("<user>"; $u)) } ]
           | unique_by([.verb, .group, .resource, .namespace])
+      continueOnError: true
+      errorKey: stepAccessError
       access:
         verb: ${ .verb }
         group: ${ .group }
         resource: ${ .resource }
         namespace: ${ .namespace }
     - name: admin
+      continueOnError: true
+      errorKey: adminError
       access:
         verb: list
         group: composition.krateo.io
