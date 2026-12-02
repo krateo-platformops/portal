@@ -1,0 +1,25 @@
+apiVersion: v2
+name: blueprint-onboarding-page
+description: The Krateo Composable Portal /blueprints/onboard page (Onboard a blueprint), as its own chart in its own admin-only namespace
+type: application
+version: CHART_VERSION
+appVersion: CHART_VERSION
+home: https://krateo.io
+icon: https://raw.githubusercontent.com/krateo-platformops/.github/main/brand/logo.svg
+keywords:
+  - krateo
+  - platformops
+  - portal
+  - pages
+  - blueprints
+  - onboarding
+sources:
+  - https://github.com/krateo-platformops/portal
+annotations:
+  krateo.io/category: application
+  krateo.io/maturity: stable
+  krateoSupportedVersion: ">= 2.5.1"
+  # Steps item eyebrow/status, Descriptions variant form, Alert rows and the Form notice: the floor the blueprints and clusters pages declare for the same set.
+  krateo.io/requires-frontend-crd: ">= 1.8.136"
+  # Resolving a chart's digest is the render service's (helm-render-service >= the release that returns `digest`, #31): without it
+  # Register refuses to pin, and says so.

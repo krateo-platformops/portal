@@ -1,0 +1,97 @@
+{{/* THE STATE OF /blueprints/onboard, step 1 (Register). Everything the page says is computed here.
+
+     INPUT (the page's extras): `name` (the blueprint), `url` and `version` (the chart, typed). The name is derived from the chart URL's last segment
+     when the form sends none.
+
+     READS
+       record   as the caller: the onboarding record `blueprint-record-<name>` in recordsNamespace (a GET through the fetchable guard). A record means
+                the blueprint is registered: the page shows its pin and nothing else is asked.
+       resolve  the chart, by the render service (POST /render through endpointRef blueprint-render-endpoint: a SHARED credential, never the caller's,
+                which is why the page is admin-only by RBAC) as a pure function, only when there is a chart to look at and no record yet. It answers
+                `objects`/`valuesSchema` and, for an OCI chart, `digest` (helm-render-service#31): the pin. A chart that cannot be fetched or loaded is
+                DATA, not an error: the service answers 200 with `error`.
+
+     STATE (`state`)
+       form        nothing typed yet
+       failed      the chart could not be resolved, or no digest came back: nothing is registered and nothing can be. `failure` says why; the
+                   private-registry case is named, because the render service pulls anonymously only (public charts)
+       resolved    the chart resolved to a digest and there is no record: Register is offered
+       registered  a record exists: its pin and who and when
+     The digest is the pin. It is NEVER taken from the typed version: only from the render service's answer. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprint-onboard-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: record
+      dependsOn:
+        name: ""
+        iterator: >-
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          [ . as $d | (($d.name // "") | tostring) as $n
+            | select($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200))
+            | { _gvpath: ("/api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-record-" + $n) } ]
+          | [ .[] | (._gvpath | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" . }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordError
+    {{/* The chart is looked at only when it was typed, is an OCI reference and no record exists. */}}
+    - name: resolve
+      dependsOn:
+        name: record
+        iterator: >-
+          [ select((((.url // "") | tostring) | test("^oci://[^ ]+$")) and (((.version // "") | tostring) | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and ((.record // null) == null)) ]
+      endpointRef:
+        name: blueprint-render-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: /render
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+      continueOnError: true
+      errorKey: resolveError
+      payload: '${ { chart: { url: (.url | tostring), version: (.version | tostring) } } | tojson }'
+  filter: |
+    def str: if type == "string" then . else "" end;
+    def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    ((.url // "") | tostring) as $url
+    | ((.version // "") | tostring) as $ver
+    | ((.name // "") | tostring | if . != "" then . else ($url | split("/") | (last // "") | split(":") | (.[0] // "")) end) as $name
+    | ($name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200)) as $nameOk
+    | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
+    | ((.resolve // null) | if type == "object" then . else {} end) as $r
+    | (($r.error // "") | str) as $svcErr
+    | (if $svcErr != "" then $svcErr else errmsg(.resolveError) end) as $err
+    | (($r.digest // "") | str) as $digest
+    | ($url != "" and ($url | test("^oci://[^ ]+$") | not)) as $notOci
+    | (if $rec != null then "registered"
+       elif $url == "" and $ver == "" then "form"
+       elif $notOci or ($ver == "") or ($url == "") or ($nameOk | not) or $err != "" then "failed"
+       elif $digest == "" then "failed"
+       else "resolved" end) as $state
+    | ($err | test("unauthori[sz]ed|denied|authentication required|\\b40[13]\\b|forbidden|requires? auth"; "i")) as $private
+    | { state: $state,
+        name: $name,
+        nameOk: $nameOk,
+        url: $url,
+        version: $ver,
+        recordsNamespace: "{{ .Values.recordsNamespace }}",
+        username: ((.username // "") | str),
+        failure: (if $state != "failed" then null
+                  elif $url == "" or $ver == "" then { title: "A chart URL and a version are needed", summary: "Type both, then register again.", detail: "", private: false }
+                  elif $notOci then { title: "Only OCI charts can be registered", summary: "The chart URL must start with oci://.", detail: $url, private: false }
+                  elif ($nameOk | not) then { title: "The chart name is not a valid blueprint name", summary: "The blueprint is named after the last part of the URL, which must be a lowercase name (letters, digits and dashes).", detail: $name, private: false }
+                  elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
+                                        else { title: "The chart could not be resolved", summary: "Nothing was registered. Check the URL and the version, then register again.", detail: $err, private: false } end)
+                  else { title: "The chart has no digest to pin", summary: "The render service did not return the chart's digest, so it cannot be pinned. Nothing was registered.", detail: "", private: false } end),
+        pin: (if $state == "resolved" then { url: $url, version: $ver, digest: $digest }
+              elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), digest: (($rec.data["chart.digest"] // "") | str) }
+              else null end),
+        registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }

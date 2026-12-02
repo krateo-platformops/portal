@@ -29,6 +29,8 @@ import yaml
 FORBIDDEN_VERBS = {'get', 'list', 'watch', '*', 'escalate', 'bind', 'impersonate', 'approve', 'sign', 'use',
                    'deletecollection'}
 NAME = 'x-admins-write'
+NAME_R = 'x-admins-write-blueprint-records'
+RECORDS_NS = 'krateo-blueprint-records'
 
 
 def pick(docs, kind):
@@ -78,6 +80,29 @@ def check(docs, derived, nsderived):
     return f
 
 
+def check_records(docs, nsderived):
+    """The OPT-IN Role for the onboarding records (a namespace another chart owns): it exists, binds exactly Group admins in that
+    namespace, and its rules are exactly what the records page's writes derive."""
+    f = []
+    role = next((d for d in docs if d['kind'] == 'Role' and d['metadata']['name'] == NAME_R), None)
+    bind = next((d for d in docs if d['kind'] == 'RoleBinding' and d['metadata']['name'] == NAME_R), None)
+    if role is None or bind is None:
+        return [f'no Role/RoleBinding {NAME_R} rendered with adminWriteBlueprintRecords=true']
+    if role['metadata'].get('namespace') != RECORDS_NS or bind['metadata'].get('namespace') != RECORDS_NS:
+        f.append(f'the records Role and binding must live in {RECORDS_NS}')
+    if [(s['kind'], s['name']) for s in bind.get('subjects', [])] != [('Group', 'admins')]:
+        f.append('the records binding must bind exactly Group admins')
+    rl = role.get('rules') or []
+    derived = nsderived.get(RECORDS_NS, {})
+    f += [f'MISSING write (records Role): {m}' for m in aw.missing(rl, derived)]
+    f += check_rules(rl, 'records Role')
+    if rl != aw.rules(derived):
+        f.append('records Role rules differ from the derived rules (stale or hand-edited): run scripts/derive-admin-writes.py --write')
+    if not derived:
+        f.append('the onboarding page writes a record, so a records write must be derived')
+    return f
+
+
 def main():
     argv = sys.argv[1:]
     repo = argv[argv.index('--repo') + 1] if '--repo' in argv else ar.REPO
@@ -90,11 +115,19 @@ def main():
     on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
     found = check(on, writes, owned)
     fails += found
+    rec_on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminWriteBlueprintRecords=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
+    rec_found = check_records(rec_on, nswrites)
+    fails += rec_found
+    if any(d['metadata']['name'] == NAME_R for d in on):
+        fails.append('the records Role must not render unless adminWriteBlueprintRecords is on (its namespace belongs to another chart)')
+    rec_off = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminWriteBlueprintRecords=true', 'adminGroupReadAccess=true', 'enableAdminUser=false'])
+    if any(d['metadata']['name'] == NAME_R for d in rec_off):
+        fails.append('adminGroupWriteAccess=false must render none of the records Role either')
     off = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminGroupReadAccess=true', 'enableAdminUser=false'])
     if any(d['metadata']['name'] == NAME for d in off if d['kind'] in ('ClusterRole', 'Role', 'ClusterRoleBinding', 'RoleBinding')):
         fails.append('adminGroupWriteAccess=false must render none of this role')
 
-    if not found:
+    if not found and not rec_found:
 
         def mut(fn, target='c'):
             docs = copy.deepcopy(on)
@@ -119,6 +152,22 @@ def main():
         for label, fn in controls.items():
             if not mut(fn):
                 fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
+        if not rec_found:
+            def mut_rec(fn):
+                docs = copy.deepcopy(rec_on)
+                fn(next(d for d in docs if d['kind'] == 'Role' and d['metadata']['name'] == NAME_R))
+                return check_records(docs, nswrites)
+            rec_controls = {
+                'records: drop create': lambda r: r['rules'][0]['verbs'].remove('create'),
+                'records: add get': lambda r: r['rules'][0]['verbs'].append('get'),
+                'records: add delete': lambda r: r['rules'][0]['verbs'].append('delete'),
+                'records: a wildcard resource': lambda r: r['rules'].append({'apiGroups': [''], 'resources': ['*'], 'verbs': ['create']}),
+                'records: wrong namespace': lambda r: r['metadata'].update(namespace='krateo-system'),
+                'records: grant another resource': lambda r: r['rules'].append({'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['create']}),
+            }
+            for label, fn in rec_controls.items():
+                if not mut_rec(fn):
+                    fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
         if not any(x.startswith('CONTROL') for x in fails):
             print(f'controls: {len(controls)}/{len(controls)} mutations caught')
 

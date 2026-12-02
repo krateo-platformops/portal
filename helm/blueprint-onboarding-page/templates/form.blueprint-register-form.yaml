@@ -1,0 +1,50 @@
+{{/* Register: writes the onboarding record `blueprint-record-<name>` (a ConfigMap in recordsNamespace) with the pin the render service resolved
+     and who registered it. acmp's record guard (A1) compares `registered.by` with the admission user and refuses a record whose pin it
+     cannot account for; `registered.by` is the caller's own username as snowplow handed it, unchanged. `registered.at` is stamped when the
+     person presses Register (a jq `now` at click time, never read back as an age: scripts/jq-now-allowed.txt, category stamp). The form has no
+     field: what is registered is exactly what the page resolved above. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-register-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: register
+    buttonConfig:
+      primary:
+        label: Register
+    stringSchema: '{"type":"object","properties":{}}'
+    actions:
+      rest:
+      - id: register
+        type: rest
+        resourceRefId: create-record
+        headers:
+        - 'Content-Type: application/json'
+        successMessage: Registered
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["registered.at"]', value: '${ now | todate }' }
+        onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.metadata.name | ltrimstr("blueprint-record-")) }'
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: { "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username } } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.state == "resolved" and (.username // "") != "") ] }'
+    template:
+      id: create-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      verb: POST

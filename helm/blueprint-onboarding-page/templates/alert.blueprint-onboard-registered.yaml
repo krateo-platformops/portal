@@ -1,0 +1,22 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-registered
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: success
+    showIcon: true
+    title: Registered
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ (.name + " " + (.pin.version // "") + " is pinned. Nothing is validated, tested or exposed yet.") }'
+  resourcesRefs:
+    items: []
