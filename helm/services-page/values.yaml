@@ -9,6 +9,9 @@ namespace: krateo-services
 # description: Groups granted read of this page in `namespace`. A group listed here sees /services in the sidebar and can open it, read-only; whether it can also onboard is decided by what the caller may create (BuilderPublish), not by this list.
 # type: array
 # @schema
+# `admins` only, until acmp names the group every tenant user carries: the approved decision is that non-admins can SEE this page
+# read-only (the list, last test, stage; Onboard disabled with its reason), which they can only do once their group is listed here.
+# Set it in componentValues, e.g. [admins, <the tenant users' group>].
 readerGroups:
   - admins
 
