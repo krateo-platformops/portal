@@ -1264,6 +1264,13 @@ jobs:
       - name: Every test and lint script rejects an unknown argument
         run: python3 scripts/test-scripts-reject-unknown-args.py
 
+      # The dangling-ref lint pooled widgets and RESTActions, so a Collapse named like the RESTAction its
+      # apiRef wanted satisfied the ref. These fixtures pin that an apiRef resolves against RESTActions only.
+      - name: Dangling-ref lint, case by case
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-lint-dangling-refs.py
+
       - name: Dashboard inbox, evaluated and validated
         run: |
           set -euo pipefail

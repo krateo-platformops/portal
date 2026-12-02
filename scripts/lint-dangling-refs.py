@@ -156,38 +156,64 @@ def find_api_refs(node):
     return out
 
 
+def index_docs(chart_name, docs, defined, restactions, refs):
+    """Fold one chart's rendered documents into `defined` (widgets and RESTActions), `restactions`
+    (RESTActions only) and `refs` (name, ns, chart, owner, is_api). An apiRef resolves ONLY to a
+    RESTAction, so a widget that shares its name must not satisfy it: Collapse
+    `dashboard-recent-changes-collapsed` apiRef'd a RESTAction of the same name that no chart
+    defined, and passed because the Collapse itself was in `defined`."""
+    for d in docs:
+        av = str(d.get('apiVersion', ''))
+        if WIDGET_GROUP not in av and d.get('kind') != 'RESTAction':
+            continue
+        meta = d.get('metadata') or {}
+        defined.add((meta.get('name'), meta.get('namespace')))
+        if d.get('kind') == 'RESTAction':
+            restactions.add((meta.get('name'), meta.get('namespace')))
+    for d in docs:
+        meta = d.get('metadata') or {}
+        owner, owner_ns = meta.get('name'), meta.get('namespace')
+        items = ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []
+        for it in items:
+            if not isinstance(it, dict) or WIDGET_GROUP not in str(it.get('apiVersion', '')):
+                continue
+            if it.get('name'):
+                refs.append((it['name'], it.get('namespace'), chart_name, owner, False))
+        # apiRef carries no apiVersion -- it always names a RESTAction. It can sit at the top
+        # of a spec or nested inside one, so walk rather than index. An omitted namespace
+        # resolves to the owner's own, which is how snowplow reads it.
+        for ref in find_api_refs(d.get('spec') or {}):
+            if ref.get('name'):
+                refs.append((ref['name'], ref.get('namespace', owner_ns), chart_name, owner, True))
+
+
+def unresolved(defined, restactions, refs):
+    """The refs that resolve to nothing, as sorted (name, ns, chart, owner, is_api)."""
+    return sorted({r for r in refs
+                   if (r[0], r[1]) not in (restactions if r[4] else defined)
+                   and (r[0], r[1]) not in RUNTIME_OWNED})
+
+
+def describe(bad, defined, restactions):
+    lines = []
+    for name, ns, chart, owner, is_api in bad:
+        where = sorted({dns for dn, dns in (restactions if is_api else defined) if dn == name})
+        hint = f' — a {name} exists in {where}' if where else ' — defined nowhere'
+        kind = 'apiRef, a RESTAction' if is_api else 'resourcesRefs'
+        lines.append(f'    {chart}: {owner} refs {name} @ {ns} ({kind}){hint}')
+    return lines
+
+
 def collect(sets_for):
-    """(defined, refs) across the fleet for one flag state. `sets_for(chart)` gives that chart's
-    --set list, so a flag is applied only to the chart that declares it."""
-    defined, refs = set(), []
+    """((defined, restactions), refs) across the fleet for one flag state. `sets_for(chart)` gives
+    that chart's --set list, so a flag is applied only to the chart that declares it."""
+    defined, restactions, refs = set(), set(), []
     for chart in CHARTS:
         docs = render(chart, sets_for(chart))
         if docs is None:
             return None, None
-        for d in docs:
-            av = str(d.get('apiVersion', ''))
-            if WIDGET_GROUP not in av and d.get('kind') != 'RESTAction':
-                continue
-            meta = d.get('metadata') or {}
-            defined.add((meta.get('name'), meta.get('namespace')))
-        for d in docs:
-            meta = d.get('metadata') or {}
-            owner, owner_ns = meta.get('name'), meta.get('namespace')
-            items = ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []
-            for it in items:
-                if not isinstance(it, dict) or WIDGET_GROUP not in str(it.get('apiVersion', '')):
-                    continue
-                if it.get('name'):
-                    refs.append((it['name'], it.get('namespace'),
-                                 os.path.basename(chart), owner))
-            # apiRef carries no apiVersion -- it always names a RESTAction. It can sit at the top
-            # of a spec or nested inside one, so walk rather than index. An omitted namespace
-            # resolves to the owner's own, which is how snowplow reads it.
-            for ref in find_api_refs(d.get('spec') or {}):
-                if ref.get('name'):
-                    refs.append((ref['name'], ref.get('namespace', owner_ns),
-                                 os.path.basename(chart), owner))
-    return defined, refs
+        index_docs(os.path.basename(chart), docs, defined, restactions, refs)
+    return (defined, restactions), refs
 
 
 def main():
@@ -207,18 +233,16 @@ def main():
 
     total = 0
     for label, overrides in states:
-        defined, refs = collect(lambda c: overrides.get(c, ()))
-        if defined is None:
+        found, refs = collect(lambda c: overrides.get(c, ()))
+        if found is None:
             print(f'lint-dangling-refs: FAILED — a chart did not render in state {label}',
                   file=sys.stderr)
             return 1
-        bad = sorted({r for r in refs if (r[0], r[1]) not in defined and (r[0], r[1]) not in RUNTIME_OWNED})
+        defined, restactions = found
+        bad = unresolved(defined, restactions, refs)
         if bad:
             print(f'  state {label}: {len(bad)} dangling ref(s)')
-            for name, ns, chart, owner in bad:
-                where = sorted({dns for dn, dns in defined if dn == name})
-                hint = f' — a {name} exists in {where}' if where else ' — defined nowhere'
-                print(f'    {chart}: {owner} refs {name} @ {ns}{hint}')
+            print('\n'.join(describe(bad, defined, restactions)))
             total += len(bad)
 
     print(f'lint-dangling-refs: {len(CHARTS)} chart(s), {len(states)} flag state(s), '
