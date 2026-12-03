@@ -957,6 +957,7 @@ def recent_card(out):
     lst = resolved('dashboard-recent-list', 'Listy', out)
     return {'extra': card['extra'], 'kids': [i['resourceRefId'] for i in card['items']],
             'lines': [(r['what'], r['who']) for r in lst['dataSource']],
+            'hrefs': [r['href'] for r in lst['dataSource']], 'navigateTo': lst['itemTemplate'].get('navigateTo'),
             'footer': (lst['footer'], lst['footerNavigateTo']),
             'note': (resolved('dashboard-recent-note', 'Paragraph', out)['text'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
 
@@ -989,6 +990,10 @@ def _():
           ('could not be read', ['dashboard-recent-note'], ('The audit trail could not be read. The /audit page reads the same records.', 'warning')))
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(0, 0)})
     check('an empty week: said', (c['kids'], c['note']), (['dashboard-recent-note'], ('No changes in the last 7 days.', 'secondary')))
+    # Called and nothing came back, with no error either (no Secret clickhouse-portal-endpoint on the
+    # cluster, kind 2026-12-03): a failed read, never an empty week.
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False})
+    check('called, no answer and no error: could not be read, not an empty week', (c['extra'], c['note'][1]), ('could not be read', 'warning'))
     # The producer records `-` as the name when the request path has none (every create): the line
     # reads the resource alone, never "tickets/-" (live check on 057, 2026-11-14).
     created = ch_rows(2, 2)
@@ -996,6 +1001,20 @@ def _():
     created['data'][1].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': ''})
     _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': created})
     check('a create with no name: the resource alone, no "/-"', [w for w, _ in c['lines']], ['Create tickets', 'Create tickets'])
+    # A line opens /audit on the same 7 days, narrowed to that change (portal review, 2026-12-03: the
+    # lines were not clickable). With no name, the search is the resource; a controller's write is
+    # /audit's "(none)" user; a name with a space or a slash is encoded.
+    check('a create with no name: its line searches /audit for the resource', c['hrefs'][0],
+          f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=tickets')
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    check('every line is a link', c['navigateTo'], '{href}')
+    check('a line opens /audit narrowed to its change', c['hrefs'][0],
+          f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=c0')
+    odd = ch_rows(1, 1)
+    odd['data'][0].update({'usr': '', 'ns': '', 'name': 'a b/c'})
+    _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
+    check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
+          '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
     side = named(DASH, 'Flex', 'dashboard-side')['spec']['widgetData']['items']
     check('it is the last card of the side column', side[-1]['resourceRefId'], 'dashboard-recent')
 

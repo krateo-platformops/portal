@@ -47,7 +47,11 @@ spec:
       resource: paragraphs
       verb: GET
 ---
-{{/* The latest five, newest first: the change, then who made it and when. */}}
+{{/* The latest five, newest first: the change, then who made it and when. A line opens /audit on the
+     same 7 days narrowed to that change: its namespace, its user ("(none)" for a controller's write,
+     /audit's own value), the successful writes this panel lists, and a search for the object's name
+     (the resource when the producer recorded none). /audit is the page every reader of this panel can
+     open; the trace a record links to there is an administrator's page. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -67,12 +71,13 @@ spec:
       ellipsis: true
       primaryText: '{what}'
       subPrimaryText: '{who}'
+      navigateTo: '{href}'
     footer: ""
     footerNavigateTo: /audit?range=7d
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[0:5][] | { what: (.verb + " " + (if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)), who: ((if .user != "" then .user else "no user (controller)" end) + (if .namespace != "" then " · " + .namespace else "" end) + " · " + (.at[0:16] | sub("T"; " ")) + " UTC") } ] }'
+    expression: '${ [ (.rows // [])[0:5][] | { what: (.verb + " " + (if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)), who: ((if .user != "" then .user else "no user (controller)" end) + (if .namespace != "" then " · " + .namespace else "" end) + " · " + (.at[0:16] | sub("T"; " ")) + " UTC"), href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
   - forPath: footer
     expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "See all " + ((.total // 0) | tostring) + " in Audit →" else "" end }'
   - forPath: footerNavigateTo
