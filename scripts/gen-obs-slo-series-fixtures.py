@@ -10,8 +10,9 @@ param_end, param_step) and writes each answer to scripts/fixtures/obs-slo-series
 
 THE DAY. Window [2026-12-01 12:30, 2026-12-02 12:30) UTC in 30-minute steps: 48 slots, the last one (12:00)
 the slot still filling. Every series has no row for the slots 03:00-05:00 (the collector stored nothing:
-"No data"). Page load p95 sits in (500, 1000] ms; composition open has a spike into (2000, 2500]; form submit
-is quick; page publish has samples only in the afternoon; snowplow p95 sits in (100, 250] with a spike into
+"No data"). Page load p95 sits in (500, 1000] ms; composition open has a spike into (2000, 2500], and in the slot 20:00 two
+bucket layouts (the older exporter's rows beside the newer's, fewer of them); form submit
+is quick; page publish has samples only in the afternoon, and every one of the 13:00 slot is in the overflow bucket; snowplow p95 sits in (100, 250] with a spike into
 (500, 750]; snowplow fails 0.03 % with a burst of 0.3 %; widget fetch fails 0.6 % with a burst of 4 %, and
 has 401s and 404s. Two RUM counters are CUMULATIVE with a pod restart in the middle. 5 % of the sampled
 composition opens / form submits are abandoned. A second answer, `rum-spans-dropped-name.dropped.json`,
@@ -88,15 +89,18 @@ def minutes():
         t += dt.timedelta(minutes=1)
 
 
-def hist(rng, t, service, span, bucket, n=20, err='false'):
-    bc = [0] * (len(BOUNDS) + 1)
+OLD_BOUNDS = [25, 50, 100, 250, 500, 750, 1000, 1500, 2500, 5000, 10000]      # the layout before 2026-11-11 (no 2000)
+
+
+def hist(rng, t, service, span, bucket, n=20, err='false', bounds=BOUNDS):
+    bc = [0] * (len(bounds) + 1)
     bc[max(bucket - 1, 0)] = n - 2
     bc[bucket] += 2                       # rank 0.95 * n falls in `bucket`
     return {'ResourceAttributes': {'service.name': service}, 'ScopeName': 'spanmetricsconnector', 'ServiceName': service,
             'MetricName': 'traces.span.metrics.duration',
             'Attributes': {'service.name': service, 'span.name': span, 'krateo.sli.error': err},
             'StartTimeUnix': ts(t - dt.timedelta(seconds=60)), 'TimeUnix': ts(t), 'Count': n, 'Sum': float(n * 100),
-            'BucketCounts': bc, 'ExplicitBounds': BOUNDS, 'AggregationTemporality': 1}
+            'BucketCounts': bc, 'ExplicitBounds': bounds, 'AggregationTemporality': 1}
 
 
 def calls(t, service, span, n, err, code=None):
@@ -120,7 +124,13 @@ def build(dropped_name):
         hists.append(hist(rng, e, 'krateo-frontend', 'krateo.page.load', 6 + (rng.random() < 0.1)))
         hists.append(hist(rng, e, 'krateo-frontend', 'krateo.composition.open', 9 if in_(spike_ui) else 7 + (rng.random() < 0.15)))
         hists.append(hist(rng, e, 'krateo-frontend', 'krateo.form.submit', 4))
-        if t.hour >= 13 and t.day == 1 or (t.day == 2 and t.hour < 3):
+        # two bucket layouts in the same slot (20:00-20:30): the older exporter's rows beside the newer's, fewer of them
+        if dt.datetime(2026, 12, 1, 20, 0, tzinfo=dt.timezone.utc) <= t < dt.datetime(2026, 12, 1, 20, 30, tzinfo=dt.timezone.utc):
+            hists.append(hist(rng, e, 'krateo-frontend', 'krateo.composition.open', 7, n=8, bounds=OLD_BOUNDS))
+        # the overflow bucket: every page publish of 13:00-13:30 took longer than the last bound
+        if dt.datetime(2026, 12, 1, 13, 0, tzinfo=dt.timezone.utc) <= t < dt.datetime(2026, 12, 1, 13, 30, tzinfo=dt.timezone.utc):
+            hists.append(hist(rng, e, 'krateo-frontend', 'krateo.page.publish', len(BOUNDS), n=4))
+        if (t.day == 1 and t.hour >= 14) or (t.day == 2 and t.hour < 3):
             hists.append(hist(rng, e, 'krateo-frontend', 'krateo.page.publish', 5, n=4))
         hists.append(hist(rng, e, 'snowplow', 'GET /call', 5 if in_(spike_api) else 3 + (rng.random() < 0.1), n=300))
         api = 300

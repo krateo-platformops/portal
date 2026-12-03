@@ -77,6 +77,14 @@ spec:
       "y":
         tickCount: 4
         title: {{ $c.yTitle | quote }}
+    {{- if $c.valueFormat }}
+    valueFormat: {{ $c.valueFormat | quote }}
+    {{- end }}
+    {{- if $c.tip }}
+    tooltipFields:
+    - field: tip
+      label: {{ $c.tip | quote }}
+    {{- end }}
     {{- if $c.target }}
     annotations:
     - type: lineY

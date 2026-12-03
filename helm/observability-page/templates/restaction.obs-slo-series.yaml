@@ -5,8 +5,10 @@
      dashboard runs: this tab changes none of them.
 
      Exposes {window: {range, from, step, current, label}, charts: {uiP95, apiP95, apiFail, wfFail, wf4xx}},
-     each chart {state: ok | noSamples | error, data: [{t, v, series, slot?}], max}. A p95 is the upper
-     edge of the bucket that holds it (the tile's own rule); a share is in percent. */}}
+     each chart {state: ok | noSamples | error, data: [{t, v, series, tip?, slot?}], max}. A p95 is the upper
+     edge of the bucket that holds it (the tile's own rule), `tip` the interval it falls in and the calls (the
+     overflow bucket and a slot with two bucket layouts: _slo-series.tpl); a share is in percent, `tip` the
+     failures of the calls. */}}
 {{- $q := dict -}}
 {{- range $id := list "page-load-p95" "composition-open-p95" "form-submit-p95" "page-publish-p95" "api-p95" "api-failure-share" "widget-fetch-failure-share" "widget-fetch-4xx" -}}
 {{- $_ := set $q $id (include "obs-slo-series.sql" (dict "Files" $.Files "id" $id)) -}}
@@ -47,10 +49,10 @@ spec:
     [ {k: "uiLoad", n: "Page load"}, {k: "uiOpen", n: "Open a composition"}, {k: "uiSubmit", n: "Submit a form"}, {k: "uiPublish", n: "Publish a page"} ] as $ui
     | ([ $ui[] | select(($in[.k] // []) | length > 0) ]) as $uiHave
     | ([ $ui[] | ($in[.k + "Error"] // null) | select(. != null and . != [] and . != "") ] | length > 0) as $uiFailed
-    | ([ $uiHave[] | line(.n; ($in[.k] // []); (.p95_ms | num)) ] | add // []) as $uiData
-    | ((.api // []) as $rows | chart($rows; line("snowplow, every route"; $rows; (.p95_ms | num)); failed("apiError"); 500)) as $api
-    | ((.apiFail // []) as $rows | chart($rows; line("snowplow"; $rows; (.failure_share | num | if . == null then null else . * 100 end)); failed("apiFailError"); 0.1)) as $apiFail
-    | ((.wfFail // []) as $rows | chart($rows; line("widget fetch"; $rows; (.failure_share | num | if . == null then null else . * 100 end)); failed("wfFailError"); 0)) as $wfFail
+    | ([ $uiHave[] | latline(.n; ($in[.k] // [])) ] | add // []) as $uiData
+    | ((.api // []) as $rows | chart($rows; latline("snowplow, every route"; $rows); failed("apiError"); 500)) as $api
+    | ((.apiFail // []) as $rows | chart($rows; shareline("snowplow"; $rows); failed("apiFailError"); 0.1)) as $apiFail
+    | ((.wfFail // []) as $rows | chart($rows; shareline("widget fetch"; $rows); failed("wfFailError"); 0)) as $wfFail
     | ((.wf4xx // []) as $rows | chart($rows; lines($rows; .status_code; (.widget_fetch_4xx | num)); failed("wf4xxError"); 0)) as $wf4xx
     | ([ $uiHave[] | $in[.k][] ]) as $uiRows
     | {

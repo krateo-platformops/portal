@@ -63,6 +63,12 @@ UI = ['Page load', 'Open a composition', 'Submit a form', 'Publish a page']
 SEC = 'Couldn’t read this from ClickHouse.'
 
 
+def label(ms):
+    """durationLabel, the portal's one wording of a duration (_duration.tpl): "830 ms", "1.5 s"."""
+    ms = round(ms)
+    return f'{ms} ms' if ms < 1000 else f'{int(ms / 100 + 0.5) / 10:.1f} s'
+
+
 def fx(name):
     return json.load(open(os.path.join(FIX, name + '.json'), encoding='utf-8'))
 
@@ -179,16 +185,41 @@ def check_day(c):
     load = {r['t']: r['v'] for r in series_of(out, 'uiP95', 'Page load') if r['v'] is not None}
     want = {epoch(r['ts']) + shift: r['p95_ms'] for r in fx('page-load-p95')['data']}
     expect(p, 'a p95 is the statement\'s upper edge, as it answered', load, want)
+    # the tooltip's sentence, over the real answers: the interval and the calls, as the statement gave them
+    tips = {r['t']: r['tip'] for r in series_of(out, 'uiP95', 'Page load') if r['v'] is not None}
+    row = {epoch(r['ts']) + shift: r for r in fx('page-load-p95')['data']}
+    expect(p, 'a page load\'s tooltip: between its two edges, and how many calls', {t: tips[t] for t in sorted(tips)[:2]},
+           {t: f'between {label(row[t]["p95_lower_ms"])} and {label(row[t]["p95_ms"])} · {row[t]["samples"]:,} calls' for t in sorted(tips)[:2]})
     pub = {r['t'] for r in series_of(out, 'uiP95', 'Publish a page') if r['v'] is not None}
     expect(p, 'a slot where an interaction had no row has no value for it (publish: afternoons only)', 0 < len(pub) < len(load), True)
-    expect(p, 'the y axis reaches the target and the data (2.5 s) and no more', out['charts']['uiP95']['max'], 3000)
+    expect(p, 'the y axis reaches the largest point (the overflow slot, drawn at 10 s) 15 % over, on a round number', out['charts']['uiP95']['max'], 15000)
     api = {r['v'] for r in out['charts']['apiP95']['data'] if r['v'] is not None}
     expect(p, 'snowplow p95: (100, 250] with a spike into (250, 500]; the axis 15 % above the larger of the data and the 500 ms target, on a round number',
            (sorted(api), out['charts']['apiP95']['max']), ([100, 250, 500], 600))
-    # a share is in percent
+    # a share is in percent (to four decimals), and its tooltip says how many of how many
     share = {r['t']: r['v'] for r in out['charts']['apiFail']['data'] if r['v'] is not None}
-    want = {epoch(r['ts']) + shift: r['failure_share'] * 100 for r in fx('api-failure-share')['data']}
-    expect(p, 'a failure share is drawn in percent', {t: round(v, 9) for t, v in share.items()}, {t: round(v, 9) for t, v in want.items()})
+    want = {epoch(r['ts']) + shift: round(r['failure_share'] * 100, 4) for r in fx('api-failure-share')['data']}
+    expect(p, 'a failure share is drawn in percent', share, want)
+    tips = {r['t']: r['tip'] for r in out['charts']['apiFail']['data'] if r['v'] is not None}
+    want = {epoch(r['ts']) + shift: f'{round(r["failed"]):,} of {round(r["total"]):,} calls' for r in fx('api-failure-share')['data']}
+    expect(p, 'a failure share\'s tooltip: the failures of the calls', tips, want)
+    wfs = {r['t']: r['tip'] for r in out['charts']['wfFail']['data'] if r['v'] is not None}
+    expect(p, 'widget fetch: the same, from its own statement', wfs == {epoch(r['ts']) + shift: f'{round(r["failed"]):,} of {round(r["total"]):,} calls' for r in fx('widget-fetch-failure-share')['data']}, True)
+    # the two special slots of the latency fixtures: two bucket layouts, and the overflow bucket
+    slot_layouts = epoch('2026-12-01 20:00:00') + shift
+    rows_there = [r for r in fx('composition-open-p95')['data'] if epoch(r['ts']) + shift == slot_layouts]
+    expect(p, 'the fixture has two rows (two bucket layouts) in the 20:00 slot, with different samples', (len(rows_there), len({r['samples'] for r in rows_there})), (2, 2))
+    big = max(rows_there, key=lambda r: r['samples'])
+    mine = [r for r in series_of(out, 'uiP95', 'Open a composition') if r['t'] == slot_layouts][0]
+    expect(p, 'two layouts: the one with more samples is drawn', mine['v'], big['p95_ms'])
+    expect(p, 'two layouts: the tooltip says so, with both sample counts',
+           mine['tip'].endswith(f' · the larger of 2 bucket layouts in this slot ({big["samples"]:,} of {sum(r["samples"] for r in rows_there):,} calls)'), True)
+    over = epoch('2026-12-01 13:00:00') + shift
+    orow = [r for r in fx('page-publish-p95')['data'] if epoch(r['ts']) + shift == over]
+    expect(p, 'the fixture has an overflow slot (p95_ms NULL, the lower edge the last bound)', [(r['p95_ms'], r['p95_lower_ms']) for r in orow], [(None, 10000)])
+    mine = [r for r in series_of(out, 'uiP95', 'Publish a page') if r['t'] == over][0]
+    expect(p, 'overflow: drawn at the last bound, never dropped, and the tooltip says it is drawn there',
+           (mine['v'], mine['tip'].startswith('at or above 10.0 s, drawn at 10.0 s · ')), (10000, True))
     codes = sorted({r['series'] for r in out['charts']['wf4xx']['data']})
     expect(p, 'one line per 4xx status code', codes, ['401', '404'])
     counts = {(r['series'], r['t']): r['v'] for r in out['charts']['wf4xx']['data'] if r['v'] is not None}
@@ -211,19 +242,26 @@ def check_rules(c):
             return r
         return resolve(c, SERIES, rng, make)[1]
 
-    # a NULL p95 (the overflow bucket has no upper edge) is no value
-    out = with_rows('api', [{'at': 0, 'p95_ms': 500}, {'at': -1, 'p95_ms': None}, {'at': -2, 'p95_ms': 750}])
+    # the overflow bucket: p95_ms NULL, the lower edge the last bound: drawn at that bound, not dropped, not 0
+    out = with_rows('api', [{'at': 0, 'p95_ms': 500, 'p95_lower_ms': 250, 'samples': 40}, {'at': -1, 'p95_ms': None, 'p95_lower_ms': 10000, 'samples': 3},
+                            {'at': -2, 'p95_ms': 750, 'p95_lower_ms': 500, 'samples': 1}])
     rows = ok(out, 'apiP95', 'snowplow, every route')
     cur = out['window']['current']; step = out['window']['step']
-    expect(p, 'a NULL p95 is no value, never 0', (rows[cur - step]['v'], rows[cur - step].get('slot')), (None, 'missing'))
-    expect(p, 'the slot that holds now is "so far"', (rows[cur]['v'], rows[cur]['slot']), (500, 'partial'))
-    expect(p, 'a slot with a row is a whole one', (rows[cur - 2 * step]['v'], 'slot' in rows[cur - 2 * step]), (750, False))
+    expect(p, 'a NULL p95 is drawn at the last bound, with its words', (rows[cur - step]['v'], rows[cur - step].get('slot'), rows[cur - step]['tip']),
+           (10000, None, 'at or above 10.0 s, drawn at 10.0 s · 3 calls'))
+    expect(p, 'the slot that holds now is "so far", with its interval and calls', (rows[cur]['v'], rows[cur]['slot'], rows[cur]['tip']), (500, 'partial', 'between 250 ms and 500 ms · 40 calls'))
+    expect(p, 'a slot with one call says "1 call"', rows[cur - 2 * step]['tip'], 'between 500 ms and 750 ms · 1 call')
     expect(p, 'every slot with no row is "No data"', {r['slot'] for t, r in rows.items() if r['v'] is None}, {'missing'})
-    expect(p, 'the axis ends past the data', out['charts']['apiP95']['max'], 1000)
-    # two rows for one slot = two histogram layouts (2026-11-11): no percentile, not one of them picked
-    out = with_rows('api', [{'at': 0, 'p95_ms': 500}, {'at': 0, 'p95_ms': 250}, {'at': -1, 'p95_ms': 250}])
+    expect(p, 'the axis ends past the data and the overflow point', out['charts']['apiP95']['max'], 15000)
+    # two rows for one slot = two histogram layouts (2026-11-11): the one with more samples is drawn, and the tooltip says so
+    out = with_rows('api', [{'at': 0, 'p95_ms': 500, 'p95_lower_ms': 250, 'samples': 10}, {'at': 0, 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 30},
+                            {'at': -1, 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 7}, {'at': -1, 'p95_ms': 500, 'p95_lower_ms': 250, 'samples': 7},
+                            {'at': -2, 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 5}])
     rows = ok(out, 'apiP95', 'snowplow, every route')
-    expect(p, 'two layouts in one slot: no value', (rows[cur]['v'], rows[cur - step]['v']), (None, 250))
+    expect(p, 'two layouts in one slot: the larger, and the words', (rows[cur]['v'], rows[cur]['tip']),
+           (250, 'between 100 ms and 250 ms · 30 calls · the larger of 2 bucket layouts in this slot (30 of 40 calls)'))
+    expect(p, 'a tie takes the first row, and says so too', (rows[cur - step]['v'], rows[cur - step]['tip'].endswith('(7 of 14 calls)')), (250, True))
+    expect(p, 'one layout: no such words', 'layouts' in rows[cur - 2 * step]['tip'], False)
     # one chart with no row at all
     out = with_rows('api', [])
     expect(p, 'no rows: noSamples, nothing drawn', (out['charts']['apiP95']['state'], out['charts']['apiP95']['data']), ('noSamples', []))
@@ -239,7 +277,7 @@ def check_rules(c):
     expect(p, 'an interaction that has no row at all has no line', sorted({r['series'] for r in out['charts']['uiP95']['data']}), sorted(UI[:3]))
     # every range chip draws its own number of slots, from the same kind of answer
     for rng, (step, n) in WINDOWS.items():
-        out = with_rows('api', [{'at': 0, 'p95_ms': 250}, {'at': -(n - 1), 'p95_ms': 250}], rng=rng)
+        out = with_rows('api', [{'at': 0, 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 5}, {'at': -(n - 1), 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 5}], rng=rng)
         rows = series_of(out, 'apiP95', 'snowplow, every route')
         expect(p, f'{rng}: {n} slots', (len(rows), rows[0]['v'], rows[-1]['slot']), (n, 250, 'partial'))
     # abandon/zero: a real zero (a counter that did not move) is a value
@@ -267,6 +305,33 @@ def check_diagnostics(c):
     bad = resolve(c, DIAG, '24h', lambda cur, step: dict(day(DIAG, cur - FIXED_CUR), names={'__status__': {'kind': 'Status', 'status': 'Failure', 'code': 500, 'message': 'x'}}))[1]
     expect(p, 'an unreadable counter is attention, never zero', (bad['summary']['attention'], 'couldn’t read this' in bad['summary']['text'], bad['charts']['names']['state']),
            (True, True, 'error'))
+    # THE ABANDONED-SHARE COLLAPSE (the tile's own warning: a sudden fall with steady traffic = the flag broke)
+    def collapse(share_late=None, share_early=None, calls_late=None):
+        """The day, with the abandoned share (and the calls) of the last third of the window changed."""
+        def make(cur, step):
+            frm = cur - 47 * step
+            split = frm + ((cur - frm) * 2 // 3 // step) * step
+            r = day(DIAG, cur - FIXED_CUR)
+            for row in r['abandoned']['data']:
+                late = epoch(row['ts']) >= split
+                if late and share_late is not None:
+                    row['abandoned'] = share_late
+                if not late and share_early is not None:
+                    row['abandoned'] = share_early
+            for row in r['spans']['data']:
+                if epoch(row['ts']) >= split and calls_late is not None and row['span_name'].startswith('krateo.'):
+                    row['calls'] = row['calls'] * calls_late
+            return r
+        return resolve(c, DIAG, '24h', make)[1]
+    broke = collapse(share_late=0.0)
+    expect(p, 'the share fell to 0 and the calls held: attention, naming both actions and the figures',
+           (broke['summary']['attention'], [x['action'] for x in broke['summary']['collapsed']], broke['summary']['text'].split(' · ')[0],
+            'abandoned share fell on krateo.composition.open (5 % to 0 %), krateo.form.submit (5 % to 0 %) while its calls held, the flag may have broken' in broke['summary']['text']),
+           (True, ['krateo.composition.open', 'krateo.form.submit'], 'Needs a look', True))
+    expect(p, 'a fall of the calls with it is a quiet period, not a broken flag: not flagged', collapse(share_late=0.0, calls_late=0.2)['summary']['collapsed'], [])
+    expect(p, 'a share that was under 1 % before has nothing to fall from: not flagged', collapse(share_early=0.005, share_late=0.0)['summary']['collapsed'], [])
+    expect(p, 'a share that fell by less than half is not flagged', collapse(share_late=0.03)['summary']['collapsed'], [])
+    expect(p, 'a steady share: not flagged, and the line says its range', (collapse()['summary']['attention'], ' abandoned share 5–5 %' in (' ' + collapse()['summary']['text'])), (False, True))
     nothing = resolve(c, DIAG, '24h', lambda cur, step: {s: ch([]) for s in STAGES[DIAG]})[1]
     expect(p, 'nothing counted: said so, not "0"', (nothing['summary']['attention'], 'no SLI spans in this window' in nothing['summary']['text'],
            'no dropped-span counter in this window' in nothing['summary']['text']), (False, True, True))
@@ -277,7 +342,7 @@ def check_widgets(c):
     p = []
     day_series = one(c, SERIES, '24h')
     day_diag = one(c, DIAG, '24h')
-    week = resolve(c, SERIES, '7d', lambda cur, step: {'api': ch([{'ts': iso(cur), 'p95_ms': 250}]), **{s: ch([]) for s in STAGES[SERIES] if s != 'api'}})[1]
+    week = resolve(c, SERIES, '7d', lambda cur, step: {'api': ch([{'ts': iso(cur), 'p95_ms': 250, 'p95_lower_ms': 100, 'samples': 5}]), **{s: ch([]) for s in STAGES[SERIES] if s != 'api'}})[1]
     rw = lambda kind, name, out, label: tbi.resolved_widget(c, kind, name, out, {'range': 'x'}, label)['spec']['widgetData']
     # the Card: the chart when there is one, its Alert when there is nothing to draw
     empty = copy.deepcopy(day_series)
@@ -300,9 +365,13 @@ def check_widgets(c):
                (ann.get('type'), ann.get('data'), ann.get('encode'), [l['text'] for l in ann.get('labels', [])]), ('lineY', [{'v': target}], {'y': 'v'}, [label]))
         expect(p, f'{name}: the data', wd['data'], day_series['charts'][key]['data'])
         expect(p, f'{name}: the axis reaches the data and the target', (wd['scale']['y']['domainMax'], wd['scale']['y']['domainMax'] >= target), (day_series['charts'][key]['max'], True))
+        expect(p, f'{name}: the tooltip rows and the value format',
+               (wd.get('valueFormat'), wd.get('tooltipFields')), (('{value} %' if name == 'api-fail' else '{value} ms'), [{'field': 'tip', 'label': 'Failed' if name == 'api-fail' else 'p95 falls in'}]))
         expect(p, f'{name}: slots are drawn', (wd['xField'], wd['yField'], wd['slotField'], wd['colorField']), ('t', 'v', 'slot', 'series'))
     for name in ('wf-fail', 'wf-4xx'):
-        expect(p, f'{name}: no target (nothing to draw against)', 'annotations' in rw('LineChart', f'obs-slo-{name}', day_series, name), False)
+        wd = rw('LineChart', f'obs-slo-{name}', day_series, name)
+        expect(p, f'{name}: no target (nothing to draw against)', 'annotations' in wd, False)
+        expect(p, f'{name}: its tooltip', (wd.get('valueFormat'), [f['label'] for f in wd.get('tooltipFields', [])]), (('{value} %', ['Failed']) if name == 'wf-fail' else (None, [])))
     expect(p, 'a week is drawn in days, a day in hours', (rw('LineChart', 'obs-slo-api-p95', week, 'week')['xTimeUnit'], rw('LineChart', 'obs-slo-api-p95', day_series, 'day')['xTimeUnit']), ('day', 'hour'))
     expect(p, 'the UI colours', rw('LineChart', 'obs-slo-ui-p95', day_series, 'ui')['colorMap'],
            {'Page load': 'cyan', 'Open a composition': 'magenta', 'Submit a form': 'violet', 'Publish a page': 'olive'})
