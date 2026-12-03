@@ -1,0 +1,19 @@
+# @schema
+# description: The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.
+# type: string
+# default: "krateo-blueprint-onboarding"
+# @schema
+namespace: krateo-blueprint-onboarding
+
+# @schema
+# description: Groups granted read of the onboarding page in `namespace`. Admins only.
+# type: array
+# @schema
+readerGroups:
+  - admins
+
+# @schema
+# description: The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), created by acmp's blueprint-rollout chart and guarded by it. Must match the portal chart's `onboarding.recordsNamespace`.
+# type: string
+# @schema
+recordsNamespace: krateo-blueprint-records

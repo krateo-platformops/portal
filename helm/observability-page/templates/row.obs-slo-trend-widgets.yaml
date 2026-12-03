@@ -1,0 +1,32 @@
+{{/* The widget fetch's two trends: failures, and the 4xx that are not. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-widgets
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: obs-slo-wf-fail-card
+      size: 12
+    - resourceRefId: obs-slo-wf-4xx-card
+      size: 12
+  resourcesRefs:
+    items:
+    - id: obs-slo-wf-fail-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-wf-fail-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-wf-4xx-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-wf-4xx-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

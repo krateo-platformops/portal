@@ -66,8 +66,31 @@ spec:
              readyIcon: {"ready": "", "failed": "fa-circle-xmark", "drift": "fa-circle-xmark", "installing": "fa-clock", "paused": "fa-circle-pause", "unobserved": "fa-clock"}[$st.state],
              readyColor: {"ready": "", "failed": "red", "drift": "red", "installing": "orange", "paused": "gray", "unobserved": "orange"}[$st.state],
              origin: (if $platform then "platform" else "added" end),
-             originTag: (if $platform then "" else "Added" end)
+             originTag: (if $platform then "" else "Added" end),
+             contract: (((.metadata.labels // {})["krateo.io/blueprint-contract"] == "true") or (((.metadata.labels // {})["krateo.io/cmp-service"] // "") != ""))
            }]
+    {{/* THE STAGE OF EACH BLUEPRINT (S10), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys
+         `<name>.stage` platform|selected|all and `<name>.tenants`) and the names of the onboarding records
+         (`blueprint-record-<name>`, in .Values.onboarding.recordsNamespace). A blueprint with a record is onboarded:
+         its stage is the rollout's (no entry is Stage 1); one without is "Not onboarded". A caller who may not read the
+         records (a tenant) gets NO stage rather than a wrong one: `stageKnown` is false and the tile keeps its origin
+         tag. A 404 on the rollout ConfigMap is normal (nothing raised yet). */}}
+    - name: rollout
+      path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
+    - name: records
+      path: /api/v1/namespaces/{{ .Values.onboarding.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | .metadata.name | select(startswith("blueprint-record-")) | ltrimstr("blueprint-record-") ]'
   {{/* `origin` arrives via ?extras (the /blueprints?origin=platform|added chip navigation) and keeps */}}
   {{/* the cards of that origin; anything else, an old ?category= link included, shows every */}}
   {{/* blueprint. `origins` are the chips (blueprints-page listy.blueprints-category-chips): All, */}}
@@ -84,18 +107,28 @@ spec:
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def qs($p): [ $p[] | select(.[1] != "") | .[0] + "=" + (.[1] | @uri) ] | join("&") | if . == "" then "" else . + "&" end;
     ((.origin // "") | tostring | ascii_downcase | if . == "platform" or . == "added" then . else "all" end) as $sel
+    | ((.contract // "") | tostring | ascii_downcase | . == "1" or . == "true") as $contractSel
     | ((.q // "") | ascii_downcase) as $q
     | ((.projects // "") | split(",") | map(select(. != ""))) as $projects
-    | [["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)]] as $carry
+    | [["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "1" else "" end)]] as $carry
     | ((.compdefsError // null) | if . == null or . == [] or . == "" then "" else (errmsg | cap(300)) end) as $readError
     | ((.compdefs // []) | sort_by(.metadata.name // "")) as $all
     | ($all
         | map(select(($q == "" or ((.metadata.name // "") | ascii_downcase | contains($q)) or ((.provisions // "") | ascii_downcase | contains($q)))
             and (($projects | length) == 0 or (([.metadata.namespace] - $projects) | length == 0))))) as $others
-    | ($others | map(select($sel == "all" or .origin == $sel))) as $cards
+    | (if $contractSel then ($others | map(select(.contract))) else $others end) as $scoped
+    | ((.records // null) | type == "array") as $stageKnown
+    | ((.records // []) | if type == "array" then . else [] end) as $onboarded
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    | def stageOf($n): if ($onboarded | index($n)) == null then "Not onboarded"
+        else (($ro[$n + ".stage"] // "") | if . == "all" then "Stage 3 · All tenants"
+              elif . == "selected" then ("Stage 2 · " + ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) | tostring) + (if ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) == 1) then " tenant" else " tenants" end))
+              else "Stage 1 · Admins only" end) end;
+      ($scoped | map(select($sel == "all" or .origin == $sel)) | map(. + {stage: (if $stageKnown then stageOf(.metadata.name) else "" end)})) as $cards
     | {"platform": "Platform", "added": "Added"} as $originLabel
     | ([ (if $sel != "all" then "origin " + $originLabel[$sel] else empty end),
          (if ($projects | length) > 0 then ("namespace" + (if ($projects | length) > 1 then "s " else " " end) + ($projects | join(", "))) else empty end),
+         (if $contractSel then "has a blueprint contract" else empty end),
          (if $q != "" then "name or kind matching \"" + ((.q // "") | tostring | cap(60)) + "\"" else empty end) ] | join("; ")) as $view
     | ([ $cards[] | select(.readyState == "failed") ]) as $failing
     | (def n($st): [ $cards[] | select(.readyState == $st) ] | length; {ready: n("ready"), installing: n("installing"), paused: n("paused"), unobserved: n("unobserved")}) as $n
@@ -119,10 +152,13 @@ spec:
        + (if $readError != "" and ($all | length) > 0 then " Part of the list could not be read (" + $readError + "), so this may not be all of them." else "" end)) as $prompt
     | {
         selectedOrigin: $sel,
+        contractActive: $contractSel,
         cards: $cards,
+        contractChip: {label: "Has a blueprint contract", count: ($others | map(select(($sel == "all" or .origin == $sel) and .contract)) | length), active: $contractSel,
+                       route: (qs([["origin", (if $sel == "all" then "" else $sel end)], ["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "" else "1" end)]]) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)},
         origins: [ {key: "all", label: "All"}, {key: "platform", label: "Platform"}, {key: "added", label: "Added"} ]
           | map(.key as $k | {label: .label,
-                count: ($others | map(select($k == "all" or .origin == $k)) | length),
+                count: ($scoped | map(select($k == "all" or .origin == $k)) | length),
                 active: ($k == $sel),
                 route: (qs([["origin", (if $k == "all" then "" else $k end)]] + $carry) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)}),
         readError: $readError,

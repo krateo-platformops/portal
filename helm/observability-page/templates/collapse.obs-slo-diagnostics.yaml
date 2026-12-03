@@ -1,0 +1,34 @@
+{{/* DIAGNOSTICS, folded: the tiles of the HyperDX dashboard that are not charts of an SLI. The header says,
+     in one line, whether anything needs a look (restaction.obs-slo-diagnostics: summary); the panel's body is
+     fetched when it is opened, so the four queries behind its charts run only then, besides the summary's. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-diagnostics
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo-diagnostics
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    defaultActiveKey: []
+    allowedResources:
+    - cols
+    items:
+    - key: diagnostics
+      label: 'Diagnostics · not SLIs'
+      resourceRefId: obs-slo-diag-body
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { key: "diagnostics", label: "Diagnostics · not SLIs", extra: (.summary.text // ""), resourceRefId: "obs-slo-diag-body" } + (if (.summary.attention // false) then { status: "warning" } else {} end) ] }'
+  resourcesRefs:
+    items:
+    - id: obs-slo-diag-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-diag-body
+      namespace: {{ $.Values.namespace }}
+      resource: cols
+      verb: GET

@@ -195,7 +195,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [.allCompositions.items[]?
-         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null)}]
+         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "")}]
     {{/* Registered clusters (KubernetesTargets), for the remote-deploy items: a cluster that is Down or not
          Ready, and the compositions placed on one. A plain LIST narrowed per item to the caller's grant (the
          clusters page's own read), projected to the fields portal.targetHealthDefs' targetRow outputs plus
@@ -330,7 +330,13 @@ spec:
         prOpen: ([ $props[] | select(.phase == "PrOpen") ] | length),
         decided: ([ $props[] | select(.phase == "Merged" or .phase == "Rejected" or .phase == "Failed") ] | length) } as $rev
     # ── compositions and blueprints ────────────────────────────────────────────────────────────
-    | ([ (.allCompositions // [])[] | select(type == "object") | select(inScope) | . + {class: cclass} ]) as $comps
+    {{/* A STATUS THAT IS NOT A CURRENT READING IS UNKNOWN, as /compositions reads it: a composition on a cluster that is
+         Down, or whose placement says the copy is stale (TargetUnreachable, TargetNotFound, TargetNotSeeded,
+         MirrorFailing), keeps the Ready it had before, and counting that as OK hid the cluster behind a green tile.
+         portal.compositionPlace is the one reading of where it runs and of whether its status is trusted. */}}
+    | ([ (.definitions // [])[] | select(type == "object") | { name, ns, target } ]) as $cdsAll
+    | ([ (.targets // [])[] | select(type == "object") | { name, ns: (.namespace // ""), conn: (.conn // "") } ]) as $tgsAll
+    | ([ (.allCompositions // [])[] | select(type == "object") | select(inScope) | . + { at: compositionPlace($cdsAll; $tgsAll) } | . + {class: (if .at.untrusted then "unknown" else cclass end)} ]) as $comps
     | ([ (.definitions // [])[] | select(type == "object") | select(inScope) ]) as $defs
     # WHAT NEEDS SOMEONE: needs attention (the shared set, never paused) or is not Ready yet.
     | ([ $comps[] | select((.class | compositionNeedsAttention) or .class == "pending") ]) as $needs
@@ -425,11 +431,15 @@ spec:
       def tfind($name; $ns): ([ $tg[] | select(.name == $name) ]) as $m | (([ $m[] | select(.namespace == $ns) ] | .[0]) // ($m | .[0]));
       ([ $tg[] | select(.class | IN("down", "below", "notready")) ] | sort_by(.name)) as $badT
     | ([ $badT[] | tkey ]) as $badKeys
+    {{/* PLACEMENT PROBLEMS are core-provider's own report about a composition (its status.placement names its target and
+         the state), so they are rows whoever owns the composition. The COUNT of compositions on a cluster is another
+         thing, and is only through the owner (the labels, portal.compositionPlace): `$owned`. */}}
     | ([ $comps[] | select((.placement | type) == "object")
          | . + { pcluster: ((.placement.target // "") | if type == "string" then . else "" end), pn: placementNote(.placement; (.placement.target // "")) }
          | . + { tk: (tfind(.pcluster; .ns) | if . == null then "" else tkey end) } ]) as $placed
+    | ([ $comps[] | select(.at.found and (.at.hub | not)) | . + { tk: (tfind(.at.name; .at.ns) | if . == null then "" else tkey end) } ]) as $owned
     | ([ $placed[] | select(.pn.tone == "problem") ]) as $pprob
-    | ([ $badT[] | . as $t | ([ $placed[] | select(.tk == ($t | tkey)) ]) as $on
+    | ([ $badT[] | . as $t | ([ $owned[] | select(.tk == ($t | tkey)) ]) as $on
          | (if ($t.since | placementEpoch) != null then $t.since else "" end) as $since
          | { title: ("Cluster " + ($t | targetWhy)),
              ck: $t.name,

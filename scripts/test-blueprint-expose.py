@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Step 5 of /blueprints/onboard, Expose to tenants (the staged rollout of one blueprint), over the chart's OWN jq. Raise-only.
+
+Renders helm/blueprint-onboarding-page and runs the real programs (blueprint-expose-state's stages and filter, every widgetDataTemplate, and the expressions a
+write evaluates at submit).
+
+WHAT IT PINS, because each is a way the page could lie or lose a tenant:
+  - The state: stage (no entry is 1), the Stage 2 list, the tenant count, and the last test as "Not tested for <version>" once the record changed since
+    the run (tested-rv = the record's resourceVersion).
+  - A raise is offered only from the stage below, only for a Pass that covers the record as it is now, and never for a blueprint that could not be read.
+    A raise that is not offered says why.
+  - Tenants offered are namespaces labelled krateo.io/tenant=true that hold at least one SelfserviceKrateo, stored under their krateo.io/tenant-user label,
+    with the served version of SelfserviceKrateo resolved, never pinned.
+  - RAISE-ONLY: no widget writes `platform`, no write lowers a stage, the Stage 2 form re-sends the tenants already on the list with the new ones (so none
+    is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
+  - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 writes at once for the person's own click.
+  - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
+  - acmp's nine `blueprint-rollout:` refusals show from the prefix on, verbatim; any other failure is shown as it came.
+  - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
+
+WHAT THIS CANNOT TEST: whether acmp's guard accepts the write (it is the authority), and the apiserver's RBAC.
+Usage: test-blueprint-expose.py. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=(), valued=())
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+import _admin_reads as ar
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+JQ = os.environ.get('JQ', 'jq')
+failures = []
+
+
+def check(label, got, want):
+    if got != want:
+        failures.append(f'{label}: {got!r} != {want!r}')
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = os.path.join(tmp, 'blueprint-onboarding-page')
+        shutil.copytree(os.path.join(REPO, 'helm', 'blueprint-onboarding-page'), dst)
+        chart = os.path.join(dst, 'Chart.yaml')
+        text = open(chart).read().replace('CHART_VERSION', '0.0.1')
+        open(chart, 'w').write(text)
+        done = subprocess.run(['helm', 'template', 'blueprint-onboarding-page', dst], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
+    return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(done.stdout) if d}
+
+
+def jq(program, data):
+    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
+    return json.loads(p.stdout)
+
+
+def expr(e):
+    e = e.strip()
+    assert e.startswith('${') and e.endswith('}'), e
+    return e[2:-1]
+
+
+def tpl(doc, data, path):
+    for t in doc['spec'].get('widgetDataTemplate', []):
+        if t['forPath'] == path:
+            return jq(expr(t['expression']), data)
+    raise KeyError(path)
+
+
+DOCS = render()
+RA = DOCS[('RESTAction', 'blueprint-expose-state')]
+STAGES = {s['name']: s for s in RA['spec']['api']}
+NAME = 'blueprint-a'
+GUARD = 'blueprint-rollout:'
+
+
+def rec(rv='100', version='0.3.1', name=NAME):
+    return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{name}', 'resourceVersion': rv},
+            'data': {'chart.version': version, 'chart.digest': 'sha256:' + 'ab' * 32}}
+
+
+def tenant_ns(name, user, tenant='true'):
+    labels = {'krateo.io/tenant': tenant}
+    if user:
+        labels['krateo.io/tenant-user'] = user
+    return {'metadata': {'name': name, 'labels': labels}}
+
+
+def state(record='DEFAULT', rollout=None, tenants=3, errors=None, name=NAME, namespaces=None, selfservices=None):
+    """`tenants`: n generic tenants, each with a namespace, an owner label and a SelfserviceKrateo; or give `namespaces` and `selfservices` (the raw answers)."""
+    d = dict(errors or {})
+    d['name'] = name
+    r = rec() if record == 'DEFAULT' else record
+    if r is not None:
+        d['record'] = r
+    d['rollout'] = jq(STAGES['rollout']['filter'], {'rollout': {'data': rollout or {}}})
+    nss = namespaces if namespaces is not None else [tenant_ns(f'tenant-{i}', f'owner-{i}') for i in range(tenants)]
+    sss = selfservices if selfservices is not None else {'items': [{'metadata': {'namespace': n['metadata']['name'], 'name': 'x'}} for n in nss]}
+    d['tenantNamespaces'] = jq(STAGES['tenantNamespaces']['filter'], {'tenantNamespaces': {'items': nss}})
+    d['selfservices'] = jq(STAGES['selfservices']['filter'], {'selfservices': sss})
+    return jq(RA['spec']['filter'], d)
+
+
+PASSED = {f'{NAME}.last-test': 'Passed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-rv': '100'}
+
+
+def main():
+    # --- the state
+    s = state(rollout=PASSED)
+    check('stage 1 by default, tested, can raise to 2', (s['stage'], s['tested'], s['canStage2'], s['canStage3'], s['why']), (1, True, True, False, ''))
+    check('known, version, total', (s['known'], s['version'], s['total']), (True, '0.3.1', 3))
+    s = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'a,b'})
+    check('stage 2: the list, and Stage 3 is the raise', (s['stage'], s['tenants'], s['canStage2'], s['canStage3']), (2, ['a', 'b'], False, True))
+    s = state(rollout={**PASSED, f'{NAME}.stage': 'all', f'{NAME}.tenants': 'a,b'})
+    check('stage 3: the Stage 2 list is kept, nothing to raise', (s['stage'], s['tenants'], s['canStage2'], s['canStage3']), (3, ['a', 'b'], False, False))
+    check('a tenant list that is junk is empty', state(rollout={f'{NAME}.tenants': ',,'})['tenants'], [])
+
+    # --- a raise needs a Pass that covers the record as it is now
+    s = state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-rv': '100'})
+    check('failed test: no raise, and why', (s['canStage2'], s['why']), (False, 'Pass a sandbox test for 0.3.1 first (step 3).'))
+    s = state(record=rec(rv='101'), rollout=PASSED)
+    check('record changed since the run: not tested for it', (s['lastTest']['label'], s['canStage2']), ('Not tested for 0.3.1', False))
+    check('never tested', state(rollout={})['lastTest']['label'], 'Never tested')
+    s = state(record=None, rollout=PASSED)
+    check('record unread: nothing is offered', (s['known'], s['canStage2'], s['canStage3'], s['why']), (False, False, False, 'This blueprint could not be read, so its rollout cannot be changed.'))
+    s = state(rollout=PASSED, errors={'rolloutError': [{'code': 500, 'message': 'boom'}]})
+    check('rollout unread: nothing is offered', (s['known'], s['canStage2']), (False, False))
+    check('rollout 404 is normal', state(rollout=PASSED, errors={'rolloutError': [{'code': 404, 'message': 'not found'}]})['known'], True)
+    check('the record of another blueprint is not this one', state(record=rec(name='blueprint-b'))['known'], False)
+
+    # --- the reads: literal core paths (so the admin read role is derived from them), and the tenants
+    check('the record and the rollout are read by literal core paths', (STAGES['record']['path'], STAGES['rollout']['path']),
+          ('${ "/api/v1/namespaces/krateo-blueprint-records/configmaps/blueprint-record-" + .name }', '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout'))
+    check('tenants are selected by krateo.io/tenant=true', STAGES['tenantNamespaces']['path'], '/api/v1/namespaces?labelSelector=krateo.io%2Ftenant%3Dtrue')
+    check('the served version of SelfserviceKrateo is resolved, not pinned', 'v0-' in json.dumps(STAGES), False)
+    sel = STAGES['selfservices']['dependsOn']['iterator']
+    grp = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'version': 'v-new'}, 'versions': [{'version': 'v-old'}, {'version': 'v-new'}]}
+    vs = [{'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v-old', 'resources': [{'name': 'selfservicekrateoes'}]},
+          {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v-new', 'resources': [{'name': 'openstacks'}]}]
+    check('the version that serves the resource is read, though the preferred one does not', jq(sel, {'groups': grp, 'versions': vs}), [{'group': 'composition.krateo.io', 'version': 'v-old'}])
+    check('no version serves it: nothing is read', jq(sel, {'groups': grp, 'versions': [vs[1]]}), [])
+    opt = DOCS[('RESTAction', 'blueprint-expose-options')]
+    ostages = {x['name']: x for x in opt['spec']['api']}
+
+    def options(namespaces, selfservices):
+        d = {'tenantNamespaces': jq(ostages['tenantNamespaces']['filter'], {'tenantNamespaces': {'items': namespaces}}),
+             'selfservices': jq(ostages['selfservices']['filter'], {'selfservices': selfservices})}
+        return jq(opt['spec']['filter'], d)
+
+    nsl = [tenant_ns('tenant-a', 'owner-a'), tenant_ns('tenant-b', 'owner-b'), tenant_ns('svc-ns', 'owner-svc')]
+    ss = {'items': [{'metadata': {'namespace': 'tenant-a'}}, {'metadata': {'namespace': 'tenant-b'}}, {'metadata': {'namespace': 'tenant-a'}}]}
+    check('a tenant namespace with no SelfserviceKrateo is not offered', [o['label'] for o in options(nsl, ss)], ['tenant-a', 'tenant-b'])
+    check('the value written is the tenant-user label, never the namespace name', [(o['label'], o['value']) for o in options(nsl, ss)], [('tenant-a', 'owner-a'), ('tenant-b', 'owner-b')])
+    check('a tenant namespace without the owner label is not offered', [o['label'] for o in options([tenant_ns('tenant-a', ''), tenant_ns('tenant-b', 'owner-b')], ss)], ['tenant-b'])
+    check('nothing is offered while no SelfserviceKrateo is readable', options(nsl, {'items': []}), [])
+    check('the same set counts for the Stage 3 confirm', state(namespaces=nsl, selfservices=ss)['total'], 2)
+
+    # --- a tenant whose namespace is gone stays on the list, is said to be gone, and is written back
+    sg = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-a,owner-gone'}, namespaces=[tenant_ns('tenant-a', 'owner-a')])
+    check('a tenant whose namespace is gone is on the list and marked gone', (sg['tenants'], sg['gone']), (['owner-a', 'owner-gone'], ['owner-gone']))
+    check('a tenant that is still there is not marked gone', state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-a'}, namespaces=[tenant_ns('tenant-a', 'owner-a')])['gone'], [])
+
+    # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as acmp's onboarding data names it:
+    #     group composition.krateo.io, kind SelfserviceKrateo, resource selfservicekrateoes), and adminGroupReadAccess grants
+    #     get/list/watch on composition.krateo.io `*`, so an admin without cluster-admin CAN list them
+    check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
+    check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
+    read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
+    read_role = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), None)
+    covers = lambda verb: any('composition.krateo.io' in r.get('apiGroups', []) and '*' in r.get('resources', []) and verb in r.get('verbs', []) and not r.get('resourceNames') for r in (read_role or {}).get('rules', []))  # noqa: E731
+    check('the admins read role lists composition kinds (get, list, watch), cluster-wide', (read_role is not None, covers('get'), covers('list'), covers('watch')), (True, True, True, True))
+    check('and it is read-only', sorted({v for r in (read_role or {}).get('rules', []) if 'composition.krateo.io' in r.get('apiGroups', []) for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
+
+    # --- the widgets
+    body = DOCS[('Flex', 'blueprint-expose-body')]
+    ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
+    check('stage 1: the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
+    check('a reason is drawn first', ids(state(rollout={}))[0], 'blueprint-expose-why')
+    check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, f'{NAME}.stage': 'selected'}))[-1], 'blueprint-expose-withdraw-note')
+    st = lambda n: DOCS[('Card', f'blueprint-expose-stage-{n}')]  # noqa: E731
+    s2 = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'a'}, namespaces=[tenant_ns('tenant-a', 'a')])
+    check('live / off', [tpl(st(n), s2, 'extra') for n in (1, 2, 3)], ['Live', 'Live', 'Off'])
+    check('stage 2 form: from stage 1, and to add more at stage 2', ([i['resourceRefId'] for i in tpl(st(2), state(rollout=PASSED), 'items')], [i['resourceRefId'] for i in tpl(st(2), s2, 'items')]),
+          (['blueprint-expose-form-stage-2'], ['blueprint-expose-form-stage-2']))
+    check('stage 2 form: not from a failed test', tpl(st(2), state(rollout={}), 'items'), [])
+    check('stage 2 form: not at stage 3', tpl(st(2), state(rollout={**PASSED, f'{NAME}.stage': 'all'}), 'items'), [])
+    check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-form-stage-2'])
+    check('the gone note names the tenant', tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'description'), 'owner-gone is on the Stage 2 list but its namespace no longer exists.')
+    check('stage 3 button: only from stage 2', ([i['resourceRefId'] for i in tpl(st(3), s2, 'items')], tpl(st(3), state(rollout=PASSED), 'items')), (['blueprint-expose-enable-all'], []))
+
+    # --- the writes, and raise-only
+    form = DOCS[('Form', 'blueprint-expose-form-stage-2')]
+    btn = DOCS[('Button', 'blueprint-expose-enable-all')]
+    ov = tpl(form, s2, 'actions.rest[0].payloadToOverride')
+    check('form writes stage selected and the tenants, by the blueprint name', [o['name'] for o in ov], [f'data["{NAME}.stage"]', f'data["{NAME}.tenants"]'])
+    check('form writes selected, never platform or all', ov[0]['value'], 'selected')
+    submit = lambda picked, existing_state: jq(expr(tpl(form, existing_state, 'actions.rest[0].payloadToOverride')[1]['value']), {'json': {'tenants': picked}})  # noqa: E731
+    check('the tenants already on the list are re-sent with the new ones', submit(['b'], s2), 'a,b')
+    check('a tenant left out of the form is not taken off', submit([], s2), 'a')
+    check('picked twice, once', submit(['a', 'b'], s2), 'a,b')
+    check('from stage 1 there is nothing to keep', submit(['x', 'y'], state(rollout=PASSED)), 'x,y')
+    check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
+    check('form: the person writes at once, the label says what it does', (form['spec']['widgetData']['actions']['rest'][0]['confirmAgentOnly'], tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
+          (True, 'Enable Stage 2', 'Add tenants'))
+    check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
+    check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})
+    sel2 = lambda n: state(rollout={**PASSED, f'{NAME}.stage': 'selected'}, tenants=n)  # noqa: E731
+    check('stage 3 confirm names the count', tpl(btn, sel2(14), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 14 tenants?')
+    msg = tpl(btn, sel2(14), 'actions.rest[0].confirmation.message')
+    check('stage 3 confirm: today and later, the last test', ("today's and any created later" in msg, 'Last test: Passed' in msg), (True, True))
+    check('stage 3 always asks (not confirmAgentOnly)', btn['spec']['widgetData']['actions']['rest'][0].get('confirmAgentOnly'), None)
+    check('one tenant reads as one', tpl(btn, sel2(1), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 1 tenant?')
+    sent = {o['value'] for o in ov if o['name'].endswith('.stage"]')} | {tpl(btn, s2, 'actions.rest[0].payload')['data'][f'{NAME}.stage']}
+    check('the page can only ever send selected or all (never an unknown stage, never platform)', sent <= {'selected', 'all'}, True)
+
+    # --- the guard's refusals, verbatim, from the prefix on
+    refusal = lambda msg, d: jq(expr(d['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': {'message': msg}})  # noqa: E731
+    messages = [
+        f'{GUARD} {NAME}: unknown stage bogus; use platform, selected or all.',
+        f'{GUARD} {NAME}: lowering the stage from all to selected is not allowed. Withdrawing a blueprint is not supported yet.',
+        f'{GUARD} {NAME}: removing the stage is not allowed. Withdrawing a blueprint is not supported yet.',
+        f'{GUARD} {NAME}: the stage can be raised only after a passing test of the current blueprint record (last-test must be Passed for this version).',
+        f'{GUARD} {NAME}: stage selected needs at least one tenant.',
+        f'{GUARD} {NAME}: these tenants do not exist: owner-x, owner-y.',
+        f'{GUARD} {NAME}: removing tenants from a rollout is not allowed: owner-a, owner-b. Withdrawing a blueprint is not supported yet.',
+        f'{GUARD} {NAME}: last-test and tested-rv are written by the platform only.',
+        "blueprint-rollout: only rollout approvers can change a blueprint's stage or tenants.",
+    ]
+    for d in (form, btn):
+        for m in messages:
+            wrapped = ('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-system/blueprint-rollout was blocked due to the following policies\n\n'
+                       f'krateo-blueprint-rollout:\n  rollout: {m}')
+            check(f'{d["metadata"]["name"]}: "{m[:60]}" reads from the prefix on', refusal(wrapped, d), m)
+        check(f'{d["metadata"]["name"]}: the policy name alone is not a prefix (it contains it)', refusal('policy krateo-blueprint-rollout: failed', d), 'policy krateo-blueprint-rollout: failed')
+        check(f'{d["metadata"]["name"]}: any other failure is shown as it came', refusal('connection refused', d), 'connection refused')
+        check(f'{d["metadata"]["name"]}: no message is an empty one, not a crash', refusal(None, d), '')
+
+    # --- one ref, a PATCH of blueprint-rollout in krateo-system, and only with a blueprint
+    for d in (form, btn):
+        t = d['spec']['resourcesRefsTemplate']
+        check(f'{d["metadata"]["name"]}: the one ref', [(x['template']['id'], x['template']['resource'], x['template']['namespace'], x['template']['name'], x['template']['verb'], x['iterator']) for x in t],
+              [('rollout-cm', 'configmaps', 'krateo-system', 'blueprint-rollout', 'PATCH', '${ [ select((.name // "") != "") ] }')])
+    text = json.dumps([d['spec'] for d in DOCS.values() if d['kind'] in ('Form', 'Button', 'Card', 'Flex', 'Alert') and d['metadata']['name'].startswith('blueprint-expose')])
+    check('no widget writes the platform stage', '"platform"' in text, False)
+    check('the withdraw sentence', DOCS[('Alert', 'blueprint-expose-withdraw-note')]['spec']['widgetData']['title'], 'Withdrawing a blueprint is not supported yet')
+
+    # --- the page: step 5 only for a registered blueprint
+    page = DOCS[('Flex', 'page-blueprint-onboard')]
+    onboard = DOCS[('RESTAction', 'blueprint-onboard-state')]
+    reg = {'name': NAME, 'step': 'expose', 'record': {'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{NAME}'}, 'data': {'chart.url': 'oci://r/x', 'chart.version': '0.3.1', 'chart.digest': 'sha256:' + 'ab' * 32}}, 'username': 'admin-a'}
+    last = lambda d: [i['resourceRefId'] for i in tpl(page, jq(onboard['spec']['filter'], d), 'items')][-1]  # noqa: E731
+    check('step=expose with a record shows step 5', last(reg), 'blueprint-onboard-expose')
+    check('step=expose with no record is step 1', last({k: v for k, v in reg.items() if k != 'record'}), 'blueprint-onboard-register')
+    rail = DOCS[('Steps', 'blueprint-onboard-rail')]
+    check('the rail marks step 5', [i['status'] for i in tpl(rail, jq(onboard['spec']['filter'], reg), 'items')][-1], 'process')
+
+    for f in failures:
+        print('FAIL', f)
+    print(f'test-blueprint-expose: {len(failures)} failure(s)')
+    return len(failures)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
