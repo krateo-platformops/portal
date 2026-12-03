@@ -291,7 +291,7 @@ def main():
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
           ('/blueprints/onboard', ['name', 'step', 'url', 'version'], False))
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-onboard-continue-validate', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-expose-enable-all', 'blueprint-onboard-continue-validate', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)
