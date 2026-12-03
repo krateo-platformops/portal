@@ -40,6 +40,7 @@ annotations:
   # (the pin `snowplow-crd`, chart snowplow-crds, versioned in lockstep with snowplow). Applied before that CRD, the field is
   # silently PRUNED and the admin gate never gets an answer (the Tenants card stays hidden).
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "dashboard-tenants declares an access stage (spec.api[].access, snowplow 1.12.92) for its admin gate; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the gate never gets an answer and the Tenants card stays hidden"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"
