@@ -141,6 +141,10 @@ TAIL = ['uncheckable', 'uncheckable']
 def main():
     ids = [s['id'] for s in GUIDE['steps']]
 
+    # --- the floors the access stage needs: the snowplow that evaluates it, and the CRD that declares it (else the field is silently pruned)
+    meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'dashboard-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
+    check('the access stage needs snowplow >= 1.12.92 and its CRD (snowplow-crd) >= 1.12.92, with a reason', (meta.get('krateo.io/requires-snowplow'), meta.get('krateo.io/requires-snowplow-crd'), bool(meta.get('krateo.io/requires-snowplow-crd-reason'))),
+          ('>= 1.12.92', '>= 1.12.92', True))
     # --- the guide stage projects the steps and nothing it must not
     g = guide_stage()
     check('steps projected', [s['id'] for s in g['steps']], ids)

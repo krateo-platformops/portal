@@ -37,6 +37,11 @@ annotations:
   # 1.12.87 has the sha256 builtin (snowplow#1664); 1.12.89 has krateo.io/api-ref-on-error: template
   # (snowplow#1697), which lets the dashboard draw its default layout when dashboard-layout fails as a whole.
   krateo.io/requires-snowplow: ">= 1.12.92"
+  # The `access` stage kind also needs the RESTAction CRD that declares spec.api[].access: snowplow-crds (installer component snowplow-crd, versioned in
+  # lockstep with snowplow). An RA using `access` applied before it is upgraded has the field silently PRUNED: the admin gate reads as unanswered (the guide
+  # is shown to admins) and the access steps never tick.
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "the guide's RESTAction uses the access stage kind (spec.api[].access); a snowplow-crds older than 1.12.92 does not declare it and the apiserver silently prunes the field"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"
