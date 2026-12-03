@@ -16,6 +16,18 @@ enableAdminUser: true
 adminGroupReadAccess: false
 
 # @schema
+# description: Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.
+# type: boolean
+# @schema
+adminGroupWriteAccess: false
+
+# @schema
+# description: With adminGroupWriteAccess, ALSO render the Role and RoleBinding that let `admins` create and patch the blueprint onboarding records (ConfigMaps in `onboarding.recordsNamespace`, written by /blueprints/onboard). That namespace belongs to acmp's blueprint-rollout chart, which creates it: a Role in a namespace that does not exist yet fails the install, so this is OFF until that chart is installed (the installer turns it on with it). Ignored while adminGroupWriteAccess is false. The rules are generated like the others (scripts/derive-admin-writes.py).
+# type: boolean
+# @schema
+adminWriteBlueprintRecords: false
+
+# @schema
 # description: Enable the `cyberjoker` DEMO user (basic authentication, namespace-scoped). OFF by default — this is a sample user for demos and walkthroughs, not a platform account, so a production install should not ship it. See the template for what it grants.
 # type: boolean
 # default: false
@@ -108,3 +120,10 @@ readerGroups: []
 # @schema
 layout:
   namespace: krateo-user-layouts
+
+# @schema
+# description: Where the blueprint onboarding records live: the ConfigMaps `blueprint-record-<name>` (one per onboarded blueprint) in this namespace, written by the onboarding wizard and guarded by acmp. /blueprints reads the names there, as the caller, to tell an onboarded blueprint from one installed outside the wizard ("Not onboarded"); a caller who may not read it simply sees no stage. No schema default: the default lives here.
+# type: object
+# @schema
+onboarding:
+  recordsNamespace: krateo-blueprint-records

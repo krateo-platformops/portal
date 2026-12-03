@@ -1,0 +1,14 @@
+{{/* Why the trends stop at 7 days, whatever the 30-day availability above reads. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    text: 'The charts follow the range chip and stop at 7 days: the span metrics are kept for 7 days. The 30-day availability above comes from the daily rollup, which holds one figure per day, so it has no trend of p95 or of failures.'
+  resourcesRefs:
+    items: []

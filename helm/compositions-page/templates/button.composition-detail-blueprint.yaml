@@ -37,7 +37,7 @@ spec:
            created: every component of the installer read the installer's ("frontend 0.3.705"). */}}
       expression: >-
         ${ (.detail.status.helmChartVersion // "") as $v
-        | "Blueprint" + (if (.blueprintName // "") != "" then " " + .blueprintName else "" end) + (if $v != "" then " " + $v else "" end) }
+        | "Blueprint" + (if (.blueprintName // "") != "" then " " + .blueprintName elif .ownerKnown == false then ": owner not recorded yet" else "" end) + (if $v != "" then " " + $v else "" end) }
     - forPath: actions
       expression: '${ { navigate: [ { id: "blueprint", type: "navigate", path: (if (.blueprintHref // "") != "" then .blueprintHref else "/blueprints" end) } ] } }'
   resourcesRefs:

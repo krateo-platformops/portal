@@ -4,7 +4,8 @@
 {{/* there is no trial and `hideWhenEmpty` renders nothing. */}}
 {{/* */}}
 {{/* Colour tracks urgency: blue with more than 2 days left, orange inside the last 2 days, */}}
-{{/* red once it has ended. */}}
+{{/* red once it has ended. The browser decides it (frontend 1.8.176): the data holds the instants, */}}
+{{/* never a verdict, so it is right whenever it is read and changes at the instant with the page open. */}}
 apiVersion: widgets.templates.krateo.io/v1beta1
 kind: Listy
 metadata:
@@ -41,16 +42,13 @@ spec:
         ${ if (.trial == null) then []
            else
              .trial as $t
+             | $t.expiresAt as $e
+             | $t.warnFrom as $w
              | ($t.expiresAt | sub("T"; " ") | sub(":[0-9]{2}Z$"; " UTC")) as $when
-             | if $t.expired then
-                 [ { name: "Your trial has ended", icon: "fa-hourglass-end", color: "red",
-                     description: ("It ended on " + $when + ". Contact your platform admin to keep this environment.") } ]
-               else
-                 [ { name: ("Trial ends {ago:" + $t.expiresAt + "}"),
-                     icon: "fa-hourglass-half",
-                     color: (if $t.secondsLeft < 172800 then "orange" else "blue" end),
-                     description: ("Ends on " + $when + ". When it ends, this environment and its data are deleted.") } ]
-               end
+             | [ { name: ("{until:" + $e + "|Trial ends {ago:" + $e + "}}{from:" + $e + "|Your trial has ended}"),
+                   icon: ("{until:" + $e + "|fa-hourglass-half}{from:" + $e + "|fa-hourglass-end}"),
+                   color: ("{until:" + $w + "|blue}{from:" + $w + "|{until:" + $e + "|orange}}{from:" + $e + "|red}"),
+                   description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + ". Contact your platform admin to keep this environment.}") } ]
            end }
   resourcesRefs:
     items: []

@@ -483,10 +483,12 @@ CD_OTHER['status']['kind'] = 'AgentgatewayController'
 OTHER = {'apiVersion': 'composition.krateo.io/v0-0-9', 'kind': 'AgentgatewayController',
          'metadata': {'name': 'gw', 'namespace': NS, 'uid': '11111111-2222-4333-8444-555555555555'}}
 MANAGED = '/api/v1/namespaces/team-a/configmaps/c1-values'
+OWNER = {'krateo.io/composition-definition-name': 'keystone', 'krateo.io/composition-definition-namespace': NS}
 COMP_MANAGED = dict(COMP, status={'managed': [{'apiVersion': 'v1', 'resource': 'configmaps', 'name': 'c1-values',
-                                                'path': MANAGED}], 'conditions': []})
+                                                'path': MANAGED}], 'conditions': []},
+                    metadata=dict(COMP['metadata'], labels=OWNER))
 TWIN = {'apiVersion': COMP['apiVersion'], 'kind': COMP['kind'],
-        'metadata': {'name': 'c1', 'namespace': 'team-b', 'uid': '99999999-8888-4777-8666-555555555555'},
+        'metadata': {'name': 'c1', 'namespace': 'team-b', 'uid': '99999999-8888-4777-8666-555555555555', 'labels': OWNER},
         'status': {'managed': [{'path': '/api/v1/namespaces/team-b/configmaps/c1-values'}], 'conditions': []}}
 FOUND = {
     '/apis/composition.krateo.io/v0-0-9/agentgatewaycontrollers': {'items': [OTHER]},

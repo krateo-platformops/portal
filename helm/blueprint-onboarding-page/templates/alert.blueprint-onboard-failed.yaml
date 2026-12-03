@@ -1,0 +1,28 @@
+{{/* A chart that could not be resolved is not a failed validation: it stays in step 1 and nothing is registered. The private-registry case
+     says so in the render service's own terms (it pulls anonymously only); the service's words are shown verbatim in the details. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: The chart could not be resolved
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ .failure.title // "The chart could not be resolved" }'
+  - forPath: description
+    expression: '${ .failure.summary // "" }'
+  - forPath: rows
+    expression: '${ if (.failure.detail // "") != "" then [ { label: "Details", value: .failure.detail } ] else [] end }'
+  resourcesRefs:
+    items: []

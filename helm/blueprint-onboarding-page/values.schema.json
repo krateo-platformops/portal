@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": true,
+  "type": "object",
+  "properties": {
+    "namespace": {
+      "default": "krateo-blueprint-onboarding",
+      "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.",
+      "minLength": 1,
+      "title": "namespace",
+      "type": "string"
+    },
+    "readerGroups": {
+      "description": "Groups granted read of the onboarding page in `namespace`. Admins only. No schema default: the chart default lives in values.yaml.",
+      "items": {
+        "type": "string"
+      },
+      "title": "readerGroups",
+      "type": "array"
+    },
+    "recordsNamespace": {
+      "description": "The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), created by acmp's blueprint-rollout chart and guarded by it. Must match the portal chart's `onboarding.recordsNamespace`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "recordsNamespace",
+      "type": "string"
+    }
+  }
+}

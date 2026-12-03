@@ -85,7 +85,7 @@ def nd_cards($r; $s):
     ($r.reviews) as $p
     | (if $p.waiting == 0 then empty
        else nd_card(nd_n($p.waiting; "proposal waiting for a decision"; "proposals waiting for a decision"); ""; "";
-                    (($p.newToday | tostring) + " new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " more with a change request open" else "" end));
+                    ("{count:today:" + $p.createdAt + "} new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " more with a change request open" else "" end));
                     (if $p.decided == 0 then "Nothing has been merged or rejected yet." else nd_n($p.decided; "proposal"; "proposals") + " decided so far." end);
                     $s; "Review"; $p.waiting) end)
   else
