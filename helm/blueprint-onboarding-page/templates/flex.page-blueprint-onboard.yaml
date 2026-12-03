@@ -31,10 +31,10 @@ spec:
     - resourceRefId: blueprint-onboard-register
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
+    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .step == "expose" and .state == "registered" then [ { resourceRefId: "blueprint-onboard-expose" } ] elif .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
   resourcesRefs:
     items:
-{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" }}
+{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" "blueprint-onboard-expose:cards" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -159,6 +159,7 @@ rules:
     resources:
     - configmaps
     resourceNames:
+    - blueprint-rollout
     - portal-language
     verbs:
     - patch
