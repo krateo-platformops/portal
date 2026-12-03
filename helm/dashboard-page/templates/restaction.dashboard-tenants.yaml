@@ -23,7 +23,10 @@
      its limit, so a full namespace is not hidden by a roomy one. No quota on a resource in any namespace is
      "none"; a failed quota read is "unreadable", said on the cell, and the rows stay.
 
-     ORDER AND CAP: Critical (most first), then Warning, then name; the first 10 are rows and the rest are `more`.
+     ORDER AND CAP: Critical (most first), then Warning, then name; the first 10 are rows and the rest are `more`, with
+     `moreRoute` the dashboard scoped to the namespaces of those tenants (?projects=, comma-joined).
+     SELECTED: a row is `selected` when ?projects= (the picker's value, which reaches this RESTAction as `.projects`) is exactly
+     the tenant's namespaces; the Table marks that row (rowSelectedKey).
 
      DATA, NOT PRESENTATION: numbers, names and routes. A row's `route` is the dashboard scoped to the tenant's
      namespaces (?projects=, comma-joined), so selecting a tenant uses the Namespace picker's own scoping.
@@ -88,6 +91,7 @@ spec:
       else ([ $per[].hard ] | add) as $hard
         | (if any($per[]; .used == null) then null else ([ $per[].used ] | add) end) as $used
         | { state: "quota", hard: $hard, used: $used,
+            pct: (if $used == null or $hard <= 0 then null else ([ ($used / $hard * 100 | round), 100 ] | min) end),
             hi: any($per[]; .used != null and .hard > 0 and (.used / .hard) > 0.9),
             text: (if $unit == "cores" then
                      (if $used == null then "—" else ($used | coresText) end) + " of " + ($hard | coresText) + (if $hard == 1 then " core" else " cores" end)
@@ -97,15 +101,16 @@ spec:
                    end) }
       end;
     isAdmin as $admin
+    | (((.projects // "") | tostring | split(",") | map(select(. != "")) | unique)) as $picked
     | if ($admin | not) then
-        { admin: false, show: false, state: "hidden", error: "", total: 0, more: 0, summary: "", rows: [] }
+        { admin: false, show: false, state: "hidden", error: "", total: 0, more: 0, moreRoute: "", summary: "", rows: [] }
       else
         shortErr(.namespacesError) as $nsErr
         | shortErr(.allCompositionsError) as $cErr
         | (if (.namespaces | type) == "array" then .namespaces else null end) as $nsList
         | if $nsErr != "" or $cErr != "" or $nsList == null then
             { admin: true, show: true, state: "unreadable", error: (if $nsErr != "" then $nsErr elif $cErr != "" then $cErr else "no answer" end),
-              total: 0, more: 0, summary: "could not be read", rows: [] }
+              total: 0, more: 0, moreRoute: "", summary: "could not be read", rows: [] }
           else
             shortErr(.quotasError) as $qErr
             | (if $qErr != "" or ((.quotas | type) != "array") then true else false end) as $qFailed
@@ -125,6 +130,7 @@ spec:
                  | def n($k): [ $b[] | select(. == $k) ] | length;
                    { name: $name, namespaces: $nss,
                      route: ("/dashboard?projects=" + ($nss | join(",") | @uri)),
+                     selected: (($picked | length) > 0 and $picked == ($nss | sort)),
                      ok: n("ok"), warning: n("warning"), critical: n("critical"), unknown: n("unknown"), paused: n("paused"),
                      cpu: cell("cores"; [ $nss[] as $ns | perNs($ns; ["requests.cpu", "cpu"]) ]; $qFailed),
                      memory: cell("bytes"; [ $nss[] as $ns | perNs($ns; ["requests.memory", "memory"]) ]; $qFailed) } ]
@@ -134,6 +140,7 @@ spec:
                 error: "",
                 total: ($all | length),
                 more: ((($all | length) - cap) | if . > 0 then . else 0 end),
+                moreRoute: (if ($all | length) > cap then ("/dashboard?projects=" + ([ $all[cap:][].namespaces[] ] | unique | join(",") | @uri)) else "" end),
                 summary: ((($all | length) | tostring) + (if ($all | length) == 1 then " tenant" else " tenants" end) + " · quota now, not over time"),
                 rows: $all[0:cap] }
           end

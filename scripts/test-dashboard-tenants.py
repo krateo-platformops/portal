@@ -13,7 +13,7 @@ WHAT IT GUARDS.
     Namespaces are not tenants.
   - THE COUNTS are the Health card's states (OK, Warning, Critical, Unknown) from the same composition state,
     paused apart; the tile definitions in dashboard-inbox and the buckets here are held to the same mapping.
-  - ORDER AND CAP. Critical (most first), then Warning, then name; ten rows, then "and N more".
+  - ORDER AND CAP. Critical (most first), then Warning, then name; ten rows, then a link "and N more tenants" to the dashboard scoped to those tenants.
   - QUOTA is the tightest ResourceQuota per resource in each Namespace of the tenant, SUMMED; it is flagged
     (orange) when ANY ONE Namespace has passed 90% of its limit (exactly 90% is not past it); no quota is
     said, a failed read is said on the cell and the rows stay.
@@ -104,6 +104,10 @@ MUTATIONS = [
 ''', '''  {"id": "capacity", "label": "Capacity in use",       "open": "dashboard-section-capacity", "collapsed": "dashboard-section-capacity-collapsed", "always": false},
   {"id": "tenants",  "label": "Tenants",               "open": "dashboard-section-tenants",  "collapsed": "dashboard-section-tenants-collapsed",  "always": false},
 ''', ['placement']),
+    ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
+    ('a part of a tenant selects it', 'restaction.dashboard-tenants.yaml', '$picked == ($nss | sort)),', '($picked | length) > 0 and all($picked[]; . as $p | $nss | index($p) != null)),', ['selected']),
+    ('the link goes to the first ten, not the rest', 'restaction.dashboard-tenants.yaml', '$all[cap:][].namespaces[]', '$all[0:cap][].namespaces[]', ['cap']),
+    ('the bar fills past 100', 'restaction.dashboard-tenants.yaml', '[ ($used / $hard * 100 | round), 100 ] | min', '$used / $hard * 100 | round', ['quota flag']),
     ('route is not the picker scoping', 'restaction.dashboard-tenants.yaml', '"/dashboard?projects="', '"/dashboard?namespace="', ['click']),
 ]
 
@@ -247,12 +251,14 @@ def load():
     STAGES.update({s['name']: s for s in RA['api']})
 
 
-def tenants(namespaces=(), compositions=(), quotas=(), admin=True, errors=None):
+def tenants(namespaces=(), compositions=(), quotas=(), admin=True, errors=None, projects=None):
     """One resolve of dashboard-tenants: each stage's own filter over the raw objects, a stage whose
     iterator yields nothing making no read (READS records the ones that were made). `admin` is what snowplow's
     access stage would put at .admin[0].allowed: True, False, or None for no answer at all."""
     READS.clear()
     d = {}
+    if projects is not None:
+        d['projects'] = projects
     d['crds'] = jq(STAGES['crds']['filter'], {'crds': {'items': CRDS}})
     d['allCompositions'] = jq(STAGES['allCompositions']['filter'], {'allCompositions': {'items': list(compositions)}})
     if admin == 'empty':
@@ -364,7 +370,7 @@ def _():
           (STAGES['admin'].get('continueOnError'), STAGES['admin'].get('errorKey')), (True, 'adminError'))
     for label, kwargs in (('the check says no', {'admin': False}), ('the check has no answer', {'admin': None}), ('the check answers an empty list', {'admin': 'empty'}), ('the check FAILED (an errorKey entry, no result)', {'admin': None, 'errors': {'adminError': [{'message': 'evaluation failed'}]}})):
         out = tenants(GOOD_NS, GOOD_COMPS, quotas=[quota('tenant-acme', {'pods': '10'}, {'pods': '1'})], **kwargs)
-        check(f'{label}: nothing but the refusal is returned', out, {'admin': False, 'show': False, 'state': 'hidden', 'error': '', 'total': 0, 'more': 0, 'summary': '', 'rows': []})
+        check(f'{label}: nothing but the refusal is returned', out, {'admin': False, 'show': False, 'state': 'hidden', 'error': '', 'total': 0, 'more': 0, 'moreRoute': '', 'summary': '', 'rows': []})
         text = json.dumps(out)
         check(f'{label}: no tenant name or count is in the answer', [w for w in ('acme', 'globex', 'tenant-') if w in text], [])
         check(f'{label}: the Namespaces and the quotas are not read', READS, [])
@@ -442,12 +448,18 @@ def _():
     cs = [c for n in names for c in comps(f'tenant-{n}', healthy=1)]
     out = tenants(ns, cs)
     check('cap: ten rows of twelve, and the count of the rest', (len(out['rows']), out['total'], out['more']), (10, 12, 2))
-    check('cap: the table has ten rows and the footnote says how many are left', (len(cells(out)), resolved('dashboard-tenants-footnote', 'Paragraph', out)['text'].startswith('and 2 more tenants, in the Namespaces picker. ')), (10, True))
+    check('cap: the table has ten rows', len(cells(out)), 10)
+    check('cap: the body places the link to the rest between the table and the footnote', body_ids(out), ['dashboard-tenants-table', 'dashboard-tenants-more', 'dashboard-tenants-footnote'])
+    more = resolved('dashboard-tenants-more', 'Button', out)
+    rest = sorted(r for r in names if f't{names.index(r):02d}' not in [row['name'] for row in out['rows']])
+    check('cap: the link says how many are left and goes to the dashboard scoped to their Namespaces, comma-joined',
+          (more['label'], more['actions']['navigate'][0]['path'], more['type']),
+          ('and 2 more tenants →', '/dashboard?projects=' + ','.join(f'tenant-{n}' for n in rest).replace(',', '%2C'), 'link'))
     check('cap: the summary counts all twelve', section_panels(out, 'dashboard-tenants')[0]['extra'], '12 tenants · quota now, not over time')
     out = tenants(ns[:10], cs[:10])
-    check('cap: exactly ten is ten rows and no "and N more"', (len(out['rows']), out['more'], resolved('dashboard-tenants-footnote', 'Paragraph', out)['text'].startswith('Sorted by')), (10, 0, True))
+    check('cap: exactly ten is ten rows, no link, and no route to the rest', (len(out['rows']), out['more'], out['moreRoute'], body_ids(out)), (10, 0, '', ['dashboard-tenants-table', 'dashboard-tenants-footnote']))
     out = tenants(ns[:11], cs[:11])
-    check('cap: eleven leaves one, singular', resolved('dashboard-tenants-footnote', 'Paragraph', out)['text'].startswith('and 1 more tenant, in the Namespaces picker. '), True)
+    check('cap: eleven leaves one, singular', resolved('dashboard-tenants-more', 'Button', out)['label'], 'and 1 more tenant →')
 
 
 @case('quota sum')
@@ -484,9 +496,16 @@ def _():
     zed = next(r for r in out['rows'] if r['name'] == 'zed')
     check('quota flag: exactly 90% is not past it; 95% is', (zed['cpu']['hi'], zed['memory']['hi']), (False, True))
     c = {r['tenant']['stringValue']: r for r in cells(out)}
-    check('quota flag: a flagged cell is an orange tag, an unflagged one plain text, "No quota" faint',
+    check('quota flag: a quota cell is a meter, orange when flagged and neutral when not',
           [(c['acme']['cpu']['kind'], c['acme']['cpu'].get('color')), (c['zed']['cpu']['kind'], c['zed']['cpu'].get('color'))],
-          [('tag', 'orange'), ('jsonSchemaType', None)])
+          [('meter', 'orange'), ('meter', None)])
+    check('quota flag: the bar is filled to used/limit, summed (11%, 90%), the reading above it, the tooltip saying why it is orange',
+          [(c[t]['cpu']['stringValue'], c[t]['cpu']['label'], c[t]['cpu']['tooltip']) for t in ('acme', 'zed')],
+          [('11', '4.8 of 44 cores', '11% of the limit; one of its Namespaces has passed 90%'), ('90', '9 of 10 cores', '90% of the limit')])
+    out = tenants(ns[:1], comps('tenant-a1', healthy=1), [quota('tenant-a1', {'requests.cpu': '1'}, {'requests.cpu': '3'})])
+    check('quota flag: a bar never fills past 100%', cells(out)[0]['cpu']['stringValue'], '100')
+    out = tenants(ns[:1], comps('tenant-a1', healthy=1), [])
+    check('quota flag: no quota is muted text, not an empty bar', (cells(out)[0]['cpu']['kind'], cells(out)[0]['cpu']['stringValue'], cells(out)[0]['cpu'].get('color')), ('jsonSchemaType', 'No quota', 'faint'))
 
 
 @case('empty')
@@ -518,6 +537,7 @@ def _():
     check('click: the Table navigates by the row\'s route cell, used as built', table['rowNavigateTo'], '{route}')
     check('click: a tenant\'s route is the dashboard scoped to its Namespaces, comma-joined', {r['tenant']['stringValue']: r['route']['stringValue'] for r in cells(out)},
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
+    check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
     check('click: the columns, in the order of the mockup', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
 
 
@@ -535,6 +555,22 @@ def strict(schema):
     if isinstance(schema, list):
         return [strict(x) for x in schema]
     return schema
+
+
+@case('selected')
+def _():
+    ns = [ns_obj('tenant-a1', 'true', 'acme'), ns_obj('tenant-a2', 'true', 'acme'), ns_obj('tenant-g', 'true', 'globex')]
+    cs = comps('tenant-a1', healthy=1)
+
+    def marks(projects):
+        return {r['tenant']['stringValue']: r['selected']['stringValue'] for r in cells(tenants(ns, cs, projects=projects))}
+    check('selected: nothing picked, nothing selected', marks(None), {'acme': 'false', 'globex': 'false'})
+    check('selected: the picker at one tenant\'s Namespace selects it, and only it', marks('tenant-g'), {'acme': 'false', 'globex': 'true'})
+    check('selected: a tenant with two Namespaces is selected by both, in any order', (marks('tenant-a1,tenant-a2'), marks('tenant-a2,tenant-a1')),
+          ({'acme': 'true', 'globex': 'false'}, {'acme': 'true', 'globex': 'false'}))
+    check('selected: a part of a tenant\'s Namespaces, or more than a tenant\'s, selects none', (marks('tenant-a1'), marks('tenant-g,tenant-a1')),
+          ({'acme': 'false', 'globex': 'false'}, {'acme': 'false', 'globex': 'false'}))
+    check('selected: all Namespaces is no selection', marks(''), {'acme': 'false', 'globex': 'false'})
 
 
 def crd_case(crds_dir):

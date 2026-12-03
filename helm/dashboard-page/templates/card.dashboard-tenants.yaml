@@ -10,8 +10,10 @@
      WHERE IT IS PLACED. In a person's layout it is the section `tenants` (collapse.dashboard-sections.yaml: hide,
      move, fold, after Health of compositions). Where personalization is not enabled the root is today's dashboard,
      and the inbox body places `dashboard-tenants` (the same Collapse, with no menu) after the Health card.
-     QUOTA CELLS are text: a Table has no neutral meter, and its `bar` cell is a reconciliation gauge with a target at
-     100%. A resource past 90% in any one of the tenant's Namespaces is an orange tag, otherwise plain text. */}}
+     QUOTA CELLS are `meter` cells (frontend 1.8.181): the reading ("7.5 of 8 cores") above a thin bar filled to used/limit, neutral,
+     and orange when ANY one of the tenant's Namespaces has passed 90% of its limit (the tooltip says so). A resource with no
+     quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
+     THE SELECTED ROW is the tenant whose Namespaces are exactly the picker's ?projects= (`rowSelectedKey`, frontend 1.8.181). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -28,11 +30,12 @@ spec:
     variant: borderless
     allowedResources:
     - tables
+    - buttons
     - paragraphs
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" }, { resourceRefId: "dashboard-tenants-footnote" } ] elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
+    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "dashboard-tenants-more" } ] else [] end) + [ { resourceRefId: "dashboard-tenants-footnote" } ] elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
   resourcesRefs:
     items:
     - id: dashboard-tenants-table
@@ -40,6 +43,12 @@ spec:
       name: dashboard-tenants-table
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: dashboard-tenants-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-more
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: dashboard-tenants-footnote
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -73,6 +82,8 @@ spec:
     size: small
     {{/* The whole template is one placeholder, so the row's `route` cell is the path as built (its query kept). */}}
     rowNavigateTo: '{route}'
+    {{/* The row whose `selected` cell reads "true" is the picked tenant (frontend 1.8.181). */}}
+    rowSelectedKey: selected
     columns:
     - valueKey: tenant
       title: Tenant
@@ -96,14 +107,49 @@ spec:
     expression: >-
       ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
            + (if $v == 0 then { color: "faint" } elif $mark != "" then { color: $mark } else {} end);
-         def quota($k; $c): if $c.hi then { valueKey: $k, kind: "tag", stringValue: $c.text, color: "orange" }
+         def quota($k; $c): if $c.state == "quota" and $c.pct != null
+                            then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.text,
+                                   tooltip: (($c.pct | tostring) + "% of the limit" + (if $c.hi then "; one of its Namespaces has passed 90%" else "" end)) }
+                                 + (if $c.hi then { color: "orange" } else {} end)
                             else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.text }
                                  + (if $c.state == "quota" then {} else { color: "faint" } end) end;
          [ (.rows // [])[]
            | [ { valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name, secondaryText: (.namespaces | join(", ")) },
                num("ok"; .ok; ""), num("warning"; .warning; "orange"), num("critical"; .critical; "red"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
                quota("cpu"; .cpu), quota("memory"; .memory),
-               { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route } ] ] }
+               { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route },
+               { valueKey: "selected", kind: "jsonSchemaType", type: "string", stringValue: (if .selected then "true" else "false" end) } ] ] }
+  resourcesRefs:
+    items: []
+---
+{{/* "and N more tenants": the dashboard scoped to the Namespaces of the tenants the first ten leave out. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: ""
+    type: link
+    size: middle
+    clickActionId: more
+    actions:
+      navigate:
+        - id: more
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+    - forPath: label
+      expression: '${ "and " + ((.more // 0) | tostring) + " more " + (if (.more // 0) == 1 then "tenant" else "tenants" end) + " →" }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "more", type: "navigate", path: (if (.moreRoute // "") != "" then .moreRoute else "/dashboard" end) } ] } }'
   resourcesRefs:
     items: []
 ---
@@ -124,7 +170,7 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ (if (.more // 0) > 0 then "and " + (.more | tostring) + " more " + (if .more == 1 then "tenant" else "tenants" end) + ", in the Namespaces picker. " else "" end) + "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces, orange when any one of them has passed 90%. Tenants only: other Namespaces are in the totals above." }'
+    expression: '${ "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces, orange when any one of them has passed 90%. Tenants only: other Namespaces are in the totals above." }'
   resourcesRefs:
     items: []
 ---
