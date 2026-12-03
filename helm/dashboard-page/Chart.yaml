@@ -37,8 +37,8 @@ annotations:
   # 1.12.92 has the `access` stage kind (snowplow#1731), which the Tenants card's admin gate is (portal.adminAccessStage).
   krateo.io/requires-snowplow: ">= 1.12.92"
   # The `access` field of a RESTAction stage is in the snowplow-crd component from the version that goes with snowplow 1.12.92
-  # (the pin `snowplow-crd`, chart snowplow-crds, which moves in lockstep with snowplow). Applied before that CRD, the field is
-  # silently PRUNED and the admin gate never gets an answer (the Tenants card stays hidden). TODO: confirm the exact version.
+  # (the pin `snowplow-crd`, chart snowplow-crds, versioned in lockstep with snowplow). Applied before that CRD, the field is
+  # silently PRUNED and the admin gate never gets an answer (the Tenants card stays hidden).
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
