@@ -21,7 +21,9 @@
          with its own samples. The slot shows the layout with the MOST samples, and its tooltip says so ("the
          larger of 2 bucket layouts in this slot (S of T calls)"); a tie takes the first. Percentiles of two layouts
          cannot be combined, and the larger one is the better estimate of the slot.
-     Every point carries `tip`, the sentence the tooltip adds under its value: the interval and the calls. */}}
+     Every latency point carries `interval` ("between 2.0 s and 2.5 s"), `calls` ("31 calls") and, in the two special
+     slots above, a short `note`; every share point carries `failed` ("3 of 9,000 calls"): the rows the tooltip adds
+     under the value (tooltipFields). Short on purpose: the tooltip cuts a long value with an ellipsis. */}}
 {{- define "obs-slo-series.window" -}}
 (.range // "24h") as $r | ({"1h": [120, 30], "6h": [600, 36], "24h": [1800, 48], "7d": [14400, 42]}[$r] // [1800, 48]) as $sn | $sn[0] as $step | $sn[1] as $n | (now | floor) as $t | ((($t / $step) | floor) * $step) as $cur | "/?default_format=JSON&output_format_json_quote_denormals=1&param_step=" + ($step | tostring) + "&param_start=" + (($cur - ($n - 1) * $step) | strftime("%Y-%m-%d %H:%M:%S")) + "&param_end=" + (($cur + $step) | strftime("%Y-%m-%d %H:%M:%S")) + "&query="
 {{- end }}
@@ -63,11 +65,11 @@ def latline($name; $rows):
           | ([ $xs[] | .samples | num ] | add) as $all
           | ($r.p95_lower_ms | num) as $lo
           | (if $r.p95_ms == null
-             then {v: $lo, tip: ("at or above " + ($lo | durationLabel) + ", drawn at " + ($lo | durationLabel))}
-             else {v: ($r.p95_ms | num), tip: ("between " + ($lo | durationLabel) + " and " + (($r.p95_ms | num) | durationLabel))} end) as $p
-          | {t: $t, series: $name, v: $p.v,
-             tip: ($p.tip + " · " + ($n | commas) + (if $n == 1 then " call" else " calls" end)
-                   + (if ($xs | length) > 1 then " · the larger of " + ($xs | length | tostring) + " bucket layouts in this slot (" + ($n | commas) + " of " + ($all | commas) + " calls)" else "" end))}
+             then {v: $lo, interval: ("at or above " + ($lo | durationLabel)), note: ("drawn at " + ($lo | durationLabel))}
+             else {v: ($r.p95_ms | num), interval: ("between " + ($lo | durationLabel) + " and " + (($r.p95_ms | num) | durationLabel))} end) as $p
+          | ({t: $t, series: $name, v: $p.v, interval: $p.interval, calls: (($n | commas) + (if $n == 1 then " call" else " calls" end))}
+             + (if ($xs | length) > 1 then {note: ("larger of " + ($xs | length | tostring) + " layouts (" + ($n | commas) + "/" + ($all | commas) + ")")}
+                elif $p.note then {note: $p.note} else {} end))
             + (if $t == $cur then {slot: "partial"} else {} end)
         end ];
 def shareline($name; $rows):
@@ -77,7 +79,7 @@ def shareline($name; $rows):
       | if ($xs | length) != 1 or (($xs[0].failure_share | num) == null) then {t: $t, series: $name, v: null, slot: "missing"}
         else $xs[0] as $r
           | {t: $t, series: $name, v: ((($r.failure_share | num) * 1000000 | round) / 10000),
-             tip: (($r.failed | num | round | commas) + " of " + ($r.total | num | round | commas) + (if ($r.total | num) == 1 then " call" else " calls" end))}
+             failed: (($r.failed | num | round | commas) + " of " + ($r.total | num | round | commas) + (if ($r.total | num) == 1 then " call" else " calls" end))}
             + (if $t == $cur then {slot: "partial"} else {} end)
         end ];
 def lines($rows; key; v): ($rows | map(key) | unique) as $names | [ $names[] as $nm | line($nm; ($rows | map(select(key == $nm))); v) ] | add // [];
@@ -93,10 +95,10 @@ def chart($rows; $data; $failed; $target):
      dashed reference line (a G2 lineY annotation, in the object form: LineChart turns a bare number in an
      annotation into a Date under xTimeUnit). Colours are palette names. */}}
 {{- define "obs-slo-series.charts" -}}
-- {key: uiP95, name: ui-p95, ra: obs-slo-series, title: "UI · p95 per interaction · target ≤ 2 s", height: 200, target: 2000, targetLabel: "target 2 s", yTitle: ms, colors: {Page load: cyan, Open a composition: magenta, Submit a form: violet, Publish a page: olive}, legend: true, valueFormat: "{value} ms", tip: "p95 falls in", note: "Each point is the upper edge of the bucket that holds p95: the real value is between it and the edge below, which the tooltip gives with the number of calls. A p95 above 10 s has no upper edge: it is drawn at 10 s, and the tooltip says so.", empty: "krateo-frontend sent no spans. It sends none while its OTEL_COLLECTOR_URL is empty, which is the default; if that is set, nobody used the portal in this window."}
-- {key: apiP95, name: api-p95, ra: obs-slo-series, title: "API · p95 · target ≤ 500 ms", height: 160, target: 500, targetLabel: "target 500 ms", yTitle: ms, colors: {"snowplow, every route": cyan}, legend: false, valueFormat: "{value} ms", tip: "p95 falls in", note: "The upper edge of the bucket that holds p95, over every snowplow request; the tooltip gives the interval and the number of calls.", empty: "The collector stored no snowplow span metrics in this window."}
-- {key: apiFail, name: api-fail, ra: obs-slo-series, title: "API · failure share · objective ≤ 0.1 %", height: 160, target: 0.1, targetLabel: "objective 0.1 %", yTitle: "%", colors: {snowplow: magenta}, legend: false, valueFormat: "{value} %", tip: "Failed", note: "5xx or no response, over every snowplow request; the tooltip gives the count. 4xx is not a failure.", empty: "The collector stored no snowplow span metrics in this window."}
-- {key: wfFail, name: wf-fail, ra: obs-slo-series, title: "UI · widget fetch failure share", height: 160, yTitle: "%", colors: {widget fetch: violet}, legend: false, valueFormat: "{value} %", tip: "Failed", note: "5xx or no response; the tooltip gives the count. 4xx is not a failure.", empty: "krateo-frontend sent no widget fetches in this window."}
+- {key: uiP95, name: ui-p95, ra: obs-slo-series, title: "UI · p95 per interaction · target ≤ 2 s", height: 200, target: 2000, targetLabel: "target 2 s", yTitle: ms, colors: {Page load: cyan, Open a composition: magenta, Submit a form: violet, Publish a page: olive}, legend: true, valueFormat: "{value} ms", tips: [{field: interval, label: "p95 in"}, {field: calls, label: calls}, {field: note, label: note}], note: "Each point is the upper edge of the bucket that holds p95: the real value is between it and the edge below, which the tooltip gives with the number of calls. A p95 above 10 s has no upper edge: it is drawn at 10 s, and the tooltip says so.", empty: "krateo-frontend sent no spans. It sends none while its OTEL_COLLECTOR_URL is empty, which is the default; if that is set, nobody used the portal in this window."}
+- {key: apiP95, name: api-p95, ra: obs-slo-series, title: "API · p95 · target ≤ 500 ms", height: 160, target: 500, targetLabel: "target 500 ms", yTitle: ms, colors: {"snowplow, every route": cyan}, legend: false, valueFormat: "{value} ms", tips: [{field: interval, label: "p95 in"}, {field: calls, label: calls}, {field: note, label: note}], note: "The upper edge of the bucket that holds p95, over every snowplow request; the tooltip gives the interval and the number of calls.", empty: "The collector stored no snowplow span metrics in this window."}
+- {key: apiFail, name: api-fail, ra: obs-slo-series, title: "API · failure share · objective ≤ 0.1 %", height: 160, target: 0.1, targetLabel: "objective 0.1 %", yTitle: "%", colors: {snowplow: magenta}, legend: false, valueFormat: "{value} %", tips: [{field: failed, label: Failed}], note: "5xx or no response, over every snowplow request; the tooltip gives the count. 4xx is not a failure.", empty: "The collector stored no snowplow span metrics in this window."}
+- {key: wfFail, name: wf-fail, ra: obs-slo-series, title: "UI · widget fetch failure share", height: 160, yTitle: "%", colors: {widget fetch: violet}, legend: false, valueFormat: "{value} %", tips: [{field: failed, label: Failed}], note: "5xx or no response; the tooltip gives the count. 4xx is not a failure.", empty: "krateo-frontend sent no widget fetches in this window."}
 - {key: wf4xx, name: wf-4xx, ra: obs-slo-series, title: "UI · widget fetch 4xx (not failures)", height: 160, yTitle: calls, legend: true, note: "Calls per point, one line per status code.", empty: "No widget fetch answered 4xx in this window, or krateo-frontend sent none."}
 - {key: spans, name: spans, ra: obs-slo-diagnostics, diag: true, title: "SLI spans counted, by span name", height: 160, yTitle: calls, legend: true, note: "The traffic behind every SLI above.", empty: "No SLI span was counted in this window."}
 - {key: attrs, name: attrs, ra: obs-slo-diagnostics, diag: true, title: "RUM attributes dropped by snowplow", height: 160, yTitle: attributes, colors: {dropped attributes: olive}, legend: false, note: "The increase of snowplow's cumulative counter, per point.", empty: "snowplow reported no dropped-attribute counter in this window."}

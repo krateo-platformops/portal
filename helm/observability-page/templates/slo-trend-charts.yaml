@@ -80,10 +80,12 @@ spec:
     {{- if $c.valueFormat }}
     valueFormat: {{ $c.valueFormat | quote }}
     {{- end }}
-    {{- if $c.tip }}
+    {{- if $c.tips }}
     tooltipFields:
-    - field: tip
-      label: {{ $c.tip | quote }}
+    {{- range $f := $c.tips }}
+    - field: {{ $f.field }}
+      label: {{ $f.label | quote }}
+    {{- end }}
     {{- end }}
     {{- if $c.target }}
     annotations:
