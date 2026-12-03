@@ -12,8 +12,9 @@
        approved       the record carries approved.digest: the blueprint was approved at a digest (Approve writes approved.by/at/version/digest together)
        lastTest       the run's result, "Not tested for the approved version" once the platform's `<name>.tested-digest` is not the approved digest
        tested         `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest: the only state a stage can be raised from. It is
-                      acmp's guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised, and approving, then registering a newer
-                      version, leaves the test pointing at the old digest: no raise. (There is NO resourceVersion comparison: approving patches the record and would deadlock it.)
+                      acmp's guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised. Registering a newer version does NOT change the
+                      approved digest, so the raise stays (the approved one is what was tested); APPROVING the newer one moves approved.digest, and the test then points at the old
+                      digest: no raise until the newer approved version is tested. (There is NO resourceVersion comparison: approving patches the record and would deadlock it.)
        canStage2/3    which raise is offered: Stage 2 from Stage 1 when tested, Stage 3 from Stage 2 when tested. A stage is never lowered here.
        why            the sentence under a raise that is not offered
      A record or a rollout ConfigMap that could not be read leaves `known` false and every raise off: the page never offers a write for a blueprint it could

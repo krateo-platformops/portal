@@ -9,8 +9,9 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
     `<name>.tested-digest` is not the record's approved.digest.
   - A raise is offered only from the stage below, only when `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest
     (acmp's guard, mirrored; NO resourceVersion comparison: approving patches the record and would deadlock it), and never for a blueprint that could not be
-    read. An unapproved record says "Approve it first."; otherwise "Pass a sandbox test of the approved version first (step 3)."; approved, then a newer
-    version registered, leaves the test pointing at the old digest: refused, with that reason.
+    read. An unapproved record says "Approve it first."; otherwise "Pass a sandbox test of the approved version first (step 3)."; a newer version
+    registered but not approved leaves the approved digest, and so the raise, as it was; APPROVING the newer one moves approved.digest, the test points at the old
+    digest, and the raise is refused with that reason until the newer approved version is tested.
   - Tenants offered are namespaces labelled krateo.io/tenant=true that hold at least one SelfserviceKrateo, stored under their krateo.io/tenant-user label,
     with the served version of SelfserviceKrateo resolved, never pinned.
   - RAISE-ONLY: no widget writes `platform`, no write lowers a stage, the Stage 2 form re-sends the tenants already on the list with the new ones (so none
