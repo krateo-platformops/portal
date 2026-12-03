@@ -605,6 +605,7 @@ def _():
         check(f'the RESTAction always says its state ({kw})', 'state' in layout_out(**kw), True)
     meta = open(os.path.join(REPO, 'helm', 'dashboard-page', 'Chart.yaml'), encoding='utf-8').read()
     check('the chart needs a snowplow that has the annotation and the access stage kind', 'krateo.io/requires-snowplow: ">= 1.12.92"' in meta, True)
+    check('and the snowplow CRDs that admit the access stage (applied before them, the field is pruned)', 'krateo.io/requires-snowplow-crd: ">= 1.12.92"' in meta, True)
 
 
 @case('a layout that cannot be computed gives the default dashboard and a Customize that says why')
