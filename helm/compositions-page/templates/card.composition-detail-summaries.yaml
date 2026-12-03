@@ -138,10 +138,9 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       expression: >-
-        ${ (.n // 0) as $n
-        | (.p95 // null) as $p
+        ${ {{ include "duration.label" . }} (.n // 0) as $n
         | [ { line: (($n | tostring) + (if $n == 1 then " reconcile" else " reconciles" end)), icon: "fa-arrows-rotate", route: "?tab=Activity" },
-            { line: ("p95 " + (if $p == null then "—" elif $p >= 1000 then ((($p / 100) | round) / 10 | tostring) + " s" else (($p | round) | tostring) + " ms" end)), icon: "fa-gauge", route: "?tab=Activity" },
+            { line: ("p95 " + (.p95 | durationLabel)), icon: "fa-gauge", route: "?tab=Activity" },
             { line: ("last " + (if (.last // "") == "" then "—" else "{ago:" + .last + "}" end)), icon: "fa-clock", route: "?tab=Activity" } ] }
   resourcesRefs:
     items: []
