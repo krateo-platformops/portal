@@ -1,0 +1,29 @@
+{{/* Validate again: reads the state again (a GET of the RESTAction, which refreshes the page's widgets), as the portal's other Try again buttons do. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-validate-again
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  widgetData:
+    label: Validate again
+    type: default
+    icon: fa-rotate-right
+    clickActionId: again
+    actions:
+      rest:
+        - id: again
+          type: rest
+          resourceRefId: onboard-state-read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: onboard-state-read
+        apiVersion: templates.krateo.io/v1
+        name: blueprint-onboard-state
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

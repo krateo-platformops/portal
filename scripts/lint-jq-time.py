@@ -10,20 +10,27 @@ The portal's frontend writes a time itself, in the viewer's zone and from the vi
 (RFC 3339) time it is handed (frontend ui/src/utils/dateFormat.ts, components/TimeText):
   - `{ago:<ISO>}`, `{age:<ISO>}`, `{moment:<ISO>}`, `{date:<ISO>}` inside the text of an Alert, Paragraph, Tag,
     PageHeader subtitle, Card extra, or a Listy / Collapse text slot;
-  - `format: ago | age | moment | date` on a Descriptions item, a Table cell or a Statistic value.
+  - `format: ago | age | moment | date` on a Descriptions item, a Table cell or a Statistic value;
+  and, for a VERDICT, the browser decides from the instants jq sends (frontend 1.8.176, utils/timeSwitch):
+  - `{until:<ISO>|text}` / `{from:<ISO>|text}` in any text, colour or icon value: the text while now is before the
+    time / from the time on (nestable: `{until:E|Ends {ago:E}}{from:E|Ended}`);
+  - `{count:today:<ISO>,<ISO>,...}`: how many of the times fall on the viewer's own day;
+  - `showFrom` / `showUntil` on an entry of a Card, Flex, Col or Row's `items`: the entry is there from / until then.
 So jq passes the time THROUGH, as the ISO string, and never subtracts it from now.
 
 WHAT THIS CHECKS, on every jq program every chart in helm/ renders (a RESTAction's filters, iterators, paths
-and payloads, and every widgetDataTemplate expression and `${ ... }` string):
+payloads and headers, every widgetDataTemplate expression, and every `${ ... }` anywhere in a string of a widget's
+spec: widgetData, resourcesRefs, resourcesRefsTemplate):
   1. A string literal that says an age: the word `ago` (outside a `{ago:...}` token and not the bare literal
      "ago" that names a `format`), or `just now`. No allowlist: use the browser's tokens.
   2. jq's `now` itself (not `.now`, `$now`, a key, or text in a string). It is allowed only for a document
      named in scripts/jq-now-allowed.txt, with a category and the reason:
-        window      a query or series window ending now (a ClickHouse query, a bucket axis, a "since" cut);
+        window      a query or series window ending now (a ClickHouse query, a bucket axis, a "since" cut), or a
+                    MEMBERSHIP: which rows a list or chip shows. Resolved live on every view, never cached (snowplow #1704);
         unique      a value made unique per call (a name suffix), never shown as a time;
         stamp       a time WRITTEN to a resource (restartedAt), not read back as an age;
-        verdict     a threshold judgment (expired, overdue, under 48 h, within 24 h, today): FROZEN WHILE
-                    CACHED, and not fixable without a client-side threshold, so each needs a decision.
+        verdict     a threshold judgment whose answer is shown (expired, overdue, under 48 h, today): move it to the
+                    browser with the tokens above; an entry here is a decision not made yet.
      An allowlisted document that no longer reads `now` is an error (the entry is stale), so the list only
      shrinks by deleting entries and only grows by writing one down.
 
@@ -119,7 +126,7 @@ def scan(program):
 
 AGO = re.compile(r'\bago\b', re.I)
 JUST_NOW = re.compile(r'\bjust now\b', re.I)
-TOKEN = re.compile(r'\{(?:ago|age|moment|date):[^}]*(?:\}|$)')
+TOKEN = re.compile(r'\{(?:ago|age|moment|date|until|from|count):[^}]*(?:\}|$)')
 
 
 def age_literals(literals):
@@ -149,49 +156,88 @@ def render(chart_dir, extra):
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
 
 
-def unwrap(s):
-    t = s.strip()
-    return t[2:-1] if t.startswith('${') and t.endswith('}') else None
+def embedded(s):
+    """Every jq program in one string: the brace-balanced `${ ... }` occurrences, wherever they sit in it.
+
+    The evaluators (plumbing jqutil.MaybeQuery in snowplow, the frontend's own template reader) find a `${` ANYWHERE in
+    a string and read to its balancing `}`, so `"/api?since=${ now }"` is a program as much as `"${ now }"` is. An
+    unbalanced `${` is read to the end of the string: a lint reads more than the evaluator, never less."""
+    out, i = [], 0
+    while True:
+        start = s.find('${', i)
+        if start == -1:
+            return out
+        start += 2
+        depth, end = 1, start
+        while end < len(s):
+            if s[end] == '{':
+                depth += 1
+            elif s[end] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        out.append(s[start:end].strip())
+        i = end + 1
+
+
+def walk(v, path, out, skip=()):
+    """Every `${ ... }` program in every string under v. `skip` is a set of paths not to enter."""
+    if path in skip:
+        return
+    if isinstance(v, dict):
+        for k, x in v.items():
+            walk(x, f'{path}.{k}', out, skip)
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            walk(x, f'{path}[{i}]', out, skip)
+    elif isinstance(v, str):
+        for prog in embedded(v):
+            out.append((path, prog))
 
 
 def programs(doc):
-    """(where, program) for every jq program in a rendered document."""
+    """(where, program) for every jq program in a rendered document.
+
+    A RESTAction: spec.filter; per stage the raw programs (filter, dependsOn.iterator, userAccessFilter resourcesFrom /
+    namespaceFrom / nameFrom) and every `${}` in every other string of the stage (path, payload, headers, endpointRef,
+    verb, ...). Anything else, a widget: the `expression` of each widgetDataTemplate entry, and every `${}` in every
+    string of the rest of spec (widgetData, resourcesRefs, resourcesRefsTemplate: iterator and the template's id,
+    apiVersion, name, namespace, resource, ...), so a key a future widget adds is read too."""
     kind = doc.get('kind', '')
     spec = doc.get('spec') or {}
     out = []
+    skip = {'spec.widgetDataTemplate'}
     if kind == 'RESTAction':
+        skip |= {'spec.api', 'spec.filter'}
         if isinstance(spec.get('filter'), str):
             out.append(('filter', spec['filter']))
-        for step in spec.get('api') or []:
+        for n, step in enumerate(spec.get('api') or []):
             name = step.get('name', '?')
-            for key in ('filter', 'payload'):
-                v = step.get(key)
-                if isinstance(v, str):
-                    out.append((f'{name}.{key}', unwrap(v) if key == 'payload' and unwrap(v) is not None else v if key == 'filter' else None))
-            if isinstance(step.get('path'), str) and unwrap(step['path']) is not None:
-                out.append((f'{name}.path', unwrap(step['path'])))
+            raw = {}
+            if isinstance(step.get('filter'), str):
+                raw['filter'] = step['filter']
             dep = step.get('dependsOn') or {}
             if isinstance(dep.get('iterator'), str):
-                out.append((f'{name}.iterator', dep['iterator']))
+                raw['iterator'] = dep['iterator']
             uaf = step.get('userAccessFilter') or {}
-            for key in ('resourcesFrom', 'namespaceFrom', 'namesFrom'):
+            for key in ('resourcesFrom', 'namespaceFrom', 'nameFrom'):
                 if isinstance(uaf.get(key), str):
-                    out.append((f'{name}.userAccessFilter.{key}', uaf[key]))
+                    raw[f'userAccessFilter.{key}'] = uaf[key]
+            for key, prog in raw.items():
+                out.append((f'{name}.{key}', prog))
+            stage = []
+            walk(step, '', stage, skip={'.filter', '.dependsOn.iterator', '.userAccessFilter.resourcesFrom',
+                                        '.userAccessFilter.namespaceFrom', '.userAccessFilter.nameFrom'})
+            out += [(f'{name}{w}', p) for w, p in stage]
     for entry in spec.get('widgetDataTemplate') or []:
         if isinstance(entry, dict) and isinstance(entry.get('expression'), str):
-            out.append((f'widgetDataTemplate[{entry.get("forPath", "?")}]', unwrap(entry['expression']) or entry['expression']))
-
-    def walk(v, path):
-        if isinstance(v, dict):
-            for k, x in v.items():
-                walk(x, f'{path}.{k}')
-        elif isinstance(v, list):
-            for i, x in enumerate(v):
-                walk(x, f'{path}[{i}]')
-        elif isinstance(v, str) and unwrap(v) is not None and not path.startswith('spec.widgetDataTemplate'):
-            out.append((path, unwrap(v)))
-    for key in ('widgetData', 'resourcesRefs'):
-        walk(spec.get(key), f'spec.{key}')
+            where = f'widgetDataTemplate[{entry.get("forPath", "?")}]'
+            for prog in embedded(entry['expression']) or [entry['expression']]:
+                out.append((where, prog))
+    rest = []
+    walk(spec, 'spec', rest, skip)
+    out += rest
     return [(w, p) for w, p in out if isinstance(p, str)]
 
 
@@ -248,6 +294,10 @@ def controls():
     check('now after a pipe', '$x | now', False, True)
     check('an {ago:} token', '"Opened {ago:" + $iso + "}"', False, False)
     check('an {age:} token', '"for {age:" + .at + "}"', False, False)
+    check('a {count:today:} token', '"{count:today:" + .createdAt + "} new today"', False, False)
+    check('an {until:}/{from:} token', '"{until:" + .end + "|ends}{from:" + .end + "|ended}"', False, False)
+    check('an {until:} token holding an {ago:} token', '"{until:" + .end + "|Trial ends {ago:" + .end + "}}"', False, False)
+    check('a planted age beside a token still fails', '"{count:today:" + .a + "} new, 3m ago"', True, False)
     check('the bare literal "ago" (a format)', '{valueKey: "x", format: "ago"}', False, False)
     check('.now is a field', '.spans[0].now | tonumber', False, False)
     check('$now is a variable', '$now - 5', False, False)

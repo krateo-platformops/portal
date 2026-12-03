@@ -1,0 +1,42 @@
+{{/* STAGE 3: offer the blueprint to every tenant. One write, behind a confirm that names the effect (the tenant count) and the last test. No type-to-confirm. Offered only from Stage 2 with a Pass for the record as it is now. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-enable-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Enable for all tenants
+    type: primary
+    clickActionId: enable-all
+    actions:
+      rest:
+      - id: enable-all
+        type: rest
+        resourceRefId: rollout-cm
+        successMessage: Offered to all tenants.
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          data: {}
+        confirmation:
+          title: Offer this blueprint to all tenants?
+          message: Every tenant namespace, today's and any created later, will see this blueprint in its Marketplace.
+          okLabel: Enable for all tenants
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: { (.name + ".stage"): "all" } } }'
+  - forPath: actions.rest[0].confirmation.title
+    expression: '${ "Offer " + .name + " to all " + (.total | tostring) + (if .total == 1 then " tenant?" else " tenants?" end) }'
+  - forPath: actions.rest[0].confirmation.message
+    expression: '${ "Every tenant namespace, today''s and any created later, will see " + .name + " " + .version + " in its Marketplace. Last test: " + .lastTest.label + ". Withdrawing it is not supported yet." }'
+  resourcesRefs:
+    items: []
+  {{- include "blueprint.rolloutRef" $ | nindent 2 }}

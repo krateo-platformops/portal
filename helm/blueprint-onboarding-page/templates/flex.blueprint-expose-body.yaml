@@ -1,0 +1,55 @@
+{{/* Step 5 · Expose to tenants, the body: a note when the rollout cannot be raised (and why), the three stages, and, past Stage 1, that withdrawing is not supported yet. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - alerts
+    - cards
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if (.why // "") != "" then [ { resourceRefId: "blueprint-expose-why" } ] else [] end) + [ { resourceRefId: "blueprint-expose-stage-1" }, { resourceRefId: "blueprint-expose-stage-2" }, { resourceRefId: "blueprint-expose-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "blueprint-expose-withdraw-note" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: blueprint-expose-why
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-why
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-expose-stage-1
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-stage-1
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: blueprint-expose-stage-2
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-stage-2
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: blueprint-expose-stage-3
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-stage-3
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: blueprint-expose-withdraw-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-withdraw-note
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET

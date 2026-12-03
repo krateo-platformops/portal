@@ -5,6 +5,10 @@
 name: lint
 
 on:
+  # The merge queue runs every required check on the PR merged into main plus the PRs ahead of it
+  # (the merge_group event); a workflow without this trigger reports nothing there and would block the queue.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches: [main]
@@ -193,6 +197,33 @@ jobs:
   # cluster-wide grant. The two ClusterRoles this chart used to ship existed for exactly that and
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
+  # adminGroupReadAccess: the `admins` read-only ClusterRole must cover every read an admin page makes and grant
+  # nothing else (scripts/test-admins-read.py re-derives the read set from the rendered charts, then proves its own
+  # checks fail on eight mutations). The rules in rbac.admins-read.yaml are generated, so a page that reads a new kind
+  # fails here until `scripts/derive-admin-reads.py --write` is run.
+  admins-read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+
+      - name: The admins read and write roles cover every admin read and write and grant nothing else
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-admins-read.py
+          python3 scripts/test-admins-write.py
+
   caller-cluster-reads:
     runs-on: ubuntu-latest
     steps:
@@ -654,6 +685,74 @@ jobs:
           jq --version
           python3 scripts/test-clusters-root.py --floor
 
+  # /blueprints: the "Has a blueprint contract" filter (v2 label, legacy label during the migration) and each blueprint's stage
+  # (Not onboarded / Stage 1-3, none for a caller who cannot read the records), over the charts' own jq. Pure helm + jq + python.
+  blueprints-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Blueprints contract filter and stage, over the charts' own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprints-contract.py
+
+  # /blueprints/onboard, step 1 (Register) over the chart's own jq: the pin is the render service's digest only, an unresolvable or
+  # private chart registers nothing, Register writes exactly the record (registered.by is the caller's username unchanged), and the page
+  # is admin-only by RBAC. Pure helm + jq + python.
+  blueprint-onboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Blueprint onboarding, step 1, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-onboard.py
+
+  # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
+  # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
+  # goes through, and acmp's nine blueprint-rollout: refusals shown from their prefix. Pure helm + jq + python.
+  blueprint-expose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Blueprint onboarding, step 5, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-expose.py
+
   # The /clusters/{namespace}/{name} detail page over the chart's own jq (the diagnosis for each Ready.reason and
   # for an older core-provider, the prerequisites, the compositions read from the hub, Retire in use and empty,
   # Edit credentials, two same-named clusters in two namespaces), every widget validated against the
@@ -738,7 +837,8 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
         with:
           python-version: "3.12"
-      - name: Every test and lint script is run by a workflow
+      - run: python3 -m pip install --quiet pyyaml
+      - name: Every test and lint script is run by a workflow; every merge_group workflow has its result job
         run: python3 scripts/lint-ci-wiring.py
 
   # An age or a time judgment must not be computed in jq: snowplow caches a RESTAction's result (lazy L1 TTL of 3600 s,
@@ -1093,6 +1193,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-access.py
+
+      # The dashboard's trial strip: the RESTAction sends the deadline and the instant 48 hours before it, and the browser
+      # decides ended / last 48 hours ({until:}/{from:}, frontend 1.8.176). Over the chart's own jq, at times either side.
+      - name: Dashboard trial strip, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-tenant-trial.py
 
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
@@ -1517,3 +1625,57 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           python3 scripts/test-public-pages.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
+  # The ONE required check for this workflow (merge queue ruleset): it needs every other job here, runs
+  # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
+  # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
+  # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
+  lint-result:
+    if: always()
+    needs:
+      - pinned-uses
+      - lint
+      - keyextras
+      - blueprints-contract
+      - values-schema
+      - blueprint-onboard
+      - blueprint-expose
+      - release-size
+      - crd-retention
+      - crd-tightening
+      - admins-read
+      - caller-cluster-reads
+      - pinned-crds
+      - ref-namespace
+      - rownavigateto
+      - builder-install
+      - builder-crs
+      - ra-secrets
+      - platform-review
+      - incident-apply
+      - incident-tickets
+      - service-desk
+      - clusters-root
+      - cluster-detail
+      - cluster-register
+      - remote-placement
+      - ci-wiring
+      - jq-time
+      - no-personal-names
+      - incident-reanalyze
+      - composition-architecture
+      - ra-paths
+      - duration-labels
+      - dashboard-inbox
+      - observability-traces
+      - audit-page
+      - controller-render-draft
+      - public-pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
