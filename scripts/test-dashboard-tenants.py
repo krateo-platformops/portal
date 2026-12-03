@@ -95,7 +95,7 @@ MUTATIONS = [
     ('an unreadable tenant list reads as none', 'restaction.dashboard-tenants.yaml',
      'if $nsErr != "" or $cErr != "" or $nsList == null then', 'if false then', ['unreadable']),
     ('tenant-user label ignored', 'restaction.dashboard-tenants.yaml',
-     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click']),
+     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
      'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', '', ['tenant naming', 'empty', 'admin sees the card']),
     ('the section is after Capacity, not Health', '_layout.tpl',
@@ -108,7 +108,7 @@ MUTATIONS = [
     ('a part of a tenant selects it', 'restaction.dashboard-tenants.yaml', '$picked == ($nss | sort)),', '($picked | length) > 0 and all($picked[]; . as $p | $nss | index($p) != null)),', ['selected']),
     ('the link goes to the first ten, not the rest', 'restaction.dashboard-tenants.yaml', '$all[cap:][].namespaces[]', '$all[0:cap][].namespaces[]', ['cap']),
     ('the bar fills past 100', 'restaction.dashboard-tenants.yaml', '[ ($used / $hard * 100 | round), 100 ] | min', '$used / $hard * 100 | round', ['quota flag']),
-    ('route is not the picker scoping', 'restaction.dashboard-tenants.yaml', '"/dashboard?projects="', '"/dashboard?namespace="', ['click']),
+    ('route is not the picker scoping', 'restaction.dashboard-tenants.yaml', 'route: ("/dashboard?projects=" + ($nss', 'route: ("/dashboard?namespace=" + ($nss', ['click']),
 ]
 
 failures = []
