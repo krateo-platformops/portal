@@ -1,0 +1,129 @@
+{{/*
+  dashboard.needsDefs: "Open issues" as data, jq defs the dashboard-inbox RESTAction ends with.
+
+  THE SAME LIST AS EVERY OTHER OVERVIEW PAGE. /compositions, /incidents, /alerts and the others draw
+  their items as a card that carries state chips and "Summary | Full list", with the cards in Summary
+  and the table in Full list, and a donut on the right. "Open issues" is drawn the same way, from this
+  one block, so the chips, the cards, the table and the donut can never count differently.
+
+  AN ITEM IS ONE SOURCE'S AGGREGATE, as the cards have always been (decided 2026-12-02): "56 open
+  incidents", "1 alert firing". Each opens its page, and that page carries the per-object table.
+  The words are the ones the "Needs you" panel used to build (collapse.dashboard-needs-you.yaml
+  before 2026-12-02), moved here unchanged.
+
+  THE STATE of an item is its tone, named:
+    fault      (tone bad, red)     something is wrong: open incidents, firing alerts, agents the
+                                   gateway cannot reach, tool servers not Accepted, compositions not
+                                   Ready
+    warning    (tone warn, orange) a read that failed or a gateway that could not be checked (never
+                                   allowed to look like nothing waiting), a remote cluster degraded
+                                   or not seeded yet
+    todo       (no tone, blue)     work waiting for someone: proposals to decide, drifted compositions
+  ?state= picks one (anything else, or nothing, is All, the default: everything here needs someone,
+  so there is no narrower default as /compositions has). ?view=table is the Full list. Each route
+  keeps every other param of the page.
+
+  `count` is how many things an item stands for (56 for "56 open incidents", 1 for a failed read);
+  the chips count ITEMS (what the list shows), the donut counts THINGS by source.
+
+  needsBlock($params; $sel; $table) reads the RESTAction's answer as its input (`sources` with
+  `inView`, and the per-source objects) and returns:
+    { cards, rows, state, table, chips, viewChips, bySource, count, status }
+  `rows` are the cards in the picked state; `status` is the section header's colour ("error" when
+  any item is a fault, "warning" when any is a warning, "" otherwise).
+*/}}
+{{- define "dashboard.needsDefs" -}}
+def nd_n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
+def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and " + ((($l | length) - 3) | tostring) + " more" else "" end);
+def nd_card($t; $tag; $tone; $meta; $body; $s; $cta; $count):
+  { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, cta: $cta, href: $s.href, count: $count };
+def nd_cards($r; $s):
+  if $s.failed then nd_card($s.label + " could not be read"; "Not read"; "warn"; ""; $s.err; $s; "Open"; 1)
+  elif $s.key == "incidents" then
+    ($r.incidents) as $i
+    | (if $i.open == 0 then empty
+       else nd_card(nd_n($i.open; "open incident"; "open incidents"); "Open"; "bad";
+                    ("from " + nd_n($i.alerts; "alert"; "alerts") + (if $i.oldestOpenedAt != "" then " · oldest opened " + $i.oldestOpenedAt[0:10] else "" end));
+                    (if $i.open == 1 then "It comes from " + $i.topAlert + "."
+                     elif $i.alerts == 1 then "All of them come from " + $i.topAlert + "."
+                     elif $i.topAlertCount > 1 then ($i.topAlertCount | tostring) + " of them come from one alert, " + $i.topAlert + "."
+                     else "Each comes from a different alert." end);
+                    $s; "Triage"; $i.open) end)
+  elif $s.key == "alerts" then
+    ($r.alerts) as $a
+    | (if $a.firing == 0 then empty
+       else nd_card(nd_n($a.firing; "alert firing"; "alerts firing"); "Firing"; "bad"; nd_names($a.firingNames);
+                    ("Firing now, of " + nd_n($a.total; "alert"; "alerts") + "."); $s; "Open"; $a.firing) end)
+  elif $s.key == "agents" then
+    ($r.agents) as $g
+    | ((if ($g.gaps | length) > 0 then
+          nd_card(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); ""; "bad";
+                  nd_names([ $g.gaps[] | .name ]);
+                  ((if ($g.gaps | length) == 1 then "Gateway: " + $g.gaps[0].gap + "."
+                    else "Gateway: " + ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) + "." end)
+                   + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " NotAccepted." else "" end));
+                  $s; "Open"; (($g.gaps | length) + ($g.notAccepted | length)))
+        elif ($g.notAccepted | length) > 0 then
+          nd_card(nd_n($g.notAccepted | length; "tool server not Accepted"; "tool servers not Accepted"); ""; "bad";
+                  nd_names([ $g.notAccepted[] | .name ]);
+                  ("Accepted is not True: " + ([ $g.notAccepted[] | .reason | select(. != "") ] | unique | join(", ") | if . == "" then "no reason given" else . end) + ".");
+                  $s; "Open"; ($g.notAccepted | length))
+        else empty end),
+       (if ($g.gatewayKnown | not) and $g.gatewayInstalled and $g.total > 0 then
+          nd_card("Gateway registration not checked"; ""; "warn"; "";
+                  ("Whether the gateway can reach your agents could not be checked: " + $g.gatewayUnknownWhy + "."); $s; "Open"; 1)
+        else empty end),
+       (if $g.serversError != "" then nd_card("Tool servers could not be read"; "Not read"; "warn"; ""; $g.serversError; $s; "Open"; 1) else empty end))
+  elif $s.key == "clusters" then
+    ($r.clusters) as $k
+    | ((if ($k.rows | length) == 0 then empty
+        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href) end),
+       (if ($k.rows | length) > 5 then
+          nd_card(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
+        else empty end))
+  elif $s.key == "reviews" then
+    ($r.reviews) as $p
+    | (if $p.waiting == 0 then empty
+       else nd_card(nd_n($p.waiting; "proposal waiting for a decision"; "proposals waiting for a decision"); ""; "";
+                    (($p.newToday | tostring) + " new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " more with a change request open" else "" end));
+                    (if $p.decided == 0 then "Nothing has been merged or rejected yet." else nd_n($p.decided; "proposal"; "proposals") + " decided so far." end);
+                    $s; "Review"; $p.waiting) end)
+  else
+    ($r.compositions) as $c
+    | ($c.notReady + $c.drift) as $k
+    | (if $k == 0 then empty
+       else nd_card((if $c.notReady == $k then nd_n($k; "composition not Ready"; "compositions not Ready")
+                     elif $c.drift == $k then nd_n($k; "composition drifted"; "compositions drifted")
+                     else nd_n($k; "composition needs attention"; "compositions need attention") end);
+                    ""; (if $c.notReady > 0 then "bad" else "" end);
+                    nd_names([ $c.problems[] | .name ]);
+                    (if ($c.problems | length) == 1 and $c.problems[0].reason != "" then "Ready reason " + $c.problems[0].reason + "."
+                     else ([ (if $c.notReady > 0 then ($c.notReady | tostring) + " not Ready" else empty end),
+                             (if $c.drift > 0 then ($c.drift | tostring) + " drifted" else empty end) ] | join(" · ")) end);
+                    $s; "Open"; $k) end)
+  end;
+def nd_states:
+  [ { key: "fault", label: "Faults", tag: "Fault", tone: "bad" },
+    { key: "warning", label: "Warnings", tag: "Warning", tone: "warn" },
+    { key: "todo", label: "To do", tag: "To do", tone: "" } ];
+def needsBlock($params; $sel; $table):
+  . as $r
+  | ([ (.sources // [])[] | select(.inView) ]) as $view
+  | ([ $view[] | nd_cards($r; .) ] | sort_by({bad: 0, warn: 1}[.tone] // 2)
+     | map(. as $c | (nd_states | map(select(.tone == $c.tone)) | .[0]) as $st
+           | . + { state: $st.key, stateLabel: $st.tag })) as $cards
+  | (if any(nd_states[]; .key == $sel) then $sel else "all" end) as $state
+  | def go($st; $tbl): fx_href("/dashboard"; fx_set(fx_set($params; "state"; (if $st == "all" then "" else $st end)); "view"; (if $tbl then "table" else "" end)));
+    ([ $cards[] | select($state == "all" or .state == $state) ]) as $rows
+  | { cards: $cards,
+      rows: $rows,
+      state: $state,
+      table: $table,
+      count: ($cards | length),
+      status: (if any($cards[]; .tone == "bad") then "error" elif any($cards[]; .tone == "warn") then "warning" else "" end),
+      chips: ([ { key: "all", label: "All", count: ($cards | length) } ]
+              + [ nd_states[] | . as $s | ([ $cards[] | select(.state == $s.key) ] | length) as $k
+                  | select($k > 0 or $state == $s.key) | { key: $s.key, label: $s.label, count: $k } ]
+              | map(. + { active: (.key == $state), route: go(.key; $table) })),
+      bySource: ([ $cards | group_by(.source)[] | { source: .[0].page, count: (map(.count) | add) } ] | sort_by(-.count, .source)) };
+{{- end -}}

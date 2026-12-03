@@ -1,0 +1,105 @@
+{{/* RECENT CHANGES (decision Q5), a card of the right third (flex.dashboard-side.yaml), as /alerts' "Most
+     incidents": the latest five changes of the last 7 days from the audit trail (dashboard-recent-changes),
+     one line each ("<action> <resource>/<name>", who and when, UTC, as on /audit), and "See all N in
+     Audit →" to the /audit page on the same 7 days when the week holds more. The header says the window.
+
+     A caller whose namespaces' audit trail is not shared with them, or whose read failed, gets one
+     sentence saying so, never an empty week. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-recent
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Recent changes
+    titleVariant: eyebrow
+    variant: outlined
+    extra: last 7 days
+    allowedResources:
+    - listies
+    - paragraphs
+    items:
+    - resourceRefId: dashboard-recent-list
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .scope == "none" then "not shared with you" elif .failed then "could not be read" else "last 7 days" end }'
+  - forPath: items
+    expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-recent-note" } ] else [ { resourceRefId: "dashboard-recent-list" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-recent-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-recent-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-recent-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-recent-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+---
+{{/* The latest five, newest first: the change, then who made it and when. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-recent-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      ellipsis: true
+      primaryText: '{what}'
+      subPrimaryText: '{who}'
+    footer: ""
+    footerNavigateTo: /audit?range=7d
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rows // [])[0:5][] | { what: (.verb + " " + (if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)), who: ((if .user != "" then .user else "no user (controller)" end) + (if .namespace != "" then " · " + .namespace else "" end) + " · " + (.at[0:16] | sub("T"; " ")) + " UTC") } ] }'
+  - forPath: footer
+    expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "See all " + ((.total // 0) | tostring) + " in Audit →" else "" end }'
+  - forPath: footerNavigateTo
+    expression: '${ .auditHref // "/audit?range=7d" }'
+  resourcesRefs:
+    items: []
+---
+{{/* In place of the list: the trail is not shared with the caller, could not be read, or the week is empty. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-recent-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if .scope == "none" then "The audit trail of your namespaces is not shared with you. An administrator grants it per namespace (list auditrecords.audit.krateo.io)." elif .failed then "The audit trail could not be read. The /audit page reads the same records." else "No changes in the last 7 days." end }'
+  - forPath: type
+    expression: '${ if .failed and .scope != "none" then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []

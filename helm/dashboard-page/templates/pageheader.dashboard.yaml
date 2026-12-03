@@ -23,7 +23,7 @@ metadata:
 spec:
   {{/* Every widget on /dashboard receives the page's filter params (krateo.io/filter-keys on */}}
   {{/* page-dashboard); one it does not declare makes snowplow decline to cache it (F6). */}}
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   widgetData:
     title: "Good {localTimeOfDay}, {displayName}"
     subtitle: Here's what's happening across your platform

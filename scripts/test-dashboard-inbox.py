@@ -18,7 +18,7 @@ WHAT IT GUARDS.
   - An agent gateway that could not be checked (no route or no Allow policy visible) is said, as a
     tile and a card, never as "all registered" (portal.agentsGateway).
   - Not Ready leaves out Ready=Unknown/ZeroEvidence; a paused composition is paused, not not Ready.
-  - A paused composition needs no one (decided 2026-11-25): it is never in Needs you, the strip, the
+  - A paused composition needs no one (decided 2026-11-25): it is never in Open issues, the strip, the
     facet's count or the prompt's list, and never counted Ready; the calm line names it apart. A
     composition's class is portal.compositionStateDefs' state, and what needs someone is its
     compositionNeedsAttention plus Pending (copied byte-identical from helm/portal).
@@ -26,9 +26,12 @@ WHAT IT GUARDS.
   - ?source= drives the strip, the cards, the calm line and the prompt; the facet counts stay over
     the other filters; the facet is hidden with fewer than two sources (decision Q2); the chips
     remove themselves and keep ?projects.
-  - The cap: a card lists at most three names, then "and N more"; Recent changes shows five and
-    "See all N →" to /audit on the same 7 days when the week holds more.
-  - All quiet: with nothing waiting there is no "Needs you", and the calm line opens "All quiet:".
+  - The cap: a card lists at most three names, then "and N more"; Recent changes reads fifty,
+    draws six as cards (Summary) or all fifty as a table (?changes=table, Full list), and
+    "See all N →" to /audit on the same 7 days when the week holds more than is drawn.
+  - Open issues is drawn as every overview page's list: state chips (?state=), "Summary | Full list"
+    (?view=table), cards or a table, and a donut by source; every route keeps the page's params.
+  - All quiet: with nothing waiting there is no "Open issues", and the calm line opens "All quiet:".
   - The copies other charts own are byte-identical: _agents-gateway.tpl (portal-agents) and
     _audit.tpl (audit-page).
   - Recent changes asks ClickHouse for the latest five changes of 7 days, narrowed to the caller's
@@ -326,13 +329,19 @@ def resolved(name, kind, out):
 
 def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
-    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items']]
+    def kids(name):
+        return [i['resourceRefId'] for i in resolved(name, 'Flex', out)['items']]
     strip_w = resolved('dashboard-strip', 'Listy', out)
+    count = ((out.get('needs') or {}).get('count') or 0)
+    # What the page draws from this answer, top to bottom: the toolbar, the stat cards (a Listy with no
+    # tile draws nothing), the side column's health and capacity, "Open issues" when it has an item, the calm line.
+    body = (kids('dashboard-controls') + (['dashboard-strip'] if strip_w['dataSource'] else [])
+            + kids('dashboard-side-health') + kids('dashboard-side-capacity')
+            + (['dashboard-needs-list'] if count > 0 else []) + kids('dashboard-footer'))
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
     strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]
-    needs = resolved('dashboard-needs-you', 'Collapse', out)
-    panels = needs['items']
-    cards = rows(needs['itemTemplate'], panels[0]['dataSource']) if panels else []
+    cards_w = resolved('dashboard-needs-cards', 'Listy', out)
+    cards = rows(cards_w['itemTemplate'], cards_w['dataSource']) if count > 0 else []
     chips_w = resolved('dashboard-active-filters', 'Listy', out)
     ask = resolved('dashboard-ask-agentiko', 'Button', out)['actions']['navigate'][0]['path']
     href, _, q = ask.partition('?')
@@ -342,7 +351,7 @@ def page(out):
         'strip': strip,
         'strip_hl': [r['highlight'] for r in strip_rows],
         'strip_tpl': (strip_w['itemTemplate'].get('color'), strip_w['itemTemplate'].get('highlight')),
-        'panel': {k: panels[0].get(k) for k in ('key', 'label', 'count', 'status')} if panels else None,
+        'panel': {'count': count, 'status': out['needs']['status']} if count > 0 else None,
         'cards': cards,
         'titles': [c['primaryText'] for c in cards],
         'quiet': resolved('dashboard-quiet', 'Paragraph', out)['text'],
@@ -380,7 +389,7 @@ def _():
 def _():
     out = inbox()
     got = page(out)
-    check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-health', 'dashboard-needs-you', 'dashboard-quiet'])
+    check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-health', 'dashboard-needs-list', 'dashboard-quiet'])
     # Health of compositions (mockup C6): the four states from the Ready verdict, paused apart.
     health = out['health']
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in health['tiles']}
@@ -407,10 +416,7 @@ def _():
     check('present: colour and border are the data\'s (portal.tileDefs)', got['strip_tpl'], ({'value': '{color}'}, '{highlight}'))
     check('present: only a fault above 0 is highlighted; a 0 and the proposals waiting are plain', got['strip_hl'],
           [True, True, False, True, False])
-    check('present: one Needs you panel, red, counting its cards', got['panel'],
-          {'key': 'needs-you', 'label': 'Needs you', 'count': 4, 'status': 'error'})
-    check('present: the panel has no footer (the Dashboard has no table view to link to)',
-          [k for k in ('footer', 'footerNavigateTo', 'cap') if k in resolved('dashboard-needs-you', 'Collapse', out)['items'][0]], [])
+    check('present: Open issues counts its cards, a fault among them', got['panel'], {'count': 4, 'status': 'error'})
     check('present: each card opens its own page', [c['navigateTo'] for c in got['cards']],
           ['/incidents?status=open', '/alerts?status=alert', '/agents', '/reviews'])
     check('present: faults first, then work, in source order; the paused composition needs no one', got['titles'], [
@@ -425,7 +431,7 @@ def _():
     rev = got['cards'][3]
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
           ('1 new today · 1 more with a change request open', '2 proposals decided so far.', None))
-    check('present: the calm line lists what is fine, beside Needs you; paused apart, never Ready', got['quiet'],
+    check('present: the calm line lists what is fine, beside Open issues; paused apart, never Ready', got['quiet'],
           'The rest is fine: 79 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
     check('present: the source facet, largest first, counted in items', got['options'], [
         ('Incidents', 'incidents', 5), ('Platform review', 'reviews', 4), ('Agents', 'agents', 2),
@@ -501,7 +507,7 @@ def _():
     c = out['compositions']
     check('paused only: counted paused, not Ready, not not Ready, nothing needs anyone',
           (c['paused'], c['ready'], c['notReady'], c['drift'], c['problems'], out['sources'][4]['items']), (1, 0, 0, 0, [], 0))
-    check('paused only: no Needs you, the strip tile neutral at 0', (got['panel'], got['strip'][2]),
+    check('paused only: no Open issues, the strip tile neutral at 0', (got['panel'], got['strip'][2]),
           (None, ('Compositions not Ready', '0', 'of 1', None)))
     check('paused only: the calm line opens All quiet and names it paused', got['quiet'],
           'All quiet: 0 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
@@ -533,7 +539,7 @@ def _():
           'The rest is fine: 79 compositions Ready · 1 drifting · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
-    check('drift: it is in Needs you, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
+    check('drift: it is in Open issues, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
     check('drift: the prompt names it drifted', '; 1 drifted composition (drifted).' in got['ask'][1], True)
 
 
@@ -622,7 +628,7 @@ def _():
                  'servers': {'items': []}, 'agents': {'items': [agent('autopilot')]}, 'allCompositions': {'items': []}}
     out = inbox(raw=dict(quiet_raw, incidents=None), errors={'incidentsError': ['forbidden']})
     got = page(out)
-    check('only a failed read: Needs you holds it', got['titles'], ['Incidents could not be read'])
+    check('only a failed read: Open issues holds it', got['titles'], ['Incidents could not be read'])
     check('only a failed read: the calm line does not say All quiet', got['quiet'].startswith('All quiet'), False)
     check('only a failed read: and does not mention incidents', 'incident' in got['quiet'], False)
 
@@ -796,13 +802,65 @@ def _():
     check('four firing alerts: three names and 1 more', card['subPrimaryText'], 'a0, a1, a2 and 1 more')
 
 
+# --- 8c. Open issues as every overview page's list ------------------------------------------------------
+def needs_list(out):
+    card = resolved('dashboard-needs-list', 'Card', out)
+    chips = resolved('dashboard-needs-state-chips', 'Listy', out)['dataSource']
+    cards_w = resolved('dashboard-needs-cards', 'Listy', out)
+    return {'kids': [i['resourceRefId'] for i in card['items']],
+            'chips': [(c['label'], c['count'], c['active'], c['route']) for c in chips],
+            'titles': [r['primaryText'] for r in rows(cards_w['itemTemplate'], cards_w['dataSource'])],
+            'table': [[c['stringValue'] for c in r] for r in resolved('dashboard-needs-table', 'Table', out)['dataSource']],
+            'by_source': [(d['source'], d['count']) for d in resolved('dashboard-needs-by-source', 'PieChart', out)['data']],
+            'empty': resolved('dashboard-needs-empty', 'Paragraph', out)['text'],
+            'count': out['needs']['count']}
+
+
+@case('Open issues: chips, Summary and Full list')
+def _():
+    got = needs_list(inbox())
+    check('All by default, then each state an item is in, counting items', got['chips'], [
+        ('All', 4, True, '/dashboard'), ('Faults', 3, False, '/dashboard?state=fault'), ('To do', 1, False, '/dashboard?state=todo')])
+    check('Summary by default: the state chips, then the cards', got['kids'], ['dashboard-needs-state-chips', 'dashboard-needs-cards'])
+    card = named(DASH, 'Card', 'dashboard-needs-list')['spec']['widgetData']
+    seg = named(DASH, 'Segmented', 'dashboard-needs-view')['spec']['widgetData']
+    check('Summary | Full list is the Segmented every overview page has, top right of the card',
+          (card['title'], card['extraRefId'], seg['queryParam'], seg['defaultValue'], [(o['value'], o['label']) for o in seg['options']]),
+          ('Open issues', 'dashboard-needs-view', 'view', 'summary', [('summary', 'Summary'), ('table', 'Full list')]))
+    alerts_seg = named(render('alerts-page'), 'Segmented', 'alerts-view')['spec']['widgetData']
+    check('...the same options as /alerts\'', seg['options'], alerts_seg['options'])
+    check('the donut counts the things behind the items, by source (the agents item is a gap and a tool server)', got['by_source'],
+          [('Incidents', 5), ('Platform review', 4), ('Agents', 2), ('Alerts', 1)])
+    got = needs_list(inbox(extras={'state': 'todo', 'projects': 'team-a'}))
+    check('?state=todo: only the work, chip active, routes keep the scope', (got['titles'], got['chips']), (
+        ['4 proposals waiting for a decision'],
+        [('All', 4, False, '/dashboard?projects=team-a'), ('Faults', 3, False, '/dashboard?projects=team-a&state=fault'),
+         ('To do', 1, True, '/dashboard?projects=team-a&state=todo')]))
+    check('?state= chooses how the list is drawn, not what is counted', got['count'], 4)
+    got = needs_list(inbox(extras={'state': 'fault', 'view': 'table'}))
+    check('?view=table: the table, same items, a row opens the page', (got['kids'], [(r[0], r[1], r[2], r[4]) for r in got['table']]), (
+        ['dashboard-needs-state-chips', 'dashboard-needs-table'],
+        [('5 open incidents', 'Fault', 'Incidents', '/incidents?status=open'), ('1 alert firing', 'Fault', 'Alerts', '/alerts?status=alert'),
+         ('1 agent not reachable through the gateway', 'Fault', 'Agents', '/agents')]))
+    check('?view=table: the chips keep it', got['chips'][1][3], '/dashboard?state=fault&view=table')
+    got = needs_list(inbox(extras={'state': 'warning'}))
+    check('a picked state with no item: listed at 0 so it can be left, and said', ([c for c in got['chips'] if c[0] == 'Warnings'][0], got['titles'], got['kids'], got['empty']),
+          (('Warnings', 0, True, '/dashboard?state=warning'), [], ['dashboard-needs-state-chips', 'dashboard-needs-empty'], 'No warning right now.'))
+    got = needs_list(inbox(extras={'state': 'bogus'}))
+    check('an unknown state is All', got['chips'][0][2], True)
+    got = needs_list(inbox(errors={'incidentsError': [{'message': 'forbidden', 'code': 403}]}))
+    check('a failed read is a Warning item', [c for c in got['chips'] if c[0] == 'Warnings'], [('Warnings', 1, False, '/dashboard?state=warning')])
+
+
 # --- 9. all quiet -----------------------------------------------------------------------------------------
 @case('all quiet')
 def _():
     out = inbox(raw=QUIET_RAW)
     got = page(out)
-    check('all quiet: no Needs you, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
-    check('all quiet: no panel', got['panel'], None)
+    check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
+    check('all quiet: nothing counted', got['panel'], None)
+    check('all quiet: the list says so', (needs_list(out)['kids'], needs_list(out)['empty']), (['dashboard-needs-state-chips', 'dashboard-needs-empty'], 'Nothing needs you right now.'))
+    check('all quiet: no donut', resolved('dashboard-side-by-source', 'Flex', out)['items'], [])
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
     check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
@@ -817,7 +875,17 @@ def recent_changes(dict_):
     st = next(s for s in spec['api'] if s['name'] == 'recent')
     iterations = jq(st['dependsOn']['iterator'], dict_)
     out = jq(spec['filter'], dict_)
-    return iterations, out, resolved('dashboard-recent-changes', 'Collapse', out)
+    return iterations, out, recent_card(out)
+
+
+def recent_card(out):
+    """The side card: its header, what it holds, the lines, the link and the sentence."""
+    card = resolved('dashboard-recent', 'Card', out)
+    lst = resolved('dashboard-recent-list', 'Listy', out)
+    return {'extra': card['extra'], 'kids': [i['resourceRefId'] for i in card['items']],
+            'lines': [(r['what'], r['who']) for r in lst['dataSource']],
+            'footer': (lst['footer'], lst['footerNavigateTo']),
+            'note': (resolved('dashboard-recent-note', 'Paragraph', out)['text'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
 
 
 def ch_rows(n, total):
@@ -829,32 +897,34 @@ def ch_rows(n, total):
 
 @case('Recent changes')
 def _():
-    it, out, w = recent_changes({'namespaces': [], 'allNamespaces': False})
+    it, out, c = recent_changes({'namespaces': [], 'allNamespaces': False})
     check('no audit access: no ClickHouse call', it, [])
-    check('no audit access: one row saying so', [r['what'] for r in w['items'][0]['dataSource']],
-          ['The audit trail of your namespaces is not shared with you.'])
-    it, out, w = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0].startswith('The audit trail of your namespaces is not shared with you.')),
+          (['dashboard-recent-note'], 'not shared with you', True))
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
-    item = w['items'][0]
-    check('twelve this week: five shown, counted, See all to /audit', (item['count'], len(item['dataSource']), item.get('footer'), item.get('footerNavigateTo')),
-          (12, 5, 'See all 12 →', '/audit?range=7d'))
-    check('a row reads action, target, who and when', item['dataSource'][0],
-          {'what': f'Update compositions/c0 in {NS}', 'who': 'admin · 11-12 23:26 UTC'})
-    it, out, w = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
+    check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
+          ('last 7 days', ['dashboard-recent-list'], 5, ('See all 12 in Audit →', '/audit?range=7d')))
+    what, who = c['lines'][0]
+    check('a line reads action and target, then who, where and when', (what, who[:len(f'admin · {NS} · ')], who[-15:]),
+          ('Update compositions/c0', f'admin · {NS} · ', '11-12 23:26 UTC'))
+    it, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
     check('cluster-wide: no namespace predicate', [i['all'] for i in it], [True])
-    check('three this week: no See all', 'footer' in w['items'][0], False)
-    it, out, w = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recentError': ['connection refused']})
-    check('ClickHouse failed: said, not an empty week', (w['items'][0].get('status'), w['items'][0]['extra']), ('warning', 'could not be read'))
-    it, out, w = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(0, 0)})
-    check('an empty week: said', w['items'][0]['dataSource'], [{'what': 'No changes in the last 7 days.', 'who': ''}])
-    # The producer records `-` as the name when the request path has none (every create): the row
+    check('three this week: no See all', c['footer'][0], '')
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recentError': ['connection refused']})
+    check('ClickHouse failed: said, as a warning, not an empty week', (c['extra'], c['kids'], c['note']),
+          ('could not be read', ['dashboard-recent-note'], ('The audit trail could not be read. The /audit page reads the same records.', 'warning')))
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(0, 0)})
+    check('an empty week: said', (c['kids'], c['note']), (['dashboard-recent-note'], ('No changes in the last 7 days.', 'secondary')))
+    # The producer records `-` as the name when the request path has none (every create): the line
     # reads the resource alone, never "tickets/-" (live check on 057, 2026-11-14).
     created = ch_rows(2, 2)
     created['data'][0].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': '-'})
     created['data'][1].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': ''})
-    _, _, w = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': created})
-    check('a create with no name: the resource alone, no "/-"', [r['what'] for r in w['items'][0]['dataSource']],
-          [f'Create tickets in {NS}', f'Create tickets in {NS}'])
+    _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': created})
+    check('a create with no name: the resource alone, no "/-"', [w for w, _ in c['lines']], ['Create tickets', 'Create tickets'])
+    side = named(DASH, 'Flex', 'dashboard-side')['spec']['widgetData']['items']
+    check('it is the last card of the side column', side[-1]['resourceRefId'], 'dashboard-recent')
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
@@ -1285,10 +1355,13 @@ def crd_case(crds_dir):
     for label, dict_ in {'none': {'namespaces': [], 'allNamespaces': False},
                          'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)},
                          'failed': {'namespaces': [NS], 'allNamespaces': False, 'recentError': ['x']}}.items():
-        _, _, data = recent_changes(dict_)
-        doc = copy.deepcopy(named(DASH, 'Collapse', 'dashboard-recent-changes'))
-        doc['spec']['widgetData'] = data
-        validate(f'resolved[{label}] Collapse dashboard-recent-changes', doc)
+        _, out, _ = recent_changes(dict_)
+        for d in widgets:
+            if d['spec'].get('apiRef', {}).get('name') != 'dashboard-recent-changes':
+                continue
+            doc = copy.deepcopy(d)
+            doc['spec']['widgetData'] = resolved(d['metadata']['name'], d['kind'], out)
+            validate(f'resolved[{label}] {d["kind"]} {d["metadata"]["name"]}', doc)
     return counted[0]
 
 

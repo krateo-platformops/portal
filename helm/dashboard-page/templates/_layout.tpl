@@ -1,25 +1,30 @@
 {{/*
-  The personalizable parts of /dashboard, and the one way every widget of this chart reads and writes
-  a person's layout. SEE restaction.dashboard-layout.yaml for the storage and the reasons.
-
-  dashboard.sections: the sections a person can hide, move and fold, in their DEFAULT order (the order
-  of today's dashboard). `id` is what the saved layout names; the chart fixes the ids, a saved id this
-  list does not hold is ignored, and a section new to this list takes its default place. `open` and
-  `collapsed` are the two widgets a placed section can be (the same widget, starting open or folded:
-  a widget cannot know a viewer's layout and the data it shows at once, so the choice is the page
-  root's). `always` marks a section that is there whatever the data (the others hide themselves when
-  they have nothing to show: no Namespace picked, no source in view), so it is the one a "hidden"
-  count may name.
+  The parts of /dashboard a person can show or hide, in the order the page draws them. The page is laid out
+  as every root page is (flex.dashboard-flex.yaml), so a section has a fixed place, not an order of its own:
+  `where` says which column holds it (`top`, above the main row, or `side`, the right third beside "Needs
+  you"), `widget` is what is placed. "Open issues" itself is not here: it is the page, and is never hidden.
+  `id` is what the saved layout names; a saved id this list does not hold is ignored (the retired `needs`,
+  and the order and folding the earlier layouts carried), and a section new to this list is shown.
+  `always` marks a section that is there whatever the data (the others hide themselves when they have
+  nothing to show: no Namespace picked, a composition already owned), so it is one a "hidden" count may name.
 */}}
 {{- define "dashboard.sections" -}}
 [
-  {"id": "welcome",  "label": "Welcome cards",         "open": "dashboard-section-welcome",  "collapsed": "dashboard-section-welcome-collapsed",  "always": false},
-  {"id": "stats",    "label": "Stat cards",            "open": "dashboard-section-stats",    "collapsed": "dashboard-section-stats-collapsed",    "always": true},
-  {"id": "health",   "label": "Health of compositions", "open": "dashboard-section-health",   "collapsed": "dashboard-section-health-collapsed",   "always": true},
-  {"id": "capacity", "label": "Capacity in use",       "open": "dashboard-section-capacity", "collapsed": "dashboard-section-capacity-collapsed", "always": false},
-  {"id": "needs",    "label": "Needs you",             "open": "dashboard-needs-you",        "collapsed": "dashboard-needs-you-collapsed",        "always": true},
-  {"id": "recent",   "label": "Recent changes",        "open": "dashboard-recent-changes",   "collapsed": "dashboard-recent-changes-collapsed",   "always": true}
+  {"id": "welcome",  "label": "Welcome cards",          "where": "top",  "widget": "onboarding-empty",        "kind": "listies", "always": false},
+  {"id": "stats",    "label": "Stat cards",             "where": "top",  "widget": "dashboard-strip",         "kind": "listies", "always": true},
+  {"id": "health",   "label": "Health of compositions", "where": "side", "widget": "dashboard-side-health",   "kind": "flexes",  "always": true},
+  {"id": "capacity", "label": "Capacity in use",        "where": "side", "widget": "dashboard-side-capacity", "kind": "flexes",  "always": false},
+  {"id": "recent",   "label": "Recent changes",         "where": "side", "widget": "dashboard-recent",        "kind": "cards",   "always": true}
 ]
+{{- end -}}
+
+{{/*
+  dashboard.visible: jq, the map { <section id>: shown } of a dashboard-layout answer (the input), for the
+  widgets that place sections. Where personalization is not enabled every section is shown. (`!= false`,
+  not `// true`: jq's `//` takes a false for missing, and would show every hidden section.)
+*/}}
+{{- define "dashboard.visible" -}}
+(if (.available // false) then ([ (.sections // [])[] | { key: .id, value: .visible } ] | from_entries) else {} end) as $l | ({{ range $i, $s := include "dashboard.sections" . | fromJsonArray }}{{ if $i }}, {{ else }}{ {{ end }}{{ $s.id | quote }}: ($l[{{ $s.id | quote }}] != false){{ end }} })
 {{- end -}}
 
 {{/*
@@ -47,25 +52,6 @@
   verb: GET
   continueOnError: true
   errorKey: layoutError
-{{- end -}}
-
-{{/*
-  dashboard.layoutDefs: the jq every widget that WRITES the layout shares, as defs (no single quote and no
-  `#`, so it can open an expression written in single quotes).
-
-    layoutDoc($sections; $pinned; $scope)   the layout.json text: the document of the header comment of
-                                            restaction.dashboard-layout.yaml, `order` being the place in
-                                            the array.
-    move($sections; $id; $d)                the sections with $id swapped with its visible neighbour, $d
-                                            being -1 (up) or 1 (down); the sections when it has none.
-
-  `$sections` is dashboard-layout's `sections` (every section, in order, hidden ones included): a move is
-  among the VISIBLE ones, so Move up on the first one shown does not slip past a hidden one for nothing.
-  The input of a Button is that RESTAction's whole answer.
-*/}}
-{{- define "dashboard.layoutDefs" -}}
-def layoutDoc($sections; $pinned; $scope): { version: 1, sections: [ $sections | to_entries[] | { id: .value.id, visible: .value.visible, order: .key, collapsed: .value.collapsed } ], pinned: $pinned, scope: { namespaces: $scope } } | tojson;
-def move($sections; $id; $d): ($sections | map(.id) | index($id)) as $i | ([ range(0; ($sections | length)) | select($sections[.].visible) ]) as $vis | ($vis | index($i)) as $k | (if $k == null then null else $vis[$k + $d] end) as $j | if $j == null then $sections else $sections | .[$i] as $x | .[$j] as $y | .[$i] = $y | .[$j] = $x end;
 {{- end -}}
 
 {{/*
