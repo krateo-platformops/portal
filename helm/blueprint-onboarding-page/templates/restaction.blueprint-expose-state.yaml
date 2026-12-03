@@ -9,8 +9,11 @@
        tenants        the Stage 2 list, kept when Stage 3 is on
        gone           tenants on that list whose namespace no longer exists: kept, and said
        total          how many tenants a blueprint can be offered to (see blueprint.tenantStages)
-       lastTest       the run's result, "Not tested for <version>" once the record changed since it (tested-rv = the record's resourceVersion)
-       tested         the last test is a Pass that covers the record as it is now: the only state a stage can be raised from. The guard enforces it too.
+       approved       the record carries approved.digest: the blueprint was approved at a digest (Approve writes approved.by/at/version/digest together)
+       lastTest       the run's result, "Not tested for the approved version" once the platform's `<name>.tested-digest` is not the approved digest
+       tested         `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest: the only state a stage can be raised from. It is
+                      acmp's guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised, and approving, then registering a newer
+                      version, leaves the test pointing at the old digest: no raise. (There is NO resourceVersion comparison: approving patches the record and would deadlock it.)
        canStage2/3    which raise is offered: Stage 2 from Stage 1 when tested, Stage 3 from Stage 2 when tested. A stage is never lowered here.
        why            the sentence under a raise that is not offered
      A record or a rollout ConfigMap that could not be read leaves `known` false and every raise off: the page never offers a write for a blueprint it could
@@ -55,14 +58,16 @@ spec:
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     | (errText(.rolloutError) != "" and ((.rolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)) as $rolloutUnread
     | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
-    | (($rd["validated.version"] // $rd["chart.version"] // "") | str) as $version
+    | (($rd["approved.version"] // $rd["validated.version"] // $rd["chart.version"] // "") | str) as $version
     | (($ro[$n + ".stage"] // "") | str) as $s
     | (if $s == "all" then 3 elif $s == "selected" then 2 else 1 end) as $stage
     | (($ro[$n + ".tenants"] // "") | str | split(",") | map(select(. != ""))) as $tenants
     | (($ro[$n + ".last-test"] // "") | str | split(";")) as $lt
-    | (($ro[$n + ".tested-rv"] // "") | str) as $trv
-    | ($rec != null and $trv != "" and $trv == ($rec.metadata.resourceVersion // "")) as $fresh
-    | (($lt[0] // "") == "Passed" and $fresh) as $tested
+    | (($ro[$n + ".tested-digest"] // "") | str) as $td
+    | (($rd["approved.digest"] // "") | str) as $ad
+    | (($ro[$n + ".last-test"] // "") | str | startswith("Passed")) as $passed
+    | ($ad != "" and $td == $ad) as $coversApproved
+    | ($rec != null and $passed and $coversApproved) as $tested
     | ($rec != null and ($rolloutUnread | not)) as $known
     | { name: $n,
         known: $known,
@@ -74,11 +79,13 @@ spec:
         gone: ($tenants - [ (.tenantNamespaces // [])[] | .user ] | unique),
         total: (eligibleTenants | length),
         lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
-                   elif ($fresh | not) then { label: ("Not tested for " + $version), at: "" }
+                   elif ($coversApproved | not) then { label: "Not tested for the approved version", at: "" }
                    else { label: ($lt[0]), at: ($lt[2] // "") } end),
         tested: $tested,
         canStage2: ($known and $tested and $stage == 1),
         canStage3: ($known and $tested and $stage == 2),
+        approved: ($ad != ""),
         why: (if ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
-              elif ($tested | not) then ("Pass a sandbox test for " + $version + " first (step 3).")
+              elif $ad == "" then "Approve it first."
+              elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."
               else "" end) }
