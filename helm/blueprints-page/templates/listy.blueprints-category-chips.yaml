@@ -16,7 +16,7 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell — `origin` drives */}}
   {{/* the active flag, `q`/`projects` the counts and the routes. The same set as the grid. */}}
-  keyExtras: [origin, projects, q]
+  keyExtras: [contract, origin, projects, q]
   apiRef:
     name: blueprints-cards
     namespace: {{ .Release.Namespace }}
@@ -28,6 +28,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ .origins // [] }'
+      expression: '${ (.origins // []) + (if (.contractChip // null) != null then [ .contractChip ] else [] end) }'
   resourcesRefs:
     items: []

@@ -1,0 +1,45 @@
+{{/* Root of /blueprints/onboard, "Onboard a blueprint": the platform admin's lifecycle for one blueprint (Register, Validate, Sandbox test,
+     Approve, Expose to tenants). This page draws step 1, Register: the chart's URL and version are typed, the render service resolves the
+     digest (the pin), and Register writes the onboarding record. A hidden route (no nav label), resumed with ?name=<blueprint>, one segment so
+     it cannot be read as /blueprints/{namespace}/{name} or .../new. Admin-only by RBAC: this namespace's only reader is the admins group. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-blueprint-onboard
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "917"
+    "krateo.io/nav-path": "/blueprints/onboard"
+    "krateo.io/filter-keys": "name,step,url,version"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - steps
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: blueprint-onboard-header
+    - resourceRefId: blueprint-onboard-rail
+    - resourceRefId: blueprint-onboard-register
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .step == "expose" and .state == "registered" then [ { resourceRefId: "blueprint-onboard-expose" } ] elif .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
+  resourcesRefs:
+    items:
+{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" "blueprint-onboard-expose:cards" }}
+{{- $p := splitList ":" $id }}
+    - id: {{ index $p 0 }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ index $p 0 }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ index $p 1 }}
+      verb: GET
+{{- end }}

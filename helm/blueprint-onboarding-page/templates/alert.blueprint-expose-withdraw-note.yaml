@@ -1,0 +1,17 @@
+{{/* Lowering a stage, or taking a tenant off the Stage 2 list, is a withdraw, and a withdraw is not supported yet (see _expose.tpl): the page says so, with no control and no promise. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-withdraw-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  widgetData:
+    type: info
+    showIcon: true
+    title: Withdrawing a blueprint is not supported yet
+    description: A stage can be raised, not lowered, and a tenant cannot be taken off the Stage 2 list.
+  resourcesRefs:
+    items: []
