@@ -1,0 +1,147 @@
+{{/* The Status row's two summary panels, beside the Status card: Resources (how many are healthy, need
+     attention, are converging) and Reconcile (how often, how fast, when last). Each line opens the tab
+     with the detail. They replace the counts sentence the Status card had, so the card is the verdict
+     and its bar, and the three sit on one row. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-resource-summary
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Resources
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: composition-detail-resource-stats
+  resourcesRefs:
+    items:
+      - id: composition-detail-resource-stats
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-resource-stats
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-reconcile-summary
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Reconcile
+    titleVariant: eyebrow
+    variant: outlined
+    extra: last 6h
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: composition-detail-reconcile-stats
+  resourcesRefs:
+    items:
+      - id: composition-detail-reconcile-stats
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-reconcile-stats
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+{{/* The Resources panel's lines, from composition-resources (the Status card's own read), each a figure
+     in a sentence: "2 of 4 healthy"; "1 needs attention", the ones missing, failed or drifted from the
+     values named under it, its icon red when any (colour marks the exception only, the rest are gray);
+     "2 converging", or "2 pending" while the composition is paused, since nothing converges then.
+     The ones nothing can judge (no readiness condition, not observed) and the ones the caller cannot
+     read are named in a caption, never counted as healthy. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-resource-stats
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      primaryText: '{line}'
+      subPrimaryText: '{caption}'
+      icon: '{icon}'
+      iconVariant: tile
+      navigateTo: '{route}'
+      color:
+        value: '{color}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: >-
+        ${ ((.composition // {}).state == "paused") as $paused
+        | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $unjudged
+        | ((.failedCount // 0) + (.terminalCount // 0)) as $failed
+        | ((.notFoundCount // 0) + $failed + (.driftCount // 0)) as $attention
+        | ((.pendingCount // 0) + (.convergingCount // 0)) as $moving
+        | [ { line: (((.healthyCount // 0) | tostring) + " of " + ((.total // 0) | tostring) + " healthy"), icon: "fa-circle-check", color: "gray", route: "?tab=Resources",
+              caption: (if (.unreadCount // 0) > 0 then ((.unreadCount | tostring) + " not readable with your access") else "" end) },
+            { line: (($attention | tostring) + (if $attention == 1 then " needs attention" else " need attention" end)), icon: "fa-triangle-exclamation",
+              color: (if $attention > 0 then "red" else "gray" end), route: "?tab=Resources",
+              caption: ([ (if (.notFoundCount // 0) > 0 then ((.notFoundCount | tostring) + " missing") else empty end),
+                          (if $failed > 0 then (($failed | tostring) + " failed") else empty end),
+                          (if (.driftCount // 0) > 0 then ((.driftCount | tostring) + " drifted from the values") else empty end) ] | join(" · ")) },
+            { line: (($moving | tostring) + (if $paused then " pending" else " converging" end)), icon: "fa-rotate", color: "gray", route: "?tab=Resources",
+              caption: (if $unjudged > 0 then (($unjudged | tostring) + " with no readiness to check") elif $paused then "paused" else "" end) } ] }
+  resourcesRefs:
+    items: []
+---
+{{/* The Reconcile panel's lines, from composition-reconcile-perf (the Activity tab's Reconcile activity
+     card): "364 reconciles" in the last 6 hours, "p95 3.5 s", and "last 3 min ago" (a {ago:} token the
+     browser writes, the full time on hover). None in the window is "—", never a zero time. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-reconcile-stats
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-reconcile-perf
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      primaryText: '{line}'
+      icon: '{icon}'
+      iconVariant: tile
+      navigateTo: '{route}'
+      color:
+        value: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: >-
+        ${ (.n // 0) as $n
+        | (.p95 // null) as $p
+        | [ { line: (($n | tostring) + (if $n == 1 then " reconcile" else " reconciles" end)), icon: "fa-arrows-rotate", route: "?tab=Activity" },
+            { line: ("p95 " + (if $p == null then "—" elif $p >= 1000 then ((($p / 100) | round) / 10 | tostring) + " s" else (($p | round) | tostring) + " ms" end)), icon: "fa-gauge", route: "?tab=Activity" },
+            { line: ("last " + (if (.last // "") == "" then "—" else "{ago:" + .last + "}" end)), icon: "fa-clock", route: "?tab=Activity" } ] }
+  resourcesRefs:
+    items: []

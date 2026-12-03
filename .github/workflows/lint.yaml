@@ -1012,6 +1012,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-detail-tabs.py
 
+      # The composition page's Audit card (Activity tab): who may read it (/audit's rule, _audit.tpl a
+      # copy of audit-page's), the SQL decoded, a failed or empty read said as such, the lines and links.
+      - name: Composition audit card
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-audit.py
+
       # The incident header says what is in progress and since when (PageHeader `progress`), for each
       # state, over the chart's own jq; a control forces the Analyzing branch off and must fail.
       - name: Incident header progress
