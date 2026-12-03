@@ -1,0 +1,32 @@
+{{/* Diagnostics: the abandoned share, and the traffic behind every SLI. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-diag-traffic
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: obs-slo-abandoned-card
+      size: 12
+    - resourceRefId: obs-slo-spans-card
+      size: 12
+  resourcesRefs:
+    items:
+    - id: obs-slo-abandoned-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-abandoned-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-spans-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-spans-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
