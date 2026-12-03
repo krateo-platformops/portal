@@ -190,13 +190,12 @@ spec:
     | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
-        | if $t == null then { cluster: "", clusterHub: false, clusterConn: "", clusterDown: false }
-          elif $t == "" then { cluster: "This platform", clusterHub: true, clusterConn: "", clusterDown: false }
+        | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
+          elif $t == "" then { cluster: "This platform", ownerKnown: true, clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
-            | { cluster: $t, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
+            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
       def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
-        | (if $n.known and $r.cluster == "" and (($r.placement.target // "") | type == "string" and . != "") then { cluster: $r.placement.target, clusterHub: false, clusterConn: "Unknown" } else {} end) as $fill
-        | ($r + $fill) as $r2
+        | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
         | $r2 + { clusterDown: (if $n.known then $n.down else $r2.clusterDown end), statusUntrusted: (if $n.known then $n.untrusted else $r2.clusterDown end), clusterTone: $tone, placeState: $n.state, placeLabel: $n.label, placeText: $n.text, placeShow: $n.show };
       def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,

@@ -54,6 +54,9 @@ PLACEHOLDER_NAMES = {'select-a-draft'}
 # owned by the frontend chart (previewSandbox.enabled), whose preview-sandbox-author Role already grants configmaps
 # delete to its `authors` (default: Group admins), so the draft discard is covered there, in the namespace's owner.
 OWNED_NAMESPACES = {'krateo-system'}
+# A namespace owned by ANOTHER chart (acmp's blueprint-rollout creates it): its Role is rendered only behind an opt-in value, because the
+# install fails if the namespace is absent. namespace -> (the portal value that opts in, the name suffix of its Role).
+OPT_IN_NAMESPACES = {'krateo-blueprint-records': ('adminWriteBlueprintRecords', 'blueprint-records')}
 SELF_REVIEWS = ('selfsubjectaccessreviews', 'selfsubjectrulesreviews', 'localsubjectaccessreviews')
 PAIR = re.compile(r'apiVersion:\s*\\*"([^"\\]+)\\*"[^}]{0,160}?resource:\s*\\*"([^"\\]+)\\*"')
 

@@ -1,0 +1,70 @@
+{{/* Step 1 · Register. What it holds depends on the state of blueprint-onboard-state:
+       form        the two inputs
+       failed      the failure (the private-registry case is named) and the inputs again
+       resolved    the pin (chart, version, digest) and Register
+       registered  Registered, and the pin with who and when
+     Continue to validate opens step 2 (?step=validate). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-register
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Step 1 · Register
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - forms
+    - alerts
+    - descriptions
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .state == "registered" then [ { resourceRefId: "blueprint-onboard-registered" }, { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-onboard-continue-validate" } ] elif .state == "resolved" then [ { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-register-form" } ] elif .state == "failed" then [ { resourceRefId: "blueprint-onboard-failed" }, { resourceRefId: "blueprint-resolve-form" } ] else [ { resourceRefId: "blueprint-resolve-form" } ] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-onboard-registered
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-registered
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-onboard-pin
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-pin
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-onboard-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-failed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-resolve-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-resolve-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+    - id: blueprint-register-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-register-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+    - id: blueprint-onboard-continue-validate
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-continue-validate
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

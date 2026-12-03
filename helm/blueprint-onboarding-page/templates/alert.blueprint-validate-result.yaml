@@ -1,0 +1,28 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-validate-result
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Validate
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ (.validation.state // "") as $s | if $s == "valid" or $s == "validated" then "success" else "error" end }'
+  - forPath: title
+    expression: '${ (.validation.state // "") as $s | (.validation.errors // []) as $e | if $s == "validated" then "Validated" elif $s == "valid" then "Valid" elif $s == "moved" then "The tag now points to another chart" else ("Not valid: " + ($e | length | tostring) + (if ($e | length) == 1 then " error" else " errors" end)) end }'
+  - forPath: description
+    expression: '${ (.validation.state // "") as $s | if $s == "valid" or $s == "validated" then (.name + " " + (.pin.version // "") + " renders and its values match its schema.") elif $s == "moved" then "The registered version no longer resolves to the pinned digest, so it is not the chart that was pinned. Nothing was validated. Register the chart again as a new version." else "The chart does not render, or its values break its own schema. The fix is in the chart''s source: change it, publish a new version, and register that version." end }'
+  - forPath: rows
+    expression: '${ [ (.validation.errors // [])[] | { label: "Error", value: . } ] }'
+  resourcesRefs:
+    items: []
