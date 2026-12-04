@@ -586,7 +586,7 @@ check('tile: one glyph per category, so the icon and the tag agree',
 tmpl = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
 check('tile: two title lines, the tag and the version badge (every icon 48 px)', (tmpl.get('secondaryText'), tmpl.get('subPrimaryText')), ('{category}', 'v{version}'))
 check('tile: the footer names the type', tmpl.get('subSecondaryText'), '{typeLabel}')
-check('tile: one neutral tint, nothing per type', tmpl.get('color'), {'default': 'gray'})
+check('tile: tinted by category, not by type', tmpl.get('color', {}).get('value'), '{categoryKey}')
 check('tile: the type tint is gone from the catalog', any('typeColor' in c for c in cat_cards.values()), False)
 row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cat_cards['acm-chart']]})[0]
 check('tile: the row carries what the template reads', {k: row.get(k) for k in ('icon', 'category', 'version', 'typeLabel')},
@@ -659,22 +659,32 @@ def filters_checks():
     check('filters: no category at all -> no category row', fx(catalog={'entries': {'plain': FX['entries']['plain']}}, operators=None)['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     check('filters: the old keyword chips are gone', 'categories' in fx(), False)
-    # The widgets: the search line (search 18 + order 6), then one line of chips and the Keyword select.
+    # The widgets (2026-12-04): one toolbar as on every root page, the filters left (18) and the search right (6);
+    # no order select, no count beside the title.
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
-    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-active-search', 'marketplace-facets', 'marketplace-grid'])
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-active-search', 'marketplace-grid'])
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
-    check('filters: the search line', [(i['resourceRefId'], i['size']) for i in row], [('marketplace-search-wrap', 18), ('marketplace-sort', 6)])
-    check('filters: the filter line', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips', 'marketplace-keyword'])
-    kw_sel, sort_sel = named(mpage, 'Select', 'marketplace-keyword'), named(mpage, 'Select', 'marketplace-sort')
-    check('filters: Keyword writes ?keyword=, Order ?sort=', (kw_sel['spec']['widgetData']['queryParam'], sort_sel['spec']['widgetData']['queryParam']), ('keyword', 'sort'))
+    check('filters: the toolbar, filters left and search right',
+          [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
+    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips', 'marketplace-keyword'])
+    check('filters: no order select', [d['metadata']['name'] for d in mpage if d.get('kind') == 'Select' and d['spec']['widgetData'].get('queryParam') == 'sort'], [])
+    header = named(mpage, 'PageHeader', 'marketplace-page-header')['spec']
+    check('filters: no count beside the title', [t['forPath'] for t in header.get('widgetDataTemplate') or [] if t['forPath'] in ('counter', 'counterLabel')], [])
+    grid_t = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
+    check('grid: the tile is tinted by category, gray without one, never red',
+          (grid_t['color']['value'], sorted(grid_t['color']['map']), grid_t['color']['default'], 'red' in grid_t['color']['map'].values()),
+          ('{categoryKey}', ['application', 'compute', 'database', 'generator', 'network', 'observability', 'security', 'storage'], 'gray', False))
+    rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
+    check('grid: each row carries its category key', all(r.get('categoryKey') == c.get('categoryKey', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
+    kw_sel = named(mpage, 'Select', 'marketplace-keyword')
+    check('filters: Keyword writes ?keyword=', kw_sel['spec']['widgetData']['queryParam'], 'keyword')
     check('filters: Keyword options carry the count', jq(expr_of(kw_sel, 'options'), fx()), [{'value': 'aws', 'label': 'aws', 'count': 6}, {'value': 'ack', 'label': 'ack', 'count': 5}])
-    check('filters: Order options', jq(expr_of(sort_sel, 'options'), fx()), fx()['sorts'])
     check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])
     check('filters: every widget over the catalog partitions by every filter',
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
           {n: ['category', 'keyword', 'q', 'sort', 'source'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-source-toggle',
-                                                                     'marketplace-keyword', 'marketplace-sort', 'marketplace-page-header', 'marketplace-ask-agentiko')})
+                                                                     'marketplace-keyword', 'marketplace-page-header', 'marketplace-ask-agentiko')})
 
 
 # Run as one unit: on code without the filters a missing key is one failure, not a traceback.

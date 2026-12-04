@@ -69,7 +69,20 @@ spec:
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
       {{/* word and the category glyph tell the types apart, and colour stays for exceptions (the */}}
       {{/* installed check). It was cyan for a blueprint and magenta for an operator. */}}
+      {{/* The tile and its tag are tinted by category (2026-12-04, as /blueprints tints by tier): one colour per */}}
+      {{/* category of portal.marketplaceCategoryDefs, observability cyan as on /blueprints, no red (red is a */}}
+      {{/* failure everywhere else). A chart with no category stays gray. */}}
       color:
+        value: '{categoryKey}'
+        map:
+          network: blue
+          compute: orange
+          database: violet
+          application: magenta
+          security: olive
+          observability: cyan
+          storage: gold
+          generator: slate
         default: gray
       {{/* "Installed" badge (top-right of the tile) — a SUBTLE green check that appears ONLY when this */}}
       {{/* blueprint is actually installed (exception-only; empty -> no glyph, no noise on the common */}}
@@ -111,6 +124,6 @@ spec:
           path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, typeLabel, category, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, typeLabel, category, categoryKey: (.categoryKey // ""), source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

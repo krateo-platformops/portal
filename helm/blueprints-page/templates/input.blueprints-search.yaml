@@ -20,7 +20,7 @@ spec:
     {{/* ("spec.widgetData.name: Required value") and the whole portal composition wedges (ReconcileError). */}}
     name: q
     queryParam: q
-    placeholder: Search blueprints by name or description…
+    placeholder: Search blueprints · press Enter
     allowClear: true
     size: middle
   resourcesRefs:
