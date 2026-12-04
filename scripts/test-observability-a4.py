@@ -174,7 +174,7 @@ CARD_MAP = {'failed': 'red', 'degraded': 'red', 'unreadable': 'orange', 'drift':
 
 def check_page(c, on):
     f = []
-    expect(f, 'the page', static_items(c, 'Flex', 'page-observability'), ['observability-page-header', 'obs-toolbar', 'obs-main'])
+    expect(f, 'the page', static_items(c, 'Flex', 'page-observability'), ['observability-page-header', 'obs-toolbar', 'obs-active-search', 'obs-main'])
     bar = c.get('Row', 'obs-toolbar')['spec']['widgetData']
     expect(f, 'the toolbar: the range left, the search in a quarter, stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']],

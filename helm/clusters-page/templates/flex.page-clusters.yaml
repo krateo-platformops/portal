@@ -54,6 +54,7 @@ spec:
     items:
     - resourceRefId: clusters-page-header
     - resourceRefId: clusters-toolbar
+    - resourceRefId: clusters-active-search
     - resourceRefId: clusters-stats
     - resourceRefId: clusters-main
   widgetDataTemplate:
@@ -64,7 +65,7 @@ spec:
          else
            (if (.partial.show // false) then [ { resourceRefId: "clusters-partial" } ] else [] end)
            + (if (.registry // 0) == 0 then [ { resourceRefId: "clusters-empty" } ]
-              else [ { resourceRefId: "clusters-toolbar" }, { resourceRefId: "clusters-stats" }, { resourceRefId: "clusters-main" } ] end)
+              else [ { resourceRefId: "clusters-toolbar" }, { resourceRefId: "clusters-active-search" }, { resourceRefId: "clusters-stats" }, { resourceRefId: "clusters-main" } ] end)
          end) }
   resourcesRefs:
     items:
@@ -97,6 +98,12 @@ spec:
       name: clusters-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: clusters-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: clusters-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

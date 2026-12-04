@@ -661,7 +661,7 @@ def filters_checks():
     check('filters: the old keyword chips are gone', 'categories' in fx(), False)
     # The widgets: the search line (search 18 + order 6), then one line of chips and the Keyword select.
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
-    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-facets', 'marketplace-grid'])
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-active-search', 'marketplace-facets', 'marketplace-grid'])
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the search line', [(i['resourceRefId'], i['size']) for i in row], [('marketplace-search-wrap', 18), ('marketplace-sort', 6)])
     check('filters: the filter line', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips', 'marketplace-keyword'])
