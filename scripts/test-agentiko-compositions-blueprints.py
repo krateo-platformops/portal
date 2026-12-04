@@ -165,7 +165,7 @@ filt = run_comps(status='failed', q='ORD', projects='team-alpha')
 href, prompt = ask(filt['askHref'])
 check('compositions: filtered -> keeps status, q and projects (in the page\'s param order)', href, '/compositions?projects=team-alpha&status=failed&q=ORD')
 check('compositions: filtered -> the filtered view', prompt.split(' The ones that need attention')[0],
-      'Review my compositions (State: NotReady; namespace team-alpha; name or type matching "ORD"): '
+      'Review my compositions (State: NotReady; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
       '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending, 0 with unreadable children.')
 check('compositions: filtered -> only the filtered rows listed', 'web' in prompt.split('The ones that need attention are: ')[1], False)
 check('compositions: filtered -> the prompt counts what the table shows', len(filt['filtered']), 1)
