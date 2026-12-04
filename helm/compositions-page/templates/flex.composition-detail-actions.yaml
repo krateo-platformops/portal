@@ -1,7 +1,5 @@
 {{/* Right side of the detail pagehead: the action button cluster. */}}
-{{/* Refresh (re-read page data) · Pause/Resume · Edit · Delete are appended here as each */}}
-{{/* is wired. Buttons resolve their per-composition target from the composition-detail */}}
-{{/* RA (.gvr), so this Flex itself is data-agnostic. */}}
+{{/* Buttons resolve their per-composition target from the composition-detail RA (.gvr). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,9 +10,6 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
-  apiRef:
-    name: composition-detail
-    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: false
     gap: small
@@ -22,42 +17,17 @@ spec:
     allowedResources:
       - buttons
       - dropdowns
-    {{/* Approved redesign, step 2: the blueprint link, then the secondary actions, the one primary
-         action, and Pause and Delete under "⋯". */}}
+    {{/* TWO ACTIONS IN THE ROW (2026-12-04): Ask Agentiko and the one primary, "Edit values". View blueprint,
+         View cluster, Refresh, Pause and Delete are under "⋯" (dropdown.composition-detail-more). */}}
     items:
-      - resourceRefId: composition-detail-blueprint
       - resourceRefId: composition-detail-diagnose
-      - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-edit
       - resourceRefId: composition-detail-more
-  {{/* The Cluster link is drawn only for a composition on a remote cluster; on this platform there is no
-       cluster page to go to. */}}
-  widgetDataTemplate:
-    - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-edit" }, { resourceRefId: "composition-detail-more" } ] }'
   resourcesRefs:
     items:
-      - id: composition-detail-cluster
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-cluster
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-blueprint
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-blueprint
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
       - id: composition-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-diagnose
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-sync
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-sync
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
