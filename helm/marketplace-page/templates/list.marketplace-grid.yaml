@@ -71,7 +71,8 @@ spec:
       {{/* installed check). It was cyan for a blueprint and magenta for an operator. */}}
       {{/* The tile and its tag are tinted by category (2026-12-04, as /blueprints tints by tier): one colour per */}}
       {{/* category of portal.marketplaceCategoryDefs, observability cyan as on /blueprints, no red (red is a */}}
-      {{/* failure everywhere else). A chart with no category stays gray. */}}
+      {{/* failure everywhere else; green is health) and no retired name (gold, amber, teal: T8). Generator, */}}
+      {{/* a handful of charts, and a chart with no category stay gray. */}}
       color:
         value: '{categoryKey}'
         map:
@@ -81,8 +82,7 @@ spec:
           application: magenta
           security: olive
           observability: cyan
-          storage: gold
-          generator: slate
+          storage: slate
         default: gray
       {{/* "Installed" badge (top-right of the tile) — a SUBTLE green check that appears ONLY when this */}}
       {{/* blueprint is actually installed (exception-only; empty -> no glyph, no noise on the common */}}

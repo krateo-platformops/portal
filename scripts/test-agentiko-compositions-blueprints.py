@@ -671,9 +671,9 @@ def filters_checks():
     header = named(mpage, 'PageHeader', 'marketplace-page-header')['spec']
     check('filters: no count beside the title', [t['forPath'] for t in header.get('widgetDataTemplate') or [] if t['forPath'] in ('counter', 'counterLabel')], [])
     grid_t = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
-    check('grid: the tile is tinted by category, gray without one, never red',
+    check('grid: the tile is tinted by category, gray for generator or none, never red',
           (grid_t['color']['value'], sorted(grid_t['color']['map']), grid_t['color']['default'], 'red' in grid_t['color']['map'].values()),
-          ('{categoryKey}', ['application', 'compute', 'database', 'generator', 'network', 'observability', 'security', 'storage'], 'gray', False))
+          ('{categoryKey}', ['application', 'compute', 'database', 'network', 'observability', 'security', 'storage'], 'gray', False))
     rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
     check('grid: each row carries its category key', all(r.get('categoryKey') == c.get('categoryKey', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
     kw_sel = named(mpage, 'Select', 'marketplace-keyword')
