@@ -28,7 +28,7 @@ spec:
   {{/* serves one scope's content from another's cell. `source` is the Dashboard inbox's filter */}}
   {{/* (krateo.io/filter-keys on page-dashboard): it does not change this widget, but it reaches */}}
   {{/* it, and an extra the widget does not declare makes snowplow decline to cache it. */}}
-  keyExtras: [projects, q, scope, source]
+  keyExtras: [projects, q, scope, source, state, view]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}

@@ -1,26 +1,20 @@
-{{- $sections := include "dashboard.sections" . | fromJsonArray }}
-{{- $entries := list }}
-{{- range $s := $sections }}{{ $entries = append $entries (printf "%s: { open: %q, collapsed: %q }" $s.id $s.open $s.collapsed) }}{{ end }}
-{{/* /dashboard: the platform's "needs you" inbox (root-pages UX, build plan §3.1; mockup screen 01).
-     Top to bottom: the greeting header with Ask Agentiko and New composition; the trial banner and
-     the first-run onboarding (each hides itself); the inbox body (filter bar, active filters, the
-     strip, "Needs you" and the calm line, all from dashboard-inbox); and Recent changes from the
-     audit trail. No table link: each card opens its page, and that page carries the table.
+{{/* /dashboard: the platform's "needs you" inbox, laid out as every root page is (/alerts, /compositions,
+     /incidents, /clusters, /reviews, /audit): no folding panels, top to bottom
+       - the header, with Customize, Ask Agentiko and New composition;
+       - the trial banner and, while the caller owns no composition, the welcome cards (each hides itself);
+       - Pinned, when the person pinned something;
+       - the toolbar: the Source filter and the active-filter chips (dashboard-controls);
+       - the stat cards, one per source in view (dashboard-strip);
+       - the main row (row.dashboard-main.yaml): "Open issues" on the left two thirds, with the state chips and
+         Summary | Full list as on every overview page; on the right third, the items by source, the
+         health of compositions, capacity in use and the recent changes;
+       - the calm line, and how many sections the person hid.
 
-     WHERE PERSONALIZATION IS NOT ENABLED (the layout cannot be read: 403, 404, any failure) THE ROOT IS TODAY'S
-     DASHBOARD, item for item: header, trial, onboarding, the inbox body, recent changes, with no section header
-     and no menu. Section headers and menus exist only where a person can use them (a readable layout, with or
-     without a saved one). What follows describes that state.
-
-     THE ROOT IS PERSONAL. Its apiRef is the caller's own layout (dashboard-layout, one cheap read of one
-     ConfigMap, never the inbox's), and its items are the header, the trial banner, the filter bar, a
-     "Pinned" section when the person pinned something, then THEIR sections in THEIR order, minus the ones
-     they hid, each as the folded or the open widget as they chose, and last the calm line. Hiding is
-     presentation: a hidden section is simply not placed, and its own widget would have computed the same
-     (a read the caller is gated on is never skipped here). With no saved layout, or where
-     personalization is not enabled, the layout is the default one: every section, today's order.
-     Each section is its own widget with its own data, so the header paints without waiting for the
-     inbox's reads and a section with nothing to show draws nothing, not an empty heading.
+     WHAT A PERSON CHOOSES is which sections show (Customize; _layout.tpl lists them), never where: a section
+     has its place. Hiding is presentation: a hidden section is simply not placed. The root reads the
+     person's layout (dashboard-layout, one cheap read of one ConfigMap, never the inbox's) and places the
+     top sections; the right column reads it too and places the side ones. Where personalization is not
+     enabled (the layout cannot be read: 403, 404, any failure) every section is shown.
 
      IT DECLARES identityContext: [username], and so does every widget that reads the layout: snowplow
      injects the caller's own username for them and folds it into their cache key, so one person's
@@ -47,11 +41,11 @@ metadata:
     "krateo.io/nav-label": "Dashboard"
     "krateo.io/nav-order": "1"
     "krateo.io/nav-path": "/dashboard"
-    "krateo.io/filter-keys": "projects,source"
+    "krateo.io/filter-keys": "projects,source,state,view"
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   identityContext: [username]
   apiRef:
     name: dashboard-layout
@@ -61,7 +55,8 @@ spec:
     - pageheaders
     - flexes
     - listies
-    - collapses
+    - cards
+    - rows
     - paragraphs
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
@@ -69,17 +64,23 @@ spec:
     {{/* Overwritten by the template below; what a reader of the CR sees is the default layout. */}}
     items:
     - resourceRefId: dashboard-page-header
+    - resourceRefId: dashboard-trial
+    - resourceRefId: onboarding-empty
+    - resourceRefId: dashboard-controls
+    - resourceRefId: dashboard-strip
+    - resourceRefId: dashboard-main
+    - resourceRefId: dashboard-footer
     {{/* The person's default Namespace, put in the address on the first landing of the session when it
          carries none (the Namespace switcher then shows it, and clearing it stays cleared). */}}
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ . as $l | { {{ join ", " $entries }} } as $w | if ($l.available | not) then [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "onboarding-empty" }, { resourceRefId: "dashboard-inbox-body" }, { resourceRefId: "dashboard-recent-changes" } ] else ([ $l.sections[] | select(.visible and .id != "welcome") | .id ] | .[0]) as $first | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if ($l.pinned | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + ([ $l.sections[] | (if .id == $first then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if .visible then [ { resourceRefId: (if .collapsed then $w[.id].collapsed else $w[.id].open end) } ] else [] end) + (if .id == "needs" then [ { resourceRefId: "dashboard-footer" } ] else [] end) ] | add) + (if $first == null then [ { resourceRefId: "dashboard-controls" } ] else [] end) + (if $l.hidden > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.welcome then [ { resourceRefId: "onboarding-empty" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "onboarding-empty:listies" "dashboard-inbox-body:flexes" "dashboard-controls:flexes" "dashboard-pinned:collapses" "dashboard-hidden-note:paragraphs" "dashboard-footer:flexes" }}
+{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "onboarding-empty:listies" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -87,14 +88,4 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: {{ index $p 1 }}
       verb: GET
-{{- end }}
-{{- range $s := $sections }}
-{{- range $id := list $s.open $s.collapsed }}
-    - id: {{ $id }}
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: {{ $id }}
-      namespace: {{ $.Values.namespace }}
-      resource: collapses
-      verb: GET
-{{- end }}
 {{- end }}
