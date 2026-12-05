@@ -1108,6 +1108,9 @@ jobs:
           # The number|string type-check warning (core-provider 2.13.157): TypeCheckFailed alone draws, with the
           # message verbatim; Checked, NotChecked and an older core-provider draw nothing.
           python3 scripts/test-blueprint-type-check.py
+          # The chart-images warning (core-provider #819): TooManyImages and NotRendered alone draw, after the
+          # type-check alert; Recorded, no condition and a reason that does not match its status draw nothing.
+          python3 scripts/test-blueprint-chart-images.py
 
       # Every sidebar page item names the root its ref names, so a ref snowplow could not check still has
       # an address (frontend#533). A control drops the namespace.
