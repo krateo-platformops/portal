@@ -334,7 +334,9 @@ def resolved(name, kind, out):
 
 def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
-    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items']]
+    # `dashboard-tenants` (the admin-only Tenants card) is placed after the health card whatever the inbox says and holds
+    # nothing for a caller who is not an admin: its placement and its gate are test-dashboard-tenants.py's.
+    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items'] if i['resourceRefId'] != 'dashboard-tenants']
     strip_w = resolved('dashboard-strip', 'Listy', out)
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
     strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]

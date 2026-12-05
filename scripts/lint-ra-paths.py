@@ -171,6 +171,9 @@ def order(steps):
 
 def dialled(step, data):
     """The paths snowplow would request for this step over `data`."""
+    if step.get('access') is not None:
+        # An `access` stage (snowplow#1730) asks the RBAC check for the caller and dials nothing: it has no path.
+        return []
     expr = query(step.get('path'))
     it = (step.get('dependsOn') or {}).get('iterator')
     if it:

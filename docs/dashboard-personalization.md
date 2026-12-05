@@ -41,7 +41,9 @@ widget fields it uses (`krateo.io/requires-frontend-crd`); both annotations are 
   "scope": { "namespaces": ["team-a"] } }
 ```
 
-The chart fixes the section ids (`welcome`, `stats`, `health`, `capacity`, `needs`, `recent`). An id the chart
+The chart fixes the section ids (`welcome`, `stats`, `health`, `tenants`, `capacity`, `needs`, `recent`). `tenants` is the Tenants card, drawn only for a
+caller who may list every composition kind cluster-wide (`dashboard-tenants`); for anyone else it holds nothing and
+draws nothing. An id the chart
 does not have is ignored, a section the layout does not name takes its default place, a value of the wrong
 kind is its default, and a layout that does not parse is the default layout.
 
