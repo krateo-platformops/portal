@@ -114,7 +114,7 @@ CD_FAILED_TITLES = {
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
     # From core-provider #816 (978c0288).
-    'ChartDigestMismatch': "This blueprint can't be offered: the registry doesn't have the chart its digest names",
+    'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
     'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
