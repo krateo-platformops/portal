@@ -400,7 +400,8 @@ spec:
         # The warning Alert under the header when core-provider cannot record the chart's images (core-provider #819,
         # ChartImagesRecorded): as {title, description, reason, message}. The title is the portal's wording, the description
         # core-provider's generated action for that status and reason (cdReasonAction, _reason-actions.tpl: one source), the
-        # message verbatim. It does not affect Ready, so it is a warning beside any failed Alert, not a verdict. It draws for
+        # message verbatim (the messages come from core-provider #820, draft, and are passed through untouched: NotRendered's is the
+        # render error itself, free text). It does not affect Ready, so it is a warning beside any failed Alert, not a verdict. It draws for
         # False/TooManyImages and Unknown/NotRendered only; Recorded, no condition (an older core-provider), any other
         # reason and a status that does not belong to the reason say nothing: null, and nothing is mounted.
         chartImagesAlert: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ChartImagesRecorded") ] | first // {}) as $cir

@@ -34,7 +34,13 @@ _spec.loader.exec_module(gen)
 ID = 'alert-blueprint-detail-chart-images'
 TYPE_CHECK_ID = 'alert-blueprint-detail-type-check'
 TITLE = "This blueprint's images are not recorded"
-MESSAGE = 'the chart renders 311 distinct images at its default values; the cap is 256'
+# Message shapes from core-provider #820 (draft, 4d4dad1f), passed through untouched: TooManyImages is a fixed sentence,
+# NotRendered is the render error itself (free text, never pattern-matched here), Recorded names a count and a manifest digest.
+MESSAGES = {
+    'TooManyImages': 'the chart renders 311 distinct images at its default values, over the fixed cap of 256: nothing is recorded, status.chartImages is absent (a truncated list would be read as complete)',
+    'NotRendered': 'template: krateo-selfservice/templates/deploy.yaml:12:3: executing "krateo-selfservice/templates/deploy.yaml" at <.Values.app.name>: nil pointer evaluating interface {}.name',
+}
+RECORDED = "12 distinct image(s) recorded from the chart's default values, chart manifest sha256:" + 'ab' * 32
 
 
 def upstream_action(status, reason):
@@ -112,13 +118,13 @@ def main():
     check('the page lists the Alert in resourcesRefs',
           any(r['id'] == ID and r['resource'] == 'alerts' for r in flex['spec']['resourcesRefs']['items']), True)
     for status, reason in (('False', 'TooManyImages'), ('Unknown', 'NotRendered')):
-        mounted, w = page(compdef(cir(status, reason, MESSAGE)))
+        mounted, w = page(compdef(cir(status, reason, MESSAGES[reason])))
         check(f'{reason}/{status}: mounted under the header', mounted[:2], ['blueprint-detail-page-header', ID])
         check(f'{reason}/{status}: a warning with the message verbatim, the reason as its tag and the generated action',
               (w['type'], w['title'], w['description'], w['tag'], w['details'], w['showIcon']),
-              ('warning', TITLE, upstream_action(status, reason), reason, MESSAGE, True))
+              ('warning', TITLE, upstream_action(status, reason), reason, MESSAGES[reason], True))
     # Order: after the type-check alert, before the defaults notice; beside a failed Ready.
-    both = compdef(cir('False', 'TooManyImages', MESSAGE),
+    both = compdef(cir('False', 'TooManyImages', MESSAGES['TooManyImages']),
                    {'type': 'NumberOrStringPolicyChecked', 'status': 'False', 'reason': 'TypeCheckFailed', 'message': 'x'})
     both['status']['conditions'][0] = {'type': 'Ready', 'status': 'False', 'reason': 'Unavailable', 'message': 'x'}
     both['status']['schemaDefaults'] = {'rows': [{'path': 'a', 'form': '1', 'chart': '2'}]}
@@ -130,7 +136,7 @@ def main():
     if len(order) > 3:
         check('the defaults notice comes after chart-images', order[3].startswith('alert-blueprint-detail-defaults'), True)
     # Exceptions only.
-    for label, cd in (('Recorded', compdef(cir('True', 'Recorded'))),
+    for label, cd in (('Recorded', compdef(cir('True', 'Recorded', RECORDED))),
                       ('absent (an older core-provider)', compdef()),
                       ('TooManyImages with status Unknown', compdef(cir('Unknown', 'TooManyImages', 'x'))),
                       ('NotRendered with status False', compdef(cir('False', 'NotRendered', 'x'))),
