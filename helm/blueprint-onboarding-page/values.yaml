@@ -23,3 +23,9 @@ recordsNamespace: krateo-blueprint-records
 # type: string
 # @schema
 settingsNamespace: krateo-system
+
+# @schema
+# description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups.
+# type: array
+# @schema
+approverGroups: []

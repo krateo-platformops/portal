@@ -3,6 +3,14 @@
   "additionalProperties": true,
   "type": "object",
   "properties": {
+    "approverGroups": {
+      "description": "Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. No schema default: the chart default lives in values.yaml.",
+      "items": {
+        "type": "string"
+      },
+      "title": "approverGroups",
+      "type": "array"
+    },
     "namespace": {
       "default": "krateo-blueprint-onboarding",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.",
