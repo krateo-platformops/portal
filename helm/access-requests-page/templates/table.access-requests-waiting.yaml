@@ -24,6 +24,11 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    {{/* NOT in the portal's admins-write ClusterRole, on purpose: a decision is granted by identity-lifecycle's deciders list, never to every
+         admin. scripts/test-admins-write.py leaves this one write out because of these two annotations (and fails if the reason is dropped
+         or the widget has no such item). */}}
+    "krateo.io/admin-write-exempt": "decide-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
   apiRef:
     name: access-requests
