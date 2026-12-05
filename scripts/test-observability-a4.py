@@ -164,7 +164,7 @@ def recon_out(c, extras=None, spans=SPANS, lists=None, ch_down=False, crds=CDS):
     return gates.resolve(c.get('RESTAction', 'obs-reconciliation'), extras or {}, resp)
 
 
-CARD_MAP = {'failed': 'red', 'degraded': 'red', 'unreadable': 'orange', 'drift': 'orange', 'paused': 'gray',
+CARD_MAP = {'failed': 'red', 'degraded': 'orange', 'unreadable': 'orange', 'drift': 'orange', 'paused': 'gray',
             'unknown': 'gray', 'pending': 'blue', 'healthy': 'green'}
 
 

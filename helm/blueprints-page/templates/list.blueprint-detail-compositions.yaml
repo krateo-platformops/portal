@@ -32,7 +32,7 @@ spec:
         map:
           healthy: green
           failed: red
-          degraded: red
+          degraded: orange
           unreadable: orange
           drift: orange
           pending: orange

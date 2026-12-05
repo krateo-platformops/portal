@@ -38,7 +38,7 @@ spec:
         value: '{tone}'
         map:
           failed: red
-          degraded: red
+          degraded: orange
           unreadable: orange
           drift: orange
           paused: gray

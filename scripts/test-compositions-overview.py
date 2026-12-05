@@ -159,7 +159,7 @@ def check_stats_and_empty():
     f = []
     out = resolve({})
     rows = [(t['title'], t['value'], t['caption'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
-    expect(f, 'the figures, as drawn', rows, [('NotReady', '1', 'of 25', 'failed'), ('Degraded', '1', 'workload unhealthy', 'degraded'),
+    expect(f, 'the figures, as drawn', rows, [('NotReady', '1', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
                                               ('Drift', '1', 'Synced=False', 'drift'), ('Paused', '1', 'ReconcilePaused', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
     tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
@@ -172,6 +172,18 @@ def check_stats_and_empty():
             ('Paused', cmap['paused'], True), ('Ready', '', False)])
     three = resolve({}, [comp(f'down-{i}', 'WebApp', ready='False', reason='Unavailable') for i in range(3)])
     expect(f, 'NotReady at 3: red and highlighted', (three['stats'][0]['value'], three['stats'][0]['color'], three['stats'][0]['highlight']), ('3', 'red', True))
+    # ONE Degraded, orange (decided 2026-12-05): Ready=True with an unhealthy workload and Ready=False/Degraded (core-provider#828, the chart
+    # projecting parts not ready) are the same state: one tile, orange (the attention colour, red stays for failed), in Needs attention, and
+    # never Pending or NotReady.
+    both = resolve({}, [comp('web', 'WebApp', wh=False), comp('chart', 'WebApp', ready='False', reason='Degraded', msg='cache: 0 of 2 replicas ready'),
+                        comp('chart-wh', 'WebApp', ready='False', reason='Degraded', wh=False)])
+    tile = next(t for t in both['stats'] if t['title'] == 'Degraded')
+    expect(f, 'both kinds of Degraded count in the one tile, orange and highlighted', (tile['value'], tile['color'], tile['highlight']), ('3', 'orange', True))
+    expect(f, 'neither kind is NotReady', next(t['value'] for t in both['stats'] if t['title'] == 'NotReady'), '0')
+    expect(f, 'every Degraded composition is the degraded state, never pending or failed',
+           {i['name']: (i['railState'], i['state']) for i in both['filtered']},
+           {'web': ('degraded', 'degraded'), 'chart': ('degraded', 'degraded'), 'chart-wh': ('degraded', 'degraded')})
+    expect(f, 'both kinds are in Needs attention', chips(both)[0], ('Needs attention', 3, True))
     expect(f, 'the figures do not follow the state chip', out['stats'], resolve({'status': 'healthy'})['stats'])
     quiet = [c for c in WORK if c['name'].startswith('pub-')]
     out = resolve({}, quiet)
