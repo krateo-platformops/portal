@@ -403,7 +403,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -508,7 +508,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -1344,7 +1344,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -1397,7 +1397,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -1444,7 +1444,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -1573,7 +1573,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
@@ -1681,7 +1681,7 @@ jobs:
 
       # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
         with:
           go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
