@@ -26,10 +26,11 @@ spec:
       {{/* CLUSTER: where the blueprint runs this composition, from the composition-detail RA (`cluster`): "This
      platform" for the hub, "<cluster> · Healthy|Down|Unknown" for a remote one (or its placement's label: Status may be stale, Cluster unreachable, ...), no row when the
      blueprint is not readable. A Descriptions value is plain text, so the link to /clusters/{namespace}/{name} is the
-     header's Cluster button (button.composition-detail-cluster), as the Blueprint link is. */}}
-{{/* Only what the page does not already say. Namespace and age are in the header's subtitle and */}}
-      {{/* every label is in the Manifest beside this card, so the card was ~1,100px of repetition. */}}
-      {{/* It keeps the UID and the three labels a person looks for, under readable names. */}}
-      expression: '${ (.detail.metadata.labels // {}) as $l | (.placement // {}) as $pl | [ { label: "UID", value: (.detail.metadata.uid // "") }, { label: "Blueprint", value: ($l["krateo.io/composition-definition-name"] // "") }, { label: "Cluster", value: (if .ownerKnown == false then "Owner not recorded yet" else (.cluster // {}) end | if type == "string" then . elif (.name // "") == "" then "" elif .hub then "This platform" else .name + " · " + (if (($pl.show // false) and ($pl.known // false)) then $pl.label else .conn end) end) } ] + (if (($pl.mirroredAt // "") != "") then [ { label: "Last mirrored", value: $pl.mirroredAt, format: "ago" } ] else [] end) + [ { label: "Installed version", value: (.detail.status.helmChartVersion // "") }, { label: "Managed by", value: ($l["app.kubernetes.io/managed-by"] // "") } ] | map(select(.value != "")) }'
+     "View cluster" entry of the header's ⋯ menu (button.composition-detail-cluster), as "View blueprint" is. */}}
+{{/* Only what the page does not already say. The namespace is in the breadcrumb and every label */}}
+      {{/* is in the Manifest beside this card, so the card was ~1,100px of repetition. It keeps the */}}
+      {{/* kind, the UID, the age and the three labels a person looks for, under readable names. */}}
+      {{/* Kind and Created came here from the header's subtitle, which is gone (2026-12-04). */}}
+      expression: '${ (.detail.metadata.labels // {}) as $l | (.placement // {}) as $pl | [ { label: "Kind", value: (.detail.kind // "") }, { label: "UID", value: (.detail.metadata.uid // "") }, { label: "Created", value: (.detail.metadata.creationTimestamp // ""), format: "ago" }, { label: "Blueprint", value: ($l["krateo.io/composition-definition-name"] // "") }, { label: "Cluster", value: (if .ownerKnown == false then "Owner not recorded yet" else (.cluster // {}) end | if type == "string" then . elif (.name // "") == "" then "" elif .hub then "This platform" else .name + " · " + (if (($pl.show // false) and ($pl.known // false)) then $pl.label else .conn end) end) } ] + (if (($pl.mirroredAt // "") != "") then [ { label: "Last mirrored", value: $pl.mirroredAt, format: "ago" } ] else [] end) + [ { label: "Installed version", value: (.detail.status.helmChartVersion // "") }, { label: "Managed by", value: ($l["app.kubernetes.io/managed-by"] // "") } ] | map(select(.value != "")) }'
   resourcesRefs:
     items: []

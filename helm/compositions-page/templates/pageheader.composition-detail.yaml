@@ -1,5 +1,9 @@
-{{/* The /compositions/{namespace}/{name} page header — the composition's name, its health pill, */}}
-{{/* the kind/namespace line and the page's six actions, in one CR. */}}
+{{/* The /compositions/{namespace}/{name} page header — the composition's name, its health pill */}}
+{{/* and the page's actions, in one CR. */}}
+{{/* */}}
+{{/* NO SUBTITLE (2026-12-04): the "Kind · namespace · created N ago" line repeated the breadcrumb and */}}
+{{/* crowded the header. Kind and age moved to the Metadata card (Conditions & metadata tab), beside */}}
+{{/* "Last mirrored", which the line also carried. */}}
 {{/* */}}
 {{/* Replaces SIX: flex.composition-detail-header-block, flex.composition-detail-title-line, */}}
 {{/* flex.composition-detail-title-stack, paragraph.composition-detail-header, */}}
@@ -50,7 +54,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Composition
-    subtitle: ""
     tags:
     - label: Unknown
       color: gray
@@ -61,8 +64,6 @@ spec:
   widgetDataTemplate:
     - forPath: title
       expression: '${ .detail.metadata.name // (.gvr.name // "" | select(. != "")) // "composition" }'
-    - forPath: subtitle
-      expression: '${ if ((.gone // false) or (.unreadable // false)) then "Composition · " + (.gvr.namespace // "") else (.detail.kind // "Composition") + " · " + (.detail.metadata.namespace // "?") + " · created " + ((.detail.metadata.creationTimestamp // "") as $ts | if ($ts | length) == 0 then "?" else ("{ago:" + $ts + "}") end) + (if ((.placement.mirroredAt // "") != "") then " · last mirrored {ago:" + .placement.mirroredAt + "}" else "" end) end }'
     {{/* A17: the health pill, plus an "Agent-created" pill when the object carries the */}}
     {{/* krateo.io/created-by label the portal stamps on an agent-originated CREATE. */}}
     {{/* */}}

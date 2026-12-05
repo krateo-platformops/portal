@@ -1,7 +1,9 @@
-{{/* COMPOSITION DETAIL REDESIGN, step 2 (approved): Pause and Delete move under one "⋯" menu, so
-     Delete never sits next to Edit and the header shows one primary action. The items are the same
-     Button widgets as before, with their own confirmations and permission behaviour (a denied one is
-     left out; a menu left with nothing renders nothing). Needs frontend-crds >= 1.8.54 (Dropdown). */}}
+{{/* The header's "⋯" menu. COMPOSITION DETAIL REDESIGN, step 2 (approved): Pause and Delete moved here, so
+     Delete never sits next to Edit and the header shows one primary action. Since 2026-12-04 it also holds
+     View blueprint, View cluster (a remote composition only) and Refresh: the row keeps only Ask Agentiko
+     and Edit values. The items are the same Button widgets as before, with their own confirmations and
+     permission behaviour (a denied one is left out; a menu left with nothing renders nothing). Needs
+     frontend-crds >= 1.8.54 (Dropdown). */}}
 kind: Dropdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,16 +13,44 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, namespace]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
     ariaLabel: More actions
     placement: bottomRight
     items:
+      - resourceRefId: composition-detail-blueprint
+      - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-pause
       - resourceRefId: composition-detail-delete
+  {{/* View cluster is drawn only for a composition on a remote cluster; on this platform there is no
+       cluster page to go to. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
   resourcesRefs:
     items:
+      - id: composition-detail-blueprint
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-blueprint
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-cluster
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-sync
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-sync
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: composition-detail-pause
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-pause
