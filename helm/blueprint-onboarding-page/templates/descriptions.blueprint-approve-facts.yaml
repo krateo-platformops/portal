@@ -1,0 +1,22 @@
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: What is being approved
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.approval // {}) as $a | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") }, { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Sandbox test", value: ($a.test // "") } ] }'
+  resourcesRefs:
+    items: []

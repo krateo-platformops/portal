@@ -1,0 +1,24 @@
+{{/* The checks, in the order the guard reports them (rules 16 to 18 of the record contract), up to and including the FIRST one not met, whose row says
+     what to do. All met: the three rows say what is true. Approving lets one version reach tenant catalogs; the guard stays the authority. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-checks
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Before it can be approved
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ (.approval.rows // [])[] | { label: .label, value: (if .ok then "✓" else "✕" end) } ] + (if (.approval.stays // "") != "" then [ { label: "Until then", value: .approval.stays } ] else [] end) }'
+  resourcesRefs:
+    items: []

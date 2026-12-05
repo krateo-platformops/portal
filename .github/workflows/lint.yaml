@@ -730,6 +730,29 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-onboard.py
 
+  # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
+  # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups
+  # are read and never written into the page, and the guard's refusal is shown from its prefix. Pure helm + jq + python.
+  blueprint-approve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Blueprint onboarding, step 4, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-approve.py
+
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
   # goes through, and acmp's nine blueprint-rollout: refusals shown from their prefix. Pure helm + jq + python.
@@ -1685,6 +1708,7 @@ jobs:
       - values-schema
       - dashboard-guide
       - blueprint-onboard
+      - blueprint-approve
       - blueprint-expose
       - release-size
       - crd-retention

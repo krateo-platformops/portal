@@ -1,0 +1,29 @@
+{{/* The button when a check is not met: present, named for the version and disabled; the first unmet check above says why. It has no action. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-disabled
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Approve
+    type: primary
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ "Approve " + (.approval.version // "") }'
+  resourcesRefs:
+    items: []

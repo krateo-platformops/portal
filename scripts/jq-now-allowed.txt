@@ -42,5 +42,6 @@ RESTAction/sp-refresher-outcomes	window	ClickHouse query window: the bucket-alig
 RESTAction/sp-uaf-declines	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/zendesk-requests	window	the trend bucket axis and its "since" cut
 Form/blueprint-register-form	stamp	registered.at and chart.at written to the onboarding record when the person presses Register (a jq now at click time); written, never read back as an age
+Form/blueprint-approve-form	stamp	approved.at written to the onboarding record when the person presses Approve (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
