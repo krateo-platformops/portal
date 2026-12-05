@@ -137,7 +137,7 @@ def main():
     # LLM credit (selfservice #27): the same ConfigMap's credit keys. State, reason, allowance and dates; never spend.
     base = {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}
     plain = trial(base)
-    SPEND = {'creditSpendUsd': '7.10', 'creditSpentUsd': '7.10', 'creditUsedUsd': '7.10', 'spend': '7.10'}
+    SPEND = {'spentUsd': '7.10', 'spendUsd': '7.10', 'creditSpentUsd': '7.10', 'creditSpendUsd': '7.10', 'creditSpentUsd': '7.10', 'creditUsedUsd': '7.10', 'spend': '7.10'}
     check('a trial ConfigMap without credit keys: the result is byte for byte what it was',
           json.dumps(trial(base), separators=(',', ':')),
           '{"trial":{"expiresAt":"2026-12-09T10:00:00Z","warnFrom":"2026-12-07T10:00:00Z","plan":"pilot"}}')
@@ -203,6 +203,10 @@ def main():
         rows(monthly, at, tz)[0]['color'] for at, tz in [('2027-01-04T23:59:59+00:00', 'Europe/Rome'), ('2027-01-05T00:00:01+00:00', 'Europe/Rome'),
                                                           ('2027-01-04T23:59:59+00:00', 'America/Los_Angeles'), ('2027-01-05T00:00:01+00:00', 'America/Los_Angeles')]],
         ['orange', 'blue', 'orange', 'blue'])
+
+    check('only the credit keys reach the output, whatever else the ConfigMap carries',
+          [sorted(o['credit']) for o in (exhausted, monthly)], [['allowanceUsd', 'reason', 'state', 'suspendedUntil']] * 2)
+    check('the output has only trial and credit at the top', [sorted(o) for o in (exhausted, monthly)], [['credit', 'trial']] * 2)
 
     # Never spend: not in what the RESTAction sends, not in a word the card writes.
     every = [exhausted, monthly, noallow, nodate, unknown]
