@@ -5,11 +5,14 @@ FROM (
     WHERE minute >= toStartOfMinute(now() - INTERVAL {iv}) + INTERVAL 1 MINUTE
     GROUP BY service, msg
     UNION ALL
-    SELECT ServiceName AS service, msg160 AS msg, count() AS n
-    FROM krateo_portal_log_stream
-    WHERE lvl = 'ERROR'
-      AND TimestampTime > now() - INTERVAL {iv}
-      AND TimestampTime < toStartOfMinute(now() - INTERVAL {iv}) + INTERVAL 1 MINUTE
+    SELECT service, msg, count() AS n
+    FROM (
+        SELECT ServiceName AS service, msg160 AS msg
+        FROM krateo_portal_log_stream
+        WHERE lvl = 'ERROR'
+          AND TimestampTime > now() - INTERVAL {iv}
+          AND TimestampTime < toStartOfMinute(now() - INTERVAL {iv}) + INTERVAL 1 MINUTE
+    )
     GROUP BY service, msg
 )
 FORMAT JSON
