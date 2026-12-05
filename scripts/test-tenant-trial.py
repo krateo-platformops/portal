@@ -17,6 +17,7 @@ if __name__ == '__main__':
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -132,6 +133,82 @@ def main():
         rows(out, at, tz)[0]['color'] for at, tz in [('2026-12-09T09:59:59+00:00', 'Europe/Rome'), ('2026-12-09T10:00:01+00:00', 'Europe/Rome'),
                                                       ('2026-12-09T09:59:59+00:00', 'America/Los_Angeles'), ('2026-12-09T10:00:01+00:00', 'America/Los_Angeles')]],
         ['orange', 'red', 'orange', 'red'])
+
+    # LLM credit (selfservice #27): the same ConfigMap's credit keys. State, reason, allowance and dates; never spend.
+    base = {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}
+    plain = trial(base)
+    SPEND = {'creditSpendUsd': '7.10', 'creditSpentUsd': '7.10', 'creditUsedUsd': '7.10', 'spend': '7.10'}
+    check('a trial ConfigMap without credit keys: the result is byte for byte what it was',
+          json.dumps(trial(base), separators=(',', ':')),
+          '{"trial":{"expiresAt":"2026-12-09T10:00:00Z","warnFrom":"2026-12-07T10:00:00Z","plan":"pilot"}}')
+    for label, extra in [
+            ('creditState active', {'creditState': 'active', 'creditAllowanceUsd': '7.50'}),
+            ('active with a stale reason and date', {'creditState': 'active', 'creditReason': 'monthly_limit', 'creditSuspendedUntil': '2027-01-05T00:00:00Z'}),
+            ('an empty creditState', {'creditState': ''}),
+            ('an unknown creditState', {'creditState': 'paused'})]:
+        check(f'{label}: nothing at all, the same result as without credit', trial({**base, **extra}), plain)
+        check(f'{label}: no row beyond the countdown', len(rows(trial({**base, **extra}), '2026-12-02T10:00:00+00:00')), 1)
+    check('a standard tenant without credit keys and without expiresAt: no card', trial({'plan': 'standard'}), {'trial': None})
+
+    exhausted = trial({**base, 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '7.5', **SPEND})
+    check('trial_exhausted: the trial keys unchanged, a credit key with state, reason, allowance, no date',
+          exhausted, {**plain, 'credit': {'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.50', 'suspendedUntil': None}})
+    got = rows(exhausted, '2026-12-02T10:00:00+00:00')
+    check('trial_exhausted: the countdown, then the red credit row', [r['color'] for r in got], ['blue', 'red'])
+    check('trial_exhausted: the red row says so', (got[1]['name'], got[1]['icon'], got[1]['description']), (
+        "Your trial's LLM credit is used up", 'fa-pause',
+        "Agentiko can't answer until the plan is upgraded. The trial included $7.50 of LLM credit. Contact your platform admin to upgrade."))
+    check('trial_exhausted: it does not change with the clock', [rows(exhausted, at)[1] for at in ('2026-12-20T00:00:00+00:00',)], [got[1]])
+    noallow = trial({**base, 'creditState': 'suspended', 'creditReason': 'trial_exhausted'})
+    check('trial_exhausted without an allowance: no sentence about it', rows(noallow, '2026-12-02T10:00:00+00:00')[1]['description'],
+          "Agentiko can't answer until the plan is upgraded. Contact your platform admin to upgrade.")
+
+    U = '2027-01-05T00:00:00Z'
+    monthly = trial({'plan': 'standard', 'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditAllowanceUsd': '40',
+                     'creditWindowEnd': U, 'creditSuspendedUntil': U, **SPEND})
+    check('monthly_limit on a standard tenant (no expiresAt): no trial, a credit key', monthly, {'trial': None, 'credit': {
+        'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40.00', 'suspendedUntil': U}})
+    for label, at, want in [
+            ('before the resume time', '2026-12-24T00:00:00+00:00', (
+                'Monthly LLM credit used up · resumes {ago:' + U + '}', 'fa-pause', 'orange',
+                'The $40.00 monthly allowance renews on {moment:' + U + "}. Until then Agentiko can't answer. Contact your platform admin to upgrade.")),
+            ('1 ms before the resume time', '2027-01-04T23:59:59.999+00:00', (
+                'Monthly LLM credit used up · resumes {ago:' + U + '}', 'fa-pause', 'orange',
+                'The $40.00 monthly allowance renews on {moment:' + U + "}. Until then Agentiko can't answer. Contact your platform admin to upgrade.")),
+            ('the resume instant', '2027-01-05T00:00:00+00:00', (
+                'Monthly LLM credit renewed', 'fa-rotate-right', 'blue', 'The allowance renewed on {moment:' + U + '}. Reload to use Agentiko again.')),
+            ('a week after', '2027-01-12T00:00:00+00:00', (
+                'Monthly LLM credit renewed', 'fa-rotate-right', 'blue', 'The allowance renewed on {moment:' + U + '}. Reload to use Agentiko again.'))]:
+        got = rows(monthly, at)
+        check(f'monthly_limit {label}: only the credit row (no countdown for a standard plan)', len(got), 1)
+        row = got[0] if got else {}
+        check(f'monthly_limit {label}: name, icon, colour, text', (row.get('name'), row.get('icon'), row.get('color'), row.get('description')), want)
+    check('monthly_limit with only creditWindowEnd: the window end is the resume time',
+          trial({'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditWindowEnd': U})['credit']['suspendedUntil'], U)
+    nodate = trial({'plan': 'standard', 'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditAllowanceUsd': '40.00'})
+    got = rows(nodate, '2026-12-24T00:00:00+00:00')
+    check('monthly_limit without a date: an orange row that names no time', [(r['name'], r['color'], r['description']) for r in got], [(
+        'Monthly LLM credit used up', 'orange',
+        "The $40.00 monthly allowance is used up. Until it renews Agentiko can't answer. Contact your platform admin to upgrade.")])
+    check('monthly_limit with a date that is not a time: no date', trial({'creditState': 'suspended', 'creditReason': 'monthly_limit',
+          'creditSuspendedUntil': 'soon'})['credit']['suspendedUntil'], None)
+    check('a trial_exhausted with a stray date sends none', trial({**base, 'creditState': 'suspended', 'creditReason': 'trial_exhausted',
+          'creditSuspendedUntil': U})['credit']['suspendedUntil'], None)
+    unknown = trial({'plan': 'standard', 'creditState': 'suspended'})
+    check('suspended with no reason: a plain orange notice', [(r['name'], r['color']) for r in rows(unknown, '2026-12-24T00:00:00+00:00')],
+          [('LLM credit used up', 'orange')])
+    check('an allowance that is not a number is left out', trial({'creditState': 'suspended', 'creditReason': 'trial_exhausted',
+          'creditAllowanceUsd': 'lots'})['credit']['allowanceUsd'], None)
+    check('the monthly row in Rome and in Los Angeles flips at the same instant', [
+        rows(monthly, at, tz)[0]['color'] for at, tz in [('2027-01-04T23:59:59+00:00', 'Europe/Rome'), ('2027-01-05T00:00:01+00:00', 'Europe/Rome'),
+                                                          ('2027-01-04T23:59:59+00:00', 'America/Los_Angeles'), ('2027-01-05T00:00:01+00:00', 'America/Los_Angeles')]],
+        ['orange', 'blue', 'orange', 'blue'])
+
+    # Never spend: not in what the RESTAction sends, not in a word the card writes.
+    every = [exhausted, monthly, noallow, nodate, unknown]
+    for out in every:
+        text = json.dumps([out, rows(out, '2026-12-24T00:00:00+00:00')]).lower()
+        check('no spend field or figure anywhere in what is sent or shown', re.findall(r'\b(?:spend\w*|spent\w*)\b|7\.10', text), [])
 
     # The itemTemplate still reads the same four fields.
     tpl = strip['spec']['widgetData']['itemTemplate']
