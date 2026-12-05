@@ -97,16 +97,37 @@ def _source():
             raise SystemExit(f'snowplow-path: cannot determine the pinned snowplow version: {why}')
     root = tempfile.mkdtemp(prefix='snowplow-src-')
     atexit.register(shutil.rmtree, root, True)
+    return root, f'{_clone(version, root)} ({why})'
+
+
+def _clone(version, root):
+    """Clone SNOWPLOW_GIT at `version` into the empty directory `root`; returns `version`."""
     last = ''
     for attempt in range(3):
         out = _run(['git', 'clone', '--quiet', '--depth', '1', '--branch', version, SNOWPLOW_GIT, root],
                    timeout=300)
         if out.returncode == 0:
-            return root, f'{version} ({why})'
+            return version
         last = out.stderr.strip()[-400:]
         shutil.rmtree(root, True)
         time.sleep(3 * (attempt + 1))
     raise SystemExit(f'snowplow-path: could not clone {SNOWPLOW_GIT} at {version}: {last}')
+
+
+def checkout(dest):
+    """Clone the snowplow tag the installer pins (or SNOWPLOW_VERSION) into `dest`, which stays.
+
+    CI runs this BEFORE actions/setup-go, so setup-go installs the Go that snowplow's own go.mod
+    declares (`go-version-file: <dest>/go/snowplow/go.mod`) and the renderer builds with
+    GOTOOLCHAIN=local, with no toolchain downloaded behind the build's back. CI then points
+    SNOWPLOW_SRC at `dest`, so the renderer builds from that same tree."""
+    if os.environ.get('SNOWPLOW_VERSION'):
+        version = os.environ['SNOWPLOW_VERSION']
+    else:
+        version, why = _load('pinned', 'lint-pinned-crds.py').pinned_component_version('snowplow')
+        if not version:
+            raise SystemExit(f'snowplow-path: cannot determine the pinned snowplow version: {why}')
+    return _clone(version, dest)
 
 
 class Renderer:
@@ -169,3 +190,11 @@ def renderer():
 
 def render(path, data):
     return renderer().render(path, data)
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == '--checkout':
+        print(f'snowplow-path: {checkout(sys.argv[2])} cloned into {sys.argv[2]}')
+    else:
+        raise SystemExit('usage: snowplow-path.py --checkout DIR')

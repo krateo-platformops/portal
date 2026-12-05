@@ -394,10 +394,18 @@ jobs:
       # gates.resolve renders every stage path with snowplow's own renderer, built from the snowplow
       # tag the installer pins (scripts/snowplow-path.py): a jq model of the path passed while
       # portal 1.8.99 sent ClickHouse a query encoded twice.
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       # Every Form the checks resolve is validated, as resolved, against the NEWEST RELEASED Form CRD:
@@ -491,10 +499,18 @@ jobs:
       # gates.resolve renders every stage path with snowplow's own renderer, built from the snowplow
       # tag the installer pins (scripts/snowplow-path.py): a jq model of the path passed while
       # portal 1.8.99 sent ClickHouse a query encoded twice.
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: No RESTAction reads Secrets
@@ -1319,10 +1335,18 @@ jobs:
       # gates.resolve renders every stage path with snowplow's own renderer, built from the snowplow
       # tag the installer pins (scripts/snowplow-path.py): a jq model of the path passed while
       # portal 1.8.99 sent ClickHouse a query encoded twice.
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: No RESTAction step dials a half-built path
@@ -1364,10 +1388,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: Duration labels, over the charts' own jq
@@ -1403,10 +1435,18 @@ jobs:
 
       # Recent changes' ClickHouse request is rendered by snowplow's own path renderer
       # (scripts/snowplow-path.py builds it from the snowplow tag the installer pins).
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: Facets helper, over the charts' own jq
@@ -1524,10 +1564,18 @@ jobs:
       # gates.resolve renders every stage path with snowplow's own renderer, built from the snowplow
       # tag the installer pins (scripts/snowplow-path.py): a jq model of the path passed while
       # portal 1.8.99 sent ClickHouse a query encoded twice.
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: Traces tab and trace page, evaluated and validated against the CRDs at the chart's declared floor
@@ -1624,10 +1672,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5 @ 2026-11-23
         with:
-          go-version: "1.26"
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
           cache: false
 
       - name: Audit page, resolved per caller and validated against the CRDs at the chart's declared floor
