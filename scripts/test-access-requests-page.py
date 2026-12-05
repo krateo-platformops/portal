@@ -183,6 +183,17 @@ def check_personal_fields_never_leave_the_server():
     return f
 
 
+def check_no_download_on_personal_tables():
+    """Each of the four tables shows personal or identifying data, so each sets `exportable: false` (the Table's Export control is off).
+    The field is validated against the CRDs at the chart's frontend floor by the --crds step, which resolves these same widgets."""
+    f = []
+    for chart, label, names in ((CHART, 'People', ('access-requests-waiting', 'access-requests-decided')),
+                                (CHART_ON, 'Agent clients', ('agent-clients-waiting', 'agent-clients-decided'))):
+        for name in names:
+            expect(f, f'{label} table {name} sets exportable: false', chart.get('Table', name)['spec']['widgetData'].get('exportable'), False)
+    return f
+
+
 def check_status_tag_colours():
     f = []
     out = out_of(ITEMS)
@@ -1061,7 +1072,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 """
 
 
-CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server,
+CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,

@@ -19,6 +19,6 @@ annotations:
   krateo.io/maturity: alpha
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: Table rowActions with `rowActionsDisplay: buttons` and the row action `danger`
-  # (#700), the cell `tooltip` and `format: ago`, and the rest action's `confirmation` with its `okLabel` (1.8.119).
+  # (#700), the cell `tooltip` and `format: ago`, the rest action's `confirmation` with its `okLabel` (1.8.119), and the Table `exportable` (1.8.183).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.119"
+  krateo.io/requires-frontend-crd: ">= 1.8.183"
