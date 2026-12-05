@@ -302,6 +302,21 @@ def check_words_are_the_mockups():
     return f
 
 
+# The two refusals, as the apiserver answers them (identity-lifecycle 0.6.4 on kind): the Kyverno policy's is a 400 with NO reason; the RBAC one
+# is a 403 Forbidden whose message names the caller. The RBAC message below is the apiserver's standard wording, not a capture.
+KYVERNO_BODY = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'code': 400,
+                'message': 'admission webhook "nvpol.validate.kyverno.svc-fail" denied the request: ' + PREFIX + ' ' + GUARD}
+RBAC_BODY = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'reason': 'Forbidden', 'code': 403,
+             'message': 'accessrequests.identity.krateo.io "ar-0123456789abcdef0123456789abcdef" is forbidden: User "jdoe" cannot patch resource '
+                        '"accessrequests" in API group "identity.krateo.io" in the namespace "krateo-access-requests"'}
+
+
+def refusal_of(body):
+    action = {a['id']: a for a in CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']['actions']['rest']}['reject']
+    expr = action['errorMessage'].strip()
+    return tbi.jq(expr[2:-1], {'response': body})
+
+
 def refusal(message):
     action = {a['id']: a for a in CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']['actions']['rest']}['approve']
     expr = action['errorMessage'].strip()
@@ -313,6 +328,8 @@ def check_refusal_is_the_guards_sentence():
     f = []
     wrapped = f'admission webhook "validate.kyverno.svc" denied the request: {PREFIX} {GUARD}'
     expect(f, 'the wrapper is cut', refusal(wrapped), GUARD)
+    expect(f, 'the captured Kyverno refusal (400, no reason): exactly the guard\'s sentence', refusal_of(KYVERNO_BODY), GUARD)
+    expect(f, 'the captured RBAC refusal (403 Forbidden): as it came, nothing stripped', refusal_of(RBAC_BODY), RBAC_BODY['message'])
     expect(f, 'a bare prefix at the start', refusal(f'{PREFIX} {GUARD}'), GUARD)
     expect(f, 'a message with no wrapper is shown as it came', refusal('the server is on fire'), 'the server is on fire')
     expect(f, 'another policy\'s failure is not cut', refusal('Policy other-policy failed: nope'), 'Policy other-policy failed: nope')
