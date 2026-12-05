@@ -1,0 +1,25 @@
+{{/* The Resources tab of a composition that runs on a remote cluster: its resources are on that cluster, and this platform keeps only its
+     status (a decided design: one info Alert, no table, no derived figures). Mounted by flex.composition-detail-tab-resources only
+     for a composition whose cluster is remote; the Cluster button below it is the link. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-remote-resources
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The resources of this composition run on its cluster
+    description: This platform keeps only its status.
+    type: info
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ "The resources of this composition run on " + (.cluster.name // "its cluster") }'
+  resourcesRefs:
+    items: []

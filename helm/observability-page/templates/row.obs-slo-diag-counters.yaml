@@ -1,0 +1,32 @@
+{{/* Diagnostics: the two RUM-ingest counters. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-diag-counters
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: obs-slo-attrs-card
+      size: 12
+    - resourceRefId: obs-slo-names-card
+      size: 12
+  resourcesRefs:
+    items:
+    - id: obs-slo-attrs-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-attrs-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-names-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-names-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

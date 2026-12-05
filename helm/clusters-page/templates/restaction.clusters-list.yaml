@@ -32,11 +32,10 @@
 {{/* cluster's namespace. */}}
 {{/* PLACEMENT IS PER BLUEPRINT (decided): a composition is counted on the cluster its blueprint */}}
 {{/* targets. The per-composition `krateo.io/target` annotation is ignored here on purpose. */}}
-{{/* compositions = the instances of those blueprints: for each remote blueprint, the instances of */}}
-{{/* its Kind (the CD's status.kind) in its namespace, read as the caller (userAccessFilter), so the */}}
-{{/* figure is what the caller may list, not the platform's. Where several blueprints in one namespace */}}
-{{/* share a Kind (one CD per cluster for the same chart) an instance is counted on each of their */}}
-{{/* clusters, so the per-cluster counts may sum above the figure, which counts each instance once. */}}
+{{/* compositions = the instances of those blueprints, read as the caller (userAccessFilter), so the */}}
+{{/* figure is what the caller may list, not the platform's. An instance is on the cluster its OWN */}}
+{{/* definition names (portal.compositionPlace: its labels, else its status.placement), never on every */}}
+{{/* cluster of the blueprints that share its Kind: one CD per cluster for the same chart share a Kind. */}}
 {{/* */}}
 {{/* WHY comes from the target's Ready condition. When core-provider writes a structured reason */}}
 {{/* (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld; proposed, literals to be confirmed) */}}
@@ -140,7 +139,8 @@ spec:
       {{/* target-less/local ones). The step key then holds THIS array. */}}
       filter: >
         [ .compdefs.items[]?
-          | { target: (.spec.deploy.targetRef.name // ""),
+          | { name: (.metadata.name // ""),
+              target: (.spec.deploy.targetRef.name // ""),
               ns: (.metadata.namespace // ""),
               conn: (.status.target.connectionStatus // ""),
               ver: (.status.target.version // ""),
@@ -170,7 +170,10 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [ .compositions.items[]?
-          | { uid: (.metadata.uid // ""), kind: (.kind // ""), ns: (.metadata.namespace // "") } ]
+          | { uid: (.metadata.uid // ""), kind: (.kind // ""), ns: (.metadata.namespace // ""),
+              cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""),
+              cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""),
+              placement: (.status.placement // null) } ]
   {{/* Build the page. For each KubernetesTarget, JOIN the CompositionDefinitions whose */}}
   {{/* spec.deploy.targetRef.name == target.metadata.name IN THE TARGET'S NAMESPACE, roll their */}}
   {{/* status.target.connectionStatus up to a health verdict, and count them and their instances. */}}
@@ -208,6 +211,7 @@ spec:
     # TEMPORARY fallback for a core-provider that writes none. An unparseable version is not "below".
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     {{- include "portal.usedByDefs" . | nindent 4 }}
+    {{- include "portal.placementDefs" . | nindent 4 }}
     def chips: [
       { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
       { key: "down", label: "Down", noun: "clusters that are Down" },
@@ -230,6 +234,13 @@ spec:
     | (.compositions // [] | if type == "array" then flatten else [] end) as $cm
     | ($cErr != "") as $cdFailed
     | ($cErr != "" or $kErr != "") as $cmFailed
+    {{/* WHERE EACH COMPOSITION RUNS, one reading (portal.compositionPlace, _placement.tpl) shared with the cluster
+         detail and the dashboard: the definition its labels name, its targetRef, in that definition's namespace;
+         else the target its status.placement names. NEVER by kind: one CD per cluster of the same chart share a
+         kind, so a kind join counted every instance on every one of those clusters. */}}
+    | ([ $cd[] | { name, ns, target } ]) as $cdsAll
+    | ([ $tg[] | { name, ns: .namespace, conn: (.conn // "") } ]) as $tgsAll
+    | ([ $cm[] | . + { at: compositionPlace($cdsAll; $tgsAll) } ]) as $cmAt
     | ([ $tg[] | . as $t
         | ($t.name) as $name
         | ([ $cd[] | select(.target == $name and .ns == $t.namespace) ]) as $refs
@@ -248,7 +259,7 @@ spec:
            else "unknown" end) as $health
         | (($t.version // "") as $tv | if $tv != "" then $tv else (([ $refs[] | .ver ] | map(select(. != "")))[0] // "") end) as $version
         | ((($t.reason // "") == "VersionTooOld") or ($version | belowFloor)) as $below
-        | ([ $cm[] | . as $c | select($refs | any(.kind != "" and .kind == $c.kind and .ns == $c.ns)) | .uid ] | unique) as $uids
+        | ([ $cmAt[] | select(.at.found and (.at.hub | not) and .at.name == $name and .at.ns == $t.namespace) | .uid ] | unique) as $uids
         | ($t.msg // "") as $msg
         | ($t.probed // "") as $probed
         | ($t.since // "") as $since

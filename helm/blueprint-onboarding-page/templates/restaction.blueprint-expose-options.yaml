@@ -1,0 +1,19 @@
+{{/* THE TENANTS A STAGE 2 LIST CAN HOLD, as options of the step-4 form's closed pick-list: `[{ label, value, description }]`.
+     A tenant is a namespace labelled krateo.io/tenant=true that holds at least one SelfserviceKrateo (a blueprint reaches a tenant
+     through its child platform: see blueprint.tenantStages); `value` is what blueprint-rollout stores, the namespace's
+     krateo.io/tenant-user label (the owner), never the namespace name; `label` the namespace. Read as the caller (an admin: the
+     page is admin-only by RBAC). At most 1000, by name. Takes no input. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprint-expose-options
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/form-options": "true"
+spec:
+  api:
+  {{- include "blueprint.tenantStages" . | nindent 2 }}
+  filter: |
+    {{- include "blueprint.tenantDefs" . | nindent 4 }}
+    [ eligibleTenants[] | { label: .namespace, value: .user, description: "" } ] | .[0:1000]
