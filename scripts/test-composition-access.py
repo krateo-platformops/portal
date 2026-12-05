@@ -86,8 +86,10 @@ def unwrap(expr):
     return expr.strip().removeprefix('${').removesuffix('}').strip()
 
 
-def access(program, ready=AVAILABLE, api=None, api_reason='x', **status):
+def access(program, ready=AVAILABLE, api=None, api_reason='x', ready_message=None, **status):
     conditions = [] if ready is None else [{'type': 'Ready', 'status': ready[0], 'reason': ready[1]}]
+    if ready is not None and ready_message is not None:
+        conditions[0]['message'] = ready_message
     if api is not None:
         conditions.append({'type': 'ApiResolved', 'status': api, 'reason': api_reason})
     composition = {'kind': 'K', 'apiVersion': 'composition.krateo.io/v1', 'metadata': {'name': 'n', 'namespace': 'ns'},
@@ -168,6 +170,25 @@ def main():
     state('Ready Unknown GrantNotSettled: kept, unconfirmed, not Setting up', {'open': False, 'plainUrl': URL,
                                    'message': 'This address can’t be confirmed right now.'},
           ready=('Unknown', 'GrantNotSettled'), url=URL, plan='trial')
+    # core-provider #828: Ready=False/Degraded, the chart projecting some of its parts not ready. Still serving: the address is KEPT (the
+    # link opens), the line says parts of it may not respond, and the chart's message follows verbatim. Never "won't work until it's back".
+    DEGRADED = ('False', 'Degraded')
+    MSG = 'cache: 0 of 2 replicas ready; queue: ok'
+    kept = {'open': True, 'url': URL, 'plainUrl': '', 'message': 'Some parts aren’t ready, so parts of it may not respond.', 'note': MSG}
+    state('Degraded keeps the address, says so, and carries the chart message', kept, ready=DEGRADED, ready_message=MSG, url=URL, plan='trial')
+    state('Degraded: status.firstReadyTime present changes nothing', kept, ready=DEGRADED, ready_message=MSG, url=URL, firstReadyTime='2026-12-01T10:00:00Z')
+    state('Degraded: status.firstReadyTime absent changes nothing', kept, ready=DEGRADED, ready_message=MSG, url=URL)
+    state('Degraded without a message: the line stays, no note', {'open': True, 'note': '',
+          'message': 'Some parts aren’t ready, so parts of it may not respond.'}, ready=DEGRADED, url=URL)
+    state('Degraded on a stale address is not offered', {'open': False, 'url': '', 'note': '',
+          'message': 'The address couldn’t be refreshed, so this one may be out of date.'},
+          ready=DEGRADED, ready_message=MSG, url=URL, api='False', api_reason='ResolveFailed')
+    state('Degraded on an http address: kept as text, not opened', {'open': False, 'plainUrl': 'http://acme.example', 'note': '',
+          'message': 'This address isn’t https, so it can’t be opened from here.'}, ready=DEGRADED, ready_message=MSG, url='http://acme.example')
+    state('Degraded with no address: nothing to keep', {'visible': False, 'note': ''}, ready=DEGRADED, ready_message=MSG)
+    state('Unavailable still closes the address (a failed child wins over Degraded upstream)', {'open': False, 'plainUrl': URL, 'note': '',
+          'message': 'Unavailable. This address won’t work until it’s back.'}, ready=('False', 'Unavailable'), ready_message=MSG, url=URL)
+    state('Ready=True: no note', {'note': ''}, url=URL, ready_message=MSG)
     state('no Ready condition blocks', {'open': False, 'plainUrl': URL}, ready=None, url=URL)
     state('http is not https', {'open': False, 'plainUrl': 'http://acme.example',
                                 'message': 'This address isn’t https, so it can’t be opened from here.'},

@@ -183,6 +183,12 @@ spec:
       ($reason == "Creating") as $creating
     | ($reason == "ReconcilePaused" or $reason == "ReconcileGracefullyPaused") as $paused
     | ($ready.status == "True" and ($reason == "Available" or $reason == "AvailablePartialCoverage")) as $available
+    {{/* DEGRADED (core-provider#828): Ready=False with reason Degraded is the chart saying some of its parts are not ready
+         (status.health), on a composition that was Ready before. It is still serving, so the address is KEPT, not "won't work
+         until it's back", and the chart's own message goes below it, verbatim. A child observed failed wins upstream
+         (Unavailable), so it never reaches here. */}}
+    | ($ready.status == "False" and $reason == "Degraded") as $degraded
+    | ($available or $degraded) as $serving
     {{/* STALE ADDRESS. Two signs, either one suffices (decided 2026-11-16, with core-provider):
          - ApiResolved=False for a WHOLE-resolve failure: no stage's data was used this pass. Every
            False reason except ApiPartiallyResolved is one (ApiEmpty, Authn*, ResolveFailed, ...),
@@ -197,7 +203,7 @@ spec:
     | ([ ($st.conditions // [])[] | select(.type == "ApiResolved" and .status == "False" and (.reason // "") != "ApiPartiallyResolved") ] | length > 0) as $resolveFailed
     | (($st.unrefreshedFields // []) | if type == "array" then any(.[]; . == "url") else false end) as $urlUnrefreshed
     | ($resolveFailed or $urlUnrefreshed) as $stale
-    | ($available and ($stale | not) and ($url | startswith("https://"))) as $open
+    | ($serving and ($stale | not) and ($url | startswith("https://"))) as $open
     | (if $end == null then "" else
          (($end | strftime("%d") | ltrimstr("0")) + " " + ($end | strftime("%b, %H:%M")) + " UTC") end) as $when
     | {
@@ -213,15 +219,17 @@ spec:
                  else ("{until:" + $endsAt + "|plan: " + ($plan | tesc) + "}{from:" + $endsAt + "|" + ((($plan[0:1] | ascii_upcase) + $plan[1:]) | tesc) + " ended}") end),
           planColor: (if $endsAt == "" then "blue" else ("{until:" + $endsAt + "|blue}{from:" + $endsAt + "|gray}") end),
           when: (if $when == "" then "" else ("{until:" + $endsAt + "|ends}{from:" + $endsAt + "|ended} " + $when) end),
+          note: (if $degraded and $open then (($ready.message // "") | tostring) else "" end),
           message: (
             if $creating then "Setting up. The link appears here when it’s ready."
             elif $url == "" then ""
             elif $paused then "Reconciliation is paused, so this address can’t be confirmed."
             elif $stale then "The address couldn’t be refreshed, so this one may be out of date."
-            elif ($ready.status // "") == "False" then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
+            elif $degraded and $open then "Some parts aren’t ready, so parts of it may not respond."
+            elif ($ready.status // "") == "False" and ($degraded | not) then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
             elif $open and $st.workloadHealthy == false then "Some workloads are unhealthy, so parts of it may not respond."
             elif $open then ""
-            elif $available then "This address isn’t https, so it can’t be opened from here."
+            elif $serving then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
         cluster: $cluster,
