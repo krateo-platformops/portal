@@ -75,7 +75,9 @@ import urllib.request
 # Ready=False/ChartDigestMismatch and ChartVersionMismatch.
 # Then moved to c1e32e00fdd3d399c0181c3a14077ee74cea6b4e (core-provider main, #819): adds the CompositionDefinition condition
 # ChartImagesRecorded (Recorded, TooManyImages, NotRendered).
-CORE_PROVIDER_REF = 'c1e32e00fdd3d399c0181c3a14077ee74cea6b4e'
+# Then moved to 831a72b36b2775f91acde9f81c7ebe3f7d97a8f9 (core-provider main, #821): adds Ready=Unknown/GrantNotSettled (verdict
+# unevaluated, rolls up as healthy) and ChartRenderable=Unknown/GrantNotSettled, both clearance indefinite.
+CORE_PROVIDER_REF = '831a72b36b2775f91acde9f81c7ebe3f7d97a8f9'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))

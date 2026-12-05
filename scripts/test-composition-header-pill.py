@@ -59,6 +59,10 @@ CASES = [
     ('False', 'Unavailable', False, 'Unhealthy', 'red'),
     ('Unknown', 'ZeroEvidence', None, 'Unknown', 'gray'),
     ('Unknown', 'ChildrenForbidden', None, 'Unknown', 'gray'),
+    # core-provider #821: the RBAC grant is not in place (COMPOSITION_CONTROLLER_RBAC_GRANT=wait). Gray Unknown, never red, never Creating;
+    # the release keeps running, so a healthy or an unhealthy workload does not turn it into NotReady either.
+    ('Unknown', 'GrantNotSettled', None, 'Unknown', 'gray'),
+    ('Unknown', 'GrantNotSettled', True, 'Unknown', 'gray'),
     (None, None, None, 'Unknown', 'gray'),
 ]
 

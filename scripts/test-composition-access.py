@@ -163,6 +163,11 @@ def main():
     state('Ready Unknown blocks', {'open': False, 'plainUrl': URL,
                                    'message': 'This address can’t be confirmed right now.'},
           ready=('Unknown', 'ZeroEvidence'), url=URL)
+    # core-provider #821: Ready=Unknown/GrantNotSettled. The address is not hidden as "Setting up" and not called broken: it is
+    # kept, as text, with the same words as any Unknown.
+    state('Ready Unknown GrantNotSettled: kept, unconfirmed, not Setting up', {'open': False, 'plainUrl': URL,
+                                   'message': 'This address can’t be confirmed right now.'},
+          ready=('Unknown', 'GrantNotSettled'), url=URL, plan='trial')
     state('no Ready condition blocks', {'open': False, 'plainUrl': URL}, ready=None, url=URL)
     state('http is not https', {'open': False, 'plainUrl': 'http://acme.example',
                                 'message': 'This address isn’t https, so it can’t be opened from here.'},
