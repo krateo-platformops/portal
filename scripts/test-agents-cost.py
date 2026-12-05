@@ -349,10 +349,12 @@ FIXTURE_LOGS = (
     (3000.5, 'd2', 's2', 104, 14, 1),
 )
 BASE = 1700000000
+# 26.8-alpine, the multi-arch index digest. CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
+CLICKHOUSE_IMAGE = 'clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
 
 
 def clickhouse_json(sql_tables, query):
-    image = os.environ.get('CLICKHOUSE_IMAGE', 'clickhouse/clickhouse-server:26.8-alpine')
+    image = os.environ.get('CLICKHOUSE_IMAGE', CLICKHOUSE_IMAGE)
     done = subprocess.run(['docker', 'run', '--rm', '-i', image, 'clickhouse-local', '--multiquery'], input=sql_tables + '\n' + query + '\n',
                           capture_output=True, text=True, timeout=300)
     if done.returncode != 0:
@@ -360,14 +362,14 @@ def clickhouse_json(sql_tables, query):
     return json.loads(done.stdout)['data']
 
 
-def fixture_sql():
+def fixture_sql(logs_in=None, tie=False):
     logs = []
-    for off, trace, span, i, o, copies in FIXTURE_LOGS:
+    for off, trace, span, i, o, copies in (logs_in or FIXTURE_LOGS):
         for _ in range(copies):
             logs.append(f"(toDateTime64({BASE + off:.3f}, 9), '{trace}', '{span}', 'agentgateway.access', map('gen_ai.usage.input_tokens', '{i}', "
                         f"'gen_ai.usage.output_tokens', '{o}', 'gen_ai.request.model', 'M', 'client.address', '10.0.0.1', 'jwt.sub', 'u'))")
     # The agent runtime's span for each of the two concurrent calls, started 1 second before the gateway logged it.
-    spans = [f"(toDateTime64({BASE + 3000 - 1 + (n - 1) / 2:.3f}, 9), 'd{n}', 'k{n}', 1000000000, map('kagent.app_name', 'krateo_system__NS__x', "
+    spans = [f"(toDateTime64({BASE + 3000 - 1 + (0 if tie else (n - 1) / 2):.3f}, 9), 'd{n}', 'k{n}', 1000000000, map('kagent.app_name', 'krateo_system__NS__x', "
              f"'gen_ai.request.model', 'M', 'gen_ai.usage.input_tokens', '104', 'gen_ai.usage.output_tokens', '14'))" for n in (1, 2)]
     return ("CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, LogAttributes Map(String, String)) ENGINE = Memory;\n"
             "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String, SpanId String, Duration Int64, SpanAttributes Map(String, String)) ENGINE = Memory;\n"
@@ -385,6 +387,24 @@ def check_call_identity_clickhouse():
     return f
 
 
+# Two gateway rows with the SAME Timestamp, model and tokens (different ids), and a span for each. Nothing in the
+# pairing tells the rows apart, so both spans pick the same row and one call is left unpaired. This is an EXPECTED
+# FAILURE: the pairing is meant to give 2 pairs. When a pairing fix lands (a join on the call's ids, or a one-to-one
+# tie-break) this check reports the fix and fails, so the expectation is turned into a plain assertion then.
+TIE_LOGS = ((3000, 'd1', 's1', 104, 14, 1), (3000, 'd2', 's2', 104, 14, 1))
+
+
+def check_pairing_tie_expected_failure():
+    f = []
+    ag = [r for r in clickhouse_json(fixture_sql(TIE_LOGS, tie=True), stage_sql('ag')) if r['k'] == 'm']
+    got = [(int(r['calls']), int(r['spans'])) for r in ag]
+    if got == [(2, 2)]:
+        f.append('the identical-Timestamp tie now pairs 2 calls to 2 spans: the pairing is fixed. Change this expected failure into an assertion.')
+    else:
+        expect(f, 'known limit (expected failure): the tie pairs one call, not two', got, [(1, 1)])
+    return f
+
+
 CHECKS = [check_no_access, check_spend_over_time, check_pricing, check_recorded_cost, check_row_limit, check_agents, check_widgets,
           check_figures_coloured, check_search, check_side, check_call_identity_text]
 
@@ -394,7 +414,7 @@ def main():
     args = sys.argv[1:]
     crds_dir = args[args.index('--crds') + 1] if '--crds' in args else None
     CH = tbi.Chart(tbi.render(os.path.join(HERE, '..', 'helm', 'portal-agents')))
-    checks = CHECKS + ([check_call_identity_clickhouse] if '--clickhouse' in args else [])
+    checks = CHECKS + ([check_call_identity_clickhouse, check_pairing_tie_expected_failure] if '--clickhouse' in args else [])
     failed = 0
     for check in checks:
         try:
