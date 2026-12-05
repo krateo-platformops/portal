@@ -169,7 +169,7 @@ def main():
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     portal_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'portal', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1').replace('SOURCE_REF', 'x').replace('APP_VERSION', '0'))['annotations']
     check('the render-service floor that returns the digest is declared (blueprint-render-service >= 0.6.0)', chart_meta.get('krateo.io/requires-blueprint-render-service'), '>= 0.6.0')
-    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.89', False))
+    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.91', False))
     check('the record is read by name, only for a valid name', (len(jq(rit, {'name': 'blueprint-a'})), jq(rit, {'name': 'Bad Name'}), jq(rit, {})), (1, [], []))
 
     # --- the widgets per state
@@ -311,7 +311,7 @@ def main():
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
           ('/blueprints/onboard', ['name', 'step', 'url', 'version'], False))
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-expose-enable-all', 'blueprint-onboard-continue-validate', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-validate', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)

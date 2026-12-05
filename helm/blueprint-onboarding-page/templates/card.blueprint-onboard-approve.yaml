@@ -1,0 +1,68 @@
+{{/* Step 4 · Approve (?step=approve). One Card, the pieces chosen by blueprint-onboard-state's `approval.view` (see that RESTAction): waiting or unknown (no button: one line), approve (what is being approved, the checks in the guard's order, and the button, enabled
+     only when every check holds, and always Check again). The card is the confirmation: no dialog, and the button names the version. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-approve
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Approve
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - alerts
+    - descriptions
+    - forms
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then "Approval" else ("Approve version " + (.approval.version // "")) end }'
+  - forPath: items
+    expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] elif $v == "approve" then [ { resourceRefId: "blueprint-approve-facts" }, { resourceRefId: "blueprint-approve-checks" }, (if .approval.can then { resourceRefId: "blueprint-approve-form" } else { resourceRefId: "blueprint-approve-disabled" } end), { resourceRefId: "blueprint-approve-again" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-approve-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-waiting
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-approve-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-approve-checks
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-checks
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-approve-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+    - id: blueprint-approve-disabled
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-disabled
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-approve-again
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-again
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

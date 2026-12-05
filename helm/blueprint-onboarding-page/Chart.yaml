@@ -26,7 +26,7 @@ annotations:
   krateo.io/requires-blueprint-render-service: ">= 0.6.0"
   krateo.io/requires-blueprint-render-service-reason: "Register pins a chart by the digest POST /render returns for an OCI chart, and Validate compares it with the pin; blueprint-render-service 0.5.0 and earlier return none"
   # The page cannot work without the namespace for its records, the rollout guard and the rollout list, all rendered by acmp's blueprint-rollout
-  # chart; 0.2.89 is the first release whose record guard enforces chart.by and chart.at (A1); 0.2.86 was the first to create krateo-blueprint-records. The floor is on THIS chart, not on the portal: it protects the feature,
+  # chart; 0.2.89 is the first release whose record guard enforces chart.by and chart.at (A1); 0.2.86 was the first to create krateo-blueprint-records; 0.2.91 is the first to guard approved.metering and to publish the approver groups the Approve step reads. The floor is on THIS chart, not on the portal: it protects the feature,
   # and a portal on a cluster that does not onboard blueprints must not be refused (the portal's records Role is opt-in and carries no floor).
-  krateo.io/requires-blueprint-rollout: ">= 0.2.89"
-  krateo.io/requires-blueprint-rollout-reason: "the page reads and writes blueprint-record-<name> in krateo-blueprint-records, which blueprint-rollout creates, written with chart.by and chart.at together with the chart's version and digest as 0.2.89 and later require, and its guard and rollout list are that chart's"
+  krateo.io/requires-blueprint-rollout: ">= 0.2.91"
+  krateo.io/requires-blueprint-rollout-reason: "the page reads and writes blueprint-record-<name> in krateo-blueprint-records, which blueprint-rollout creates, written with chart.by and chart.at together with the chart's version and digest as 0.2.89 and later require, approved with approved.metering (the guard's rules 19 to 21) and its approver groups published in blueprint-rollout-settings, both from 0.2.91, and its guard and rollout list are that chart's"

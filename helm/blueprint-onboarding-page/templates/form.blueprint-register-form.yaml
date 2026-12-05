@@ -14,7 +14,7 @@
      chart.* keys alone: the guard refuses chart.by / chart.at changing without a version or digest change, and a version change that leaves
      chart.by or chart.at as they were.
 
-     APPROVE (not built yet): four-eyes is `approved.by != chart.by`, so Approve is disabled for the person who submitted the CURRENT version
+     APPROVE (form.blueprint-approve-form.yaml): four-eyes is `approved.by != chart.by`, so Approve is disabled for the person who submitted the CURRENT version
      (chart.by), not for the registrant; a record with no chart.by cannot be approved. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
