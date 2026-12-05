@@ -1,0 +1,27 @@
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-continue-validate
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Continue to validate
+    type: primary
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: actions.navigate[0].path
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=validate" }'
+  resourcesRefs:
+    items: []

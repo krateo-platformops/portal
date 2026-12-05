@@ -14,12 +14,20 @@ spec:
     allowedResources:
     - paragraphs
     - cards
+    - rows
+    - collapses
     items:
     - resourceRefId: obs-slo-desc
     - resourceRefId: obs-slo-window
     - resourceRefId: obs-slo-note
     - resourceRefId: obs-slo-avail-card
     - resourceRefId: obs-slo-latency-card
+    - resourceRefId: obs-slo-trend-head
+    - resourceRefId: obs-slo-trend-note
+    - resourceRefId: obs-slo-ui-p95-card
+    - resourceRefId: obs-slo-trend-api
+    - resourceRefId: obs-slo-trend-widgets
+    - resourceRefId: obs-slo-diagnostics
   resourcesRefs:
     items:
     - id: obs-slo-desc
@@ -51,4 +59,40 @@ spec:
       name: obs-slo-latency-card
       namespace: {{ $.Values.namespace }}
       resource: cards
+      verb: GET
+    - id: obs-slo-trend-head
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-head
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: obs-slo-trend-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: obs-slo-ui-p95-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-ui-p95-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-trend-api
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-api
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-slo-trend-widgets
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-widgets
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-slo-diagnostics
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-diagnostics
+      namespace: {{ $.Values.namespace }}
+      resource: collapses
       verb: GET

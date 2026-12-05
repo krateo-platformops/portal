@@ -23,6 +23,8 @@ RESTAction/obs-reconcile-metrics	window	the metrics window and step end now
 RESTAction/obs-reconciliation	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/obs-resource-usage-series	window	ClickHouse query window and bucket axis ending now
 RESTAction/obs-slo	window	the SLO window [now - range, now + 1 s) of its ClickHouse queries
+RESTAction/obs-slo-diagnostics	window	the trend window: the whole slots of the range's step, from the first to the slot that holds now, as ClickHouse query parameters and as the chart's slot axis. now() in SQL is not an option: the statements are vendored verbatim and take param_start/param_end
+RESTAction/obs-slo-series	window	the trend window: the whole slots of the range's step, from the first to the slot that holds now, as ClickHouse query parameters and as the chart's slot axis. now() in SQL is not an option: the statements are vendored verbatim and take param_start/param_end
 RESTAction/platform-reviews	window	membership: decides which rows a list or chip shows; resolved live, never cached (snowplow #1704)
 RESTAction/sp-authz-memo	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-cache-evictions	window	ClickHouse query window: the bucket-aligned end of the range chip
@@ -39,3 +41,6 @@ RESTAction/sp-queue-depth	window	ClickHouse query window: the bucket-aligned end
 RESTAction/sp-refresher-outcomes	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/sp-uaf-declines	window	ClickHouse query window: the bucket-aligned end of the range chip
 RESTAction/zendesk-requests	window	the trend bucket axis and its "since" cut
+Form/blueprint-register-form	stamp	registered.at written to the onboarding record when the person presses Register (a jq now at click time); written, never read back as an age
+Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
+Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age

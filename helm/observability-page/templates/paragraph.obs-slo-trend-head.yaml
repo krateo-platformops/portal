@@ -1,0 +1,21 @@
+{{/* The trends' heading: the window the charts read and the step of a point. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-head
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    text: ''
+    variant: eyebrow
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .window.label // "" }'
+  apiRef:
+    name: obs-slo-series
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []

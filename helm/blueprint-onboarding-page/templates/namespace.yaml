@@ -1,0 +1,7 @@
+{{/* The chart creates its own target namespace: who may open the onboarding page is a RoleBinding here (rbac.page-readers.yaml), admins only. */}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.namespace }}
+  labels:
+    krateo.io/page-set: blueprint-onboarding

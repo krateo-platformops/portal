@@ -1,0 +1,59 @@
+{{/* STAGE 2: the tenants that can add the blueprint. A closed pick-list of the tenants (blueprint-expose-options), saved as one merge PATCH of blueprint-rollout:
+     `<name>.stage` = selected and `<name>.tenants` = the comma list. RAISE-ONLY: the list written is the tenants already on it PLUS the ones picked, so no tenant
+     is taken off by this form whatever it shows (taking one off is a withdraw: see _expose.tpl). The person's own click writes at once; Agentiko's press asks
+     first (confirmAgentOnly). A refusal by acmp's guard is shown from its `blueprint-rollout:` prefix on. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-form-stage-2
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: save
+    notice: Tenants already on the list stay on it. Withdrawing a blueprint is not supported yet.
+    noticeVariant: alert
+    buttonConfig:
+      primary:
+        label: Enable Stage 2
+    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","items":{"type":"string"}}}}'
+    autocomplete:
+    - name: tenants
+      resourceRefId: tenant-options
+      closed: true
+      fallback: manual
+    initialValues:
+      tenants: []
+    actions:
+      rest:
+      - id: save
+        type: rest
+        resourceRefId: rollout-cm
+        confirmAgentOnly: true
+        successMessage: Stage 2 saved.
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payloadToOverride: []
+  widgetDataTemplate:
+  - forPath: initialValues
+    expression: '${ { tenants: (.tenants // []) } }'
+  - forPath: buttonConfig.primary.label
+    expression: '${ if .stage >= 2 then "Add tenants" else "Enable Stage 2" end }'
+  - forPath: actions.rest[0].payloadToOverride
+    expression: '${ [ { name: ("data[\"" + .name + ".stage\"]"), value: "selected" }, { name: ("data[\"" + .name + ".tenants\"]"), value: ("${ ((" + ((.tenants // []) | tojson) + " + (.json.tenants // [])) | unique | join(\",\")) }") } ] }'
+  resourcesRefs:
+    items:
+    - id: tenant-options
+      apiVersion: templates.krateo.io/v1
+      name: blueprint-expose-options
+      namespace: {{ $.Values.namespace }}
+      resource: restactions
+      verb: GET
+  {{- include "blueprint.rolloutRef" $ | nindent 2 }}
