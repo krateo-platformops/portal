@@ -20,6 +20,11 @@ WHAT IT PINS, because each is a way the guide could lie:
     `uncheckable`, with the reason, are never counted and never ticked, so "N of M" counts only the checkable.
   - An unreadable guide is `failed`, never an empty guide; sign-in is done only while a username resolved.
 
+  - The "Get started" section is drawn only for a caller who has a tenant namespace (hasTenant) and a guide that could be
+    read, says "N of M steps" in its header (M counts the checkable steps), is per caller (identityContext), and its
+    steps are Steps items: done -> finish, progress -> process, attention -> error with the platform's message as it came,
+    converging -> progress said as such, wait and uncheckable -> wait, the uncheckable ones saying why.
+
 WHAT THIS CANNOT TEST: what snowplow really leaves in the dict (that is snowplow's contract, answered from its
 code), and whether the apiserver lets a tenant read each object.
 Usage: test-dashboard-guide.py. Exit code = failed checks.
@@ -54,12 +59,13 @@ def render():
         chart = os.path.join(dst, 'Chart.yaml')
         text = open(chart).read().replace('CHART_VERSION', '0.0.1')
         open(chart, 'w').write(text)
-        done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s', 'templates/restaction.dashboard-guide.yaml'],
+        done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s', 'templates/restaction.dashboard-guide.yaml',
+                               '-s', 'templates/collapse.dashboard-sections.yaml', '-s', 'templates/steps.dashboard-guide-steps.yaml'],
                               capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
         out = done.stdout
-    return yaml.safe_load(out)
+    return [d for d in yaml.safe_load_all(out) if d]
 
 
 def jq(program, data):
@@ -69,7 +75,8 @@ def jq(program, data):
     return [json.loads(line) for line in p.stdout.splitlines() if line.strip()]
 
 
-RA = render()
+DOCS = render()
+RA = next(d for d in DOCS if d['kind'] == 'RESTAction')
 STAGES = {s['name']: s for s in RA['spec']['api']}
 GUIDE = json.load(open(os.path.join(HERE, 'fixtures', 'cmp-onboarding-guide.json')))
 CM = {'data': {'onboarding.json': json.dumps(GUIDE)}}
@@ -250,6 +257,42 @@ def main():
     a = run('', 'UNSET', None)
     check('unreadable guide', (a['failed'], a['steps'], a['allDone']), (True, [], False))
     check('no username: sign-in not done', states(run('', 'UNSET'))[0], 'progress')
+
+    # --- the section and its steps
+    def named(kind, name):
+        return next(d for d in DOCS if d['kind'] == kind and d['metadata']['name'] == name)
+    ids = {}
+    for suffix, active in (('', ['guide']), ('-collapsed', [])):
+        c = named('Collapse', f'dashboard-section-guide{suffix}')
+        check(f'section{suffix}: per caller, takes the page filter keys, reads the guide', (c['spec'].get('identityContext'), c['spec']['keyExtras'], c['spec']['apiRef']['name']), (['username'], ['projects', 'source'], 'dashboard-guide'))
+        check(f'section{suffix}: starts {"open" if active else "folded"}', c['spec']['widgetData']['defaultActiveKey'], active)
+        e = c['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+        check(f'section{suffix}: the menu and the body are its refs', sorted(r['id'] for r in c['spec']['resourcesRefs']['items']), ['dashboard-guide-steps', 'dashboard-menu-guide'])
+        ids[suffix] = e
+    e = ids['']
+    placed = jq(e, run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL))[0]
+    check('section placed for a tenant, with the progress in the header', [(p['key'], p['label'], p['extra'], p['resourceRefId'], p['extraRefId']) for p in placed],
+          [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
+    check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'krateo-a'), access=FULL))[0]], ['5 of 6 steps'])
+    adm = [acc('list', '', resource='*')]
+    erroring = jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]
+    check('an erroring admin stage still shows the guide', [p['key'] for p in jq(e, erroring)[0]], ['guide'])
+    check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
+    check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
+    check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', [p['extra'] for p in jq(e, run(U, 'UNSET'))[0]], ['1 of 6 steps'])
+    check('an unreadable guide: nothing is drawn', jq(e, run(U, 'UNSET', None))[0], [])
+    steps = named('Steps', 'dashboard-guide-steps')
+    check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
+    se = steps['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
+    check('steps: status per state', [i['status'] for i in its], ['finish'] * 5 + ['process', 'wait', 'wait'])
+    check('steps: who acts', [i['eyebrow'] for i in its][:2] + [its[4]['eyebrow']], ['Step 1 · You', 'Step 2 · The platform', 'Step 5 · You'])
+    check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in tenant-a' in its[1]['description'], its[1]['status']), (True, 'finish'))
+    check('steps: checked from', 'Checked from: SelfserviceKrateo krateo-a in tenant-a' in its[4]['description'], True)
+    check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
+    check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
+    its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
+    check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'InstallFailing: helm install failed: timed out' in its[5]['description']), ('error', True))
 
     for f in failures:
         print('FAIL', f)
