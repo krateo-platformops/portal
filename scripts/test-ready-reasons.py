@@ -70,6 +70,21 @@ def converging_keys(defs_text):
     return json.loads(m.group(1)) if m else None
 
 
+def unevaluated_list(defs_text):
+    m = re.search(r'def readyUnevaluated:\s*(\[.*?\]);', defs_text)
+    return json.loads(m.group(1)) if m else None
+
+
+def check_unevaluated(doc, listed):
+    """readyUnevaluated is every Ready reason the JSON calls unevaluated, no more and no fewer."""
+    if listed is None:
+        return ['_ready-reasons.tpl: no readyUnevaluated definition found']
+    want = sorted({e['reason'] for e in doc['reasons'] if e['condition'] == 'Ready' and e['verdict'] == 'unevaluated' and e.get('reason')})
+    if not want:
+        return ['ready-reasons.json lists no unevaluated Ready reason, so readyUnevaluated tests nothing']
+    return [] if sorted(listed) == want else [f'readyUnevaluated {sorted(listed)} != the JSON\'s unevaluated Ready reasons {want}']
+
+
 def named_reasons(state_text):
     """The Ready reasons portal.compositionStateDefs names (`.reason == "X"` / `.reason != "X"`)."""
     return sorted(set(re.findall(r'\.reason [!=]= "([A-Za-z]+)"', state_text)))
@@ -183,6 +198,11 @@ def controls(doc, named):
     mutant('no Ready entries', 0, lambda rs, i: rs.__setitem__(slice(None), [e for e in rs if e['condition'] != 'Ready']))
     if not defs or not check(doc, dict(list(defs.items())[1:]), named):
         problems.append('control: a definition missing a converging key was NOT caught')
+    want_un = sorted({e['reason'] for e in ready if e['verdict'] == 'unevaluated' and e.get('reason')})
+    if check_unevaluated(doc, want_un):
+        problems.append('control: the unevaluated list built from the JSON is refused')
+    elif not check_unevaluated(doc, want_un[1:]) or not check_unevaluated(doc, want_un + ['Extra2028']):
+        problems.append('control: a readyUnevaluated list missing or adding a reason was NOT caught')
     if not named:
         problems.append('control: no Ready reason found named in portal.compositionStateDefs, so check 3 reads nothing')
     return problems
@@ -212,7 +232,7 @@ def main():
         return len(problems)
     print('[PASS] controls: a reclassified reason, an added converging reason, an Unknown reason that is failed, a removed '
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
-    failures = check(doc, defs, named) + check_actions(actions_defs, tables)
+    failures = check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_actions(actions_defs, tables)
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

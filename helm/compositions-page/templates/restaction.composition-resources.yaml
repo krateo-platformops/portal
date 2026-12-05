@@ -351,7 +351,6 @@ spec:
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
                          "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
                     then {s: "failed", l: "NotReady"}
-                  elif $rr == "ZeroEvidence" then {s: "noReadiness", l: $rr}
                   {{/* NotObserved and ObserveFailed ARE THE SAME FACT FROM TWO RUNTIMES (provider-runtime
                        markNotObserved, pkg/reconciler/ready.go:60; unstructured-runtime ObserveFailed,
                        pkg/tools/unstructured/condition/condition.go:50), so both get the same state; the
@@ -363,6 +362,11 @@ spec:
                        event an operator will find. */}}
                   elif $rr == "NotObserved" or $rr == "ObserveFailed" then
                     (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
+                  {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
+                       generated into readyUnevaluated (portal.readyReasonDefs): nothing could be assessed, so the row
+                       reads the reason verbatim and counts as no evidence. After the arm above, which keeps ObserveFailed's own
+                       reading, and after the failed arms, which keep their precedence. */}}
+                  elif (readyUnevaluated | any(. == $rr)) then {s: "noReadiness", l: $rr}
                   {{/* The label of a converging Ready=False is the reason verbatim, except where the
                        portal's one definition of a composition's converging reasons names another
                        (portal.readyReasonDefs: a timer-bounded helm operation reads Pending). */}}

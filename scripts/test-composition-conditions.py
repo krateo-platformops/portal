@@ -72,6 +72,11 @@ ROWS = [
     ('failing', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError'),
                  c('Workload', 'False', 'Unhealthy')], ['healthy', 'failed', 'failed']),
     ('not observed', [c('Ready', 'Unknown', 'NotObserved')], ['unknown']),
+    # core-provider #821 (COMPOSITION_CONTROLLER_RBAC_GRANT=wait): the grant is not in place, so the controller cannot say whether the
+    # chart renders and leaves the running release as it is. Both Unknown: gray, never red.
+    ('grant not settled', [c('Ready', 'Unknown', 'GrantNotSettled', message='the grant has been pending for 6m'),
+                           c('ChartRenderable', 'Unknown', 'GrantNotSettled'), c('Synced', 'True', 'ReconcileSuccess')],
+     ['unknown', 'unknown', 'healthy']),
 ]
 
 
