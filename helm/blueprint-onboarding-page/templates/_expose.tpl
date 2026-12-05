@@ -3,7 +3,7 @@
 
   Every write of the rollout, from every control on step 5, is a merge PATCH of the ConfigMap `blueprint-rollout` in krateo-system (acmp's guard
   chart creates and guards it), setting flat keys `<name>.stage` (platform | selected | all) and, for Stage 2, `<name>.tenants` (a comma list of
-  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-rv` (acmp).
+  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-digest` (acmp).
 
   ROLLOUT IS RAISE-ONLY today: platform -> selected -> all. Lowering a stage, or taking a tenant off the Stage 2 list, is a WITHDRAW, and acmp's
   guard refuses it, because withdrawing a blueprint can prune the child's CompositionDefinition, CRD and instances. So nothing here writes a lower stage:
