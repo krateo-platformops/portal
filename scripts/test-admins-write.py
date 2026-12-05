@@ -104,31 +104,36 @@ def check_records(docs, nsderived):
 
 
 def check_exemptions(writes):
-    """The write exemption (see _admin_writes.py): honoured as declared, narrow, and able to fail."""
+    """The write exemption (see _admin_writes.py): honoured as declared, narrow, and able to fail. Both decision tables of the Access requests page
+    (People, and Agent clients with the flag on)."""
     import copy
     f = []
-    if ('identity.krateo.io', 'accessrequests') in writes:
-        f.append('the exempt decision write (patch identity.krateo.io/accessrequests) is derived into the admins-write role')
-    w = next(d for d in ar.render('access-requests-page') if d['kind'] == 'Table' and d['metadata']['name'] == 'access-requests-waiting')
-    ids = [i['id'] for i in aw._items(w)]
-    if ids != ['decide-access-request'] or aw.exemption_of(w, ids)[0] != {'decide-access-request'} or aw.exemption_of(w, ids)[2]:
-        f.append(f'the page chart\'s exemption is not honoured as declared: items={ids}')
+    page = ar.render('access-requests-page')
+    for table, item, plural in (('access-requests-waiting', 'decide-access-request', 'accessrequests'),
+                                ('agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
+        label = f'{table}: '
+        if ('identity.krateo.io', plural) in writes:
+            f.append(f'{label}the exempt decision write (patch identity.krateo.io/{plural}) is derived into the admins-write role')
+        w = next(d for d in page if d['kind'] == 'Table' and d['metadata']['name'] == table)
+        ids = [i['id'] for i in aw._items(w)]
+        if ids != [item] or aw.exemption_of(w, ids)[0] != {item} or aw.exemption_of(w, ids)[2]:
+            f.append(f'{label}the page chart\'s exemption is not honoured as declared: items={ids}')
 
-    def ex(fn):
-        d = copy.deepcopy(w)
-        fn(d['metadata']['annotations'])
-        return aw.exemption_of(d, ids)
+        def ex(fn, w=w, ids=ids):
+            d = copy.deepcopy(w)
+            fn(d['metadata']['annotations'])
+            return aw.exemption_of(d, ids)
 
-    if ex(lambda a: a.pop(aw.EXEMPT_ANN))[0]:
-        f.append('CONTROL FAILED: without the annotation nothing may be exempt')
-    got = ex(lambda a: a.pop(aw.EXEMPT_REASON_ANN))
-    if got[0] or not got[2]:
-        f.append('CONTROL FAILED: an exemption with no reason must exempt nothing and be a finding')
-    got = ex(lambda a: a.update({aw.EXEMPT_ANN: 'decide-access-request,other-item'}))
-    if not any('other-item' in b for b in got[2]):
-        f.append('CONTROL FAILED: a stale exemption (an item the widget lacks) must be a finding')
-    if 'some-other-item' in ex(lambda a: None)[0]:
-        f.append('CONTROL FAILED: the exemption must cover only the named item')
+        if ex(lambda a: a.pop(aw.EXEMPT_ANN))[0]:
+            f.append(f'{label}CONTROL FAILED: without the annotation nothing may be exempt')
+        got = ex(lambda a: a.pop(aw.EXEMPT_REASON_ANN))
+        if got[0] or not got[2]:
+            f.append(f'{label}CONTROL FAILED: an exemption with no reason must exempt nothing and be a finding')
+        got = ex(lambda a: a.update({aw.EXEMPT_ANN: f'{item},other-item'}))
+        if not any('other-item' in b for b in got[2]):
+            f.append(f'{label}CONTROL FAILED: a stale exemption (an item the widget lacks) must be a finding')
+        if 'some-other-item' in ex(lambda a: None)[0]:
+            f.append(f'{label}CONTROL FAILED: the exemption must cover only the named item')
     return f
 
 

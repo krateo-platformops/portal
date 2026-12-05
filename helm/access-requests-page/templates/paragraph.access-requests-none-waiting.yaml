@@ -7,6 +7,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
   widgetData:
     text: Nothing is waiting for a decision.
     type: secondary

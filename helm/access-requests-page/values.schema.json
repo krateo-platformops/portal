@@ -7,6 +7,19 @@
       "minLength": 1,
       "title": "namespace",
       "type": "string"
+    },
+    "agentClients": {
+      "description": "The Agent clients part of this page: MCP clients (such as OpenClaw) that registered themselves with Krateo and wait for the same deciders to enable or reject them. Set it to true only where identity-lifecycle's agentClientRequests.enabled is true (identity-lifecycle 0.7.0 or later), which serves the AgentClientRequest kind and grants the deciders Role its rules; this chart creates no RBAC. When it is false or absent the page has no tabs and renders exactly as before. No schema default: the default lives in values.yaml.",
+      "title": "agentClients",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "description": "Show the Agent clients tab, with its RESTAction, tables and search. Needs identity-lifecycle 0.7.0 or later with agentClientRequests.enabled true, and its deciders Role granting the widget kinds the tab adds (tabs). Where the kind is not served the tab's tables fail; the People tab does not. No schema default: the default lives in values.yaml.",
+          "title": "enabled",
+          "type": "boolean"
+        }
+      }
     }
   },
   "type": "object"

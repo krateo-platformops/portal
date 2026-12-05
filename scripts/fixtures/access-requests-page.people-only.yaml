@@ -1,0 +1,409 @@
+---
+# Source: access-requests-page/templates/button.access-requests-ask-agentiko.yaml
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-ask-agentiko
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    label: Ask Agentiko →
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /access-requests
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/access-requests" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/card.access-requests-decided.yaml
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-card
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    title: Decided
+    headerLeft: Newest decision first. The status follows the account through to its first sign-in.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    items:
+    - resourceRefId: access-requests-decided
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.decidedCount // 0) | tostring }'
+  resourcesRefs:
+    items:
+    - id: access-requests-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided
+      namespace: krateo-access-requests
+      resource: tables
+      verb: GET
+---
+# Source: access-requests-page/templates/card.access-requests-waiting.yaml
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-waiting-card
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    title: Waiting for a decision
+    headerLeft: Oldest first.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    - paragraphs
+    items:
+    - resourceRefId: access-requests-waiting
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.waitingCount // 0) | tostring }'
+  - forPath: items
+    expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
+  resourcesRefs:
+    items:
+    - id: access-requests-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-waiting
+      namespace: krateo-access-requests
+      resource: tables
+      verb: GET
+    - id: access-requests-none-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-none-waiting
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+---
+# Source: access-requests-page/templates/flex.page-access-requests.yaml
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-access-requests
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-icon": "fa-user-check"
+    "krateo.io/nav-label": "Access requests"
+    "krateo.io/nav-order": "33"
+    "krateo.io/nav-path": "/access-requests"
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: access-requests-page-header
+    - resourceRefId: access-requests-waiting-card
+    - resourceRefId: access-requests-decided-card
+  resourcesRefs:
+    items:
+    - id: access-requests-page-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-page-header
+      namespace: krateo-access-requests
+      resource: pageheaders
+      verb: GET
+    - id: access-requests-waiting-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-waiting-card
+      namespace: krateo-access-requests
+      resource: cards
+      verb: GET
+    - id: access-requests-decided-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-card
+      namespace: krateo-access-requests
+      resource: cards
+      verb: GET
+---
+# Source: access-requests-page/templates/pageheader.access-requests.yaml
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-page-header
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Access requests
+    subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: access-requests-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: access-requests-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-ask-agentiko
+      namespace: krateo-access-requests
+      resource: buttons
+      verb: GET
+---
+# Source: access-requests-page/templates/paragraph.access-requests-none-waiting.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-none-waiting
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Nothing is waiting for a decision.
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/restaction.access-requests.yaml
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+    
+    "krateo.io/admin-read-exempt": "identity.krateo.io/accessrequests"
+    "krateo.io/admin-read-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin: the requests hold personal data"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/krateo-access-requests/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    def s: if type == "string" then . else "" end;
+    def phaseTag:
+      { Onboarded:   { color: "green",  tooltip: "" },
+        Approved:    { color: "blue",   tooltip: "" },
+        UserCreated: { color: "blue",   tooltip: "" },
+        EmailQueued: { color: "blue",   tooltip: "" },
+        Conflict:    { color: "orange", tooltip: "The username is already taken. The person has to ask again with another username." },
+        Rejected:    { color: "gray",   tooltip: "" } };
+    def row:
+      ((.spec.decision | s) | if . == "" then "Pending" else . end) as $decision
+      | ((.status.phase | s) | if . == "" or . == "Pending" then $decision else . end) as $phase
+      | { name: (.metadata.name | s),
+          username: (.spec.username | s),
+          firstName: (.spec.firstName | s),
+          lastName: (.spec.lastName | s),
+          email: (.spec.email | s),
+          company: (.spec.company | s),
+          country: (.spec.country | s),
+          useCase: (.spec.useCase | s),
+          source: (.spec.source | s),
+          createdAt: (.metadata.creationTimestamp | s),
+          decision: $decision,
+          phase: $phase,
+          phaseColor: (phaseTag[$phase].color // "gray"),
+          phaseTooltip: (phaseTag[$phase].tooltip // ""),
+          decidedBy: (.status.decidedBy | s),
+          decidedAt: (.status.decidedAt | s) };
+    [ (.requests.items // [])[] | row ] as $all
+    | ($all | map(select(.decision == "Pending")) | sort_by([.createdAt, .name])) as $waiting
+    | ($all | map(select(.decision != "Pending")) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
+    | ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+    | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
+        askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
+---
+# Source: access-requests-page/templates/table.access-requests-decided.yaml
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: middle
+    columns:
+    - valueKey: username
+      title: Username
+    - valueKey: person
+      title: Name
+    - valueKey: email
+      title: Email
+    - valueKey: source
+      title: From
+    - valueKey: decision
+      title: Decision
+    - valueKey: status
+      title: Status
+    - valueKey: decidedBy
+      title: Decided by
+    - valueKey: decided
+      title: Decided
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         [ (.decided // [])[] | [
+            cell("username"; .username),
+            cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
+            cell("email"; .email),
+            cell("source"; .source | dash),
+            cell("decision"; .decision),
+            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            cell("decidedBy"; .decidedBy | dash),
+            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
+         ] ] }
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/table.access-requests-waiting.yaml
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-waiting
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+    
+    "krateo.io/admin-write-exempt": "decide-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: approve
+      label: Approve
+    - actionId: reject
+      label: Reject
+      danger: true
+    columns:
+    - valueKey: username
+      title: Username
+    - valueKey: person
+      title: Name
+    - valueKey: email
+      title: Email
+    - valueKey: company
+      title: Company
+    - valueKey: country
+      title: Country
+    - valueKey: useCase
+      title: Use case
+      width: 200
+    - valueKey: source
+      title: From
+    - valueKey: asked
+      title: Asked
+    dataSource: []
+    actions:
+      rest:
+      - id: approve
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: "krateo-access-requests"
+        confirmation:
+          title: Approve this request?
+          message: Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.
+          okLabel: Approve
+        successMessage: Request approved
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
+        loading:
+          display: true
+      - id: reject
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: "krateo-access-requests"
+        confirmation:
+          title: Reject this request?
+          message: No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.
+          okLabel: Reject
+        successMessage: Request rejected
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         [ (.waiting // [])[] | [
+            cell("username"; .username),
+            cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
+            cell("email"; .email),
+            cell("company"; .company | dash),
+            cell("country"; .country | dash),
+            (cell("useCase"; .useCase | dash) + { tooltip: .useCase }),
+            cell("source"; .source | dash),
+            (cell("asked"; .createdAt) + { format: "ago" }),
+            cell("requestName"; .name)
+         ] ] }
+  resourcesRefs:
+    items:
+    - id: decide-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: select-a-request
+      namespace: krateo-access-requests
+      verb: PATCH

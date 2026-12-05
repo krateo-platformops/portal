@@ -1,4 +1,4 @@
-{{/* /access-requests: the page header, then the two tables, each in its own card. The sidebar entry exists only for a person who may
+{{/* /access-requests: the page header, then the two tables, each in its own card. (Where agentClients.enabled is true the two cards sit in a People tab beside an Agent clients tab; see tabs.access-requests-tabs.) The sidebar entry exists only for a person who may
      `list` page roots in this namespace (identity-lifecycle's deciders Role); anyone else who opens the address meets the portal's own
      denied state, because the tables' RESTAction read fails for them (restaction.access-requests). */}}
 kind: Flex
@@ -12,18 +12,32 @@ metadata:
     "krateo.io/nav-label": "Access requests"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
+{{- if include "accessrequests.agentClients" $ }}
+    "krateo.io/filter-keys": "q"
+{{- end }}
     "krateo.io/verbose": "true"
 spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
   widgetData:
     allowedResources:
     - pageheaders
+{{- if include "accessrequests.agentClients" $ }}
+    - tabs
+{{- else }}
     - cards
+{{- end }}
     vertical: true
     gap: middle
     items:
     - resourceRefId: access-requests-page-header
+{{- if include "accessrequests.agentClients" $ }}
+    - resourceRefId: access-requests-tabs
+{{- else }}
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
+{{- end }}
   resourcesRefs:
     items:
     - id: access-requests-page-header
@@ -32,6 +46,14 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
+{{- if include "accessrequests.agentClients" $ }}
+    - id: access-requests-tabs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-tabs
+      namespace: {{ $.Values.namespace }}
+      resource: tabs
+      verb: GET
+{{- else }}
     - id: access-requests-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-waiting-card
@@ -44,3 +66,4 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
+{{- end }}

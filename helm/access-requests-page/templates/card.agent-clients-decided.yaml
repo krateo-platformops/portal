@@ -1,0 +1,44 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* "Decided" on the Agent clients tab: the count, the order, what Enabled means, then the table (or the one line when none). No actions: a decision is final. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-decided-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Decided
+    headerLeft: Newest decision first. Enabled means Keycloak has recorded the change, not just that it was asked.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    - paragraphs
+    items:
+    - resourceRefId: agent-clients-decided
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.decidedCount // 0) | tostring }'
+  - forPath: items
+    expression: '${ [ (if (.decidedCount // 0) == 0 then { resourceRefId: "agent-clients-none-decided" } else { resourceRefId: "agent-clients-decided" } end) ] }'
+  resourcesRefs:
+    items:
+    - id: agent-clients-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-decided
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: agent-clients-none-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-none-decided
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+{{- end }}

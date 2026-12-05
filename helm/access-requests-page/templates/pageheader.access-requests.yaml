@@ -8,6 +8,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
   widgetData:
     title: Access requests
     subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.

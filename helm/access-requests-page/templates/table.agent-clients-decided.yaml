@@ -1,0 +1,55 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* The decided agent clients, newest decision first, no row actions: a decision is final. The Status is computed in the RESTAction (accessrequests.agentClientFilter):
+     Approved and not yet Enabled reads "Enabling…" (blue), Enabled green, Rejected gray, ClientGone orange with a hover line. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-decided
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: middle
+    columns:
+    - valueKey: clientId
+      title: Client ID
+    - valueKey: name
+      title: Name (as sent)
+      width: 200
+    - valueKey: decision
+      title: Decision
+    - valueKey: status
+      title: Status
+    - valueKey: decidedBy
+      title: Decided by
+    - valueKey: decided
+      title: Decided
+    - valueKey: note
+      title: Note
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", color: "gray", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
+         [ (.decided // [])[] | [
+            cell("clientId"; .clientId),
+            (cell("name"; .name | dash) + { tooltip: .name }),
+            cell("decision"; if .decision == "Pending" then "—" else .decision end),
+            ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusTooltip != "" then { tooltip: .statusTooltip } else {} end)),
+            cell("decidedBy"; .decidedBy | dash),
+            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
+            note
+         ] ] }
+  resourcesRefs:
+    items: []
+{{- end }}

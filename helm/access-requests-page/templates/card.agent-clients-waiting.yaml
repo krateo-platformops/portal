@@ -1,0 +1,51 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* "Waiting for a decision" on the Agent clients tab: the count, the order, then the table, or one line when nothing is waiting, and under it the line counting the
+     registrations still being read (only when there are some). All three come from the same read as the rows. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-waiting-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Waiting for a decision
+    headerLeft: Oldest first. Match the client ID with the client_id= in the address openclaw mcp login printed. The name is whatever the client sent; it proves nothing.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    - paragraphs
+    items:
+    - resourceRefId: agent-clients-waiting
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.waitingCount // 0) | tostring }'
+  - forPath: items
+    expression: '${ [ (if (.waitingCount // 0) == 0 then { resourceRefId: "agent-clients-none-waiting" } else { resourceRefId: "agent-clients-waiting" } end) ] + (if (.observingCount // 0) > 0 then [ { resourceRefId: "agent-clients-observing" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: agent-clients-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-waiting
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: agent-clients-none-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-none-waiting
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: agent-clients-observing
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-observing
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+{{- end }}
