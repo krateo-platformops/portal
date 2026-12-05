@@ -79,7 +79,10 @@ import urllib.request
 # ChartImagesRecorded (Recorded, TooManyImages, NotRendered).
 # Then moved to 831a72b36b2775f91acde9f81c7ebe3f7d97a8f9 (core-provider main, #821): adds Ready=Unknown/GrantNotSettled (verdict
 # unevaluated, rolls up as healthy) and ChartRenderable=Unknown/GrantNotSettled, both clearance indefinite.
-CORE_PROVIDER_REF = '831a72b36b2775f91acde9f81c7ebe3f7d97a8f9'
+# Then moved to 085f908d5afaf157e4c007d1dfe1b7104f35def1 (core-provider main, #828): adds Ready=False/Degraded (converging: the chart projects
+# status.health ready=false with reason Degraded, the composition has status.firstReadyTime, and no child is observed failed) and the
+# composition status field status.firstReadyTime. The same range changes only per-writer cases and detailFields (#833, #820), no top-level text.
+CORE_PROVIDER_REF = '085f908d5afaf157e4c007d1dfe1b7104f35def1'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +101,7 @@ STATUSES = ('True', 'False', 'Unknown')
 PILL_LABELS = {
     'Creating': 'Creating',
     'Deleting': 'Deleting',
+    'Degraded': 'Degraded',
     'HelmOperationInProgress': 'Pending',
     'PendingHelmOperation': 'Pending',
 }

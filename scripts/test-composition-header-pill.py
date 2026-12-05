@@ -35,6 +35,11 @@ CASES = [
     ('True', 'AvailablePartialCoverage', True, 'Ready', 'green'),
     ('True', 'Available', False, 'Degraded', 'orange'),
     ('False', 'Creating', None, 'Creating', 'orange'),
+    # core-provider #828: the chart projects some of its parts not ready. Converging, so the attention colour, never red, whatever the
+    # workload says (it is the reason's own label, ahead of the workloadHealthy branch).
+    ('False', 'Degraded', None, 'Degraded', 'orange'),
+    ('False', 'Degraded', False, 'Degraded', 'orange'),
+    ('False', 'Degraded', True, 'Degraded', 'orange'),
     ('False', 'Creating', False, 'Creating', 'orange'),
     # PendingHelmOperation: core-provider writes it only inside its grace period (a helm operation in
     # flight); past the grace it rolls the release back and normal conditions replace it. Converging,

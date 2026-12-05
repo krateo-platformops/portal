@@ -37,8 +37,8 @@
      reports Ready=True but is not Ready (decided 2026-11-25); it is in Needs you (it needs
      attention) and the calm line names it apart.
      THE NOT READY TILE'S COLOUR is computed here (`notReadyTone`): "bad" (red) when one counted
-     composition has failed (NotReady, Degraded, Children unreadable: compositionNeedsAttention, as
-     not Ready leaves drift out), "warn" (orange) when every counted one is converging (Pending), and
+     composition has failed (NotReady, Children unreadable), "warn" (orange) when every counted one is
+     Degraded (either kind) or converging (Pending), and
      "" at zero.
 
      CAPACITY IN USE is read only when ?projects names exactly one namespace: that namespace's
@@ -346,7 +346,7 @@ spec:
     | { total: ($comps | length),
         ready: ([ $comps[] | select(.class == "healthy") ] | length),
         notReady: ($notReady | length),
-        notReadyTone: (if ($notReady | length) == 0 then "" elif any($notReady[]; .class | compositionNeedsAttention) then "bad" else "warn" end),
+        notReadyTone: (if ($notReady | length) == 0 then "" elif any($notReady[]; (.class | compositionNeedsAttention) and .class != "degraded") then "bad" else "warn" end),
         paused: ($paused | length),
         drift: ($drift | length),
         notAssessable: ([ $comps[] | select(.class == "unknown") ] | length),
