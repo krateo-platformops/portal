@@ -69,7 +69,9 @@ import urllib.request
 # Then moved to d15c6c0397bb7f708c42a2edc81e3a83b87fc0a9 (core-provider main, #796): NumberOrStringPolicyChecked/TypeCheckFailed
 # has new meaning and action text, and TeardownAwaitingDecision is sinceVersion 2.13.158. Not in a release yet: re-pin to the tag
 # after 2.13.158.
-CORE_PROVIDER_REF = 'd15c6c0397bb7f708c42a2edc81e3a83b87fc0a9'
+# Then moved to 7b2d719eb73e59dbc56ba0fb6858e834db0c5e91 (core-provider main, #815): adds RBACComplete GrantPending,
+# GrantRefused and GrantorUnavailable. Nothing emits them yet. Re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = '7b2d719eb73e59dbc56ba0fb6858e834db0c5e91'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
