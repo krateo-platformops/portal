@@ -62,12 +62,21 @@ def rules(step, iv):
     """(label, substring) pairs the decoded SQL must contain."""
     w = f'now() - INTERVAL {iv}'
     if step == 'phases':
-        return [('series identity in the inner SELECT',
-                 "Attributes['krateo.composition.gvr'] AS pgvr, StartTimeUnix AS st"),
-                ('grouped per series', 'GROUP BY metric, sid, gvr, pgvr, st )'),
-                ('Sum from 0 when started in window', f'max(Sum) - if(any(StartTimeUnix) > {w}, 0, min(Sum))'),
-                ('Count from 0 when started in window', f'max(Count) - if(any(StartTimeUnix) > {w}, 0, min(Count))'),
-                ('window', f'TimeUnix > {w}')]
+        # The statement is vendored from observability's docs/portal-rollups.md (files/rollup/phases.sql): it reads the
+        # per-minute min/max rollup (krateo_portal_hist_1m, `min` of the minutes' mins and `max` of their maxes are the
+        # window's) plus the raw histogram rows of the one edge minute; the series identity and the from-0 rule are the
+        # same, spelled over the rollup's columns.
+        return [('series identity in the rollup arm',
+                 'SELECT metric, sid, gvr, pgvr, st, min(min_sum) AS mn_s, max(max_sum) AS mx_s, min(min_count) AS mn_c, max(max_count) AS mx_c\n'
+                 '        FROM krateo_portal_hist_1m'),
+                ('series identity in the raw edge-minute arm',
+                 "Attributes['krateo.composition.gvr'] AS pgvr,\n               StartTimeUnix AS st"),
+                ('grouped per series, both arms', 'GROUP BY metric, sid, gvr, pgvr, st\n    )\n    GROUP BY metric, sid, gvr, pgvr, st'),
+                ('Sum from 0 when started in window', f'max(mx_s) - if(any(st) > {w}, 0, min(mn_s)) AS dsum'),
+                ('Count from 0 when started in window', f'max(mx_c) - if(any(st) > {w}, 0, min(mn_c)) AS dcount'),
+                ('window: whole minutes after the edge minute, from the rollup',
+                 f'minute >= toStartOfMinute({w}) + INTERVAL 1 MINUTE'),
+                ('window: the edge minute, from the raw rows', f'TimeUnix > {w}')]
     if step == 'fail':
         return [('grouped per series',
                  "GROUP BY m, ResourceAttributes['service.instance.id'], toString(Attributes), StartTimeUnix )"),
