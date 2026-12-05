@@ -397,6 +397,20 @@ spec:
                    reason: "TypeCheckFailed",
                    message: ($nsc.message // "") }
             else null end),
+        # The warning Alert under the header when core-provider cannot record the chart's images (core-provider #819,
+        # ChartImagesRecorded): as {title, description, reason, message}. The title is the portal's wording, the description
+        # core-provider's generated action for that status and reason (cdReasonAction, _reason-actions.tpl: one source), the
+        # message verbatim (the messages come from core-provider #820, draft, and are passed through untouched: NotRendered's is the
+        # render error itself, free text). It does not affect Ready, so it is a warning beside any failed Alert, not a verdict. It draws for
+        # False/TooManyImages and Unknown/NotRendered only; Recorded, no condition (an older core-provider), any other
+        # reason and a status that does not belong to the reason say nothing: null, and nothing is mounted.
+        chartImagesAlert: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ChartImagesRecorded") ] | first // {}) as $cir
+          | if (($cir.status == "False" and $cir.reason == "TooManyImages") or ($cir.status == "Unknown" and $cir.reason == "NotRendered"))
+            then { title: "This blueprint\u0027s images are not recorded",
+                   description: ({type: "ChartImagesRecorded", status: $cir.status, reason: $cir.reason} | cdReasonAction | (.action // "")),
+                   reason: $cir.reason,
+                   message: ($cir.message // "") }
+            else null end),
         # The "Upgrades" row (portal#558): how a new version of this definition reaches its
         # compositions (spec.upgradePolicy). Manual says what it means for the reader; Automatic, or
         # any other value, is its word alone; no field (an older core-provider) is no row ({line: ""}).
