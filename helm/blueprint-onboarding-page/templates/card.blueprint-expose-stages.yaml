@@ -1,0 +1,111 @@
+{{/* The three stages, one Card each, from blueprint-expose-state. A stage is `Live` when the blueprint is at it or past it, `Off` otherwise. Stage 1 has no control; Stage 2 holds the tenant list and its form; Stage 3 holds the confirm to offer the blueprint to every tenant. A control is present only where a raise is offered; there is no control that lowers anything. */}}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-stage-1
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Stage 1 · Platform admins only"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Live"
+    extraStatus: success
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 1 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 1 then "success" else "default" end }'
+  resourcesRefs:
+    items: []
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-stage-2
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Stage 2 · Selected tenants"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Off"
+    extraStatus: default
+    allowedResources:
+    - alerts
+    - forms
+    items: []
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 2 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 2 then "success" else "default" end }'
+  - forPath: items
+    expression: '${ (if (.gone // []) | length > 0 then [ { resourceRefId: "blueprint-expose-gone" } ] else [] end) + (if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "blueprint-expose-form-stage-2" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: blueprint-expose-gone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-gone
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-expose-form-stage-2
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-form-stage-2
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-stage-3
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Stage 3 · All tenants"
+    titleVariant: eyebrow
+    variant: outlined
+    extraVariant: tag
+    extra: "Off"
+    extraStatus: default
+    allowedResources:
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ if .stage >= 3 then "Live" else "Off" end }'
+  - forPath: extraStatus
+    expression: '${ if .stage >= 3 then "success" else "default" end }'
+  - forPath: items
+    expression: '${ if .canStage3 then [ { resourceRefId: "blueprint-expose-enable-all" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-expose-enable-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-enable-all
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

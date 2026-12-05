@@ -20,8 +20,9 @@
 
      PLACEMENT IS PER BLUEPRINT (decided). A composition is on the cluster its blueprint targets; the
      `krateo.io/target` annotation is ignored. The composition names its blueprint by its own labels
-     (composition-definition-name and -namespace), so a composition with no such label belongs to no
-     cluster here, and a Kind shared by blueprints on several clusters is attributed exactly, not twice.
+     (composition-definition-name and -namespace); one with no such label (applied by hand) is on the target its
+     status.placement names (portal.compositionPlace). A Kind shared by blueprints on several clusters is
+     attributed exactly, not twice.
 
      THE DIAGNOSIS keys on the target's Ready.reason (core-provider 2.13.155: Available, CredentialsUnreadable,
      AuthFailed, Unreachable, VersionTooOld, TargetIsHub). A core-provider that writes none falls back to the TWO message
@@ -165,7 +166,8 @@ spec:
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
               apiStatus: ($api.status // ""),
-              apiReason: ($api.reason // "") } ]
+              apiReason: ($api.reason // ""),
+              placement: (.status.placement // null) } ]
     {{/* The caller's own access to this target, one probe per control, the request the control makes.
          A control is left out only on an explicit NO (evaluated and not allowed); a probe that could
          not be evaluated keeps it, and the apiserver still refuses a write the caller may not make.
@@ -203,6 +205,7 @@ spec:
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.usedByDefs" . | nindent 4 }}
+    {{- include "portal.placementDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
@@ -224,8 +227,11 @@ spec:
     | ([ (.compdefs | lst)[] | select(.target == $n and .namespace == $ns) ]) as $refs
     | (errText(.compdefsError) != "") as $cdFailed
     | (errText(.compositionsError) != "" or $cdFailed) as $cmFailed
-    # The instances of this cluster's blueprints, by the labels they carry naming their blueprint.
-    | ([ (.compositions | lst | flatten)[] | . as $c | select($refs | any(.name == $c.cd and .namespace == $c.cdNs)) ]) as $cms
+    # The instances on this cluster, by the one reading every page shares (portal.compositionPlace, _placement.tpl): the
+    # definition its labels name, its targetRef, in that definition's namespace; else the target its status.placement
+    # names. The definitions are all the ones that name a target, so a label naming another cluster's is not this one.
+    | ([ (.compdefs | lst)[] | { name, ns: .namespace, target } ]) as $cdsAll
+    | ([ (.compositions | lst | flatten)[] | . as $c | select(($c | compositionPlace($cdsAll; [])) as $at | $at.found and ($at.hub | not) and $at.name == $n and $at.ns == $ns) ]) as $cms
     | ($t.conn // "") as $tconn
     | ([ $refs[] | .conn ]) as $conns
     | (if $tconn == "Healthy" then "healthy"
