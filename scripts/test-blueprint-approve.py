@@ -258,8 +258,17 @@ def main():
     # --- approved
     ok = {'approved.by': VIEWER, 'approved.at': '2026-12-05T10:02:00Z', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'}
     s = state(record=rec(approved=ok), username='lin', groups=())
-    check('approved: the summary, whoever looks (an approver or not)', (s['approval']['view'], ids(s)), ('approved', ['blueprint-approve-done', 'blueprint-approve-summary', 'blueprint-approve-continue-expose']))
-    check('  the card is titled Approved', tpl(card, s, 'title'), 'Approved')
+    acard = DOCS[('Card', 'blueprint-onboard-approved')]
+    flexd = DOCS[('Flex', 'page-blueprint-onboard')]
+    mounted = lambda st: [i['resourceRefId'] for i in tpl(flexd, st, 'items')][-1]  # noqa: E731
+    check('approved: the page mounts the approved card, whoever looks (an approver or not)', (s['approval']['view'], mounted(s)), ('approved', 'blueprint-onboard-approved'))
+    check('  the approved card: the sentence, the summary, the way on', ([i['resourceRefId'] for i in acard['spec']['widgetData']['items']], acard['spec']['widgetData']['title']),
+          (['blueprint-approve-done', 'blueprint-approve-summary', 'blueprint-approve-continue-expose'], 'Approved'))
+    check('  not approved: the approve card is mounted instead', mounted(state()), 'blueprint-onboard-approve')
+    check('  each card names one primary button (P6): the approved card Continue to Expose, the approve card the disabled Approve, never both',
+          ([DOCS[('Button', i['resourceRefId'])]['spec']['widgetData'].get('type') for i in acard['spec']['widgetData']['items'] if i['resourceRefId'].startswith('blueprint-approve-continue')],
+           [i for i in ('blueprint-approve-continue-expose', 'blueprint-approve-done', 'blueprint-approve-summary') if any(r['id'] == i for r in card['spec']['resourcesRefs']['items'])]),
+          (['primary'], []))
     done = DOCS[('Alert', 'blueprint-approve-done')]
     check('  the sentence', (tpl(done, s, 'description'), done['spec']['widgetData']['title']), (f'Approved by grace: version 1.4.2, {D1}, metering: host. Next: expose it to tenants.', 'Approved'))
     summ = DOCS[('Descriptions', 'blueprint-approve-summary')]

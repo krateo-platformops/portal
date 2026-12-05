@@ -1,0 +1,47 @@
+{{/* Step 4 · Approve, once approved: the quiet summary of what was approved and the way on to Expose. A card of its own, not a state of the approve card, so each
+     holds ONE primary button (P6): the page mounts this one when the record holds approved.* for this version, digest and metering (approval.view). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-approved
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Approved
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - alerts
+    - descriptions
+    - buttons
+    items:
+    - resourceRefId: blueprint-approve-done
+    - resourceRefId: blueprint-approve-summary
+    - resourceRefId: blueprint-approve-continue-expose
+  resourcesRefs:
+    items:
+    - id: blueprint-approve-done
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-done
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-approve-summary
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-summary
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-approve-continue-expose
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-continue-expose
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
