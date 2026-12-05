@@ -131,6 +131,32 @@ spec:
   filter: |
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
+    {{/* WHY A SANDBOX TEST FAILED. `<name>.last-test` is `Failed;<runId>;<finishedAt>;<reason>`; the reason is a code the platform writes (blueprint-sandbox,
+         docs/blueprint-sandbox.md "Failed reasons"), matching ^[a-z0-9][a-z0-9:._/,-]{0,120}$, with no ';'. One sentence per code, keyed by the code's FIXED PREFIX,
+         the variable parts (<kind>, <name>, <namespace>) filled in from the code and checked as names, so a code with a missing or odd part takes the fallback.
+         A code this table does not know takes the fallback sentence, and the code is always shown beside it, as plain text (it is a runner's text: never markup). */}}
+    def sbxName: type == "string" and test("^[a-z0-9][a-z0-9.-]*$");
+    def sbxParts($rest; $n): ($rest | split("/")) as $p | if ($p | length) == $n and ($p | all(sbxName)) then $p else null end;
+    def sbxSentence($t):
+      if $t == "deadline-exceeded" then "The test ran out of time before it finished. Check that the blueprint becomes ready quickly in a sandbox, then test again."
+      elif $t == "runner-failed" then "The test stopped without giving a reason. Test again. If it stops again, ask a platform admin to look at the run."
+      elif $t == "reason-malformed" then "The test failed, and the reason it reported can't be shown. Test again."
+      elif $t == "verdict:fail" then "The blueprint installed, but the test's verdict was a failure. Check how it behaves once it runs, then test again."
+      elif $t == "verdict-unavailable" then "The blueprint installed, but the test reached no verdict. Test again."
+      elif $t == "install:helm-failed" then "The sandbox couldn't install the blueprint. Check that it installs with its default values, or with a sandbox-values.yaml, then publish a new version."
+      elif $t == "preflight:name-mismatch" then "The registered artifact isn't the expected chart: its name or version differs from what was registered, or it isn't an application Helm chart."
+      elif $t == "preflight:digest-moved" then "This version now points to a different chart than the one registered, so the test can't vouch for what tenants would install. Publish the change as a new version and register it."
+      elif $t == "preflight:pull:digest-not-found" then "The sandbox couldn't download the chart by its digest: it is missing, or it is private. Charts must be public to be tested."
+      elif $t == "preflight:sandbox-values:not-yaml" then "The chart's sandbox-values.yaml isn't valid YAML. Fix it and publish a new version."
+      elif $t == "preflight:sandbox-values:not-a-map" then "The chart's sandbox-values.yaml must be a YAML map of keys to values, not a single value or a list. Fix it and publish a new version."
+      elif $t == "preflight:sandbox-values:oversize" then "The chart's sandbox-values.yaml is larger than 64 KiB. Make it smaller and publish a new version."
+      elif $t == "preflight:sandbox-values:schema" then "The values the sandbox uses don't match the chart's values.schema.json. Fix sandbox-values.yaml, or the chart's defaults if it has none, then publish a new version."
+      elif ($t | startswith("install:not-ready:")) then (sbxParts($t | ltrimstr("install:not-ready:"); 2) | if . == null then null else "The blueprint installed, but " + .[0] + " " + .[1] + " never became ready. Check its image and settings, then publish a new version." end)
+      elif ($t | startswith("preflight:cluster-scoped:")) then (sbxParts($t | ltrimstr("preflight:cluster-scoped:"); 2) | if . == null then null else "The chart contains an object that isn't limited to one namespace (" + .[0] + " " + .[1] + "), or a CRD. The sandbox installs only namespaced objects. Remove it from the chart." end)
+      elif ($t | startswith("preflight:foreign-namespace:")) then (sbxParts($t | ltrimstr("preflight:foreign-namespace:"); 3) | if . == null then null else "The chart puts " + .[0] + " " + .[2] + " in the namespace " + .[1] + ". The sandbox installs only into its own namespace. Remove the namespace from that object." end)
+      elif ($t | startswith("preflight:networkpolicy:")) then (($t | ltrimstr("preflight:networkpolicy:")) | if sbxName then "The blueprint ships a NetworkPolicy (" + . + "); the sandbox doesn't install those. A blueprint that needs one can't be tested yet." else null end)
+      elif ($t | startswith("verdict:")) then (($t | ltrimstr("verdict:")) | if test("^[a-z0-9][a-z0-9._-]*(,[a-z0-9][a-z0-9._-]*)*$") then "The blueprint installed, but the test's verdict was a failure: " + (split(",") | join(", ")) + "." else null end)
+      else null end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     ((.url // "") | tostring) as $url
     | ((.version // "") | tostring) as $ver
@@ -231,6 +257,9 @@ spec:
                     elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed " + (if ($lt[2] // "") != "" then "{moment:" + $lt[2] + "}" else "" end) + ", at this digest")
                     elif ($ltRaw | startswith("Passed")) then "Not tested for this digest"
                     else ("Failed " + (if ($lt[2] // "") != "" then "{moment:" + $lt[2] + "}" else "" end)) end),
+             testReason: (if ($ltRaw | startswith("Failed")) and $td == $cd and $cd != "" and (($lt[3:] | join(";")) != "")
+                          then (($lt[3:] | join(";") | .[0:200]) as $code | { code: $code, sentence: (sbxSentence($code) // "The test failed for a reason this page doesn't describe yet. The reason code below is what the sandbox reported.") })
+                          else null end),
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
              payload: { "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } }) end) as $approval
     | { state: $state,

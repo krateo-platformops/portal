@@ -327,6 +327,67 @@ def main():
           (yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.yaml')))['settingsNamespace'],
            'default' in json.load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.schema.json')))['properties']['settingsNamespace']), ('krateo-system', False))
 
+    # --- why a test failed: one sentence per reason code, on the Approve card, for a Failed result of THIS digest only
+    why = DOCS[('Alert', 'blueprint-approve-why')]
+    FALLBACK = "The test failed for a reason this page doesn't describe yet. The reason code below is what the sandbox reported."
+    failed = lambda code, digest=D1: state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-05T09:41:00Z;' + code, f'{NAME}.tested-digest': digest})  # noqa: E731
+    CODES = {
+        'deadline-exceeded': 'The test ran out of time before it finished. Check that the blueprint becomes ready quickly in a sandbox, then test again.',
+        'runner-failed': 'The test stopped without giving a reason. Test again. If it stops again, ask a platform admin to look at the run.',
+        'reason-malformed': "The test failed, and the reason it reported can't be shown. Test again.",
+        'verdict:fail': "The blueprint installed, but the test's verdict was a failure. Check how it behaves once it runs, then test again.",
+        'verdict-unavailable': 'The blueprint installed, but the test reached no verdict. Test again.',
+        'install:helm-failed': "The sandbox couldn't install the blueprint. Check that it installs with its default values, or with a sandbox-values.yaml, then publish a new version.",
+        'install:not-ready:deployment/web': 'The blueprint installed, but deployment web never became ready. Check its image and settings, then publish a new version.',
+        'preflight:name-mismatch': "The registered artifact isn't the expected chart: its name or version differs from what was registered, or it isn't an application Helm chart.",
+        'preflight:cluster-scoped:clusterrole/web-reader': "The chart contains an object that isn't limited to one namespace (clusterrole web-reader), or a CRD. The sandbox installs only namespaced objects. Remove it from the chart.",
+        'preflight:foreign-namespace:configmap/kube-system/settings': 'The chart puts configmap settings in the namespace kube-system. The sandbox installs only into its own namespace. Remove the namespace from that object.',
+        'preflight:networkpolicy:allow-all': "The blueprint ships a NetworkPolicy (allow-all); the sandbox doesn't install those. A blueprint that needs one can't be tested yet.",
+        'preflight:sandbox-values:not-yaml': "The chart's sandbox-values.yaml isn't valid YAML. Fix it and publish a new version.",
+        'preflight:sandbox-values:not-a-map': "The chart's sandbox-values.yaml must be a YAML map of keys to values, not a single value or a list. Fix it and publish a new version.",
+        'preflight:sandbox-values:oversize': "The chart's sandbox-values.yaml is larger than 64 KiB. Make it smaller and publish a new version.",
+        'preflight:sandbox-values:schema': "The values the sandbox uses don't match the chart's values.schema.json. Fix sandbox-values.yaml, or the chart's defaults if it has none, then publish a new version.",
+        'preflight:pull:digest-not-found': 'The sandbox couldn\'t download the chart by its digest: it is missing, or it is private. Charts must be public to be tested.',
+        'preflight:digest-moved': "This version now points to a different chart than the one registered, so the test can't vouch for what tenants would install. Publish the change as a new version and register it.",
+        'verdict:cpu-limit,no-telemetry': "The blueprint installed, but the test's verdict was a failure: cpu-limit, no-telemetry.",
+    }
+    for code, sentence in CODES.items():
+        r = failed(code)['approval']['testReason']
+        check(f'reason {code}: its sentence, and the code as reported', (r or {}).get('sentence'), sentence)
+        check(f'reason {code}: the code is carried as written', (r or {}).get('code'), code)
+    check('every reason of the closed list has a sentence (the list of the doc, less the variable ones)', len(CODES), 18)
+    for label, code in (('a missing part', 'install:not-ready:deployment'), ('an empty part', 'install:not-ready:/web'), ('an extra part', 'install:not-ready:deployment/web/x'),
+                        ('a part that is not a name', 'preflight:cluster-scoped:Cluster Role/web'), ('foreign-namespace with two parts', 'preflight:foreign-namespace:configmap/settings'),
+                        ('an empty networkpolicy name', 'preflight:networkpolicy:'), ('verdict with no words', 'verdict:'), ('a code of the future', 'preflight:not-a-chart'),
+                        ('a code nobody knows', 'something-new:web')):
+        r = failed(code)['approval']['testReason']
+        check(f'{label} ({code}): the fallback sentence and the raw code', (r or {}).get('sentence'), FALLBACK)
+        check(f'  the code is still shown', (r or {}).get('code'), code)
+    markup = '<script>alert(1)</script> Please fix; now <b>bold</b>'
+    r = failed(markup)['approval']['testReason']
+    check('markup or free text: the fallback, and the text verbatim (it is drawn as text; a ";" inside it is kept)', (r['sentence'], r['code']), (FALLBACK, markup))
+    check('the sentence never contains the reported text (nothing is pasted into it that the table does not name)', '<script>' in r['sentence'], False)
+    long = 'x' * 500
+    check('a long reason is cut to 200 characters', len(failed(long)['approval']['testReason']['code']), 200)
+    check('a part of a name is filled in from the code, lowercase as written', failed('install:not-ready:statefulset/db-0')['approval']['testReason']['sentence'],
+          'The blueprint installed, but statefulset db-0 never became ready. Check its image and settings, then publish a new version.')
+
+    # only on Failed, and only for this digest
+    check('Passed carries no reason', state()['approval']['testReason'], None)
+    check('never tested carries no reason', state(rollout={})['approval']['testReason'], None)
+    check('Failed with no reason field says nothing (nothing to say)', state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-05T09:41:00Z', f'{NAME}.tested-digest': D1})['approval']['testReason'], None)
+    check('Failed for ANOTHER digest says nothing (it is not this version\'s failure)', failed('runner-failed', digest=D2)['approval']['testReason'], None)
+    check('Failed with an empty reason says nothing', failed('')['approval']['testReason'], None)
+    check('Approve\'s checks are unchanged by a reason (a Failed test still blocks)', view(failed('runner-failed'))[1:], (False, "The sandbox test hasn't passed for this digest yet. Run the test, then approve."))
+    s = failed('preflight:networkpolicy:allow-all')
+    check('the card shows the box, after the facts and before the checks, on Failed only',
+          ([i['resourceRefId'] for i in tpl(card, s, 'items')][:3], 'blueprint-approve-why' in ids(state())), (['blueprint-approve-facts', 'blueprint-approve-why', 'blueprint-approve-checks'], False))
+    check('the box: a sentence and the reason code as a row of plain text', (tpl(why, s, 'description'), tpl(why, s, 'rows'), why['spec']['widgetData']['title'], why['spec']['widgetData']['type']),
+          ("The blueprint ships a NetworkPolicy (allow-all); the sandbox doesn't install those. A blueprint that needs one can't be tested yet.", [{'label': 'Reason code', 'value': 'preflight:networkpolicy:allow-all'}], 'Why it failed', 'error'))
+    check('the box shows markup as text: the row is the code, unchanged', tpl(why, failed(markup), 'rows'), [{'label': 'Reason code', 'value': markup}])
+    check('Passed: the box is empty', (tpl(why, state(), 'description'), tpl(why, state(), 'rows')), ('', []))
+    check('the box is a widget the card can mount', ('blueprint-approve-why' in [r['id'] for r in card['spec']['resourcesRefs']['items']], 'alerts' in card['spec']['widgetData']['allowedResources']), (True, True))
+
     # --- who may open the page: readerGroups and approverGroups, one Role, one binding, each group once
     def readers(*sets):
         d = render(*sets)

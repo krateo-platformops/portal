@@ -27,7 +27,7 @@ spec:
   - forPath: title
     expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then "Approval" else ("Approve version " + (.approval.version // "")) end }'
   - forPath: items
-    expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] elif $v == "approve" then [ { resourceRefId: "blueprint-approve-facts" }, { resourceRefId: "blueprint-approve-checks" }, (if .approval.can then { resourceRefId: "blueprint-approve-form" } else { resourceRefId: "blueprint-approve-disabled" } end), { resourceRefId: "blueprint-approve-again" } ] else [] end }'
+    expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] elif $v == "approve" then [ { resourceRefId: "blueprint-approve-facts" } ] + (if .approval.testReason != null then [ { resourceRefId: "blueprint-approve-why" } ] else [] end) + [ { resourceRefId: "blueprint-approve-checks" }, (if .approval.can then { resourceRefId: "blueprint-approve-form" } else { resourceRefId: "blueprint-approve-disabled" } end), { resourceRefId: "blueprint-approve-again" } ] else [] end }'
   resourcesRefs:
     items:
     - id: blueprint-approve-waiting
@@ -41,6 +41,12 @@ spec:
       name: blueprint-approve-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: blueprint-approve-why
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-why
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
       verb: GET
     - id: blueprint-approve-checks
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -1,0 +1,26 @@
+{{/* Why the sandbox test failed, on the Approve card, only for a Failed result of THIS digest: one plain sentence for the reason code, and the code itself as plain
+     text (a runner's text, never markup). The sentences and the fallback for a code the table does not know are in blueprint-onboard-state (sbxSentence). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-why
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: Why it failed
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ .approval.testReason.sentence // "" }'
+  - forPath: rows
+    expression: '${ if .approval.testReason != null then [ { label: "Reason code", value: .approval.testReason.code } ] else [] end }'
+  resourcesRefs:
+    items: []
