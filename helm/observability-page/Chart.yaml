@@ -29,4 +29,14 @@ annotations:
   krateo.io/requires-frontend-crd: ">= 1.8.117"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
-  krateo.io/requires-krateo-observability: ">= 0.1.57"
+  # From 0.1.78 it also grants snowplow_reader SELECT on the five krateo_portal_* summary tables the stages that read
+  # krateo-portal-rollup's tables send their statements to (files/rollup/SOURCE names the statements).
+  krateo.io/requires-krateo-observability: ">= 0.1.78"
+  krateo.io/requires-krateo-observability-reason: "stages here read krateo_portal_* tables and snowplow_reader is granted SELECT on them from 0.1.78; below it each of those stages answers permission denied and its card reads as a failed read"
+  # krateo-portal-rollup (>= 0.1.1; 0.1.0 renders the same tables) creates and fills those tables (per-minute copies of otel_logs, otel_metrics_gauge and
+  # otel_metrics_histogram, fed on insert, backfilled by its apply Job). Without it the stages find no table.
+  # THIS IS A SECOND `krateo.io/requires-<component>` KEY, the form a chart here already uses for a second peer
+  # (compositions-page declares frontend and krateo-observability); the component name is the one the installer pins, so the installer's gate refuses this
+  # chart until krateo-portal-rollup is in component-pins.yaml, which is the order the merge needs anyway.
+  krateo.io/requires-krateo-portal-rollup: ">= 0.1.1"
+  krateo.io/requires-krateo-portal-rollup-reason: "stages here read the krateo_portal_* tables this chart creates; without it they find no table (UNKNOWN_TABLE) and, until a table is backfilled (backfilled_at past its cutover in krateo_portal_rollup_state), a stage shows only the minutes since the cutover"
