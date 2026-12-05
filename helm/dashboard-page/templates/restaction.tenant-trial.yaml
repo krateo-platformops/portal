@@ -6,6 +6,13 @@
 {{/* No ConfigMap = not a trial: the step's error is kept under `trialError`, the filter */}}
 {{/* returns {trial: null} and the card hides itself. */}}
 {{/* */}}
+{{/* LLM CREDIT (selfservice #27): the same ConfigMap may carry `creditState` (active | suspended), `creditReason` */}}
+{{/* (trial_exhausted | monthly_limit), `creditAllowanceUsd`, `creditWindowEnd` and `creditSuspendedUntil`. ONLY while */}}
+{{/* `creditState` is `suspended` the result gains a `credit` key {state, reason, allowanceUsd, suspendedUntil}; */}}
+{{/* otherwise the result is exactly what it was before credit existed. State, reason, allowance and dates, never */}}
+{{/* spend. A standard tenant has no `expiresAt`: `trial` is null and `credit` alone shows the card. The Agentiko */}}
+{{/* rail reads this same RESTAction (frontend `api.TENANT_CREDIT`). */}}
+{{/* */}}
 {{/* THE CLOCK IS THE BROWSER'S. The card names `expiresAt` as a {ago:<ISO>} token ("Trial ends in 3 days") and decides */}}
 {{/* the rest from two instants this result sends, never from `now`: `expiresAt` (ended from then on) and `warnFrom`, */}}
 {{/* 48 hours before it (orange from then on). The card writes {until:<ISO>|..}{from:<ISO>|..} (frontend 1.8.176), so */}}
@@ -28,16 +35,29 @@ spec:
     continueOnError: true
     errorKey: trialError
   filter: |
-    ((.trialCm.data // {}).expiresAt // "") as $exp
-    | if $exp == "" then {trial: null}
-      else
-        (($exp | fromdateiso8601?) // null) as $end
-        | if $end == null then {trial: null}
-          else
-            {trial: {
-                expiresAt: $exp,
-                warnFrom: (($end - 172800) | todate),
-                plan: ((.trialCm.data.plan) // "trial")
-              }}
-          end
-      end
+    def usd: (tonumber? // null) | if . == null or . < 0 then null
+      else (. * 100 | round) as $c
+        | "\($c / 100 | floor).\(if ($c % 100) < 10 then "0" else "" end)\($c % 100)" end;
+    def instant: if type == "string" and . != "" and ((fromdateiso8601? // null) != null) then . else null end;
+    (.trialCm.data // {}) as $d
+    | ($d.expiresAt // "") as $exp
+    | (if $exp == "" then null
+       else
+         (($exp | fromdateiso8601?) // null) as $end
+         | if $end == null then null
+           else {
+               expiresAt: $exp,
+               warnFrom: (($end - 172800) | todate),
+               plan: ((.trialCm.data.plan) // "trial")
+             }
+           end
+       end) as $trial
+    | (if $d.creditState != "suspended" then null
+       else {
+           state: "suspended",
+           reason: ($d.creditReason // ""),
+           allowanceUsd: ($d.creditAllowanceUsd | usd),
+           suspendedUntil: (if $d.creditReason == "monthly_limit" then (($d.creditSuspendedUntil | instant) // ($d.creditWindowEnd | instant)) else null end)
+         }
+       end) as $credit
+    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end)
