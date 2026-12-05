@@ -82,7 +82,11 @@ import urllib.request
 # Then moved to 085f908d5afaf157e4c007d1dfe1b7104f35def1 (core-provider main, #828): adds Ready=False/Degraded (converging: the chart projects
 # status.health ready=false with reason Degraded, the composition has status.firstReadyTime, and no child is observed failed) and the
 # composition status field status.firstReadyTime. The same range changes only per-writer cases and detailFields (#833, #820), no top-level text.
-CORE_PROVIDER_REF = '085f908d5afaf157e4c007d1dfe1b7104f35def1'
+# Then moved to af376af3b20888bcdd6df5a341eb8115ade07974 (core-provider main, #834): adds the CompositionDefinition reasons
+# Ready=False/ChartUnreadable, ScaledToZeroUndeclared, ControllerRolloutFailed, ControllerNotRunning and ServedVersionRefused (all
+# failed), and narrows Unavailable to transient causes only; adds status.controllerAvailability. #834, not in a release yet; re-pin
+# to 2.13.162 once tagged.
+CORE_PROVIDER_REF = 'af376af3b20888bcdd6df5a341eb8115ade07974'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -117,7 +121,7 @@ PILL_LABELS = {
 # is titled CD_FAILED_TITLE_GENERIC, with no action.
 CD_FAILED_TITLE_GENERIC = "This blueprint can't be offered"
 CD_FAILED_TITLES = {
-    'Unavailable': "This blueprint can't be offered: its chart or its controller is not available",
+    'Unavailable': "This blueprint can't be offered: its chart or its controller is temporarily not available",
     'RemoteChartUnreachable': "This blueprint can't be offered: the remote cluster can't reach its chart",
     'SchemaDefaultContradiction': "This blueprint can't be offered: a default in its chart's values schema is not valid",
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
@@ -126,6 +130,12 @@ CD_FAILED_TITLES = {
     # From core-provider #816 (978c0288).
     'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
     'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
+    # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
+    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read from the registry",
+    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies and the blueprint didn't opt into scaling to zero",
+    'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
+    'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
+    'ServedVersionRefused': "This blueprint can't be offered: a new version can't be added because older versions are still in use and would make it too large",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
