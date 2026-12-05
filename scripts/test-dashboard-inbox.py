@@ -627,7 +627,10 @@ def _():
     check('Children unreadable: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
     degraded = unknown('web', 'Available', 'True')
     degraded['status']['workloadHealthy'] = False
-    check('Degraded: red', tile([degraded])[0], 'bad')
+    check('Degraded (workload): orange, not red', tile([degraded])[0], 'warn')
+    chart_degraded = unknown('chart', 'Degraded', 'False')
+    check('Degraded (chart, Ready=False/Degraded): orange, not red', tile([chart_degraded])[0], 'warn')
+    check('Degraded beside a failed one: red', tile([degraded, unknown('broken', 'ApplyFailed', 'False')])[0], 'bad')
     check('drift alone is not not Ready: no colour', tile([drifting('drifted')]), ('', ('Compositions not Ready', '0', 'of 82', None)))
     check('a paused one: no colour', tile([i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']),
           ('', ('Compositions not Ready', '0', 'of 82', None)))

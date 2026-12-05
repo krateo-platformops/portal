@@ -3,7 +3,7 @@
      Paused (ReconcilePaused) and Ready (in how many kinds). The colour and the highlighted border
      come computed (portal's compositions-list `color`, `highlight`; portal.tileDefs, frontend >=
      1.8.93): a state that counts toward Needs attention is coloured and highlighted above 0 only,
-     the cards' colour for it (NotReady and Degraded red, Drift orange, Paused gray); a 0 and Ready
+     the cards' colour for it (NotReady red, Degraded and Drift orange, Paused gray); a 0 and Ready
      are neutral. The title says the state too, so colour is never the only signal. A failed read
      with nothing read is an empty value (a muted "—") captioned "could not be read" on every tile,
      never a 0, in orange and highlighted. A paused composition

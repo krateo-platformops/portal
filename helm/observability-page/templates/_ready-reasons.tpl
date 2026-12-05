@@ -23,5 +23,5 @@
   reason (string or null).
 */}}
 {{- define "portal.readyReasonDefs" -}}
-def readyFalseConverging: {"Creating": "Creating", "Deleting": "Deleting", "HelmOperationInProgress": "Pending", "PendingHelmOperation": "Pending"}; def readyFalseFailed: ["CreateOutcomeUnanswerable", "CreateOutcomeUnknown", "CreateOutcomeUnresolved", "CreateWithheldByPolicy", "DeletionWaitsOnCreateOutcome", "HooksMayNotHaveRun", "InstallFailing", "RecoveryWithheldByPolicy", "Unavailable"]; def isConvergingFalse: ((. // "") as $r | readyFalseConverging | has($r));
+def readyFalseConverging: {"Creating": "Creating", "Degraded": "Degraded", "Deleting": "Deleting", "HelmOperationInProgress": "Pending", "PendingHelmOperation": "Pending"}; def readyFalseFailed: ["CreateOutcomeUnanswerable", "CreateOutcomeUnknown", "CreateOutcomeUnresolved", "CreateWithheldByPolicy", "DeletionWaitsOnCreateOutcome", "HooksMayNotHaveRun", "InstallFailing", "RecoveryWithheldByPolicy", "Unavailable"]; def readyUnevaluated: ["GrantNotSettled", "ObserveFailed", "ZeroEvidence"]; def isConvergingFalse: ((. // "") as $r | readyFalseConverging | has($r));
 {{- end -}}

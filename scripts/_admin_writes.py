@@ -27,6 +27,29 @@ import re
 
 import _admin_reads as ar
 
+# EXEMPTIONS. A page may offer a write the admins-write ClusterRole deliberately does NOT grant, because another chart's RBAC grants it
+# to a narrower set of people (the Access requests page's decision: identity-lifecycle's deciders Role). The widget says so itself:
+#     krateo.io/admin-write-exempt: "decide-access-request"          # the resourcesRefs item id(s), comma-separated
+#     krateo.io/admin-write-exempt-reason: "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role"
+# Narrow: only the named items of that widget, only with a non-empty reason; each is reported with the data-driven writes (not granted).
+# An exemption with no reason, or naming an item the widget does not have, is a finding (BAD_EXEMPTIONS).
+EXEMPT_ANN = 'krateo.io/admin-write-exempt'
+EXEMPT_REASON_ANN = 'krateo.io/admin-write-exempt-reason'
+BAD_EXEMPTIONS = []
+
+
+def exemption_of(widget, item_ids):
+    """-> ({exempt item ids}, reason, [problems]) for a widget whose resourcesRefs items carry `item_ids`."""
+    ann = (widget.get('metadata') or {}).get('annotations') or {}
+    ids = {x.strip() for x in str(ann.get(EXEMPT_ANN, '')).split(',') if x.strip()}
+    reason = str(ann.get(EXEMPT_REASON_ANN, '')).strip()
+    name = widget['metadata']['name']
+    bad = []
+    if ids and not reason:
+        bad.append(f'{name}: {EXEMPT_ANN} without {EXEMPT_REASON_ANN}')
+    bad += [f'{name}: exempts item {i}, which it does not have' for i in sorted(ids - set(item_ids))] if reason else []
+    return (ids if reason else set()), reason, bad
+
 VERB = {'POST': 'create', 'PUT': 'update', 'PATCH': 'patch', 'DELETE': 'delete'}
 WRITE_VERBS = ['create', 'update', 'patch', 'delete']
 COMPOSITION_GROUP = 'composition.krateo.io'
@@ -108,6 +131,7 @@ def derive(repo=ar.REPO):
     """-> (writes, uncovered, unresolved, actions, nswrites, excluded). writes: {(group, resource): {verb: set(names)|None}} where a verb maps to
     the set of literal names every use of it carries, or None when any use is unnamed. uncovered: [(page, widget,
     verb, why)]. unresolved: [(page, widget, id)]. actions: list of dicts for the inventory."""
+    del BAD_EXEMPTIONS[:]
     ras, widgets = {}, []
     for chart in ar.charts():
         for d in ar.render(chart, repo):
@@ -140,9 +164,15 @@ def derive(repo=ar.REPO):
         wname = w['metadata']['name']
         ref = ((w['spec'].get('apiRef') or {}).get('name'))
         ra_text = json.dumps(ras[ref][1]['spec']) if ref in ras else ''
-        for it in _items(w):
+        items = _items(w)
+        exempt, why, bad = exemption_of(w, [i.get('id') or '' for i in items])
+        BAD_EXEMPTIONS.extend(bad)
+        for it in items:
             verb = VERB[it['verb'].upper()]
             iid = it.get('id') or ''
+            if iid in exempt:
+                uncovered.append((chart, wname, verb, why))
+                continue
             if (wname, iid) in DATA_DRIVEN:
                 uncovered.append((chart, wname, verb, DATA_DRIVEN[(wname, iid)]))
                 continue

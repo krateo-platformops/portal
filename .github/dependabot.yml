@@ -1,0 +1,31 @@
+# Version updates for the GitHub Actions this repo pins.
+#
+# WHY THIS FILE EXISTS. Dependabot SECURITY updates run without any config, and this repo has had
+# plenty of them. VERSION updates require this file -- so until now the 10 SHA-pinned action
+# refs in .github/workflows/ have received zero update offers, ever. A healthy stream of Dependabot
+# PRs is not evidence that action pins are tracked; only a github-actions entry here is.
+#
+# WHY open-pull-requests-limit IS SET EXPLICITLY. It defaults to 5 whether or not anyone writes it
+# down, and SHA-pinned refs alone can fill that budget -- at which point a major bump on any other
+# ref cannot surface at all. Measured 2026-12-05 across five callers of the shared release
+# workflow: three were configured and over the default, two (this repo among them) were not
+# configured at all.
+#
+#   this repo: 10 distinct refs, all SHA-pinned, 0 tag-pinned -> the ref count IS the tracked count
+#   limit 15 leaves room above it
+#
+# A SHA pin is what stops a moving tag from handing a token to code nobody reviewed, and the cost of
+# a SHA pin is that nothing updates it. Dependabot is the other half of that trade, so capping it
+# caps the protection.
+#
+# BEFORE TAKING A BUMP PR ON A SHARED-WORKFLOW PIN, check the ancestry:
+#   gh api repos/krateo-platformops/.github/compare/<YOUR PIN SHA>...<OFFERED TAG>
+# Read `status`, not `behind_by` alone, and write YOUR OWN PIN FIRST as the base. Reversed, the
+# dangerous bump prints the reassuring number.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 15

@@ -12,7 +12,9 @@ carry per-writer detail only.
 This script writes, from the JSON at CORE_PROVIDER_REF:
   helm/portal/templates/_ready-reasons.tpl      the `def readyFalseFailed: [...];` list (the
                                                 Ready entries with status False and verdict failed)
-                                                and the `def readyFalseConverging: {...};` map in
+                                                and the `def readyUnevaluated: [...];` list (the Ready
+                                                reasons whose verdict is unevaluated), and the
+                                                `def readyFalseConverging: {...};` map in
                                                 portal.readyReasonDefs: the Ready entries with
                                                 status False and verdict converging, each mapped to
                                                 its pill label (PILL_LABELS, the portal's own words);
@@ -75,7 +77,12 @@ import urllib.request
 # Ready=False/ChartDigestMismatch and ChartVersionMismatch.
 # Then moved to c1e32e00fdd3d399c0181c3a14077ee74cea6b4e (core-provider main, #819): adds the CompositionDefinition condition
 # ChartImagesRecorded (Recorded, TooManyImages, NotRendered).
-CORE_PROVIDER_REF = 'c1e32e00fdd3d399c0181c3a14077ee74cea6b4e'
+# Then moved to 831a72b36b2775f91acde9f81c7ebe3f7d97a8f9 (core-provider main, #821): adds Ready=Unknown/GrantNotSettled (verdict
+# unevaluated, rolls up as healthy) and ChartRenderable=Unknown/GrantNotSettled, both clearance indefinite.
+# Then moved to 085f908d5afaf157e4c007d1dfe1b7104f35def1 (core-provider main, #828): adds Ready=False/Degraded (converging: the chart projects
+# status.health ready=false with reason Degraded, the composition has status.firstReadyTime, and no child is observed failed) and the
+# composition status field status.firstReadyTime. The same range changes only per-writer cases and detailFields (#833, #820), no top-level text.
+CORE_PROVIDER_REF = '085f908d5afaf157e4c007d1dfe1b7104f35def1'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +101,7 @@ STATUSES = ('True', 'False', 'Unknown')
 PILL_LABELS = {
     'Creating': 'Creating',
     'Deleting': 'Deleting',
+    'Degraded': 'Degraded',
     'HelmOperationInProgress': 'Pending',
     'PendingHelmOperation': 'Pending',
 }
@@ -132,6 +140,7 @@ COPIES = {
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
+UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -225,6 +234,11 @@ def jq(value):
 def ready_false_failed(doc):
     """readyFalseFailed, sorted: the Ready=False reasons core-provider's verdict calls failed."""
     return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'False' and e['verdict'] == 'failed' and e.get('reason')})
+
+
+def ready_unevaluated(doc):
+    """readyUnevaluated, sorted: every Ready reason core-provider's verdict calls unevaluated (a parent's rollup counts none of them)."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['verdict'] == 'unevaluated' and e.get('reason')})
 
 
 def ready_false_converging(doc):
@@ -374,9 +388,10 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
                                 FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
+                                UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
@@ -420,6 +435,7 @@ def controls(root, tables):
             return ['control: a freshly generated tree does not pass --check']
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
     edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
+             ('a hand-edited readyUnevaluated', READY_TPL, 'def readyUnevaluated: [', 'def readyUnevaluated: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
     copy = next(iter(copies_of(root, READY_TPL)), None)

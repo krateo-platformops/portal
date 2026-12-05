@@ -12,7 +12,9 @@
                 NotReady and never converging.
     failed      NotReady: Ready=False with a reason that is not converging (portal.readyReasonDefs),
                 or an unrecognised Ready=Unknown whose reconcile fails (Synced=False).
-    degraded    Ready=True, but the workload projection says unhealthy (status.workloadHealthy false).
+    degraded    ONE state, two causes, one colour (orange, never red): Ready=True but the workload projection says unhealthy
+                (status.workloadHealthy false), or Ready=False with reason Degraded (core-provider#828: the chart projects some of its
+                parts not ready, on a composition that was Ready before; converging, so never failed and never pending).
     healthy     Ready=True and not Synced=False.
     drift       Ready=True and Synced=False.
     unreadable  Ready=Unknown, ChildrenForbidden (Children unreadable).
@@ -39,7 +41,7 @@ def compositionVerdict: ((.conditions // []) | if type == "array" then . else []
          and any($c[]?; .type == "Synced" and .status == "False"))) as $notready
   | (any($c[]?; .type == "Ready" and (.reason == "ReconcilePaused" or .reason == "ReconcileGracefullyPaused"))) as $paused
   | (any($c[]?; .type == "Synced" and .status == "False")) as $unsynced
-  | ($ready and ($wh == false)) as $degraded
+  | (($ready and ($wh == false)) or any($c[]?; .type == "Ready" and .status == "False" and .reason == "Degraded")) as $degraded
   | (any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ChildrenForbidden")) as $unreadable
   | (any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence")) as $silent
   | { ready: $ready, notready: $notready, paused: $paused, unsynced: $unsynced, degraded: $degraded, unreadable: $unreadable, silent: $silent,

@@ -1,0 +1,46 @@
+{{/* /access-requests: the page header, then the two tables, each in its own card. The sidebar entry exists only for a person who may
+     `list` page roots in this namespace (identity-lifecycle's deciders Role); anyone else who opens the address meets the portal's own
+     denied state, because the tables' RESTAction read fails for them (restaction.access-requests). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-access-requests
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-icon": "fa-user-check"
+    "krateo.io/nav-label": "Access requests"
+    "krateo.io/nav-order": "33"
+    "krateo.io/nav-path": "/access-requests"
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: access-requests-page-header
+    - resourceRefId: access-requests-waiting-card
+    - resourceRefId: access-requests-decided-card
+  resourcesRefs:
+    items:
+    - id: access-requests-page-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-page-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: access-requests-waiting-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-waiting-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: access-requests-decided-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
