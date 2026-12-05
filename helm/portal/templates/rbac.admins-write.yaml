@@ -159,6 +159,7 @@ rules:
     resources:
     - configmaps
     resourceNames:
+    - blueprint-rollout
     - portal-language
     verbs:
     - patch
@@ -183,4 +184,40 @@ roleRef:
   kind: Role
   name: {{ .Release.Name }}-admins-write
   apiGroup: rbac.authorization.k8s.io
+{{- if .Values.adminWriteBlueprintRecords }}
+{{/* The onboarding records (S10): `blueprint-record-<name>` ConfigMaps in the namespace acmp's blueprint-rollout chart creates and guards.
+     A Role in a namespace that does not exist yet fails the install, and this chart does not own it, so the Role is OPT-IN
+     (adminWriteBlueprintRecords, off by default): the installer turns it on where that chart is installed. Same derivation, same
+     guard: scripts/derive-admin-writes.py --write regenerates the rules below. */}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-admins-write-blueprint-records
+  namespace: {{ .Values.onboarding.recordsNamespace }}
+# BEGIN GENERATED RECORDS RULES (scripts/derive-admin-writes.py --write)
+rules:
+  - apiGroups:
+    - ''
+    resources:
+    - configmaps
+    verbs:
+    - create
+    - patch
+# END GENERATED RECORDS RULES
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-admins-write-blueprint-records
+  namespace: {{ .Values.onboarding.recordsNamespace }}
+subjects:
+- kind: Group
+  name: admins
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: {{ .Release.Name }}-admins-write-blueprint-records
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}

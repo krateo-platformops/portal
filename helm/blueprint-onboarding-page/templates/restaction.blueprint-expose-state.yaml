@@ -1,0 +1,92 @@
+{{/* THE STATE OF A BLUEPRINT'S ROLLOUT, for step 5 (Expose to tenants) of /blueprints/onboard?name=&step=expose. Everything the step says is computed here.
+
+     INPUT: the page's extra `name`. READS, as the caller (an admin: the page is admin-only by RBAC): the onboarding record `blueprint-record-<name>`, the
+     ConfigMap `blueprint-rollout` in krateo-system (acmp's guard chart creates and guards it) and the tenants (see blueprint.tenantStages). Both ConfigMaps are
+     read by LITERAL core paths, so the admin read role is derived from them (scripts/derive-admin-reads.py).
+
+     WHAT IT SAYS
+       stage          1 platform | 2 selected | 3 all (no entry is 1)
+       tenants        the Stage 2 list, kept when Stage 3 is on
+       gone           tenants on that list whose namespace no longer exists: kept, and said
+       total          how many tenants a blueprint can be offered to (see blueprint.tenantStages)
+       approved       the record carries approved.digest: the blueprint was approved at a digest (Approve writes approved.by/at/version/digest together)
+       lastTest       the run's result, "Not tested for the approved version" once the platform's `<name>.tested-digest` is not the approved digest
+       tested         `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest: the only state a stage can be raised from. It is
+                      acmp's guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised. Registering a newer version does NOT change the
+                      approved digest, so the raise stays (the approved one is what was tested); APPROVING the newer one moves approved.digest, and the test then points at the old
+                      digest: no raise until the newer approved version is tested. (There is NO resourceVersion comparison: approving patches the record and would deadlock it.)
+       canStage2/3    which raise is offered: Stage 2 from Stage 1 when tested, Stage 3 from Stage 2 when tested. A stage is never lowered here.
+       why            the sentence under a raise that is not offered
+     A record or a rollout ConfigMap that could not be read leaves `known` false and every raise off: the page never offers a write for a blueprint it could
+     not see. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprint-expose-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: record
+      dependsOn:
+        name: ""
+        iterator: >-
+          [ . as $d | (($d.name // "") | tostring) as $n
+            | select($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200))
+            | { name: $n } ]
+      path: ${ "/api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-record-" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordError
+    - name: rollout
+      path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
+  {{- include "blueprint.tenantStages" . | nindent 4 }}
+  filter: |
+    {{- include "blueprint.tenantDefs" . | nindent 4 }}
+    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    def str: if type == "string" then . else "" end;
+    (.name // "" | str) as $n
+    | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $n)) ] | first // null) as $rec
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    | (errText(.rolloutError) != "" and ((.rolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)) as $rolloutUnread
+    | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
+    | (($rd["approved.version"] // $rd["validated.version"] // $rd["chart.version"] // "") | str) as $version
+    | (($ro[$n + ".stage"] // "") | str) as $s
+    | (if $s == "all" then 3 elif $s == "selected" then 2 else 1 end) as $stage
+    | (($ro[$n + ".tenants"] // "") | str | split(",") | map(select(. != ""))) as $tenants
+    | (($ro[$n + ".last-test"] // "") | str | split(";")) as $lt
+    | (($ro[$n + ".tested-digest"] // "") | str) as $td
+    | (($rd["approved.digest"] // "") | str) as $ad
+    | (($ro[$n + ".last-test"] // "") | str | startswith("Passed")) as $passed
+    | ($ad != "" and $td == $ad) as $coversApproved
+    | ($rec != null and $passed and $coversApproved) as $tested
+    | ($rec != null and ($rolloutUnread | not)) as $known
+    | { name: $n,
+        known: $known,
+        version: $version,
+        stage: $stage,
+        tenants: $tenants,
+        # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written back, because
+        # dropping one would be a removal and the guard refuses that; the page says they are no longer present.
+        gone: ($tenants - [ (.tenantNamespaces // [])[] | .user ] | unique),
+        total: (eligibleTenants | length),
+        lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
+                   elif ($coversApproved | not) then { label: "Not tested for the approved version", at: "" }
+                   else { label: ($lt[0]), at: ($lt[2] // "") } end),
+        tested: $tested,
+        canStage2: ($known and $tested and $stage == 1),
+        canStage3: ($known and $tested and $stage == 2),
+        approved: ($ad != ""),
+        why: (if ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
+              elif $ad == "" then "Approve it first."
+              elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."
+              else "" end) }

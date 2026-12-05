@@ -1,0 +1,62 @@
+{{/* Step 2 · Validate: the PINNED chart, rendered with its own defaults by the render service. Its answer says whether the chart renders and whether
+     its default values match its own values.schema.json. Errors are shown verbatim (the fix is in the chart's source: change it, publish a new
+     version, register that). A valid result is recorded on the blueprint's record (validated.*) by the person pressing Validate, never
+     automatically by a read. A tag that now points to another digest is not the chart that was pinned: nothing is validated against it. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-validate
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Step 2 · Validate
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - alerts
+    - descriptions
+    - forms
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.validation.state // "pending") as $s | if $s == "validated" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-recorded" }, { resourceRefId: "blueprint-validate-again" } ] elif $s == "valid" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-form" } ] elif $s == "pending" then [ { resourceRefId: "blueprint-validate-again" } ] else [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-again" } ] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-validate-result
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-validate-result
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-validate-checks
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-validate-checks
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-validate-recorded
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-validate-recorded
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-validate-again
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-validate-again
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-validate-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-validate-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

@@ -1,0 +1,26 @@
+{{/* Step 5 · Expose to tenants: who can add the blueprint, in three stages, raise-only. See _expose.tpl and restaction.blueprint-expose-state.yaml. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-expose
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  widgetData:
+    title: Step 5 · Expose to tenants
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - flexes
+    items:
+    - resourceRefId: blueprint-expose-body
+  resourcesRefs:
+    items:
+    - id: blueprint-expose-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-body
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

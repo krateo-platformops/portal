@@ -88,6 +88,8 @@ ALLOWED = {
     ('blueprint-palette', 'crds'): 'Blueprint Builder is an admin page; the palette is a LIST of every non-krateo '
                                    'CRD, which has no namespaced equivalent — there is no CR that enumerates '
                                    'third-party kinds',
+    ('blueprint-expose-state', 'tenantNamespaces'): 'Step 5 of onboarding (Expose to tenants, /blueprints/onboard?step=expose) is an admin page, admin-only by RBAC: it lives in its own namespace (blueprint-onboarding-page `namespace`) whose only reader is the admins group. The tenants are the namespaces labelled krateo.io/tenant=true: a LIST with no namespaced equivalent; it gives the tenant count of the Stage 3 confirm and the tenants that are gone',
+    ('blueprint-expose-options', 'tenantNamespaces'): 'Step 5 of onboarding is an admin page, admin-only by RBAC (see blueprint-expose-state): the tenants a Stage 2 list can hold, namespaces labelled krateo.io/tenant=true that hold a SelfserviceKrateo',
     ('blueprint-formdef', 'crd'): 'DEV-REACHABLE (/blueprints/{namespace}/{name}/new) but no longer REQUIRED: '
                                   'continueOnError, and the not-ready gate accepts the namespaced jsonschema '
                                   'ConfigMap on its own, so a caller who cannot read CRDs still gets the real '

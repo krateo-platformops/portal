@@ -1,0 +1,44 @@
+{{/* Step 1, the two inputs: the chart's URL and its version, typed (a tag picker comes later). Submitting does NOT write anything: it opens
+     this page with the chart in the address (?name=&url=&version=), and the page asks the render service what the chart resolves to. Nothing
+     is registered until Register. The name is the last part of the URL. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-resolve-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: resolve
+    buttonConfig:
+      primary:
+        label: Register
+    stringSchema: '{"type":"object","required":["url","version"],"properties":{"url":{"type":"string","title":"Chart URL","description":"An OCI reference, oci://registry/path/chart"},"version":{"type":"string","title":"Chart version"}}}'
+    initialValues:
+      url: ""
+      version: ""
+    actions:
+      rest:
+      - id: resolve
+        type: rest
+        resourceRefId: onboard-state-read
+        headers: []
+        onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.url | split("/") | last | split(":")[0]) + "&url=" + (.json.url | @uri) + "&version=" + (.json.version | @uri) }'
+  widgetDataTemplate:
+  - forPath: initialValues
+    expression: '${ { url: (.url // ""), version: (.version // "") } }'
+  resourcesRefs:
+    items:
+    - id: onboard-state-read
+      apiVersion: templates.krateo.io/v1
+      name: blueprint-onboard-state
+      namespace: {{ $.Values.namespace }}
+      resource: restactions
+      verb: GET
