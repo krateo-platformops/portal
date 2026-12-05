@@ -37,6 +37,7 @@ spec:
     items:
     - resourceRefId: incidents-page-header
     - resourceRefId: incidents-toolbar
+    - resourceRefId: incidents-active-search
     - resourceRefId: incidents-stats
     - resourceRefId: incidents-main
   resourcesRefs:
@@ -52,6 +53,12 @@ spec:
       name: incidents-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: incidents-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: incidents-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

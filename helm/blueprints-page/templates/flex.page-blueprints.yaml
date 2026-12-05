@@ -28,6 +28,7 @@ spec:
     {{/* #75 §0.2: origin chips + search on one line (blueprints-filterbar), replacing the standalone */}}
     {{/* chips row + the frontend PageSearch above the grid. */}}
     - resourceRefId: blueprints-filterbar
+    - resourceRefId: blueprints-active-search
     - resourceRefId: blueprints-grid
   resourcesRefs:
     items:
@@ -42,6 +43,12 @@ spec:
       name: blueprints-filterbar
       namespace: {{ $.Values.namespace }}
       resource: flexes
+      verb: GET
+    - id: blueprints-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: blueprints-grid
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -1417,6 +1417,11 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-dashboard-layout.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # Every page search shows what it searches for, the same way: a removable "Search: <q>" chip under the
+      # toolbar, drawn from the request extras or from the page RESTAction's chips (lint-search-chips).
+      - name: Every search shows its chip
+        run: python3 scripts/lint-search-chips.py
+
       # /compositions (the dashboard: a ReconcilePaused composition is Paused, never Ready; the state
       # chips with Needs attention first; the figures, the cards, by state, by kind, needing attention
       # longest; a kind or search from a link as removable chips; the server-paged table at

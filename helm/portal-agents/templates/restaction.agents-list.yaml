@@ -319,7 +319,7 @@ spec:
             facets: $facets, filteredBy: $desc, filteredAny: ($desc != ""),
             matched: ($inView | length),
             view: (if $tableView then "table" else "" end),
-            chips: fx_chips("/agents"; $p; $facets),
+            chips: ((fx_chips("/agents"; $p; $facets)) as $fc | (if $q != "" then [ { label: ("Search: " + ((($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) | if length > 40 then .[0:39] + "…" else . end)), href: fx_href("/agents"; fx_set($p; "q"; "")), removable: true } ] else [] end) as $sc | (if ($sc | length) == 0 then $fc elif ($fc | length) == 0 then $sc + [ { label: "Clear all", href: fx_href("/agents"; [ $p[] | select(.[0] == "projects") ]) } ] else $fc[0:-1] + $sc + [ $fc[-1] ] end)),
             tableHref: fx_href("/agents"; fx_set($p; "view"; "table")),
             cardsHref: fx_href("/agents"; fx_set($p; "view"; "")),
             # The Tool servers tab, deep-linked by label (Tabs reads ?tab=), keeping only the project

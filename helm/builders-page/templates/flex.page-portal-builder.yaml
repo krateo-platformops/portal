@@ -45,11 +45,13 @@ spec:
     items:
     - resourceRefId: portal-builder-page-header
     - resourceRefId: portal-builder-toolbar
+    - resourceRefId: portal-builder-active-search
     - resourceRefId: portal-builder-stats
     - resourceRefId: portal-builder-main
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" "portal-builder-page-header" "resource" "pageheaders") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "portal-builder-toolbar" "resource" "rows") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "portal-builder-active-search" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "portal-builder-stats" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "portal-builder-main" "resource" "rows") | nindent 4 }}
