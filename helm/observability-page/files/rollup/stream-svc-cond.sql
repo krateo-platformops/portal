@@ -1,0 +1,1 @@
+AND ServiceName IN (SELECT ServiceName FROM krateo_portal_log_services WHERE ServiceName='{svc}' OR startsWith('{svc}', concat(ServiceName,'-')) GROUP BY ServiceName ORDER BY length(ServiceName) DESC LIMIT 1)
