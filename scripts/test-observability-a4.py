@@ -432,8 +432,8 @@ def check_recon_query(on):
 WINDOWS = {'1h': '1 HOUR', '6h': '6 HOUR', '24h': '24 HOUR', '7d': '7 DAY'}
 # The Telemetry tab still folds 6h into 24h, and says so on its "Window read" figure ("the logs are
 # read per 1 h, 24 h or 7 d"); it moves with that figure. The SLOs tab sends its window as
-# param_start/param_end and has its own test (test-obs-slo.py).
-WINDOW_EXEMPT = {'obs-error-log-digest', 'obs-log-stream', 'obs-slo'}
+# param_start/param_end and has its own test (test-obs-slo.py; its trend charts, test-obs-slo-series.py).
+WINDOW_EXEMPT = {'obs-error-log-digest', 'obs-log-stream', 'obs-slo', 'obs-slo-series', 'obs-slo-diagnostics'}
 
 
 def check_range_windows(on):
@@ -820,10 +820,11 @@ def check_state_tiles(c, on):
 
 
 def check_unchanged_tabs(c, on):
-    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise."""
+    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card'])
+           ['obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
+            'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}
         expect(f, f'{name}: cards only', kinds, {'cards'})
@@ -967,6 +968,9 @@ Y_TITLES = {
     'sp-dep-marks': 'marks', 'sp-dep-records': 'records', 'sp-fallthrough': 'requests', 'sp-http-mean': 'seconds', 'sp-http-status': 'responses',
     'sp-informer-freshness': 'seconds', 'sp-informer-stale': 'GVRs', 'sp-l1-lookups': 'lookups', 'sp-log-levels': 'lines', 'sp-queue-depth': 'items',
     'sp-refresher-outcomes': 'refreshes', 'sp-uaf-declines': 'requests',
+    # The SLOs tab's trend charts (test-obs-slo-series.py): a p95 in ms, a share in percent, a count of calls.
+    'obs-slo-ui-p95': 'ms', 'obs-slo-api-p95': 'ms', 'obs-slo-api-fail': '%', 'obs-slo-wf-fail': '%', 'obs-slo-wf-4xx': 'calls',
+    'obs-slo-spans': 'calls', 'obs-slo-attrs': 'attributes', 'obs-slo-names': 'spans', 'obs-slo-abandoned': '%',
 }
 
 

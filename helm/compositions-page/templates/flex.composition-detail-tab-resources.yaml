@@ -14,11 +14,34 @@ spec:
     allowedResources:
       - cards
       - rows
+      - alerts
+      - buttons
     items:
       - resourceRefId: composition-detail-architecture-row
       - resourceRefId: card-composition-detail-relations
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  {{/* A composition on a remote cluster has its resources THERE; this platform keeps only its status. Reading them from here
+       finds nothing, and every figure derived from it ("missing", "0% match", "NotReady") would be false. So the tab says where they are,
+       with the link to the cluster, and draws neither the topology nor the list. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-remote-resources" }, { resourceRefId: "composition-detail-cluster" } ] else [ { resourceRefId: "composition-detail-architecture-row" }, { resourceRefId: "card-composition-detail-relations" } ] end }'
   resourcesRefs:
     items:
+      - id: composition-detail-remote-resources
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-remote-resources
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: composition-detail-cluster
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: composition-detail-architecture-row
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-architecture-row

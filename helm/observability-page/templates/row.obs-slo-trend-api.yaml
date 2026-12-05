@@ -1,0 +1,32 @@
+{{/* The API's two trends, side by side (the cards stack under 760 px, as the availability row does). */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-api
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: obs-slo-api-p95-card
+      size: 12
+    - resourceRefId: obs-slo-api-fail-card
+      size: 12
+  resourcesRefs:
+    items:
+    - id: obs-slo-api-p95-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-api-p95-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-api-fail-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-api-fail-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

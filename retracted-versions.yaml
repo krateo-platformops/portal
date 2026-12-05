@@ -9,6 +9,12 @@
 # in the `chart:` field of installer's component-pins.yaml (a helm/<dir>/Chart.yaml `name:` here), not
 # the component. `use` is the version to pin instead, and it must already be published when the entry
 # lands. scripts/test-retracted-versions.py guards both.
+#
+# A RETIREMENT is an entry with NO `use`: a chart that was removed from this repo, so no later release publishes it
+# and there is nothing to pin instead (installer's gate accepts that shape). It is allowed only for a chart absent from
+# the current tree, with a non-empty `reason` that says why and that there is no successor, and only when that chart
+# really was a chart of this repo at that `version`, proved offline from the git tag (`git show <version>:helm/<dir>/Chart.yaml`).
+# A chart still in the tree keeps requiring `use`.
 retracted:
   - version: 1.8.119
     charts: [alerts-page]
@@ -19,3 +25,10 @@ retracted:
       fail, every ~3 s), as seen on krateo-057 on 2026-11-14. Fixed in 1.8.120 (#437), which also adds
       scripts/lint-k8s-names.py so an invalid name cannot ship again. The other page charts at 1.8.119
       render; only alerts-page is retracted.
+  - version: 1.8.278
+    charts: [services-page]
+    reason: >-
+      Retired. The chart was removed from the portal repo in #663, so no later release
+      publishes it, and 1.8.278 was the only version that ever existed. Its only release
+      had a dead onboarding route (step 1 went to a route not shipped). No successor:
+      /services became a filter on /blueprints when a service became a blueprint.
