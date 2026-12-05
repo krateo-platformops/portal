@@ -335,11 +335,11 @@ def main():
         return roles, [[s['name'] for s in b['subjects']] for b in binds], [b['roleRef']['name'] for b in binds], [d[k]['rules'] for k in roles]
 
     roles, subj, refs, rules = readers()
-    check('both lists empty by default but readerGroups: admins only, as before', (len(roles), subj), (1, [['admins']]))
+    check('the defaults (readerGroups [admins] and approverGroups [admins]): admins bound exactly once', (len(roles), subj), (1, [['admins']]))
     check('the one Role is the page read: widgets get/list, restactions get', rules, [[{'apiGroups': ['widgets.templates.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}, {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']}]])
     roles, subj, refs, _ = readers('json:readerGroups=[]', 'approverGroups={release-managers}')
     check('approverGroups only: they open the page, in the same Role', (len(roles), subj, refs), (1, [['release-managers']], ['read-blueprint-onboarding-pages']))
-    roles, subj, refs, _ = readers('readerGroups={admins,ops}')
+    roles, subj, refs, _ = readers('readerGroups={admins,ops}', 'json:approverGroups=[]')
     check('readerGroups only: unchanged', (len(roles), subj), (1, [['admins', 'ops']]))
     roles, subj, refs, _ = readers('readerGroups={admins}', 'approverGroups={release-managers}')
     check('both: the union, neither list replaces the other', (len(roles), sorted(sum(subj, []))), (1, ['admins', 'release-managers']))
@@ -347,9 +347,9 @@ def main():
     check('a group in both lists is bound once', sorted(sum(subj, [])), ['admins', 'ops', 'release-managers'])
     roles, subj, refs, _ = readers('json:readerGroups=[]', 'json:approverGroups=[]')
     check('both lists empty: no Role and no binding rather than a binding with no subjects', (roles, subj), ([], []))
-    check('approverGroups has no schema default (an install must be able to override it), and values.yaml carries []',
+    check('approverGroups has no schema default (an install must be able to override it), and values.yaml carries the default of blueprint-rollout, [admins]',
           ('default' in json.load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.schema.json')))['properties']['approverGroups'],
-           yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.yaml')))['approverGroups']), (False, []))
+           yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.yaml')))['approverGroups']), (False, ['admins']))
 
     for f in failures:
         print('FAIL', f)

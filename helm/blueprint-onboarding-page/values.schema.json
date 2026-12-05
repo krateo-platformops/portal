@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "approverGroups": {
-      "description": "Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. No schema default: the chart default lives in values.yaml.",
+      "description": "Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]). No schema default: the chart default lives in values.yaml.",
       "items": {
         "type": "string"
       },

@@ -25,7 +25,8 @@ recordsNamespace: krateo-blueprint-records
 settingsNamespace: krateo-system
 
 # @schema
-# description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups.
+# description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]).
 # type: array
 # @schema
-approverGroups: []
+approverGroups:
+  - admins
