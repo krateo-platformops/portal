@@ -1,0 +1,129 @@
+{{/* The Pending requests, oldest first, each row with Approve and Reject.
+
+     A DECISION IS ONE WRITE: a merge PATCH of {"spec":{"decision":"Approved"|"Rejected"}} on that row's AccessRequest, sent with the signed-in
+     person's own credential (never a service account), with Content-Type application/merge-patch+json. The access.krateo.io/decided-by and
+     decided-value annotations are NEVER sent: identity-lifecycle's Kyverno policy stamps them from the requesting user.
+
+     THE TARGET. Both actions name ONE static ref, `decide-access-request`, whose name is a sentinel that is never a request
+     (`select-a-request`: a PATCH with no name must be impossible from here). The row's own name replaces it through payloadToOverride
+     metadata.name, which the action fabric writes into the /call URL, and metadata.namespace is the chart's. The row's name rides in a cell
+     with no column (`requestName`): a row action fires with every cell of the row, shown or not.
+     WHAT GOES ON THE WIRE: payloadToOverride writes into the request body too, so the PATCH body is
+     {"metadata":{"name":"<request>","namespace":"<ns>"},"spec":{"decision":"<value>"}} — the same name and namespace the URL addresses, which a merge
+     patch leaves as they are (frontend src/hooks/buildPayload.ts, useHandleActions.ts:466-467, actionUrls.ts:75-88).
+
+     CONFIRMATION. Both writes confirm, with their own words (`confirmation`: the dialog's title, message and OK label; the verb, resource and the YAML
+     it will send fold under "What will be sent"). The text is fixed: a row action's confirmation cannot read the row. The dialog's OK button is
+     danger-styled only for a write that deletes, so Reject's red is the row button's (`danger`), not the dialog's.
+
+     THE REFUSAL. errorMessage is the guard's sentence without the apiserver's wrapper (accessrequests.guardRefusal, _access-requests.tpl). */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: approve
+      label: Approve
+    - actionId: reject
+      label: Reject
+      danger: true
+    columns:
+    - valueKey: username
+      title: Username
+    - valueKey: person
+      title: Name
+    - valueKey: email
+      title: Email
+    - valueKey: company
+      title: Company
+    - valueKey: country
+      title: Country
+    - valueKey: useCase
+      title: Use case
+      width: 200
+    - valueKey: source
+      title: From
+    - valueKey: asked
+      title: Asked
+    dataSource: []
+    actions:
+      rest:
+      - id: approve
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Approve this request?
+          message: Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.
+          okLabel: Approve
+        successMessage: Request approved
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
+      - id: reject
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Reject this request?
+          message: No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.
+          okLabel: Reject
+        successMessage: Request rejected
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         [ (.waiting // [])[] | [
+            cell("username"; .username),
+            cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
+            cell("email"; .email),
+            cell("company"; .company | dash),
+            cell("country"; .country | dash),
+            (cell("useCase"; .useCase | dash) + { tooltip: .useCase }),
+            cell("source"; .source | dash),
+            (cell("asked"; .createdAt) + { format: "ago" }),
+            cell("requestName"; .name)
+         ] ] }
+  resourcesRefs:
+    items:
+    - id: decide-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: select-a-request
+      namespace: {{ $.Values.namespace }}
+      verb: PATCH

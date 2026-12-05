@@ -1,0 +1,34 @@
+{{/* ACCESS REQUESTS — the AccessRequests of one namespace, read as the CALLER, split into the two tables of /access-requests.
+
+     One step, one list: identity.krateo.io accessrequests in `.Values.namespace`, a bare path so snowplow dials it with the signed-in
+     person's own credential. Who may read it is identity-lifecycle's deciders Role, not this chart.
+
+     THE READ IS NOT continueOnError, AND THAT IS THE POINT. A 403 (not a decider) or a 404 (the kind is not served: identity-lifecycle's
+     access requests are off) fails the step, so the RESTAction fails, so the widgets that read it fail with the apiserver's own
+     status and the portal draws its usual denied or failed state. With continueOnError the filter would run over nothing and both
+     tables would say "Nothing is waiting for a decision": a person who may not look would be told there is nothing to decide.
+     scripts/test-access-requests-page.py holds that: the step has no continueOnError and a denied read raises.
+
+     THE FILTER (accessrequests.filter, _access-requests.tpl) rebuilds each request from the fields the page shows, so the personal
+     fields it never shows are not on the wire at all. It returns
+       waiting        the Pending requests, oldest first (creationTimestamp, then name)
+       decided        the rest, newest decision first (status.decidedAt, else creationTimestamp; then name)
+       waitingCount / decidedCount
+     A request with no spec.decision is Pending, as the Kyverno policy reads it. A decided row's tag is status.phase verbatim; with no phase
+     yet (the controller has not acted) it is the decision. Sorting is here, on the server: the tables render the order they are given. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    {{- include "accessrequests.filter" $ | nindent 4 }}

@@ -1,0 +1,15 @@
+{{/* The /access-requests header: the title, and one line saying what approving does and who is recorded. No actions: a decision is
+     made on a row. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Access requests
+    subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+  resourcesRefs:
+    items: []

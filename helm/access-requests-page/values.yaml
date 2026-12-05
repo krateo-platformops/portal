@@ -1,0 +1,5 @@
+# @schema
+# description: The namespace the AccessRequests live in AND this chart installs its page objects into (the page roots, widgets and RESTActions). It is the namespace identity-lifecycle's accessRequest.namespace names, where identity-lifecycle creates it and its deciders Role grants the readers; this chart creates neither the namespace nor any RBAC. Install this chart only where identity-lifecycle's accessRequest.enabled is true. Changing it after install orphans the previous namespace's objects, which Helm will not prune because it no longer renders them.
+# type: string
+# @schema
+namespace: krateo-access-requests
