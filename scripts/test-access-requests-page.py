@@ -303,12 +303,10 @@ def check_words_are_the_mockups():
 
 
 # The two refusals, as the apiserver answers them (identity-lifecycle 0.6.4 on kind): the Kyverno policy's is a 400 with NO reason; the RBAC one
-# is a 403 Forbidden whose message names the caller. The RBAC message below is the apiserver's standard wording, not a capture.
+# is a 403 Forbidden whose message names the caller. Both bodies are verbatim captures.
 KYVERNO_BODY = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'code': 400,
                 'message': 'admission webhook "nvpol.validate.kyverno.svc-fail" denied the request: ' + PREFIX + ' ' + GUARD}
-RBAC_BODY = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'reason': 'Forbidden', 'code': 403,
-             'message': 'accessrequests.identity.krateo.io "ar-0123456789abcdef0123456789abcdef" is forbidden: User "jdoe" cannot patch resource '
-                        '"accessrequests" in API group "identity.krateo.io" in the namespace "krateo-access-requests"'}
+RBAC_BODY = json.loads(r'''{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"accessrequests.identity.krateo.io \"refusal-probe\" is forbidden: User \"probe-nobody\" cannot get resource \"accessrequests\" in API group \"identity.krateo.io\" in the namespace \"krateo-access-requests\"","reason":"Forbidden","details":{"name":"refusal-probe","group":"identity.krateo.io","kind":"accessrequests"},"code":403}''')
 
 
 def refusal_of(body):
