@@ -73,7 +73,9 @@ import urllib.request
 # GrantRefused and GrantorUnavailable. Nothing emits them yet. Re-pin to the tag that contains it once it exists.
 # Then moved to 978c0288712d2e8e66568e54e220878be037e280 (core-provider main, #816): adds the CompositionDefinition reasons
 # Ready=False/ChartDigestMismatch and ChartVersionMismatch.
-CORE_PROVIDER_REF = '978c0288712d2e8e66568e54e220878be037e280'
+# Then moved to c1e32e00fdd3d399c0181c3a14077ee74cea6b4e (core-provider main, #819): adds the CompositionDefinition condition
+# ChartImagesRecorded (Recorded, TooManyImages, NotRendered).
+CORE_PROVIDER_REF = 'c1e32e00fdd3d399c0181c3a14077ee74cea6b4e'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
