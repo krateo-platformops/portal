@@ -14,6 +14,7 @@
        waiting        the Pending requests, oldest first (creationTimestamp, then name)
        decided        the rest, newest decision first (status.decidedAt, else creationTimestamp; then name)
        waitingCount / decidedCount
+       askHref        the "Ask Agentiko →" link: this page with an ?ask seed holding the two counts and no requester's data
      A request with no spec.decision is Pending, as the Kyverno policy reads it. A decided row's tag is status.phase verbatim; with no phase
      yet (the controller has not acted) it is the decision. Sorting is here, on the server: the tables render the order they are given. */}}
 apiVersion: templates.krateo.io/v1

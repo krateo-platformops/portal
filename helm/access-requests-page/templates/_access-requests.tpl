@@ -56,5 +56,7 @@ def row:
 [ (.requests.items // [])[] | row ] as $all
 | ($all | map(select(.decision == "Pending")) | sort_by([.createdAt, .name])) as $waiting
 | ($all | map(select(.decision != "Pending")) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
-| { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length) }
+| ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+| { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
+    askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
 {{- end -}}

@@ -190,7 +190,7 @@ def check_status_tag_colours():
 def check_empty_and_denied():
     f = []
     out = out_of([])
-    expect(f, 'an empty list is two empty lists and two zeros', out, {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0})
+    expect(f, 'an empty list is two empty lists and two zeros', {k: v for k, v in out.items() if k != 'askHref'}, {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0})
     expect(f, 'no rows in either table', (cells('access-requests-waiting', out), cells('access-requests-decided', out)), ([], []))
     card = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out, {}, 'waiting card, empty')['spec']['widgetData']
     expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['extra']),
@@ -331,7 +331,7 @@ def check_refusal_is_the_guards_sentence():
 
 
 EXPECTED_KINDS = {
-    'widgets.templates.krateo.io': ['cards', 'flexes', 'pageheaders', 'paragraphs', 'tables'],
+    'widgets.templates.krateo.io': ['buttons', 'cards', 'flexes', 'pageheaders', 'paragraphs', 'tables'],
     'templates.krateo.io': ['restactions'],
     'identity.krateo.io': ['accessrequests'],
 }
@@ -344,7 +344,7 @@ def check_no_rbac_and_the_kinds_a_reader_needs():
     needed = {}
     for d in CHART.docs:
         if d['apiVersion'].startswith('widgets.templates.krateo.io/'):
-            plural = {'Flex': 'flexes', 'PageHeader': 'pageheaders', 'Card': 'cards', 'Table': 'tables', 'Paragraph': 'paragraphs'}[d['kind']]
+            plural = {'Flex': 'flexes', 'PageHeader': 'pageheaders', 'Card': 'cards', 'Table': 'tables', 'Paragraph': 'paragraphs', 'Button': 'buttons'}[d['kind']]
             needed.setdefault('widgets.templates.krateo.io', set()).add(plural)
         elif d['kind'] == 'RESTAction':
             needed.setdefault('templates.krateo.io', set()).add('restactions')
@@ -353,6 +353,22 @@ def check_no_rbac_and_the_kinds_a_reader_needs():
             needed.setdefault(group, set()).add(ref['resource'])
     expect(f, 'group/resource a reader needs (the list the PR states)', {g: sorted(v) for g, v in sorted(needed.items())}, dict(sorted(EXPECTED_KINDS.items())))
     expect(f, 'every object is in the one namespace', sorted({d['metadata']['namespace'] for d in CHART.docs}), [NS])
+    return f
+
+
+def check_ask_agentiko():
+    f = []
+    out = out_of(ITEMS)
+    btn = tbi.resolved_widget(CHART, 'Button', 'access-requests-ask-agentiko', out, {}, 'ask agentiko')['spec']['widgetData']
+    href = btn['actions']['navigate'][0]['path']
+    expect(f, 'the link seeds this page with the two counts', href.startswith('/access-requests?ask='), True)
+    from urllib.parse import unquote
+    seed = unquote(href.split('ask=', 1)[1])
+    expect(f, 'the seed', seed, 'Access requests: 3 waiting for a decision, 7 decided. Which should I look at first, and what does each status mean?')
+    expect(f, 'the seed names no requester', [m for m in ('jdoe', 'example.com', 'Jordan') if m in seed], [])
+    expect(f, 'label and intent', (btn['label'], btn['intent']), ('Ask Agentiko →', 'agentiko'))
+    hdr = CHART.get('PageHeader', 'access-requests-page-header')['spec']['widgetData']['items']
+    expect(f, 'it sits in the page header', [i['resourceRefId'] for i in hdr], ['access-requests-ask-agentiko'])
     return f
 
 
@@ -370,7 +386,7 @@ def check_cell_contract():
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server,
           check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups,
-          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_cell_contract]
+          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract]
 
 
 def main():
