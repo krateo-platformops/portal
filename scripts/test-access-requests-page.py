@@ -21,12 +21,13 @@ decision is one PATCH. Each defect below is a thing a person would see or a reco
   9. The chart creates no RBAC and no Namespace, and the widget kinds a reader needs are exactly the ones listed here (the
      list identity-lifecycle's deciders Role grants).
  10. Every widget resolved above validates against its CRD (--crds).
+ 11. DRIFT GUARD: identity-lifecycle's deciders Role grants exactly the kinds this chart installs (see the comment above IDENTITY_LIFECYCLE_FLOOR).
 
-Usage: test-access-requests-page.py [chart-dir] [--crds DIR]   (default helm/access-requests-page). Exit code = failed checks.
+Usage: test-access-requests-page.py [chart-dir] [--crds DIR] [--identity-lifecycle-version V]   (default helm/access-requests-page). Exit code = failed checks.
 """
 if __name__ == '__main__':
     import _args
-    _args.check(valued=('--crds',), positionals=1)
+    _args.check(valued=('--crds', '--identity-lifecycle-version'), positionals=1)
 import copy
 import importlib.util
 import json
@@ -47,6 +48,7 @@ def _load(name, file):
 tbi = _load('tbi', 'test-builder-install.py')
 expect = tbi.expect
 CHART = None
+IL_VERSION = None
 CHART_DIR = os.path.join(HERE, '..', 'helm', 'access-requests-page')
 NS = 'krateo-access-requests'
 RA = 'access-requests'
@@ -352,20 +354,26 @@ EXPECTED_KINDS = {
 }
 
 
-def check_no_rbac_and_the_kinds_a_reader_needs():
-    f = []
-    kinds = sorted({d.get('kind') for d in CHART.docs})
-    expect(f, 'the chart creates no RBAC and no Namespace', [k for k in kinds if k in ('Role', 'RoleBinding', 'ClusterRole', 'ClusterRoleBinding', 'Namespace', 'ServiceAccount')], [])
+def needed_kinds():
+    """{group: {plural}} the rendered page needs readable, derived from what the chart renders and refs, not written by hand."""
     needed = {}
     for d in CHART.docs:
         if d['apiVersion'].startswith('widgets.templates.krateo.io/'):
-            plural = {'Flex': 'flexes', 'PageHeader': 'pageheaders', 'Card': 'cards', 'Table': 'tables', 'Paragraph': 'paragraphs', 'Button': 'buttons'}[d['kind']]
+            plural = d['kind'].lower() + ('es' if d['kind'].endswith('x') else 's')
             needed.setdefault('widgets.templates.krateo.io', set()).add(plural)
         elif d['kind'] == 'RESTAction':
             needed.setdefault('templates.krateo.io', set()).add('restactions')
         for ref in ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []:
             group = ref['apiVersion'].split('/')[0]
             needed.setdefault(group, set()).add(ref['resource'])
+    return needed
+
+
+def check_no_rbac_and_the_kinds_a_reader_needs():
+    f = []
+    kinds = sorted({d.get('kind') for d in CHART.docs})
+    expect(f, 'the chart creates no RBAC and no Namespace', [k for k in kinds if k in ('Role', 'RoleBinding', 'ClusterRole', 'ClusterRoleBinding', 'Namespace', 'ServiceAccount')], [])
+    needed = needed_kinds()
     expect(f, 'group/resource a reader needs (the list the PR states)', {g: sorted(v) for g, v in sorted(needed.items())}, dict(sorted(EXPECTED_KINDS.items())))
     expect(f, 'every object is in the one namespace', sorted({d['metadata']['namespace'] for d in CHART.docs}), [NS])
     return f
@@ -399,9 +407,119 @@ def check_cell_contract():
     return f
 
 
+# THE DRIFT GUARD. identity-lifecycle's `identity-lifecycle-deciders` Role is what lets a decider read this page, and this chart grants nothing, so the two
+# can drift apart in either direction: a kind the page uses that the Role lacks is a page that 403s, and a kind the Role grants that the page
+# does not use is a read nobody reviewed. This renders identity-lifecycle at IDENTITY_LIFECYCLE_FLOOR and compares its Role with the (group, resource)
+# pairs derived from THIS chart's render. Widgets: exactly get, list, watch. restactions: exactly get. accessrequests: at least get, list, watch, patch
+# (identity-lifecycle owns that rule). The version is read from the constant; `--identity-lifecycle-version` overrides it for a local run. When the
+# version cannot be pulled (not tagged yet) the guard is SKIPPED, loudly, and is not counted as a pass.
+IDENTITY_LIFECYCLE_FLOOR = '0.6.5'
+IL_VALUES = """accessRequest:
+  enabled: true
+  keycloak: {url: "https://kc.example.com", realm: krateo, issuer: "https://kc.example.com/realms/krateo", clientId: il, clientSecretRef: {name: kc, key: secret}}
+  hubspot: {enabled: true, portalId: "1", formGuid: g, processingConsentText: x, tokenSecretRef: {name: hs-token, key: token}}
+  authn: {usernameCheckCRDVerified: true}
+  confirmation: {linkBaseUrl: "https://cmp.example.com/request-access/confirm"}
+  smtp: {mailbox: noreply@example.com, tenantId: tenant, clientId: app}
+  intake:
+    enabled: true
+    publicBaseUrl: https://cmp.example.com
+    trustedProxies: [10.0.0.0/8]
+    hubspotWebhook: {enabled: true, secretName: hs, secretKey: k}
+"""
+SKIP = 'skip'
+
+
+def render_deciders_role(version):
+    """The `identity-lifecycle-deciders` Role at `version`, or SKIP when that version cannot be pulled."""
+    import subprocess
+    import tempfile
+    import yaml
+    with tempfile.TemporaryDirectory() as tmp:
+        pulled = subprocess.run(['helm', 'pull', 'oci://ghcr.io/krateo-platformops/charts/identity-lifecycle', '--version', version, '--untar', '-d', tmp],
+                                capture_output=True, text=True, check=False)
+        if pulled.returncode != 0:
+            return SKIP, pulled.stderr.strip().splitlines()[-1] if pulled.stderr.strip() else 'helm pull failed'
+        values = os.path.join(tmp, 'values.yaml')
+        open(values, 'w').write(IL_VALUES)
+        proc = subprocess.run(['helm', 'template', 'identity-lifecycle', os.path.join(tmp, 'identity-lifecycle'), '--namespace', 'krateo-system', '-f', values],
+                              capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            raise RuntimeError(f'helm template identity-lifecycle {version} failed: {proc.stderr.strip()[:300]}')
+        for d in yaml.safe_load_all(proc.stdout):
+            if isinstance(d, dict) and d.get('kind') == 'Role' and d['metadata']['name'] == 'identity-lifecycle-deciders' \
+                    and d['metadata'].get('namespace') == NS:
+                return d, None
+        raise LookupError(f'identity-lifecycle {version} renders no Role identity-lifecycle-deciders in {NS}')
+
+
+def role_pairs(role):
+    """{(group, resource): set(verbs)} a Role's rules grant. A wildcard is kept as '*' so it can never equal a named kind."""
+    pairs = {}
+    for rule in role.get('rules') or []:
+        for g in rule.get('apiGroups') or []:
+            for r in rule.get('resources') or []:
+                pairs.setdefault((g, r), set()).update(rule.get('verbs') or [])
+    return pairs
+
+
+def drift(role, needed):
+    """What is wrong between a deciders Role and the kinds the page needs (strings; empty = they agree)."""
+    want = {(g, r) for g, rs in needed.items() for r in rs}
+    have = role_pairs(role)
+    problems = []
+    for pair in sorted(want - set(have)):
+        problems.append(f'the Role does not grant {pair[0]}/{pair[1]}, which the page uses')
+    for pair in sorted(set(have) - want):
+        problems.append(f'the Role grants {pair[0]}/{pair[1]}, which the page does not use')
+    for (g, r), verbs in sorted(have.items()):
+        if (g, r) not in want:
+            continue
+        if g == 'widgets.templates.krateo.io' and verbs != {'get', 'list', 'watch'}:
+            problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want exactly [get, list, watch]')
+        elif g == 'templates.krateo.io' and verbs != {'get'}:
+            problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want exactly [get]')
+        elif g == 'identity.krateo.io' and not {'get', 'list', 'watch', 'patch'} <= verbs:
+            problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want at least [get, list, patch, watch]')
+    return problems
+
+
+def check_deciders_role_matches_the_page():
+    """Returns (problems, skipped_reason)."""
+    role, why = render_deciders_role(IL_VERSION)
+    if role == SKIP:
+        return [], f'identity-lifecycle {IL_VERSION} cannot be pulled yet ({why}); the guard did NOT run'
+    return drift(role, needed_kinds()), None
+
+
+def check_drift_guard_has_teeth():
+    """The comparison itself: it passes on a Role that matches, and fails on a Role short of a kind, over a kind, or loose on a verb."""
+    f = []
+    needed = needed_kinds()
+    good = {'rules': [
+        {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
+        {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']},
+        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update']}]}
+    expect(f, 'a matching Role has no drift', drift(good, needed), [])
+    short = copy.deepcopy(good)
+    short['rules'][0]['resources'].remove('tables')
+    expect(f, 'a Role missing a widget kind', drift(short, needed), ['the Role does not grant widgets.templates.krateo.io/tables, which the page uses'])
+    over = copy.deepcopy(good)
+    over['rules'][0]['resources'].append('forms')
+    expect(f, 'a Role granting a kind the page does not use', drift(over, needed), ['the Role grants widgets.templates.krateo.io/forms, which the page does not use'])
+    star = copy.deepcopy(good)
+    star['rules'][0]['resources'] = ['*']
+    expect(f, 'a wildcard is not the list', len(drift(star, needed)), len(needed['widgets.templates.krateo.io']) + 1)
+    loose = copy.deepcopy(good)
+    loose['rules'][1]['verbs'] = ['get', 'list']
+    expect(f, 'restactions with list', drift(loose, needed), ['templates.krateo.io/restactions: verbs [\'get\', \'list\'], want exactly [get]'])
+    return f
+
+
+
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server,
           check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups,
-          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract]
+          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth]
 
 
 def main():
@@ -411,6 +529,12 @@ def main():
     if '--crds' in args:
         i = args.index('--crds')
         crds_dir = args[i + 1]
+        del args[i:i + 2]
+    global IL_VERSION
+    IL_VERSION = IDENTITY_LIFECYCLE_FLOOR
+    if '--identity-lifecycle-version' in args:
+        i = args.index('--identity-lifecycle-version')
+        IL_VERSION = args[i + 1]
         del args[i:i + 2]
     if args:
         CHART_DIR = args[0]
@@ -425,7 +549,15 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    total = len(CHECKS)
+    problems, skipped = check_deciders_role_matches_the_page()
+    if skipped:
+        print(f'[SKIP] deciders role matches the page: {skipped}')
+    else:
+        print(f'[{"FAIL" if problems else "PASS"}] deciders role matches the page (identity-lifecycle {IL_VERSION})')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    total = len(CHECKS) + (0 if skipped else 1)
     if crds_dir:
         total += 1
         # Every static widget too: the page root, the header and the paragraph are validated as rendered.
