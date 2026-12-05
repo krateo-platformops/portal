@@ -71,7 +71,9 @@ import urllib.request
 # after 2.13.158.
 # Then moved to 7b2d719eb73e59dbc56ba0fb6858e834db0c5e91 (core-provider main, #815): adds RBACComplete GrantPending,
 # GrantRefused and GrantorUnavailable. Nothing emits them yet. Re-pin to the tag that contains it once it exists.
-CORE_PROVIDER_REF = '7b2d719eb73e59dbc56ba0fb6858e834db0c5e91'
+# Then moved to 978c0288712d2e8e66568e54e220878be037e280 (core-provider main, #816): adds the CompositionDefinition reasons
+# Ready=False/ChartDigestMismatch and ChartVersionMismatch.
+CORE_PROVIDER_REF = '978c0288712d2e8e66568e54e220878be037e280'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,6 +113,9 @@ CD_FAILED_TITLES = {
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    # From core-provider #816 (978c0288).
+    'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
+    'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
