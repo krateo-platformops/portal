@@ -24,6 +24,11 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    {{/* NOT in the portal's admins-read ClusterRole, on purpose: an AccessRequest holds a requester's personal data, so who may read it is
+         identity-lifecycle's deciders list, never every admin. scripts/test-admins-read.py leaves this one read out of its derivation
+         because of these two annotations (and fails if the reason is dropped or nothing here reads the kind). */}}
+    "krateo.io/admin-read-exempt": "identity.krateo.io/accessrequests"
+    "krateo.io/admin-read-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin: the requests hold personal data"
 spec:
   api:
   - name: requests
