@@ -1545,6 +1545,13 @@ jobs:
       - name: Agents spend, evaluated and validated
         run: python3 scripts/test-agents-cost.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The same script with --clickhouse EXECUTES the totals and pairing queries in clickhouse-local on fixtures
+      # (call identity: a retried copy once, SpanId-only difference twice, id-less rows twice, concurrent calls
+      # each paired to its own span). The text check alone did not catch a pairing regression. The image is pinned
+      # by the digest of the multi-arch index, in scripts/test-agents-cost.py (CLICKHOUSE_IMAGE).
+      - name: Agents spend queries, executed in ClickHouse
+        run: python3 scripts/test-agents-cost.py --clickhouse
+
   observability-traces:
     runs-on: ubuntu-latest
     steps:
