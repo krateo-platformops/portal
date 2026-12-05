@@ -333,7 +333,7 @@ def _():
     # A layout saved before the section existed has no entry for it: the layout RESTAction gives it its default place.
     layout = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     saved = {'username': 'u', 'layoutCm': {'metadata': {'name': 'x'}, 'data': {'layout.json': json.dumps({'version': 1, 'sections': [
-        {'id': i, 'visible': True, 'order': n, 'collapsed': False} for n, i in enumerate(('welcome', 'stats', 'health', 'capacity', 'needs', 'recent'))]})}}}
+        {'id': i, 'visible': True, 'order': n, 'collapsed': False} for n, i in enumerate(('guide', 'welcome', 'stats', 'health', 'capacity', 'needs', 'recent'))]})}}}
     got = jq('def sha256: "0123456789abcdef"; ' + layout, saved)['sections']
     ids = [s['id'] for s in got]
     # A saved layout numbers its sections by position, so the new one ties with the one that held its default index, and a

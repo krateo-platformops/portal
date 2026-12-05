@@ -13,6 +13,7 @@
 */}}
 {{- define "dashboard.sections" -}}
 [
+  {"id": "guide",    "label": "Get started",           "open": "dashboard-section-guide",    "collapsed": "dashboard-section-guide-collapsed",    "always": false},
   {"id": "welcome",  "label": "Welcome cards",         "open": "dashboard-section-welcome",  "collapsed": "dashboard-section-welcome-collapsed",  "always": false},
   {"id": "stats",    "label": "Stat cards",            "open": "dashboard-section-stats",    "collapsed": "dashboard-section-stats-collapsed",    "always": true},
   {"id": "health",   "label": "Health of compositions", "open": "dashboard-section-health",   "collapsed": "dashboard-section-health-collapsed",   "always": true},

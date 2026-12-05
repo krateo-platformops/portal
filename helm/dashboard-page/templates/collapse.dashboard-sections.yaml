@@ -17,6 +17,16 @@
        tenants   the caller may list every composition kind cluster-wide (dashboard-tenants: a permission, not a group)
        capacity  ?projects names exactly one Namespace             (dashboard-inbox)
        welcome   the caller owns no composition yet                (compositions-list)
+       guide     the guide could be read and has something to check                    (dashboard-guide)
+                 The tenant's progress guide (S10): "N of M steps" in the header, the steps as a borderless list. It is
+                 placed first by default and carries the same menu, so Hide, Move and "Collapse by default" are the
+                 sections' own, and Customize lists it.
+                 THE GATE is "not a platform admin" (approved frame 6c): a brand-new tenant sees it before their namespace
+                 exists, a platform admin never does. The RA says it as `isAdmin`, from its `admin` stage (snowplow#1730's
+                 `access` stage kind, "may list compositions anywhere"). TODO(#1730): the stage kind is not released, so until
+                 it is `isAdmin` is false for everyone and every caller whose guide can be read sees the guide, admins
+                 included; this PR stays unmerged until then. When the Tenants card's (C6) shared admin helper lands, the RA
+                 includes it instead of its own stage.
      A section a person hid is not placed by the root at all; this hides the ones that have nothing to say. */}}
 {{- $ns := $.Values.namespace }}
 {{- $inbox := "([ (.sources // [])[] | select(.inView) ]) as $v | . as $r | " }}
@@ -26,11 +36,15 @@
   (dict "id" "health" "label" "Health of compositions" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-health-body" "bodyKind" "cards"
         "cond" "$r.health != null and any($v[]; .key == \"compositions\")" "extra" "($r.health.summary // \"\")")
   (dict "id" "tenants" "label" "Tenants" "api" "dashboard-tenants" "apiNs" $ns "keys" "projects, source" "body" "dashboard-tenants-body" "bodyKind" "cards"
-        "prefix" ". as $r | " "cond" "($r.show // false) == true" "extra" "($r.summary // \"\")")
+        "pre" ". as $r | " "cond" "($r.show // false) == true" "extra" "($r.summary // \"\")")
   (dict "id" "capacity" "label" "Capacity in use" "api" "dashboard-inbox" "apiNs" $ns "keys" "projects, source" "body" "dashboard-capacity-body" "bodyKind" "cards"
         "cond" "$r.capacity != null" "extra" "\"from the quota of the Namespace, now\"")
   (dict "id" "welcome" "label" "Welcome cards" "api" "compositions-list" "apiNs" $.Release.Namespace "keys" "projects, q, scope, source" "body" "onboarding-empty-body" "bodyKind" "listies"
-        "cond" "((.list | type) == \"array\") and ((.list | length) == 0)" "extra" "\"What do you want to build?\"") }}
+        "cond" "((.list | type) == \"array\") and ((.list | length) == 0)" "extra" "\"What do you want to build?\"")
+  (dict "id" "guide" "label" "Get started" "api" "dashboard-guide" "apiNs" $ns "keys" "projects, source" "body" "dashboard-guide-steps" "bodyKind" "steps"
+        "pre" "" "identity" true
+        "cond" "((.failed // false) | not) and ((.isAdmin // false) | not) and ((.counts.checkable // 0) > 0)"
+        "extra" "((.counts.done | tostring) + \" of \" + (.counts.checkable | tostring) + \" steps\")") }}
 {{- range $s := $sections }}
 {{- range $suffix := list "" "-collapsed" }}
 ---
@@ -43,6 +57,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [{{ $s.keys }}]
+  {{- if $s.identity }}
+  identityContext: [username]
+  {{- end }}
   apiRef:
     name: {{ $s.api }}
     namespace: {{ $s.apiNs }}
@@ -53,7 +70,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ {{ $s.prefix | default $inbox }}if {{ $s.cond }} then [ { key: {{ $s.id | quote }}, label: {{ $s.label | quote }}, extraRefId: "dashboard-menu-{{ $s.id }}", resourceRefId: {{ $s.body | quote }}{{ if $s.extra }}, extra: {{ $s.extra }}{{ end }} } ] else [] end }'
+    expression: '${ {{ if hasKey $s "pre" }}{{ $s.pre }}{{ else }}{{ $inbox }}{{ end }}if {{ $s.cond }} then [ { key: {{ $s.id | quote }}, label: {{ $s.label | quote }}, extraRefId: "dashboard-menu-{{ $s.id }}", resourceRefId: {{ $s.body | quote }}{{ if $s.extra }}, extra: {{ $s.extra }}{{ end }} } ] else [] end }'
   resourcesRefs:
     items:
     - id: {{ $s.body }}

@@ -14,6 +14,14 @@ WHAT IT PINS, because each is a way the page could mislead or register something
     and a caller with a username; the page offers nothing it cannot back (no Continue to validate: step 2 does not exist yet).
   - The page is admin-only by RBAC (own namespace, the admins group is the only reader).
 WHAT THIS CANNOT TEST: the render service, the apiserver, acmp's record guard, and how the frontend draws a Form with no field.
+
+FOR A LIVE RENDER (what to type into /blueprints/onboard; acmp publishes both publicly, anonymous pull verified 2026-12-03):
+  oci://ghcr.io/krateo-blueprints/charts/fixture-valid-blueprint, version 0.2.88
+      closed schema (`message` string required, `replicas` integer >= 1), valid defaults, renders one ConfigMap: Register pins its digest; Validate passes.
+  oci://ghcr.io/krateo-blueprints/charts/fixture-invalid-defaults, version 0.2.88
+      defaults omit `message` and set `replicas: 0`, so the render fails with `missing property 'message'` and `minimum: got 0, want 1`:
+      Register still pins it (it resolves); Validate shows both errors verbatim and offers no Validate button.
+  A private registry, or a version that does not exist, is the failure frame of step 1.
 Usage: test-blueprint-onboard.py. Exit code = failed checks.
 """
 if __name__ == '__main__':

@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""The tenant's progress guide (S10 G1), over the chart's OWN jq.
+
+The RESTAction dashboard-guide reads the CMP's onboarding steps and says, per step, whether the object its
+doneWhen names is there. This renders helm/dashboard-page and runs the real programs (the guide stage's
+filter, the iterator that names the reads, and the final filter), against the ConfigMap acmp generates
+(fixtures/cmp-onboarding-guide.json) and every shape snowplow leaves an iterator stage in.
+
+WHAT IT PINS, because each is a way the guide could lie:
+  - The reads are the DISTINCT objects the checkable parent steps name, with `<user>` filled in; steps 5 and 6
+    share one LIST. The manual step, the child step and sign-in are never read. Without a username, or with one
+    that is not a DNS label, nothing is read.
+  - An answer is matched to a step by its OWN coordinates (kind, namespace, name, labels, condition), never by
+    position, whatever the stage's shape: unset (0 answers), one object, an array (N, in any order), an array of
+    arrays, a List standing for its items. A partial answer ticks exactly the steps it holds.
+  - Namespace needs its label. A RoleBinding of the same name in another namespace is not this tenant's.
+  - Step 6 is Done only when Ready is True; Ready False for a converging reason is `progress` with the reason,
+    for any other reason it is `attention` with the platform's message as it came, and the later steps wait.
+  - The first checkable step that is not done is `progress`; the rest `wait`. Manual and child steps are
+    `uncheckable`, with the reason, are never counted and never ticked, so "N of M" counts only the checkable.
+  - An unreadable guide is `failed`, never an empty guide; sign-in is done only while a username resolved.
+
+  - The "Get started" section is drawn only for a caller who has a tenant namespace (hasTenant) and a guide that could be
+    read, says "N of M steps" in its header (M counts the checkable steps), is per caller (identityContext), and its
+    steps are Steps items: done -> finish, progress -> process, attention -> error with the platform's message as it came,
+    converging -> progress said as such, wait and uncheckable -> wait, the uncheckable ones saying why.
+
+WHAT THIS CANNOT TEST: what snowplow really leaves in the dict (that is snowplow's contract, answered from its
+code), and whether the apiserver lets a tenant read each object.
+Usage: test-dashboard-guide.py. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=(), valued=())
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+JQ = os.environ.get('JQ', 'jq')
+failures = []
+
+
+def check(label, got, want):
+    if got != want:
+        failures.append(f'{label}: {got!r} != {want!r}')
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = os.path.join(tmp, 'dashboard-page')
+        shutil.copytree(os.path.join(REPO, 'helm', 'dashboard-page'), dst)
+        chart = os.path.join(dst, 'Chart.yaml')
+        text = open(chart).read().replace('CHART_VERSION', '0.0.1')
+        open(chart, 'w').write(text)
+        done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s', 'templates/restaction.dashboard-guide.yaml',
+                               '-s', 'templates/collapse.dashboard-sections.yaml', '-s', 'templates/steps.dashboard-guide-steps.yaml'],
+                              capture_output=True, text=True)
+        if done.returncode != 0:
+            raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
+        out = done.stdout
+    return [d for d in yaml.safe_load_all(out) if d]
+
+
+def jq(program, data):
+    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
+    return [json.loads(line) for line in p.stdout.splitlines() if line.strip()]
+
+
+DOCS = render()
+RA = next(d for d in DOCS if d['kind'] == 'RESTAction')
+STAGES = {s['name']: s for s in RA['spec']['api']}
+GUIDE = json.load(open(os.path.join(HERE, 'fixtures', 'cmp-onboarding-guide.json')))
+CM = {'data': {'onboarding.json': json.dumps(GUIDE)}}
+
+
+def guide_stage(cm=CM):
+    out = jq(STAGES['guide']['filter'], {'guide': cm})
+    return out[0]
+
+
+GROUP = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v0-3-46', 'version': 'v0-3-46'},
+         'versions': [{'groupVersion': 'composition.krateo.io/v0-1-12', 'version': 'v0-1-12'}, {'groupVersion': 'composition.krateo.io/v0-3-46', 'version': 'v0-3-46'}]}
+V0112 = {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v0-1-12', 'resources': [{'name': 'selfservicekrateoes', 'kind': 'SelfserviceKrateo'}, {'name': 'selfservicekrateoes/status', 'kind': 'SelfserviceKrateo'}]}
+V0346 = {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v0-3-46', 'resources': [{'name': 'openstacks', 'kind': 'Openstack'}]}
+
+
+def reads(user, guide=None, groups='DEFAULT', versions='DEFAULT'):
+    """The distinct objects the checks stage would GET, given the discovery answers the earlier stages left."""
+    d = {'username': user, 'guide': guide if guide is not None else guide_stage(),
+         'groups': GROUP if groups == 'DEFAULT' else groups, 'versions': [V0112, V0346] if versions == 'DEFAULT' else versions}
+    return jq(STAGES['checks']['dependsOn']['iterator'], d)[0]
+
+
+def acc(verb, namespace, allowed=True, resource='selfservicekrateoes'):
+    """One answer of an `access` stage (snowplow#1730): {verb, group, resource, namespace, name, allowed}."""
+    return {'verb': verb, 'group': 'composition.krateo.io', 'resource': resource, 'namespace': namespace, 'name': '', 'allowed': allowed}
+
+
+def run(user, checks='UNSET', guide='DEFAULT', access=None, admin=None):
+    """`access`: the stepAccess stage's answer (a list, in iterator order, or one object). `admin`: the admin stage's answer."""
+    d = {'username': user, 'guide': guide_stage() if guide == 'DEFAULT' else guide}
+    if checks != 'UNSET':
+        d['checks'] = checks
+    if access is not None:
+        d['stepAccess'] = access
+    if admin is not None:
+        d['admin'] = admin
+    return jq(RA['spec']['filter'], d)[0]
+
+
+def sk(namespace, name, ready=None, reason='', message='', version='v0-1-12'):
+    o = {'apiVersion': f'composition.krateo.io/{version}', 'kind': 'SelfserviceKrateo', 'metadata': {'name': name, 'namespace': namespace}}
+    if ready is not None:
+        o['status'] = {'conditions': [{'type': 'Ready', 'status': ready, 'reason': reason, 'message': message}]}
+    return o
+
+
+def sk_list(*items, version='v0-1-12'):
+    return {'apiVersion': f'composition.krateo.io/{version}', 'kind': 'SelfserviceKrateoList', 'items': list(items)}
+
+
+def states(a):
+    return [s['state'] for s in a['steps']]
+
+
+U = 'tenant-a'
+FULL = [acc('get', U), acc('create', U)]
+# sign-in is done for a caller who resolved; the manual and child steps are never checkable here.
+TAIL = ['uncheckable', 'uncheckable']
+
+
+def main():
+    ids = [s['id'] for s in GUIDE['steps']]
+
+    # --- the floors the access stage needs: the snowplow that evaluates it, and the CRD that declares it (else the field is silently pruned)
+    meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'dashboard-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
+    check('the access stage needs snowplow >= 1.12.92 and its CRD (snowplow-crd) >= 1.12.92, with a reason', (meta.get('krateo.io/requires-snowplow'), meta.get('krateo.io/requires-snowplow-crd'), bool(meta.get('krateo.io/requires-snowplow-crd-reason'))),
+          ('>= 1.12.92', '>= 1.12.92', True))
+    # --- the guide stage projects the steps and nothing it must not
+    g = guide_stage()
+    check('steps projected', [s['id'] for s in g['steps']], ids)
+    check('unreadable guide is null', jq(STAGES['guide']['filter'], {'guide': {'data': {'onboarding.json': 'not json'}}}), [None])
+    check('missing key is null', jq(STAGES['guide']['filter'], {'guide': {'data': {}}}), [None])
+
+    # --- what is read: the served version is resolved, never pinned
+    r = reads(U)
+    check('one read, at the version that serves the resource', sorted((x['group'], x['version'], x['resource'], x['namespace'], x['name']) for x in r),
+          [('composition.krateo.io', 'v0-1-12', 'selfservicekrateoes', U, '')])
+    check('the preferred version is used when it serves the resource', [x['version'] for x in reads(U, versions=[V0112, {**V0346, 'resources': [{'name': 'selfservicekrateoes'}]}])], ['v0-3-46'])
+    check('no version serves it: nothing is read', reads(U, versions=[V0346]), [])
+    check('discovery answers in one object, not an array', [x['version'] for x in reads(U, groups=GROUP, versions=V0112)], ['v0-1-12'])
+    check('no discovery, no read', reads(U, groups=None, versions=None), [])
+    check('no read without a username', reads(''), [])
+    check('no read for a username that is not a DNS label', reads('Tenant_A'), [])
+    check('the groups to discover are the checkable steps\' own', jq(STAGES['groups']['dependsOn']['iterator'], {'username': U, 'guide': guide_stage()})[0], [{'group': 'composition.krateo.io'}])
+    check('no discovery without a username', jq(STAGES['groups']['dependsOn']['iterator'], {'username': '', 'guide': guide_stage()})[0], [])
+    check('versions to discover, from the group answer', jq(STAGES['versions']['dependsOn']['iterator'], {'groups': GROUP})[0],
+          [{'group': 'composition.krateo.io', 'version': 'v0-1-12'}, {'group': 'composition.krateo.io', 'version': 'v0-3-46'}])
+    for name, row, want in (('groups', {'group': 'composition.krateo.io'}, '/apis/composition.krateo.io'),
+                            ('versions', {'group': 'composition.krateo.io', 'version': 'v0-1-12'}, '/apis/composition.krateo.io/v0-1-12'),
+                            ('checks', {'group': 'composition.krateo.io', 'version': 'v0-1-12', 'resource': 'selfservicekrateoes', 'namespace': U, 'name': ''},
+                             '/apis/composition.krateo.io/v0-1-12/namespaces/tenant-a/selfservicekrateoes')):
+        check(f'{name}: path', jq(STAGES[name]['path'].strip()[2:-1].strip(), row)[0], want)
+    check('every stage keeps going past a failed read', [STAGES[n].get('continueOnError') for n in ('groups', 'versions', 'checks')], [True, True, True])
+    check('no path touches the core API (no Secret lives under /apis)', all(STAGES[n]['path'].strip().startswith('${ "/apis/"') for n in ('groups', 'versions', 'checks')), True)
+
+    # --- 0 answers: the stage key is UNSET
+    a = run(U)
+    check('0 answers', states(a), ['done', 'progress', 'wait', 'wait', 'wait', 'wait'] + TAIL)
+    check('0 counts', a['counts'], {'done': 1, 'checkable': 6})
+    check('0 hasTenant', (a['hasTenant'], a['allDone'], a['failed']), (False, False, False))
+
+    # --- the access steps and the admin gate: snowplow#1730's `access` stage kind (fixtures of its answer until it is released)
+    check('stepAccess: one check per access step, <user> filled in, and not before there is a user', (sorted(jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': guide_stage()})[0], key=lambda x: x['verb']),
+          jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': '', 'guide': guide_stage()})[0]),
+          ([{'verb': 'create', 'group': 'composition.krateo.io', 'resource': 'selfservicekrateoes', 'namespace': U},
+            {'verb': 'get', 'group': 'composition.krateo.io', 'resource': 'selfservicekrateoes', 'namespace': U}], []))
+    check('stepAccess is an access stage with templated fields, and no path, endpoint or payload', ({k: v for k, v in STAGES['stepAccess']['access'].items()}, [k for k in ('path', 'endpointRef', 'payload', 'verb') if k in STAGES['stepAccess']]),
+          ({'verb': '${ .verb }', 'group': '${ .group }', 'resource': '${ .resource }', 'namespace': '${ .namespace }'}, []))
+    check('admin: list compositions, anywhere', STAGES['admin']['access'], {'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''})
+    a = run(U, access=[acc('get', U)])
+    check('get only: tenant-namespace and tenant-reader done, tenant-admin is next', states(a), ['done', 'done', 'done', 'progress', 'wait', 'wait'] + TAIL)
+    check('access checked from', [s['checkedFrom'] for s in a['steps']][1:4], ['you may get selfservicekrateoes in tenant-a', 'you may get selfservicekrateoes in tenant-a', 'you may create selfservicekrateoes in tenant-a'])
+    check('create only: the namespace step is still next', states(run(U, access=[acc('create', U)]))[1:4], ['progress', 'wait', 'done'])
+    check('rights in another namespace are not this tenant\'s', states(run(U, access=[acc('get', 'tenant-b'), acc('create', 'tenant-b')]))[1:4], ['progress', 'wait', 'wait'])
+    check('an answer that says not allowed is not done', states(run(U, access=[acc('get', U, allowed=False), acc('create', U, allowed=False)]))[1:4], ['progress', 'wait', 'wait'])
+    check('matched by coordinates, whatever the order or the shape', (states(run(U, access=[acc('create', U), acc('get', U)]))[1:4], states(run(U, access=acc('get', U)))[1:4]), (['done', 'done', 'done'], ['done', 'done', 'progress']))
+    check('another resource is not the same check', states(run(U, access=[acc('get', U, resource='openstacks'), acc('create', U, resource='openstacks')]))[1:4], ['progress', 'wait', 'wait'])
+    check('the stage not answered (not released, or prewarm): the access steps are not done, never ticked', states(run(U))[1:4], ['progress', 'wait', 'wait'])
+    # the refinements snowplow's review asked for
+    none = json.loads(json.dumps(GUIDE))
+    for s in none['steps']:
+        if 'access' in s['doneWhen']:
+            s['doneWhen'] = {'manual': True}
+    ng = guide_stage({'data': {'onboarding.json': json.dumps(none)}})
+    check('a guide with no access steps: nothing to ask, nothing ticked, nothing broken', (jq(STAGES['stepAccess']['dependsOn']['iterator'], {'username': U, 'guide': ng})[0], run(U, guide=ng, access=[])['failed']), ([], False))
+    check('an empty answer ticks nothing', states(run(U, access=[]))[1:4], ['progress', 'wait', 'wait'])
+    check('stepAccess keeps going past a failure and names an errorKey', (STAGES['stepAccess'].get('continueOnError'), STAGES['stepAccess'].get('errorKey')), (True, 'stepAccessError'))
+    check('the admin stage is the shared helper\'s (portal.adminAccessStage): the check, and it keeps going past a failure under adminError',
+          (STAGES['admin']['access'], STAGES['admin'].get('continueOnError'), STAGES['admin'].get('errorKey')),
+          ({'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': ''}, True, 'adminError'))
+    failed = {'stepAccessError': [{'message': 'rbac evaluation failed'}]}
+    d = {'username': U, 'guide': guide_stage(), **failed}
+    out = jq(RA['spec']['filter'], d)[0]
+    check('a failed stepAccess is unknown: the list is absent, no step is ticked, and it is not a "no" either', (states(out)[1:4], out['failed']), (['progress', 'wait', 'wait'], False))
+    out = jq(RA['spec']['filter'], {**d, 'adminError': [{'message': 'template render error'}]})[0]
+    check('a failed admin stage is not-admin: the guide is shown', out['isAdmin'], False)
+    check('an erroring admin stage (adminError, no list): the RA still answers, and the caller is not an admin',
+          (lambda o: (o['failed'], o['isAdmin']))(jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]), (False, False))
+    check('...and a stored allowed:false is also not-admin, not confused with a failure', run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], False)
+    check('hasTenant once an access step is seen', (run(U, access=[acc('get', U)])['hasTenant'], run(U)['hasTenant']), (True, False))
+    check('admin gate: allowed is an admin, not allowed is not, unanswered is not', (run(U, admin=[acc('list', '', resource='*')])['isAdmin'], run(U, admin=[{**acc('list', '', resource='*'), 'allowed': False}])['isAdmin'], run(U)['isAdmin']), (True, False, False))
+
+    # --- 1 answer: a bare object (the request, not Ready yet)
+    a = run(U, sk(U, 'krateo-a'))
+    check('1 answer', states(a), ['done', 'progress', 'wait', 'wait', 'done', 'wait'] + TAIL)
+    check('1 hasTenant', a['hasTenant'], True)
+
+    # --- N answers, in any order, with a List standing for its items
+    n = [sk_list(sk(U, 'krateo-a', 'True'))]
+    a = run(U, n, access=FULL)
+    check('a List stands for its items', states(a), ['done'] * 6 + TAIL)
+    check('counts', (a['counts'], a['allDone']), ({'done': 6, 'checkable': 6}, True))
+    check('checked from', [s['checkedFrom'] for s in a['steps']][4:6], ['SelfserviceKrateo krateo-a in tenant-a', 'SelfserviceKrateo krateo-a, condition Ready is True'])
+    check('array of arrays, and several answers in any order', states(run(U, [[sk('tenant-b', 'other')], [sk(U, 'krateo-a', 'True')]], access=FULL))[4:6], ['done', 'done'])
+
+    # --- not this tenant's, and not another version of the same name
+    check('another namespace is not done', states(run(U, [sk('tenant-b', 'krateo-a', 'True')], access=FULL))[4:6], ['progress', 'wait'])
+    check('the version does not matter: the served one is whichever answered', states(run(U, [sk(U, 'krateo-a', 'True', version='v0-9-9')], access=FULL))[4:6], ['done', 'done'])
+    check('another group is not done', states(run(U, [{**sk(U, 'x', 'True'), 'apiVersion': 'other.io/v1'}], access=FULL))[4:6], ['progress', 'wait'])
+
+    # --- step 6, Ready
+    a = run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL)
+    check('creating', states(a)[4:6], ['done', 'progress'])
+    check('creating reason', a['steps'][5]['rf'], {'reason': 'Creating', 'message': 'creating the helm release', 'converging': True})
+    a = run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out waiting for the condition'), access=FULL)
+    check('failing', states(a)[4:6], ['done', 'attention'])
+    check('failing message as it came', a['steps'][5]['rf'], {'reason': 'InstallFailing', 'message': 'helm install failed: timed out waiting for the condition', 'converging': False})
+    check('failing not allDone', a['allDone'], False)
+    check('no Ready condition yet', states(run(U, sk(U, 'krateo-a'), access=FULL))[5], 'progress')
+
+    # --- the uncheckable steps say why and are never counted
+    a = run(U, n)
+    check('manual why', a['steps'][6]['why'], 'manual')
+    check('child why', a['steps'][7]['why'], "child cluster; can't be checked from the parent")
+
+    # --- sign-in, the guide unreadable
+    a = run('', 'UNSET', None)
+    check('unreadable guide', (a['failed'], a['steps'], a['allDone']), (True, [], False))
+    check('no username: sign-in not done', states(run('', 'UNSET'))[0], 'progress')
+
+    # --- the section and its steps
+    def named(kind, name):
+        return next(d for d in DOCS if d['kind'] == kind and d['metadata']['name'] == name)
+    ids = {}
+    for suffix, active in (('', ['guide']), ('-collapsed', [])):
+        c = named('Collapse', f'dashboard-section-guide{suffix}')
+        check(f'section{suffix}: per caller, takes the page filter keys, reads the guide', (c['spec'].get('identityContext'), c['spec']['keyExtras'], c['spec']['apiRef']['name']), (['username'], ['projects', 'source'], 'dashboard-guide'))
+        check(f'section{suffix}: starts {"open" if active else "folded"}', c['spec']['widgetData']['defaultActiveKey'], active)
+        e = c['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+        check(f'section{suffix}: the menu and the body are its refs', sorted(r['id'] for r in c['spec']['resourcesRefs']['items']), ['dashboard-guide-steps', 'dashboard-menu-guide'])
+        ids[suffix] = e
+    e = ids['']
+    placed = jq(e, run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL))[0]
+    check('section placed for a tenant, with the progress in the header', [(p['key'], p['label'], p['extra'], p['resourceRefId'], p['extraRefId']) for p in placed],
+          [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
+    check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'krateo-a'), access=FULL))[0]], ['5 of 6 steps'])
+    adm = [acc('list', '', resource='*')]
+    erroring = jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]
+    check('an erroring admin stage still shows the guide', [p['key'] for p in jq(e, erroring)[0]], ['guide'])
+    check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
+    check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
+    check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', [p['extra'] for p in jq(e, run(U, 'UNSET'))[0]], ['1 of 6 steps'])
+    check('an unreadable guide: nothing is drawn', jq(e, run(U, 'UNSET', None))[0], [])
+    steps = named('Steps', 'dashboard-guide-steps')
+    check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
+    se = steps['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
+    check('steps: status per state', [i['status'] for i in its], ['finish'] * 5 + ['process', 'wait', 'wait'])
+    check('steps: who acts', [i['eyebrow'] for i in its][:2] + [its[4]['eyebrow']], ['Step 1 · You', 'Step 2 · The platform', 'Step 5 · You'])
+    check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in tenant-a' in its[1]['description'], its[1]['status']), (True, 'finish'))
+    check('steps: checked from', 'Checked from: SelfserviceKrateo krateo-a in tenant-a' in its[4]['description'], True)
+    check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
+    check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
+    its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
+    check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'InstallFailing: helm install failed: timed out' in its[5]['description']), ('error', True))
+
+    for f in failures:
+        print('FAIL', f)
+    print(f'test-dashboard-guide: {len(failures)} failure(s)')
+    return len(failures)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
