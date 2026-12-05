@@ -274,6 +274,30 @@ def check_narrowing():
     return f
 
 
+def check_search_looks_everywhere():
+    """A search with no scope or state picked looks at Everything in every state (2026-12-04: "snowplow"
+    under the default My workloads / Needs attention found nothing). A scope or state picked is kept."""
+    f = []
+    names = lambda out: sorted(i['name'] for i in out['filtered'])
+    out = resolve({'q': 'snow'})
+    expect(f, 'a platform composition, healthy, is found from the default view', (names(out), out['scope'], out['status']), (['snowplow'], 'all', 'all'))
+    out = resolve({'q': 'web'})
+    expect(f, 'name or kind, every state: the degraded web and the failing orders (a WebApp)', names(out), ['orders', 'web'])
+    chips_ = w('Listy', 'compositions-scope-chips', out, {'q': 'web'})['dataSource']
+    expect(f, 'the scope chips: Everything on, each counting what the search matches',
+           [(c['label'], c['count'], c['active']) for c in chips_], [('My workloads', 2, False), ('Platform', 0, False), ('Everything', 2, True)])
+    expect(f, 'while searching, My workloads writes its scope (no param would mean Everything)', chips_[0]['route'], '/compositions?scope=workloads&q=web')
+    expect(f, 'a scope picked while searching is kept', names(resolve({'q': 'web', 'scope': 'platform'})), [])
+    expect(f, 'My workloads picked while searching is kept', names(resolve({'q': 'snow', 'scope': 'workloads'})), [])
+    expect(f, 'a state picked while searching is kept', names(resolve({'q': 'web', 'status': 'degraded'})), ['web'])
+    expect(f, 'a state picked while searching is kept (none matches)', names(resolve({'q': 'snow', 'status': 'attention'})), [])
+    out = resolve({})
+    expect(f, 'no search: the defaults are unchanged', (out['scope'], out['status'], [(c['label'], c['count']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']]),
+           ('workloads', 'attention', [('My workloads', len(WORK)), ('Platform', len(PLATFORM)), ('Everything', len(WORK) + len(PLATFORM))]))
+    expect(f, 'no search: My workloads writes no scope', w('Listy', 'compositions-scope-chips', out, {})['dataSource'][0]['route'], '/compositions')
+    return f
+
+
 def check_table_view():
     f = []
     ex = {'projects': 'team-a', 'status': 'failed,degraded', 'view': 'table'}
@@ -295,8 +319,9 @@ def check_table_view():
     path, _, query = href.partition('?')
     params = parse_qs(query)
     expect(f, 'Ask keeps every param, in the page order', [k for k in params], ['projects', 'kind', 'q', 'ask'])
+    # A search looks everywhere: no state named (every state), and both scopes.
     expect(f, 'Ask names the view', params['ask'][0].split(':')[0:2],
-           ['Review my compositions (State', ' Needs attention; Kind'])
+           ['Review my compositions (Kind', ' Redis; workloads and platform components; namespace team-a; name or type matching "c")'])
     return f
 
 
@@ -605,7 +630,7 @@ def check_one_attention_definition():
 
 
 CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_cards, check_charts,
-          check_narrowing, check_table_view, check_full_list_shows_all, check_filter_keys]
+          check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 
 def main():

@@ -165,7 +165,7 @@ filt = run_comps(status='failed', q='ORD', projects='team-alpha')
 href, prompt = ask(filt['askHref'])
 check('compositions: filtered -> keeps status, q and projects (in the page\'s param order)', href, '/compositions?projects=team-alpha&status=failed&q=ORD')
 check('compositions: filtered -> the filtered view', prompt.split(' The ones that need attention')[0],
-      'Review my compositions (State: NotReady; namespace team-alpha; name or type matching "ORD"): '
+      'Review my compositions (State: NotReady; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
       '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending, 0 with unreadable children.')
 check('compositions: filtered -> only the filtered rows listed', 'web' in prompt.split('The ones that need attention are: ')[1], False)
 check('compositions: filtered -> the prompt counts what the table shows', len(filt['filtered']), 1)
@@ -288,6 +288,8 @@ staged = {c['metadata']['name']: c for c in jq(stage_prog, {'compdefs': CDS})}
 check('origin: composition-kind label -> platform', [staged[n].get('origin') for n in ('frontend', 'builder-publish')], ['platform', 'platform'])
 check('origin: status.kind is a creator kind -> platform', staged['installer'].get('origin'), 'platform')
 check('origin: neither -> added', [staged[n].get('origin') for n in ('acme-feedback', 'rds-chart')], ['added', 'added'])
+check('tier: the krateo.io/tier label, or blueprint without one', {n: staged[n].get('tier') for n in staged},
+      {n: ((c.get('metadata', {}).get('labels') or {}).get('krateo.io/tier') or 'blueprint') for n, c in staged.items()})
 check('origin: the tag says Added, and nothing for a platform one',
       {n: c.get('originTag') for n, c in staged.items()},
       {'frontend': '', 'builder-publish': '', 'installer': '', 'acme-feedback': 'Added', 'rds-chart': 'Added'})
@@ -334,15 +336,17 @@ check('origin chips: read blueprints-cards', (chipw['spec'].get('apiRef', {}).ge
 check('origin chips: keyExtras = the grid\'s', chipw['spec']['keyExtras'], grid['spec']['keyExtras'])
 check('grid: keyExtras carry origin, not the retired category', ('origin' in grid['spec']['keyExtras'], 'category' in grid['spec']['keyExtras']), (True, False))
 tmpl = grid['spec']['widgetData']['itemTemplate']
-check('grid: one neutral tint, no tier map', tmpl['color'], {'default': 'gray'})
-check('grid: the tag is the origin tag', tmpl['secondaryText'], '{originTag}')
-row = jq(expr_of(grid, 'dataSource'), {'cards': [staged['acme-feedback'], staged['frontend']]})
-check('grid: the row carries the tag and the mark', [(r.get('name'), r.get('originTag'), r.get('readyIcon')) for r in row],
-      [('acme-feedback', 'Added', 'fa-circle-xmark'), ('frontend', '', '')])
-# UX review round 3: the card's Create is SECONDARY (the card click is the main path). Without
-# `type`, the frontend makes a card's first row action primary (rowActionButtonType).
-check('blueprints grid: Create is a secondary button',
-      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'default')])
+check('grid: the tile is tinted by tier', tmpl['color'],
+      {'value': '{tier}', 'map': {'platform': 'orange', 'observability': 'cyan', 'blueprint': 'magenta'}, 'default': 'gray'})
+check('grid: the tag is the tier (or the stage)', tmpl['secondaryText'], '{tag}')
+row = jq(expr_of(grid, 'dataSource'), {'cards': [dict(staged['acme-feedback'], tier='blueprint'), dict(staged['frontend'], tier='platform')]})
+check('grid: the row carries the tier, its tag and the mark', [(r.get('name'), r.get('tier'), r.get('tag'), r.get('readyIcon')) for r in row],
+      [('acme-feedback', 'blueprint', 'blueprint', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])
+check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
+      [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', 'blueprint')])
+# 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
+check('blueprints grid: Create is a primary button',
+      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')])
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']

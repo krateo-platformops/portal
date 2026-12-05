@@ -18,7 +18,7 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
     is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
   - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 writes at once for the person's own click.
   - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
-  - acmp's nine `blueprint-rollout:` refusals show from the prefix on, verbatim; any other failure is shown as it came.
+  - acmp's nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
   - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
 
 WHAT THIS CANNOT TEST: whether acmp's guard accepts the write (it is the authority), and the apiserver's RBAC.
@@ -253,13 +253,39 @@ def main():
         f'{GUARD} {NAME}: unknown stage bogus; use platform, selected or all.',
         f'{GUARD} {NAME}: lowering the stage from all to selected is not allowed. Withdrawing a blueprint is not supported yet.',
         f'{GUARD} {NAME}: removing the stage is not allowed. Withdrawing a blueprint is not supported yet.',
-        f'{GUARD} {NAME}: the stage can be raised only after a passing test of the current blueprint record (last-test must be Passed for this version).',
+        f'{GUARD} {NAME}: the stage can be raised only after a second admin approved a version that passed the sandbox test (last-test Passed and tested-digest equal to the approved digest).',
         f'{GUARD} {NAME}: stage selected needs at least one tenant.',
         f'{GUARD} {NAME}: these tenants do not exist: owner-x, owner-y.',
         f'{GUARD} {NAME}: removing tenants from a rollout is not allowed: owner-a, owner-b. Withdrawing a blueprint is not supported yet.',
-        f'{GUARD} {NAME}: last-test and tested-rv are written by the platform only.',
+        f'{GUARD} {NAME}: last-test and tested-digest are written by the platform only.',
         "blueprint-rollout: only rollout approvers can change a blueprint's stage or tenants.",
     ]
+    # the record guard's eighteen refusals (record-policy.yaml, 0.2.89): the page that registers shows them in full too
+    record_messages = [f'{GUARD} {NAME}: {t}' for t in (
+        'the name is used by a platform component and cannot be registered as a blueprint; register it under another name.',
+        'registered.by must be the username of the person registering.',
+        'registered.at is required when a blueprint is registered.',
+        'a blueprint cannot be created already approved; approve a validated record.',
+        'chart.by must be the username of the person registering, as registered.by is.',
+        'chart.at is required when a blueprint is registered.',
+        'registered.by, registered.at and chart.url cannot be changed after registration.',
+        'chart.by must be the username of the person submitting this version.',
+        'chart.at must be set to the time this version is submitted.',
+        'chart.by and chart.at change only together with chart.version or chart.digest.',
+        'validated.version, validated.digest, validated.by and validated.at are written together.',
+        'validated.by must be the username of the person validating.',
+        'approved.by, approved.at, approved.version and approved.digest are written together and cannot be removed.',
+        'only rollout approvers can approve a blueprint version.',
+        'approved.by must be the username of the person approving.',
+        'a version must be approved by a second admin, not the one who submitted it.',
+        "the approved version and digest must be the validated ones, and the validated digest must be the record's chart digest.",
+        'the sandbox test has not passed for this digest (last-test Passed and tested-digest equal to the approved digest are required).')]
+    rg = DOCS[('Form', 'blueprint-register-form')]
+    for d in (form, btn, rg):
+        for m in record_messages:
+            wrapped = ('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-blueprint-records/blueprint-record-x was blocked due to the following policies\n\n'
+                       f'krateo-blueprint-record:\n  record: Policy krateo-blueprint-record failed: {m}')
+            check(f'{d["metadata"]["name"]}: record guard "{m[len(GUARD) + len(NAME) + 3:][:50]}" reads from the prefix on, in full', refusal(wrapped, d), m)
     for d in (form, btn):
         for m in messages:
             wrapped = ('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-system/blueprint-rollout was blocked due to the following policies\n\n'

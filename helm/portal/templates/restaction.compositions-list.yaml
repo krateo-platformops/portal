@@ -159,19 +159,25 @@ spec:
          (Observability's by-kind rows, the by-kind chart here), each a removable chip. */}}
     | ($in | fx_filters(["kind", "cluster"])) as $flt0
     | ((($in.view // "") | tostring) == "table") as $tableView
-    | (if $tableView then "all" else "attention" end) as $dflt
-    | ((.status // "") | tostring | ascii_downcase | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | unique) as $rawSel
-    | (if ($rawSel | length) == 0 then (if $tableView then [] else ["attention"] end) elif any($rawSel[]; . == "all") then [] else $rawSel end) as $statusSel
-    | (if ($statusSel | length) == 1 then $statusSel[0] elif ($statusSel | length) == 0 then "all" else "several" end) as $status
-    | (.scope // "workloads") as $scope
+    {{/* A SEARCH LOOKS EVERYWHERE (2026-12-04). With ?q= and no ?scope= or ?status= picked, the page searches
+         Everything in every state: "frontend" under the default My workloads / Needs attention found
+         nothing although the platform runs one. A scope or a state the reader picks while searching is
+         kept (the My workloads chip then writes scope=workloads, since its usual "no param" would mean
+         Everything), and the scope chips count what the search matches in each scope. */}}
     | ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "") | ascii_downcase) as $q
+    | ($q != "") as $searching
+    | (if $tableView or $searching then "all" else "attention" end) as $dflt
+    | ((.status // "") | tostring | ascii_downcase | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | unique) as $rawSel
+    | (if ($rawSel | length) == 0 then (if $tableView or $searching then [] else ["attention"] end) elif any($rawSel[]; . == "all") then [] else $rawSel end) as $statusSel
+    | (if ($statusSel | length) == 1 then $statusSel[0] elif ($statusSel | length) == 0 then "all" else "several" end) as $status
+    | ((.scope // "") | tostring | if . != "" then . elif $searching then "all" else "workloads" end) as $scope
     | ($flt0 + { q: (if $q == "" then [] else ["1"] end) }) as $flt
     {{/* A state the page's default for that view is left out of every URL: the Summary's default is
          `attention`, the Full list's is `all`. $sel is the state as a ?status= value. The Summary | Full list switch (segmented.compositions-view) keeps a
          named state and an implicit one stays implicit, so Full list (all, implicit) -> Summary lands
          on `attention`, not on `all`. */}}
     | (if $status == "several" then ($statusSel | join(",")) else $status end) as $sel
-    | def enc($st; $table): if $st == (if $table then "all" else "attention" end) then "" else $st end;
+    | def enc($st; $table): if $st == (if $table or $searching then "all" else "attention" end) then "" else $st end;
       fx_set(($in | fx_params($keys)); "status"; enc($sel; $tableView)) as $p
     | def go($st; $table): fx_href("/compositions"; fx_set(fx_set($p; "status"; enc($st; $table)); "view"; (if $table then "table" else "" end)));
     {{/* PLACEMENT, per blueprint. A composition's cluster is its CompositionDefinition's targetRef: the
@@ -310,8 +316,8 @@ spec:
         conditionCoverage: (([ $all[].conditions[]?.type ] | unique) as $types | [ $types[] | . as $t | ($all | map(select($t != "Ready" or .assessable))) as $l | ([ $l[] | select(any(.conditions[]?; .type == $t and .status == "True")) ] | length) as $tc | ([ $l[] | select(any(.conditions[]?; .type == $t)) ] | length) as $n | { type: $t, percent: (if $n > 0 then ($tc * 100 / $n | floor) else 0 end), label: (($tc | tostring) + "/" + ($n | tostring)), route: (if $t == "Ready" then "/compositions?status=failed" else "" end), note: (if $t == "Ready" and $na > 0 then ("+ " + ($na | tostring) + " not assessable (no readiness signal)") else "" end) } ]),
         filtered: $filtered,
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unreadable: ($scoped | map(select(.state == "unreadable")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
-        scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; "")), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
-        scopeCounts: {workloads: ($dated | map(select(.platform | not)) | length), platform: ($dated | map(select(.platform)) | length), all: ($dated | length)},
+        scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
+        scopeCounts: ($dated | map(select($q == "" or (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)))) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),
         scope: $scope,
         status: $status,
         {{/* THE DASHBOARD (mockup A4), over the scope narrowed by kind and search (`$base`): the five

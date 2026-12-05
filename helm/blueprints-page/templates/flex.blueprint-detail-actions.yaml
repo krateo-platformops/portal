@@ -1,13 +1,8 @@
-{{/* Header action row for the blueprint detail page — Create (primary, instantiate) + */}}
-{{/* Deploy to fleet (W3-1: fan out one CompositionDefinition per selected spoke, via drawer), */}}
-{{/* then the "⋯" menu (blueprint-detail-more) holding Uninstall, so it never sits beside Create */}}
-{{/* (UX audit BP-4). The version update is a separate Form lower on the page. "Ask Agentiko →" */}}
-{{/* sits immediately left of Create: filled like every agent entry point (A4), it does not take */}}
-{{/* the container's one primary (P6). */}}
-{{/* Deploy to fleet is mounted only for a caller allowed to make its request (blueprint-detail's */}}
-{{/* `may`, SelfSubjectAccessReview); Uninstall's rule lives on the menu, which renders nothing when */}}
-{{/* it holds nothing: a tenant sees Marketplace, Ask Agentiko and Create. resourcesRefs stay static; */}}
-{{/* an unmounted child is never fetched. */}}
+{{/* Header action row for the blueprint detail page: "Ask Agentiko →" and Create (the one primary), then */}}
+{{/* the "⋯" menu (blueprint-detail-more) with View in marketplace, Deploy to clusters and Uninstall */}}
+{{/* (2026-12-04: only Ask Agentiko and Create stay in the row, as Ask Agentiko and Edit values do on a */}}
+{{/* composition). Ask Agentiko is filled like every agent entry point (A4); it does not take the */}}
+{{/* container's one primary (P6). The version update is a separate Form lower on the page. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,9 +13,6 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
-  apiRef:
-    name: blueprint-detail
-    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
@@ -28,25 +20,11 @@ spec:
     vertical: false
     gap: small
     items:
-      - resourceRefId: blueprint-detail-marketplace
-      - resourceRefId: blueprint-detail-fleet
       - resourceRefId: blueprint-detail-ask-agentiko
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
-  widgetDataTemplate:
-    - forPath: items
-      expression: >-
-        ${ [ { resourceRefId: "blueprint-detail-marketplace" } ]
-        + (if (.may.fleet != false) then [ { resourceRefId: "blueprint-detail-fleet" } ] else [] end)
-        + [ { resourceRefId: "blueprint-detail-ask-agentiko" }, { resourceRefId: "blueprint-detail-create" }, { resourceRefId: "blueprint-detail-more" } ] }
   resourcesRefs:
     items:
-      - id: blueprint-detail-marketplace
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-marketplace
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
       - id: blueprint-detail-ask-agentiko
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-ask-agentiko
@@ -56,12 +34,6 @@ spec:
       - id: blueprint-detail-create
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-create
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: blueprint-detail-fleet
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-fleet
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

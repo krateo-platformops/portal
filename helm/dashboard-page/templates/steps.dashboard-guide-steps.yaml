@@ -1,0 +1,30 @@
+{{/* THE BODY OF THE "Get started" SECTION (collapse.dashboard-sections.yaml): the tenant's onboarding steps as a
+     vertical Steps, drawn from dashboard-guide. Per step, the status is the guide's state:
+       done -> finish   progress -> process   attention -> error   wait and uncheckable -> wait
+     The eyebrow says who acts ("Step 2 · The platform", "Step 5 · You"); the description is the step's own text and what it
+     was checked from; a step in `attention` carries the platform's message as it came (the failure to act on), one that is
+     converging (Creating, a helm operation) says it is progress, not a failure; a step that cannot be read from here says
+     so and why and is never drawn as done. The step list is a plain, borderless list: no card chrome, the section's header
+     carries the progress ("N of M steps"). */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: vertical
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ (.steps // []) | to_entries[] | .key as $i | .value as $s | { eyebrow: ("Step " + (($i + 1) | tostring) + " · " + (if $s.actor == "tenant" then "You" else "The platform" end)), title: $s.title, status: (if $s.state == "done" then "finish" elif $s.state == "progress" then "process" elif $s.state == "attention" then "error" else "wait" end), description: ([ $s.description, (if $s.state == "uncheckable" then ("Can''t be checked from here" + (if ($s.why // "") != "" and $s.why != "manual" then " (" + $s.why + ")" else "" end) + ". It stays unchecked.") elif ($s.checkedFrom // "") != "" then ("Checked from: " + $s.checkedFrom) else empty end), (if ($s.rf // null) != null then (if $s.rf.converging then ("Ready is False, reason " + $s.rf.reason + ". The platform is still creating it: this is progress, not a failure.") else ("Ready is False, reason " + $s.rf.reason + (if $s.rf.message != "" then ": " + $s.rf.message else "" end)) end) else empty end) ] | map(select(. != "")) | join(" ")) } ] }'
+  resourcesRefs:
+    items: []
