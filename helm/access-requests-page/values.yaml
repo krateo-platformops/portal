@@ -10,7 +10,7 @@ namespace: krateo-access-requests
 # @schema
 agentClients:
   # @schema
-  # description: Show the Agent clients tab, with its RESTAction, tables and search. Needs identity-lifecycle 0.7.1 or later with agentClientRequests.enabled true, and its deciders Role granting the widget kinds the tab adds (tabs). Where the kind is not served the tab's tables fail; the People tab does not. Must match identity-lifecycle's agentClientRequests.enabled (IL ≥ 0.7.1). Page on, IL off: the tab shows its failed state (404). IL on, page off: requests are filed but nobody sees them.
+  # description: Show the Agent clients tab, with its RESTAction, tables and search. Needs identity-lifecycle 0.7.1 or later with agentClientRequests.enabled true, and its deciders Role granting the widget kinds the tab adds (tabs, inputs). Where the kind is not served the tab's tables fail; the People tab does not. Must match identity-lifecycle's agentClientRequests.enabled (IL ≥ 0.7.1). Page on, IL off: the tab shows its failed state (404). IL on, page off: requests are filed but nobody sees them.
   # type: boolean
   # @schema
   enabled: false
