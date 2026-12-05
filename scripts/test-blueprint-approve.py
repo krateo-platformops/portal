@@ -338,7 +338,7 @@ def main():
     check('both lists empty by default but readerGroups: admins only, as before', (len(roles), subj), (1, [['admins']]))
     check('the one Role is the page read: widgets get/list, restactions get', rules, [[{'apiGroups': ['widgets.templates.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}, {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']}]])
     roles, subj, refs, _ = readers('json:readerGroups=[]', 'approverGroups={release-managers}')
-    check('approverGroups only: they open the page, in the same Role', (len(roles), subj, refs), (1, [['release-managers']], [roles[0][1]]))
+    check('approverGroups only: they open the page, in the same Role', (len(roles), subj, refs), (1, [['release-managers']], ['read-blueprint-onboarding-pages']))
     roles, subj, refs, _ = readers('readerGroups={admins,ops}')
     check('readerGroups only: unchanged', (len(roles), subj), (1, [['admins', 'ops']]))
     roles, subj, refs, _ = readers('readerGroups={admins}', 'approverGroups={release-managers}')
