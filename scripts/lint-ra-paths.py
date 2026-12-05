@@ -288,6 +288,8 @@ def main():
                     print(f'  FAIL {name}/{step["name"]}: `//` in the path expression — gate the step '
                           f'on its input instead (see this script\'s docstring)')
             for step in order(steps):
+                if step.get('access') is not None:
+                    continue  # an `access` stage (snowplow#1730) has no path: it asks RBAC, it dials nothing
                 for path in dialled(step, {}):
                     why = malformed(path)
                     if why:
