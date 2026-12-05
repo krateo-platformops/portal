@@ -110,7 +110,7 @@ def state(extras=None, resolve=None, record=None, resolve_error=None, username='
 
 def record(name='blueprint-a', digest=DIGEST):
     return {'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{name}', 'namespace': RECORDS},
-            'data': {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': digest, 'registered.by': 'admin-a', 'registered.at': '2026-12-03T14:02:00Z'}}
+            'data': {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': digest, 'registered.by': 'admin-a', 'registered.at': '2026-12-03T14:02:00Z', 'chart.by': 'admin-a', 'chart.at': '2026-12-03T14:02:00Z'}}
 
 
 OK = {'objects': [{'kind': 'ConfigMap'}], 'valuesSchema': {'type': 'object'}, 'digest': DIGEST}
@@ -169,7 +169,7 @@ def main():
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     portal_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'portal', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1').replace('SOURCE_REF', 'x').replace('APP_VERSION', '0'))['annotations']
     check('the render-service floor that returns the digest is declared (blueprint-render-service >= 0.6.0)', chart_meta.get('krateo.io/requires-blueprint-render-service'), '>= 0.6.0')
-    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.86', False))
+    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.89', False))
     check('the record is read by name, only for a valid name', (len(jq(rit, {'name': 'blueprint-a'})), jq(rit, {'name': 'Bad Name'}), jq(rit, {})), (1, [], []))
 
     # --- the widgets per state
@@ -205,11 +205,23 @@ def main():
     rs = state({'url': URL, 'version': '0.3.1'}, resolve=OK, username='Admin.User@Example')
     pay = tpl(rg, rs, 'actions.rest[0].payload')
     check('the record: kind, name, namespace', (pay['kind'], pay['metadata']), ('ConfigMap', {'name': 'blueprint-record-blueprint-a', 'namespace': RECORDS}))
-    check('the record: the pin and who registered it, byte for byte', pay['data'], {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': DIGEST, 'registered.by': 'Admin.User@Example'})
+    check('the record: the pin and who registered it, byte for byte (chart.by is registered.by, the caller as snowplow hands it)', pay['data'],
+          {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': DIGEST, 'registered.by': 'Admin.User@Example', 'chart.by': 'Admin.User@Example'})
+    check('chart.by == registered.by == the caller, never an empty or a different one', (pay['data'].get('chart.by'), pay['data'].get('registered.by')), ('Admin.User@Example', 'Admin.User@Example'))
     over = rg['spec']['widgetData']['actions']['rest'][0].get('payloadToOverride') or []
     stamp = next((o for o in over if o.get('name') == 'data["registered.at"]'), None)
     stamped = jq(expr(stamp['value']), {'json': {}}) if stamp else None
     check('registered.at is stamped at click time: present, and an ISO time', (stamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', stamped or '') is not None), (True, True))
+    cstamp = next((o for o in over if o.get('name') == 'data["chart.at"]'), None)
+    cstamped = jq(expr(cstamp['value']), {'json': {}}) if cstamp else None
+    check('chart.at is stamped at click time too: present, and an ISO time', (cstamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', cstamped or '') is not None), (True, True))
+    check('the overrides write exactly registered.at and chart.at (the rest of the record is the payload)', sorted(o['name'] for o in over), ['data["chart.at"]', 'data["registered.at"]'])
+    # acmp's record guard refusals on create, each shown in full from the prefix on (the Register action cuts them like the stage actions do)
+    refuse = lambda m: jq(expr(rg['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': {'message': m}})  # noqa: E731
+    for m in ('blueprint-rollout: blueprint-a: chart.by must be the username of the person registering, as registered.by is.',
+              'blueprint-rollout: blueprint-a: chart.at is required when a blueprint is registered.',
+              'blueprint-rollout: blueprint-a: registered.by must be the username of the person registering.'):
+        check(f'Register shows the refusal "{m[:55]}" in full', refuse('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-blueprint-records/blueprint-record-blueprint-a was blocked due to the following policies\n\nkrateo-blueprint-record:\n  record: ' + m), m)
     check('after Register the page shows the record', jq(expr(rg['spec']['widgetData']['actions']['rest'][0]['onSuccessNavigateTo']), {'json': pay}), '/blueprints/onboard?name=blueprint-a')
     ref = rg['spec']['resourcesRefsTemplate'][0]
     check('Register is a POST of a ConfigMap into the records namespace', (ref['template']['verb'], ref['template']['resource'], ref['template']['namespace']), ('POST', 'configmaps', RECORDS))

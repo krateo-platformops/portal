@@ -2,7 +2,20 @@
      and who registered it. acmp's record guard (A1) compares `registered.by` with the admission user and refuses a record whose pin it
      cannot account for; `registered.by` is the caller's own username as snowplow handed it, unchanged. `registered.at` is stamped when the
      person presses Register (a jq `now` at click time, never read back as an age: scripts/jq-now-allowed.txt, category stamp). The form has no
-     field: what is registered is exactly what the page resolved above. */}}
+     field: what is registered is exactly what the page resolved above.
+
+     THE RECORD CONTRACT (acmp A1, blueprint-rollout >= 0.2.89). The record also carries `chart.by` and `chart.at`: who submitted the CURRENT chart
+     version and when. They are written TOGETHER with chart.version and chart.digest, always. On Register they equal the registrant: chart.by is
+     registered.by (the caller's username, as snowplow hands it, unchanged) and chart.at is stamped at click time the same way registered.at is. The
+     guard refuses a create where chart.by != registered.by or chart.at is empty. registered.* and chart.url are immutable after create.
+
+     FUTURE FLOW, not built here: submitting a NEW version of a registered blueprint is an UPDATE that writes chart.version, chart.digest,
+     chart.by (= the requester, the guard compares it with the admission user) and chart.at (a new time) together, and nothing else of the
+     chart.* keys alone: the guard refuses chart.by / chart.at changing without a version or digest change, and a version change that leaves
+     chart.by or chart.at as they were.
+
+     APPROVE (not built yet): four-eyes is `approved.by != chart.by`, so Approve is disabled for the person who submitted the CURRENT version
+     (chart.by), not for the registrant; a record with no chart.by cannot be approved. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -32,12 +45,14 @@ spec:
         - 'Content-Type: application/json'
         successMessage: Registered
         payload: {}
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         payloadToOverride:
         - { name: 'data["registered.at"]', value: '${ now | todate }' }
+        - { name: 'data["chart.at"]', value: '${ now | todate }' }
         onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.metadata.name | ltrimstr("blueprint-record-")) }'
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: { "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username } } }'
+    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: { "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
