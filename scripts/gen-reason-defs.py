@@ -131,11 +131,11 @@ CD_FAILED_TITLES = {
     'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
     'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
     # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
-    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read from the registry",
-    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies and the blueprint didn't opt into scaling to zero",
+    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
+    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
     'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
-    'ServedVersionRefused': "This blueprint can't be offered: a new version can't be added because older versions are still in use and would make it too large",
+    'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
