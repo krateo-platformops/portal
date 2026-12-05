@@ -1671,6 +1671,36 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           python3 scripts/test-public-pages.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+  # /access-requests (helm/access-requests-page): the people who decide who gets an account see the open AccessRequests and Approve or
+  # Reject each. This resolves the page's RESTAction and widgets on fixtures: Waiting is Pending only, oldest first; Decided is newest
+  # first with the status tag in its colour; phone, newsletter consent and CRM ids are on no output; a refused read fails the
+  # RESTAction instead of drawing an empty table; a decision is one merge PATCH of spec.decision on the row's request, with the
+  # mockup's confirmation and the guard's sentence as its refusal; the chart creates no RBAC. Widgets are validated against the LATEST
+  # frontend-crds here; lint-pinned-crds checks them at the chart's declared floor.
+  access-requests-page:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+
+      - name: Access requests page, resolved on fixtures and validated against the CRDs
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          python3 scripts/test-access-requests-page.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
   # The ONE required check for this workflow (merge queue ruleset): it needs every other job here, runs
   # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
   # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
@@ -1717,6 +1747,7 @@ jobs:
       - audit-page
       - controller-render-draft
       - public-pages
+      - access-requests-page
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

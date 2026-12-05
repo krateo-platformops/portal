@@ -69,6 +69,39 @@ def check(role, bind, reads, name):
     return f
 
 
+def check_exemptions():
+    """The read exemption (see _admin_reads.py) is narrow and can fail in both directions, on the Access requests page's own render."""
+    f = []
+    docs = ar.render('access-requests-page')
+    key = ('identity.krateo.io', 'accessrequests')
+    reads, _, _, exempted, bad = ar.derive_docs(docs)
+    if key in reads or bad or [(e[1], e[2]) for e in exempted] != [key]:
+        f.append(f'the page chart\'s exemption is not honoured as declared: reads={sorted(reads)} exempted={exempted} bad={bad}')
+
+    def derived(fn):
+        d = copy.deepcopy(docs)
+        fn(next(x for x in d if x['kind'] == 'RESTAction'))
+        r, _, _, _, b = ar.derive_docs(d)
+        return r, b
+
+    r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_ANN))
+    if key not in r:
+        f.append('CONTROL FAILED: without the exemption the accessrequests read is not derived (so the guard would not fail)')
+    r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_REASON_ANN))
+    if key not in r or not b:
+        f.append('CONTROL FAILED: an exemption with no reason must exempt nothing and be a finding')
+    r, b = derived(lambda ra: ra['metadata']['annotations'].update({ar.EXEMPT_ANN: 'identity.krateo.io/accessrequests,example.io/gadgets'}))
+    if key in r or not any('example.io/gadgets' in x for x in b):
+        f.append('CONTROL FAILED: a stale exemption (nothing reads it) must be a finding')
+    r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': '/api/v1/namespaces/x/pods', 'verb': 'GET'}))
+    if ('', 'pods') not in r or key in r:
+        f.append('CONTROL FAILED: the exemption must cover only identity.krateo.io/accessrequests, not another read of the same RESTAction')
+    r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': '/apis/identity.krateo.io/v1alpha1/namespaces/x/accessrequestsubmissions', 'verb': 'GET'}))
+    if ('identity.krateo.io', 'accessrequestsubmissions') not in r:
+        f.append('CONTROL FAILED: a sibling kind of the exempt group must still be derived')
+    return f
+
+
 def main():
     argv = sys.argv[1:]
     repo = argv[argv.index('--repo') + 1] if '--repo' in argv else ar.REPO
@@ -76,6 +109,10 @@ def main():
     print(f'derived {len(reads)} (group, resource) reads from {len(ar.charts())} charts; '
           f'{len(dynamic)} dynamic-GVR stages not covered by design; {len(secrets)} secret reads')
     fails = [f'a RESTAction reads Secrets: {s}' for s in secrets]
+    fails += [f'bad read exemption: {b}' for b in ar.BAD_EXEMPTIONS]
+    for ra, g, res, reason in ar.EXEMPTED:
+        print(f'exempt: {ra} reads {g or "core"}/{res} outside admins-read: {reason}')
+    fails += check_exemptions()
 
     name = 'x-admins-read'
     on = ar.render('portal', repo, ['adminGroupReadAccess=true', 'enableAdminUser=false'])
