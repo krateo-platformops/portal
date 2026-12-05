@@ -10,9 +10,9 @@
 
   CAPTURED: the refusal was measured on a live apiserver with identity-lifecycle 0.6.4 on kind (by the keycloak
   session): HTTP 400, no `reason`, and a message of the form
-    admission webhook "<webhook name>" denied the request: Policy identity-lifecycle-access-request-decided-by failed: <sentence>
-  The wrapper is Kyverno's `Policy <name> failed: <message>`. The prefix below is the ONE constant and matches that
-  capture; the webhook name before it is not matched, so it can change without breaking the page. Both actions, the
+    admission webhook "<webhook name>" denied the request: <the prefix defined below> <sentence>
+  The wrapper is Kyverno's `Policy <name> failed: <message>`, after the webhook's own words. The prefix below is the
+  ONE constant (the test pins that it is written once) and matches that capture; the webhook name before it is not matched, so it can change without breaking the page. Both actions, the
   test and the test's sample message read it from this define, and the test carries the captured body verbatim. A
   message that does not carry it (an RBAC 403, for one) is shown as it came.
 */}}
