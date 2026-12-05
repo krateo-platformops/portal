@@ -38,7 +38,7 @@ TITLE = "This blueprint's images are not recorded"
 # NotRendered is the render error itself (free text, never pattern-matched here), Recorded names a count and a manifest digest.
 MESSAGES = {
     'TooManyImages': 'the chart renders 311 distinct images at its default values, over the fixed cap of 256: nothing is recorded, status.chartImages is absent (a truncated list would be read as complete)',
-    'NotRendered': 'template: krateo-selfservice/templates/deploy.yaml:12:3: executing "krateo-selfservice/templates/deploy.yaml" at <.Values.app.name>: nil pointer evaluating interface {}.name',
+    'NotRendered': 'template: krateo-selfservice/templates/deploy.yaml:12:3: executing "krateo-selfservice/templates/deploy.yaml" at <.Values.image.name>: nil pointer evaluating interface {}.name',
 }
 RECORDED = "12 distinct image(s) recorded from the chart's default values, chart manifest sha256:" + 'ab' * 32
 
