@@ -8,9 +8,13 @@
     only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount
   The apiserver wraps that with the policy's name; the toast shows the sentence alone.
 
-  ASSUMED, NOT YET CAPTURED: the wrapper is Kyverno's `Policy <name> failed: <message>`. It is the ONE constant
-  below. When the real prefix is captured, change it here and nothing else: both actions, the test and the
-  test's sample message read it from this define. A message that does not carry it is shown as it came.
+  CAPTURED: the refusal was measured on a live apiserver with identity-lifecycle 0.6.4 on kind (by the keycloak
+  session): HTTP 400, no `reason`, and a message of the form
+    admission webhook "<webhook name>" denied the request: Policy identity-lifecycle-access-request-decided-by failed: <sentence>
+  The wrapper is Kyverno's `Policy <name> failed: <message>`. The prefix below is the ONE constant and matches that
+  capture; the webhook name before it is not matched, so it can change without breaking the page. Both actions, the
+  test and the test's sample message read it from this define, and the test carries the captured body verbatim. A
+  message that does not carry it (an RBAC 403, for one) is shown as it came.
 */}}
 {{- define "accessrequests.refusalPrefix" -}}
 Policy identity-lifecycle-access-request-decided-by failed:
