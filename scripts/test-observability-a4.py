@@ -839,11 +839,12 @@ UNIT_S = {'MINUTE': 60, 'HOUR': 3600, 'DAY': 86400}
 
 
 def gauge_sql_to_sqlite(sql, now):
-    """The ClickHouse spellings obs-resource-usage-series uses, in sqlite (TimeUnix in seconds).
+    """The ClickHouse spellings obs-resource-usage-series uses, in sqlite (TimeUnix and the rollup's `minute` in seconds).
     Anything else is sent as written, so a query this cannot translate fails here rather than passing
     on a guess."""
-    assert sql.endswith(' FORMAT JSON'), sql
-    q = sql[:-len(' FORMAT JSON')]
+    q = sql.rstrip()                   # the vendored statements end FORMAT JSON on a line of its own, then a newline
+    assert q.endswith('FORMAT JSON'), sql
+    q = q[:-len('FORMAT JSON')]
     q = re.sub(r'now\(\) - INTERVAL (\d+) (MINUTE|HOUR|DAY)', lambda m: f'({now} - {int(m.group(1)) * UNIT_S[m.group(2)]})', q)
     q = re.sub(r'now\(\)-INTERVAL (\d+) (MINUTE|HOUR|DAY)', lambda m: f'({now} - {int(m.group(1)) * UNIT_S[m.group(2)]})', q)
     for _ in range(2):      # toStartOfInterval(x, INTERVAL n U), the inner one first
@@ -862,6 +863,20 @@ def gauge_db(points):
     db.execute('CREATE TABLE otel_metrics_gauge (TimeUnix INTEGER, MetricName TEXT, ResourceAttributes TEXT, Value REAL)')
     db.executemany('INSERT INTO otel_metrics_gauge VALUES (?, ?, ?, ?)',
                    [(t, m, json.dumps({'k8s.namespace.name': ns, 'k8s.pod.name': pod}), v) for t, m, ns, pod, v in points])
+    return db
+
+
+def rollup_db(points):
+    """krateo_portal_usage_1m as krateo-portal-rollup fills it: per minute, namespace, pod and metric, the sum of the
+    samples and their count (the stage divides: a pod's average inside the minute)."""
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE krateo_portal_usage_1m (minute INTEGER, m TEXT, ns TEXT, pod TEXT, sum_v REAL, n INTEGER)')
+    agg = {}
+    for t, metric, ns, pod, v in points:
+        k = (t // 60 * 60, 'cpu' if metric == 'k8s.pod.cpu.usage' else 'mem', ns, pod)
+        s_, n_ = agg.get(k, (0.0, 0))
+        agg[k] = (s_ + v, n_ + 1)
+    db.executemany('INSERT INTO krateo_portal_usage_1m VALUES (?, ?, ?, ?, ?, ?)', [k + v for k, v in agg.items()])
     return db
 
 
@@ -906,17 +921,20 @@ def check_resource_usage(c):
     reqs, _, _ = gates.resolve(ra, {}, {'usage': ch([])})
     path = [p for n, p, _ in reqs if n == 'usage'][0]
     db = gauge_db(roll_points())
+    rolled = rollup_db(roll_points())      # the statement reads krateo_portal_usage_1m, not the raw samples
     old = [r for r in run_usage(db, OLD_USAGE.replace('%', '%25'), now) if r['ts'] == H10]
     expect(f, 'the fixture reproduces the double count on the old query (a control)', [(r['cpu_cores'], r['mem_gib']) for r in old], [(4.0, 16.0)])
-    new = [r for r in run_usage(db, path, now) if r['ts'] == H10]
+    new = [r for r in run_usage(rolled, path, now) if r['ts'] == H10]
     expect(f, 'the 10:00 hour: 3 cores and 12 GiB, the replaced pod counted once', [(r['cpu_cores'], r['mem_gib']) for r in new], [(3.0, 12.0)])
-    steady = gauge_db([(H10 + m * 60 + 7, 'k8s.pod.cpu.usage', 'team-a', 'web', 1.5) for m in range(60)]
-                      + [(H10 + m * 60 + 41, 'k8s.pod.cpu.usage', 'team-b', 'web', 0.5) for m in range(60)])
+    steady = rollup_db([(H10 + m * 60 + 7, 'k8s.pod.cpu.usage', 'team-a', 'web', 1.5) for m in range(60)]
+                       + [(H10 + m * 60 + 41, 'k8s.pod.cpu.usage', 'team-b', 'web', 0.5) for m in range(60)])
+    twice = rollup_db([(H10 + m * 60 + s_, 'k8s.pod.cpu.usage', 'team-a', 'web', v) for m in range(60) for s_, v in ((7, 1.0), (41, 3.0))])
+    expect(f, 'a scrape round landing twice in a minute is that pod\'s minute average, not two pods', [r['cpu_cores'] for r in run_usage(twice, path, now) if r['ts'] == H10], [2.0])
     expect(f, 'pods of one name in two namespaces are two pods', [r['cpu_cores'] for r in run_usage(steady, path, now) if r['ts'] == H10], [2.0])
     for rng, (iv, bk) in {'1h': ('1 HOUR', '2 MINUTE'), '6h': ('6 HOUR', '15 MINUTE'), '24h': ('24 HOUR', '1 HOUR'), '7d': ('7 DAY', '6 HOUR')}.items():
         reqs, _, out = gates.resolve(ra, {'range': rng}, {'usage': ch([])})
         sql = unquote([p for n, p, _ in reqs if n == 'usage'][0][len('/?query='):])
-        want = f'TimeUnix >= toStartOfInterval(now() - INTERVAL {iv}, INTERVAL {bk})'
+        want = f'minute >= toStartOfInterval(now() - INTERVAL {iv}, INTERVAL {bk})'
         if want not in sql:
             f.append(f'range={rng}: the window does not start on a bucket boundary (missing {want!r})')
         size = {'2 MINUTE': 120, '15 MINUTE': 900, '1 HOUR': 3600, '6 HOUR': 21600}[bk]
