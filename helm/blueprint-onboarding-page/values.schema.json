@@ -3,6 +3,14 @@
   "additionalProperties": true,
   "type": "object",
   "properties": {
+    "approverGroups": {
+      "description": "Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]). No schema default: the chart default lives in values.yaml.",
+      "items": {
+        "type": "string"
+      },
+      "title": "approverGroups",
+      "type": "array"
+    },
     "namespace": {
       "default": "krateo-blueprint-onboarding",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.",
@@ -22,6 +30,12 @@
       "description": "The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), created by acmp's blueprint-rollout chart and guarded by it. Must match the portal chart's `onboarding.recordsNamespace`. No schema default: the chart default lives in values.yaml.",
       "minLength": 1,
       "title": "recordsNamespace",
+      "type": "string"
+    },
+    "settingsNamespace": {
+      "description": "The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "settingsNamespace",
       "type": "string"
     }
   }

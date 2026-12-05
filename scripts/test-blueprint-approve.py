@@ -40,14 +40,14 @@ def check(label, got, want):
         failures.append(f'{label}: {got!r} != {want!r}')
 
 
-def render():
+def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         dst = os.path.join(tmp, 'c')
         shutil.copytree(os.path.join(REPO, 'helm', 'blueprint-onboarding-page'), dst)
         meta = os.path.join(dst, 'Chart.yaml')
         text = open(meta).read().replace('CHART_VERSION', '0.0.1')
         open(meta, 'w').write(text)
-        done = subprocess.run(['helm', 'template', 'rel', dst], capture_output=True, text=True)
+        done = subprocess.run(['helm', 'template', 'rel', dst] + [a for s in sets for a in (('--set-json', s[5:]) if s.startswith('json:') else ('--set', s))], capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(done.stdout) if d}
@@ -305,7 +305,7 @@ def main():
     check('the card is one the page can mount', ('blueprint-onboard-approve' in [r['id'] for r in flex['spec']['resourcesRefs']['items']], 'cards' in flex['spec']['widgetData']['allowedResources']), (True, True))
     check('the rollout and the approver groups are read by LITERAL core paths (the read role is derived from them)',
           (STAGES['rollout']['path'], STAGES['approverSettings']['path'], STAGES['rollout']['verb'], STAGES['approverSettings']['verb']),
-          ('/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout', f'/api/v1/namespaces/{RECORDS}/configmaps/blueprint-rollout-settings', 'GET', 'GET'))
+          ('/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout', '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout-settings', 'GET', 'GET'))
     for n in ('rollout', 'approverSettings'):
         it = STAGES[n]['dependsOn']['iterator']
         check(f'{n} is read only on its steps, with a record', (len(jq(it, {'step': 'approve', 'record': rec()})), len(jq(it, {'step': 'validate', 'record': rec()})), jq(it, {'step': 'expose', 'record': rec()}), jq(it, {'step': 'approve'}), jq(it, {})), (1, 1 if n == 'rollout' else 0, [], [], []))
@@ -319,7 +319,37 @@ def main():
     check('no approve widget reads the viewer from anywhere but the dict', [k[1] for k in read if re.search(r'userinfo|jwt|token|localStorage', json.dumps(DOCS[k]), re.I)], [])
     check('"admins" is not written in any approve widget or in the state filter\'s approval (the groups are read)', [k[1] for k in read if 'admins' in json.dumps(DOCS[k])] + (['state'] if '"admins"' in RA['spec']['filter'] else []), [])
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
-    check('the blueprint-rollout floor is the release that guards approved.metering and publishes the approver groups', chart_meta.get('krateo.io/requires-blueprint-rollout'), '>= 0.2.91')
+    check('the blueprint-rollout floor is the release that publishes the approver groups in krateo-system and grants nothing in the page namespace', chart_meta.get('krateo.io/requires-blueprint-rollout'), '>= 0.2.95')
+    other = {s['name']: s for s in render('settingsNamespace=platform-settings')[('RESTAction', 'blueprint-onboard-state')]['spec']['api']}
+    check('settingsNamespace overrides where the approver groups are read, and only that read', (other['approverSettings']['path'], other['rollout']['path'], other['record']['path'][:48]),
+          ('/api/v1/namespaces/platform-settings/configmaps/blueprint-rollout-settings', STAGES['rollout']['path'], STAGES['record']['path'][:48]))
+    check('the default is krateo-system, in values.yaml and not in the schema (an install must be able to override it)',
+          (yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.yaml')))['settingsNamespace'],
+           'default' in json.load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.schema.json')))['properties']['settingsNamespace']), ('krateo-system', False))
+
+    # --- who may open the page: readerGroups and approverGroups, one Role, one binding, each group once
+    def readers(*sets):
+        d = render(*sets)
+        roles = [k for k in d if k[0] == 'Role']
+        binds = [d[k] for k in d if k[0] == 'RoleBinding']
+        return roles, [[s['name'] for s in b['subjects']] for b in binds], [b['roleRef']['name'] for b in binds], [d[k]['rules'] for k in roles]
+
+    roles, subj, refs, rules = readers()
+    check('the defaults (readerGroups [admins] and approverGroups [admins]): admins bound exactly once', (len(roles), subj), (1, [['admins']]))
+    check('the one Role is the page read: widgets get/list, restactions get', rules, [[{'apiGroups': ['widgets.templates.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}, {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']}]])
+    roles, subj, refs, _ = readers('json:readerGroups=[]', 'approverGroups={release-managers}')
+    check('approverGroups only: they open the page, in the same Role', (len(roles), subj, refs), (1, [['release-managers']], ['read-blueprint-onboarding-pages']))
+    roles, subj, refs, _ = readers('readerGroups={admins,ops}', 'json:approverGroups=[]')
+    check('readerGroups only: unchanged', (len(roles), subj), (1, [['admins', 'ops']]))
+    roles, subj, refs, _ = readers('readerGroups={admins}', 'approverGroups={release-managers}')
+    check('both: the union, neither list replaces the other', (len(roles), sorted(sum(subj, []))), (1, ['admins', 'release-managers']))
+    roles, subj, refs, _ = readers('readerGroups={admins,ops}', 'approverGroups={ops,admins,release-managers}')
+    check('a group in both lists is bound once', sorted(sum(subj, [])), ['admins', 'ops', 'release-managers'])
+    roles, subj, refs, _ = readers('json:readerGroups=[]', 'json:approverGroups=[]')
+    check('both lists empty: no Role and no binding rather than a binding with no subjects', (roles, subj), ([], []))
+    check('approverGroups has no schema default (an install must be able to override it), and values.yaml carries the default of blueprint-rollout, [admins]',
+          ('default' in json.load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.schema.json')))['properties']['approverGroups'],
+           yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'values.yaml')))['approverGroups']), (False, ['admins']))
 
     for f in failures:
         print('FAIL', f)

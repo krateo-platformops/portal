@@ -17,3 +17,16 @@ readerGroups:
 # type: string
 # @schema
 recordsNamespace: krateo-blueprint-records
+
+# @schema
+# description: The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.
+# type: string
+# @schema
+settingsNamespace: krateo-system
+
+# @schema
+# description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]).
+# type: array
+# @schema
+approverGroups:
+  - admins

@@ -31,7 +31,8 @@
      guard (docs/blueprint-rollout.md, The record and its guard, rules 14 to 18) so a person is not given a button the guard would refuse. The guard stays
      the authority: a refusal is shown from its prefix on.
        reads    rollout           krateo-system/blueprint-rollout, as the caller: `<name>.last-test` and `<name>.tested-digest` (written by the platform only)
-                approverSettings  the read-only ConfigMap blueprint-rollout-settings in the records namespace, key `approverGroups`, a JSON array of group
+                approverSettings  the read-only ConfigMap blueprint-rollout-settings in `settingsNamespace` (default krateo-system; blueprint-rollout >= 0.2.94 publishes it
+                                  there, 0.2.91 to 0.2.93 in the records namespace), key `approverGroups`, a JSON array of group
                                   names (acmp publishes it from the groups its guard uses, so the page never hard-codes one)
        identity the caller's username AND groups come from snowplow, never from the browser: a widget that declares `identityContext: [username, groups]`
                 has both folded into this RESTAction's dict from the authenticated JWT (snowplow resolvers/widgets/resolve.go, widgets.go IdentityExtras).
@@ -121,7 +122,7 @@ spec:
         name: record
         iterator: >-
           [ . as $d | select((($d.step // "") | tostring) == "approve" and ($d.record // null) != null) | { approve: true } ]
-      path: /api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-rollout-settings
+      path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/blueprint-rollout-settings
       verb: GET
       headers:
         - 'Accept: application/json'

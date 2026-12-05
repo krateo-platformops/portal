@@ -75,7 +75,7 @@ CHARTS = sorted(os.path.dirname(p) for p in glob.glob(os.path.join(ROOT, 'helm',
 # An empty-string default is still a default: materialized, it stops an install ENABLING the
 # service picker. A key absent from a chart is simply not checked, so listing them is free for the
 # other sixteen.
-NO_SCHEMA_DEFAULT = ('deskActions', 'editorGroups', 'readerGroups', 'requesterGroups',
+NO_SCHEMA_DEFAULT = ('approverGroups', 'deskActions', 'editorGroups', 'readerGroups', 'requesterGroups',
                      'servicePickerName', 'servicePickerNamespace')
 JSON_TYPE = {dict: 'object', list: 'array', str: 'string', bool: 'boolean',
              int: 'integer', float: 'number', type(None): 'null'}
