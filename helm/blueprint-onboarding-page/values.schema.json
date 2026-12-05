@@ -23,6 +23,12 @@
       "minLength": 1,
       "title": "recordsNamespace",
       "type": "string"
+    },
+    "settingsNamespace": {
+      "description": "The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "settingsNamespace",
+      "type": "string"
     }
   }
 }
