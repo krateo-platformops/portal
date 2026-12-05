@@ -37,8 +37,9 @@
      chart bucket in seconds; <tier> the catalog's context thresholds over `i`):
        gw: SELECT toUnixTimestamp(toStartOfInterval(ts, INTERVAL <bk> SECOND)) AS t, usr, team,
              principal, model, provider, cmp, <tier> AS tier, count(), sums of i, c, o, r
-           FROM (SELECT DISTINCT <the call's time, client address, identity, model, tokens>
-                 FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND <has tokens> AND <window>)
+           FROM (SELECT <the call's time, call identity cid, identity, model, tokens>
+                 FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND <has tokens> AND <window>
+                 ORDER BY ts LIMIT 1 BY cid)
            GROUP BY t, usr, team, principal, model, provider, cmp, tier
        ag: WITH <from> AS wf, <to> AS wt, [<readable>] AS apps
            SELECT 'm', app, model, provider, <tier> AS tier, count and token sums of the GATEWAY rows
@@ -46,10 +47,12 @@
            FROM (<agent spans ending within a minute of the window> AS s
                  INNER JOIN <gateway rows within a minute of the window> AS g ON same model, input and
                  output tokens WHERE the two ends within a minute ORDER BY the gap LIMIT 1 BY s.SpanId,
-                 then ORDER BY the gap LIMIT 1 BY the gateway row: one row, one span)
+                 then ORDER BY the gap LIMIT 1 BY the gateway row's cid: one row, one span)
            GROUP BY app, model, provider, tier
            UNION ALL SELECT 's', app, …, uniqExact(SpanId) FROM <spans ending inside the window> GROUP BY app
-     The DISTINCT is there because a retried OTLP export stores a row twice (seen on kind). */}}
+     The cid is the call identity, the rule billing's usage writer and the budget alerts count by too: one
+     row per (TraceId, SpanId) when both are non-empty (a retried OTLP export stores a row twice, seen on
+     kind); a row with either empty is its own call, never merged (agentsCost.sql.cid). */}}
 {{- $ns := include "agentsCost.namespace" . -}}
 {{- $cm := include "agentsCost.catalogConfigMap" . -}}
 {{- $key := include "agentsCost.catalogKey" . -}}

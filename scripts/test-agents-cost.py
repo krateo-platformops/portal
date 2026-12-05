@@ -16,19 +16,25 @@ WHAT IT GUARDS:
   - spend per agent: the agents table (readable agents, the incident comparison, "Other calls") adds
     up to the Spend figure; an agent call with no gateway row is counted from the spans that END
     inside the window, so a call whose gateway row fell just outside it is not called missing;
+  - the gateway's access-log rows are counted by call identity, the rule shared with billing's usage writer and
+    the budget alerts: one row per (TraceId, SpanId) when both are non-empty; a row with either empty is its own
+    call and is never merged. The text of the totals and pairing queries is checked on every run; with
+    --clickhouse (needs docker and a ClickHouse image, CLICKHOUSE_IMAGE) the same SQL is EXECUTED on fixtures;
   - a range chip keeps the page's filters and clears a picked range;
   - every widget reading the action resolves (and, with --crds, validates against its CRD).
 
-Usage: test-agents-cost.py [--crds DIR]. JQ=gojq runs the same on snowplow's engine.
+Usage: test-agents-cost.py [--crds DIR] [--clickhouse]. JQ=gojq runs the same on snowplow's engine.
 """
 if __name__ == '__main__':
     import _args
-    _args.check(valued=('--crds',))
+    _args.check(flags=('--clickhouse',), valued=('--crds',))
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
@@ -308,8 +314,79 @@ def check_side():
     return f
 
 
+def stage_sql(name):
+    """The SQL a ClickHouse stage sends, the stage's own path expression evaluated and decoded."""
+    step = next(s for s in CH.get('RESTAction', 'agents-cost')['spec']['api'] if s['name'] == name)
+    path = step['path']
+    assert path.startswith('${') and path.endswith('}'), path
+    out = tbi.jq(path[2:-1], {'bk': '3600', 'tier': '0', 'from': str(1700000000 - 3600), 'to': str(1700000000 + 10000), 'apps': "'krateo_system__NS__x'"})
+    assert out.startswith('/?query='), out
+    return urllib.parse.unquote(out[len('/?query='):])
+
+
+def check_call_identity_text():
+    """What the text of the two queries must say. This does NOT execute them; check_call_identity_clickhouse does."""
+    f = []
+    gw, ag = stage_sql('gw'), stage_sql('ag')
+    for what, sql in (('totals', gw), ('pairing', ag)):
+        expect(f, f'{what}: the call identity is (TraceId, SpanId), the id-less key a per-row counter',
+               ("TraceId != '' AND SpanId != ''" in sql, "concat(TraceId, '/', SpanId)" in sql, 'rowNumberInAllBlocks()' in sql), (True, True, True))
+        expect(f, f'{what}: one row per call identity', 'ORDER BY ts LIMIT 1 BY cid' in sql, True)
+        expect(f, f'{what}: the old keys are gone (DISTINCT over the row, the client address)',
+               ('SELECT DISTINCT Timestamp' in sql, 'src.addr' in sql, 'client.address' in sql, 'LIMIT 1 BY gts' in sql), (False,) * 4)
+    expect(f, 'pairing: one gateway call pairs one span, one span one call', ('LIMIT 1 BY gcid' in ag, 'LIMIT 1 BY s.sid' in ag), (True, True))
+    return f
+
+
+# Rows of the access log, one tuple each: (ts offset, TraceId, SpanId, input tokens, output tokens, copies).
+# Every group has its own token counts, so a group cannot pair to another group's span.
+FIXTURE_LOGS = (
+    (0, 'a1', 's1', 101, 11, 2),       # one call stored twice by a retried export: counted once
+    (1000, 'b1', 's1', 102, 12, 1),    # two calls that differ only in SpanId: counted twice
+    (1000, 'b1', 's2', 102, 12, 1),
+    (2000, '', '', 103, 13, 2),        # two id-less rows, byte-identical: counted twice
+    (3000, 'd1', 's1', 104, 14, 1),    # two concurrent calls from one client address, 500 ms apart: counted twice, each paired to its span
+    (3000.5, 'd2', 's2', 104, 14, 1),
+)
+BASE = 1700000000
+
+
+def clickhouse_json(sql_tables, query):
+    image = os.environ.get('CLICKHOUSE_IMAGE', 'clickhouse/clickhouse-server:26.8-alpine')
+    done = subprocess.run(['docker', 'run', '--rm', '-i', image, 'clickhouse-local', '--multiquery'], input=sql_tables + '\n' + query + '\n',
+                          capture_output=True, text=True, timeout=300)
+    if done.returncode != 0:
+        raise RuntimeError(f'clickhouse-local exited {done.returncode}: {done.stderr.strip()[:600]}')
+    return json.loads(done.stdout)['data']
+
+
+def fixture_sql():
+    logs = []
+    for off, trace, span, i, o, copies in FIXTURE_LOGS:
+        for _ in range(copies):
+            logs.append(f"(toDateTime64({BASE + off:.3f}, 9), '{trace}', '{span}', 'agentgateway.access', map('gen_ai.usage.input_tokens', '{i}', "
+                        f"'gen_ai.usage.output_tokens', '{o}', 'gen_ai.request.model', 'M', 'client.address', '10.0.0.1', 'jwt.sub', 'u'))")
+    # The agent runtime's span for each of the two concurrent calls, started 1 second before the gateway logged it.
+    spans = [f"(toDateTime64({BASE + 3000 - 1 + (n - 1) / 2:.3f}, 9), 'd{n}', 'k{n}', 1000000000, map('kagent.app_name', 'krateo_system__NS__x', "
+             f"'gen_ai.request.model', 'M', 'gen_ai.usage.input_tokens', '104', 'gen_ai.usage.output_tokens', '14'))" for n in (1, 2)]
+    return ("CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, LogAttributes Map(String, String)) ENGINE = Memory;\n"
+            "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String, SpanId String, Duration Int64, SpanAttributes Map(String, String)) ENGINE = Memory;\n"
+            f"INSERT INTO otel_logs VALUES {', '.join(logs)};\nINSERT INTO otel_traces VALUES {', '.join(spans)};")
+
+
+def check_call_identity_clickhouse():
+    f = []
+    tables = fixture_sql()
+    gw = clickhouse_json(tables, stage_sql('gw'))
+    expect(f, 'totals: 1 + 2 + 2 + 2 = 7 calls (the retried copy once; the SpanId-only difference, the id-less pair and the concurrent pair twice)',
+           (sum(int(r['calls']) for r in gw), sum(int(r['inp']) for r in gw)), (7, 101 + 2 * 102 + 2 * 103 + 2 * 104))
+    ag = [r for r in clickhouse_json(tables, stage_sql('ag')) if r['k'] == 'm']
+    expect(f, 'pairing: each of the two concurrent calls pairs its own span', [(int(r['calls']), int(r['spans']), int(r['inp'])) for r in ag], [(2, 2, 208)])
+    return f
+
+
 CHECKS = [check_no_access, check_spend_over_time, check_pricing, check_recorded_cost, check_row_limit, check_agents, check_widgets,
-          check_figures_coloured, check_search, check_side]
+          check_figures_coloured, check_search, check_side, check_call_identity_text]
 
 
 def main():
@@ -317,8 +394,9 @@ def main():
     args = sys.argv[1:]
     crds_dir = args[args.index('--crds') + 1] if '--crds' in args else None
     CH = tbi.Chart(tbi.render(os.path.join(HERE, '..', 'helm', 'portal-agents')))
+    checks = CHECKS + ([check_call_identity_clickhouse] if '--clickhouse' in args else [])
     failed = 0
-    for check in CHECKS:
+    for check in checks:
         try:
             problems = check()
         except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError, ValueError) as exc:
@@ -327,7 +405,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    total = len(CHECKS)
+    total = len(checks)
     if crds_dir:
         total += 1
         problems = tbi.validate_resolved(crds_dir)
@@ -335,7 +413,7 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds)"})')
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds)"}{"" if "--clickhouse" in args else "; the SQL was NOT executed (no --clickhouse)"})')
     return failed
 
 
