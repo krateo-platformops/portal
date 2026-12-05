@@ -23,6 +23,17 @@ decision is one PATCH. Each defect below is a thing a person would see or a reco
  10. Every widget resolved above validates against its CRD (--crds).
  11. DRIFT GUARD: identity-lifecycle's deciders Role grants exactly the kinds this chart installs (see the comment above IDENTITY_LIFECYCLE_FLOOR).
 
+THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0.7.1). A second part of the page, resolved on fixtures the same way:
+ 12. THE FLAG: absent, false and default render the People page BYTE FOR BYTE as before (a golden under scripts/fixtures); true adds the tabs and
+     nothing else changes for People. No object of the tab exists with the flag off.
+ 13. WAITING is decision Pending AND phase Pending, oldest registration first; a request still Observing is counted, never listed; DECIDED is every
+     other decision, newest decision first.
+ 14. THE STATUS: Approved and not Enabled reads Enabling..., Enabled, Rejected, ClientGone (orange, with its hover line).
+ 15. SEARCH is a case-insensitive prefix of the client ID, on the server, applied to both tables and the count.
+ 16. THE WHITELIST: conditions and every other field are on no output; the name is cut to 200 characters and is only ever a string.
+ 17. THE DECISION is one merge PATCH of {spec:{decision}} on the row's request, with the mockup's words; the refusal is the guard's sentence.
+ 18. Every widget reachable from the page declares the search extra (F6), and the drift guard holds at identity-lifecycle 0.7.1 with the flag on.
+
 Usage: test-access-requests-page.py [chart-dir] [--crds DIR] [--identity-lifecycle-version V]   (default helm/access-requests-page). Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -338,7 +349,7 @@ def check_refusal_is_the_guards_sentence():
     where = []
     for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates'))):
         text = open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()
-        n = len(re.findall(r'decided-by failed:', text))
+        n = len(re.findall(r'access-request-decided-by failed:', text))
         if n:
             where.append((name, n))
     expect(f, 'the Kyverno prefix is written in one file, once', where, [('_access-requests.tpl', 1)])
@@ -354,12 +365,12 @@ EXPECTED_KINDS = {
 }
 
 
-def needed_kinds():
+def needed_kinds(docs=None):
     """{group: {plural}} the rendered page needs readable, derived from what the chart renders and refs, not written by hand."""
     needed = {}
-    for d in CHART.docs:
+    for d in (docs if docs is not None else CHART.docs):
         if d['apiVersion'].startswith('widgets.templates.krateo.io/'):
-            plural = d['kind'].lower() + ('es' if d['kind'].endswith('x') else 's')
+            plural = d['kind'].lower() + ('' if d['kind'].endswith('s') else 'es' if d['kind'].endswith('x') else 's')
             needed.setdefault('widgets.templates.krateo.io', set()).add(plural)
         elif d['kind'] == 'RESTAction':
             needed.setdefault('templates.krateo.io', set()).add('restactions')
@@ -430,7 +441,7 @@ IL_VALUES = """accessRequest:
 SKIP = 'skip'
 
 
-def render_deciders_role(version):
+def render_deciders_role(version, il_values=None):
     """The `identity-lifecycle-deciders` Role at `version`, or SKIP when that version cannot be pulled."""
     import subprocess
     import tempfile
@@ -441,7 +452,7 @@ def render_deciders_role(version):
         if pulled.returncode != 0:
             return SKIP, pulled.stderr.strip().splitlines()[-1] if pulled.stderr.strip() else 'helm pull failed'
         values = os.path.join(tmp, 'values.yaml')
-        open(values, 'w').write(IL_VALUES)
+        open(values, 'w').write(il_values or IL_VALUES)
         proc = subprocess.run(['helm', 'template', 'identity-lifecycle', os.path.join(tmp, 'identity-lifecycle'), '--namespace', 'krateo-system', '-f', values],
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
@@ -517,9 +528,545 @@ def check_drift_guard_has_teeth():
 
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# THE AGENT CLIENTS TAB (agentClients.enabled). Rendered a second time, with the flag on, as CHART_ON.
+# ---------------------------------------------------------------------------------------------------------------------------------------
+CHART_ON = None
+ARA = 'agent-client-requests'
+APREFIX = 'Policy identity-lifecycle-agent-client-request-decided-by failed:'
+GOLDEN = os.path.join(HERE, 'fixtures', 'access-requests-page.people-only.yaml')
+COND_MARKER, ANN_MARKER = 'cond-marker-9d3f', 'ann-marker-77ab'
+CB = 'http://127.0.0.1:{}/oauth/callback'
+CBM = 'http://127.0.0.1:{}/oauth/mcp/callback'
+
+U = {'a': 'bd81e2a0-602d-463d-bf04-7e7088064555', 'b': '4f0c9a17-2b6e-4c1d-9e55-0a1f3c8d7b42', 'c': 'c2d4e6f8-1a3b-4c5d-8e7f-9a0b1c2d3e4f',
+     'd': '9a3e55c0-7d21-4f8a-b6c3-11e0d2f4a988', 'e': 'e17b0d44-5c90-4a3b-8f12-6d7e9c0b1a23', 'f': '0c6d2f81-3a4b-4e5f-9d6c-7b8a9e0f1d2c',
+     'g': 'bd81ffff-0000-4000-8000-000000000001', 'h': '11111111-2222-4333-8444-555555555555', 'i': '22222222-2222-4333-8444-555555555555',
+     'j': '33333333-2222-4333-8444-555555555555'}
+
+
+def acr(key, registered, decision='Pending', phase='Pending', name='OpenClaw MCP', redirects=None, default=('mcp',), optional=('offline_access',),
+        decided_by=None, decided_at=None, cleanup=False, no_decision=False, no_phase=False, ready=None):
+    cid = U[key]
+    spec = {'clientId': cid, 'registeredAt': registered, 'decision': decision}
+    if no_decision:
+        del spec['decision']
+    status = {'clientName': name, 'redirectUris': redirects if redirects is not None else [CB.format(53682)],
+              'defaultClientScopes': list(default), 'optionalClientScopes': list(optional), 'cleanupCandidate': cleanup,
+              'conditions': [{'type': 'Synced', 'status': 'False', 'message': COND_MARKER}]}
+    if ready:
+        status['conditions'].append({'type': 'Ready', 'status': 'False', 'reason': ready[0], 'message': ready[1]})
+    if not no_phase:
+        status['phase'] = phase
+    if decided_by:
+        status['decidedBy'] = decided_by
+    if decided_at:
+        status['decidedAt'] = decided_at
+    return {'apiVersion': 'identity.krateo.io/v1alpha1', 'kind': 'AgentClientRequest',
+            'metadata': {'name': f'acr-{cid}', 'namespace': NS, 'creationTimestamp': registered,
+                         'annotations': {'access.krateo.io/decided-by': ANN_MARKER}},
+            'spec': spec, 'status': status}
+
+
+# Deliberately NOT in order. Waiting: a (2 Dec), b (5 Dec), g (4 Dec, shares the prefix bd81 with a); Observing: h, i (no phase yet); Decided: the rest.
+ACR_ITEMS = [
+    acr('b', '2026-12-05T17:51:12Z', redirects=[CBM.format(41207)], default=('mcp',), optional=('offline_access', 'mcp')),
+    acr('c', '2026-12-05T09:00:00Z', 'Approved', 'Pending', decided_by='admin', decided_at='2026-12-05T17:55:00Z', ready=('Enabling', 'waiting for Keycloak')),
+    acr('a', '2026-12-03T14:08:51Z', cleanup=True),
+    acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Enabled', decided_by='admin', decided_at='2026-12-05T16:02:00Z'),
+    acr('h', '2026-12-05T17:59:00Z', phase='Observing'),
+    acr('e', '2026-11-20T09:00:00Z', 'Rejected', 'Rejected', name='totally-legit-admin-tool', decided_by='admin', decided_at='2026-12-02T09:40:00Z', cleanup=True),
+    acr('g', '2026-12-04T10:00:00Z'),
+    acr('f', '2026-11-10T09:00:00Z', 'Approved', 'ClientGone', decided_by='admin', decided_at='2026-11-28T11:15:00Z'),
+    acr('i', '2026-12-05T18:00:00Z', no_phase=True),
+]
+
+
+def a_out(items, extras=None):
+    return tbi.resolve(CHART_ON, ARA, {'requests': {'items': items}}, extras or {})
+
+
+def a_cells(table, out, extras=None):
+    ra_out = {'waiting': [], 'decided': []}
+    ra_out.update(out)
+    doc = tbi.resolved_widget(CHART_ON, 'Table', table, ra_out, extras or {}, table)
+    return doc['spec']['widgetData']['dataSource']
+
+
+def a_ids(rows):
+    return [r['clientId'][:4] for r in rows]
+
+
+def check_flag_off_is_the_page_as_before():
+    f = []
+    want = open(GOLDEN, encoding='utf-8').read()
+    for label, sets in (('the default values', ()), ('agentClients.enabled=false', ('agentClients.enabled=false',)), ('agentClients absent', ('agentClients=null',))):
+        got = render_text(CHART_DIR, sets)
+        if got != want:
+            import difflib
+            diff = ''.join(list(difflib.unified_diff(want.splitlines(True), got.splitlines(True), 'before', 'now'))[:12])
+            f.append(f'with {label} the page is NOT byte for byte the People page it was (regenerate the golden only for a deliberate People change):\n{diff}')
+    on = {d['metadata']['name'] for d in CHART_ON.docs}
+    off = {d['metadata']['name'] for d in CHART.docs}
+    expect(f, 'the flag adds the tab\'s objects and removes none', sorted(off - on), [])
+    expect(f, 'the objects the flag adds', sorted(on - off),
+           sorted(['access-requests-tabs', 'access-requests-tab-people', 'access-requests-tab-agent-clients', ARA, 'agent-clients-search', 'agent-clients-waiting',
+                   'agent-clients-decided', 'agent-clients-waiting-card', 'agent-clients-decided-card', 'agent-clients-none-waiting', 'agent-clients-none-decided',
+                   'agent-clients-observing']))
+    expect(f, 'with the flag off there is no object of the tab',
+           sorted(n for n in off if 'agent-client' in n or n in ('access-requests-tabs', 'access-requests-tab-people')), [])
+    return f
+
+
+def check_flag_on_page_has_two_tabs():
+    f = []
+    root = CHART_ON.get('Flex', 'page-access-requests')
+    expect(f, 'the page root holds the header and the tabs', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
+           ['access-requests-page-header', 'access-requests-tabs'])
+    expect(f, 'the root names what it holds', root['spec']['widgetData']['allowedResources'], ['pageheaders', 'tabs'])
+    tabs = CHART_ON.get('Tabs', 'access-requests-tabs')['spec']['widgetData']
+    expect(f, 'the two tabs, People first, with no count in the label (the label is the tab\'s address key)',
+           [(i['label'], i['resourceRefId']) for i in tabs['items']],
+           [('People', 'access-requests-tab-people'), ('Agent clients', 'access-requests-tab-agent-clients')])
+    expect(f, 'People holds today\'s two cards',
+           [i['resourceRefId'] for i in CHART_ON.get('Flex', 'access-requests-tab-people')['spec']['widgetData']['items']],
+           ['access-requests-waiting-card', 'access-requests-decided-card'])
+    expect(f, 'Agent clients: the search, then Waiting and Decided',
+           [i['resourceRefId'] for i in CHART_ON.get('Flex', 'access-requests-tab-agent-clients')['spec']['widgetData']['items']],
+           ['agent-clients-search', 'agent-clients-waiting-card', 'agent-clients-decided-card'])
+    # People is unchanged: the same RESTAction, the same columns, the same actions
+    for kind, name in (('Table', 'access-requests-waiting'), ('Table', 'access-requests-decided')):
+        a, b = copy.deepcopy(CHART.get(kind, name)['spec']), copy.deepcopy(CHART_ON.get(kind, name)['spec'])
+        b.pop('keyExtras', None)
+        expect(f, f'{name}: the People table is the same with the flag on (but for the search extra)', b, a)
+    # Every widget reachable from the root declares the search extra: snowplow declines to cache one that receives an extra it does not declare (F6)
+    ann = root['metadata']['annotations']
+    expect(f, 'the root names the URL param its search writes', ann.get('krateo.io/filter-keys'), 'q')
+    by_name = {d['metadata']['name']: d for d in CHART_ON.docs if d['apiVersion'].startswith('widgets.templates.krateo.io/')}
+    seen, todo = set(), ['page-access-requests']
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        d = by_name[name]
+        if 'q' not in (d['spec'].get('keyExtras') or []):
+            f.append(f'{d["kind"]} {name} is reachable from the page and does not declare the search extra q')
+        for ref in (d['spec'].get('resourcesRefs') or {}).get('items') or []:
+            if ref['apiVersion'].startswith('widgets.templates.krateo.io/'):
+                todo.append(ref['name'])
+    expect(f, 'the walk reached every widget of the page', sorted(seen), sorted(by_name))
+    return f
+
+
+def check_agent_waiting_decided_observing():
+    f = []
+    out = a_out(ACR_ITEMS)
+    expect(f, 'waiting: decision Pending AND phase Pending, oldest registration first (Observing and decided ones are not here)',
+           [r['clientId'][:4] for r in out['waiting']], ['bd81', 'bd81', '4f0c'])
+    expect(f, 'waiting order is by registration time: a (3 Dec) before g (4 Dec) before b (5 Dec)', [r['clientId'] for r in out['waiting']], [U['a'], U['g'], U['b']])
+    expect(f, 'decided: everything that is neither waiting nor observing, newest decision first', [r['clientId'] for r in out['decided']], [U['c'], U['d'], U['e'], U['f']])
+    expect(f, 'counts', (out['waitingCount'], out['decidedCount'], out['observingCount']), (3, 4, 2))
+    expect(f, 'a request still Observing (and one with no phase yet) is counted, never listed',
+           [r['clientId'] for r in out['waiting'] + out['decided'] if r['clientId'] in (U['h'], U['i'])], [])
+    expect(f, 'the line under the table says how many',
+           out['observingText'], '2 more registrations are still being read from Keycloak. They appear here when their details are in, usually within seconds.')
+    one = a_out([ACR_ITEMS[4]])
+    expect(f, 'one', one['observingText'], '1 more registration is still being read from Keycloak. It appears here when its details are in, usually within seconds.')
+    none = a_out([ACR_ITEMS[0]])
+    expect(f, 'zero omits the line', (none['observingCount'], none['observingText']), (0, ''))
+    card = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', out, {}, 'agents waiting card')['spec']['widgetData']
+    expect(f, 'with some Observing, the card holds the table and then the line', ([i['resourceRefId'] for i in card['items']], card['extra']),
+           (['agent-clients-waiting', 'agent-clients-observing'], '3'))
+    card0 = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', none, {}, 'agents waiting card, none observing')['spec']['widgetData']
+    expect(f, 'with none Observing the card has no line', [i['resourceRefId'] for i in card0['items']], ['agent-clients-waiting'])
+    para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-observing', out, {}, 'observing line')['spec']['widgetData']['text']
+    expect(f, 'the line\'s text is the RESTAction\'s', para, out['observingText'])
+    # the request with no spec.decision is Pending, as the Kyverno policy reads it
+    nodec = a_out([acr('b', '2026-12-05T17:51:12Z', no_decision=True)])
+    expect(f, 'a request with no spec.decision is waiting', [r['clientId'][:4] for r in nodec['waiting']], ['4f0c'])
+    # a decided request with no decidedAt sorts by registration
+    undated = a_out([acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Enabled'), acr('e', '2026-12-02T09:00:00Z', 'Rejected', 'Rejected')])
+    expect(f, 'no decidedAt: sorted by registration, newest first', [r['clientId'][:4] for r in undated['decided']], ['e17b', '9a3e'])
+    # empty
+    empty = a_out([])
+    expect(f, 'empty is two empty lists, zeros and the plain sentences',
+           {k: v for k, v in empty.items() if k != 'observingText'},
+           {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0, 'observingCount': 0, 'searchQuery': '',
+            'waitingEmptyText': 'Nothing is waiting for a decision.', 'decidedEmptyText': 'No agent client has been decided yet.'})
+    ecard = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', empty, {}, 'agents waiting card, empty')['spec']['widgetData']
+    expect(f, 'an empty Waiting card says so', [i['resourceRefId'] for i in ecard['items']], ['agent-clients-none-waiting'])
+    dcard = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-decided-card', empty, {}, 'agents decided card, empty')['spec']['widgetData']
+    expect(f, 'an empty Decided card says so', [i['resourceRefId'] for i in dcard['items']], ['agent-clients-none-decided'])
+    # prewarm
+    expect(f, 'a prewarm with no step output is empty, not a jq error', tbi.resolve(CHART_ON, ARA, {}, {})['waitingCount'], 0)
+    return f
+
+
+def check_agent_every_request_is_in_exactly_one_place():
+    f = []
+    items, n = [], 0
+    for decision in ('Pending', 'Approved', 'Rejected'):
+        for phase in ('Observing', 'Pending', 'Enabled', 'Rejected', 'ClientGone', 'Odd', None):
+            for ready in (None, ('Enabling', 'm')):
+                n += 1
+                cid = '%08x-0000-4000-8000-000000000000' % n
+                it = acr('a', '2026-12-0%dT09:00:00Z' % (n % 9 + 1), decision, phase or 'Pending', no_phase=phase is None, ready=ready)
+                it['spec']['clientId'] = cid
+                it['metadata']['name'] = 'acr-' + cid
+                items.append((cid, decision, phase, it))
+    out = a_out([i[3] for i in items])
+    waiting, decided = {r['clientId'] for r in out['waiting']}, {r['clientId'] for r in out['decided']}
+    observing = 0
+    for cid, decision, phase, _ in items:
+        places = []
+        if cid in waiting:
+            places.append('waiting')
+        if cid in decided:
+            places.append('decided')
+        is_obs = phase in (None, 'Observing')
+        if is_obs:
+            observing += 1
+        want = ['waiting'] if decision == 'Pending' and phase == 'Pending' else [] if is_obs else ['decided']
+        expect(f, f'{decision}/{phase}: in exactly one place (waiting, the Observing count, or decided)', places, want)
+    expect(f, 'the Observing count is the Observing ones, and the three places add up to every request',
+           (out['observingCount'], out['waitingCount'] + out['decidedCount'] + out['observingCount'], len(items)), (observing, len(items), len(items)))
+    expect(f, 'no request is listed twice', len(out['waiting']) + len(out['decided']), len(waiting | decided))
+    dec = {by_key(r)['clientId']['stringValue']: by_key(r) for r in a_cells('agent-clients-decided', out)}
+    gone = next(c for c, d, p, _ in items if d == 'Pending' and p == 'ClientGone')
+    expect(f, 'an undecided request whose client is gone: Decision a dash, status Client deleted', (dec[gone]['decision']['stringValue'], dec[gone]['status']['stringValue']), ('—', 'Client deleted'))
+    return f
+
+
+def check_agent_status_mapping():
+    f = []
+    out = a_out(ACR_ITEMS)
+    rows = {by_key(r)['clientId']['stringValue'][:4]: by_key(r) for r in a_cells('agent-clients-decided', out)}
+    want = {'c2d4': ('Approved', 'Enabling…', 'blue'), '9a3e': ('Approved', 'Enabled', 'green'), 'e17b': ('Rejected', 'Rejected', 'gray'),
+            '0c6d': ('Approved', 'Client deleted', 'orange')}
+    for cid, (decision, label, color) in want.items():
+        r = rows[cid]
+        expect(f, f'{cid}: decision, then the status tag in its colour', (r['decision']['stringValue'], r['status']['kind'], r['status']['stringValue'], r['status']['color']),
+               (decision, 'tag', label, color))
+    expect(f, 'a deleted client explains itself on hover', rows['0c6d']['status'].get('tooltip'), 'The client was deleted in Keycloak after the decision.')
+    expect(f, 'Enabling… carries the Ready message', rows['c2d4']['status'].get('tooltip'), 'waiting for Keycloak')
+    expect(f, 'Enabled and Rejected have no tooltip', [k for k in ('9a3e', 'e17b') if 'tooltip' in rows[k]['status']], [])
+    # every case: (decision, phase, Ready condition) -> (label, colour, hover text)
+    M = 'Keycloak answered 403: the realm admin token cannot manage clients'
+    cases = [
+        ('Approved', 'Pending', ('Enabling', 'waiting for Keycloak'), 'Enabling…', 'blue', 'waiting for Keycloak'),
+        ('Approved', 'Pending', None, 'Enabling…', 'blue', 'Keycloak has not recorded the change yet.'),
+        ('Approved', 'Pending', ('EnablementFailed', M), 'Enablement failed', 'red', M),
+        ('Approved', 'Pending', ('DecisionNotAttributed', 'no decider is recorded'), 'Not applied', 'red', 'no decider is recorded'),
+        ('Approved', 'Pending', ('DecisionStampStale', 'the stamp is stale'), 'Not applied', 'red', 'the stamp is stale'),
+        ('Approved', 'Pending', ('DecisionByServiceAccount', 'a service account decided'), 'Not applied', 'red', 'a service account decided'),
+        ('Approved', 'Pending', ('SomethingNew', 'an unknown reason'), 'Not applied', 'red', 'an unknown reason'),
+        ('Rejected', 'Pending', ('DecisionNotAttributed', 'no decider is recorded'), 'Not applied', 'red', 'no decider is recorded'),
+        ('Approved', 'Enabled', None, 'Enabled', 'green', ''),
+        ('Approved', 'Enabled', ('EnablementFailed', M), 'Enabled', 'green', ''),
+        ('Rejected', 'Rejected', None, 'Rejected', 'gray', ''),
+        ('Approved', 'ClientGone', None, 'Client deleted', 'orange', 'The client was deleted in Keycloak after the decision.'),
+        ('Rejected', 'ClientGone', None, 'Client deleted', 'orange', 'The client was deleted in Keycloak after the decision.'),
+        ('Pending', 'ClientGone', None, 'Client deleted', 'orange', 'The client was deleted in Keycloak after the decision.'),
+        ('Pending', 'Enabled', None, 'Enabled', 'green', ''),
+        ('Pending', 'Rejected', None, 'Rejected', 'gray', ''),
+        ('Pending', 'Odd', ('Stuck', 'a message'), 'Odd', 'gray', 'a message'),
+    ]
+    for decision, phase, ready, label, color, tip in cases:
+        got = a_out([acr('d', '2026-12-01T09:00:00Z', decision, phase, decided_at='2026-12-02T00:00:00Z', ready=ready)])['decided'][0]
+        expect(f, f'{decision}/{phase}/{ready and ready[0]}: label, colour, hover text', (got['status'], got['statusColor'], got['statusTooltip']), (label, color, tip))
+    # the message is the one condition text that leaves: only the Ready one, never another condition's, never the whole condition
+    failed = a_out([acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Pending', decided_at='2026-12-02T00:00:00Z', ready=('EnablementFailed', M))])
+    blob = json.dumps(failed)
+    expect(f, 'the Ready message is on the wire; the other conditions and the reason are not', (M in blob, COND_MARKER in blob, 'EnablementFailed' in blob, 'conditions' in blob), (True, False, False, False))
+    row = by_key(a_cells('agent-clients-decided', failed)[0])
+    expect(f, 'the cell shows the tag with the message as hover', (row['status']['stringValue'], row['status']['color'], row['status'].get('tooltip')), ('Enablement failed', 'red', M))
+    long = a_out([acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Pending', decided_at='2026-12-02T00:00:00Z', ready=('EnablementFailed', 'm' * 900))])['decided'][0]['statusTooltip']
+    expect(f, 'a long message is cut to 500 characters', len(long), 500)
+    expect(f, 'a row of Decided: its cells and its order',
+           {k: v['stringValue'] for k, v in rows['c2d4'].items()},
+           {'clientId': U['c'], 'name': 'OpenClaw MCP', 'decision': 'Approved', 'status': 'Enabling…', 'decidedBy': 'admin',
+            'decided': '2026-12-05T17:55:00Z', 'note': ''})
+    expect(f, 'the decision time is a moment', rows['c2d4']['decided'].get('format'), 'moment')
+    expect(f, 'Never enabled is a tag on a Decided row too', {k: (r['note']['kind'], r['note']['stringValue']) for k, r in rows.items() if r['note']['kind'] == 'tag'},
+           {'e17b': ('tag', 'Never enabled')})
+    wd = CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']
+    expect(f, 'no row actions, no actions on Decided', [k for k in ('rowActions', 'rowActionsDisplay', 'actions') if k in wd], [])
+    expect(f, 'the Decided columns, in the mockup order', [c['title'] for c in wd['columns']], ['Client ID', 'Name (as sent)', 'Decision', 'Status', 'Decided by', 'Decided', 'Note'])
+    return f
+
+
+def check_agent_waiting_cells():
+    f = []
+    out = a_out(ACR_ITEMS)
+    rows = a_cells('agent-clients-waiting', out)
+    expect(f, 'the waiting table lists the same rows in the same order', [by_key(r)['clientId']['stringValue'] for r in rows], [U['a'], U['g'], U['b']])
+    first = by_key(rows[0])
+    expect(f, 'columns of a row', {k: v['stringValue'] for k, v in first.items()},
+           {'clientId': U['a'], 'name': 'OpenClaw MCP', 'callback': '127.0.0.1:53682', 'scopes': 'mcp, offline_access', 'registered': '2026-12-03T14:08:51Z',
+            'note': 'Never enabled', 'requestName': f'acr-{U["a"]}'})
+    expect(f, 'Registered is a time formatted ago (the full date to the second is its hover)', first['registered'].get('format'), 'ago')
+    expect(f, 'the name carries its full text as the tooltip', first['name'].get('tooltip'), 'OpenClaw MCP')
+    expect(f, 'Never enabled is a gray tag with its explanation', (first['note']['kind'], first['note']['color'], bool(first['note'].get('tooltip'))), ('tag', 'gray', True))
+    second = by_key(rows[2])
+    expect(f, 'the /oauth/mcp/callback form gives its port, and a scope in both lists is listed once', (second['callback']['stringValue'], second['scopes']['stringValue']),
+           ('127.0.0.1:41207', 'mcp, offline_access'))
+    expect(f, 'no tag where the request is not a cleanup candidate', (second['note']['kind'], second['note']['stringValue']), ('jsonSchemaType', ''))
+    cols = [c['valueKey'] for c in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['columns']]
+    expect(f, 'the columns, in the mockup order', cols, ['clientId', 'name', 'callback', 'scopes', 'registered', 'note'])
+    expect(f, 'the request name is a cell with no column', 'requestName' in cols, False)
+    # callback: the realm accepts only the loopback form; anything else shows nothing of it
+    odd = a_out([acr('a', '2026-12-03T14:08:51Z', redirects=['https://evil.example/cb', 'http://127.0.0.1:9/oauth/callback', 'http://127.0.0.1:7/oauth/mcp/callback', 'http://127.0.0.1:9/oauth/callback', 'http://127.0.0.1:x/oauth/callback', 5])])
+    expect(f, 'only loopback callbacks give a port: sorted, once each', odd['waiting'][0]['callback'], '127.0.0.1:7, 127.0.0.1:9')
+    bare = a_out([acr('a', '2026-12-03T14:08:51Z', redirects=[], default=(), optional=())])['waiting'][0]
+    expect(f, 'no callback and no scopes', (bare['callback'], bare['scopes']), ('', ''))
+    cb = by_key(a_cells('agent-clients-waiting', {'waiting': [bare]})[0])
+    expect(f, 'an empty one is a dash', (cb['callback']['stringValue'], cb['scopes']['stringValue']), ('—', '—'))
+    # the name: the client's own free text, cut to 200, a string, never markup
+    long_name = 'x' * 250
+    n = a_out([acr('a', '2026-12-03T14:08:51Z', name=long_name)])['waiting'][0]['name']
+    expect(f, 'a name is cut to 200 characters', len(n), 200)
+    multi = ('é' * 150 + '日本語' * 40 + '😀' * 30)
+    mn = a_out([acr('a', '2026-12-03T14:08:51Z', name=multi)])['waiting'][0]['name']
+    expect(f, 'the cut counts characters, not bytes: multi-byte text is cut at 200 characters', (mn, len(mn)), (multi[:200], 200))
+    mm = a_out([acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Pending', decided_at='2026-12-02T00:00:00Z', ready=('EnablementFailed', multi * 3))])['decided'][0]['statusTooltip']
+    expect(f, 'the Ready message is cut at 500 characters the same way', (mm, len(mm)), ((multi * 3)[:500], 500))
+    html = '<img src=x onerror=alert(1)>'
+    h = by_key(a_cells('agent-clients-waiting', a_out([acr('a', '2026-12-03T14:08:51Z', name=html)]))[0])
+    expect(f, 'markup is carried as text: a plain string cell, the same text as its tooltip', (h['name']['kind'], h['name']['type'], h['name']['stringValue'], h['name']['tooltip']),
+           ('jsonSchemaType', 'string', html, html))
+    nn = a_out([{**acr('a', '2026-12-03T14:08:51Z'), 'status': {'phase': 'Pending', 'clientName': {'a': 1}}}])['waiting'][0]['name']
+    expect(f, 'a name that is not a string is empty', nn, '')
+    return f
+
+
+def check_agent_search_is_a_server_side_prefix():
+    f = []
+    for q in ('bd81e2a0', 'BD81E2A0', '  Bd81E2a0 ', 'bd81e2a0-602d-463d-bf04-7e7088064555'):
+        out = a_out(ACR_ITEMS, {'q': q})
+        expect(f, f'q={q!r}: the one client, in Waiting', [r['clientId'] for r in out['waiting']], [U['a']])
+        expect(f, f'q={q!r}: none decided', (out['decidedCount'], [r['clientId'] for r in out['decided']]), (0, []))
+        expect(f, f'q={q!r}: the count follows the search', out['observingCount'], 0)
+    upper = acr('a', '2026-12-03T14:08:51Z')
+    upper['spec']['clientId'] = U['a'].upper()
+    expect(f, 'a client ID that is not lowercase is still found by a lowercase query', [r['clientId'] for r in a_out([upper], {'q': 'bd81e2a0'})['waiting']], [U['a'].upper()])
+    both = a_out(ACR_ITEMS, {'q': 'bd81'})
+    expect(f, 'a shorter prefix matches every client that starts with it, oldest first', [r['clientId'] for r in both['waiting']], [U['a'], U['g']])
+    hit = a_out(ACR_ITEMS, {'q': '9A3E'})
+    expect(f, 'the search applies to Decided as well', ([r['clientId'] for r in hit['waiting']], [r['clientId'] for r in hit['decided']]), ([], [U['d']]))
+    obs = a_out(ACR_ITEMS, {'q': '2222'})
+    expect(f, 'and to the count of registrations still being read', (obs['observingCount'], obs['waitingCount'], obs['decidedCount']), (1, 0, 0))
+    expect(f, 'a match in the middle of the ID is not a match', a_out(ACR_ITEMS, {'q': '602d'})['waitingCount'], 0)
+    expect(f, 'a match on the name is not a match (the name proves nothing)', a_out(ACR_ITEMS, {'q': 'openclaw'})['waitingCount'], 0)
+    expect(f, 'an empty or blank query is no search', (a_out(ACR_ITEMS, {'q': ''})['waitingCount'], a_out(ACR_ITEMS, {'q': '   '})['waitingCount'], a_out(ACR_ITEMS, {'q': 5})['waitingCount']), (3, 3, 3))
+    none = a_out(ACR_ITEMS, {'q': 'ffffffff'})
+    expect(f, 'no match: the sentences name the search', (none['waitingEmptyText'], none['decidedEmptyText'], none['searchQuery']),
+           ('No waiting client starts with ffffffff.', 'No decided client starts with ffffffff.', 'ffffffff'))
+    # the metacharacters of a regular expression or a jq string are literal
+    expect(f, 'regex characters are literal', (a_out(ACR_ITEMS, {'q': '.*'})['waitingCount'], a_out(ACR_ITEMS, {'q': '"'})['waitingCount']), (0, 0))
+    para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-none-decided', none, {'q': 'ffffffff'}, 'none decided under a search')['spec']['widgetData']['text']
+    expect(f, 'the Decided card says it', para, 'No decided client starts with ffffffff.')
+    s = CHART_ON.get('Input', 'agent-clients-search')['spec']
+    expect(f, 'the search box writes ?q= and declares it', (s['widgetData']['name'], s['widgetData']['queryParam'], s['keyExtras']), ('q', 'q', ['q']))
+    expect(f, 'the search is a server-side extra: the RESTAction reads .q and no widget filters', 'startswith($q)' in CHART_ON.get('RESTAction', ARA)['spec']['filter'], True)
+    return f
+
+
+def check_agent_whitelist():
+    f = []
+    out = a_out(ACR_ITEMS)
+    blob = json.dumps(out)
+    expect(f, 'no condition and no annotation leaves the server', [m for m in (COND_MARKER, ANN_MARKER, 'conditions', 'annotations', 'access.krateo.io') if m in blob], [])
+    expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
+           [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusTooltip',
+                          'neverEnabled', 'decidedBy', 'decidedAt']))])
+    shown = json.dumps(a_cells('agent-clients-waiting', out)) + json.dumps(a_cells('agent-clients-decided', out))
+    expect(f, 'no cell carries one either', [m for m in (COND_MARKER, ANN_MARKER) if m in shown], [])
+    # a field the RESTAction does not name does not appear, even when it is in the object
+    odd = acr('a', '2026-12-03T14:08:51Z')
+    odd['spec']['secretNote'] = 'spec-extra-marker'
+    odd['status']['keycloakInternalId'] = 'status-extra-marker'
+    odd['status']['clientSecret'] = 'client-secret-marker'
+    got = json.dumps(a_out([odd]))
+    expect(f, 'a spec or status field that is not in a column is not on the wire', [m for m in ('spec-extra-marker', 'status-extra-marker', 'client-secret-marker') if m in got], [])
+    return f
+
+
+def a_refusal(body):
+    action = {a['id']: a for a in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['actions']['rest']}['reject']
+    return tbi.jq(action['errorMessage'].strip()[2:-1], {'response': body})
+
+
+AGUARD = 'the request is not ready to decide yet: its client details are still being read'
+AFINAL = 'the request is decided already: a decision is final'
+AKYVERNO = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'code': 400,
+            'message': 'admission webhook "nvpol.validate.kyverno.svc-fail" denied the request: ' + APREFIX + ' ' + AGUARD}
+
+
+def check_agent_refusal_is_the_guards_sentence():
+    f = []
+    expect(f, 'the not-ready sentence, the prefix cut', a_refusal(AKYVERNO), AGUARD)
+    expect(f, 'the decided-already sentence', a_refusal({'message': f'{APREFIX} {AFINAL}'}), AFINAL)
+    expect(f, 'the RBAC refusal is shown as it came', a_refusal(RBAC_BODY), RBAC_BODY['message'])
+    expect(f, 'the People policy\'s prefix is not this tab\'s: not cut', a_refusal({'message': f'{PREFIX} {GUARD}'}), f'{PREFIX} {GUARD}')
+    expect(f, 'no message is empty', a_refusal({}), '')
+    expect(f, 'a message with no wrapper is shown as it came', a_refusal({'message': 'the server is on fire'}), 'the server is on fire')
+    where = []
+    for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates'))):
+        text = open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()
+        n = len(re.findall(r'agent-client-request-decided-by failed:', text))
+        if n:
+            where.append((name, n))
+    expect(f, 'the Kyverno prefix of this tab is written in one file, once', where, [('_access-requests.tpl', 1)])
+    both = {a['errorMessage'] for a in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['actions']['rest']}
+    expect(f, 'both actions use the same refusal', len(both), 1)
+    return f
+
+
+def check_agent_decision_is_one_merge_patch():
+    f = []
+    table = CHART_ON.get('Table', 'agent-clients-waiting')
+    wd, refs = table['spec']['widgetData'], table['spec']['resourcesRefs']['items']
+    expect(f, 'buttons, Approve first, Reject the danger one', (wd['rowActionsDisplay'], [(a['actionId'], a['label'], a.get('danger', False)) for a in wd['rowActions']]),
+           ('buttons', [('approve', 'Approve', False), ('reject', 'Reject', True)]))
+    expect(f, 'one static target: PATCH on a sentinel that is never a request',
+           [{k: r[k] for k in ('id', 'apiVersion', 'resource', 'name', 'namespace', 'verb')} for r in refs],
+           [{'id': 'decide-agent-client-request', 'apiVersion': 'identity.krateo.io/v1alpha1', 'resource': 'agentclientrequests', 'name': 'select-an-agent-client',
+             'namespace': NS, 'verb': 'PATCH'}])
+    expect(f, 'the sentinel is not a name a request takes (acr-<uuid>)', bool(re.match(r'^acr-[0-9a-f-]{36}$', refs[0]['name'])), False)
+    actions = {a['id']: a for a in wd['actions']['rest']}
+    expect(f, 'two rest actions, the ones the row actions name', sorted(actions), ['approve', 'reject'])
+    out = a_out(ACR_ITEMS)
+    row = by_key(a_cells('agent-clients-waiting', out)[0])
+    values = {k: c['stringValue'] for k, c in row.items()}
+    expect(f, 'the row\'s request name is acr-<clientId>', values['requestName'], f'acr-{U["a"]}')
+    for aid, decision in (('approve', 'Approved'), ('reject', 'Rejected')):
+        a = actions[aid]
+        expect(f, f'{aid}: the target ref', a['resourceRefId'], 'decide-agent-client-request')
+        expect(f, f'{aid}: merge-patch content type', [h for h in a['headers'] if h.lower().startswith('content-type')], ['Content-Type: application/merge-patch+json'])
+        expect(f, f'{aid}: the action payload is only spec.decision', a['payload'], {'spec': {'decision': decision}})
+        expect(f, f'{aid}: the body the frontend sends', wire_body(a, refs[0].get('payload'), values),
+               {'metadata': {'name': values['requestName'], 'namespace': NS}, 'spec': {'decision': decision}})
+        expect(f, f'{aid}: no annotation or stamp in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'decided-value', 'annotations') if m in json.dumps({k: v for k, v in a.items() if k != 'errorMessage'})], [])
+    expect(f, 'confirmations, with the okLabel of the row button',
+           {k: actions[k]['confirmation'] for k in actions},
+           {'approve': {'title': 'Enable this agent client?', 'okLabel': 'Approve',
+                        'message': 'Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.'},
+            'reject': {'title': 'Reject this agent client?', 'okLabel': 'Reject',
+                       'message': 'The client stays disabled in Keycloak; it is not deleted. A decision is final.'}})
+    expect(f, 'success messages', (actions['approve']['successMessage'], actions['reject']['successMessage']), ('Client approved. Keycloak is enabling it.', 'Client rejected'))
+    expect(f, 'the tab\'s words', ([CHART_ON.get('Card', n)['spec']['widgetData']['title'] for n in ('agent-clients-waiting-card', 'agent-clients-decided-card')],
+                                   [c['title'] for c in wd['columns']]),
+           (['Waiting for a decision', 'Decided'], ['Client ID', 'Name (as sent)', 'Callback', 'Scopes', 'Registered', 'Note']))
+    return f
+
+
+def check_agent_read_is_the_callers_and_not_continued():
+    f = []
+    steps = CHART_ON.get('RESTAction', ARA)['spec']['api']
+    expect(f, 'one list step', [s['name'] for s in steps], ['requests'])
+    expect(f, 'neither continueOnError nor errorKey: a refused read fails the RESTAction', [k for k in ('continueOnError', 'errorKey') if k in steps[0]], [])
+    try:
+        tbi.resolve(CHART_ON, ARA, {'requests': 'ERROR'}, {})
+        f.append('a denied read (403/404) resolved to rows instead of failing the RESTAction')
+    except RuntimeError as exc:
+        if 'does not continue on error' not in str(exc):
+            f.append(f'a denied read failed for another reason: {exc}')
+    expect(f, 'the caller\'s own read: a bare path, no endpointRef, no userAccessFilter', [k for k in ('endpointRef', 'userAccessFilter') if k in steps[0]], [])
+    expect(f, 'the one namespace, the one kind', steps[0]['path'], f'/apis/identity.krateo.io/v1alpha1/namespaces/{NS}/agentclientrequests')
+    expect(f, 'the People RESTAction does not read the new kind (a 404 here cannot break People)',
+           'agentclientrequests' in json.dumps(CHART_ON.get('RESTAction', RA)['spec']), False)
+    ann = CHART_ON.get('RESTAction', ARA)['metadata']['annotations']
+    expect(f, 'the read exemption is declared, with its reason', (ann.get('krateo.io/admin-read-exempt'), bool(ann.get('krateo.io/admin-read-exempt-reason'))),
+           ('identity.krateo.io/agentclientrequests', True))
+    wann = CHART_ON.get('Table', 'agent-clients-waiting')['metadata']['annotations']
+    expect(f, 'the write exemption is declared, with its reason', (wann.get('krateo.io/admin-write-exempt'), bool(wann.get('krateo.io/admin-write-exempt-reason'))),
+           ('decide-agent-client-request', True))
+    return f
+
+
+def check_agent_cell_contract():
+    f = []
+    allowed = {'jsonSchemaType', 'icon', 'widget', 'tag', 'bar', 'conditions', 'span'}
+    out = a_out(ACR_ITEMS)
+    for name in ('agent-clients-waiting', 'agent-clients-decided'):
+        for row in a_cells(name, out):
+            for c in row:
+                if c['kind'] not in allowed or 'valueKey' not in c or (c['kind'] == 'jsonSchemaType' and c.get('type') != 'string'):
+                    f.append(f'{name}: a cell outside the contract: {c}')
+    return f
+
+
+def check_agent_drift_guard_with_the_flag_on():
+    """The Role of identity-lifecycle >= 0.7.1, rendered with agentClientRequests.enabled, grants exactly what the flag-on page needs. Returns (problems, skipped)."""
+    role, why = render_deciders_role(AGENT_IL_FLOOR, AGENT_IL_VALUES)
+    if role == SKIP:
+        return [], f'identity-lifecycle {AGENT_IL_FLOOR} cannot be pulled yet ({why}); the guard did NOT run'
+    return drift(role, needed_kinds(CHART_ON.docs)), None
+
+
+def check_agent_drift_guard_has_teeth():
+    f = []
+    needed = needed_kinds(CHART_ON.docs)
+    expect(f, 'the flag-on page needs the old kinds, plus tabs and inputs, plus agentclientrequests',
+           {g: sorted(v) for g, v in sorted(needed.items())},
+           {'widgets.templates.krateo.io': ['buttons', 'cards', 'flexes', 'inputs', 'pageheaders', 'paragraphs', 'tables', 'tabs'], 'templates.krateo.io': ['restactions'],
+            'identity.krateo.io': ['accessrequests', 'agentclientrequests']})
+    good = {'rules': [
+        {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
+        {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']},
+        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests', 'agentclientrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update']}]}
+    expect(f, 'a matching Role has no drift', drift(good, needed), [])
+    for kind in ('tabs', 'inputs'):
+        short = copy.deepcopy(good)
+        short['rules'][0]['resources'].remove(kind)
+        expect(f, f'a Role without {kind}', drift(short, needed), [f'the Role does not grant widgets.templates.krateo.io/{kind}, which the page uses'])
+    no_acr = copy.deepcopy(good)
+    no_acr['rules'][2]['resources'] = ['accessrequests']
+    expect(f, 'a Role without agentclientrequests', drift(no_acr, needed), ['the Role does not grant identity.krateo.io/agentclientrequests, which the page uses'])
+    ro = copy.deepcopy(good)
+    ro['rules'][2]['verbs'] = ['get', 'list', 'watch']
+    expect(f, 'a Role that cannot patch', sorted(drift(ro, needed)),
+           sorted(['identity.krateo.io/accessrequests: verbs [\'get\', \'list\', \'watch\'], want at least [get, list, patch, watch]',
+                   'identity.krateo.io/agentclientrequests: verbs [\'get\', \'list\', \'watch\'], want at least [get, list, patch, watch]']))
+    # With the flag OFF the page needs none of the new kinds: today's Role (0.6.5) is still exactly right for it
+    off = needed_kinds(CHART.docs)
+    expect(f, 'with the flag off the page needs none of the tab\'s kinds', ('tabs' in off['widgets.templates.krateo.io'], 'inputs' in off['widgets.templates.krateo.io'], 'agentclientrequests' in off['identity.krateo.io']),
+           (False, False, False))
+    return f
+
+
+def render_text(chart_dir, sets=()):
+    """`helm template` output as bytes-as-text, the CHART_VERSION placeholder stamped as tbi.render does."""
+    import shutil
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'chart')
+        shutil.copytree(chart_dir, staged)
+        meta = os.path.join(staged, 'Chart.yaml')
+        text = open(meta, encoding='utf-8').read()
+        open(meta, 'w', encoding='utf-8').write(text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
+        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', tbi.NS] + [a for s in sets for a in ('--set', s)], capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            raise RuntimeError(f'helm template failed: {proc.stderr.strip()[:300]}')
+        return proc.stdout
+
+
+AGENT_IL_FLOOR = '0.7.1'
+AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
+  enabled: true
+  kog:
+    configurationRef: {name: kc-config, namespace: krateo-system}
+"""
+
+
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server,
           check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups,
-          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth]
+          check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
+          check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
+          check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
+          check_agent_decision_is_one_merge_patch, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
 
 
 def main():
@@ -539,6 +1086,8 @@ def main():
     if args:
         CHART_DIR = args[0]
     CHART = tbi.Chart(tbi.render(CHART_DIR))
+    global CHART_ON
+    CHART_ON = tbi.Chart(tbi.render(CHART_DIR, ('agentClients.enabled=true',)))
     failed = 0
     for check in CHECKS:
         try:
@@ -557,7 +1106,15 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    total = len(CHECKS) + (0 if skipped else 1)
+    problems, skipped_on = check_agent_drift_guard_with_the_flag_on()
+    if skipped_on:
+        print(f'[SKIP] deciders role matches the page with the Agent clients tab: {skipped_on}')
+    else:
+        print(f'[{"FAIL" if problems else "PASS"}] deciders role matches the page with the Agent clients tab (identity-lifecycle {AGENT_IL_FLOOR})')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    total = len(CHECKS) + (0 if skipped else 1) + (0 if skipped_on else 1)
     if crds_dir:
         total += 1
         # Every static widget too: the page root, the header and the paragraph are validated as rendered.
@@ -568,6 +1125,16 @@ def main():
         for kind, name in (('Card', 'access-requests-waiting-card'), ('Card', 'access-requests-decided-card'),
                            ('Table', 'access-requests-waiting'), ('Table', 'access-requests-decided')):
             tbi.resolved_widget(CHART, kind, name, out, {}, f'{kind} {name} (rows)')
+        # The Agent clients tab, flag on: every static widget, then the data widgets with rows, with no row, and under a search.
+        for d in CHART_ON.docs:
+            if d['apiVersion'].startswith('widgets.templates.krateo.io/') and not d['spec'].get('widgetDataTemplate'):
+                tbi.RESOLVED.append((f'{d["kind"]} {d["metadata"]["name"]} (flag on)', d))
+        aout = a_out(ACR_ITEMS)
+        for q, o in (('', aout), ('ffffffff', a_out(ACR_ITEMS, {'q': 'ffffffff'})), ('', a_out([]))):
+            for kind, name in (('Card', 'agent-clients-waiting-card'), ('Card', 'agent-clients-decided-card'), ('Table', 'agent-clients-waiting'),
+                               ('Table', 'agent-clients-decided'), ('Paragraph', 'agent-clients-none-waiting'), ('Paragraph', 'agent-clients-none-decided'),
+                               ('Paragraph', 'agent-clients-observing')):
+                tbi.resolved_widget(CHART_ON, kind, name, o, {'q': q} if q else {}, f'{kind} {name} (agent clients, q={q!r}, {o["waitingCount"]} waiting)')
         problems = tbi.validate_resolved(crds_dir)
         print(f'[{"FAIL" if problems else "PASS"}] {len(tbi.RESOLVED)} resolved widgets validate against their CRDs')
         for p in dict.fromkeys(problems):

@@ -65,7 +65,7 @@ ABSENT = object()
 # Rendering and evaluation
 # ---------------------------------------------------------------------------------------------
 
-def render(chart_dir):
+def render(chart_dir, sets=()):
     with tempfile.TemporaryDirectory() as tmp:
         staged = os.path.join(tmp, 'chart')
         shutil.copytree(chart_dir, staged)
@@ -73,7 +73,7 @@ def render(chart_dir):
         text = open(meta, encoding='utf-8').read()
         open(meta, 'w', encoding='utf-8').write(
             text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', NS],
+        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', NS] + [a for s in sets for a in ('--set', s)],
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise SystemExit(f'helm template failed:\n{proc.stderr.strip()}')

@@ -70,35 +70,40 @@ def check(role, bind, reads, name):
 
 
 def check_exemptions():
-    """The read exemption (see _admin_reads.py) is narrow and can fail in both directions, on the Access requests page's own render."""
+    """The read exemption (see _admin_reads.py) is narrow and can fail in both directions, on the Access requests page's own render (with the Agent clients tab on)."""
     f = []
     docs = ar.render('access-requests-page')
-    key = ('identity.krateo.io', 'accessrequests')
-    reads, _, _, exempted, bad = ar.derive_docs(docs)
-    if key in reads or bad or [(e[1], e[2]) for e in exempted] != [key]:
-        f.append(f'the page chart\'s exemption is not honoured as declared: reads={sorted(reads)} exempted={exempted} bad={bad}')
+    # (RESTAction, the one kind it exempts, a sibling kind of the same group that must still be derived)
+    for ra_name, key, sibling in (('access-requests', ('identity.krateo.io', 'accessrequests'), 'accessrequestsubmissions'),
+                                  ('agent-client-requests', ('identity.krateo.io', 'agentclientrequests'), 'agentclientrequestsubmissions')):
+        label = f'{ra_name}: '
+        only = [d for d in docs if d['kind'] != 'RESTAction' or d['metadata']['name'] == ra_name]
+        reads, _, _, exempted, bad = ar.derive_docs(only)
+        if key in reads or bad or [(e[1], e[2]) for e in exempted] != [key]:
+            f.append(f'{label}the page chart\'s exemption is not honoured as declared: reads={sorted(reads)} exempted={exempted} bad={bad}')
 
-    def derived(fn):
-        d = copy.deepcopy(docs)
-        fn(next(x for x in d if x['kind'] == 'RESTAction'))
-        r, _, _, _, b = ar.derive_docs(d)
-        return r, b
+        def derived(fn, ra_name=ra_name):
+            d = copy.deepcopy(only)
+            fn(next(x for x in d if x['kind'] == 'RESTAction' and x['metadata']['name'] == ra_name))
+            r, _, _, _, b = ar.derive_docs(d)
+            return r, b
 
-    r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_ANN))
-    if key not in r:
-        f.append('CONTROL FAILED: without the exemption the accessrequests read is not derived (so the guard would not fail)')
-    r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_REASON_ANN))
-    if key not in r or not b:
-        f.append('CONTROL FAILED: an exemption with no reason must exempt nothing and be a finding')
-    r, b = derived(lambda ra: ra['metadata']['annotations'].update({ar.EXEMPT_ANN: 'identity.krateo.io/accessrequests,example.io/gadgets'}))
-    if key in r or not any('example.io/gadgets' in x for x in b):
-        f.append('CONTROL FAILED: a stale exemption (nothing reads it) must be a finding')
-    r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': '/api/v1/namespaces/x/pods', 'verb': 'GET'}))
-    if ('', 'pods') not in r or key in r:
-        f.append('CONTROL FAILED: the exemption must cover only identity.krateo.io/accessrequests, not another read of the same RESTAction')
-    r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': '/apis/identity.krateo.io/v1alpha1/namespaces/x/accessrequestsubmissions', 'verb': 'GET'}))
-    if ('identity.krateo.io', 'accessrequestsubmissions') not in r:
-        f.append('CONTROL FAILED: a sibling kind of the exempt group must still be derived')
+        group, plural = key
+        r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_ANN))
+        if key not in r:
+            f.append(f'{label}CONTROL FAILED: without the exemption the {plural} read is not derived (so the guard would not fail)')
+        r, b = derived(lambda ra: ra['metadata']['annotations'].pop(ar.EXEMPT_REASON_ANN))
+        if key not in r or not b:
+            f.append(f'{label}CONTROL FAILED: an exemption with no reason must exempt nothing and be a finding')
+        r, b = derived(lambda ra: ra['metadata']['annotations'].update({ar.EXEMPT_ANN: f'{group}/{plural},example.io/gadgets'}))
+        if key in r or not any('example.io/gadgets' in x for x in b):
+            f.append(f'{label}CONTROL FAILED: a stale exemption (nothing reads it) must be a finding')
+        r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': '/api/v1/namespaces/x/pods', 'verb': 'GET'}))
+        if ('', 'pods') not in r or key in r:
+            f.append(f'{label}CONTROL FAILED: the exemption must cover only {group}/{plural}, not another read of the same RESTAction')
+        r, b = derived(lambda ra: ra['spec']['api'].append({'name': 'other', 'path': f'/apis/{group}/v1alpha1/namespaces/x/{sibling}', 'verb': 'GET'}))
+        if (group, sibling) not in r:
+            f.append(f'{label}CONTROL FAILED: a sibling kind of the exempt group must still be derived')
     return f
 
 

@@ -48,7 +48,10 @@ NS = 'krateo-system'
 READ_VERBS = ['get', 'list', 'watch']
 # Flag states under which every stage is rendered (the same ones lint-caller-cluster-reads uses).
 EXTRA_VALUES = {'portal': ['observability.snowplowSli=true', 'enableIncidentResponse=true'],
-                'observability-page': ['observability.reconcileTracing=true']}
+                'observability-page': ['observability.reconcileTracing=true'],
+                # The Agent clients tab (its RESTAction reads agentclientrequests, a deciders-only read) exists only with the flag on: render it, so its exemption is
+                # derived and tested, and a read added there without one fails here.
+                'access-requests-page': ['agentClients.enabled=true']}
 EXCLUDED_CHARTS = ('builder-publish',)
 
 
