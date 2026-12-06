@@ -8,6 +8,8 @@
        approved.digest    the record's validated.digest (the guard requires it to equal chart.digest)
        approved.metering  the record's chart.metering, or `host` when the record has none. ALWAYS written, explicitly: the guard refuses an approval whose
                           metering is not the submission's, and billing follows what was approved
+       approved.usage     the record's chart.usage (the exact string the card shows), written when the record has chart.usage; `null` (a merge-patch delete) when it has none but the earlier approval carried approved.usage (an omitted key would KEEP the old value and rule 25 would refuse); omitted only when neither side has one: the guard (rule 25, blueprint-rollout
+                          >= 0.2.98) refuses an approval whose approved.usage differs from the record's chart.usage at that moment, absent on both sides being equal
      The form is offered only when every check of `approval` holds (approval.can); the guard stays the authority, and its refusal is shown from its prefix
      on (the same text Register and Expose show). The form has no field: the card lists exactly what is being approved. */}}
 kind: Form

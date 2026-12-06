@@ -120,7 +120,7 @@ def main():
     # --- the name, and the states
     check('nothing typed: the form', state({})['state'], 'form')
     s = state({'url': URL, 'version': '0.3.1'}, resolve=OK)
-    check('resolved: the name is the last segment, the pin carries the digest the service gave', (s['state'], s['name'], s['pin']), ('resolved', 'blueprint-a', {'url': URL, 'version': '0.3.1', 'digest': DIGEST}))
+    check('resolved: the name is the last segment, the pin carries the digest the service gave', (s['state'], s['name'], s['pin']), ('resolved', 'blueprint-a', {'url': URL, 'version': '0.3.1', 'digest': DIGEST, 'metering': '', 'usage': ''}))
     check('a tag in the URL is not part of the name', state({'url': URL + ':0.3.1', 'version': '0.3.1'}, resolve=OK)['name'], 'blueprint-a')
     check('?name= wins', state({'name': 'other-name', 'url': URL, 'version': '0.3.1'}, resolve=OK)['name'], 'other-name')
     for label, url in (('uppercase', 'oci://r.example.com/charts/Blueprint_A'), ('underscore', 'oci://r.example.com/charts/blueprint_a')):
@@ -168,8 +168,8 @@ def main():
           ('${ "/api/v1/namespaces/krateo-blueprint-records/configmaps/blueprint-record-" + .name }', False))
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     portal_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'portal', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1').replace('SOURCE_REF', 'x').replace('APP_VERSION', '0'))['annotations']
-    check('the render-service floor that returns the digest is declared (blueprint-render-service >= 0.6.0)', chart_meta.get('krateo.io/requires-blueprint-render-service'), '>= 0.6.0')
-    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.95', False))
+    check('the render-service floor that returns the digest, `values` and `annotations` is declared (blueprint-render-service >= 0.7.0; 0.6.0 returns the digest only)', chart_meta.get('krateo.io/requires-blueprint-render-service'), '>= 0.7.0')
+    check('the blueprint-rollout floor is on the page chart that needs it, never on the portal', (chart_meta.get('krateo.io/requires-blueprint-rollout'), 'krateo.io/requires-blueprint-rollout' in portal_meta), ('>= 0.2.98', False))
     check('the record is read by name, only for a valid name', (len(jq(rit, {'name': 'blueprint-a'})), jq(rit, {'name': 'Bad Name'}), jq(rit, {})), (1, [], []))
 
     # --- the widgets per state

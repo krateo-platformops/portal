@@ -9,6 +9,10 @@
      registered.by (the caller's username, as snowplow hands it, unchanged) and chart.at is stamped at click time the same way registered.at is. The
      guard refuses a create where chart.by != registered.by or chart.at is empty. registered.* and chart.url are immutable after create.
 
+     chart.metering and chart.usage (rules 19 to 22, blueprint-rollout >= 0.2.98) are written WITH them, from what the render service (>= 0.7.0) answers about the chart: the annotation
+     `krateo.io/metering` (no key at all when it is absent, never the string host) and the default values' `blueprintContract.usage.metrics`, validated and serialised by the
+     state RESTAction; a chart whose declaration is invalid is never offered for Register.
+
      FUTURE FLOW, not built here: submitting a NEW version of a registered blueprint is an UPDATE that writes chart.version, chart.digest,
      chart.by (= the requester, the guard compares it with the admission user) and chart.at (a new time) together, and nothing else of the
      chart.* keys alone: the guard refuses chart.by / chart.at changing without a version or digest change, and a version change that leaves
@@ -52,7 +56,7 @@ spec:
         onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.metadata.name | ltrimstr("blueprint-record-")) }'
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: { "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } } }'
+    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: ({ "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } + (if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end) + (if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)) } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
