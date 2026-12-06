@@ -219,8 +219,19 @@ def main():
           [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [
               {'text': 'Added: gpu.hours · h · counter', 'note': note}, {'text': 'Removed: queue.depth · messages · gauge'},
               {'text': 'Changed: storage.used: unit was MiB, now GiB'}, {'text': 'Changed: vcpu.used: kind was counter, now gauge'}]}])
-    check('box in the waiting view: the same item, with the wording for a viewer who has no Approve button', (lambda i: (i[0]['label'], i[0].get('note')))(bitems(st(usage=new, approved=ok_approval(usage=old), groups=('devs',)))),
-          ('Usage changed since the approved version 1.4.1', 'Approving covers the full list in the Usage row, not only the changes.'))
+    sw_ = st(usage=new, approved=ok_approval(usage=old), groups=('devs',))
+    check('box in the waiting view: the same item; its note is the stays sentence, then the wording for a viewer who has no Approve button', (lambda i: (i[0]['label'], i[0].get('note')))(bitems(sw_)),
+          ('Usage changed since the approved version 1.4.1', '1.4.1 stays approved until 1.4.2 is. Approving covers the full list in the Usage row, not only the changes.'))
+    same = A.state(record=A.rec(version='1.4.2', extra={'chart.usage': new}, approved=ok_approval(version='1.4.2', usage=old)), username='lin', groups=())
+    check('box in the waiting view, a same-version change: the same-version wording of stays', bitems(same)[0].get('note'),
+          'The current approval of 1.4.2 stays in force until this resubmission is approved. Approving covers the full list in the Usage row, not only the changes.')
+    wait_ = D[('Alert', 'blueprint-approve-waiting')]
+    desc = lambda s: A.tpl(wait_, s, 'description')  # noqa: E731
+    check('waiting view with a box: the stays sentence is in the box, not repeated in the line', 'stays' in desc(sw_), False)
+    nodiff = A.state(record=A.rec(version='1.4.3', digest=A.D2, validated=('1.4.3', A.D2), approved=ok_approval()), username='lin', groups=())
+    check('waiting view with no usage diff: the stays sentence is its own text in the line, after the usual sentence',
+          desc(nodiff), 'Version 1.4.3 is waiting for a rollout approver. Only members of admins can approve it. 1.4.1 stays approved until 1.4.3 is.')
+    check('waiting view, nothing approved yet: the line is unchanged', desc(st(groups=('devs',))), 'Version 1.4.2 is waiting for a rollout approver. Only members of admins can approve it.')
     check('box: no section (a section would draw a second heading over the label)', ['section' in i for i in sdb], [False])
     check('box: a rename is a Removed line plus an Added line (with its note), never Changed', bitems(ren)[0]['lines'], [{'text': 'Added: new.name · GiB · gauge', 'note': note}, {'text': 'Removed: old.name · GiB · gauge'}])
     check('box: 11 differences are 11 lines of the one item, folded by the widget at 5 (none dropped)', (len(bitems(sb)[0]['lines']), bitems(sb)[0].get('foldAfter')), (11, 5))
@@ -259,8 +270,11 @@ MUTATIONS = {
     'a changed usage still counts as approved': ('templates/restaction.blueprint-onboard-state.yaml', ' and $au == $cu)) as $approved', '))  as $approved'),
     'the box shown on a first submission': ('templates/restaction.blueprint-onboard-state.yaml', 'if $ad == "" or $cu == $au then null', 'if $cu == $au then null'),
     'the box loses its title (label dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', 'label: $d.title, ', 'label: "Changes", '),
+    'the box drops the stays sentence in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', '(if (.approval.stays // "") != "" then .approval.stays + " " else "" end) + ', ''),
+    'the waiting line drops the stays sentence when there is no diff': ('templates/alert.blueprint-approve-waiting.yaml', ' + (if (.approval.stays // "") != "" and (.approval.usageDiff // null) == null then " " + .approval.stays else "" end)', ''),
+    'the waiting line repeats the stays sentence even with a box': ('templates/alert.blueprint-approve-waiting.yaml', ' and (.approval.usageDiff // null) == null then', ' then'),
     'the box loses its closing note': ('templates/descriptions.blueprint-usage-diff.yaml', ', note: (if $v == "waiting"', ', xnote: (if $v == "waiting"'),
-    'the box says the approve wording in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', 'if $v == "waiting" or $v == "unknown" then "Approving covers', 'if false then "Approving covers'),
+    'the box says the approve wording in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', 'if $v == "waiting" or $v == "unknown" then ((if', 'if false then ((if'),
     'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', ' foldAfter: 5, note: (if $v', ' note: (if $v'),
     'the box drops the Added note': ('templates/descriptions.blueprint-usage-diff.yaml', 'if (.note // "") != "" then { note: .note }', 'if false then { note: .note }'),
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),

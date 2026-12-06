@@ -21,6 +21,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval.usageDiff // null) as $d | (.approval.view // "") as $v | if $d == null then [] else [ { label: $d.title, lines: [ (($d.shown // []) + ($d.more // []))[] | { text: (.label + ": " + .line) } + (if (.note // "") != "" then { note: .note } else {} end) ], foldAfter: 5, note: (if $v == "waiting" or $v == "unknown" then "Approving covers the full list in the Usage row, not only the changes." else "You are approving the full list in the Usage row, not only the changes." end) } ] end }'
+    expression: '${ (.approval.usageDiff // null) as $d | (.approval.view // "") as $v | if $d == null then [] else [ { label: $d.title, lines: [ (($d.shown // []) + ($d.more // []))[] | { text: (.label + ": " + .line) } + (if (.note // "") != "" then { note: .note } else {} end) ], foldAfter: 5, note: (if $v == "waiting" or $v == "unknown" then ((if (.approval.stays // "") != "" then .approval.stays + " " else "" end) + "Approving covers the full list in the Usage row, not only the changes.") else "You are approving the full list in the Usage row, not only the changes." end) } ] end }'
   resourcesRefs:
     items: []
