@@ -215,10 +215,13 @@ def main():
     box = D[('Descriptions', 'blueprint-usage-diff')]
     bitems = lambda s: A.tpl(box, s, 'items')  # noqa: E731
     sdb = bitems(sd)
-    check('box: one item, titled by its section with the approved version, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
-          [{'label': 'Changes', 'section': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'lines': [
+    check('box: one item, titled by its own label with the approved version, closing with the full-list note, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
+          [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [
               {'text': 'Added: gpu.hours · h · counter', 'note': note}, {'text': 'Removed: queue.depth · messages · gauge'},
               {'text': 'Changed: storage.used: unit was MiB, now GiB'}, {'text': 'Changed: vcpu.used: kind was counter, now gauge'}]}])
+    check('box in the waiting view: the same item, with the wording for a viewer who has no Approve button', (lambda i: (i[0]['label'], i[0].get('note')))(bitems(st(usage=new, approved=ok_approval(usage=old), groups=('devs',)))),
+          ('Usage changed since the approved version 1.4.1', 'Approving covers the full list in the Usage row, not only the changes.'))
+    check('box: no section (a section would draw a second heading over the label)', ['section' in i for i in sdb], [False])
     check('box: a rename is a Removed line plus an Added line (with its note), never Changed', bitems(ren)[0]['lines'], [{'text': 'Added: new.name · GiB · gauge', 'note': note}, {'text': 'Removed: old.name · GiB · gauge'}])
     check('box: 11 differences are 11 lines of the one item, folded by the widget at 5 (none dropped)', (len(bitems(sb)[0]['lines']), bitems(sb)[0].get('foldAfter')), (11, 5))
     check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
@@ -255,8 +258,10 @@ MUTATIONS = {
     'the Added note dropped': ('templates/restaction.blueprint-onboard-state.yaml', "note: \"New meter: it's billed only once the price list includes it.\"", 'note: ""'),
     'a changed usage still counts as approved': ('templates/restaction.blueprint-onboard-state.yaml', ' and $au == $cu)) as $approved', '))  as $approved'),
     'the box shown on a first submission': ('templates/restaction.blueprint-onboard-state.yaml', 'if $ad == "" or $cu == $au then null', 'if $cu == $au then null'),
-    'the box loses its title (section dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', 'section: $d.title, ', ''),
-    'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', ' ], foldAfter: 5 } ] end }', ' ] } ] end }'),
+    'the box loses its title (label dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', 'label: $d.title, ', 'label: "Changes", '),
+    'the box loses its closing note': ('templates/descriptions.blueprint-usage-diff.yaml', ', note: (if $v == "waiting"', ', xnote: (if $v == "waiting"'),
+    'the box says the approve wording in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', 'if $v == "waiting" or $v == "unknown" then "Approving covers', 'if false then "Approving covers'),
+    'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', ' foldAfter: 5, note: (if $v', ' note: (if $v'),
     'the box drops the Added note': ('templates/descriptions.blueprint-usage-diff.yaml', 'if (.note // "") != "" then { note: .note }', 'if false then { note: .note }'),
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),

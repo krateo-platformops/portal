@@ -1,6 +1,6 @@
 {{/* The usage changed since the approved version (mockup section 4): ONE item whose lines are the differences against the approved version, by meter name, each starting with its label (Added,
      Removed, Changed: the label carries the meaning, so the box needs no colour); the same name with another unit or kind is Changed, a rename is Removed plus Added. An Added line carries
-     the note that a new meter is billed only once the price list includes it. The box is titled by the item's `section` (the form variant draws section titles, not `title`) and folds beyond
+     the note that a new meter is billed only once the price list includes it. The box is titled by the item's own label (the form variant draws `title` nowhere and a `section` as a second heading), closes with a note saying the approver approves the full Usage list, not only the changes (worded for the waiting view, which has no Approve button), and folds beyond
      5 lines with the widget's own "and N more" (frontend#951 `lines`, `foldAfter`, `note`). Mounted on the Approve card and in the waiting view, never on a first submission (no approved
      version to compare with). A view, not a rule: it changes nothing Approve does. Plain text throughout. */}}
 kind: Descriptions
@@ -21,6 +21,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval.usageDiff // null) as $d | if $d == null then [] else [ { label: "Changes", section: $d.title, lines: [ (($d.shown // []) + ($d.more // []))[] | { text: (.label + ": " + .line) } + (if (.note // "") != "" then { note: .note } else {} end) ], foldAfter: 5 } ] end }'
+    expression: '${ (.approval.usageDiff // null) as $d | (.approval.view // "") as $v | if $d == null then [] else [ { label: $d.title, lines: [ (($d.shown // []) + ($d.more // []))[] | { text: (.label + ": " + .line) } + (if (.note // "") != "" then { note: .note } else {} end) ], foldAfter: 5, note: (if $v == "waiting" or $v == "unknown" then "Approving covers the full list in the Usage row, not only the changes." else "You are approving the full list in the Usage row, not only the changes." end) } ] end }'
   resourcesRefs:
     items: []
