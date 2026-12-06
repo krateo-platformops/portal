@@ -158,6 +158,33 @@ def main():
     sa = st(usage=canon([m(f'a.m{i}') for i in range(7)]), approved=ok_approval())
     check('  an Added line folded away still carries its note', [r['note'] for r in A.tpl(dmore, sa, 'items')[0]['dataSource']], [note, note])
 
+    # --- "approved and current" is a four-field match (record rules 8 to 10 and 25): version, digest, metering (absent = host) and usage (absent = absent)
+    D1, D2 = A.D1, A.D2
+
+    def cur(rec_extra=None, appr=None, version='1.4.2', digest=D1, metering=None):
+        a = {'approved.by': 'x', 'approved.at': '2026-12-05T10:00:00Z', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'}
+        a.update(appr or {})
+        r = A.rec(version=version, digest=digest, metering=metering, validated=(version, digest), extra=rec_extra, approved=a)
+        return A.state(record=r, username='lin', groups=())['approval']
+
+    check('all four match, usage on both sides: approved, no pending submission', (cur({'chart.usage': U}, {'approved.usage': U})['approved'], cur({'chart.usage': U}, {'approved.usage': U})['stays']), (True, ''))
+    check('all four match, usage absent on both sides: approved', cur()['approved'], True)
+    check('all four match with metering adapter on both sides: approved', cur({'chart.metering': 'adapter'}, {'approved.metering': 'adapter'})['approved'], True)
+    check('metering absent on one side and host on the other is equal', cur(appr={'approved.metering': 'host'})['approved'], True)
+    one = {
+        'version only': cur(version='1.4.3', digest=D1, appr={}),
+        'digest only': cur(digest=D2),
+        'metering only': cur({'chart.metering': 'adapter'}),
+        'usage only (chart.usage added after the approval)': cur({'chart.usage': U}),
+        'usage only (chart.usage removed after the approval)': cur(appr={'approved.usage': U}),
+        'usage only (one unit changed)': cur({'chart.usage': new}, {'approved.usage': old}),
+    }
+    for label, a in one.items():
+        check(f'a mismatch in {label}: a pending unapproved submission, the approval is not current', a['approved'], False)
+    check('a usage-only change leaves the old approval in force: the summary still shows what was approved, the page says it stays',
+          (cur({'chart.usage': U})['approvedRecord']['version'], cur({'chart.usage': U})['stays']), ('1.4.2', '1.4.2 stays approved until 1.4.2 is.'))
+    check('a usage-only change on a non-approver\'s view is the waiting view with the box, not "approved"', (cur({'chart.usage': U})['view'], cur({'chart.usage': U})['usageDiff'] is not None), ('waiting', True))
+
     # --- plain text: a meter is data, never markup
     mk = [m('a.b', '<img src=x onerror=alert(1)>', 'counter'), m('c.d', '**bold** [x](javascript:alert(1))', 'gauge')]
     sm = st(usage=canon(mk))
