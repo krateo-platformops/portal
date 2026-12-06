@@ -277,7 +277,7 @@ spec:
              approvers: $approvers,
              can: ($unmet == null),
              reason: ($unmet.reason // ""),
-             stays: (if $ad != "" and ($approved | not) then ($av + " stays approved until " + $cv + " is.") else "" end),
+             stays: (if $ad != "" and ($approved | not) then (if $av == $cv then "The current approval of " + $av + " stays in force until this resubmission is approved." else ($av + " stays approved until " + $cv + " is.") end) else "" end),
              rows: (if $unmet == null
                     then [ { label: "The validated version and digest are the submitted ones", ok: true }, { label: "The sandbox test passed for this digest", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", ok: true } ]
                     else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), ok: .ok } ] end),
@@ -291,7 +291,7 @@ spec:
                           then (($lt[3:] | join(";") | .[0:200]) as $code | { code: $code, sentence: (sbxSentence($code) // "The test failed for a reason this page doesn't describe yet. The reason code below is what the sandbox reported.") })
                           else null end),
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
-             payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } else {} end)) }) end) as $approval
+             payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } elif $au != "" then { "approved.usage": null } else {} end)) }) end) as $approval
     | { state: $state,
         name: $name,
         nameOk: $nameOk,

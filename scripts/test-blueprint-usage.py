@@ -90,6 +90,7 @@ def main():
     line = lambda x: f"{x['name']} · {x['unit']} · {x['kind']}"  # noqa: E731
 
     # --- the Approve payload
+    new_u = canon([m('other.meter')])
     three = [m('cache.hit.ratio', 'percent'), m('storage.used', 'GiB', 'capacity'), m('vcpu.used', 'cores')]
     U = canon(three)
     check('the canonical string the tests use: compact, keys in order name, unit, kind',
@@ -98,8 +99,12 @@ def main():
     check("payload with usage: approved.usage is the record's chart.usage, the exact string", base['data'].get('approved.usage'), U)
     check('payload with usage: the other four keys are still there', sorted(k for k in base['data'] if k != 'approved.usage'),
           ['approved.by', 'approved.digest', 'approved.metering', 'approved.version'])
-    check('payload without usage: no approved.usage key at all (not an empty string)', 'approved.usage' in A.tpl(form, st(), 'actions.rest[0].payload')['data'], False)
-    check('payload with an empty chart.usage counts as none: omitted', 'approved.usage' in A.tpl(form, st(usage=''), 'actions.rest[0].payload')['data'], False)
+    check('payload, neither side has usage: no approved.usage key at all (not an empty string)', 'approved.usage' in A.tpl(form, st(), 'actions.rest[0].payload')['data'], False)
+    check('payload with an empty chart.usage and none approved: omitted', 'approved.usage' in A.tpl(form, st(usage=''), 'actions.rest[0].payload')['data'], False)
+    stale = A.tpl(form, st(approved=ok_approval(version='1.4.1', usage=U)), 'actions.rest[0].payload')['data']
+    check('payload, usage approved before and none now: approved.usage is present and null (a merge-patch delete, or the old value would stay and rule 25 would refuse)',
+          ('approved.usage' in stale, stale.get('approved.usage')), (True, None))
+    check('payload, usage approved before and a different usage now: the new string, not null', A.tpl(form, st(usage=new_u, approved=ok_approval(version='1.4.1', usage=U)), 'actions.rest[0].payload')['data'].get('approved.usage'), new_u)
     odd = '[{"name": "a.b", "unit": "{x}", "kind": "gauge"}]'
     check('the string is carried byte for byte, whatever it holds (spaces and all: never re-serialised)', A.tpl(form, st(usage=odd), 'actions.rest[0].payload')['data'].get('approved.usage'), odd)
 
@@ -171,7 +176,10 @@ def main():
     for label, a in one.items():
         check(f'a mismatch in {label}: a pending unapproved submission, the approval is not current', a['approved'], False)
     check('a usage-only change leaves the old approval in force: the summary still shows what was approved, the page says it stays',
-          (cur({'chart.usage': U})['approvedRecord']['version'], cur({'chart.usage': U})['stays']), ('1.4.2', '1.4.2 stays approved until 1.4.2 is.'))
+          (cur({'chart.usage': U})['approvedRecord']['version'], cur({'chart.usage': U})['stays']), ('1.4.2', 'The current approval of 1.4.2 stays in force until this resubmission is approved.'))
+    check('the sentence for a same-version change: usage-only, metering-only and digest-only all say the current approval stays in force until this resubmission is approved',
+          [cur(x)['stays'] for x in ({'chart.usage': U}, {'chart.metering': 'adapter'})] + [cur(digest=D2)['stays']], ['The current approval of 1.4.2 stays in force until this resubmission is approved.'] * 3)
+    check('the sentence for a version change is unchanged', cur(version='1.4.3', appr={})['stays'], '1.4.2 stays approved until 1.4.3 is.')
     check("a usage-only change on a non-approver's view is the waiting view with the box, not \"approved\"", (cur({'chart.usage': U})['view'], cur({'chart.usage': U})['usageDiff'] is not None), ('waiting', True))
 
     # --- plain text: a meter is data, never markup
@@ -197,8 +205,9 @@ def main():
 MUTATIONS = {
     'unsorted usage row (the shown meters reversed)': ('templates/restaction.blueprint-onboard-state.yaml', 'shown: [ $ul[0:5][] | usageLine ]', 'shown: [ ($ul | reverse)[0:5][] | usageLine ]'),
     'wrong key order in the row (kind before unit)': ('templates/restaction.blueprint-onboard-state.yaml', 'def usageLine: .name + " · " + .unit + " · " + .kind;', 'def usageLine: .name + " · " + .kind + " · " + .unit;'),
-    'approved.usage missing from the payload': ('templates/restaction.blueprint-onboard-state.yaml', ' + (if $cu != "" then { "approved.usage": $cu } else {} end))', ')'),
+    'approved.usage missing from the payload': ('templates/restaction.blueprint-onboard-state.yaml', '(if $cu != "" then { "approved.usage": $cu } elif', '(if false then { "approved.usage": $cu } elif'),
     'approved.usage re-serialised, not the exact string': ('templates/restaction.blueprint-onboard-state.yaml', '{ "approved.usage": $cu }', '{ "approved.usage": ($ul | tojson) }'),
+    'the null of a stale approved.usage dropped': ('templates/restaction.blueprint-onboard-state.yaml', ' elif $au != "" then { "approved.usage": null }', ''),
     'a rename shown as Changed, not Removed plus Added': ('templates/restaction.blueprint-onboard-state.yaml', '"Removed", line: usageLine', '"Changed", line: usageLine'),
     'the Added note dropped': ('templates/restaction.blueprint-onboard-state.yaml', "note: \"New meter: it's billed only once the price list includes it.\"", 'note: ""'),
     'a changed usage still counts as approved': ('templates/restaction.blueprint-onboard-state.yaml', ' and $au == $cu)) as $approved', '))  as $approved'),
