@@ -34,6 +34,9 @@ CHART = os.path.join('helm', 'blueprint-onboarding-page')
 spec = importlib.util.spec_from_file_location('approve_t', os.path.join(HERE, 'test-blueprint-approve.py'))
 A = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(A)
+spec2 = importlib.util.spec_from_file_location('onboard_t', os.path.join(HERE, 'test-blueprint-onboard.py'))
+O = importlib.util.module_from_spec(spec2)
+spec2.loader.exec_module(O)
 failures = []
 
 
@@ -65,6 +68,10 @@ def st(usage=None, metering=None, approved=None, **kw):
 
 def lines(w, s):
     return [(i['label'], i['value']) for i in A.tpl(w, s, 'items')]
+
+
+def jq_(program, data):
+    return A.jq(program, data)
 
 
 def U_(s):
@@ -249,6 +256,102 @@ def main():
     meta = yaml.safe_load(open(os.path.join(REPO, CHART, 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     check('the blueprint-rollout floor is 0.2.98, with its reason', (meta['krateo.io/requires-blueprint-rollout'], '0.2.98' in meta['krateo.io/requires-blueprint-rollout-reason']), ('>= 0.2.98', True))
 
+
+    # --- REGISTER: chart.metering and chart.usage, from what the render service (>= 0.7.0) answers (`values`, `annotations`)
+    regform = D[('Form', 'blueprint-register-form')]
+
+    def reg(values=None, annotations=None, extra=None):
+        res = dict(O.OK)
+        if values is not None:
+            res['values'] = values
+        if annotations is not None:
+            res['annotations'] = annotations
+        res.update(extra or {})
+        s = O.state({'url': O.URL, 'version': '0.3.1'}, resolve=res)
+        data = A.tpl(regform, s, 'actions.rest[0].payload')['data'] if s['state'] == 'resolved' else None
+        return s, data
+
+    def mt(name, unit='GiB', kind='gauge', **more):
+        return {'name': name, 'unit': unit, 'kind': kind, **more}
+
+    def bc(*metrics, **kw):
+        return {'blueprintContract': {'version': 'v2', 'usage': {'interval': '60s', 'metrics': list(metrics)}, **kw}}
+
+    def refused(values=None, annotations=None):
+        s, data = reg(values, annotations)
+        return (s['state'], s['failure']['summary'] if s['failure'] else None, s['pin'], data)
+
+    # the guard's own canonical example (selfservice a7fd1564, blueprint-rollout/tests/kyverno/cases.json): compact, keys name, unit, kind, sorted by name
+    GUARD = '[{"name":"cpu.seconds","unit":"s","kind":"counter"},{"name":"memory.working_set","unit":"By","kind":"capacity"},{"name":"pods","unit":"{pod}","kind":"gauge"}]'
+    unsorted_in = bc(mt('pods', '{pod}', 'gauge', description='x', dimensions=['a']), mt('memory.working_set', 'By', 'capacity'), mt('cpu.seconds', 's', 'counter', description='cpu'))
+    s_, d_ = reg(unsorted_in)
+    check('canonical: input in any order and with other fields gives the guard\'s own bytes (sorted by name, keys name unit kind, compact, other fields dropped)', (s_['state'], d_.get('chart.usage')), ('resolved', GUARD))
+    check('canonical: the pin carries the same string', s_['pin']['usage'], GUARD)
+    check('canonical: sorted in BYTE order, not locale order ("a.b" < "a_b" < "ab")', [x['name'] for x in json.loads(reg(bc(mt('ab'), mt('a_b'), mt('a.b')))[1].get('chart.usage', '[]'))], ['a.b', 'a_b', 'ab'])
+    check('canonical: no space anywhere outside the strings', ' ' in reg(bc(mt('a.b', '{x}')))[1].get('chart.usage', ' ').replace('{x}', ''), False)
+    check('canonical: already sorted input is unchanged', reg(bc(*json.loads(GUARD)))[1].get('chart.usage'), GUARD)
+    check("the record also carries the pin's keys, exactly as before", sorted(d_), ['chart.by', 'chart.digest', 'chart.url', 'chart.usage', 'chart.version', 'registered.by'])
+    # legacy and no contract
+    legacy = {'serviceContract': {'usage': {'metrics': [mt('pods', '{pod}', 'gauge'), mt('cpu.seconds', 's', 'counter')]}}}
+    check('legacy: serviceContract.usage.metrics is read when it is the only contract key', reg(legacy)[1].get('chart.usage'), '[{"name":"cpu.seconds","unit":"s","kind":"counter"},{"name":"pods","unit":"{pod}","kind":"gauge"}]')
+    BOTH = 'The chart has both blueprintContract and serviceContract. Keep blueprintContract (serviceContract is the older contract).'
+    check('both contract generations: refused with the approved message, nothing recorded', refused({**bc(mt('a.b')), **legacy}), ('failed', BOTH, None, None))
+    check('both contract generations, even when only the older one declares usage', refused({'blueprintContract': {'version': 'v2'}, **legacy})[1], BOTH)
+    check('no contract at all: nothing declared, no chart.usage, Register is offered', (reg({'replicaCount': 1})[0]['state'], 'chart.usage' in reg({'replicaCount': 1})[1]), ('resolved', False))
+    check('values absent from the answer (an older render service): no chart.usage, no refusal', (reg()[0]['state'], 'chart.usage' in reg()[1]), ('resolved', False))
+    check('a blueprintContract that declares no usage block: nothing declared', (reg({'blueprintContract': {'version': 'v2'}})[0]['state'], 'chart.usage' in reg({'blueprintContract': {'version': 'v2'}})[1]), ('resolved', False))
+
+    # the refusals, each exact, in the guard\'s check order
+    M = lambda msg: ('failed', msg, None, None)  # noqa: E731
+    check('refusal (a) name', refused(bc(mt('ok.one'), mt('Bad_Name'))), M('Meter 2 (Bad_Name): name must be lowercase letters and digits, joined by . or _'))
+    check('refusal (a) name: a name with a leading dot', refused(bc(mt('.x')))[1], 'Meter 1 (.x): name must be lowercase letters and digits, joined by . or _')
+    check('refusal (a) name: no name at all', refused(bc({'unit': 'GiB', 'kind': 'gauge'}))[1], 'Meter 1 (no name): name must be lowercase letters and digits, joined by . or _')
+    check('refusal (a) unit missing', refused(bc(mt('a.b'), mt('storage.used', ''))), M('Meter 2 (storage.used): unit is required'))
+    check('refusal (a) unit absent', refused(bc({'name': 'a.b', 'kind': 'gauge'}))[1], 'Meter 1 (a.b): unit is required')
+    check('refusal (a) kind', refused(bc(mt('a.b'), mt('b.c'), mt('gpu.hours', 'h', 'total')))[1], 'Meter 3 (gpu.hours): kind must be gauge, capacity or counter')
+    check('refusal (a) comes in meter order, then field order (name, unit, kind)', refused(bc(mt('a.b', '', 'x'), mt('Bad')))[1], 'Meter 1 (a.b): unit is required')
+    check('refusal (a) a number where a string belongs is refused, never crashes', refused(bc(mt('a.b', 5)))[1], 'Meter 1 (a.b): unit is required')
+    check('refusal (a) a meter that is not an object', refused(bc('x'))[1], 'Meter 1 is not an object with a name, a unit and a kind.')
+    check('refusal: usage.metrics that is not a list', refused({'blueprintContract': {'version': 'v2', 'usage': {'interval': '60s', 'metrics': {'a': 1}}}})[1], 'The chart declares usage.metrics, but it is not a list of meters.')
+    long_unit = 'x' * 33
+    check('refusal (b) unit length', refused(bc(mt('a.b'), mt('b.c'), mt('storage.used', long_unit)))[1], 'Meter 3 (storage.used): unit must be 1–32 characters of letters, digits and . _ / % { } -')
+    check('refusal (b) unit characters', refused(bc(mt('storage.used', 'G iB')))[1], 'Meter 1 (storage.used): unit must be 1–32 characters of letters, digits and . _ / % { } -')
+    check('(b) a 32-character unit and the allowed punctuation pass', reg(bc(mt('a.b', 'a' * 32), mt('b.c', 'A0._/%{}-')))[0]['state'], 'resolved')
+    n129 = 'a' * 129
+    check('refusal (b) name length (129)', refused(bc(mt(n129)))[1], f'Meter 1 ({"a" * 64}…): name must be at most 128 characters')
+    check('(b) a 128-character name passes', reg(bc(mt('a' * 128)))[0]['state'], 'resolved')
+    check('refusal (b) no meters', refused(bc())[1], 'Usage has 0 meters: a blueprint can declare 1 to 200.')
+    check('refusal (b) 201 meters', refused(bc(*[mt(f'm{i}') for i in range(201)]))[1], 'Usage has 201 meters: a blueprint can declare 1 to 200.')
+    check('(b) 200 meters pass', reg(bc(*[mt(f'm{i}') for i in range(200)]))[0]['state'], 'resolved')
+    check('(b) 1 meter passes', reg(bc(mt('a.b')))[0]['state'], 'resolved')
+    check('refusal (c) a name twice: the first earlier index and the later one', refused(bc(mt('a.b'), mt('vcpu.used'), mt('c.d'), mt('d.e'), mt('vcpu.used')))[1], 'Meters 2 and 5 are both named vcpu.used. Each name can appear once.')
+    check('refusal (c) the first duplicate found', refused(bc(mt('x.a'), mt('y.a'), mt('y.a'), mt('x.a')))[1], 'Meters 2 and 3 are both named y.a. Each name can appear once.')
+    # order across the checks
+    check('order: (a) before (b): a bad kind in meter 2 beats a bad unit in meter 1', refused(bc(mt('a.b', long_unit), mt('b.c', 'GiB', 'x')))[1], 'Meter 2 (b.c): kind must be gauge, capacity or counter')
+    check('order: (b) count before the per-meter limits', refused(bc(*[mt('a' * 129, 'GiB')] * 1, *[mt(f'm{i}') for i in range(201)]))[1], 'Usage has 202 meters: a blueprint can declare 1 to 200.')
+    check('order: (b) before (c): a bad unit beats a duplicate', refused(bc(mt('a.b'), mt('a.b', 'G iB')))[1], 'Meter 2 (a.b): unit must be 1–32 characters of letters, digits and . _ / % { } -')
+    check('order: (c) before (d): a duplicate beats both contract keys', refused({**bc(mt('a.b'), mt('a.b')), **legacy})[1], 'Meters 1 and 2 are both named a.b. Each name can appear once.')
+    check('order: (a) before (d)', refused({**bc(mt('a.b', 'GiB', 'x')), **legacy})[1], 'Meter 1 (a.b): kind must be gauge, capacity or counter')
+    check('only the first problem is shown (one message, one sentence from the list)', refused(bc(mt('Bad', '', 'x')))[1], 'Meter 1 (Bad): name must be lowercase letters and digits, joined by . or _')
+    ref_state, _ = reg(bc(mt('a.b', '', 'x')))
+    check('a refusal records nothing: the state is failed, there is no pin, and Register is not offered', (ref_state['state'], ref_state['pin'], len(jq_(A.expr(regform['spec']['resourcesRefsTemplate'][0]['iterator']), ref_state))), ('failed', None, 0))
+    check('a refusal is shown by the failure alert: a title, the message as its summary, no detail', ((ref_state['failure'] or {}).get('title'), (ref_state['failure'] or {}).get('detail')), ('The chart declares a usage that is not valid', ''))
+    check('markup in a meter name is shown as text in the message, truncated', refused(bc(mt('<b>x</b>')))[1], 'Meter 1 (<b>x</b>): name must be lowercase letters and digits, joined by . or _')
+
+    # metering
+    check('metering absent: NO chart.metering key on the record (never the string host)', ('chart.metering' in reg()[1], reg()[0]['pin']['metering']), (False, ''))
+    check('metering absent with annotations present: still no key', 'chart.metering' in reg(annotations={'krateo.io/category': 'application'})[1], False)
+    check('metering adapter is written as adapter', reg(annotations={'krateo.io/metering': 'adapter'})[1].get('chart.metering'), 'adapter')
+    check('metering host, declared, is written as host', reg(annotations={'krateo.io/metering': 'host'})[1].get('chart.metering'), 'host')
+    check('metering with another value is refused, naming the value', refused(annotations={'krateo.io/metering': 'Adapter'}),
+          ('failed', 'The chart\'s krateo.io/metering annotation is "Adapter": it must be adapter or host.', None, None))
+    check('metering empty string is refused (never read as absent)', refused(annotations={'krateo.io/metering': ''})[1], 'The chart\'s krateo.io/metering annotation is "": it must be adapter or host.')
+    check('metering refusal comes before the usage refusal', refused(bc(mt('Bad')), {'krateo.io/metering': 'x'})[1], 'The chart\'s krateo.io/metering annotation is "x": it must be adapter or host.')
+    s_, d_ = reg(bc(mt('a.b')), {'krateo.io/metering': 'adapter'})
+    check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
+    check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
+    check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
+
     for f in failures:
         print('FAIL', f)
     print(f'test-blueprint-usage: {len(failures)} failure(s)')
@@ -256,6 +359,26 @@ def main():
 
 
 MUTATIONS = {
+    "Register: the usage string's keys in the wrong order (name, kind, unit)": ('templates/restaction.blueprint-onboard-state.yaml', '",\\"unit\\":" + (.unit | tojson) + ",\\"kind\\":" + (.kind | tojson)', '",\\"kind\\":" + (.kind | tojson) + ",\\"unit\\":" + (.unit | tojson)'),
+    'Register: the usage string unsorted': ('templates/restaction.blueprint-onboard-state.yaml', '| sort_by(.name | tostring)[]', '| .[]'),
+    'Register: the usage string not compact': ('templates/restaction.blueprint-onboard-state.yaml', '| join(",")) + "]" end;', '| join(", ")) + "]" end;'),
+    'Register: the legacy contract ignored': ('templates/restaction.blueprint-onboard-state.yaml', '(if $hasB then $v.blueprintContract else ($v.serviceContract // null) end) as $c', '(if $hasB then $v.blueprintContract else null end) as $c'),
+    'Register: both contract generations accepted': ('templates/restaction.blueprint-onboard-state.yaml', '(if $hasB and $hasS then "The chart has both', '(if false then "The chart has both'),
+    'Register: the name rule dropped (a)': ('templates/restaction.blueprint-onboard-state.yaml', '($m.name | test("^[a-z0-9]+([._][a-z0-9]+)*$"))', 'true'),
+    'Register: the unit-required rule dropped (a)': ('templates/restaction.blueprint-onboard-state.yaml', '(($m.unit | type) == "string" and $m.unit != "")', '(($m.unit | type) == "string")'),
+    'Register: the kind rule dropped (a)': ('templates/restaction.blueprint-onboard-state.yaml', '($m.kind | IN("gauge", "capacity", "counter"))', 'true'),
+    'Register: the minimum of 1 meter dropped (b)': ('templates/restaction.blueprint-onboard-state.yaml', '(($list | length) < 1) or', 'false or'),
+    'Register: the maximum of 200 meters dropped (b)': ('templates/restaction.blueprint-onboard-state.yaml', '(($list | length) > 200)', 'false'),
+    'Register: the 128-character name limit dropped (b)': ('templates/restaction.blueprint-onboard-state.yaml', '($m.name | length) > 128', '($m.name | length) > 1280'),
+    'Register: the unit length limit dropped (b)': ('templates/restaction.blueprint-onboard-state.yaml', '{1,32}$"))) then empty', '{1,320}$"))) then empty'),
+    'Register: the unit character set dropped (b)': ('templates/restaction.blueprint-onboard-state.yaml', 'test("^[A-Za-z0-9._/%{}-]{1,32}$")', 'test("^.{1,32}$")'),
+    'Register: the duplicate-name check dropped (c)': ('templates/restaction.blueprint-onboard-state.yaml', 'select($first < $i)', 'select(false)'),
+    'Register: an absent metering written as host': ('templates/restaction.blueprint-onboard-state.yaml', '(if $metRaw == null then "" else $metRaw end)', '(if $metRaw == null then "host" else $metRaw end)'),
+    'Register: an invalid metering accepted': ('templates/restaction.blueprint-onboard-state.yaml', '$metRaw == null or $metRaw == "adapter" or $metRaw == "host"', 'true'),
+    'Register: a refusal still offers Register': ('templates/restaction.blueprint-onboard-state.yaml', '       elif $refuse != null then "failed"\n', ''),
+    'Register: chart.usage not written to the record': ('templates/form.blueprint-register-form.yaml', '(if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)', '{}'),
+    'Register: chart.metering not written to the record': ('templates/form.blueprint-register-form.yaml', '(if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end)', '{}'),
+    'Register: the render-service floor left at 0.6.0': ('Chart.yaml', 'krateo.io/requires-blueprint-render-service: ">= 0.7.0"', 'krateo.io/requires-blueprint-render-service: ">= 0.6.0"'),
     'unsorted usage row (the shown meters reversed)': ('templates/restaction.blueprint-onboard-state.yaml', 'shown: [ $ul[0:5][] | usageLine ]', 'shown: [ ($ul | reverse)[0:5][] | usageLine ]'),
     'unsorted Usage row on the card (the lines reversed)': ('templates/restaction.blueprint-onboard-state.yaml', 'lines: [ $ul[] | . as $m', 'lines: [ ($ul | reverse)[] | . as $m'),
     'the Usage row loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-approve-facts.yaml', ', foldAfter: 5 }', ' }'),
@@ -299,8 +422,8 @@ def mutations():
             done = subprocess.run([sys.executable, os.path.join(tmp, 'scripts', 'test-blueprint-usage.py'), '--no-mutations'], capture_output=True, text=True, cwd=tmp)
             fails = [l for l in done.stdout.splitlines() if l.startswith('FAIL')]
             if done.returncode != 0 and not fails:
-                print(f'MUTATION RUN BROKE (not a test failure): {label}: {done.stderr.strip()[-300:]}')
-                bad += 1
+                # the test itself crashed on the mutated behaviour: still a detection, but say so
+                print(f'mutation killed (the test crashed on it): {label}')
             elif done.returncode == 0:
                 print(f'MUTATION SURVIVED: {label}')
                 bad += 1

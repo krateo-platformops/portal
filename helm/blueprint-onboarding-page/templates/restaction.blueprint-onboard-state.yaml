@@ -171,6 +171,43 @@ spec:
         + [ $old[] | select($n[.name] == null) | { label: "Removed", line: usageLine, note: "" } ]
         + [ $new[] | . as $m | $o[$m.name] as $p | select($p != null and $p != $m)
             | { label: "Changed", line: ($m.name + ": " + ([ (if $p.unit != $m.unit then "unit was " + $p.unit + ", now " + $m.unit else empty end), (if $p.kind != $m.kind then "kind was " + $p.kind + ", now " + $m.kind else empty end) ] | join("; "))), note: "" } ];
+    {{/* THE DECLARATIONS A CHART MAKES AT REGISTER (render service >= 0.7.0 answers `values`, the chart's defaults, and `annotations`, Chart.yaml's, both always present).
+         METERING is the annotation `krateo.io/metering`: adapter or host. ABSENT means NO chart.metering key on the record (the guard reads absent as host; an explicit "host" would show as a
+         metering change against an approval that left the key absent); any other value refuses Register.
+         USAGE is `blueprintContract.usage.metrics[]` of the default values, or the legacy `serviceContract.usage.metrics` only when it is the only contract key. It is validated exactly as the
+         record guard does (blueprint-rollout >= 0.2.98, rule 22) and Register is refused with ONE message, the first problem, in this order: (a) the contract's rules (name
+         ^[a-z0-9]+([._][a-z0-9]+)*$, unit not empty, kind gauge|capacity|counter), (b) the record's limits (1 to 200 meters, name at most 128 characters, unit [A-Za-z0-9._/%{}-]{1,32}),
+         (c) a name twice, (d) both contract generations present. A refusal records nothing. Only then is the record's string built, by hand and not with `tojson`: the gojq snowplow pins
+         (krateo-platformops/gojq v0.13.1, encoder.go encodeObject, which sorts an object's keys) would write kind, name, unit; the validated name and unit have nothing to escape. */}}
+    def shortText: tostring | if length > 64 then .[0:64] + "…" else . end;
+    def usageRefusal($v):
+      (($v.blueprintContract // null) | type == "object") as $hasB
+      | (($v.serviceContract // null) | type == "object") as $hasS
+      | (if $hasB then $v.blueprintContract elif $hasS then $v.serviceContract else null end) as $c
+      | (if $c == null then null else ($c.usage // null) end) as $u
+      | (if ($u | type) == "object" and ($u | has("metrics")) then $u.metrics else null end) as $ms
+      | (if ($ms | type) == "array" then $ms else [] end) as $list
+      | ([ $list | to_entries[] | select((.value | type) == "object") ]) as $objs
+      | def mlabel($i): "Meter " + (($i + 1) | tostring) + " (" + ((.name // "") | if type == "string" and . != "" then shortText else "no name" end) + ")";
+        ([ (if $ms != null and ($ms | type) != "array" then "The chart declares usage.metrics, but it is not a list of meters." else empty end),
+           ($list | to_entries[] | .key as $i | .value as $m
+            | if ($m | type) != "object" then "Meter " + (($i + 1) | tostring) + " is not an object with a name, a unit and a kind."
+              else ($m | mlabel($i)) as $l
+                   | (if (($m.name | type) == "string" and ($m.name | test("^[a-z0-9]+([._][a-z0-9]+)*$"))) then empty else $l + ": name must be lowercase letters and digits, joined by . or _" end),
+                     (if (($m.unit | type) == "string" and $m.unit != "") then empty else $l + ": unit is required" end),
+                     (if ($m.kind | IN("gauge", "capacity", "counter")) then empty else $l + ": kind must be gauge, capacity or counter" end) end),
+           (if $ms != null and ((($list | length) < 1) or (($list | length) > 200)) then "Usage has " + (($list | length) | tostring) + " meters: a blueprint can declare 1 to 200." else empty end),
+           ($objs[] | .key as $i | .value as $m | ($m | mlabel($i)) as $l
+            | (if (($m.name | type) == "string" and ($m.name | length) > 128) then $l + ": name must be at most 128 characters" else empty end),
+              (if (($m.unit | type) == "string" and ($m.unit | test("^[A-Za-z0-9._/%{}-]{1,32}$"))) then empty else $l + ": unit must be 1–32 characters of letters, digits and . _ / % { } -" end)),
+           ([ $objs[] | .key as $i | .value.name as $n | select(($n | type) == "string") | ([ $objs[] | select(.value.name == $n) | .key ] | first) as $first | select($first < $i) | "Meters " + (($first + 1) | tostring) + " and " + (($i + 1) | tostring) + " are both named " + ($n | shortText) + ". Each name can appear once." ] | first // empty),
+           (if $hasB and $hasS then "The chart has both blueprintContract and serviceContract. Keep blueprintContract (serviceContract is the older contract)." else empty end) ] | first // "");
+    def usageString($v):
+      ((($v.blueprintContract // null) | type == "object")) as $hasB
+      | (if $hasB then $v.blueprintContract else ($v.serviceContract // null) end) as $c
+      | (if ($c | type) == "object" and (($c.usage // null) | type) == "object" then ($c.usage.metrics // null) else null end) as $ms
+      | if ($ms | type) != "array" then ""
+        else "[" + ([ [ $ms[] | select(type == "object") ] | sort_by(.name | tostring)[] | "{\"name\":" + (.name | tojson) + ",\"unit\":" + (.unit | tojson) + ",\"kind\":" + (.kind | tojson) + "}" ] | join(",")) + "]" end;
     ((.url // "") | tostring) as $url
     | ((.version // "") | tostring) as $ver
     | ((.name // "") | tostring | if . != "" then . else ($url | split("/") | (last // "") | split(":") | (.[0] // "")) end) as $name
@@ -180,11 +217,18 @@ spec:
     | (($r.error // "") | str) as $svcErr
     | (if $svcErr != "" then $svcErr else errmsg(.resolveError) end) as $err
     | (($r.digest // "") | str) as $digest
+    | (($r.values // {}) | if type == "object" then . else {} end) as $vals
+    | (($r.annotations // {}) | if type == "object" then . else {} end) as $ann
+    | ($ann["krateo.io/metering"] // null) as $metRaw
+    | (if $metRaw == null or $metRaw == "adapter" or $metRaw == "host" then "" else "The chart's krateo.io/metering annotation is " + ($metRaw | shortText | tojson) + ": it must be adapter or host." end) as $metErr
+    | (usageRefusal($vals)) as $useErr
+    | (if $metErr != "" then { title: "The chart declares a metering that is not valid", message: $metErr } elif $useErr != "" then { title: "The chart declares a usage that is not valid", message: $useErr } else null end) as $refuse
     | ($url != "" and ($url | test("^oci://[^ ]+$") | not)) as $notOci
     | (if $rec != null then "registered"
        elif $url == "" and $ver == "" then "form"
        elif $notOci or ($ver == "") or ($url == "") or ($nameOk | not) or $err != "" then "failed"
        elif $digest == "" then "failed"
+       elif $refuse != null then "failed"
        else "resolved" end) as $state
     | ($err | test("unauthori[sz]ed|denied|authentication required|\\b40[13]\\b|forbidden|requires? auth"; "i")) as $private
     | (($rec.data // {}) as $rd
@@ -308,8 +352,9 @@ spec:
                   elif ($nameOk | not) then { title: "The chart name is not a valid blueprint name", summary: "The blueprint is named after the last part of the URL, which must be a lowercase name (letters, digits and dashes).", detail: $name, private: false }
                   elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
                                         else { title: "The chart could not be resolved", summary: "Nothing was registered. Check the URL and the version, then register again.", detail: $err, private: false } end)
+                  elif $digest != "" and $refuse != null then { title: $refuse.title, summary: $refuse.message, detail: "", private: false }
                   else { title: "The chart has no digest to pin", summary: "The render service did not return the chart's digest, so it cannot be pinned. Nothing was registered.", detail: "", private: false } end),
-        pin: (if $state == "resolved" then { url: $url, version: $ver, digest: $digest }
+        pin: (if $state == "resolved" then { url: $url, version: $ver, digest: $digest, metering: (if $metRaw == null then "" else $metRaw end), usage: usageString($vals) }
               elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), digest: (($rec.data["chart.digest"] // "") | str) }
               else null end),
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
