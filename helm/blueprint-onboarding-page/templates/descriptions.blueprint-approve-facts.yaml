@@ -1,3 +1,5 @@
+{{/* The first part of what is being approved: version, digest, metering and the declared usage (the first 5 meters, one per line, as plain text; the rest
+     are in blueprint-approve-usage-more). Who submitted and validated it, and the test, follow in blueprint-approve-facts-rest. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,6 +19,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval // {}) as $a | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") }, { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Sandbox test", value: ($a.test // "") } ] }'
+    expression: '${ (.approval // {}) as $a | ($a.usage // {}) as $u | [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") } ] + (if ($u.declared // false) then [ ($u.shown // []) | to_entries[] | { label: (if .key == 0 then "Usage" else "" end), value: .value } ] else [ { label: "Usage", value: "None declared" } ] end) + (if ($u.reference // "") != "" then [ { label: "", value: $u.reference } ] else [] end) }'
   resourcesRefs:
     items: []

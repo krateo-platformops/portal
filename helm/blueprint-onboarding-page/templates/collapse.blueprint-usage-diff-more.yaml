@@ -1,0 +1,26 @@
+{{/* The differences beyond the first 5 of blueprint-usage-diff: one panel, "and N more", that opens in place. Plain text; an Added line carries its note. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-usage-diff-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    ghost: true
+    size: small
+    itemTemplate:
+      primaryText: '{line}'
+      description: '{note}'
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.approval.usageDiff // {}) as $u | if ($u.moreLabel // "") == "" then [] else [ { key: "more", label: $u.moreLabel, dataSource: [ ($u.more // [])[] | { line: (.label + ": " + .line), note: .note } ] } ] end }'
+  resourcesRefs:
+    items: []

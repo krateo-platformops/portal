@@ -1,0 +1,26 @@
+{{/* The rest of the declared usage beyond the first 5 meters: one panel, "and N more", that opens in place (no scroll box). Plain text lines "name · unit · kind"; mounted only when there are more than 5. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-usage-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    ghost: true
+    size: small
+    itemTemplate:
+      primaryText: '{line}'
+      description: '{note}'
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.approval.usage // {}) as $u | if ($u.moreLabel // "") == "" then [] else [ { key: "more", label: $u.moreLabel, dataSource: [ ($u.more // [])[] | { line: ., note: "" } ] } ] end }'
+  resourcesRefs:
+    items: []

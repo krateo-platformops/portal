@@ -159,6 +159,18 @@ spec:
       elif ($t | startswith("verdict:")) then (($t | ltrimstr("verdict:")) | if test("^[a-z0-9][a-z0-9._-]*(,[a-z0-9][a-z0-9._-]*)*$") then "The blueprint installed, but the test's verdict was a failure: " + (split(",") | join(", ")) + "." else null end)
       else null end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
+         copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
+         string held). A value that is not such an array counts as none: the guard refuses it on write, and the card never invents a meter. The difference against the approved
+         version is by NAME: the same name with another unit or kind is Changed, a rename is Removed plus Added. It is a view, never a rule: it changes nothing Approve does. */}}
+    def usageOf($s): if $s == "" then [] else ((try ($s | fromjson) catch []) | if type == "array" then [ .[] | objects | { name: (.name | str), unit: (.unit | str), kind: (.kind | str) } ] else [] end) end;
+    def usageLine: .name + " · " + .unit + " · " + .kind;
+    def usageDiff($old; $new):
+      ($old | map({ key: .name, value: . }) | from_entries) as $o | ($new | map({ key: .name, value: . }) | from_entries) as $n
+      | [ $new[] | select($o[.name] == null) | { label: "Added", line: usageLine, note: "New meter: it's billed only once the price list includes it." } ]
+        + [ $old[] | select($n[.name] == null) | { label: "Removed", line: usageLine, note: "" } ]
+        + [ $new[] | . as $m | $o[$m.name] as $p | select($p != null and $p != $m)
+            | { label: "Changed", line: ($m.name + ": " + ([ (if $p.unit != $m.unit then "unit was " + $p.unit + ", now " + $m.unit else empty end), (if $p.kind != $m.kind then "kind was " + $p.kind + ", now " + $m.kind else empty end) ] | join("; "))), note: "" } ];
     ((.url // "") | tostring) as $url
     | ((.version // "") | tostring) as $ver
     | ((.name // "") | tostring | if . != "" then . else ($url | split("/") | (last // "") | split(":") | (.[0] // "")) end) as $name
@@ -214,6 +226,10 @@ spec:
          | (($d["approved.digest"] // "") | str) as $ad
          | (($d["approved.version"] // "") | str) as $av
          | (($d["approved.metering"] // "") | str | if . == "" then "host" else . end) as $am
+         | (($d["chart.usage"] // "") | str) as $cu
+         | (($d["approved.usage"] // "") | str) as $au
+         | usageOf($cu) as $ul
+         | usageOf($au) as $aul
          | ((.username // "") | str) as $me
          | ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end) as $mine
          | ((try (($set["approverGroups"] // "") | fromjson) catch null) | if type == "array" then [ .[] | strings ] else [] end) as $approvers
@@ -222,9 +238,9 @@ spec:
          | (($ro[$name + ".tested-digest"] // "") | str) as $td
          | ($ltRaw | split(";")) as $lt
          | (($ltRaw | startswith("Passed")) and $td == $cd and $cd != "" and ($rolloutUnread | not)) as $tested
-         | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm)) as $approved
+         | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
-         | ($cm | if . == "adapter" then "Adapter: the blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
+         | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
                 label: "You didn't submit this version",
                 reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end) },
@@ -244,6 +260,19 @@ spec:
              version: $cv,
              digest: $cd,
              metering: $cm,
+             usage: { declared: ($ul | length > 0),
+                      count: ($ul | length),
+                      shown: [ $ul[0:5][] | usageLine ],
+                      more: [ $ul[5:][] | usageLine ],
+                      moreLabel: (if ($ul | length) > 5 then "and " + (($ul | length) - 5 | tostring) + " more" else "" end),
+                      reference: (if $cm == "host" and ($ul | length) > 0 then "Shown for reference: this blueprint is billed by Krateo's container meters, not by these meters." else "" end) },
+             usageDiff: (if $ad == "" or $cu == $au then null
+                         else (usageDiff($aul; $ul)) as $df
+                              | if ($df | length) == 0 then null
+                                else { title: ("Usage changed since the approved version " + $av),
+                                       shown: $df[0:5],
+                                       more: $df[5:],
+                                       moreLabel: (if ($df | length) > 5 then "and " + (($df | length) - 5 | tostring) + " more" else "" end) } end end),
              meteringText: $meteringText,
              approvers: $approvers,
              can: ($unmet == null),
@@ -262,7 +291,7 @@ spec:
                           then (($lt[3:] | join(";") | .[0:200]) as $code | { code: $code, sentence: (sbxSentence($code) // "The test failed for a reason this page doesn't describe yet. The reason code below is what the sandbox reported.") })
                           else null end),
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
-             payload: { "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } }) end) as $approval
+             payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } else {} end)) }) end) as $approval
     | { state: $state,
         name: $name,
         nameOk: $nameOk,
