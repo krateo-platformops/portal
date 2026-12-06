@@ -193,7 +193,8 @@ def main():
             ('Unknown', 'ObserveFailed', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
             # core-provider #835: its Synced=False is always an unrelated fault on the composition, so failed; with Synced=True it waits.
             ('Unknown', 'ChildrenNotObserved', ('False', 'ReconcileError'), 'NotReady', 'red'),
-            ('Unknown', 'ChildrenNotObserved', ('True', 'ReconcileSuccess'), 'Pending', 'orange'),
+            # the header pill prints Unknown for a waiting Unknown, as for ObserveFailed; the list state is pending (test-compositions-assessable)
+            ('Unknown', 'ChildrenNotObserved', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
             # core-provider #836: Paused wins over the Synced=False that pausing writes.
             ('Unknown', 'ReconcileGracefullyPaused', ('False', 'SyncedGracefullyPaused'), 'Paused', 'gray'),
             ('Unknown', 'ZeroEvidence', ('False', 'ReconcileError'), 'Unknown', 'gray'),
