@@ -45,9 +45,20 @@ cannot evaluate has not been checked); a floor that cannot be pulled (not a rele
 Downloads are cached per version; the only network used is the OCI registry (plus a git read of
 installer main for the informational line).
 
-WHAT IT DOES NOT DO. It validates the widget CRs this repo AUTHORS, as rendered, plus the targets of
-their widgetDataTemplate entries. A resolved widget can carry fields a template computes at request
-time; those are covered against latest by test-ra-input-gates and friends.
+WHAT THE EXPRESSIONS ADD (portal#723). A widgetDataTemplate expression builds objects whose KEYS the
+CRD must declare too: portal#718's Descriptions items carried `lines`, `foldAfter` and `note` while
+the chart's floor (frontend-crds 1.8.136) declared none of them, and snowplow validates the RESOLVED
+widget against the installed CRD, so a cluster at the floor would have refused the card. The forPath
+walk cannot see that; only the value the expression produces can. So the expressions are EVALUATED, by
+the scripts/test-*.py that already do it over their own fixtures (each runs unchanged under
+scripts/_jqtrace.py, which records what every jq call on a rendered expression returned), and each
+resolved value is walked against the floor's schema at its forPath, with the rules undeclared() uses.
+A widgetDataTemplate entry no test evaluates is counted as "not evaluated (no fixture)" in the
+summary: reported, never a failure. A value is attributed by the expression's exact text, so two
+widgets that share one text share its findings.
+
+WHAT IT DOES NOT DO. It does not evaluate an expression that no test evaluates (above), and it checks
+the keys a resolved value carries, not their types (test-builder-install --crds does that, at latest).
 
 Usage: lint-pinned-crds.py. Exit code = findings.
 FRONTEND_CRDS_VERSION=<v> overrides only the informational installer-main pin (and the
@@ -68,6 +79,9 @@ import time
 import urllib.request
 
 import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _jqtrace  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NS = 'krateo-system'
@@ -265,8 +279,37 @@ def undeclared_target(for_path, schema):
     return None
 
 
-def check(version, sch, rendered):
-    """(findings, checked) for the rendered widgets of each chart in `rendered` against `sch`."""
+def schema_at(for_path, schema):
+    """The sub-schema of spec.widgetData's `schema` at `for_path`, or None when the path leaves the
+    declared tree (undeclared_target reports that) or enters an opaque / preserve-unknown node, below
+    which anything is admitted."""
+    node = schema
+    for name, _index in SEGMENT.findall(for_path):
+        if not isinstance(node, dict) or node.get('x-kubernetes-preserve-unknown-fields'):
+            return None
+        if name:
+            props = node.get('properties') or {}
+            extra = node.get('additionalProperties')
+            node = props.get(name) if name in props else (extra if isinstance(extra, dict) else None)
+        else:
+            node = node.get('items')
+        if not isinstance(node, dict):
+            return None
+    return node
+
+
+def expression_text(entry):
+    """The jq program of a widgetDataTemplate entry (the text inside `${ … }`), or None."""
+    e = str((entry or {}).get('expression') or '').strip()
+    return _jqtrace.normalise(e[2:-1]) if e.startswith('${') and e.endswith('}') else None
+
+
+def check(version, sch, rendered, resolved=None, stats=None):
+    """(findings, checked) for the rendered widgets of each chart in `rendered` against `sch`.
+    `resolved` maps an expression's text to the values tests saw it produce; each is walked against the
+    schema at its forPath. `stats` (a dict) gains the counts of expressions evaluated / not."""
+    resolved = resolved or {}
+    stats = stats if stats is not None else {}
     findings, checked, kinds_missing = [], 0, set()
     for chart, docs in rendered.items():
         for doc in docs:
@@ -291,6 +334,16 @@ def check(version, sch, rendered):
                 miss = undeclared_target(fp, wd_schema) if fp else None
                 if miss:
                     findings.append((chart, f'{kind}/{name} widgetDataTemplate forPath {fp!r} writes {miss}'))
+                    continue
+                values = resolved.get(expression_text(entry)) if fp else None
+                if not values:
+                    stats['not_evaluated'] = stats.get('not_evaluated', 0) + 1
+                    continue
+                stats['evaluated'] = stats.get('evaluated', 0) + 1
+                node = schema_at(fp, wd_schema)
+                for key in sorted({k for v in values for k in undeclared(v, node)}) if node else ():
+                    findings.append((chart, f'{kind}/{name} widgetDataTemplate forPath {fp!r}: its expression '
+                                            f'resolves the key {key.lstrip(".")!r}, which {version} does not declare'))
     for k in sorted(kinds_missing):
         findings.append((k.rsplit(' (', 1)[1].rstrip(')'), f'{k.rsplit(" (", 1)[0]}: no such kind/version served'))
     return findings, checked
@@ -327,7 +380,7 @@ def vtuple(v):
     return tuple(int(x) for x in v.split('.'))
 
 
-def floor_findings(rendered, load_schemas):
+def floor_findings(rendered, load_schemas, resolved=None, stats=None):
     """(findings, floors_checked, floor_by_chart): each chart's widgets against the CRDs at its own
     declared floor. `load_schemas(version)` returns ({Kind: {version: schema}}, None) or (None, why)
     when that version cannot be pulled."""
@@ -357,12 +410,55 @@ def floor_findings(rendered, load_schemas):
                             f'{WIDGET_GROUP} CRDs; refusing to report a pass on an empty schema set')
             continue
         checked_floors += len(charts)
-        found, _ = check(floor, floor_sch, {c: rendered[c] for c in charts})
+        found, _ = check(floor, floor_sch, {c: rendered[c] for c in charts}, resolved, stats)
         findings += [f'{chart}: {what} — frontend-crds {floor} is this chart\'s DECLARED FLOOR '
                      f'({FLOOR_KEY}) and does not declare it, so the floor no longer admits what the '
                      f'chart ships. Raise the floor to the first frontend-crds that does.'
                      for chart, what in found]
     return findings, checked_floors, floor_by_chart
+
+
+TRACE_TIMEOUT = 900
+
+
+def expression_texts(rendered):
+    """The distinct expression texts of every widgetDataTemplate entry in the rendered widgets."""
+    return sorted({t for docs in rendered.values() for d in docs
+                   if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/')
+                   for e in (d.get('spec') or {}).get('widgetDataTemplate') or []
+                   for t in [expression_text(e)] if t})
+
+
+def trace_tests(wanted, scripts=None):
+    """({expression text: [resolved values]}, [notes]): every scripts/test-*.py that names a
+    widgetDataTemplate expression, run unchanged under _jqtrace. A script that fails or times out is
+    NOTED, not a finding: it has its own CI job, and what it recorded before stopping still counts."""
+    tmp = tempfile.mkdtemp()
+    wanted_file, out_file = os.path.join(tmp, 'wanted.json'), os.path.join(tmp, 'out.jsonl')
+    with open(wanted_file, 'w', encoding='utf-8') as fh:
+        json.dump(wanted, fh)
+    here = os.path.dirname(os.path.abspath(__file__))
+    if scripts is None:
+        scripts = sorted(p for p in glob.glob(os.path.join(here, 'test-*.py'))
+                         if re.search(r'widgetDataTemplate|expression', open(p, encoding='utf-8').read()))
+    notes = []
+    for path in scripts:
+        try:
+            out = subprocess.run([sys.executable, os.path.join(here, '_jqtrace.py'), wanted_file, out_file, path],
+                                 capture_output=True, text=True, timeout=TRACE_TIMEOUT)
+            if out.returncode:
+                notes.append(f'{os.path.basename(path)} exited {out.returncode}: '
+                             f'{(out.stdout + out.stderr).strip().splitlines()[-1][:160] if (out.stdout + out.stderr).strip() else "no output"}')
+        except subprocess.TimeoutExpired:
+            notes.append(f'{os.path.basename(path)} timed out after {TRACE_TIMEOUT}s')
+    resolved = {}
+    if os.path.exists(out_file):
+        for line in open(out_file, encoding='utf-8'):
+            rec = json.loads(line)
+            vals = resolved.setdefault(rec['program'], [])
+            if rec['value'] not in vals:
+                vals.append(rec['value'])
+    return resolved, notes
 
 
 def _load_schemas(version):
@@ -372,7 +468,9 @@ def _load_schemas(version):
 
 def main():
     rendered = {chart: render(chart) for chart in CHARTS}
-    findings, floored, floor_by_chart = floor_findings(rendered, _load_schemas)
+    resolved, notes = trace_tests(expression_texts(rendered))
+    stats = {}
+    findings, floored, floor_by_chart = floor_findings(rendered, _load_schemas, resolved, stats)
     widgets = sum(1 for docs in rendered.values() for d in docs
                   if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
 
@@ -388,11 +486,14 @@ def main():
     else:
         print(f'  info: installer main pin not read ({source}); not a finding')
 
+    for n in notes:
+        print(f'  info: test not clean under the tracer (its recorded values still count): {n}')
     for f in findings:
         print(f'  {f}')
     print(f'\nlint-pinned-crds: {widgets} authored widget(s) rendered; {floored} chart(s) checked '
           f'against the frontend-crds at their own declared floor, widgetDataTemplate targets included; '
-          f'{len(findings)} finding(s)')
+          f'expressions: {stats.get("evaluated", 0)} evaluated, {stats.get("not_evaluated", 0)} not evaluated '
+          f'(no fixture); {len(findings)} finding(s)')
     return len(findings)
 
 
