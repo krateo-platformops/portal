@@ -392,7 +392,7 @@ def _():
     acme = next(r for r in c if r['tenant']['stringValue'] == 'acme')
     check('counts: Warning above 0 is orange, Critical red, Unknown and Paused neutral, OK neutral',
           [(k, acme[k]['stringValue'], acme[k].get('color')) for k in ('ok', 'warning', 'critical', 'unknown', 'paused')],
-          [('ok', '2', None), ('warning', '6', 'orange'), ('critical', '2', 'red'), ('unknown', '4', None), ('paused', '2', None)])
+          [('ok', '2', None), ('warning', '6', 'orange'), ('critical', '4', 'red'), ('unknown', '2', None), ('paused', '2', None)])
     globex = next(r for r in c if r['tenant']['stringValue'] == 'globex')
     check('counts: a zero is quiet (faint), never red or orange', [(k, globex[k].get('color')) for k in ('warning', 'critical', 'unknown', 'paused')], [(k, 'faint') for k in ('warning', 'critical', 'unknown', 'paused')])
 
@@ -407,12 +407,12 @@ def _():
         for state in re.findall(r'"(\w+)"', classes):
             theirs[state] = key
     # One composition per state, in one tenant: the tenant's counts must be the Health card's tiles.
-    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st != 'paused' for c in comps('tenant-a', **{st: 1})])
+    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st not in ('paused', 'forbidden') for c in comps('tenant-a', **{st: 1})])  # ChildrenForbidden is failed: no state of its own on the card
     row = out['rows'][0]
     ours = {k: row[k] for k in ('ok', 'warning', 'critical', 'unknown')}
     want = {k: sum(1 for st, b in theirs.items() if b == k) for k in ours}
     check('health: the tenant\'s four counts are the Health card\'s tiles for the same compositions', ours, want)
-    check('health: every state the Health card knows is one of ours (no state falls out of a count)', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s != 'paused'))
+    check('health: every state the Health card knows is one of ours (no state falls out of a count)', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s not in ('paused', 'forbidden')))
     check('health: paused is in no tile of the Health card, and apart here', (row['paused'], 'paused' in theirs), (0, False))
     out = tenants([ns_obj('tenant-a', 'true', 'a')], comps('tenant-a', paused=3))
     check('health: three paused compositions are paused, and in no health count', [(out['rows'][0][k]) for k in ('paused', 'ok', 'warning', 'critical', 'unknown')], [3, 0, 0, 0, 0])

@@ -259,7 +259,7 @@ for label, variant in [('Synced=True', FORBIDDEN), ('Synced=Unknown', synced_unk
     check(f'Unknown/ChildrenForbidden + {label}: failed, assessable',
           (item['assessable'], item['state'], item['railState'], item['rail']['state']), (True, 'failed', 'failed', 'failed'))
     check(f'Unknown/ChildrenForbidden + {label}: the reason line keeps the cause',
-          'ChildrenForbidden' in json.dumps(item['conditions']) and FORBIDDEN_MSG in json.dumps(item['conditions']), True)
+          [(c['reason'], c['message']) for c in item['conditions'] if c['type'] == 'Ready'], [('ChildrenForbidden', FORBIDDEN_MSG)])
 
 # --- 2d. MUTATION: restoring the old carve-out must fail the tests above (portal#719) -------------------
 # The old rule kept ChildrenForbidden out of the failed arm by carving it out of the Unknown arm. Put that
@@ -326,7 +326,7 @@ for root, _, files in os.walk(HELM):
         if f in STATE_FILES:
             with open(os.path.join(root, f), encoding='utf-8') as fh:
                 for n, line in enumerate(fh, 1):
-                    if re.search(r'\bunreadable\b(?!Children)|Children unreadable', line):
+                    if re.search(r'"unreadable"|\bunreadable:|Children unreadable', line):
                         stale.append(f'{os.path.relpath(os.path.join(root, f), HELM)}:{n}')
 check('no composition-state template emits "unreadable"', stale, [])
 
