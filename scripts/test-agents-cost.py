@@ -314,94 +314,171 @@ def check_side():
     return f
 
 
-def stage_sql(name):
+def stage_sql(name, apps=()):
     """The SQL a ClickHouse stage sends, the stage's own path expression evaluated and decoded."""
     step = next(s for s in CH.get('RESTAction', 'agents-cost')['spec']['api'] if s['name'] == name)
     path = step['path']
     assert path.startswith('${') and path.endswith('}'), path
-    out = tbi.jq(path[2:-1], {'bk': '3600', 'tier': '0', 'from': str(1700000000 - 3600), 'to': str(1700000000 + 10000), 'apps': "'krateo_system__NS__x'"})
+    out = tbi.jq(path[2:-1], {'bk': '3600', 'tier': '0', 'from': str(1700000000 - 3600), 'to': str(1700000000 + 10000), 'apps': ', '.join(f"'{a}'" for a in (apps or ('krateo_system__NS__x',)))})
     assert out.startswith('/?query='), out
     return urllib.parse.unquote(out[len('/?query='):])
 
 
 def check_call_identity_text():
-    """What the text of the two queries must say. This does NOT execute them; check_call_identity_clickhouse does."""
+    """What the text of the two queries must say. This does NOT execute them; the --clickhouse checks do."""
     f = []
     gw, ag = stage_sql('gw'), stage_sql('ag')
-    for what, sql in (('totals', gw), ('pairing', ag)):
-        expect(f, f'{what}: the call identity is (TraceId, SpanId), the id-less key a per-row counter',
-               ("TraceId != '' AND SpanId != ''" in sql, "concat(TraceId, '/', SpanId)" in sql, 'rowNumberInAllBlocks()' in sql), (True, True, True))
-        expect(f, f'{what}: one row per call identity', 'ORDER BY ts LIMIT 1 BY cid' in sql, True)
-        expect(f, f'{what}: the old keys are gone (DISTINCT over the row, the client address)',
-               ('SELECT DISTINCT Timestamp' in sql, 'src.addr' in sql, 'client.address' in sql, 'LIMIT 1 BY gts' in sql), (False,) * 4)
-    expect(f, 'pairing: one gateway call pairs one span, one span one call', ('LIMIT 1 BY gcid' in ag, 'LIMIT 1 BY s.sid' in ag), (True, True))
+    expect(f, 'totals: the call identity is (TraceId, SpanId), the id-less key a per-row counter',
+           ("TraceId != '' AND SpanId != ''" in gw, "concat(TraceId, '/', SpanId)" in gw, 'rowNumberInAllBlocks()' in gw), (True, True, True))
+    expect(f, 'totals: one row per call identity', 'ORDER BY ts LIMIT 1 BY cid' in gw, True)
+    expect(f, 'totals: the old keys are gone (DISTINCT over the row, the client address)',
+           ('SELECT DISTINCT Timestamp' in gw, 'src.addr' in gw, 'client.address' in gw), (False,) * 3)
+    expect(f, 'pairing: a gateway row is followed through the trace, gateway span -> HTTP span -> LLM span, one TraceId',
+           (ag.count('INNER JOIN'), 'ParentSpanId AS hsid' in ag, 'ParentSpanId AS lsid' in ag, 'g.tid = w.tid AND g.gsid = w.gsid' in ag,
+            'w.tid = h.tid AND w.hsid = h.hsid' in ag, 'h.tid = l.tid AND h.lsid = l.lsid' in ag), (3, True, True, True, True, True))
+    expect(f, 'pairing: only rows with both ids are followed; the agent is the kagent.app_name of the LLM span',
+           ("TraceId != '' AND SpanId != ''" in ag, "SpanAttributes['kagent.app_name'] AS app" in ag), (True, True))
+    expect(f, 'pairing: nothing is matched on model, tokens, time or client address',
+           ('s.model = g.model' in ag, 'ORDER BY gap' in ag, 'LIMIT 1 BY gcid' in ag, 'LIMIT 1 BY s.sid' in ag, 'client.address' in ag, 'src.addr' in ag), (False,) * 6)
     return f
 
 
-# Rows of the access log, one tuple each: (ts offset, TraceId, SpanId, input tokens, output tokens, copies).
-# Every group has its own token counts, so a group cannot pair to another group's span.
-FIXTURE_LOGS = (
-    (0, 'a1', 's1', 101, 11, 2),       # one call stored twice by a retried export: counted once
-    (1000, 'b1', 's1', 102, 12, 1),    # two calls that differ only in SpanId: counted twice
-    (1000, 'b1', 's2', 102, 12, 1),
-    (2000, '', '', 103, 13, 2),        # two id-less rows, byte-identical: counted twice
-    (3000, 'd1', 's1', 104, 14, 1),    # two concurrent calls from one client address, 500 ms apart: counted twice, each paired to its span
-    (3000.5, 'd2', 's2', 104, 14, 1),
-)
+# The tables the two queries read. A trace is a chain per call: the LLM span of the agent (kagent.app_name, tokens), the
+# agent's HTTP client span (ServiceName = the agent), the gateway's own span, and the gateway's access row, which carries
+# the gateway span's ids.
 BASE = 1700000000
 # 26.8-alpine, the multi-arch index digest. CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
 CLICKHOUSE_IMAGE = 'clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
+TABLES = (
+    "CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, ServiceName String, "
+    "LogAttributes Map(String, String)) ENGINE = Memory;\n"
+    "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String, SpanId String, ParentSpanId String, ServiceName String, SpanName String, "
+    "Duration Int64, SpanAttributes Map(String, String)) ENGINE = Memory;\n")
 
 
-def clickhouse_json(sql_tables, query):
+def access(ts, trace, span, i=104, o=14, model='M', cached=0):
+    return (f"(toDateTime64({ts:.3f}, 9), '{trace}', '{span}', 'agentgateway.access', 'krateo-agent-gateway', map('gen_ai.usage.input_tokens', '{i}', 'gen_ai.usage.cache_read.input_tokens', '{cached}', "
+            f"'gen_ai.usage.output_tokens', '{o}', 'gen_ai.request.model', '{model}', 'client.address', '10.0.0.1', 'jwt.sub', 'u'))")
+
+
+def span(ts, trace, sid, parent, service, name, app='', i=104, o=14, model='M', dur=1000000000):
+    attrs = f"map('kagent.app_name', '{app}', 'gen_ai.request.model', '{model}', 'gen_ai.usage.input_tokens', '{i}', 'gen_ai.usage.output_tokens', '{o}')" if app \
+        else "map()"
+    return f"(toDateTime64({ts:.3f}, 9), '{trace}', '{sid}', '{parent}', '{service}', '{name}', {dur}, {attrs})"
+
+
+def chain(n, app, ts, i=104, o=14, hops=3, root=False, model='M', service=None, llm_name='generate_content M', lag=0, cached=0):
+    """One call's rows: (access rows, spans). The LLM span starts 1 s before the gateway logs the call (its end is the call's
+    end). hops=2 leaves out the HTTP span (broken at hop 2); root=True makes the gateway span a root (an agent build
+    that sent no traceparent)."""
+    t, ts_ = f'T{n}', ts
+    spans = [span(ts_ - 1, t, f'g{n}', '' if root else f'h{n}', 'krateo-agent-gateway', 'POST /v1/chat/completions', i=i, o=o)]
+    if hops >= 2 and not root:
+        spans.append(span(ts_ - 1, t, f'h{n}', f'l{n}', service or app.split('__NS__')[-1], 'HTTP POST'))
+    if hops >= 3 and not root:
+        spans.append(span(ts_ - 1, t, f'l{n}', '', service or app.split('__NS__')[-1], llm_name, app=app, i=i, o=o, model=model))
+    return [access(ts_ + lag, t, f'g{n}', i, o, model, cached)], spans
+
+
+def load(accesses, spans):
+    out = TABLES
+    if accesses:
+        out += f"INSERT INTO otel_logs VALUES {', '.join(accesses)};\n"
+    if spans:
+        out += f"INSERT INTO otel_traces VALUES {', '.join(spans)};\n"
+    return out
+
+
+def clickhouse_json(tables, query):
     image = os.environ.get('CLICKHOUSE_IMAGE', CLICKHOUSE_IMAGE)
-    done = subprocess.run(['docker', 'run', '--rm', '-i', image, 'clickhouse-local', '--multiquery'], input=sql_tables + '\n' + query + '\n',
+    done = subprocess.run(['docker', 'run', '--rm', '-i', image, 'clickhouse-local', '--multiquery'], input=tables + '\n' + query + '\n',
                           capture_output=True, text=True, timeout=300)
     if done.returncode != 0:
         raise RuntimeError(f'clickhouse-local exited {done.returncode}: {done.stderr.strip()[:600]}')
     return json.loads(done.stdout)['data']
 
 
-def fixture_sql(logs_in=None, tie=False):
-    logs = []
-    for off, trace, span, i, o, copies in (logs_in or FIXTURE_LOGS):
-        for _ in range(copies):
-            logs.append(f"(toDateTime64({BASE + off:.3f}, 9), '{trace}', '{span}', 'agentgateway.access', map('gen_ai.usage.input_tokens', '{i}', "
-                        f"'gen_ai.usage.output_tokens', '{o}', 'gen_ai.request.model', 'M', 'client.address', '10.0.0.1', 'jwt.sub', 'u'))")
-    # The agent runtime's span for each of the two concurrent calls, started 1 second before the gateway logged it.
-    spans = [f"(toDateTime64({BASE + 3000 - 1 + (0 if tie else (n - 1) / 2):.3f}, 9), 'd{n}', 'k{n}', 1000000000, map('kagent.app_name', 'krateo_system__NS__x', "
-             f"'gen_ai.request.model', 'M', 'gen_ai.usage.input_tokens', '104', 'gen_ai.usage.output_tokens', '14'))" for n in (1, 2)]
-    return ("CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, LogAttributes Map(String, String)) ENGINE = Memory;\n"
-            "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String, SpanId String, Duration Int64, SpanAttributes Map(String, String)) ENGINE = Memory;\n"
-            f"INSERT INTO otel_logs VALUES {', '.join(logs)};\nINSERT INTO otel_traces VALUES {', '.join(spans)};")
+def pairs(tables, apps):
+    """The per-agent calls and spans the pairing query reports (k = m), and the spans each agent has (k = s)."""
+    rows = clickhouse_json(tables, stage_sql('ag', apps))
+    return ({r['app']: (int(r['calls']), int(r['spans']), int(r['cached'])) for r in rows if r['k'] == 'm'}, {r['app']: int(r['calls']) for r in rows if r['k'] == 's'})
+
+
+# Rows of the access log for the totals query: (ts offset, TraceId, SpanId, input tokens, output tokens, copies).
+FIXTURE_LOGS = (
+    (0, 'a1', 's1', 101, 11, 2),       # one call stored twice by a retried export: counted once
+    (1000, 'b1', 's1', 102, 12, 1),    # two calls that differ only in SpanId: counted twice
+    (1000, 'b1', 's2', 102, 12, 1),
+    (2000, '', '', 103, 13, 2),        # two id-less rows, byte-identical: counted twice
+    (3000, 'd1', 's1', 104, 14, 1),    # two concurrent calls from one client address, same time: counted twice
+    (3000, 'd2', 's2', 104, 14, 1),
+)
 
 
 def check_call_identity_clickhouse():
     f = []
-    tables = fixture_sql()
-    gw = clickhouse_json(tables, stage_sql('gw'))
+    logs = [access(BASE + off, t, sp, i, o) for off, t, sp, i, o, copies in FIXTURE_LOGS for _ in range(copies)]
+    gw = clickhouse_json(load(logs, []), stage_sql('gw'))
     expect(f, 'totals: 1 + 2 + 2 + 2 = 7 calls (the retried copy once; the SpanId-only difference, the id-less pair and the concurrent pair twice)',
            (sum(int(r['calls']) for r in gw), sum(int(r['inp']) for r in gw)), (7, 101 + 2 * 102 + 2 * 103 + 2 * 104))
-    ag = [r for r in clickhouse_json(tables, stage_sql('ag')) if r['k'] == 'm']
-    expect(f, 'pairing: each of the two concurrent calls pairs its own span', [(int(r['calls']), int(r['spans']), int(r['inp'])) for r in ag], [(2, 2, 208)])
     return f
 
 
-# Two gateway rows with the SAME Timestamp, model and tokens (different ids), and a span for each. Nothing in the
-# pairing tells the rows apart, so both spans pick the same row and one call is left unpaired. This is an EXPECTED
-# FAILURE: the pairing is meant to give 2 pairs. When a pairing fix lands (a join on the call's ids, or a one-to-one
-# tie-break) this check reports the fix and fails, so the expectation is turned into a plain assertion then.
-TIE_LOGS = ((3000, 'd1', 's1', 104, 14, 1), (3000, 'd2', 's2', 104, 14, 1))
+A, X, Y = 'krateo_system__NS__a', 'krateo_system__NS__x', 'krateo_system__NS__y'
 
 
-def check_pairing_tie_expected_failure():
+def check_trace_attribution_clickhouse():
+    """A gateway row is attributed through its trace and nothing else."""
     f = []
-    ag = [r for r in clickhouse_json(fixture_sql(TIE_LOGS, tie=True), stage_sql('ag')) if r['k'] == 'm']
-    got = [(int(r['calls']), int(r['spans'])) for r in ag]
-    if got == [(2, 2)]:
-        f.append('the identical-Timestamp tie now pairs 2 calls to 2 spans: the pairing is fixed. Change this expected failure into an assertion.')
-    else:
-        expect(f, 'known limit (expected failure): the tie pairs one call, not two', got, [(1, 1)])
+    acc, sp = [], []
+
+    def add(rows):
+        acc.extend(rows[0])
+        sp.extend(rows[1])
+    t = BASE + 3000
+    # the whole chain: gateway span -> HTTP span -> LLM span of A. The gateway logs it 3 s after the span ended, with 7 cached tokens.
+    add(chain(1, A, t, lag=3, cached=7))
+    # an unrelated call (a root gateway span) with A's model and tokens, logged at the very second A's span ended and with 900 cached
+    # tokens: nearer to A's span than A's own row is, so anything that matches on model, tokens and time takes it for A's call
+    add(chain(7, A, t, root=True, cached=900))
+    add(chain(2, A, t + 10, hops=2))             # broken at hop 2: the HTTP span never arrived
+    add(chain(3, A, t + 20, root=True))          # an agent build that sent no traceparent: the gateway span is a root
+    acc.append(access(t + 30, '', ''))           # an access row with no ids
+    # two concurrent calls in different traces with the same model, tokens and time (to the millisecond): each is its own agent's
+    add(chain(4, X, t + 40))
+    add(chain(5, Y, t + 40))
+    # an LLM span of A whose gateway row never arrived: counted as a span, not as a call
+    sp.append(span(t + 50 - 1, 'T6', 'l6', '', 'a', 'generate_content M', app=A))
+    got, spans = pairs(load(acc, sp), (A, X, Y))
+    expect(f, 'attributed: the 3-hop chain and the two concurrent calls, each to its own agent; the broken, the root and the id-less rows to no one',
+           got, {A: (1, 1, 7), X: (1, 1, 0), Y: (1, 1, 0)})
+    expect(f, 'spans: A has 2 LLM spans ending in the range (one matched), X and Y one each', spans, {A: 2, X: 1, Y: 1})
+    gw = clickhouse_json(load(acc, sp), stage_sql('gw'))
+    expect(f, 'totals: every row is a call, attributed or not (the chain, the broken one, two root ones, the id-less row, X, Y)', sum(int(r['calls']) for r in gw), 7)
+    return f
+
+
+# The shape of a real gateway: six callers, each call a one to one chain, one of them the alert provider's incident.compare
+# (its LLM-hop span carries no kagent.app_name, so it belongs to no agent). Proportions of a measured week, not its absolute numbers.
+DISTRIBUTION = (('krateo_system__NS__incident_agent', 253), ('krateo_system__NS__agentiko', 141), ('krateo_system__NS__core_provider_agent', 38),
+                ('krateo_system__NS__clickstack_agent', 12), ('krateo_system__NS__nightly_review_agent', 5), ('', 13))
+
+
+def check_agent_distribution_clickhouse():
+    f = []
+    acc, sp, n = [], [], 0
+    for app, calls in DISTRIBUTION:
+        for _ in range(calls):
+            n += 1
+            a, s_ = chain(n, app or 'krateo-alert-provider', BASE + 3000 + n, llm_name='incident.compare' if not app else 'generate_content M')
+            if not app:      # the comparison's top span is not an agent LLM span
+                s_[-1] = span(BASE + 3000 + n - 1, f'T{n}', f'l{n}', '', 'krateo-alert-provider', 'incident.compare')
+            acc.extend(a)
+            sp.extend(s_)
+    got, spans = pairs(load(acc, sp), [a for a, _ in DISTRIBUTION if a])
+    want = {app: (calls, calls, 0) for app, calls in DISTRIBUTION if app}
+    expect(f, 'every agent gets exactly its calls (calls = distinct spans), the comparison none', got, want)
+    expect(f, 'every agent has its spans', spans, {app: calls for app, calls in DISTRIBUTION if app})
     return f
 
 
@@ -414,7 +491,7 @@ def main():
     args = sys.argv[1:]
     crds_dir = args[args.index('--crds') + 1] if '--crds' in args else None
     CH = tbi.Chart(tbi.render(os.path.join(HERE, '..', 'helm', 'portal-agents')))
-    checks = CHECKS + ([check_call_identity_clickhouse, check_pairing_tie_expected_failure] if '--clickhouse' in args else [])
+    checks = CHECKS + ([check_call_identity_clickhouse, check_trace_attribution_clickhouse, check_agent_distribution_clickhouse] if '--clickhouse' in args else [])
     failed = 0
     for check in checks:
         try:
