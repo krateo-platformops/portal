@@ -188,19 +188,19 @@ spec:
       | (if ($u | type) == "object" and ($u | has("metrics")) then $u.metrics else null end) as $ms
       | (if ($ms | type) == "array" then $ms else [] end) as $list
       | ([ $list | to_entries[] | select((.value | type) == "object") ]) as $objs
-      | def mlabel($i): "Meter " + (($i + 1) | tostring) + " (" + ((.name // "") | if type == "string" and . != "" then shortText else "no name" end) + ")";
-        ([ (if $ms != null and ($ms | type) != "array" then "The chart declares usage.metrics, but it is not a list of meters." else empty end),
+      | def mlabel($i): "Usage meter " + (($i + 1) | tostring) + (if ((.name // null) | type) == "string" and .name != "" then " (" + (.name | shortText) + ")" else "" end);
+        ([ (if $ms != null and ($ms | type) != "array" then "The chart's usage.metrics must be a list of meters." else empty end),
            ($list | to_entries[] | .key as $i | .value as $m
-            | if ($m | type) != "object" then "Meter " + (($i + 1) | tostring) + " is not an object with a name, a unit and a kind."
+            | if ($m | type) != "object" then "Usage meter " + (($i + 1) | tostring) + " must be an object with a name, a unit and a kind."
               else ($m | mlabel($i)) as $l
-                   | (if (($m.name | type) == "string" and ($m.name | test("^[a-z0-9]+([._][a-z0-9]+)*$"))) then empty else $l + ": name must be lowercase letters and digits, joined by . or _" end),
-                     (if (($m.unit | type) == "string" and $m.unit != "") then empty else $l + ": unit is required" end),
-                     (if ($m.kind | IN("gauge", "capacity", "counter")) then empty else $l + ": kind must be gauge, capacity or counter" end) end),
-           (if $ms != null and ((($list | length) < 1) or (($list | length) > 200)) then "Usage has " + (($list | length) | tostring) + " meters: a blueprint can declare 1 to 200." else empty end),
+                   | (if (($m.name | type) != "string" or $m.name == "") then $l + ": name is required." elif ($m.name | test("^[a-z0-9]+([._][a-z0-9]+)*$")) then empty else $l + ": name must be lowercase letters and digits, joined by . or _." end),
+                     (if (($m.unit | type) == "string" and $m.unit != "") then empty else $l + ": unit is required." end),
+                     (if ($m.kind | IN("gauge", "capacity", "counter")) then empty else $l + ": kind must be gauge, capacity or counter." end) end),
+           (if $ms != null and ($list | length) < 1 then "Usage has no meters. Declare at least 1, or remove usage." elif $ms != null and ($list | length) > 200 then "Usage has " + (($list | length) | tostring) + " meters. The most allowed is 200." else empty end),
            ($objs[] | .key as $i | .value as $m | ($m | mlabel($i)) as $l
-            | (if (($m.name | type) == "string" and ($m.name | length) > 128) then $l + ": name must be at most 128 characters" else empty end),
-              (if (($m.unit | type) == "string" and ($m.unit | test("^[A-Za-z0-9._/%{}-]{1,32}$"))) then empty else $l + ": unit must be 1–32 characters of letters, digits and . _ / % { } -" end)),
-           ([ $objs[] | .key as $i | .value.name as $n | select(($n | type) == "string") | ([ $objs[] | select(.value.name == $n) | .key ] | first) as $first | select($first < $i) | "Meters " + (($first + 1) | tostring) + " and " + (($i + 1) | tostring) + " are both named " + ($n | shortText) + ". Each name can appear once." ] | first // empty),
+            | (if (($m.name | type) == "string" and ($m.name | length) > 128) then $l + ": name must be at most 128 characters." else empty end),
+              (if (($m.unit | type) == "string" and ($m.unit | test("^[A-Za-z0-9._/%{}-]{1,32}$"))) then empty else $l + ": unit must be 1 to 32 characters: letters, digits and . _ / % { } -" end)),
+           ([ $objs[] | .key as $i | .value.name as $n | select(($n | type) == "string") | ([ $objs[] | select(.value.name == $n) | .key ] | first) as $first | select($first < $i) | "Usage meters " + (($first + 1) | tostring) + " and " + (($i + 1) | tostring) + " are both named " + ($n | shortText) + ". Each name can appear once." ] | first // empty),
            (if $hasB and $hasS then "The chart has both blueprintContract and serviceContract. Keep blueprintContract (serviceContract is the older contract)." else empty end) ] | first // "");
     def usageString($v):
       ((($v.blueprintContract // null) | type == "object")) as $hasB
@@ -220,7 +220,7 @@ spec:
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | (($r.annotations // {}) | if type == "object" then . else {} end) as $ann
     | ($ann["krateo.io/metering"] // null) as $metRaw
-    | (if $metRaw == null or $metRaw == "adapter" or $metRaw == "host" then "" else "The chart's krateo.io/metering annotation is " + ($metRaw | shortText | tojson) + ": it must be adapter or host." end) as $metErr
+    | (if $metRaw == null or $metRaw == "adapter" or $metRaw == "host" then "" else "The chart's krateo.io/metering annotation must be adapter or host." end) as $metErr
     | (usageRefusal($vals)) as $useErr
     | (if $metErr != "" then { title: "The chart declares a metering that is not valid", message: $metErr } elif $useErr != "" then { title: "The chart declares a usage that is not valid", message: $useErr } else null end) as $refuse
     | ($url != "" and ($url | test("^oci://[^ ]+$") | not)) as $notOci
