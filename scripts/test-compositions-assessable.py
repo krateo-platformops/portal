@@ -35,6 +35,7 @@ if __name__ == '__main__':
 import copy
 import json
 import os
+import re
 import subprocess
 import tempfile
 
@@ -43,6 +44,12 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
+import importlib.util as _ilu
+_gspec = _ilu.spec_from_file_location('gen_reason_defs', os.path.join(HERE, 'gen-reason-defs.py'))
+_gen = _ilu.module_from_spec(_gspec)
+_gspec.loader.exec_module(_gen)
+# Every Ready=Unknown row of core-provider's table at the pin (the generated readyUnknown* lists and readyUnevaluated are made of them).
+UNKNOWN_ROWS = [e for e in _gen.ready_entries(_gen.load_tables()[_gen.COMPOSITION]) if e['status'] == 'Unknown' and e.get('reason')]
 FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
 
 failures = []
@@ -265,18 +272,53 @@ for label, variant in [('Synced=True', FORBIDDEN), ('Synced=Unknown', synced_unk
     check(f'Unknown/ChildrenForbidden + {label}: the reason line keeps the cause',
           [(c['reason'], c['message']) for c in item['conditions'] if c['type'] == 'Ready'], [('ChildrenForbidden', FORBIDDEN_MSG)])
 
-# --- 2d. MUTATION: restoring the old carve-out must fail the tests above (portal#719) -------------------
-# The old rule kept ChildrenForbidden out of the failed arm by carving it out of the Unknown arm. Put that
-# carve-out back in the RA's own program (the compositionStateDefs text it includes) and the 2c checks
-# must see a different answer, or they are not guarding the rule.
-CLAUSE = ' or any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ChildrenForbidden")'
-CARVED = '.status == "Unknown" and .reason != "ZeroEvidence")'
-assert RA['filter'].count(CLAUSE) == 1 and RA['filter'].count(CARVED) == 1, 'the rule changed shape: update this mutation'
-MUTANT = RA['filter'].replace(CLAUSE, '').replace(CARVED, '.status == "Unknown" and .reason != "ZeroEvidence" and .reason != "ChildrenForbidden")')
-for label, variant in [('Synced=True', FORBIDDEN), ('Synced=False', synced_false(FORBIDDEN))]:
-    got = compositions_list([variant], MUTANT)['list'][0]
-    check(f'mutation: with the carve-out restored, ChildrenForbidden + {label} no longer reads failed (the 2c check catches it)',
-          got['state'] != 'failed', True)
+# --- 2d. Every Ready=Unknown reason in the table reads as its class says, and a changed class changes the answer ------------
+# The state define reads a reason's class from the generated lists (readyUnknownHealthy/Converging/Failed) and names none (ZeroEvidence is
+# the portal's own carve-out: nothing could be judged). So each table row is run with Synced=True and Synced=False; then, as a MUTATION,
+# the row's class is changed in the RA's own program (the defs text it includes), and the answer must change, or the check is not
+# guarding the table. The healthy class is not mutated: a paused composition reads paused whatever its class.
+check('the table lists Unknown reasons of every class', sorted({e['verdict'] for e in UNKNOWN_ROWS}), ['converging', 'failed', 'healthy', 'unevaluated'])
+
+
+def table_state(r, v, synced):
+    if v == 'failed':
+        return 'failed'
+    if r == 'ZeroEvidence':
+        return 'unknown'
+    if v == 'healthy':
+        return None
+    return 'pending' if synced else 'failed'
+
+
+def state_of(r, synced, filt=None):
+    item = unknown(f'tbl-{r.lower()}', r)
+    if not synced:
+        item = synced_false(item)
+    return compositions_list([item], filt)['list'][0]['state'] if filt else compositions_list([item])['list'][0]['state']
+
+
+LISTS = re.search(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];', RA['filter'])
+assert LISTS, 'the RA program carries no readyUnknown lists: update this mutation'
+for e in UNKNOWN_ROWS:
+    r, v = e['reason'], e['verdict']
+    for synced in (True, False):
+        got, want = state_of(r, synced), table_state(r, v, synced)
+        if want is None:
+            check(f'table: Unknown/{r} ({v}) Synced={synced}: never failed', got != 'failed', True)
+        else:
+            check(f'table: Unknown/{r} ({v}) Synced={synced}', got, want)
+    if v in ('failed', 'converging'):
+        to = 'Converging' if v == 'failed' else 'Failed'
+        frm = v.title()
+        text = LISTS.group(0)
+        assert f'"{r}"' in text.split(f'def readyUnknown{frm}: ')[1].split(';')[0], (r, frm)
+        parts = {n: json.loads(text.split(f'def readyUnknown{n}: ')[1].split(';')[0]) for n in ('Healthy', 'Converging', 'Failed')}
+        parts[frm].remove(r)
+        parts[to].append(r)
+        mutated = ' '.join(f'def readyUnknown{n}: {json.dumps(parts[n])};' for n in ('Healthy', 'Converging', 'Failed'))
+        MUT = RA['filter'].replace(text, mutated)
+        differs = any(state_of(r, sy, MUT) != table_state(r, v, sy) for sy in (True, False))
+        check(f'mutation: Unknown/{r} moved {v} -> {to.lower()} in the lists changes the answer (the table checks catch it)', differs, True)
 
 # --- 3. nothing to set aside ------------------------------------------------------------------------
 NONE = [i for i in LIVE if ready_reason(i) != 'ZeroEvidence'] + DEFECTS
