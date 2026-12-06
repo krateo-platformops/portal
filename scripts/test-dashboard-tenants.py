@@ -85,7 +85,7 @@ MUTATIONS = [
     ('plain section drawn for everyone', 'card.dashboard-tenants.yaml',
      'if (.show // false) == true then [ { key: "tenants"', 'if true then [ { key: "tenants"', ['not an admin']),
     ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card']),
-    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", unreadable: "unknown"', 'unknown: "ok", unreadable: "unknown"', ['counts', 'same states as the Health card']),
+    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card']),
     ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
     ('no cap', 'restaction.dashboard-tenants.yaml', 'def cap: 10;', 'def cap: 1000;', ['cap']),
     ('quota is the largest, not the sum', 'restaction.dashboard-tenants.yaml', '([ $per[].hard ] | add) as $hard', '([ $per[].hard ] | max) as $hard', ['quota sum', 'quota flag']),
@@ -202,11 +202,11 @@ STATE_CONDITIONS = {
     'degraded': ([condition('Ready', 'True', 'Available'), condition('Synced', 'True', 'ReconcileSuccess')], False),
     'failed': ([condition('Ready', 'False', 'InstallFailing')], None),
     'unknown': ([condition('Ready', 'Unknown', 'ZeroEvidence')], None),
-    'unreadable': ([condition('Ready', 'Unknown', 'ChildrenForbidden')], None),
+    'forbidden': ([condition('Ready', 'Unknown', 'ChildrenForbidden')], None),  # failed (portal#719), so Critical
     'paused': ([condition('Ready', 'True', 'ReconcilePaused')], True),
 }
 BUCKET = {'healthy': 'ok', 'pending': 'warning', 'drift': 'warning', 'degraded': 'warning', 'failed': 'critical',
-          'unknown': 'unknown', 'unreadable': 'unknown', 'paused': 'paused'}
+          'forbidden': 'critical', 'unknown': 'unknown', 'paused': 'paused'}
 
 
 def comp(name, ns, state):
@@ -385,8 +385,8 @@ def _():
     every = [c for st in STATE_CONDITIONS for c in comps('tenant-acme', **{st: 2})] + comps('tenant-globex', healthy=1)
     out = tenants(ns, every)
     row = next(r for r in out['rows'] if r['name'] == 'acme')
-    check('counts: OK is healthy, Warning pending, drift and degraded, Critical failed, Unknown unknown and unreadable, paused apart',
-          (row['ok'], row['warning'], row['critical'], row['unknown'], row['paused']), (2, 6, 2, 4, 2))
+    check('counts: OK is healthy, Warning pending, drift and degraded, Critical failed (ChildrenForbidden included), Unknown unknown, paused apart',
+          (row['ok'], row['warning'], row['critical'], row['unknown'], row['paused']), (2, 6, 4, 2, 2))
     check('counts: one tenant\'s compositions are not another\'s', [r['ok'] for r in out['rows'] if r['name'] == 'globex'], [1])
     c = cells(out)
     acme = next(r for r in c if r['tenant']['stringValue'] == 'acme')

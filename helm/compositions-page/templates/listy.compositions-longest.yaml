@@ -25,7 +25,6 @@ spec:
         map:
           failed: red
           degraded: orange
-          unreadable: orange
           drift: orange
         default: gray
       primaryText: '{name}'

@@ -37,7 +37,6 @@ spec:
         map:
           failed: red
           degraded: orange
-          unreadable: orange
           drift: orange
           paused: gray
           unknown: gray

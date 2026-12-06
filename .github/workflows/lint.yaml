@@ -1004,8 +1004,8 @@ jobs:
 
       # The Coverage cell, and that the table's cells still match its columns — a cell list that
       # disagrees shifts every row silently. Also where a Ready=Unknown/ChildrenForbidden composition
-      # is labelled, counted and filtered on the Compositions and Observability pages ("Children
-      # unreadable", out of Pending). Same job for the same reason as its neighbours.
+      # is read as failed (portal#719) on the Compositions and Observability pages, whatever Synced
+      # says, and out of Pending. Same job for the same reason as its neighbours.
       - name: Compositions table coverage, over the chart's own jq
         run: |
           set -euo pipefail
@@ -1022,9 +1022,9 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agentiko-compositions-blueprints.py
 
-      # A composition that cannot be judged (Ready=Unknown, reason ZeroEvidence, or ChildrenForbidden,
-      # which is labelled as the RBAC defect it is) is set aside by compositions-list, and an Unknown
-      # with any other reason is not. Runs the RA's own jq over krateo-057's compositions.
+      # A composition that cannot be judged (Ready=Unknown, reason ZeroEvidence) is set aside by
+      # compositions-list, and an Unknown with any other reason is not; ChildrenForbidden is failed
+      # (portal#719), with a mutation that restores the old carve-out and must be caught. Runs the RA's own jq over krateo-057's compositions.
       - name: compositions-list not-assessable bucket, over the chart's own jq
         run: |
           set -euo pipefail

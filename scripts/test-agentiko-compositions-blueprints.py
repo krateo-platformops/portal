@@ -151,10 +151,10 @@ check('compositions: a read with no error -> readError empty', normal['readError
 href, prompt = ask(normal['askHref'])
 check('compositions: unfiltered -> self page, no params', href, '/compositions')
 check('compositions: unfiltered -> the workloads needing attention (the default state)', prompt.split(' The ones that need attention')[0],
-      'Review my compositions (State: Needs attention): 3 in view — 0 healthy, 1 failed, 1 degraded, 1 drifted, 0 paused, 0 pending, 0 with unreadable children.')
+      'Review my compositions (State: Needs attention): 3 in view — 0 healthy, 1 failed, 1 degraded, 1 drifted, 0 paused, 0 pending.')
 check('compositions: ?status=all -> every workload, a drifted one not counted healthy',
       ask(run_comps(status='all')['askHref'])[1].split(' The ones that need attention')[0],
-      'Review my compositions: 4 in view — 1 healthy, 1 failed, 1 degraded, 1 drifted, 0 paused, 0 pending, 0 with unreadable children.')
+      'Review my compositions: 4 in view — 1 healthy, 1 failed, 1 degraded, 1 drifted, 0 paused, 0 pending.')
 check('compositions: unfiltered -> the ones needing attention, failed first',
       prompt.split('The ones that need attention are: ')[1].split(' For each')[0],
       '1. WebApp/orders-api · team-alpha — failed 2. WebApp/web · team-alpha — degraded 3. Redis/cache · team-beta — drifted.')
@@ -166,7 +166,7 @@ href, prompt = ask(filt['askHref'])
 check('compositions: filtered -> keeps status, q and projects (in the page\'s param order)', href, '/compositions?projects=team-alpha&status=failed&q=ORD')
 check('compositions: filtered -> the filtered view', prompt.split(' The ones that need attention')[0],
       'Review my compositions (State: NotReady; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
-      '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending, 0 with unreadable children.')
+      '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending.')
 check('compositions: filtered -> only the filtered rows listed', 'web' in prompt.split('The ones that need attention are: ')[1], False)
 check('compositions: filtered -> the prompt counts what the table shows', len(filt['filtered']), 1)
 href, prompt = ask(run_comps(scope='platform')['askHref'])
@@ -175,7 +175,7 @@ check('compositions: ?scope=platform -> said', prompt.startswith('Review my comp
 check('compositions: ?scope=platform -> the platform component listed', '1. Portal/portal · krateo-system — failed.' in prompt, True)
 _, prompt = ask(run_comps(q='site', status='all')['askHref'])
 check('compositions: nothing unhealthy -> no empty list', 'The ones that need attention are' in prompt, False)
-check('compositions: nothing unhealthy -> says so', 'None of them is failed, degraded, drifted or unreadable.' in prompt, True)
+check('compositions: nothing unhealthy -> says so', 'None of them is failed, degraded or drifted.' in prompt, True)
 check('compositions: ?status=all -> carried (Needs attention is the default)', ask(run_comps(status='all')['askHref'])[0], '/compositions?status=all')
 
 href, prompt = ask(run_comps(status='pending')['askHref'])
@@ -402,6 +402,8 @@ cards = {r['name']: r for r in listed['rows']}
 check('blueprint detail: the fixture reaches both pages', (len(rows), sorted(cards) == sorted(rows)), (8, True))
 check('blueprint detail: a running composition reads as on /compositions (label)',
       {n: rows[n]['readyLabel'] for n in rows}, {n: cards[n]['stateLabel'] for n in rows})
+check('blueprint detail: ChildrenForbidden reads NotReady/failed on both pages (portal#719)',
+      (rows['locked']['readyLabel'], rows['locked']['readyColor'], cards['locked']['stateLabel']), ('NotReady', 'failed', 'NotReady'))
 check('blueprint detail: the paused one is Paused and gray, not Ready',
       (rows['paused']['readyLabel'], rows['paused']['readyColor']), ('Paused', 'paused'))
 bplist = named(bpage, 'Listy', 'blueprint-detail-compositions')['spec']['widgetData']['itemTemplate']['color']
