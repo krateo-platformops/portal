@@ -142,8 +142,8 @@ def check_state_chips():
            [c['route'] for c in resolve({'scope': 'all', 'projects': 'team-a'})['stateChips']][:2],
            ['/compositions?projects=team-a&scope=all', '/compositions?projects=team-a&scope=all&status=failed'])
     names = lambda out: sorted(i['name'] for i in out['filtered'])
-    expect(f, '?status=failed', names(resolve({'status': 'failed'})), ['orders'])
-    expect(f, '?status=Failed (any case)', names(resolve({'status': 'Failed'})), ['orders'])
+    expect(f, '?status=failed', names(resolve({'status': 'failed'})), ['locked', 'orders'])
+    expect(f, '?status=Failed (any case)', names(resolve({'status': 'Failed'})), ['locked', 'orders'])
     expect(f, '?status=drift,degraded (several): no chip is active', (names(resolve({'status': 'drift,degraded'})), [c[0] for c in chips(resolve({'status': 'drift,degraded'})) if c[2]]),
            (['cache', 'web'], []))
     out = resolve({'status': 'all'})
@@ -159,7 +159,7 @@ def check_stats_and_empty():
     f = []
     out = resolve({})
     rows = [(t['title'], t['value'], t['caption'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
-    expect(f, 'the figures, as drawn', rows, [('NotReady', '1', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
+    expect(f, 'the figures, as drawn', rows, [('NotReady', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
                                               ('Drift', '1', 'Synced=False', 'drift'), ('Paused', '1', 'ReconcilePaused', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
     tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
@@ -209,14 +209,14 @@ def check_cards():
     out = resolve({'status': 'all'})
     cards = w('Listy', 'compositions-cards', out)['dataSource']
     expect(f, 'triage order, then kind and name', [c['name'] for c in cards][:8],
-           ['orders', 'web', 'locked', 'cache', 'acme', 'silent', 'new-one', 'pub-00'])
+           ['locked', 'orders', 'web', 'cache', 'acme', 'silent', 'new-one', 'pub-00'])
     by = {c['name']: c for c in cards}
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('NotReady since ')),
            ('NotReady', 'failed', 'Deployment orders has no ready replica', True))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
-    expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Ready=Unknown · ChildrenForbidden: cannot list pods')
+    expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
     expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
@@ -317,7 +317,7 @@ def check_table_view():
     expect(f, '?view=table: the table in place of the cards', items(w('Card', 'compositions-list-card', out, ex)),
            ['compositions-state-chips', 'compositions-table'])
     rows = w('Table', 'compositions-table', dict(out, slice={'page': 1, 'perPage': 50, 'offset': 0}), ex)['dataSource']
-    expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['orders', 'web'])
+    expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['locked', 'orders', 'web'])
     view = w('Segmented', 'compositions-view', out, ex)
     expect(f, 'Summary | Full list: ?view=, Summary when absent (the frontend keeps every other param)',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -358,10 +358,10 @@ def check_full_list_shows_all():
     expect(f, 'Summary with no ?status -> Full list: no ?status, so All', len(resolve(switched({}))['filtered']), len(WORK))
     out = resolve({'view': 'table', 'status': 'failed'})
     expect(f, 'Full list with ?status=failed: the picked state applies, its chip is active',
-           (names(out), [c[0] for c in chips(out) if c[2]]), (['orders'], ['NotReady']))
+           (names(out), [c[0] for c in chips(out) if c[2]]), (['locked', 'orders'], ['NotReady']))
     ex = {'view': 'table', 'status': 'failed'}
     expect(f, 'an explicit status is kept across the switch, both ways',
-           (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['orders'], ['orders']))
+           (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['locked', 'orders'], ['locked', 'orders']))
     out = resolve({'view': 'table', 'status': 'attention'})
     expect(f, 'Full list with ?status=attention: Needs attention applies and is active',
            (names(out), [c[0] for c in chips(out) if c[2]]), (['cache', 'locked', 'orders', 'web'], ['Needs attention']))
