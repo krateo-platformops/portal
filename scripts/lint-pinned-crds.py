@@ -430,8 +430,9 @@ def expression_texts(rendered):
 
 
 def trace_tests(wanted, scripts=None):
-    """({expression text: [resolved values]}, [notes]): every scripts/test-*.py that names a
-    widgetDataTemplate expression, run unchanged under _jqtrace. A script that fails or times out is
+    """({expression text: [resolved values]}, [notes]): every scripts/test-*.py that runs jq or loads
+    another test's helpers (a test can evaluate a widget's expression through either; a script whose
+    text never names jq cannot), except test-lint-*.py, which test lints, run unchanged under _jqtrace. A script that fails or times out is
     NOTED, not a finding: it has its own CI job, and what it recorded before stopping still counts."""
     tmp = tempfile.mkdtemp()
     wanted_file, out_file = os.path.join(tmp, 'wanted.json'), os.path.join(tmp, 'out.jsonl')
@@ -440,7 +441,8 @@ def trace_tests(wanted, scripts=None):
     here = os.path.dirname(os.path.abspath(__file__))
     if scripts is None:
         scripts = sorted(p for p in glob.glob(os.path.join(here, 'test-*.py'))
-                         if re.search(r'widgetDataTemplate|expression', open(p, encoding='utf-8').read()))
+                         if not os.path.basename(p).startswith('test-lint-')
+                         and re.search(r"\bjq\b|\bJQ\b|test-[a-z-]+\.py'", open(p, encoding='utf-8').read(), re.I))
     notes = []
     for path in scripts:
         try:

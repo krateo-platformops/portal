@@ -102,6 +102,68 @@ for label, ann, docs, load, want in FLOOR_CASES:
         bad += 1
         print(f'FAIL {label}: findings = {got!r}')
 
+# ---- widgetDataTemplate expressions (portal#723): what an expression RESOLVES to is walked against the floor.
+# The control plants a key the floor does not declare inside an expression and expects the finding; the same
+# expression with the key removed, and one no test evaluated, must not produce one. The values come from a
+# real jq run under _jqtrace, as the lint gets them from the repo's test scripts.
+import json
+import subprocess
+
+ITEMS = {'type': 'object', 'properties': {'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
+    'label': {'type': 'string'}, 'value': {'type': 'string'}}}}}}
+EXPR_SCHEMAS = {'1.8.136': {'Descriptions': {'v1beta1': {'type': 'object', 'properties': {
+    'widgetData': ITEMS, 'widgetDataTemplate': {'type': 'array'}}}}}}
+
+
+def desc(expression):
+    return {'apiVersion': f'{lint.WIDGET_GROUP}/v1beta1', 'kind': 'Descriptions', 'metadata': {'name': 'd'},
+            'spec': {'widgetData': {'items': []},
+                     'widgetDataTemplate': [{'forPath': 'items', 'expression': '${ ' + expression + ' }'}]}}
+
+
+def traced(expression, body):
+    """{expression text: values} from running `body` (a test script) under _jqtrace, the lint's own way."""
+    tmp = tempfile.mkdtemp()
+    script = os.path.join(tmp, 'test-planted.py')
+    open(script, 'w').write('import json, subprocess\n' + body)
+    values, notes = lint.trace_tests([lint._jqtrace.normalise(expression)], scripts=[script])
+    assert not notes, notes
+    return values
+
+
+def expr_findings(expression, resolved):
+    tmp = tempfile.mkdtemp()
+    os.makedirs(os.path.join(tmp, 'helm', 'c'))
+    open(os.path.join(tmp, 'helm', 'c', 'Chart.yaml'), 'w').write(
+        f'apiVersion: v2\nname: c\nversion: 1.0.0\nannotations:\n  {lint.FLOOR_KEY}: ">= 1.8.136"\n')
+    old, lint.REPO = lint.REPO, tmp
+    stats = {}
+    try:
+        found = lint.floor_findings({'c': [desc(expression)]}, lambda v: (EXPR_SCHEMAS[v], None), resolved, stats)[0]
+    finally:
+        lint.REPO = old
+    return found, stats
+
+
+RUN = ('p = subprocess.run(["jq", "-c", PROGRAM], input="{}", capture_output=True, text=True)\n')
+PLANTED = '[ { label: "a", value: "b", foldAfter: 5 } ]'
+CLEAN = '[ { label: "a", value: "b" } ]'
+expr_bad = 0
+for label, expression, record, want_finding, want_eval in [
+        ('planted undeclared key foldAfter: refused', PLANTED, True, "'[0].foldAfter'", 1),
+        ('same expression without the key: passes', CLEAN, True, None, 1),
+        ('planted key but no test evaluates it: counted, not failed', PLANTED, False, None, 0)]:
+    body = f'PROGRAM = {lint._jqtrace.normalise(expression)!r}\n'
+    resolved = traced(expression, body + RUN) if record else {}
+    found, stats = expr_findings(expression, resolved)
+    ok = (not found) if want_finding is None else (len(found) == 1 and want_finding in found[0]
+                                                   and 'forPath \'items\'' in found[0] and 'Descriptions/d' in found[0])
+    if not ok or stats.get('evaluated', 0) != want_eval or stats.get('not_evaluated', 0) != 1 - want_eval:
+        expr_bad += 1
+        print(f'FAIL {label}: findings = {found!r}, stats = {stats!r}')
+bad += expr_bad
+print(f'lint-pinned-crds expressions: 3 cases, {expr_bad} failure(s)')
+
 # the real registry: a version that was never published must not pull (helm + network)
 real, why = lint.try_unpack('1.8.999')
 if real is not None:
@@ -112,5 +174,5 @@ if not any('not a released, pullable' in g for g in got):
     bad += 1
     print(f'FAIL real registry, 1.8.999: findings = {got!r}')
 
-print(f'lint-pinned-crds floors: {len(FLOOR_CASES) + 2} cases, {bad} failure(s) in total')
+print(f'lint-pinned-crds floors: {len(FLOOR_CASES) + 5} cases, {bad} failure(s) in total')
 sys.exit(1 if bad else 0)
