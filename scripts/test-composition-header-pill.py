@@ -191,6 +191,11 @@ def main():
             ('Unknown', 'ObserveFailed', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'ObserveFailed', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
+            # core-provider #835: its Synced=False is always an unrelated fault on the composition, so failed; with Synced=True it waits.
+            ('Unknown', 'ChildrenNotObserved', ('False', 'ReconcileError'), 'NotReady', 'red'),
+            ('Unknown', 'ChildrenNotObserved', ('True', 'ReconcileSuccess'), 'Pending', 'orange'),
+            # core-provider #836: Paused wins over the Synced=False that pausing writes.
+            ('Unknown', 'ReconcileGracefullyPaused', ('False', 'SyncedGracefullyPaused'), 'Paused', 'gray'),
             ('Unknown', 'ZeroEvidence', ('False', 'ReconcileError'), 'Unknown', 'gray'),
             ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'Unknown', 'gray')]:
         got = pill(program, status, reason, None, synced)
