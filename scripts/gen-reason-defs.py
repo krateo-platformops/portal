@@ -91,7 +91,9 @@ import urllib.request
 # failed to converging. #835, not in a release yet; re-pin to the tag that contains it once it exists.
 # Then moved to a981a7696ac0f246a100f8604c8af0dce156a066 (core-provider main, #836): adds Ready=Unknown/ReconcileGracefullyPaused (healthy).
 # #836, not in a release yet; re-pin to the tag that contains it once it exists.
-CORE_PROVIDER_REF = 'a981a7696ac0f246a100f8604c8af0dce156a066'
+# Then moved to b72763e4f69ebf3f4d84bc277c45b18cf619199a (core-provider main, #853): the class of Ready=Unknown/ChildrenForbidden goes from
+# converging to failed (the portal reads it failed by hand since #720). Not in a release yet; re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = 'b72763e4f69ebf3f4d84bc277c45b18cf619199a'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
