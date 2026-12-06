@@ -25,6 +25,12 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+import importlib.util as _ilu
+_gspec = _ilu.spec_from_file_location('gen_reason_defs', os.path.join(HERE, 'gen-reason-defs.py'))
+_gen = _ilu.module_from_spec(_gspec)
+_gspec.loader.exec_module(_gen)
+# Every Ready=Unknown row of core-provider's table at the pin (the generated readyUnknown* lists and readyUnevaluated are made of them).
+UNKNOWN_ROWS = [e for e in _gen.ready_entries(_gen.load_tables()[_gen.COMPOSITION]) if e['status'] == 'Unknown' and e.get('reason')]
 CHART = os.path.join(REPO, 'helm', 'compositions-page')
 JQ = os.environ.get('JQ', 'jq')
 
@@ -191,6 +197,12 @@ def main():
             ('Unknown', 'ObserveFailed', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'ObserveFailed', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
+            # core-provider #835: its Synced=False is always an unrelated fault on the composition, so failed; with Synced=True it waits.
+            ('Unknown', 'ChildrenNotObserved', ('False', 'ReconcileError'), 'NotReady', 'red'),
+            # the header pill prints Unknown for a waiting Unknown, as for ObserveFailed; the list state is pending (test-compositions-assessable)
+            ('Unknown', 'ChildrenNotObserved', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
+            # core-provider #836: Paused wins over the Synced=False that pausing writes.
+            ('Unknown', 'ReconcileGracefullyPaused', ('False', 'SyncedGracefullyPaused'), 'Paused', 'gray'),
             ('Unknown', 'ZeroEvidence', ('False', 'ReconcileError'), 'Unknown', 'gray'),
             ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'ChildrenForbidden', ('True', 'ReconcileSuccess'), 'NotReady', 'red')]:
@@ -198,6 +210,43 @@ def main():
         if (got['label'], got['color']) != (label, color):
             failures += 1
             print(f'FAIL Ready={status}/{reason} Synced={synced}: got {got["label"]}/{got["color"]}, want {label}/{color}')
+    # Every Ready=Unknown reason in core-provider's table reads as its class says (the pill reads the generated lists).
+    for row in UNKNOWN_ROWS:
+        r, v = row['reason'], row['verdict']
+        for synced in (('True', 'ReconcileSuccess'), ('False', 'ReconcileError')):
+            got = pill(program, 'Unknown', r, None, synced)
+            failed_label = got['label'] == 'NotReady'
+            if v == 'failed':
+                ok = failed_label
+            elif r == 'ZeroEvidence':
+                ok = got['label'] == 'Unknown'
+            elif v == 'healthy':
+                ok = not failed_label
+            else:
+                ok = failed_label == (synced[0] == 'False')
+            if not ok:
+                failures += 1
+                print(f'FAIL table Ready=Unknown/{r} ({v}) Synced={synced[0]}: pill reads {got["label"]}/{got["color"]}')
+    # MUTATION: a table row's class changed in the pill's own program (the defs it includes) must change the answer, or the checks above
+    # are not guarding the table. failed <-> converging only: a paused composition reads Paused whatever its class.
+    import re
+    lists = re.search(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];', program)
+    assert lists, 'the pill program carries no readyUnknown lists: update this mutation'
+    base = {n: json.loads(lists.group(0).split(f'def readyUnknown{n}: ')[1].split(';')[0]) for n in ('Healthy', 'Converging', 'Failed')}
+    for row in UNKNOWN_ROWS:
+        r, v = row['reason'], row['verdict']
+        if v not in ('failed', 'converging'):
+            continue
+        frm, to = ('Failed', 'Converging') if v == 'failed' else ('Converging', 'Failed')
+        parts = {n: list(x) for n, x in base.items()}
+        parts[frm].remove(r)
+        parts[to].append(r)
+        mutant = program.replace(lists.group(0), ' '.join(f'def readyUnknown{n}: {json.dumps(parts[n])};' for n in ('Healthy', 'Converging', 'Failed')))
+        changed = any(pill(mutant, 'Unknown', r, None, sy)['label'] != pill(program, 'Unknown', r, None, sy)['label']
+                      for sy in (('True', 'ReconcileSuccess'), ('False', 'ReconcileError')))
+        if not changed:
+            failures += 1
+            print(f'FAIL mutation: Ready=Unknown/{r} moved {v} -> {to.lower()} in the pill program does not change the pill (the table checks would not catch it)')
     print(f'{len(CASES)} pill cases, {failures} failure(s) in all')
     return min(failures, 125)
 

@@ -86,7 +86,14 @@ import urllib.request
 # Ready=False/ChartUnreadable, ScaledToZeroUndeclared, ControllerRolloutFailed, ControllerNotRunning and ServedVersionRefused (all
 # failed), and narrows Unavailable to transient causes only; adds status.controllerAvailability. #834, not in a release yet; re-pin
 # to 2.13.162 once tagged.
-CORE_PROVIDER_REF = 'af376af3b20888bcdd6df5a341eb8115ade07974'
+# Then moved to f57d17100e1246bceee805419f10272e9dd37c3d (core-provider main, #835): adds Ready=Unknown/ChildrenNotObserved (verdict
+# converging), narrows ZeroEvidence to "children read fine, no readiness signal", and moves the child reason CreateOutcomeUnknown from
+# failed to converging. #835, not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to a981a7696ac0f246a100f8604c8af0dce156a066 (core-provider main, #836): adds Ready=Unknown/ReconcileGracefullyPaused (healthy).
+# #836, not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to b72763e4f69ebf3f4d84bc277c45b18cf619199a (core-provider main, #853): the class of Ready=Unknown/ChildrenForbidden goes from
+# converging to failed (the portal reads it failed by hand since #720). Not in a release yet; re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = 'b72763e4f69ebf3f4d84bc277c45b18cf619199a'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +115,8 @@ PILL_LABELS = {
     'Degraded': 'Degraded',
     'HelmOperationInProgress': 'Pending',
     'PendingHelmOperation': 'Pending',
+    # From core-provider #835: reclassified from failed. Its existence check is retried every resync, so it is a wait like the helm ones.
+    'CreateOutcomeUnknown': 'Pending',
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a
@@ -151,6 +160,7 @@ COPIES = {
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
+UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -249,6 +259,17 @@ def ready_false_failed(doc):
 def ready_unevaluated(doc):
     """readyUnevaluated, sorted: every Ready reason core-provider's verdict calls unevaluated (a parent's rollup counts none of them)."""
     return sorted({e['reason'] for e in ready_entries(doc) if e['verdict'] == 'unevaluated' and e.get('reason')})
+
+
+def ready_unknown(doc, verdict):
+    """The Ready=Unknown reasons core-provider's verdict puts in this class, sorted. With readyUnevaluated (the `unevaluated` class, which
+    covers every status) these are the whole of the table's Unknown rows, so a page reads an Unknown reason's class here and names none."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'Unknown' and e['verdict'] == verdict and e.get('reason')})
+
+
+def unknown_defs(doc):
+    return ' '.join(f'def readyUnknown{name}: {jq(ready_unknown(doc, verdict))};'
+                    for name, verdict in (('Healthy', 'healthy'), ('Converging', 'converging'), ('Failed', 'failed')))
 
 
 def ready_false_converging(doc):
@@ -398,10 +419,11 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
                                 FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
                                 UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
+                                UNKNOWN_SPAN, unknown_defs(tables[COMPOSITION]), READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
@@ -446,6 +468,8 @@ def controls(root, tables):
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
     edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
              ('a hand-edited readyUnevaluated', READY_TPL, 'def readyUnevaluated: [', 'def readyUnevaluated: ["HandEdited", '),
+             ('a hand-edited readyUnknownFailed', READY_TPL, 'def readyUnknownFailed: [', 'def readyUnknownFailed: ["HandEdited", '),
+             ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
     copy = next(iter(copies_of(root, READY_TPL)), None)

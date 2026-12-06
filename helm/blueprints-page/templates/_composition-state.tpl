@@ -11,10 +11,12 @@
                 composition reports the Ready it had before the pause, so it is never Ready, never
                 NotReady and never converging.
     failed      NotReady: Ready=False with a reason that is not converging (portal.readyReasonDefs),
-                or an unrecognised Ready=Unknown whose reconcile fails (Synced=False), or Ready=Unknown
-                with reason ChildrenForbidden whatever Synced says (portal#719, core-provider#851: the
-                controller's ServiceAccount was refused a read and no later pass clears it; the reason
-                line keeps the cause and the action).
+                or Ready=Unknown with a reason core-provider's table classes failed (readyUnknownFailed,
+                generated: today ChildrenForbidden, portal#719, core-provider#851/#853), whatever Synced
+                says, or any other Ready=Unknown whose reconcile fails (Synced=False) except a reason the
+                table classes healthy (readyUnknownHealthy) and ZeroEvidence, which the portal keeps
+                apart (nothing could be judged: Unknown, never failed). No Unknown reason is named here
+                for its class: the table is the one writer.
     degraded    ONE state, two causes, one colour (orange, never red): Ready=True but the workload projection says unhealthy
                 (status.workloadHealthy false), or Ready=False with reason Degraded (core-provider#828: the chart projects some of its
                 parts not ready, on a composition that was Ready before; converging, so never failed and never pending).
@@ -39,8 +41,8 @@
 def compositionVerdict: ((.conditions // []) | if type == "array" then . else [] end) as $c | (.wh) as $wh
   | (any($c[]?; .type == "Ready" and .status == "True")) as $ready
   | (any($c[]?; .type == "Ready" and .status == "False" and (.reason | isConvergingFalse | not))
-     or any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ChildrenForbidden")
-     or (any($c[]?; .type == "Ready" and .status == "Unknown" and .reason != "ZeroEvidence")
+     or any($c[]?; .type == "Ready" and .status == "Unknown" and (.reason as $r | readyUnknownFailed | any(. == $r)))
+     or (any($c[]?; .type == "Ready" and .status == "Unknown" and .reason != "ZeroEvidence" and (.reason as $r | readyUnknownHealthy | any(. == $r) | not))
          and any($c[]?; .type == "Synced" and .status == "False"))) as $notready
   | (any($c[]?; .type == "Ready" and (.reason == "ReconcilePaused" or .reason == "ReconcileGracefullyPaused"))) as $paused
   | (any($c[]?; .type == "Synced" and .status == "False")) as $unsynced
