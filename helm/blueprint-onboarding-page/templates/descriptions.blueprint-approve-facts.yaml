@@ -2,7 +2,7 @@
      the rest folded inline ("and N more"); a meter that is new against the approved version carries the note that it is billed only once the price list includes it; the item's note is
      the reference line when the blueprint is host-metered. "None declared" when there is none.
      TODO(krateo-platformops/frontend#944): the requires-frontend-crd floor of this chart does not yet include `lines`; raise it to the released frontend-crd version once #944 is cut.
-     TODO(declared usage, krateo-platformops/portal#716): the difference box is not drawn yet. The state already computes approval.usageDiff {title, shown, more, moreLabel}. */}}
+     The difference box against the approved version is blueprint-usage-diff. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

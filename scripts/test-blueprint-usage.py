@@ -143,14 +143,12 @@ def main():
     check('the approved version had no usage and the new one declares some: all Added, each with the note', [(a, c) for a, _, c in flat(DF(st(usage=U, approved=ok_approval())))], [('Added', note)] * 3)
     check('usage unchanged since the approved version: no box', (DF(st(usage=U, approved=ok_approval(usage=U))), DF(A.state(record=A.rec(extra={'chart.usage': U}, approved=ok_approval(version='1.4.2', usage=U))))), (None, None))
     check('first submission (nothing approved): no box, even with usage', DF(st(usage=U)), None)
-    check('the box is in the waiting view too (the state is the same for a viewer who cannot approve)', DF(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))) is not None, True)
     sb = st(usage=U, approved=ok_approval(usage=canon([m(f'old.m{i:02d}') for i in range(8)])))
     db = DF(sb)
     check('11 differences: the first 5 shown, 6 folded as "and 6 more"; the Added ones carry their note', (len(db['shown']), len(db['more']), db['moreLabel'], [x['label'] for x in db['shown']]),
           (5, 6, 'and 6 more', ['Added', 'Added', 'Added', 'Removed', 'Removed']))
     check('exactly 5 differences: no fold', DF(st(usage=canon([m(f'a.m{i}') for i in range(5)]), approved=ok_approval()))['moreLabel'], '')
     check('an Added line folded away still carries its note', [x['note'] for x in DF(st(usage=canon([m(f'a.m{i}') for i in range(7)]), approved=ok_approval()))['more']], [note, note])
-    check('the card has no extra widget for the usage: its children are the page\'s existing ones', ids(sd), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
 
     # --- "approved and current" is a four-field match (record rules 8 to 10 and 25): version, digest, metering (absent = host) and usage (absent = absent)
     D1, D2 = A.D1, A.D2
@@ -213,6 +211,25 @@ def main():
     check('markup in a unit is a line\'s text, unchanged', row(st(usage=canon(mk), metering='adapter'))[0]['lines'], [{'text': 'a.b · <img src=x onerror=alert(1)> · counter'}, {'text': 'c.d · **bold** [x](javascript:alert(1)) · gauge'}])
     check('the row has no value when it has lines (value OR lines)', [('value' in i) for i in row(st(usage=U))], [False])
 
+    # --- the difference box, drawn (frontend Descriptions `lines`, `foldAfter`, `note`, `section`)
+    box = D[('Descriptions', 'blueprint-usage-diff')]
+    bitems = lambda s: A.tpl(box, s, 'items')  # noqa: E731
+    sdb = bitems(sd)
+    check('box: one item, titled by its section with the approved version, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
+          [{'label': 'Changes', 'section': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'lines': [
+              {'text': 'Added: gpu.hours · h · counter', 'note': note}, {'text': 'Removed: queue.depth · messages · gauge'},
+              {'text': 'Changed: storage.used: unit was MiB, now GiB'}, {'text': 'Changed: vcpu.used: kind was counter, now gauge'}]}])
+    check('box: a rename is a Removed line plus an Added line (with its note), never Changed', bitems(ren)[0]['lines'], [{'text': 'Added: new.name · GiB · gauge', 'note': note}, {'text': 'Removed: old.name · GiB · gauge'}])
+    check('box: 11 differences are 11 lines of the one item, folded by the widget at 5 (none dropped)', (len(bitems(sb)[0]['lines']), bitems(sb)[0].get('foldAfter')), (11, 5))
+    check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
+    check('box: markup in a unit is a line\'s text, unchanged', [l['text'] for l in bitems(st(usage=canon(mk), approved=ok_approval(usage=canon([m('a.b', 'GiB')]))))[0]['lines']],
+          ['Added: c.d · **bold** [x](javascript:alert(1)) · gauge', 'Changed: a.b: unit was GiB, now <img src=x onerror=alert(1)>; kind was gauge, now counter'])
+    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('the box is in the waiting view, after the line', ids(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))), ['blueprint-approve-waiting', 'blueprint-usage-diff'])
+    check('waiting view, first submission: only the line', ids(st(usage=U, groups=('devs',))), ['blueprint-approve-waiting'])
+    check('no box on the card when nothing differs', 'blueprint-usage-diff' in ids(st(usage=U, approved=ok_approval(usage=U))), False)
+    check('the card can mount the box', ('blueprint-usage-diff' in [r['id'] for r in card['spec']['resourcesRefs']['items']], 'descriptions' in card['spec']['widgetData']['allowedResources']), (True, True))
+
     # --- the floor
     import yaml
     meta = yaml.safe_load(open(os.path.join(REPO, CHART, 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
@@ -238,6 +255,11 @@ MUTATIONS = {
     'the Added note dropped': ('templates/restaction.blueprint-onboard-state.yaml', "note: \"New meter: it's billed only once the price list includes it.\"", 'note: ""'),
     'a changed usage still counts as approved': ('templates/restaction.blueprint-onboard-state.yaml', ' and $au == $cu)) as $approved', '))  as $approved'),
     'the box shown on a first submission': ('templates/restaction.blueprint-onboard-state.yaml', 'if $ad == "" or $cu == $au then null', 'if $cu == $au then null'),
+    'the box loses its title (section dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', 'section: $d.title, ', ''),
+    'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', ' ], foldAfter: 5 } ] end }', ' ] } ] end }'),
+    'the box drops the Added note': ('templates/descriptions.blueprint-usage-diff.yaml', 'if (.note // "") != "" then { note: .note }', 'if false then { note: .note }'),
+    'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
+    'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
 }
 
