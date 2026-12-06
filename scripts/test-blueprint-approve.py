@@ -199,7 +199,7 @@ def main():
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: version, digest, metering, who submitted and validated, the test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Version', '1.4.2'), ('Digest', D1), ('Metering', 'Adapter: the blueprint reports its own usage'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Version', '1.4.2'), ('Digest', D1), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Sandbox test', 'Passed {moment:2026-12-05T09:41:00Z}, at this digest')])
     chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
     check('the checks draw a mark per row, and say what stays approved', [(i['label'], i['value']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'items')],
@@ -319,7 +319,7 @@ def main():
     check('no approve widget reads the viewer from anywhere but the dict', [k[1] for k in read if re.search(r'userinfo|jwt|token|localStorage', json.dumps(DOCS[k]), re.I)], [])
     check('"admins" is not written in any approve widget or in the state filter\'s approval (the groups are read)', [k[1] for k in read if 'admins' in json.dumps(DOCS[k])] + (['state'] if '"admins"' in RA['spec']['filter'] else []), [])
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
-    check('the blueprint-rollout floor is the release that publishes the approver groups in krateo-system and grants nothing in the page namespace', chart_meta.get('krateo.io/requires-blueprint-rollout'), '>= 0.2.95')
+    check('the blueprint-rollout floor is the first release whose guard checks chart.usage and approved.usage (0.2.98; the 0.2.97 guard has no unknown-key refusal, so it would store them unchecked)', chart_meta.get('krateo.io/requires-blueprint-rollout'), '>= 0.2.98')
     other = {s['name']: s for s in render('settingsNamespace=platform-settings')[('RESTAction', 'blueprint-onboard-state')]['spec']['api']}
     check('settingsNamespace overrides where the approver groups are read, and only that read', (other['approverSettings']['path'], other['rollout']['path'], other['record']['path'][:48]),
           ('/api/v1/namespaces/platform-settings/configmaps/blueprint-rollout-settings', STAGES['rollout']['path'], STAGES['record']['path'][:48]))

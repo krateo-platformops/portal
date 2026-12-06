@@ -1,3 +1,8 @@
+{{/* The Usage row (frontend Descriptions `lines`, `foldAfter` and item `note`, frontend#951): one item, a line per declared meter as plain text `name · unit · kind`, the first 5 shown and
+     the rest folded inline ("and N more"); a meter that is new against the approved version carries the note that it is billed only once the price list includes it; the item's note is
+     the reference line when the blueprint is host-metered. "None declared" when there is none.
+     TODO(krateo-platformops/frontend#944): the requires-frontend-crd floor of this chart does not yet include `lines`; raise it to the released frontend-crd version once #944 is cut.
+     The difference box against the approved version is blueprint-usage-diff. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,6 +22,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval // {}) as $a | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") }, { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Sandbox test", value: ($a.test // "") } ] }'
+    expression: '${ (.approval // {}) as $a | ($a.usage // {}) as $u | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") }, (if ($u.declared // false) then { label: "Usage", lines: [ ($u.lines // [])[] | { text: .text } + (if .added then { note: "New meter: it''s billed only once the price list includes it." } else {} end) ], foldAfter: 5 } + (if ($u.reference // "") != "" then { note: $u.reference } else {} end) else { label: "Usage", value: "None declared" } end), { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Sandbox test", value: ($a.test // "") } ] }'
   resourcesRefs:
     items: []
