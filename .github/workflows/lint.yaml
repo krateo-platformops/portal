@@ -276,10 +276,36 @@ jobs:
       # Each chart is validated at ITS OWN declared floor (krateo.io/requires-frontend-crd), which must be a
       # released frontend-crds. Whether the installer trio satisfies the floor is installer's gate
       # (check-chart-requires-floors.py, at pin time), so a chart ahead of installer main's pin is not a failure here.
-      - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
+      # The lint runs the repo's own tests under a jq tracer to learn what each widgetDataTemplate
+      # expression resolves to (portal#723), so this job installs what the jobs that run those tests
+      # install: snowplow's path renderer and Go (test-ra-input-gates), Node deps (test-controller-builder)
+      # and jq. A test that cannot run FAILS the lint.
+      - name: Fetch the snowplow the installer pins
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
+        with:
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4 @ 2026-11-23
+        with:
+          node-version: "22"
+
+      - name: Frontend secret-field rules
+        run: npm ci --prefix scripts/frontend-secretjq --no-audit --no-fund
+
+      - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
           python3 scripts/lint-pinned-crds.py
 
   # In a page chart (#261) a resourcesRefs item pointing at a WIDGET says where that object LIVES;
@@ -1005,8 +1031,8 @@ jobs:
 
       # The Coverage cell, and that the table's cells still match its columns — a cell list that
       # disagrees shifts every row silently. Also where a Ready=Unknown/ChildrenForbidden composition
-      # is labelled, counted and filtered on the Compositions and Observability pages ("Children
-      # unreadable", out of Pending). Same job for the same reason as its neighbours.
+      # is read as failed (portal#719) on the Compositions and Observability pages, whatever Synced
+      # says, and out of Pending. Same job for the same reason as its neighbours.
       - name: Compositions table coverage, over the chart's own jq
         run: |
           set -euo pipefail
@@ -1023,9 +1049,9 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agentiko-compositions-blueprints.py
 
-      # A composition that cannot be judged (Ready=Unknown, reason ZeroEvidence, or ChildrenForbidden,
-      # which is labelled as the RBAC defect it is) is set aside by compositions-list, and an Unknown
-      # with any other reason is not. Runs the RA's own jq over krateo-057's compositions.
+      # A composition that cannot be judged (Ready=Unknown, reason ZeroEvidence) is set aside by
+      # compositions-list, and an Unknown with any other reason is not; ChildrenForbidden is failed
+      # (portal#719), with a mutation that restores the old carve-out and must be caught. Runs the RA's own jq over krateo-057's compositions.
       - name: compositions-list not-assessable bucket, over the chart's own jq
         run: |
           set -euo pipefail
@@ -1545,6 +1571,13 @@ jobs:
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
       - name: Agents spend, evaluated and validated
         run: python3 scripts/test-agents-cost.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
+      # The same script with --clickhouse EXECUTES the totals and pairing queries in clickhouse-local on fixtures
+      # (call identity: a retried copy once, SpanId-only difference twice, id-less rows twice, concurrent calls
+      # each paired to its own span). The text check alone did not catch a pairing regression. The image is pinned
+      # by the digest of the multi-arch index, in scripts/test-agents-cost.py (CLICKHOUSE_IMAGE).
+      - name: Agents spend queries, executed in ClickHouse
+        run: python3 scripts/test-agents-cost.py --clickhouse
 
   observability-traces:
     runs-on: ubuntu-latest

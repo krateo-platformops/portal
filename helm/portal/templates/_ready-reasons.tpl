@@ -17,10 +17,15 @@
   Each is orange (blue in the cluster view's palette), never red. The condition's message, with its
   own duration, is shown verbatim elsewhere; nothing here times anything.
 
+  The Ready=Unknown reasons are generated the same way, by class: readyUnknownHealthy,
+  readyUnknownConverging and readyUnknownFailed (and readyUnevaluated above). A page reads an
+  Unknown reason's class from these lists and names none; the table has no kind column, so the pages
+  that apply them say which kind they apply to.
+
   Emits defs only, on ONE line with no single quote, so it can open a jq program inside a
   single-quoted YAML string ('${ ... }') as well as a filter block. Input of isConvergingFalse: a
   reason (string or null).
 */}}
 {{- define "portal.readyReasonDefs" -}}
-def readyFalseConverging: {"Creating": "Creating", "Degraded": "Degraded", "Deleting": "Deleting", "HelmOperationInProgress": "Pending", "PendingHelmOperation": "Pending"}; def readyFalseFailed: ["CreateOutcomeUnanswerable", "CreateOutcomeUnknown", "CreateOutcomeUnresolved", "CreateWithheldByPolicy", "DeletionWaitsOnCreateOutcome", "HooksMayNotHaveRun", "InstallFailing", "RecoveryWithheldByPolicy", "Unavailable"]; def readyUnevaluated: ["GrantNotSettled", "ObserveFailed", "ZeroEvidence"]; def isConvergingFalse: ((. // "") as $r | readyFalseConverging | has($r));
+def readyFalseConverging: {"CreateOutcomeUnknown": "Pending", "Creating": "Creating", "Degraded": "Degraded", "Deleting": "Deleting", "HelmOperationInProgress": "Pending", "PendingHelmOperation": "Pending"}; def readyFalseFailed: ["CreateOutcomeUnanswerable", "CreateOutcomeUnresolved", "CreateWithheldByPolicy", "DeletionWaitsOnCreateOutcome", "HooksMayNotHaveRun", "InstallFailing", "RecoveryWithheldByPolicy", "Unavailable"]; def readyUnevaluated: ["GrantNotSettled", "ObserveFailed", "ZeroEvidence"]; def readyUnknownHealthy: ["ReconcileGracefullyPaused"]; def readyUnknownConverging: ["ChildrenNotObserved", "InventoryNotRecorded", "NotObserved"]; def readyUnknownFailed: ["ChildrenForbidden"]; def isConvergingFalse: ((. // "") as $r | readyFalseConverging | has($r));
 {{- end -}}

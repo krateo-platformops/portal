@@ -6,11 +6,11 @@ charts' own jq.
 WHAT IT GUARDS:
   - a ReconcilePaused composition is Paused: its own state, never counted Ready or healthy (it
     reports Ready=True on purpose, and the old RA counted it healthy);
-  - the state chips are the page's filter: Needs attention (NotReady, Degraded, Children unreadable,
+  - the state chips are the page's filter: Needs attention (NotReady, Degraded,
     Drift; never Paused, decided 2026-11-25) by default, then each state some composition is in, in
     triage order, then All,
     each counted over the scope; ?status= keeps the old values (healthy, failed, degraded, drift,
-    pending, unreadable, paused), any case, several, and `all`;
+    pending, paused), any case, several, and `all`;
   - the five figures: NotReady, Degraded, Drift, Paused, Ready (in how many kinds), coloured only
     above 0, "—" and "could not be read" when nothing was read;
   - one card per composition in the state, triage order, the first 48 and a line for the rest; the
@@ -131,9 +131,9 @@ def check_state_chips():
     f = []
     out = resolve({})
     expect(f, 'no ?status: Needs attention, and the chips in triage order with their counts', chips(out),
-           [('Needs attention', 4, True), ('NotReady', 1, False), ('Degraded', 1, False), ('Children unreadable', 1, False),
+           [('Needs attention', 4, True), ('NotReady', 2, False), ('Degraded', 1, False),
             ('Drift', 1, False), ('Paused', 1, False), ('Unknown', 1, False), ('Pending', 1, False), ('Ready', 18, False), ('All', 25, False)])
-    expect(f, 'Needs attention holds the four attention states, not the paused one', sorted(i['name'] for i in out['filtered']),
+    expect(f, 'Needs attention holds the attention states (ChildrenForbidden is failed), not the paused one', sorted(i['name'] for i in out['filtered']),
            ['cache', 'locked', 'orders', 'web'])
     expect(f, 'each chip keeps the scope and the view; in the Full list, whose default is All, Needs attention is the explicit one',
            [c['route'] for c in resolve({'scope': 'all', 'view': 'table', 'projects': 'team-a'})['stateChips']][:2],
@@ -142,8 +142,8 @@ def check_state_chips():
            [c['route'] for c in resolve({'scope': 'all', 'projects': 'team-a'})['stateChips']][:2],
            ['/compositions?projects=team-a&scope=all', '/compositions?projects=team-a&scope=all&status=failed'])
     names = lambda out: sorted(i['name'] for i in out['filtered'])
-    expect(f, '?status=failed', names(resolve({'status': 'failed'})), ['orders'])
-    expect(f, '?status=Failed (any case)', names(resolve({'status': 'Failed'})), ['orders'])
+    expect(f, '?status=failed', names(resolve({'status': 'failed'})), ['locked', 'orders'])
+    expect(f, '?status=Failed (any case)', names(resolve({'status': 'Failed'})), ['locked', 'orders'])
     expect(f, '?status=drift,degraded (several): no chip is active', (names(resolve({'status': 'drift,degraded'})), [c[0] for c in chips(resolve({'status': 'drift,degraded'})) if c[2]]),
            (['cache', 'web'], []))
     out = resolve({'status': 'all'})
@@ -159,7 +159,7 @@ def check_stats_and_empty():
     f = []
     out = resolve({})
     rows = [(t['title'], t['value'], t['caption'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
-    expect(f, 'the figures, as drawn', rows, [('NotReady', '1', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
+    expect(f, 'the figures, as drawn', rows, [('NotReady', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
                                               ('Drift', '1', 'Synced=False', 'drift'), ('Paused', '1', 'ReconcilePaused', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
     tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
@@ -193,7 +193,7 @@ def check_stats_and_empty():
            [('', False)] * 5)
     expect(f, 'quiet: the sentence in place of the cards', (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)['text']),
            (['compositions-state-chips', 'compositions-empty'],
-            'Nothing needs attention in My workloads: none is NotReady, Degraded, drifting or with unreadable children.'))
+            'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting.'))
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),
@@ -209,14 +209,14 @@ def check_cards():
     out = resolve({'status': 'all'})
     cards = w('Listy', 'compositions-cards', out)['dataSource']
     expect(f, 'triage order, then kind and name', [c['name'] for c in cards][:8],
-           ['orders', 'web', 'locked', 'cache', 'acme', 'silent', 'new-one', 'pub-00'])
+           ['locked', 'orders', 'web', 'cache', 'acme', 'silent', 'new-one', 'pub-00'])
     by = {c['name']: c for c in cards}
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('NotReady since ')),
            ('NotReady', 'failed', 'Deployment orders has no ready replica', True))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
-    expect(f, 'Children unreadable: the refused children', by['locked']['description'], 'Ready=Unknown · ChildrenForbidden: cannot list pods')
+    expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
     expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
@@ -233,7 +233,7 @@ def check_charts():
     ex = {'projects': 'team-a'}
     out = resolve(ex)
     expect(f, 'by state: a slice per state that has any, triage order', [(s['state'], s['count']) for s in w('PieChart', 'compositions-by-state', out)['data']],
-           [('NotReady', 1), ('Degraded', 1), ('Children unreadable', 1), ('Drift', 1), ('Paused', 1), ('Unknown', 1), ('Pending', 1), ('Ready', 18)])
+           [('NotReady', 2), ('Degraded', 1), ('Drift', 1), ('Paused', 1), ('Unknown', 1), ('Pending', 1), ('Ready', 18)])
     kinds = w('Listy', 'compositions-by-kind', out)['dataSource']
     expect(f, 'by kind: largest first, the attention count, a row narrows to the kind in every state',
            [(k['name'], k['count'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
@@ -317,7 +317,7 @@ def check_table_view():
     expect(f, '?view=table: the table in place of the cards', items(w('Card', 'compositions-list-card', out, ex)),
            ['compositions-state-chips', 'compositions-table'])
     rows = w('Table', 'compositions-table', dict(out, slice={'page': 1, 'perPage': 50, 'offset': 0}), ex)['dataSource']
-    expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['orders', 'web'])
+    expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['locked', 'orders', 'web'])
     view = w('Segmented', 'compositions-view', out, ex)
     expect(f, 'Summary | Full list: ?view=, Summary when absent (the frontend keeps every other param)',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -358,10 +358,10 @@ def check_full_list_shows_all():
     expect(f, 'Summary with no ?status -> Full list: no ?status, so All', len(resolve(switched({}))['filtered']), len(WORK))
     out = resolve({'view': 'table', 'status': 'failed'})
     expect(f, 'Full list with ?status=failed: the picked state applies, its chip is active',
-           (names(out), [c[0] for c in chips(out) if c[2]]), (['orders'], ['NotReady']))
+           (names(out), [c[0] for c in chips(out) if c[2]]), (['locked', 'orders'], ['NotReady']))
     ex = {'view': 'table', 'status': 'failed'}
     expect(f, 'an explicit status is kept across the switch, both ways',
-           (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['orders'], ['orders']))
+           (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['locked', 'orders'], ['locked', 'orders']))
     out = resolve({'view': 'table', 'status': 'attention'})
     expect(f, 'Full list with ?status=attention: Needs attention applies and is active',
            (names(out), [c[0] for c in chips(out) if c[2]]), (['cache', 'locked', 'orders', 'web'], ['Needs attention']))
@@ -561,7 +561,7 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: the sentence says nothing needs attention and points to the Paused chip',
            (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)),
            (['compositions-state-chips', 'compositions-empty'],
-            {'text': 'Nothing needs attention in My workloads: none is NotReady, Degraded, drifting or with unreadable children. '
+            {'text': 'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting. '
                      '1 paused composition is under the Paused chip.', 'type': 'secondary'}))
     expect(f, 'paused only: the Paused chip holds it', [i['name'] for i in resolve({'status': 'paused'}, acme)['filtered']], ['acme'])
     expect(f, 'paused only: the Paused figure counts it', [t['value'] for t in out['stats'] if t['title'] == 'Paused'], ['1'])
@@ -571,7 +571,7 @@ def check_paused_never_needs_attention():
            [('AcmeFeedback', '1 · 1 paused', 'ok')])
     two = acme + [comp('acme-2', 'AcmeFeedback', reason='ReconcileGracefullyPaused')]
     expect(f, 'two paused: counted in the sentence', w('Paragraph', 'compositions-empty', resolve({}, two))['text'],
-           'Nothing needs attention in My workloads: none is NotReady, Degraded, drifting or with unreadable children. '
+           'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting. '
            '2 paused compositions are under the Paused chip.')
     mixed = acme + [c for c in WORK if c['name'] in ('orders', 'pub-00')]
     out = resolve({}, mixed)
@@ -586,9 +586,9 @@ def check_paused_never_needs_attention():
            prompt.split('The ones that need attention are: ')[-1].split('. For each')[0],
            '1. WebApp/orders · team-a — failed')
     out = resolve({}, WORK)
-    expect(f, 'the full fleet: Needs attention is NotReady + Degraded + Children unreadable + Drift',
-           [c[1] for c in chips(out) if c[0] in ('Needs attention', 'NotReady', 'Degraded', 'Children unreadable', 'Drift', 'Paused')],
-           [4, 1, 1, 1, 1, 1])
+    expect(f, 'the full fleet: Needs attention is NotReady (ChildrenForbidden included) + Degraded + Drift',
+           [c[1] for c in chips(out) if c[0] in ('Needs attention', 'NotReady', 'Degraded', 'Drift', 'Paused')],
+           [4, 2, 1, 1, 1])
     return f
 
 
@@ -597,7 +597,7 @@ def check_paused_never_needs_attention():
 # keeps those byte-identical). A second definition is a def named for attention, or an IN(...) or an
 # `or`-chain of == comparisons naming two or more composition states. _cd-ready-reasons.tpl is a
 # blueprint's state (a CompositionDefinition's), not a composition's, and is left out.
-ATTN_STATES = r'(?:failed|degraded|unreadable|drift|paused)'
+ATTN_STATES = r'(?:failed|degraded|drift|paused)'
 ATTN_DEF = re.compile(r'\bdef\s+(\w*[aA]ttention\w*)\s*[:(]')
 ATTN_IN = re.compile(r'\bIN\(([^)]*)\)')
 ATTN_OR = re.compile(r'==\s*"' + ATTN_STATES + r'"\s+or\s+[.\w$]+\s*==\s*"' + ATTN_STATES + r'"')
@@ -614,8 +614,8 @@ def check_one_attention_definition():
     f = []
     root = os.path.normpath(os.path.join(HERE, '..'))
     shared = open(os.path.join(root, SHARED_STATE), encoding='utf-8').read()
-    expect(f, 'the shared definition: the four states, never paused', re.findall(r'def compositionNeedsAttention: [^;]*;', shared),
-           ['def compositionNeedsAttention: IN("failed", "degraded", "unreadable", "drift");'])
+    expect(f, 'the shared definition: the three states, never paused', re.findall(r'def compositionNeedsAttention: [^;]*;', shared),
+           ['def compositionNeedsAttention: IN("failed", "degraded", "drift");'])
     seen, copies = 0, 0
     for path in sorted(glob.glob(os.path.join(root, 'helm', '*', 'templates', '*'))):
         rel = os.path.relpath(path, root).replace(os.sep, '/')

@@ -18,7 +18,6 @@ spec:
     colorMap:
       NotReady: red
       Degraded: magenta
-      Children unreadable: orange
       Drift: olive
       Paused: gray
       Unknown: slate
