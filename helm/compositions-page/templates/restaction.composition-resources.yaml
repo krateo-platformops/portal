@@ -350,6 +350,7 @@ spec:
                        runtime's reasons, and the ones the chart reports from its own checks. */}}
                   elif (["Unavailable", "CreateFailed", "UpdateFailed", "CreateUnreachable",
                          "NoCreateVerbDeclared", "NoIdentifierRecorded"] | any(. == $rr))
+                    or ($rs == "Unknown" and $rr == "ChildrenForbidden")
                     or ($rs == "False" and (readyFalseFailed | any(. == $rr)))
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
                          "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
@@ -363,6 +364,10 @@ spec:
                        `ReadyNotSetAfterObserve` (reconciler.ReasonReadyNotSetAfterObserve, v1.8.1). That
                        is not a condition reason: it is synthesised from the pair, so the pill matches the
                        event an operator will find. */}}
+                  {{/* A child COMPOSITION resumed from a pause reports Ready=Unknown/NotObserved until its controller observes it
+                       again: core-provider calls that converging (#849, docs/ready-reasons.json), not the unevaluated
+                       fact the runtimes' NotObserved is for every other krateo kind. */}}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and $rr == "NotObserved" then {s: "converging", l: $rr}
                   elif $rr == "NotObserved" or $rr == "ObserveFailed" then
                     (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
                   {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
