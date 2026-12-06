@@ -325,6 +325,9 @@ spec:
                   elif $rs == "True" and $rr == "AssumedUpToDate" then {s: "noReadiness", l: $rr}
                   elif $rs == "True" then (if $unsynced then {s: "drift", l: "Drift", c: "healthy"} else $healthy end)
                   elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
+                  {{/* A child composition paused on purpose (core-provider #836): Ready=Unknown, class healthy, so it
+                       is counted healthy as core-provider counts it. The reason is its own label. */}}
+                  elif $rs == "Unknown" and $rr == "ReconcileGracefullyPaused" then {s: "healthy", l: $rr}
                   {{/* REQUIRES YOUR ACTION (oasgen-provider 1.8.1). A spec edit that is never sent to the
                        vendor leaves Synced successful, so this Ready=False is the only sign; it persists
                        until the user acts. It reads as the terminal state (red, a human must act), labelled with the reason
@@ -346,7 +349,7 @@ spec:
                        cannot read as converging here. The names below are not in that table: another
                        runtime's reasons, and the ones the chart reports from its own checks. */}}
                   elif (["Unavailable", "CreateFailed", "UpdateFailed", "CreateUnreachable",
-                         "NoCreateVerbDeclared", "NoIdentifierRecorded", "CreateOutcomeUnknown"] | any(. == $rr))
+                         "NoCreateVerbDeclared", "NoIdentifierRecorded"] | any(. == $rr))
                     or ($rs == "False" and (readyFalseFailed | any(. == $rr)))
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
                          "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
