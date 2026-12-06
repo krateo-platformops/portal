@@ -16,10 +16,11 @@ that disagrees with the column list does not error: every row silently shifts. A
 without its cell, or a cell without its column, is a one-line change that nothing else here
 catches, so the agreement is asserted rather than eyeballed.
 
-CHILDREN UNREADABLE. Ready=Unknown with reason `ChildrenForbidden` (core-provider 2.13.82) means the
-controller was refused reading the children: an RBAC defect, not a composition converging. The
-table's reconcile tag says "Children unreadable" (`warning`) rather than "Pending", it leaves the
-Pending chip and the Observability Pending stat, and ?status=unreadable filters to it.
+CHILDREN FORBIDDEN. Ready=Unknown with reason `ChildrenForbidden` (core-provider 2.13.82) means the
+controller was refused reading the children: an RBAC defect, not a composition converging. It is
+`failed` (portal#719, core-provider#851), whatever Synced says: the table's reconcile tag says "Failed"
+(red), it is in the NotReady chip and the Needs attention figure, it leaves the Pending chip and the
+Observability Pending stat, and there is no `unreadable` state or ?status=unreadable chip any more.
 
 UNKNOWN. ZeroEvidence (no child publishes a readiness the controller can read) is `unknown`, as the
 composition's own page says (decided 2026-11-24): neither Pending nor Needs attention. Every other
@@ -180,9 +181,9 @@ check('unavailable is still NotReady',
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
       ([('ReadyUnknown', 'gray')], ('Pending', 'orange')))
-check('children unreadable is its own reconcile tag, in the attention colour',
-      pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'unreadable'),
-      ([('ReadyUnknown', 'gray')], ('Children unreadable', 'warning')))
+check('children forbidden reads Failed, red, in the reconcile tag',
+      pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
+      ([('ReadyUnknown', 'gray')], ('Failed', 'red')))
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
@@ -256,8 +257,10 @@ check('a real drift is still drift', state_of([{'reason': 'Available', 'status':
       {'reason': 'ReconcileError', 'status': 'False', 'type': 'Synced'}]), ('healthy', 'drift'))
 check('no evidence is unknown, neither pending nor attention', state_of([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}]),
       ('unknown', 'unknown'))
-check('children forbidden is unreadable, not pending',
-      state_of([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}]), ('unreadable', 'unreadable'))
+for synced in (None, 'True', 'Unknown', 'False'):
+    check(f'children forbidden is failed, not pending (Synced={synced})',
+          state_of([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}]
+                   + ([{'reason': 'R', 'status': synced, 'type': 'Synced'}] if synced else [])), ('failed', 'failed'))
 check('inventory not recorded stays pending',
       state_of([{'reason': 'InventoryNotRecorded', 'status': 'Unknown', 'type': 'Ready'}]), ('pending', 'pending'))
 check('a near-miss spelling stays pending',
@@ -265,7 +268,7 @@ check('a near-miss spelling stays pending',
 check('children forbidden on Ready=False is failed',
       state_of([{'reason': 'ChildrenForbidden', 'status': 'False', 'type': 'Ready'}]), ('failed', 'failed'))
 
-# --- where an unreadable composition is counted and filtered: the Compositions chips + filter, and the
+# --- where a ChildrenForbidden composition is counted and filtered: the Compositions chips + filter, and the
 # Observability Pending stat. One of each Ready shape that lands in Pending or near it.
 def comp(name, status, reason):
     return {'uid': name, 'name': name, 'ns': 'krateo-system', 'ts': '2026-11-04T10:00:00Z', 'kind': 'K',
@@ -282,14 +285,15 @@ def listing(items, **params):
 
 
 out = listing(MIX)
-check('counts: pending leaves children unreadable and no evidence out, keeps the other Unknowns and Creating',
-      (out['counts']['pending'], out['counts'].get('unreadable'), out['counts'].get('unknown')), (2, 1, 1))
-check('?status=pending lists no unreadable composition',
+check('counts: pending leaves children forbidden and no evidence out, keeps the other Unknowns and Creating',
+      (out['counts']['pending'], out['counts'].get('unreadable'), out['counts'].get('unknown'), out['counts']['failed']), (2, None, 1, 2))
+check('?status=pending lists no ChildrenForbidden composition',
       sorted(i['name'] for i in listing(MIX, status='pending')['filtered']), ['creating', 'inventory'])
 check('?status=unknown lists exactly what can’t be assessed', [i['name'] for i in listing(MIX, status='unknown')['filtered']], ['zero-evidence'])
 check('and Needs attention does not', 'zero-evidence' in [i['name'] for i in listing(MIX, status='attention')['filtered']], False)
-check('?status=unreadable lists exactly the unreadable ones',
-      [i['name'] for i in listing(MIX, status='unreadable')['filtered']], ['forbidden'])
+check('?status=failed lists ChildrenForbidden with the other failure',
+      sorted(i['name'] for i in listing(MIX, status='failed')['filtered']), ['forbidden', 'unavailable'])
+check('?status=unreadable is no state: it lists nothing', [i['name'] for i in listing(MIX, status='unreadable')['filtered']], [])
 check('?status=all still lists every composition', len(listing(MIX, status='all')['filtered']), len(MIX))
 
 # The state chips (the /incidents dashboard's layout): the states some composition is in, in triage
@@ -300,19 +304,15 @@ def states(out):
     return [(c['label'], c['key'], c['count']) for c in out['stateChips'] if c['key'] not in ('attention', 'all')]
 
 
-check('State: Children unreadable is offered with its count while some are unreadable, in triage order',
-      states(out), [('NotReady', 'failed', 1), ('Children unreadable', 'unreadable', 1), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
-check('State: ?status=unreadable lists exactly them, and the others stay counted',
-      ([i['name'] for i in listing(MIX, status='unreadable')['filtered']], states(listing(MIX, status='unreadable'))[1]),
-      (['forbidden'], ('Children unreadable', 'unreadable', 1)))
-none_out = listing([i for i in MIX if i['name'] != 'forbidden'])
-check('State: no Children unreadable option when none is', [c[0] for c in states(none_out)], ['NotReady', 'Unknown', 'Pending', 'Ready'])
-check('State: kept while it is the selected filter, even at 0',
-      [c for c in states(listing([MIX[0]], status='unreadable')) if c[1] == 'unreadable'], [('Children unreadable', 'unreadable', 0)])
+check('State: ChildrenForbidden is counted in NotReady, there is no Children unreadable chip, triage order kept',
+      states(out), [('NotReady', 'failed', 2), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
+check('State: ?status=failed lists them, and the others stay counted',
+      (sorted(i['name'] for i in listing(MIX, status='failed')['filtered']), states(listing(MIX, status='failed'))[0]),
+      (sorted(['unavailable', 'forbidden']), ('NotReady', 'failed', 2)))
 
 # /observability's Reconciliation tab reads the compositions itself (obs-reconciliation) and states them
 # as compositions-list does, so its Pending figure is /compositions' Pending: Creating and
-# InventoryNotRecorded, never Children unreadable nor what has no evidence (Unknown).
+# InventoryNotRecorded, never ChildrenForbidden (failed) nor what has no evidence (Unknown).
 obs_filter = named(render('observability-page'), 'obs-reconciliation')['spec']['filter']
 
 
@@ -320,11 +320,11 @@ def obs_figure(items, title):
     return next(s['value'] for s in jq(obs_filter, {'comps': items})['stats'] if s['title'] == title)
 
 
-check('observability Pending leaves children unreadable and no evidence out (Creating and InventoryNotRecorded stay)',
+check('observability Pending leaves children forbidden and no evidence out (Creating and InventoryNotRecorded stay)',
       obs_figure(MIX, 'Pending'), str(out['counts']['pending']))
-check('observability Pending is unchanged without an unreadable composition',
+check('observability Pending is unchanged without a ChildrenForbidden composition',
       obs_figure([i for i in MIX if i['name'] != 'forbidden'], 'Pending'), str(out['counts']['pending']))
-check('observability Needs attention counts the unreadable one, as /compositions does',
+check('observability Needs attention counts the ChildrenForbidden one (failed), as /compositions does',
       obs_figure(MIX, 'Needs attention'), str(len(listing(MIX, status='attention')['filtered'])))
 
 for line in failures:

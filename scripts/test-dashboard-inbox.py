@@ -403,7 +403,7 @@ def _():
     check('health: each state opens the list filtered to it, every scope',
           [t['route'] for t in health['tiles']],
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
-           '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown,unreadable'])
+           '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
     check('health: the tiles draw the data\'s colour with icons, in the default bordered tile, never highlighted',
           {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
@@ -515,7 +515,7 @@ def _():
           [['open', 'always'], ['ended', 'always']])
 
 
-# --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden in --------------------------
+# --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden (failed) in --------------------------
 @case('not Ready leaves out ZeroEvidence')
 def _():
     out = inbox()
@@ -529,7 +529,7 @@ def _():
     check('defects: InventoryNotRecorded, ChildrenForbidden, a failure and the four converging reasons are not Ready', c['notReady'], 7)
     check('defects: ZeroEvidence still set aside', c['notAssessable'], 2)
     check('defects: each problem is classed, the paused one is none', sorted((p['name'], p['class']) for p in c['problems']), [
-        ('broken', 'failed'), ('children-forbidden', 'unreadable'),
+        ('broken', 'failed'), ('children-forbidden', 'failed'),
         ('creating', 'pending'), ('deleting', 'pending'), ('helm-pending', 'pending'), ('helm-running', 'pending'), ('inventory-not-recorded', 'pending')])
     got = page(out)
     check('defects: the tile goes red', got['strip'][2], ('Compositions not Ready', '7', 'of 89', 'red'))
@@ -549,13 +549,13 @@ def _():
     out = inbox(raw={'allCompositions': {'items': COMPS057 + [failing(unknown('alerts-page', 'ObserveFailed')),
                                                               unknown('first-observe', 'ObserveFailed'),
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
-    check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden keeps unreadable',
+    check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden is failed (portal#719)',
           sorted((p['name'], p['class']) for p in out['compositions']['problems']),
-          [('alerts-page', 'failed'), ('children-forbidden', 'unreadable'), ('first-observe', 'pending')])
+          [('alerts-page', 'failed'), ('children-forbidden', 'failed'), ('first-observe', 'pending')])
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
-    check('health: a failed one is Critical, red and standing out; a converging one is Warning; unreadable is Unknown',
+    check('health: a failed one is Critical, red and standing out; a converging one is Warning; ZeroEvidence is Unknown; ChildrenForbidden is Critical',
           (states['critical'], states['warning'][1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
-          (('1', 'red', True), ('orange', True), True, ('', False)))
+          (('2', 'red', True), ('orange', True), True, ('', False)))
     scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS057}})
     check('health: a namespace scope narrows the counts and rides the links',
           (scoped['health']['total'] <= out['health']['total'] - 3, scoped['health']['tiles'][0]['route']),
@@ -624,7 +624,7 @@ def _():
           ('warn', ('Compositions not Ready', '2', 'of 83', 'orange')))
     check('one failed among converging: red', tile([unknown('creating', 'Creating', 'False'), unknown('broken', 'ApplyFailed', 'False')]),
           ('bad', ('Compositions not Ready', '2', 'of 83', 'red')))
-    check('Children unreadable: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
+    check('ChildrenForbidden is failed: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
     degraded = unknown('web', 'Available', 'True')
     degraded['status']['workloadHealthy'] = False
     check('Degraded (workload): orange, not red', tile([degraded])[0], 'warn')

@@ -10,10 +10,12 @@
          `observability.accessLog`); it does not depend on gateway tracing being on.
        - Agents: the gateway cannot tell agents apart (they share one ModelConfig and send the
          caller's token), and an agent runtime's own span per model call reports no cached tokens.
-         So each span (otel_traces, `kagent.app_name`) is matched to the gateway's row for the same
-         call, and the agent is charged that row (_agents-cost.tpl, agentsCost.sql.ag*). The
-         gateway's calls no readable agent matches are one "Other calls" row, so the table adds
-         up to the Spend figure; agent calls the gateway's log lacks are counted and said.
+         So each gateway row is followed through its trace to the agent's LLM span (gateway span,
+         then the agent's HTTP client span, then the kagent LLM span, all in one TraceId), and the
+         agent is charged that row (_agents-cost.tpl, agentsCost.sql.ag*). A row whose chain does
+         not resolve is attributed to no one: the gateway's calls no readable agent owns are one
+         "Other calls" row, so the table adds up to the Spend figure; agent calls the gateway's log
+         lacks are counted and said.
        - Prices: what the gateway charged each call when it made it (`cost_usd` on its row), so a
          price change never reprices the past. A call the gateway could not price then is priced
          with its price list as it is now, the agentgateway-policies model catalog ConfigMap, the
@@ -37,19 +39,22 @@
      chart bucket in seconds; <tier> the catalog's context thresholds over `i`):
        gw: SELECT toUnixTimestamp(toStartOfInterval(ts, INTERVAL <bk> SECOND)) AS t, usr, team,
              principal, model, provider, cmp, <tier> AS tier, count(), sums of i, c, o, r
-           FROM (SELECT DISTINCT <the call's time, client address, identity, model, tokens>
-                 FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND <has tokens> AND <window>)
+           FROM (SELECT <the call's time, call identity cid, identity, model, tokens>
+                 FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND <has tokens> AND <window>
+                 ORDER BY ts LIMIT 1 BY cid)
            GROUP BY t, usr, team, principal, model, provider, cmp, tier
-       ag: WITH <from> AS wf, <to> AS wt, [<readable>] AS apps
+       ag: WITH <from> AS wf, <to> AS wt, [<readable>] AS apps,
+                acc AS (<gateway rows with both ids within a minute of the window, one per cid>)
            SELECT 'm', app, model, provider, <tier> AS tier, count and token sums of the GATEWAY rows
                   inside the window, count of the spans ending inside it
-           FROM (<agent spans ending within a minute of the window> AS s
-                 INNER JOIN <gateway rows within a minute of the window> AS g ON same model, input and
-                 output tokens WHERE the two ends within a minute ORDER BY the gap LIMIT 1 BY s.SpanId,
-                 then ORDER BY the gap LIMIT 1 BY the gateway row: one row, one span)
+           FROM (acc JOIN the gateway's span (same ids) JOIN its parent (the agent's HTTP span) JOIN
+                 that span's parent (the kagent LLM span of a readable agent), all in one TraceId)
            GROUP BY app, model, provider, tier
            UNION ALL SELECT 's', app, …, uniqExact(SpanId) FROM <spans ending inside the window> GROUP BY app
-     The DISTINCT is there because a retried OTLP export stores a row twice (seen on kind). */}}
+     The cid is the call identity, the rule billing's usage writer and the budget alerts count by too: one
+     row per (TraceId, SpanId) when both are non-empty (a retried OTLP export stores a row twice, seen on
+     kind); a row with either empty is its own call, never merged (agentsCost.sql.cid), and is never
+     attributed to an agent. */}}
 {{- $ns := include "agentsCost.namespace" . -}}
 {{- $cm := include "agentsCost.catalogConfigMap" . -}}
 {{- $key := include "agentsCost.catalogKey" . -}}
