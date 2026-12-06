@@ -172,8 +172,8 @@ spec:
         + [ $new[] | . as $m | $o[$m.name] as $p | select($p != null and $p != $m)
             | { label: "Changed", line: ($m.name + ": " + ([ (if $p.unit != $m.unit then "unit was " + $p.unit + ", now " + $m.unit else empty end), (if $p.kind != $m.kind then "kind was " + $p.kind + ", now " + $m.kind else empty end) ] | join("; "))), note: "" } ];
     {{/* THE DECLARATIONS A CHART MAKES AT REGISTER (render service >= 0.7.0 answers `values`, the chart's defaults, and `annotations`, Chart.yaml's, both always present).
-         METERING is the annotation `krateo.io/metering`: adapter or host. ABSENT means NO chart.metering key on the record (the guard reads absent as host; an explicit "host" would show as a
-         metering change against an approval that left the key absent); any other value refuses Register.
+         METERING is the annotation `krateo.io/metering`: adapter or host. ABSENT means NO chart.metering key on the record (the guard reads absent as host; one representation per declaration,
+         as the record contract describes: absent = host); any other value refuses Register.
          USAGE is `blueprintContract.usage.metrics[]` of the default values, or the legacy `serviceContract.usage.metrics` only when it is the only contract key. It is validated exactly as the
          record guard does (blueprint-rollout >= 0.2.98, rule 22) and Register is refused with ONE message, the first problem, in this order: (a) the contract's rules (name
          ^[a-z0-9]+([._][a-z0-9]+)*$, unit not empty, kind gauge|capacity|counter), (b) the record's limits (1 to 200 meters, name at most 128 characters, unit [A-Za-z0-9._/%{}-]{1,32}),
