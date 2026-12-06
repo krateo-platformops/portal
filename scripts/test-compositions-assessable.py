@@ -7,11 +7,12 @@ That is permanent and healthy, so compositions-list marks it `assessable: false`
 the Pending figures (`assessment`, `conditionCoverage`), and its `rail` says "No signal" with the
 reason (`rail.reason`, "Ready=Unknown · ZeroEvidence: <the controller's message>").
 
-`ChildrenForbidden` (core-provider 2.13.82, cdc childhealth.go) is the other Unknown that cannot be
-judged: the controller was REFUSED reading every child it could not otherwise assess, an RBAC
-defect. Since the decision of 2026-11-10 it is set aside too (not Pending: nothing converges),
-but labelled as the defect it is: `.state` and `.railState` are `unreadable` (the Compositions page
-says "Children unreadable"), its rail state is `unreadable`, and its reason is kept.
+`ChildrenForbidden` (core-provider 2.13.82, cdc childhealth.go) is NOT in that bucket: the controller
+was REFUSED reading every child it could not otherwise assess, an RBAC defect. Since portal#719
+(owner decision 2026-12-06; core-provider#851 makes the reason class failed from 2.13.162) it is
+`failed` whatever Synced says: `.state` and `.railState` are `failed`, it is assessable, it counts in
+the failed figures and not in `notAssessable`, and its reason line keeps the cause. (It was set aside
+as "Children unreadable" from 2026-11-10 to 2026-12-06.)
 
 THE RULE, and the one that is easy to get wrong: the bucket is matched on the REASON, exactly as
 core-provider spells it. Unknown also comes with `InventoryNotRecorded` (transient by design), and
@@ -110,9 +111,9 @@ RA = named(PORTAL, 'compositions-list')['spec']
 STAGE = next(a for a in RA['api'] if a['name'] == 'allCompositions')['filter']
 
 
-def compositions_list(items):
+def compositions_list(items, filt=None):
     projected = jq(STAGE, {'allCompositions': {'items': items}})
-    return jq(RA['filter'], {'allCompositions': projected})
+    return jq(filt or RA['filter'], {'allCompositions': projected})
 
 
 def coverage(out, t='Ready'):
@@ -145,8 +146,8 @@ FORBIDDEN_MSG = ('Composition health is unknown: none of its 3 managed children 
                  '(3 of 3 managed children could NOT BE READ — this controller\'s ServiceAccount was refused '
                  'access, which is a gap in the generated RBAC rather than a problem with the children: '
                  'Deployment/web, Service/web, ConfigMap/web-config)')
-UNREADABLE = unknown('children-forbidden', 'ChildrenForbidden')
-UNREADABLE['status']['conditions'][0]['message'] = FORBIDDEN_MSG
+FORBIDDEN = unknown('children-forbidden', 'ChildrenForbidden')
+FORBIDDEN['status']['conditions'][0]['message'] = FORBIDDEN_MSG
 DEFECTS = [unknown('inventory-not-recorded', 'InventoryNotRecorded'), unknown('some-new-reason', 'SomeNewReason')]
 CREATING = unknown('creating', 'Creating')
 CREATING['status']['conditions'][0]['status'] = 'False'
@@ -183,18 +184,22 @@ check('057: only the not assessable rows carry rail.reason', sorted(n for n, r i
 check('057: .state and .railState are unknown for them, as the composition page says',
       sorted({(i['state'], i['railState']) for i in out['list'] if i['name'] in SILENT}), [('unknown', 'unknown')])
 
-# --- 2. ChildrenForbidden is set aside too, and says it is a defect; other Unknowns stay Pending --
-out = compositions_list(LIVE + [UNREADABLE] + DEFECTS)
-SET_ASIDE = SILENT | {'children-forbidden'}
+# --- 2. ChildrenForbidden is failed, not set aside; other Unknowns stay Pending ------------------
+out = compositions_list(LIVE + [FORBIDDEN] + DEFECTS)
+SET_ASIDE = SILENT
 check('defects: assessment', out['assessment'],
-      {'total': 85, 'assessable': 82, 'notAssessable': 3, 'pending': 2, 'healthyPercent': 96, 'pendingPercent': 2})
-check('defects: coverage Ready', coverage(out), ('80/82', 97, '+ 3 not assessable (no readiness signal)'))
+      {'total': 85, 'assessable': 83, 'notAssessable': 2, 'pending': 2, 'healthyPercent': 95, 'pendingPercent': 2})
+check('defects: coverage Ready', coverage(out), ('80/83', 96, '+ 2 not assessable (no readiness signal)'))
 item = next(i for i in out['list'] if i['name'] == 'children-forbidden')
-check('defects: children-forbidden is not assessable, and unreadable', (item['assessable'], item['state'], item['railState']),
-      (False, 'unreadable', 'unreadable'))
-check('defects: children-forbidden rail names the defect', item['rail'],
-      {'percent': 0, 'state': 'unreadable', 'label': 'Children unreadable',
-       'reason': 'Ready=Unknown · ChildrenForbidden: ' + FORBIDDEN_MSG.removeprefix('Composition health is unknown: ')})
+check('defects: children-forbidden is assessable and failed', (item['assessable'], item['state'], item['railState']),
+      (True, 'failed', 'failed'))
+check('defects: children-forbidden rail is the failed bar, with no reason of its own', item['rail'],
+      {'percent': 20, 'state': 'failed', 'label': '20%'})
+check('defects: the not assessable count excludes ChildrenForbidden and includes ZeroEvidence',
+      (out['assessment']['notAssessable'], sorted(i['name'] for i in out['list'] if not i['assessable'])), (2, sorted(SILENT)))
+check('defects: the failed count includes ChildrenForbidden', (out['counts']['failed'], 'children-forbidden' in
+      [i['name'] for i in out['list'] if i['state'] == 'failed']), (1, True))
+check('defects: no state is `unreadable`', ('unreadable' in out['counts'], 'unreadable' in ({i['state'] for i in out['list']} | {i['railState'] for i in out['list']})), (False, False))
 for d in DEFECTS:
     name = d['metadata']['name']
     item = next(i for i in out['list'] if i['name'] == name)
@@ -205,9 +210,9 @@ item = compositions_list([CREATING])['list'][0]
 check('creating: assessable and pending', (item['assessable'], item['state'], item['railState']), (True, 'pending', 'pending'))
 CREATING2 = copy.deepcopy(CREATING)
 CREATING2['metadata'].update(name='creating-2', uid='uid-creating-2')
-out = compositions_list(LIVE + [UNREADABLE] + DEFECTS + [CREATING, CREATING2])
+out = compositions_list(LIVE + [FORBIDDEN] + DEFECTS + [CREATING, CREATING2])
 check('creating: counted pending with the two other Unknowns, and pendingPercent from the same set',
-      (out['assessment']['pending'], out['assessment']['pendingPercent'], out['assessment']['healthyPercent']), (4, 4, 94))
+      (out['assessment']['pending'], out['assessment']['pendingPercent'], out['assessment']['healthyPercent']), (4, 4, 92))
 HELM_PENDING = unknown('helm-pending', 'PendingHelmOperation')
 HELM_PENDING['status']['conditions'][0]['status'] = 'False'
 item = compositions_list([HELM_PENDING])['list'][0]
@@ -224,7 +229,7 @@ check('only Creating: one pending, all of the assessable', (only_creating['pendi
 # alerts-page on krateo-057 read Ready=Unknown/ObserveFailed with Synced=False/ReconcileError: its helm
 # upgrade was refused on every attempt, and it showed as "pending", as if it were converging. Synced=False
 # is the reconcile's own verdict, so an unrecognised Unknown with it is a failure. With Synced True or
-# absent it stays pending (a first observe in flight). ZeroEvidence and ChildrenForbidden keep their states.
+# absent it stays pending (a first observe in flight). ZeroEvidence keeps its state; ChildrenForbidden is failed with or without it (2c).
 def synced_false(item):
     item = copy.deepcopy(item)
     synced = [c for c in item['status']['conditions'] if c['type'] == 'Synced']
@@ -238,8 +243,36 @@ for reason in ('ObserveFailed', 'SomeNewReason', 'InventoryNotRecorded'):
     check(f'Unknown/{reason} + Synced=True: still pending', (item['state'], item['railState']), ('pending', 'pending'))
 item = compositions_list([synced_false(only_silent_0 := next(i for i in LIVE if ready_reason(i) == 'ZeroEvidence'))])['list'][0]
 check('Unknown/ZeroEvidence + Synced=False: still not assessable, not failed', (item['assessable'], item['state']), (False, 'unknown'))
-item = compositions_list([synced_false(UNREADABLE)])['list'][0]
-check('Unknown/ChildrenForbidden + Synced=False: still unreadable, not failed', (item['assessable'], item['state']), (False, 'unreadable'))
+
+# --- 2c. ChildrenForbidden is failed whatever Synced is (portal#719) ----------------------------------
+def synced_unknown(item):
+    item = copy.deepcopy(item)
+    next(c for c in item['status']['conditions'] if c['type'] == 'Synced').update(status='Unknown', reason='Unknown')
+    return item
+def synced_absent(item):
+    item = copy.deepcopy(item)
+    item['status']['conditions'] = [c for c in item['status']['conditions'] if c['type'] != 'Synced']
+    return item
+for label, variant in [('Synced=True', FORBIDDEN), ('Synced=Unknown', synced_unknown(FORBIDDEN)),
+                       ('Synced=False', synced_false(FORBIDDEN)), ('no Synced', synced_absent(FORBIDDEN))]:
+    item = compositions_list([variant])['list'][0]
+    check(f'Unknown/ChildrenForbidden + {label}: failed, assessable',
+          (item['assessable'], item['state'], item['railState'], item['rail']['state']), (True, 'failed', 'failed', 'failed'))
+    check(f'Unknown/ChildrenForbidden + {label}: the reason line keeps the cause',
+          [(c['reason'], c['message']) for c in item['conditions'] if c['type'] == 'Ready'], [('ChildrenForbidden', FORBIDDEN_MSG)])
+
+# --- 2d. MUTATION: restoring the old carve-out must fail the tests above (portal#719) -------------------
+# The old rule kept ChildrenForbidden out of the failed arm by carving it out of the Unknown arm. Put that
+# carve-out back in the RA's own program (the compositionStateDefs text it includes) and the 2c checks
+# must see a different answer, or they are not guarding the rule.
+CLAUSE = ' or any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ChildrenForbidden")'
+CARVED = '.status == "Unknown" and .reason != "ZeroEvidence")'
+assert RA['filter'].count(CLAUSE) == 1 and RA['filter'].count(CARVED) == 1, 'the rule changed shape: update this mutation'
+MUTANT = RA['filter'].replace(CLAUSE, '').replace(CARVED, '.status == "Unknown" and .reason != "ZeroEvidence" and .reason != "ChildrenForbidden")')
+for label, variant in [('Synced=True', FORBIDDEN), ('Synced=False', synced_false(FORBIDDEN))]:
+    got = compositions_list([variant], MUTANT)['list'][0]
+    check(f'mutation: with the carve-out restored, ChildrenForbidden + {label} no longer reads failed (the 2c check catches it)',
+          got['state'] != 'failed', True)
 
 # --- 3. nothing to set aside ------------------------------------------------------------------------
 NONE = [i for i in LIVE if ready_reason(i) != 'ZeroEvidence'] + DEFECTS
@@ -259,9 +292,9 @@ odd = copy.deepcopy(only_silent[0])
 odd['status']['conditions'][0]['status'] = 'False'
 check('ZeroEvidence on Ready=False is not set aside', compositions_list([odd])['list'][0]['assessable'], True)
 check('ZeroEvidence on Ready=False carries no rail.reason', 'reason' in compositions_list([odd])['list'][0]['rail'], False)
-odd = copy.deepcopy(UNREADABLE)
+odd = copy.deepcopy(FORBIDDEN)
 odd['status']['conditions'][0]['status'] = 'False'
-check('ChildrenForbidden on Ready=False is not set aside, and failed',
+check('ChildrenForbidden on Ready=False is assessable, and failed',
       (compositions_list([odd])['list'][0]['assessable'], compositions_list([odd])['list'][0]['rail']['state']), (True, 'failed'))
 check('Unknown/Forbidden is not ChildrenForbidden', compositions_list([unknown('forbidden', 'Forbidden')])['list'][0]['assessable'], True)
 bare = copy.deepcopy(only_silent[0])
@@ -274,6 +307,28 @@ check('ZeroEvidence with the message absent: the reason is the condition alone',
 bare['status']['conditions'][0]['message'] = 'no child reports readiness'
 check('ZeroEvidence with another message: kept whole',
       compositions_list([bare])['list'][0]['rail']['reason'], 'Ready=Unknown · ZeroEvidence: no child reports readiness')
+
+# --- 5. no composition-state template still emits `unreadable` (portal#719) -------------------------
+# The state is gone from the rule, so a reader that still names it is dead code that can be revived by a
+# copy of an old template. The composition-architecture and composition-detail `unreadable` are the
+# caller's own access (a read that was refused), a different thing, and are not composition states.
+import re
+HELM = os.path.join(REPO, 'helm')
+STATE_FILES = ['restaction.compositions-list.yaml', 'list.blueprint-detail-compositions.yaml', 'listy.compositions-cards.yaml',
+               'listy.compositions-longest.yaml', 'piechart.compositions-by-state.yaml', 'listy.obs-recon-cards.yaml',
+               'piechart.obs-recon-by-state.yaml', 'table.compositions-table.yaml', 'table.obs-recon-table.yaml',
+               'restaction.obs-reconciliation.yaml', 'restaction.dashboard-inbox.yaml', '_composition-state.tpl']
+stale = []
+for root, _, files in os.walk(HELM):
+    if os.sep + 'tests' in root:
+        continue
+    for f in files:
+        if f in STATE_FILES:
+            with open(os.path.join(root, f), encoding='utf-8') as fh:
+                for n, line in enumerate(fh, 1):
+                    if re.search(r'"unreadable"|\bunreadable:|Children unreadable', line):
+                        stale.append(f'{os.path.relpath(os.path.join(root, f), HELM)}:{n}')
+check('no composition-state template emits "unreadable"', stale, [])
 
 for line in failures:
     print(f'FAIL  {line}')

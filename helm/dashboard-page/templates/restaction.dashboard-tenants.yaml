@@ -15,7 +15,7 @@
      not rows; the Health card above still counts their compositions.
 
      COUNTS use the Health card's mapping, from the same state every page reads (portal.compositionStateDefs):
-     OK = healthy; Warning = pending, drift, degraded; Critical = failed; Unknown = unknown, unreadable; paused
+     OK = healthy; Warning = pending, drift, degraded; Critical = failed; Unknown = unknown; paused
      apart, never a health state. scripts/test-dashboard-tenants.py holds the two to the same totals.
 
      QUOTA is the tightest ResourceQuota per resource in each of the tenant's namespaces (as the Capacity card
@@ -82,7 +82,7 @@ spec:
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
     # The Health card's four states from a composition's state; paused is none of them.
-    def bucket: {healthy: "ok", pending: "warning", drift: "warning", degraded: "warning", failed: "critical", unknown: "unknown", unreadable: "unknown", paused: "paused"}[.] // "unknown";
+    def bucket: {healthy: "ok", pending: "warning", drift: "warning", degraded: "warning", failed: "critical", unknown: "unknown", paused: "paused"}[.] // "unknown";
     def cap: 10;
     # A resource's cell, from the tenant's per-namespace figures: [{hard, used}] (one per namespace that has a quota on it).
     def cell($unit; $per; $qFailed):

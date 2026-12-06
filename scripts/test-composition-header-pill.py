@@ -63,7 +63,7 @@ CASES = [
     ('True', 'UpdateWithheldByPolicy', None, 'Ready', 'green'),
     ('False', 'Unavailable', False, 'Unhealthy', 'red'),
     ('Unknown', 'ZeroEvidence', None, 'Unknown', 'gray'),
-    ('Unknown', 'ChildrenForbidden', None, 'Unknown', 'gray'),
+    ('Unknown', 'ChildrenForbidden', None, 'NotReady', 'red'),
     # core-provider #821: the RBAC grant is not in place (COMPOSITION_CONTROLLER_RBAC_GRANT=wait). Gray Unknown, never red, never Creating;
     # the release keeps running, so a healthy or an unhealthy workload does not turn it into NotReady either.
     ('Unknown', 'GrantNotSettled', None, 'Unknown', 'gray'),
@@ -192,7 +192,8 @@ def main():
             ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'NotReady', 'red'),
             ('Unknown', 'ObserveFailed', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
             ('Unknown', 'ZeroEvidence', ('False', 'ReconcileError'), 'Unknown', 'gray'),
-            ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'Unknown', 'gray')]:
+            ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'NotReady', 'red'),
+            ('Unknown', 'ChildrenForbidden', ('True', 'ReconcileSuccess'), 'NotReady', 'red')]:
         got = pill(program, status, reason, None, synced)
         if (got['label'], got['color']) != (label, color):
             failures += 1

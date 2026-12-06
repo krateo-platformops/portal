@@ -85,7 +85,7 @@ MUTATIONS = [
     ('plain section drawn for everyone', 'card.dashboard-tenants.yaml',
      'if (.show // false) == true then [ { key: "tenants"', 'if true then [ { key: "tenants"', ['not an admin']),
     ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card']),
-    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", unreadable: "unknown"', 'unknown: "ok", unreadable: "unknown"', ['counts', 'same states as the Health card']),
+    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card']),
     ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
     ('no cap', 'restaction.dashboard-tenants.yaml', 'def cap: 10;', 'def cap: 1000;', ['cap']),
     ('quota is the largest, not the sum', 'restaction.dashboard-tenants.yaml', '([ $per[].hard ] | add) as $hard', '([ $per[].hard ] | max) as $hard', ['quota sum', 'quota flag']),
@@ -202,11 +202,11 @@ STATE_CONDITIONS = {
     'degraded': ([condition('Ready', 'True', 'Available'), condition('Synced', 'True', 'ReconcileSuccess')], False),
     'failed': ([condition('Ready', 'False', 'InstallFailing')], None),
     'unknown': ([condition('Ready', 'Unknown', 'ZeroEvidence')], None),
-    'unreadable': ([condition('Ready', 'Unknown', 'ChildrenForbidden')], None),
+    'forbidden': ([condition('Ready', 'Unknown', 'ChildrenForbidden')], None),  # failed (portal#719), so Critical
     'paused': ([condition('Ready', 'True', 'ReconcilePaused')], True),
 }
 BUCKET = {'healthy': 'ok', 'pending': 'warning', 'drift': 'warning', 'degraded': 'warning', 'failed': 'critical',
-          'unknown': 'unknown', 'unreadable': 'unknown', 'paused': 'paused'}
+          'forbidden': 'critical', 'unknown': 'unknown', 'paused': 'paused'}
 
 
 def comp(name, ns, state):
@@ -385,14 +385,14 @@ def _():
     every = [c for st in STATE_CONDITIONS for c in comps('tenant-acme', **{st: 2})] + comps('tenant-globex', healthy=1)
     out = tenants(ns, every)
     row = next(r for r in out['rows'] if r['name'] == 'acme')
-    check('counts: OK is healthy, Warning pending, drift and degraded, Critical failed, Unknown unknown and unreadable, paused apart',
-          (row['ok'], row['warning'], row['critical'], row['unknown'], row['paused']), (2, 6, 2, 4, 2))
+    check('counts: OK is healthy, Warning pending, drift and degraded, Critical failed (ChildrenForbidden included), Unknown unknown, paused apart',
+          (row['ok'], row['warning'], row['critical'], row['unknown'], row['paused']), (2, 6, 4, 2, 2))
     check('counts: one tenant\'s compositions are not another\'s', [r['ok'] for r in out['rows'] if r['name'] == 'globex'], [1])
     c = cells(out)
     acme = next(r for r in c if r['tenant']['stringValue'] == 'acme')
     check('counts: Warning above 0 is orange, Critical red, Unknown and Paused neutral, OK neutral',
           [(k, acme[k]['stringValue'], acme[k].get('color')) for k in ('ok', 'warning', 'critical', 'unknown', 'paused')],
-          [('ok', '2', None), ('warning', '6', 'orange'), ('critical', '2', 'red'), ('unknown', '4', None), ('paused', '2', None)])
+          [('ok', '2', None), ('warning', '6', 'orange'), ('critical', '4', 'red'), ('unknown', '2', None), ('paused', '2', None)])
     globex = next(r for r in c if r['tenant']['stringValue'] == 'globex')
     check('counts: a zero is quiet (faint), never red or orange', [(k, globex[k].get('color')) for k in ('warning', 'critical', 'unknown', 'paused')], [(k, 'faint') for k in ('warning', 'critical', 'unknown', 'paused')])
 
@@ -407,12 +407,12 @@ def _():
         for state in re.findall(r'"(\w+)"', classes):
             theirs[state] = key
     # One composition per state, in one tenant: the tenant's counts must be the Health card's tiles.
-    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st != 'paused' for c in comps('tenant-a', **{st: 1})])
+    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st not in ('paused', 'forbidden') for c in comps('tenant-a', **{st: 1})])  # ChildrenForbidden is failed: no state of its own on the card
     row = out['rows'][0]
     ours = {k: row[k] for k in ('ok', 'warning', 'critical', 'unknown')}
     want = {k: sum(1 for st, b in theirs.items() if b == k) for k in ours}
     check('health: the tenant\'s four counts are the Health card\'s tiles for the same compositions', ours, want)
-    check('health: every state the Health card knows is one of ours (no state falls out of a count)', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s != 'paused'))
+    check('health: every state the Health card knows is one of ours (no state falls out of a count)', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s not in ('paused', 'forbidden')))
     check('health: paused is in no tile of the Health card, and apart here', (row['paused'], 'paused' in theirs), (0, False))
     out = tenants([ns_obj('tenant-a', 'true', 'a')], comps('tenant-a', paused=3))
     check('health: three paused compositions are paused, and in no health count', [(out['rows'][0][k]) for k in ('paused', 'ok', 'warning', 'critical', 'unknown')], [3, 0, 0, 0, 0])
