@@ -120,6 +120,36 @@ def check_consumers_name_no_class(doc, texts):
             for label, text in texts.items() for n in names if f'"{n}"' in text or f"'{n}'" in text]
 
 
+# The classes core-provider 2.13.162 gave the reasons that moved or arrived (issue #713), written out so a
+# regenerate that silently moved one fails here by name instead of passing because the JSON and the lists
+# moved together. (status, reason) -> the class, and the generated list that must hold it.
+PINNED = {
+    ('Unknown', 'ChildrenForbidden'): ('failed', 'readyUnknownFailed'),
+    ('False', 'CreateOutcomeUnknown'): ('converging', 'readyFalseConverging'),
+    ('Unknown', 'ChildrenNotObserved'): ('converging', 'readyUnknownConverging'),
+    ('Unknown', 'NotObserved'): ('converging', 'readyUnknownConverging'),
+    ('Unknown', 'ReconcileGracefullyPaused'): ('healthy', 'readyUnknownHealthy'),
+}
+
+
+def check_pinned(doc, defs_text, pinned=PINNED):
+    """Each PINNED reason is that class in the JSON, in its generated list, and in no other class's list."""
+    lists = {'readyFalseConverging': set(converging_keys(defs_text) or {})}
+    for name in ('readyFalseFailed', 'readyUnknownHealthy', 'readyUnknownConverging', 'readyUnknownFailed'):
+        m = re.search(r'def %s:\s*(\[.*?\]);' % name, defs_text)
+        lists[name] = set(json.loads(m.group(1))) if m else set()
+    out = []
+    for (status, reason), (verdict, listname) in pinned.items():
+        got = [e['verdict'] for e in doc['reasons'] if e['condition'] == 'Ready' and e['status'] == status and e.get('reason') == reason]
+        if got != [verdict]:
+            out.append(f'Ready={status}/{reason}: the JSON classes it {got}, the portal pins {verdict}')
+        if reason not in lists[listname]:
+            out.append(f'Ready={status}/{reason}: not in generated {listname}')
+        out += [f'Ready={status}/{reason}: also in generated {n}, which is another class' for n, v in lists.items()
+                if n != listname and reason in v and (n.startswith('readyFalse') == (status == 'False'))]
+    return out
+
+
 def named_reasons(state_text):
     """The Ready reasons portal.compositionStateDefs names (`.reason == "X"` / `.reason != "X"`)."""
     return sorted(set(re.findall(r'\.reason [!=]= "([A-Za-z]+)"', state_text)))
@@ -278,6 +308,14 @@ def main():
     named = named_reasons(read(STATE))
     problems = controls(doc, named)
     actions_defs = render_actions_defs()
+    _moved = copy.deepcopy(doc)
+    for e in _moved['reasons']:
+        if e['reason'] == 'ChildrenForbidden':
+            e['verdict'] = 'converging'
+    if not check_pinned(_moved, read(DEFS)):
+        problems.append('control: ChildrenForbidden reclassified to converging was NOT caught by the pinned classes')
+    if not check_pinned(doc, read(DEFS).replace('"CreateOutcomeUnknown": "Pending", ', '')):
+        problems.append('control: CreateOutcomeUnknown dropped from readyFalseConverging was NOT caught by the pinned classes')
     broken = {**tables, gen.CD: copy.deepcopy(tables[gen.CD])}
     broken[gen.CD]['reasons'][0]['action'] = 'not what the defs say'
     if not check_actions(actions_defs, broken):
@@ -288,7 +326,7 @@ def main():
         return len(problems)
     print('[PASS] controls: a reclassified Unknown reason (each class to each other), a consumer naming one, a reclassified reason, an added converging reason, an Unknown reason that is failed, a removed '
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
-    failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS)))
+    failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS))) + check_pinned(doc, read(DEFS))
                 + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
                                                       'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, '')})
                 + check_actions(actions_defs, tables))

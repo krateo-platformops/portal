@@ -93,7 +93,10 @@ import urllib.request
 # #836, not in a release yet; re-pin to the tag that contains it once it exists.
 # Then moved to b72763e4f69ebf3f4d84bc277c45b18cf619199a (core-provider main, #853): the class of Ready=Unknown/ChildrenForbidden goes from
 # converging to failed (the portal reads it failed by hand since #720). Not in a release yet; re-pin to the tag that contains it once it exists.
-CORE_PROVIDER_REF = 'b72763e4f69ebf3f4d84bc277c45b18cf619199a'
+# Then moved to the release tag 2.13.162 (annotated tag dda53752d0805dfe5c8a8bc781fd02492d567862, commit bbe2cfc35ea4b73da421062aba0ccbc678b8e3b1),
+# which contains every commit pinned above (#835, #836, #853 and the rest). Against b72763e4 the JSON's verdicts and top-level text are unchanged;
+# only sinceVersion and per-writer cases moved. The pin is now a release, not an untagged commit.
+CORE_PROVIDER_REF = '2.13.162'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
