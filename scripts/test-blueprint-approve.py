@@ -199,7 +199,7 @@ def main():
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: version, digest, metering, who submitted and validated, the test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Version', '1.4.2'), ('Digest', D1), ('Metering', 'Blueprint reports its own usage'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Version', '1.4.2'), ('Digest', D1), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Sandbox test', 'Passed {moment:2026-12-05T09:41:00Z}, at this digest')])
     chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
     check('the checks draw a mark per row, and say what stays approved', [(i['label'], i['value']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'items')],

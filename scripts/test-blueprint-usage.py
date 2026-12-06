@@ -150,7 +150,7 @@ def main():
           (5, 6, 'and 6 more', ['Added', 'Added', 'Added', 'Removed', 'Removed']))
     check('exactly 5 differences: no fold', DF(st(usage=canon([m(f'a.m{i}') for i in range(5)]), approved=ok_approval()))['moreLabel'], '')
     check('an Added line folded away still carries its note', [x['note'] for x in DF(st(usage=canon([m(f'a.m{i}') for i in range(7)]), approved=ok_approval()))['more']], [note, note])
-    check('the card draws no usage widget yet: its children are the page\'s existing ones', ids(sd), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('the card has no extra widget for the usage: its children are the page\'s existing ones', ids(sd), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
 
     # --- "approved and current" is a four-field match (record rules 8 to 10 and 25): version, digest, metering (absent = host) and usage (absent = absent)
     D1, D2 = A.D1, A.D2
@@ -191,6 +191,28 @@ def main():
           [U_(st(usage=u))['declared'] for u in ('not json', '{"a":1}', '[1,2]')], [False] * 3)
     check('a meter with a non-string field shows that field as empty text, never a number or object', U_(st(usage='[{"name":"a.b","unit":5,"kind":{"x":1}}]'))['shown'], ['a.b ·  · '])
 
+    # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
+    items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
+    row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
+    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
+    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Version', 'Digest', 'Metering', 'Usage', 'Submitted', 'Validated', 'Sandbox test'])
+    r = row(st(usage=U, metering='adapter'))
+    check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
+          [{'label': 'Usage', 'lines': [{'text': line(x)} for x in three], 'foldAfter': 5}])
+    r = row(st(usage=U))
+    check('usage, host: the same lines, and the item note is the reference line', r, [{'label': 'Usage', 'lines': [{'text': line(x)} for x in three], 'foldAfter': 5, 'note': ref}])
+    check('the row is shown whatever the metering', (len(row(st(usage=U))), len(row(st(usage=U, metering='adapter')))), (1, 1))
+    check('14 meters: all 14 are lines of the one item (the fold is the widget\'s, foldAfter 5), none dropped', (len(row(st(usage=canon(many)))[0]['lines']), row(st(usage=canon(many)))[0].get('foldAfter')), (14, 5))
+    check('first submission: no line carries the new-meter note', [('note' in l) for l in row(st(usage=U))[0]['lines']], [False] * 3)
+    ra = row(st(usage=new, approved=ok_approval(usage=old), metering='adapter'))[0]['lines']
+    check('a meter new against the approved version carries the note, the others do not', [l.get('note') for l in ra], [note, None, None, None])
+    check('  exactly the Added meter has the note', [l['text'] for l in ra if l.get('note')], ['gpu.hours · h · counter'])
+    check('  a renamed meter is Added (note) in the row', [l['text'] for l in row(ren)[0]['lines'] if l.get('note')], ['new.name · GiB · gauge'])
+    check('  the note text is the rule, verbatim', {l['note'] for l in ra if l.get('note')}, {note})
+    check('  usage unchanged since the approval: no note', [l.get('note') for l in row(st(usage=U, approved=ok_approval(usage=U)))[0]['lines']], [None] * 3)
+    check('markup in a unit is a line\'s text, unchanged', row(st(usage=canon(mk), metering='adapter'))[0]['lines'], [{'text': 'a.b · <img src=x onerror=alert(1)> · counter'}, {'text': 'c.d · **bold** [x](javascript:alert(1)) · gauge'}])
+    check('the row has no value when it has lines (value OR lines)', [('value' in i) for i in row(st(usage=U))], [False])
+
     # --- the floor
     import yaml
     meta = yaml.safe_load(open(os.path.join(REPO, CHART, 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
@@ -204,6 +226,10 @@ def main():
 
 MUTATIONS = {
     'unsorted usage row (the shown meters reversed)': ('templates/restaction.blueprint-onboard-state.yaml', 'shown: [ $ul[0:5][] | usageLine ]', 'shown: [ ($ul | reverse)[0:5][] | usageLine ]'),
+    'unsorted Usage row on the card (the lines reversed)': ('templates/restaction.blueprint-onboard-state.yaml', 'lines: [ $ul[] | . as $m', 'lines: [ ($ul | reverse)[] | . as $m'),
+    'the Usage row loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-approve-facts.yaml', ', foldAfter: 5 }', ' }'),
+    'the new-meter note dropped from the Usage row': ('templates/descriptions.blueprint-approve-facts.yaml', "if .added then { note:", "if false then { note:"),
+    'the host reference note dropped from the Usage row': ('templates/descriptions.blueprint-approve-facts.yaml', 'if ($u.reference // "") != "" then { note: $u.reference }', 'if false then { note: $u.reference }'),
     'wrong key order in the row (kind before unit)': ('templates/restaction.blueprint-onboard-state.yaml', 'def usageLine: .name + " · " + .unit + " · " + .kind;', 'def usageLine: .name + " · " + .kind + " · " + .unit;'),
     'approved.usage missing from the payload': ('templates/restaction.blueprint-onboard-state.yaml', '(if $cu != "" then { "approved.usage": $cu } elif', '(if false then { "approved.usage": $cu } elif'),
     'approved.usage re-serialised, not the exact string': ('templates/restaction.blueprint-onboard-state.yaml', '{ "approved.usage": $cu }', '{ "approved.usage": ($ul | tojson) }'),

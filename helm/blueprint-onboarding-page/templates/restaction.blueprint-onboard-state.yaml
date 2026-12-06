@@ -262,6 +262,7 @@ spec:
              metering: $cm,
              usage: { declared: ($ul | length > 0),
                       count: ($ul | length),
+                      lines: [ $ul[] | . as $m | { text: usageLine, added: ($ad != "" and (($aul | map(.name) | index($m.name)) == null)) } ],
                       shown: [ $ul[0:5][] | usageLine ],
                       more: [ $ul[5:][] | usageLine ],
                       moreLabel: (if ($ul | length) > 5 then "and " + (($ul | length) - 5 | tostring) + " more" else "" end),
