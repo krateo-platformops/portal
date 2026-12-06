@@ -231,11 +231,15 @@ def synced_false(item):
     assert len(synced) == 1, item['metadata']['name']
     synced[0].update(status='False', reason='ReconcileError')
     return item
-for reason in ('ObserveFailed', 'SomeNewReason', 'InventoryNotRecorded'):
+for reason in ('ObserveFailed', 'SomeNewReason', 'InventoryNotRecorded', 'ChildrenNotObserved'):
     item = compositions_list([synced_false(unknown(f'u-{reason.lower()}', reason))])['list'][0]
     check(f'Unknown/{reason} + Synced=False: failed', (item['state'], item['railState'], item['rail']['state']), ('failed', 'failed', 'failed'))
     item = compositions_list([unknown(f'u-{reason.lower()}', reason)])['list'][0]
     check(f'Unknown/{reason} + Synced=True: still pending', (item['state'], item['railState']), ('pending', 'pending'))
+item = synced_false(unknown('u-gracefully-paused', 'ReconcileGracefullyPaused'))
+item['status']['conditions'][1]['reason'] = 'SyncedGracefullyPaused'
+item = compositions_list([item])['list'][0]
+check('Unknown/ReconcileGracefullyPaused + Synced=False/SyncedGracefullyPaused: paused', item['state'], 'paused')
 item = compositions_list([synced_false(only_silent_0 := next(i for i in LIVE if ready_reason(i) == 'ZeroEvidence'))])['list'][0]
 check('Unknown/ZeroEvidence + Synced=False: still not assessable, not failed', (item['assessable'], item['state']), (False, 'unknown'))
 item = compositions_list([synced_false(UNREADABLE)])['list'][0]

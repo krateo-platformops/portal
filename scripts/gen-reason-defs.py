@@ -86,7 +86,12 @@ import urllib.request
 # Ready=False/ChartUnreadable, ScaledToZeroUndeclared, ControllerRolloutFailed, ControllerNotRunning and ServedVersionRefused (all
 # failed), and narrows Unavailable to transient causes only; adds status.controllerAvailability. #834, not in a release yet; re-pin
 # to 2.13.162 once tagged.
-CORE_PROVIDER_REF = 'af376af3b20888bcdd6df5a341eb8115ade07974'
+# Then moved to f57d17100e1246bceee805419f10272e9dd37c3d (core-provider main, #835): adds Ready=Unknown/ChildrenNotObserved (verdict
+# converging), narrows ZeroEvidence to "children read fine, no readiness signal", and moves the child reason CreateOutcomeUnknown from
+# failed to converging. #835, not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to a981a7696ac0f246a100f8604c8af0dce156a066 (core-provider main, #836): adds Ready=Unknown/ReconcileGracefullyPaused (healthy).
+# #836, not in a release yet; re-pin to the tag that contains it once it exists.
+CORE_PROVIDER_REF = 'a981a7696ac0f246a100f8604c8af0dce156a066'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +113,8 @@ PILL_LABELS = {
     'Degraded': 'Degraded',
     'HelmOperationInProgress': 'Pending',
     'PendingHelmOperation': 'Pending',
+    # From core-provider #835: reclassified from failed. Its existence check is retried every resync, so it is a wait like the helm ones.
+    'CreateOutcomeUnknown': 'Pending',
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a

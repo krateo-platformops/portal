@@ -60,6 +60,11 @@ _spec.loader.exec_module(gen)
 EXPRESSIBLE = {'True': {'healthy'}, 'False': {'converging', 'failed'}, 'Unknown': {'converging', 'unevaluated'}}
 
 
+# An Unknown reason the JSON calls healthy: the portal reads it through the paused arm of compositionVerdict (Paused wins over
+# every other state), not through the converging/unevaluated lists. Named here, and checked below to be named in the state define.
+UNKNOWN_HEALTHY_READ_AS_PAUSED = {'ReconcileGracefullyPaused'}
+
+
 def read(path):
     with open(path, encoding='utf-8') as fh:
         return fh.read()
@@ -103,7 +108,8 @@ def check(doc, defs, named):
     out += [f'readyFalseConverging[{k!r}] maps to {v!r}, not a label' for k, v in defs.items() if not (isinstance(v, str) and v)]
     out += [f'Ready={e["status"]}/{e["reason"]} has verdict {e["verdict"]!r}, which the portal\'s states cannot show for '
             f'status {e["status"]} (they show {sorted(EXPRESSIBLE[e["status"]])}): decide how it reads, then change the portal'
-            for e in ready if e['verdict'] not in EXPRESSIBLE[e['status']]]
+            for e in ready if e['verdict'] not in EXPRESSIBLE[e['status']]
+            and not (e['status'] == 'Unknown' and e['verdict'] == 'healthy' and e['reason'] in UNKNOWN_HEALTHY_READ_AS_PAUSED and e['reason'] in named)]
     listed = {e['reason'] for e in ready}
     out += [f'portal.compositionStateDefs names Ready reason {r!r}, which ready-reasons.json does not list' for r in named if r not in listed]
     return out
