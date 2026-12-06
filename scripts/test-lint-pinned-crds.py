@@ -161,8 +161,20 @@ for label, expression, record, want_finding, want_eval in [
     if not ok or stats.get('evaluated', 0) != want_eval or stats.get('not_evaluated', 0) != 1 - want_eval:
         expr_bad += 1
         print(f'FAIL {label}: findings = {found!r}, stats = {stats!r}')
+# A test that exits non-zero under the tracer is a problem the lint fails on, with its name and exit code;
+# a clean one is not. Values recorded before the failure still count.
+for label, body, want in [('a test that exits 3', RUN.replace('p = ', 'p = ') + 'sys.exit(3)\n', 'test-planted.py exited 3'),
+                          ('a test that crashes', 'raise RuntimeError("boom")\n', 'test-planted.py exited 1'),
+                          ('a clean test', 'pass\n', None)]:
+    tmp = tempfile.mkdtemp()
+    script = os.path.join(tmp, 'test-planted.py')
+    open(script, 'w').write('import json, subprocess, sys\nPROGRAM = "1"\n' + body)
+    _, notes = lint.trace_tests([], scripts=[script])
+    if (want is None and notes) or (want is not None and not (len(notes) == 1 and want in notes[0])):
+        expr_bad += 1
+        print(f'FAIL {label}: problems = {notes!r}')
 bad += expr_bad
-print(f'lint-pinned-crds expressions: 3 cases, {expr_bad} failure(s)')
+print(f'lint-pinned-crds expressions: 6 cases, {expr_bad} failure(s)')
 
 # the real registry: a version that was never published must not pull (helm + network)
 real, why = lint.try_unpack('1.8.999')
@@ -174,5 +186,5 @@ if not any('not a released, pullable' in g for g in got):
     bad += 1
     print(f'FAIL real registry, 1.8.999: findings = {got!r}')
 
-print(f'lint-pinned-crds floors: {len(FLOOR_CASES) + 5} cases, {bad} failure(s) in total')
+print(f'lint-pinned-crds floors: {len(FLOOR_CASES) + 8} cases, {bad} failure(s) in total')
 sys.exit(1 if bad else 0)

@@ -430,7 +430,7 @@ def expression_texts(rendered):
 
 
 def trace_tests(wanted, scripts=None):
-    """({expression text: [resolved values]}, [notes]): every scripts/test-*.py that runs jq or loads
+    """({expression text: [resolved values]}, [problems]): every scripts/test-*.py that runs jq or loads
     another test's helpers (a test can evaluate a widget's expression through either; a script whose
     text never names jq cannot), except test-lint-*.py, which test lints, run unchanged under _jqtrace. A script that fails or times out is
     NOTED, not a finding: it has its own CI job, and what it recorded before stopping still counts."""
@@ -449,7 +449,7 @@ def trace_tests(wanted, scripts=None):
             out = subprocess.run([sys.executable, os.path.join(here, '_jqtrace.py'), wanted_file, out_file, path],
                                  capture_output=True, text=True, timeout=TRACE_TIMEOUT)
             if out.returncode:
-                notes.append(f'{os.path.basename(path)} exited {out.returncode}: '
+                notes.append(f'{os.path.basename(path)} exited {out.returncode} under the tracer: '
                              f'{(out.stdout + out.stderr).strip().splitlines()[-1][:160] if (out.stdout + out.stderr).strip() else "no output"}')
         except subprocess.TimeoutExpired:
             notes.append(f'{os.path.basename(path)} timed out after {TRACE_TIMEOUT}s')
@@ -488,8 +488,8 @@ def main():
     else:
         print(f'  info: installer main pin not read ({source}); not a finding')
 
-    for n in notes:
-        print(f'  info: test not clean under the tracer (its recorded values still count): {n}')
+    findings += [f'test {n}. The expressions it evaluates cannot be trusted as covered; fix the test or its '
+                 f'setup in the pinned-crds job, which installs what the tests job installs.' for n in notes]
     for f in findings:
         print(f'  {f}')
     print(f'\nlint-pinned-crds: {widgets} authored widget(s) rendered; {floored} chart(s) checked '
