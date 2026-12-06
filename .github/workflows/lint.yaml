@@ -276,10 +276,36 @@ jobs:
       # Each chart is validated at ITS OWN declared floor (krateo.io/requires-frontend-crd), which must be a
       # released frontend-crds. Whether the installer trio satisfies the floor is installer's gate
       # (check-chart-requires-floors.py, at pin time), so a chart ahead of installer main's pin is not a failure here.
-      - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
+      # The lint runs the repo's own tests under a jq tracer to learn what each widgetDataTemplate
+      # expression resolves to (portal#723), so this job installs what the jobs that run those tests
+      # install: snowplow's path renderer and Go (test-ra-input-gates), Node deps (test-controller-builder)
+      # and jq. A test that cannot run FAILS the lint.
+      - name: Fetch the snowplow the installer pins
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
+        with:
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4 @ 2026-11-23
+        with:
+          node-version: "22"
+
+      - name: Frontend secret-field rules
+        run: npm ci --prefix scripts/frontend-secretjq --no-audit --no-fund
+
+      - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
           python3 scripts/lint-pinned-crds.py
 
   # In a page chart (#261) a resourcesRefs item pointing at a WIDGET says where that object LIVES;
