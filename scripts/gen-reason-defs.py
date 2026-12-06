@@ -160,6 +160,7 @@ COPIES = {
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
+UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -258,6 +259,17 @@ def ready_false_failed(doc):
 def ready_unevaluated(doc):
     """readyUnevaluated, sorted: every Ready reason core-provider's verdict calls unevaluated (a parent's rollup counts none of them)."""
     return sorted({e['reason'] for e in ready_entries(doc) if e['verdict'] == 'unevaluated' and e.get('reason')})
+
+
+def ready_unknown(doc, verdict):
+    """The Ready=Unknown reasons core-provider's verdict puts in this class, sorted. With readyUnevaluated (the `unevaluated` class, which
+    covers every status) these are the whole of the table's Unknown rows, so a page reads an Unknown reason's class here and names none."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'Unknown' and e['verdict'] == verdict and e.get('reason')})
+
+
+def unknown_defs(doc):
+    return ' '.join(f'def readyUnknown{name}: {jq(ready_unknown(doc, verdict))};'
+                    for name, verdict in (('Healthy', 'healthy'), ('Converging', 'converging'), ('Failed', 'failed')))
 
 
 def ready_false_converging(doc):
@@ -407,10 +419,11 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
                                 FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
                                 UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
+                                UNKNOWN_SPAN, unknown_defs(tables[COMPOSITION]), READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
@@ -455,6 +468,8 @@ def controls(root, tables):
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
     edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
              ('a hand-edited readyUnevaluated', READY_TPL, 'def readyUnevaluated: [', 'def readyUnevaluated: ["HandEdited", '),
+             ('a hand-edited readyUnknownFailed', READY_TPL, 'def readyUnknownFailed: [', 'def readyUnknownFailed: ["HandEdited", '),
+             ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
     copy = next(iter(copies_of(root, READY_TPL)), None)

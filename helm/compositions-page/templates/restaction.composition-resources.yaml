@@ -325,9 +325,6 @@ spec:
                   elif $rs == "True" and $rr == "AssumedUpToDate" then {s: "noReadiness", l: $rr}
                   elif $rs == "True" then (if $unsynced then {s: "drift", l: "Drift", c: "healthy"} else $healthy end)
                   elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
-                  {{/* A child composition paused on purpose (core-provider #836): Ready=Unknown, class healthy, so it
-                       is counted healthy as core-provider counts it. The reason is its own label. */}}
-                  elif $rs == "Unknown" and $rr == "ReconcileGracefullyPaused" then {s: "healthy", l: $rr}
                   {{/* REQUIRES YOUR ACTION (oasgen-provider 1.8.1). A spec edit that is never sent to the
                        vendor leaves Synced successful, so this Ready=False is the only sign; it persists
                        until the user acts. It reads as the terminal state (red, a human must act), labelled with the reason
@@ -350,7 +347,6 @@ spec:
                        runtime's reasons, and the ones the chart reports from its own checks. */}}
                   elif (["Unavailable", "CreateFailed", "UpdateFailed", "CreateUnreachable",
                          "NoCreateVerbDeclared", "NoIdentifierRecorded"] | any(. == $rr))
-                    or ($rs == "Unknown" and $rr == "ChildrenForbidden")
                     or ($rs == "False" and (readyFalseFailed | any(. == $rr)))
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
                          "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
@@ -364,10 +360,13 @@ spec:
                        `ReadyNotSetAfterObserve` (reconciler.ReasonReadyNotSetAfterObserve, v1.8.1). That
                        is not a condition reason: it is synthesised from the pair, so the pill matches the
                        event an operator will find. */}}
-                  {{/* A child COMPOSITION resumed from a pause reports Ready=Unknown/NotObserved until its controller observes it
-                       again: core-provider calls that converging (#849, docs/ready-reasons.json), not the unevaluated
-                       fact the runtimes' NotObserved is for every other krateo kind. */}}
-                  elif $g == "composition.krateo.io" and $rs == "Unknown" and $rr == "NotObserved" then {s: "converging", l: $rr}
+                  {{/* A child COMPOSITION's Ready=Unknown reads as core-provider's table classes it (portal.readyReasonDefs, generated
+                       from docs/ready-reasons.json): healthy, converging or failed. The table is a composition's, and lists no group
+                       column, so it is applied to this group only; every other krateo kind keeps the runtimes' readings below
+                       (NotObserved and ObserveFailed are theirs, unevaluated). */}}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownFailed | any(. == $rr)) then {s: "failed", l: "NotReady"}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
                   elif $rr == "NotObserved" or $rr == "ObserveFailed" then
                     (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
                   {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
