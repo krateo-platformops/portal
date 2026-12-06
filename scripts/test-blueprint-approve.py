@@ -339,7 +339,8 @@ def main():
         'verdict-unavailable': 'The blueprint installed, but the test reached no verdict. Test again.',
         'install:helm-failed': "The sandbox couldn't install the blueprint. Check that it installs with its default values, or with a sandbox-values.yaml, then publish a new version.",
         'install:not-ready:deployment/web': 'The blueprint installed, but deployment web never became ready. Check its image and settings, then publish a new version.',
-        'preflight:name-mismatch': "The registered artifact isn't the expected chart: its name or version differs from what was registered, or it isn't an application Helm chart.",
+        'preflight:name-mismatch': "The chart's name or version differs from what was registered. Register the version that matches the chart's Chart.yaml.",
+        'preflight:not-a-chart': "The registered artifact isn't an application Helm chart: it's a library chart, or not a single Helm chart. Register an application chart.",
         'preflight:cluster-scoped:clusterrole/web-reader': "The chart contains an object that isn't limited to one namespace (clusterrole web-reader), or a CRD. The sandbox installs only namespaced objects. Remove it from the chart.",
         'preflight:foreign-namespace:configmap/kube-system/settings': 'The chart puts configmap settings in the namespace kube-system. The sandbox installs only into its own namespace. Remove the namespace from that object.',
         'preflight:networkpolicy:allow-all': "The blueprint ships a NetworkPolicy (allow-all); the sandbox doesn't install those. A blueprint that needs one can't be tested yet.",
@@ -355,10 +356,10 @@ def main():
         r = failed(code)['approval']['testReason']
         check(f'reason {code}: its sentence, and the code as reported', (r or {}).get('sentence'), sentence)
         check(f'reason {code}: the code is carried as written', (r or {}).get('code'), code)
-    check('every reason of the closed list has a sentence (the list of the doc, less the variable ones)', len(CODES), 18)
+    check('every reason of the closed list has a sentence (the list of the doc, less the variable ones)', len(CODES), 19)
     for label, code in (('a missing part', 'install:not-ready:deployment'), ('an empty part', 'install:not-ready:/web'), ('an extra part', 'install:not-ready:deployment/web/x'),
                         ('a part that is not a name', 'preflight:cluster-scoped:Cluster Role/web'), ('foreign-namespace with two parts', 'preflight:foreign-namespace:configmap/settings'),
-                        ('an empty networkpolicy name', 'preflight:networkpolicy:'), ('verdict with no words', 'verdict:'), ('a code of the future', 'preflight:not-a-chart'),
+                        ('an empty networkpolicy name', 'preflight:networkpolicy:'), ('verdict with no words', 'verdict:'),
                         ('a code nobody knows', 'something-new:web')):
         r = failed(code)['approval']['testReason']
         check(f'{label} ({code}): the fallback sentence and the raw code', (r or {}).get('sentence'), FALLBACK)
