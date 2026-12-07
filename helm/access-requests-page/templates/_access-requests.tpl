@@ -96,8 +96,10 @@ def ready: ((.status.conditions // []) | if type == "array" then map(select(type
 def statusOf($decision; $phase; $ready):
   ($ready.reason | s) as $reason
   | (($ready.message | s) | .[0:500]) as $msg
-  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "" }
+  | if $phase == "Enabled" and ($reason == "Revoking" or $decision == "Revoked") then { label: "Revoking…", color: "blue", tooltip: (if $reason == "Revoking" and $msg != "" then $msg else "Keycloak has not recorded the revoke yet." end) }
+    elif $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "" }
     elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
+    elif $phase == "Revoked" then { label: "Revoked", color: "gray", tooltip: "" }
     elif $phase == "ClientGone" then { label: "Client deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision." }
     elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", color: "red", tooltip: $msg }
     elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", color: "red", tooltip: $msg }
@@ -127,7 +129,10 @@ def row:
       statusTooltip: $st.tooltip,
       neverEnabled: (.status.cleanupCandidate == true),
       decidedBy: (.status.decidedBy | s),
-      decidedAt: (.status.decidedAt | s) };
+      decidedAt: (.status.decidedAt | s),
+      revokedBy: (.status.revokedBy | s),
+      revokedAt: (.status.revokedAt | s),
+      revocable: ($st.label == "Enabled") };
 ((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
 | ($qRaw | ascii_downcase) as $q
 | [ (.requests.items // [])[] | row | select($q == "" or (.clientId | ascii_downcase | startswith($q))) ] as $all
