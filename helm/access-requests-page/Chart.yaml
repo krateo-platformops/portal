@@ -22,3 +22,7 @@ annotations:
   # (#700), the cell `tooltip` and `format: ago`, the rest action's `confirmation` with its `okLabel` (1.8.119), and the Table `exportable` (1.8.183).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.183"
+  # The first identity-lifecycle whose AgentClientRequest CRD admits spec.decision: Revoked, with its transition rules and status.revokedBy / revokedAt.
+  # Installer's check-chart-requires-floors refuses a pin below it.
+  krateo.io/requires-identity-lifecycle: ">= 0.7.4"
+  krateo.io/requires-identity-lifecycle-reason: "Revoke PATCHes spec.decision: Revoked; an older identity-lifecycle CRD's decision enum refuses it with 422, so every Enabled row would offer a failing action."

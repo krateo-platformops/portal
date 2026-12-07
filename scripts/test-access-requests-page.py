@@ -1020,6 +1020,10 @@ def check_agent_revoke_decision_is_one_merge_patch():
            {'title': 'Revoke this agent client?', 'okLabel': 'Revoke',
             'message': "Keycloak disables the client, and any agent using it loses access. A revoked request stays revoked: this can't be undone."})
     expect(f, 'the success message', a['successMessage'], 'Revoke requested. Keycloak is disabling the client.')
+    import yaml
+    meta = yaml.safe_load(open(os.path.join(CHART_DIR, 'Chart.yaml'), encoding='utf-8').read())['annotations']
+    expect(f, 'the identity-lifecycle floor is 0.7.4 (the first CRD that admits Revoked), with its reason, never one without the other',
+           (meta.get('krateo.io/requires-identity-lifecycle'), 'spec.decision: Revoked' in meta.get('krateo.io/requires-identity-lifecycle-reason', '')), ('>= 0.7.4', True))
     ann = table['metadata']['annotations']
     expect(f, 'the write exemption is declared on Decided too, with its reason', (ann.get('krateo.io/admin-write-exempt'), bool(ann.get('krateo.io/admin-write-exempt-reason'))),
            ('decide-agent-client-request', True))
