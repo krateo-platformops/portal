@@ -73,14 +73,13 @@ def row:
 {{- define "accessrequests.agentClients" -}}
 {{- if (dig "agentClients" "enabled" false $.Values.AsMap) -}}true{{- end -}}
 {{- end -}}
-{{/* The refusal of an agent client decision, the same shape as the People one: identity-lifecycle's Kyverno policy
-     `identity-lifecycle-agent-client-request-decided-by` answers a refused write with HTTP 400, no reason, and
-     `Policy <name> failed: <message>`. The one constant for the Agent clients tab. */}}
-{{- define "accessrequests.agentClientRefusalPrefix" -}}
-Policy identity-lifecycle-agent-client-request-decided-by failed:
-{{- end -}}
+{{/* The refusal of an agent client decision, as the sentence a person can act on. Three shapes reach it (`.response` is the whole Status body snowplow /call forwards):
+       a CRD rule, 422 Invalid: `details.causes[0].message` is `Invalid value: "<value>": <sentence>`; the sentence is what follows the `Invalid value` lead.
+       the Kyverno policy, 400, no reason, no details: `message` is `admission webhook "<name>" denied the request: Policy <name> failed: <sentence>`; the sentence is what follows
+         `Policy <name> failed: `. The match is on that part and not on the webhook's name, which varies with the Kyverno version and the failurePolicy.
+       anything else (an RBAC refusal, a 5xx, an empty body): `message`, unchanged, or empty. No single quote may appear below: the expression sits in a YAML single-quoted scalar. */}}
 {{- define "accessrequests.agentClientGuardRefusal" -}}
-(.response.message // "") as $m | ({{ include "accessrequests.agentClientRefusalPrefix" . | toJson }}) as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end
+(.response // {}) as $r | ($r.details.causes[0].message? // null) as $c | ($r.message? // "") as $m | if ($c | type) == "string" and ($c | length) > 0 then ($c | sub("^Invalid value: \"[^\"]*\": "; "")) elif ($m | type) == "string" and ($m | test("Policy \\S+ failed: ")) then ($m | capture("Policy \\S+ failed: (?<s>[\\s\\S]*)$") | .s) else $m end
 {{- end -}}
 {{/* The Agent clients read's filter. THE WHITELIST IS THE BOUNDARY: each request is rebuilt from the fields the tables show; of `.status.conditions` only the Ready condition's
      message leaves, as the Status hover text. The rest of the conditions, the metadata and every other field never leave the server. The client name is the client's own free text: it is cut to the 200

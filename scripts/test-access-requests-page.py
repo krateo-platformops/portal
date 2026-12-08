@@ -934,21 +934,54 @@ AKYVERNO = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Fai
             'message': 'admission webhook "nvpol.validate.kyverno.svc-fail" denied the request: ' + APREFIX + ' ' + AGUARD}
 
 
+# The refusal bodies identity-lifecycle 0.7.4 returned on kind, verbatim (the object's name is a sample).
+ACR_NAME = 'acr-bd81e2a0-602d-463d-bf04-7e7088064555'
+STATUS_422 = '{{"kind":"Status","apiVersion":"v1","metadata":{{}},"status":"Failure","message":"AgentClientRequest.identity.krateo.io \\"{n}\\" is invalid: spec.decision: Invalid value: \\"{v}\\": {s}","reason":"Invalid","details":{{"name":"{n}","group":"identity.krateo.io","kind":"AgentClientRequest","causes":[{{"reason":"FieldValueInvalid","message":"Invalid value: \\"{v}\\": {s}","field":"spec.decision"}}]}},"code":422}}'
+KYVERNO_400 = '{{"kind":"Status","apiVersion":"v1","metadata":{{}},"status":"Failure","message":"admission webhook \\"nvpol.validate.kyverno.svc-fail\\" denied the request: Policy identity-lifecycle-agent-client-request-decided-by failed: {s}","code":400}}'
+REFUSALS = [  # (what, body, the sentence a person sees)
+    ('(a) revoke of a Pending request, 422', json.loads(STATUS_422.format(n=ACR_NAME, v='Revoked', s='only an Approved request can be revoked')), 'only an Approved request can be revoked'),
+    ('(b) Revoked to Approved, 422', json.loads(STATUS_422.format(n=ACR_NAME, v='Approved', s='a revoked request stays revoked')), 'a revoked request stays revoked'),
+    ('(c) a non-decider, 400', json.loads(KYVERNO_400.format(s='only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount')),
+     'only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount'),
+    ('(d) revoke of Approved still Pending, 400', json.loads(KYVERNO_400.format(s='only an Enabled request can be revoked')), 'only an Enabled request can be revoked'),
+]
+
+
+def check_agent_refusal_bodies_as_the_server_sent_them():
+    """Every action of the tab (Approve, Reject, Revoke) reads the refusal through the one helper, so each of the four bodies is fed to each."""
+    f = []
+    actions = {}
+    for table in ('agent-clients-waiting', 'agent-clients-decided'):
+        for a in CHART_ON.get('Table', table)['spec']['widgetData']['actions']['rest']:
+            actions[f'{table}/{a["id"]}'] = a
+    expect(f, 'the actions of the tab', sorted(actions), ['agent-clients-decided/revoke', 'agent-clients-waiting/approve', 'agent-clients-waiting/reject'])
+    for name, a in actions.items():
+        expr = a['errorMessage'].strip()[2:-1]
+        for what, body, sentence in REFUSALS:
+            expect(f, f'{name}: {what}', tbi.jq(expr, {'response': body}), sentence)
+        expect(f, f'{name}: a body that matches no shape is shown as it came', tbi.jq(expr, {'response': {'message': 'the server is on fire', 'code': 500}}), 'the server is on fire')
+        expect(f, f'{name}: an empty body is empty', tbi.jq(expr, {'response': {}}), '')
+        expect(f, f'{name}: no response at all is empty', tbi.jq(expr, {'response': None}), '')
+        expect(f, f'{name}: causes with no message fall back to the Kyverno or plain message',
+               tbi.jq(expr, {'response': {'message': 'plain', 'details': {'causes': [{'reason': 'x'}]}}}), 'plain')
+        expect(f, f'{name}: a cause with an empty message is not shown as an empty toast',
+               tbi.jq(expr, {'response': {'message': 'plain', 'details': {'causes': [{'message': ''}]}}}), 'plain')
+    return f
+
+
 def check_agent_refusal_is_the_guards_sentence():
     f = []
     expect(f, 'the not-ready sentence, the prefix cut', a_refusal(AKYVERNO), AGUARD)
     expect(f, 'the decided-already sentence', a_refusal({'message': f'{APREFIX} {AFINAL}'}), AFINAL)
     expect(f, 'the RBAC refusal is shown as it came', a_refusal(RBAC_BODY), RBAC_BODY['message'])
-    expect(f, 'the People policy\'s prefix is not this tab\'s: not cut', a_refusal({'message': f'{PREFIX} {GUARD}'}), f'{PREFIX} {GUARD}')
+    expect(f, 'the match is on `Policy <name> failed: `, never on the policy or webhook name (it varies with the Kyverno version and failurePolicy)',
+           [a_refusal({'message': f'admission webhook "{w}" denied the request: Policy {p} failed: {AGUARD}'}) for w, p in (('validate.kyverno.svc', 'another-policy'), ('x', PREFIX.split()[1]))],
+           [AGUARD, AGUARD])
     expect(f, 'no message is empty', a_refusal({}), '')
     expect(f, 'a message with no wrapper is shown as it came', a_refusal({'message': 'the server is on fire'}), 'the server is on fire')
-    where = []
-    for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates'))):
-        text = open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()
-        n = len(re.findall(r'agent-client-request-decided-by failed:', text))
-        if n:
-            where.append((name, n))
-    expect(f, 'the Kyverno prefix of this tab is written in one file, once', where, [('_access-requests.tpl', 1)])
+    where = [name for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates')))
+             if 'agent-client-request-decided-by' in open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()]
+    expect(f, 'no policy name is written into this tab\'s refusal', where, [])
     both = {a['errorMessage'] for a in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['actions']['rest']}
     expect(f, 'both actions use the same refusal', len(both), 1)
     revoke = {a['id']: a for a in CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']['actions']['rest']}['revoke']
@@ -1184,7 +1217,7 @@ CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
-          check_agent_decision_is_one_merge_patch, check_agent_revoke_decision_is_one_merge_patch, check_agent_revoke_status_and_cells, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
+          check_agent_decision_is_one_merge_patch, check_agent_refusal_bodies_as_the_server_sent_them, check_agent_revoke_decision_is_one_merge_patch, check_agent_revoke_status_and_cells, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
 
 
 def main():
