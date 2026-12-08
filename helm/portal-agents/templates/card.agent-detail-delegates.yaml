@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Delegation
+    titleKey: app.agents.detail.delegation-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: Sub-agents this agent may hand a task to.

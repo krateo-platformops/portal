@@ -17,8 +17,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Tool servers
+    titleKey: app.agents.servers.list-title
     titleVariant: eyebrow
     tooltip: Every MCP server the agents on this cluster can reach. A server needs attention when it is not Accepted, when its endpoint leaves the cluster, or when an in-cluster endpoint has no agentgateway route in front of it; where the routing cannot be read, nothing is called unrouted and the line above says so.
+    tooltipKey: app.agents.servers.list-tooltip
     variant: outlined
     extraRefId: agents-servers-view-chips
     allowedResources:

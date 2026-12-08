@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     text: Every hop crosses one gateway
+    textKey: app.agents.topology.title
     strong: true
   resourcesRefs:
     items: []

@@ -24,16 +24,22 @@ spec:
     - cols
     items:
     - label: Overview
+      labelKey: app.agents.tab.overview
       resourceRefId: agents-tab-inventory
     - label: Topology
+      labelKey: app.agents.tab.topology
       resourceRefId: agents-tab-topology
     - label: Tool servers
+      labelKey: app.agents.tab.tool-servers
       resourceRefId: agents-tab-servers
     - label: Policies
+      labelKey: app.agents.tab.policies
       resourceRefId: agents-tab-policies
     - label: Token usage
+      labelKey: app.agents.tab.token-usage
       resourceRefId: agents-tab-usage
     - label: Request flow
+      labelKey: app.agents.tab.request-flow
       resourceRefId: agents-tab-flow
   resourcesRefs:
     items:

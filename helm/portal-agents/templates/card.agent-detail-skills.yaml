@@ -27,6 +27,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Agent card
+    titleKey: app.agents.detail.card-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: The skills this agent publishes over A2A.

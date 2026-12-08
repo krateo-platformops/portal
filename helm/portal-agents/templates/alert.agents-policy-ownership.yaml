@@ -15,6 +15,7 @@ metadata:
 spec:
   widgetData:
     title: This creates a standalone policy. It is not part of the composition that renders the others.
+    titleKey: app.agents.policy-create.alert-title
     type: warning
     showIcon: true
     description: >-
@@ -27,5 +28,6 @@ spec:
       JWT block that is wrong refuses real traffic at the gateway from that moment. Check what the
       object you are attaching to already carries before adding a second policy to it: the policies
       page groups the live ones by role.
+    descriptionKey: app.agents.policy-create.alert-body
   resourcesRefs:
     items: []

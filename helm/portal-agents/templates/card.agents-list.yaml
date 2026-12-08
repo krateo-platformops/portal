@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Agents
+    titleKey: app.agents.overview.agents-title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: agents-view-chips

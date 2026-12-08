@@ -71,16 +71,22 @@ spec:
     columns:
     - valueKey: server
       title: Tool server
+      titleKey: app.agents.column.tool-server
     - valueKey: agent
       title: Agent
+      titleKey: app.agents.column.agent
     - valueKey: bound
       title: Bound
+      titleKey: app.agents.column.bound
     - valueKey: served
       title: Currently served
+      titleKey: app.agents.column.currently-served
     - valueKey: approvals
       title: HITL
+      titleKey: app.agents.column.hitl
     - valueKey: tools
       title: Tools
+      titleKey: app.agents.column.tools
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

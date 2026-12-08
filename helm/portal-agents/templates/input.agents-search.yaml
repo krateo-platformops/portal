@@ -15,6 +15,7 @@ spec:
     name: q
     queryParam: q
     placeholder: Search agents and tool servers · press Enter
+    placeholderKey: app.agents.search.placeholder
     allowClear: true
     size: middle
   resourcesRefs:

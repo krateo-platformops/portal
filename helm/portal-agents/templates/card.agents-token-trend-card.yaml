@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Token usage
+    titleKey: app.agents.usage.token-title
     titleVariant: eyebrow
     variant: outlined
     extra: ""

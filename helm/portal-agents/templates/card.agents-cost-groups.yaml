@@ -9,8 +9,10 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     title: By group
+    titleKey: app.agents.usage.by-group-title
     titleVariant: eyebrow
     tooltip: A call counts once for every group its caller is in, so the shares can add up to more than 100%.
+    tooltipKey: app.agents.usage.by-group-tooltip
     variant: outlined
     allowedResources:
     - tables

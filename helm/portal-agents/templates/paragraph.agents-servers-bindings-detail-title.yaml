@@ -14,6 +14,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     text: Every binding, with the tool names
+    textKey: app.agents.servers.bindings-detail-title
     level: 4
   resourcesRefs:
     items: []
