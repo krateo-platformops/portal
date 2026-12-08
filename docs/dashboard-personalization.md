@@ -26,9 +26,10 @@ Where nothing does (no Kyverno, as on krateo-057; no namespace; no ConfigMap; no
 says so: the Customize button is disabled with "Personalization isn't enabled on this installation" and no
 section has a menu. It shows the default layout, which is today's dashboard.
 
-`layout.namespace` (default `krateo-user-layouts`) names the namespace. The chart needs a snowplow with the
-`sha256` jq builtin (snowplow#1664: `krateo.io/requires-snowplow`) and the frontend-crds that admit the
-widget fields it uses (`krateo.io/requires-frontend-crd`); both annotations are placeholders until released.
+`layout.namespace` (default `krateo-user-layouts`) names the namespace. The chart needs snowplow >= 1.12.92
+(the `sha256` jq builtin from snowplow#1664, the apiRef-on-error opt-in from snowplow#1697 and the access
+stage; `krateo.io/requires-snowplow`) and frontend-crd >= 1.8.181 (`krateo.io/requires-frontend-crd`), as
+declared in `helm/dashboard-page/Chart.yaml`.
 
 ## The layout
 
