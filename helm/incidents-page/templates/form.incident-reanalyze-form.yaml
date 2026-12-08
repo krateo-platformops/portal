@@ -26,6 +26,7 @@ spec:
     buttonConfig:
       primary:
         label: Re-run analysis
+        labelKey: app.incidents.detail.reanalyze
     actions:
       rest:
         - id: reanalyze
@@ -34,6 +35,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: New analysis requested
+          successMessageKey: app.incidents.detail.reanalyzed
           payload:
             spec:
               reanalysis:

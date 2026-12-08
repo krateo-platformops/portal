@@ -9,6 +9,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     text: 'Time range'
+    textKey: app.incidents.toolbar.range-label
     variant: eyebrow
   resourcesRefs:
     items: []

@@ -15,6 +15,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     title: Incidents
+    titleKey: app.incidents.header.title
     allowedResources:
     - buttons
     items:

@@ -27,10 +27,13 @@ spec:
       width: 48
     - valueKey: type
       title: Type
+      titleKey: app.incidents.evidence.column-type
     - valueKey: name
       title: Name
+      titleKey: app.incidents.evidence.column-name
     - valueKey: namespace
       title: Namespace
+      titleKey: app.incidents.evidence.column-namespace
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

@@ -190,6 +190,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Run apply
+    labelKey: app.incidents.remediation.run-apply
     icon: fa-play
     type: primary
     size: middle
@@ -250,6 +251,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: I applied it
+    labelKey: app.incidents.remediation.applied
     icon: fa-circle-check
     type: primary
     size: middle
@@ -265,6 +267,7 @@ spec:
             spec:
               applied: true
           successMessage: Recorded — the controller now runs the verify script
+          successMessageKey: app.incidents.remediation.recorded
           loading:
             display: true
   widgetDataTemplate:
@@ -309,6 +312,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Apply
+    labelKey: app.incidents.remediation.apply
     icon: fa-play
     type: primary
     size: middle

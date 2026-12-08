@@ -114,6 +114,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Review and raise
+    labelKey: app.incidents.tickets.proposal-review
     type: primary
     size: middle
     clickActionId: raise
@@ -147,6 +148,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Dismiss
+    labelKey: app.incidents.tickets.proposal-dismiss
     {{/* C26: Dismiss backs out without deleting anything: the dismiss role, the neutral outline (amber until the revision of 2026-11-25). */}}
     intent: dismiss
     size: middle
@@ -160,6 +162,7 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           payload: {}
           successMessage: Suggestion dismissed
+          successMessageKey: app.incidents.tickets.proposal-dismissed
           loading:
             display: true
   widgetDataTemplate:
