@@ -1027,7 +1027,7 @@ def _():
     check('capacity: each resource, used of limit, in human units', got['rows'],
           [('Pods', '3 of 10'), ('CPU', '1.5 of 4 cores'), ('Memory', '3.2 GiB of 8 GiB'), ('Volumes (PVCs)', '2 of 5')])
     check('capacity: Use over time is the fixed sentence, under an eyebrow', got['over'],
-          ({'text': 'Use over time', 'variant': 'eyebrow'}, OVER_TIME))
+          ({'text': 'Use over time', 'textKey': 'app.dashboard.capacity.over-time-label', 'variant': 'eyebrow'}, OVER_TIME))
     check('capacity: the data keeps the numbers in base units', [(r['key'], r['used'], r['hard']) for r in out['capacity']['rows']],
           [('pods', 3, 10), ('cpu', 1.5, 4), ('memory', 3276 * 2**20, 8 * 2**30), ('volumes', 2, 5)])
     # Each resource on its own: a resource no quota limits is left out.

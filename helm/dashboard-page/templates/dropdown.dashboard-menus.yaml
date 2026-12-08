@@ -31,6 +31,7 @@ spec:
     allowedResources:
     - buttons
     ariaLabel: {{ printf "Actions for %q" $s.label | quote }}
+    ariaLabelKey: {{ printf "app.dashboard.section-menu.aria-%s" $s.id }}
     keepMounted: true
     placement: bottomRight
     items:
@@ -73,6 +74,7 @@ spec:
     allowedResources:
     - buttons
     ariaLabel: Actions for "Pinned"
+    ariaLabelKey: app.dashboard.section-menu.aria-pinned
     keepMounted: true
     placement: bottomRight
     items:
