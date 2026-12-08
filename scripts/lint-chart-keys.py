@@ -8,6 +8,11 @@ English, for everyone. So each converted chart's keyed fields are pinned in a fi
 
 ONE FIXTURE PER CHART: scripts/fixtures/chart-keys/<chart>.json, for the chart helm/<chart>:
     { "keyPrefix": "app.<area>.", "fields": { "Kind/name": { "path.to.field": "app.<area>.<component>.<purpose>" } } }
+A fixture may instead list RENDERS, for widgets a flag gates (a render with defaults leaves them unpinned):
+    { "keyPrefix": "app.<area>.", "renders": [ { "name": "default", "set": {}, "fields": {...} },
+                                             { "name": "agent-clients", "set": {"agentClients.enabled": true}, "fields": {...} } ] }
+Each render is the chart rendered with its `set` values and pins its own fields; without "renders", `fields` is the
+one default render. A failure names the chart AND the render. `--write` keeps a fixture's renders and re-pins each.
 A chart is added to this lint by adding its fixture and nothing else (`--write <chart>` generates it from the render;
 review it). lint.yaml runs the lint once for every fixture.
 
@@ -99,40 +104,77 @@ def controls():
     assert keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P)[1], 'a key outside the prefix must be reported'
     assert keyed(doc({'label': 'L', 'labelKey': 'app.x.y.z'}, [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed field must be reported'
     assert keyed(doc({'valueKey': 'n', 'value': 'x'}), P)[0] == {}, 'a data path named *Key is not a message key'
+    assert renders_of({'fields': ok}) == [{'name': 'default', 'set': {}, 'fields': ok}], 'no renders: one default render'
+    two = {'renders': [{'name': 'default', 'set': {}, 'fields': ok}, {'name': 'flag', 'set': {'a.b': True}, 'fields': {}}]}
+    assert [r['name'] for r in renders_of(two)] == ['default', 'flag'], 'renders keep their names and order'
+    assert sets_of({'a.b': True, 'c': 'x', 'd': False}) == ['a.b=true', 'c=x', 'd=false'], 'booleans are spelled as helm reads them'
+    for bad in ({'fields': {}, 'renders': []}, {'renders': [{'name': 'a'}, {'name': 'a'}]}, {'renders': []}):
+        try:
+            renders_of(bad)
+        except AssertionError:
+            continue
+        raise AssertionError(f'a malformed fixture must be refused: {bad}')
+
+
+def renders_of(pinned):
+    """The fixture's renders: [{name, set, fields}]. A fixture with `fields` is one default render."""
+    if 'renders' in pinned:
+        assert 'fields' not in pinned, 'a fixture has either `fields` or `renders`, not both'
+        names = [r['name'] for r in pinned['renders']]
+        assert names and len(set(names)) == len(names), f'render names must be unique and not empty: {names}'
+        return pinned['renders']
+    return [{'name': 'default', 'set': {}, 'fields': pinned['fields']}]
+
+
+def sets_of(values):
+    """helm --set arguments for a render's {"a.b": true} (JSON booleans spelled as helm reads them)."""
+    return [f'{k}={json.dumps(v) if isinstance(v, bool) else v}' for k, v in sorted(values.items())]
 
 
 def lint(chart, write):
-    """Findings for one chart (printed with the chart's name)."""
+    """Findings for one chart (printed with the chart's and the render's name)."""
     fixture = os.path.join(FIXTURES, f'{chart}.json')
     chart_dir = os.path.join(HERE, '..', 'helm', chart)
     if not os.path.isdir(chart_dir):
         print(f'FAIL {chart}: no chart helm/{chart} for the fixture {fixture}')
         return 1
-    docs = dangling.render(chart_dir)
-    if docs is None:
-        print(f'FAIL {chart}: helm failed to render it', file=sys.stderr)
-        return 1
     if write:
-        prefix = 'app.' + chart.split('-')[0] + '.'
-        if os.path.exists(fixture):
-            prefix = json.load(open(fixture, encoding='utf-8'))['keyPrefix']
-        found, _ = keyed(docs, prefix)
+        pinned = json.load(open(fixture, encoding='utf-8')) if os.path.exists(fixture) else {'keyPrefix': 'app.' + chart.split('-')[0] + '.', 'fields': {}}
+    else:
+        with open(fixture, encoding='utf-8') as f:
+            pinned = json.load(f)
+    count, out_renders = 0, []
+    for render in renders_of(pinned):
+        who = f'{chart} [render {render["name"]}]'
+        docs = dangling.render(chart_dir, sets_of(render['set']))
+        if docs is None:
+            print(f'FAIL {who}: helm failed to render it', file=sys.stderr)
+            count += 1
+            continue
+        found, problems = keyed(docs, pinned['keyPrefix'])
+        if write:
+            out_renders.append({**render, 'fields': found})
+            print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets (prefix {pinned["keyPrefix"]})')
+            continue
+        if not found:
+            problems.append('the render has no keyed field at all: the walk matched nothing')
+        problems += compare(found, render['fields'])
+        for p in problems:
+            print(f'FAIL {who}: {p}')
+        print(f'lint-chart-keys {who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {len(problems)} finding(s)')
+        count += len(problems)
+    if write and count == 0:
+        body = {'keyPrefix': pinned['keyPrefix']}
+        if 'renders' in pinned:
+            body['renders'] = out_renders
+        else:
+            body['fields'] = out_renders[0]['fields']
         os.makedirs(FIXTURES, exist_ok=True)
         with open(fixture, 'w', encoding='utf-8') as f:
-            json.dump({'keyPrefix': prefix, 'fields': found}, f, indent=2, sort_keys=True)
+            json.dump(body, f, indent=2, sort_keys=True)
             f.write('\n')
-        print(f'{chart}: wrote {fixture}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets (prefix {prefix})')
-        return 0
-    with open(fixture, encoding='utf-8') as f:
-        pinned = json.load(f)
-    found, problems = keyed(docs, pinned['keyPrefix'])
-    if not found:
-        problems.append('the render has no keyed field at all: the walk matched nothing')
-    problems += compare(found, pinned['fields'])
-    for p in problems:
-        print(f'FAIL {chart}: {p}')
-    print(f'lint-chart-keys {chart}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {len(problems)} finding(s)')
-    return len(problems)
+        print(f'{chart}: wrote {fixture}')
+    return count
 
 
 def main():
