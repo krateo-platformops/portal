@@ -1,6 +1,6 @@
 {{/* THE STATE OF /blueprints/onboard, step 1 (Register). Everything the page says is computed here.
 
-     INPUT (the page's extras): `name` (the blueprint), `url` and `version` (the chart, typed). The name is derived from the chart URL's last segment
+     INPUT (the page's extras): `name` (the blueprint), `url` and `version` (the chart, typed), `step` and `run` (see steps 2 to 4). The name is derived from the chart URL's last segment
      when the form sends none.
 
      READS
@@ -26,6 +26,18 @@
        validation.errors  the schema errors one by one, or the render error verbatim; the checks the mockup draws are `checks`
      The digest is the pin. It is NEVER taken from the typed version: only from the render service's answer.
 
+     STEP 3, SANDBOX TEST (?step=sandbox, with a record; ?run=<runId> is carried by the redirect after Run, and only it can tell an EXPIRED run from a never-run one). The page
+     asks the platform for a run by creating the ConfigMap `run-<name>` in {{ .Values.sandboxNamespace }} (one data key, `blueprint`) as the caller, and then only READS: the request, the
+     runner Job `sandbox-runner-<runId>` and the result in krateo-system/blueprint-rollout. There is no phase field; `sandbox.phase` is derived (docs/blueprint-sandbox.md of the
+     blueprint-selfservice repo, "The flow", "RBAC for the person who starts a run", "The result"), runId = "r" + the first 12 hex digits of the request's UID:
+       queued    the request exists, last-test does not name its run, and the runner Job has not started (absent, or no startTime and nothing active)
+       running   the request exists, last-test does not name its run, and the Job has started
+       done      last-test names the run; or, with no request and no ?run=, the latest recorded result when tested-digest is this chart's digest
+       expired   the request is gone, ?run= names a run, and last-test does not name it (the teardown deletes the request only AFTER the write, so this is a write-back that never fired)
+       none      nothing recorded for this digest
+       unread    the rollout ConfigMap could not be read (not a 403/404), or last-test is not a shape the platform writes
+     Only the LATEST result is shown. A result for another digest is not this chart's result: it is `none` here, and the Approve gate (below) says so. The approver groups
+     are read as Approve reads them (blueprint-rollout-settings): a 403 on that ConfigMap is how the platform says "not an approver" (its Role names the approver groups only).
      STEP 4, APPROVE (?step=approve, with a record): ONE UPDATE of the record writes approved.by/at/version/digest/metering together. What the page
      says about it is `approval`, computed here from the record, the rollout ConfigMap and the approver-groups settings, and mirroring acmp's record
      guard (docs/blueprint-rollout.md, The record and its guard, rules 14 to 18) so a person is not given a button the guard would refuse. The guard stays
@@ -51,6 +63,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-read-exempt: "batch/jobs"
+    krateo.io/admin-read-exempt-reason: "the sandbox runner Job is read only in {{ .Values.sandboxNamespace }}, as the caller, by Role krateo-sandbox-requester of the blueprint-sandbox chart (the approver groups); a cluster-wide read of every Job is not granted to admins"
 spec:
   api:
     {{/* The record is read by a LITERAL core path ("/api/v1/namespaces/<records>/configmaps/" + name), with the name checked as a DNS label by the
@@ -110,7 +124,7 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ . as $d | select(((($d.step // "") | tostring) == "approve" or (($d.step // "") | tostring) == "validate") and ($d.record // null) != null) | { approve: true } ]
+          [ . as $d | select(((($d.step // "") | tostring) == "approve" or (($d.step // "") | tostring) == "validate" or (($d.step // "") | tostring) == "sandbox") and ($d.record // null) != null) | { approve: true } ]
       path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
       verb: GET
       headers:
@@ -121,43 +135,60 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ . as $d | select((($d.step // "") | tostring) == "approve" and ($d.record // null) != null) | { approve: true } ]
+          [ . as $d | select(((($d.step // "") | tostring) == "approve" or (($d.step // "") | tostring) == "sandbox") and ($d.record // null) != null) | { approve: true } ]
       path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/blueprint-rollout-settings
       verb: GET
       headers:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: approverSettingsError
+    {{/* Step 3: the sandbox request and its runner Job, read as the caller (the approver groups hold get/list/watch on configmaps and jobs in the sandbox namespace, by the
+         blueprint-sandbox chart's Role krateo-sandbox-requester) by LITERAL core and batch paths. A 404 is "no request" / "no Job yet", never a failure. */}}
+    - name: sbxRequest
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | (($d.name // "") | tostring) as $n
+            | select((($d.step // "") | tostring) == "sandbox" and ($d.record // null) != null and ($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (length <= 200))
+            | { name: $n } ]
+      path: ${ "/api/v1/namespaces/{{ .Values.sandboxNamespace }}/configmaps/run-" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: sbxRequestError
+    - name: sbxJob
+      dependsOn:
+        name: sbxRequest
+        iterator: >-
+          [ . as $d | (($d.sbxRequest.metadata.uid // "") | tostring | gsub("-"; "")) as $u
+            | select(($d.sbxRequest.kind // "") == "ConfigMap" and ($u | test("^[0-9a-f]{12,}$")))
+            | { runId: ("r" + $u[0:12]) } ]
+      path: ${ "/apis/batch/v1/namespaces/{{ .Values.sandboxNamespace }}/jobs/sandbox-runner-" + .runId }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: sbxJobError
   filter: |
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
-    {{/* WHY A SANDBOX TEST FAILED. `<name>.last-test` is `Failed;<runId>;<finishedAt>;<reason>`; the reason is a code the platform writes (blueprint-sandbox,
-         docs/blueprint-sandbox.md "Failed reasons"), matching ^[a-z0-9][a-z0-9:._/,-]{0,120}$, with no ';'. One sentence per code, keyed by the code's FIXED PREFIX,
-         the variable parts (<kind>, <name>, <namespace>) filled in from the code and checked as names, so a code with a missing or odd part takes the fallback.
-         A code this table does not know takes the fallback sentence, and the code is always shown beside it, as plain text (it is a runner's text: never markup). */}}
-    def sbxName: type == "string" and test("^[a-z0-9][a-z0-9.-]*$");
-    def sbxParts($rest; $n): ($rest | split("/")) as $p | if ($p | length) == $n and ($p | all(sbxName)) then $p else null end;
-    def sbxSentence($t):
-      if $t == "deadline-exceeded" then "The test ran out of time before it finished. Check that the blueprint becomes ready quickly in a sandbox, then test again."
-      elif $t == "runner-failed" then "The test stopped without giving a reason. Test again. If it stops again, ask a platform admin to look at the run."
-      elif $t == "reason-malformed" then "The test failed, and the reason it reported can't be shown. Test again."
-      elif $t == "verdict:fail" then "The blueprint installed, but the test's verdict was a failure. Check how it behaves once it runs, then test again."
-      elif $t == "verdict-unavailable" then "The blueprint installed, but the test reached no verdict. Test again."
-      elif $t == "install:helm-failed" then "The sandbox couldn't install the blueprint. Check that it installs with its default values, or with a sandbox-values.yaml, then publish a new version."
-      elif $t == "preflight:name-mismatch" then "The chart's name or version differs from what was registered. Register the version that matches the chart's Chart.yaml."
-      elif $t == "preflight:not-a-chart" then "The registered artifact isn't an application Helm chart: it's a library chart, or not a single Helm chart. Register an application chart."
-      elif $t == "preflight:digest-moved" then "This version now points to a different chart than the one registered, so the test can't vouch for what tenants would install. Publish the change as a new version and register it."
-      elif $t == "preflight:pull:digest-not-found" then "The sandbox couldn't download the chart by its digest: it is missing, or it is private. Charts must be public to be tested."
-      elif $t == "preflight:sandbox-values:not-yaml" then "The chart's sandbox-values.yaml isn't valid YAML. Fix it and publish a new version."
-      elif $t == "preflight:sandbox-values:not-a-map" then "The chart's sandbox-values.yaml must be a YAML map of keys to values, not a single value or a list. Fix it and publish a new version."
-      elif $t == "preflight:sandbox-values:oversize" then "The chart's sandbox-values.yaml is larger than 64 KiB. Make it smaller and publish a new version."
-      elif $t == "preflight:sandbox-values:schema" then "The values the sandbox uses don't match the chart's values.schema.json. Fix sandbox-values.yaml, or the chart's defaults if it has none, then publish a new version."
-      elif ($t | startswith("install:not-ready:")) then (sbxParts($t | ltrimstr("install:not-ready:"); 2) | if . == null then null else "The blueprint installed, but " + .[0] + " " + .[1] + " never became ready. Check its image and settings, then publish a new version." end)
-      elif ($t | startswith("preflight:cluster-scoped:")) then (sbxParts($t | ltrimstr("preflight:cluster-scoped:"); 2) | if . == null then null else "The chart contains an object that isn't limited to one namespace (" + .[0] + " " + .[1] + "), or a CRD. The sandbox installs only namespaced objects. Remove it from the chart." end)
-      elif ($t | startswith("preflight:foreign-namespace:")) then (sbxParts($t | ltrimstr("preflight:foreign-namespace:"); 3) | if . == null then null else "The chart puts " + .[0] + " " + .[2] + " in the namespace " + .[1] + ". The sandbox installs only into its own namespace. Remove the namespace from that object." end)
-      elif ($t | startswith("preflight:networkpolicy:")) then (($t | ltrimstr("preflight:networkpolicy:")) | if sbxName then "The blueprint ships a NetworkPolicy (" + . + "); the sandbox doesn't install those. A blueprint that needs one can't be tested yet." else null end)
-      elif ($t | startswith("verdict:")) then (($t | ltrimstr("verdict:")) | if test("^[a-z0-9][a-z0-9._-]*(,[a-z0-9][a-z0-9._-]*)*$") then "The blueprint installed, but the test's verdict was a failure: " + (split(",") | join(", ")) + "." else null end)
-      else null end;
+    {{/* STEP 3, THE GLOSS: one plain line per reason the mockup draws (the approved mockup's S6 to S8), keyed by the code or its fixed prefix. A code it does not draw has NO gloss: the
+         recorded reason is always shown beside it, as plain text (a runner's text, never markup), and the line is optional. */}}
+    def sbxGloss($t):
+      if $t == "deadline-exceeded" then "The run took longer than its deadline and was stopped."
+      elif $t == "install:helm-failed" then "The blueprint could not be installed in the sandbox."
+      elif ($t | startswith("install:not-ready:")) then "The blueprint was installed in the sandbox, but a workload did not become ready."
+      elif $t == "preflight:digest-moved" then "The run stopped before installing: the chart at this version no longer matches the validated digest."
+      elif $t == "runner-failed" then "The sandbox runner itself failed, so the blueprint was not tested."
+      elif $t == "reason-malformed" then "The run failed, but the reason it recorded could not be read."
+      elif $t == "verdict-unavailable" then "The blueprint installed, but the run could not get a verdict."
+      elif ($t | startswith("verdict:")) then "The blueprint installed, but the run's verdict was negative."
+      else "" end;
+    def kindOf($k; $kind): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == $kind) ] | first // null);
+    {{/* A digest as the mockup writes it: "sha256:" and the first four hex digits, an ellipsis, the last four. Anything else is shown as it came. */}}
+    def shortDigest: if type == "string" and test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end;
+    def codes($e): [ $e | .[]? | objects | .code // empty ];
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
@@ -282,6 +313,8 @@ spec:
          | (($ro[$name + ".tested-digest"] // "") | str) as $td
          | ($ltRaw | split(";")) as $lt
          | (($ltRaw | startswith("Passed")) and $td == $cd and $cd != "" and ($rolloutUnread | not)) as $tested
+         | ((codes(.rolloutError) | index(404)) != null) as $rolloutAbsent
+         | (if $rolloutAbsent then "unavailable" elif $rolloutUnread then "unread" elif $tested then "open" elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
@@ -290,10 +323,7 @@ spec:
                 reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end) },
               { id: "validated", ok: ($cd != "" and $vv == $cv and $vd == $cd),
                 label: "Validated version and digest match",
-                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve.") },
-              { id: "tested", ok: $tested,
-                label: "Sandbox test passed for this digest",
-                reason: (if $rolloutUnread then "The sandbox test result could not be read. Check again in a moment." else "The sandbox test hasn't passed for this digest yet. Run the test, then approve." end) } ]) as $checks
+                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve.") } ]) as $checks
          | ([ $checks[] | select(.ok | not) ] | first // null) as $unmet
          | ([ $checks[] | .id ] | index($unmet.id // "")) as $unmetAt
          | { view: (if $approved then "approved"
@@ -301,6 +331,7 @@ spec:
                     elif ($isApprover | not) then "waiting"
                     else "approve" end),
              approved: $approved,
+             name: $name,
              version: $cv,
              digest: $cd,
              metering: $cm,
@@ -320,23 +351,100 @@ spec:
                                        moreLabel: (if ($df | length) > 5 then "and " + (($df | length) - 5 | tostring) + " more" else "" end) } end end),
              meteringText: $meteringText,
              approvers: $approvers,
-             can: ($unmet == null),
+             can: ($unmet == null and $gate == "open"),
              reason: ($unmet.reason // ""),
              stays: (if $ad != "" and ($approved | not) then (if $av == $cv then "The current approval of " + $av + " stays in force until this resubmission is approved." else ($av + " stays approved until " + $cv + " is.") end) else "" end),
              rows: (if $unmet == null
-                    then [ { label: "The validated version and digest are the submitted ones", ok: true }, { label: "The sandbox test passed for this digest", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", ok: true } ]
+                    then [ { label: "The validated version and digest are the submitted ones", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", ok: true } ]
                     else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), ok: .ok } ] end),
              submitted: { by: $cby, at: (($d["chart.at"] // "") | str) },
              validated: { by: (($d["validated.by"] // "") | str), at: (($d["validated.at"] // "") | str) },
-             test: (if $ltRaw == "" then "Never tested"
-                    elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed " + (if ($lt[2] // "") != "" then "{moment:" + $lt[2] + "}" else "" end) + ", at this digest")
-                    elif ($ltRaw | startswith("Passed")) then "Not tested for this digest"
-                    else ("Failed " + (if ($lt[2] // "") != "" then "{moment:" + $lt[2] + "}" else "" end)) end),
-             testReason: (if ($ltRaw | startswith("Failed")) and $td == $cd and $cd != "" and (($lt[3:] | join(";")) != "")
-                          then (($lt[3:] | join(";") | .[0:200]) as $code | { code: $code, sentence: (sbxSentence($code) // "The test failed for a reason this page doesn't describe yet. The reason code below is what the sandbox reported.") })
-                          else null end),
+             test: (if $ltRaw == "" then "none yet"
+                    elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed on " + ($cd | shortDigest) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end))
+                    elif ($ltRaw | startswith("Passed")) then ("Passed on " + ($td | shortDigest))
+                    else ("Failed" + (if $td != "" then " on " + ($td | shortDigest) else "" end) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end)) end),
+             gate: { state: $gate,
+                     alert: (if $gate == "open" and $unmet == null then { type: "success", text: "Approve is available. The last sandbox test passed on the digest you are approving." }
+                             elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again.") }
+                             elif $gate == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
+                             elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
+                             elif $gate == "none" then { type: "warning", text: "Approve is not available yet. This blueprint has no passing sandbox test." }
+                             else null end),
+                     beside: (if $unmet != null then $unmet.reason elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." else "" end),
+                     toSandbox: ($gate == "none" or $gate == "older") },
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
              payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } elif $au != "" then { "approved.usage": null } else {} end)) }) end) as $approval
+    | (if ((.step // "") | tostring) != "sandbox" or $rec == null then null else
+        (($rec.data // {}) as $d
+         | (($d["chart.version"] // "") | str) as $cv
+         | (($d["chart.digest"] // "") | str) as $cd
+         | (cm("rollout") | (.data // {})) as $ro
+         | (cm("approverSettings") | (.data // {})) as $set
+         | ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end) as $mine
+         | ((try (($set["approverGroups"] // "") | fromjson) catch null) | if type == "array" then [ .[] | strings ] else [] end) as $approvers
+         | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
+         | (codes(.approverSettingsError) | index(403) != null) as $settingsForbidden
+         | ((if $isApprover then "approver" elif $settingsForbidden or ($approvers | length) > 0 then "other" else "unknown" end)) as $who
+         | (kindOf("sbxRequest"; "ConfigMap")) as $req0
+         | (if $req0 != null and (($req0.metadata.name // "") == ("run-" + $name)) then $req0 else null end) as $req
+         | (kindOf("sbxJob"; "Job")) as $job
+         | (((.run // "") | tostring) | if test("^r[0-9a-f]{12}$") then . else "" end) as $urlRun
+         | (if $req != null and (($req.metadata.uid // "") | str) != "" then "r" + (($req.metadata.uid | str | gsub("-"; "")) | .[0:12]) else $urlRun end) as $runId
+         | (errmsg(.rolloutError) != "" and ((codes(.rolloutError) | map(select(. == 404 or . == 403)) | length) == 0)) as $unread
+         | (($ro[$name + ".last-test"] // "") | str) as $ltRaw
+         | (($ro[$name + ".tested-digest"] // "") | str) as $td
+         | ($ltRaw | split(";")) as $lt
+         | (($lt[0] // "") | if . == "Passed" then "passed" elif . == "Passed (install-only)" then "installOnly" elif . == "Failed" then "failed" else "" end) as $kind
+         | (($lt[1] // "")) as $ltRun
+         | (($lt[2] // "")) as $ltAt
+         | ((($lt[3:] // []) | join(";")) | .[0:200]) as $reason
+         | ($runId != "" and $ltRun == $runId) as $named
+         | ((($job.status.startTime // "") | str) != "" or (($job.status.active // 0) > 0)) as $started
+         | (codes(.rolloutError) | index(404) != null) as $absent
+         | (if $absent then "unavailable"
+            elif $unread then "unread"
+            elif $req != null then (if $named then (if $kind == "" then "unread" else "done" end) elif $started then "running" else "queued" end)
+            elif $runId != "" then (if $named then (if $kind == "" then "unread" else "done" end) else "expired" end)
+            elif $kind != "" and $td == $cd and $cd != "" then "done"
+            else "none" end) as $phase
+         | (($job.spec.activeDeadlineSeconds // {{ .Values.sandboxDeadlineSeconds }}) | tonumber | floor) as $deadline
+         | ($name + " " + $cv) as $what
+         | ($reason == "deadline-exceeded") as $late
+         | ($phase == "done" and $kind == "failed") as $failed
+         | { phase: $phase,
+             runId: $runId,
+             kind: (if $phase == "done" then $kind else "" end),
+             who: $who,
+             notAllowed: ($who == "other" and $phase == "none"),
+             alert: (if $phase == "queued" then { type: "info", text: "Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet." }
+                     elif $phase == "running" then { type: "info", text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
+                     elif $phase == "done" and $kind == "passed" then { type: "success", text: ($what + " passed its sandbox test. The sandbox namespace was deleted when the result was written.") }
+                     elif $phase == "done" and $kind == "installOnly" then { type: "warning", text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
+                     elif $failed then { type: "error", text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
+                     elif $phase == "expired" then { type: "warning", text: "No result was recorded for this run. The request has expired (the {{ .Values.sandboxRequestTtl }} limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result." }
+                     elif $phase == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
+                     elif $phase == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
+                     else null end),
+             reason: (if $failed and $reason != "" then $reason else "" end),
+             gloss: (if $failed then sbxGloss($reason) else "" end),
+             facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", value: "Queued" }, { label: "Run", value: $runId }, { label: "Requested by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
+                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", value: "Running" }, { label: "Run", value: $runId } ]
+                                                      + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
+                                                      + [ { label: "Deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
+                     elif $phase == "done" then { title: "Result", items: ([ { label: "Result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", value: $ltRun } ]
+                                                      + (if $ltAt != "" then [ { label: "Finished at", value: $ltAt, format: "moment" } ] else [] end)
+                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]) }
+                     elif $phase == "expired" then { title: "Run", items: [ { label: "Status", value: "No result" }, { label: "Run", value: $runId }, { label: "Request", value: "gone" }, { label: "last-test", value: "does not name this run" } ] }
+                     else null end),
+             run: (if $phase == "none" then { label: "Run in sandbox", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
+                   elif $phase == "queued" then { label: "Run in sandbox", primary: true, can: false, note: "A run is already requested for this blueprint." }
+                   elif $phase == "running" then { label: "Run in sandbox", primary: true, can: false, note: "A run is in progress." }
+                   elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", primary: false, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end) }
+                   elif $phase == "done" or $phase == "expired" then { label: "Run again", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
+                   else null end),
+             next: ($phase == "done" and ($kind == "passed" or $kind == "installOnly")),
+             railStatus: (if $phase == "done" and ($kind == "passed" or $kind == "installOnly") then "finish" elif $failed or $phase == "expired" then "error" else "process" end),
+             payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } }) end) as $sandbox
     | { state: $state,
         name: $name,
         nameOk: $nameOk,
@@ -359,4 +467,5 @@ spec:
               else null end),
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
         approval: $approval,
+        sandbox: $sandbox,
         registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }

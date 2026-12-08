@@ -169,6 +169,7 @@
           "axis.y.title": "app.observability.slo-trend.wf-4xx-axis"
         },
         "LineChart/obs-slo-wf-fail": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.wf-fail-target",
           "axis.y.title": "app.observability.slo-trend.wf-fail-axis",
           "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
         },
@@ -289,6 +290,9 @@
         },
         "Button/obs-console-link": {
           "label": "app.observability.console.label"
+        },
+        "Button/obs-slo-hyperdx-link": {
+          "label": "app.observability.slo-hyperdx.label"
         },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.label"
@@ -521,6 +525,7 @@
           "axis.y.title": "app.observability.slo-trend.wf-4xx-axis"
         },
         "LineChart/obs-slo-wf-fail": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.wf-fail-target",
           "axis.y.title": "app.observability.slo-trend.wf-fail-axis",
           "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
         },

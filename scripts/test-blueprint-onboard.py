@@ -274,7 +274,7 @@ def main():
     check('valid: the result, the checks and Validate', vids(vstate(validate=OK)), ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-form'])
     check('invalid: the errors, the checks and Validate again, and NO Validate', vids(vstate(validate={'error': tmpl_err})), ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-again'])
     check('moved: no Validate either', 'blueprint-validate-form' in vids(vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32})), False)
-    check('validated: what it recorded', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again'])
+    check('validated: what it recorded, and the way on to the Sandbox test (V1\'s button; the Contract check is not built)', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again', 'blueprint-onboard-continue-sandbox'])
     res = DOCS[('Alert', 'blueprint-validate-result')]
     st_invalid = vstate(validate={'error': schema_err})
     check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), [r['value'] for r in tpl(res, st_invalid, 'rows')]),
@@ -310,8 +310,8 @@ def main():
     check('the only reader is the admins group, in the page namespace', [(DOCS[k]['subjects'][0]['name'], DOCS[k]['metadata']['namespace']) for k in roles], [('admins', 'krateo-blueprint-onboarding')])
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
-          ('/blueprints/onboard', ['name', 'step', 'url', 'version'], False))
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-validate', 'blueprint-validate-again'])
+          ('/blueprints/onboard', ['name', 'run', 'step', 'url', 'version'], False))
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)
