@@ -25,6 +25,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Clear create-pending annotation
+    labelKey: app.resources.create-pending.clear
     icon: fa-unlock
     type: default
     danger: true
