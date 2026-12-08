@@ -201,7 +201,7 @@ def main():
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: blueprint, version, digest as the mockup writes it, metering, who submitted and validated, the last sandbox test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
@@ -311,7 +311,7 @@ def main():
           ('/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout', '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout-settings', 'GET', 'GET'))
     for n in ('rollout', 'approverSettings'):
         it = STAGES[n]['dependsOn']['iterator']
-        check(f'{n} is read only on its steps, with a record', (len(jq(it, {'step': 'approve', 'record': rec()})), len(jq(it, {'step': 'validate', 'record': rec()})), jq(it, {'step': 'expose', 'record': rec()}), jq(it, {'step': 'approve'}), jq(it, {})), (1, 1 if n == 'rollout' else 0, [], [], []))
+        check(f'{n} is read only on its steps, with a record', (len(jq(it, {'step': 'approve', 'record': rec()})), len(jq(it, {'step': 'validate', 'record': rec()})), jq(it, {'step': 'expose', 'record': rec()}), jq(it, {'step': 'approve'}), jq(it, {})), (1, 1, [] if n == 'rollout' else [{'approve': True}], [], []))
         check(f'{n} keeps going past a failure', (STAGES[n].get('continueOnError'), STAGES[n].get('errorKey')), (True, n + 'Error'))
     check('the approval is null off ?step=approve and with no record', (state(step='')['approval'], state(record=None)['approval']), (None, None))
     read = [k for k in DOCS if k[0] in ('Card', 'Form', 'Button', 'Alert', 'Descriptions', 'Steps') and k[1].startswith('blueprint-approve') or k == ('Card', 'blueprint-onboard-approve')]

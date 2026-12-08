@@ -812,6 +812,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+      - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-contract.py
 
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write

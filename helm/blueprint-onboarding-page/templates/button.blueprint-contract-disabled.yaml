@@ -1,0 +1,29 @@
+{{/* The change action when the viewer cannot patch the record (R6): present and disabled, labelled as the live one (Switch off, or Opt in to v2), never hidden. The reason is the line under it (blueprint-contract-note). No action. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-disabled
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Switch off
+    type: link
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ .contract.label // "Switch off" }'
+  resourcesRefs:
+    items: []
