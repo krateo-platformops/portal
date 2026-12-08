@@ -182,9 +182,6 @@
       "subtitle": "app.settings.user-create.subtitle",
       "title": "app.settings.users.add"
     },
-    "Paragraph/access-detail-title": {
-      "text": "app.settings.access-grant.persona"
-    },
     "Paragraph/settings-language-intro": {
       "text": "app.settings.language.intro"
     },
