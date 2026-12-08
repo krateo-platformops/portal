@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Opened vs solved"
+    titleKey: app.service-desk.cards.trend
     titleVariant: eyebrow
     variant: outlined
     extra: ""

@@ -10,6 +10,7 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     title: "By status"
+    titleKey: app.service-desk.cards.by-status
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

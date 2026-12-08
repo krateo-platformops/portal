@@ -20,6 +20,7 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     label: Raise a request
+    labelKey: app.service-desk.header.raise
     icon: fa-plus
     type: primary
     size: middle

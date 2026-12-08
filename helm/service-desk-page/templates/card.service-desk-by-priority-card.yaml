@@ -10,6 +10,7 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     title: "Active by priority"
+    titleKey: app.service-desk.cards.by-priority
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

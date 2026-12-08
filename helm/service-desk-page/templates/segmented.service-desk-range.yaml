@@ -13,6 +13,7 @@ spec:
   widgetData:
     queryParam: range
     ariaLabel: Time range
+    ariaLabelKey: app.service-desk.toolbar.range-aria
     defaultValue: 7d
     size: small
     options:

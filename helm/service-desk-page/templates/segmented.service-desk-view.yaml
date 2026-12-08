@@ -13,12 +13,15 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Requests view
+    ariaLabelKey: app.service-desk.view.aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.service-desk.view.summary
     - value: table
       label: Full list
+      labelKey: app.service-desk.view.full-list
   resourcesRefs:
     items: []

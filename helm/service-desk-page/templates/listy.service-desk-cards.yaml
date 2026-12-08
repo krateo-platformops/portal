@@ -34,6 +34,7 @@ spec:
       subSecondaryText: '{foot}'
       description: '{description}'
       cardCta: Open request
+      cardCtaKey: app.service-desk.cards.open
       navigateTo: '/service-desk/{namespace}/{name}'
       color:
         value: '{color}'

@@ -10,6 +10,7 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     text: 'Time range'
+    textKey: app.service-desk.toolbar.range-label
     variant: eyebrow
   resourcesRefs:
     items: []
