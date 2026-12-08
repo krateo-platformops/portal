@@ -37,6 +37,7 @@ spec:
     hideWhenEmpty: true
     bordered: true
     header: "Welcome to Krateo — what do you want to build?"
+    headerKey: app.dashboard.onboarding.header
     grid:
       gutter: 16
       column: 4
@@ -52,6 +53,7 @@ spec:
       primaryText: '{name}'
       description: '{description}'
       cardCta: 'Start'
+      cardCtaKey: app.dashboard.onboarding.start
       navigateTo: '{navigateTo}'
       color:
         value: '{color}'
