@@ -368,7 +368,7 @@ def check_widgets(c):
         expect(p, f'{name}: the tooltip rows and the value format',
                (wd.get('valueFormat'), wd.get('tooltipFields')),
                (('{value} %' if name == 'api-fail' else '{value} ms'),
-                [{'field': 'failed', 'label': 'Failed'}] if name == 'api-fail' else [{'field': 'interval', 'label': 'p95 in'}, {'field': 'calls', 'label': 'calls'}, {'field': 'note', 'label': 'note'}]))
+                [{'field': 'failed', 'label': 'Failed', 'labelKey': 'app.observability.slo-trend.tip-failed'}] if name == 'api-fail' else [{'field': 'interval', 'label': 'p95 in', 'labelKey': 'app.observability.slo-trend.tip-interval'}, {'field': 'calls', 'label': 'calls', 'labelKey': 'app.observability.slo-trend.tip-calls'}, {'field': 'note', 'label': 'note', 'labelKey': 'app.observability.slo-trend.tip-note'}]))
         expect(p, f'{name}: slots are drawn', (wd['xField'], wd['yField'], wd['slotField'], wd['colorField']), ('t', 'v', 'slot', 'series'))
     for name in ('wf-fail', 'wf-4xx'):
         wd = rw('LineChart', f'obs-slo-{name}', day_series, name)
