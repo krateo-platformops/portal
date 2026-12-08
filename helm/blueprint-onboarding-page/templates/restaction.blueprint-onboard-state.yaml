@@ -63,6 +63,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-read-exempt: "batch/jobs"
+    krateo.io/admin-read-exempt-reason: "the sandbox runner Job is read only in {{ .Values.sandboxNamespace }}, as the caller, by Role krateo-sandbox-requester of the blueprint-sandbox chart (the approver groups); a cluster-wide read of every Job is not granted to admins"
 spec:
   api:
     {{/* The record is read by a LITERAL core path ("/api/v1/namespaces/<records>/configmaps/" + name), with the name checked as a DNS label by the
