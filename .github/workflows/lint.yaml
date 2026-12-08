@@ -370,13 +370,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
-      # dashboard-page names its static text by `<field>Key` beside the English literal (X2 step 3). Losing a key
-      # is silent (the widget renders English for everyone), so the keyed fields are pinned to a fixture.
-      - name: dashboard-page keeps its i18n keys
+      # A chart that names its static text by `<field>Key` beside the English literal (X2 step 3) has a fixture in
+      # scripts/fixtures/chart-keys/<chart>.json. Losing a key is silent (the widget renders English for everyone),
+      # so the keyed fields are pinned. A chart joins by adding its fixture; this runs once for every fixture.
+      - name: Charts keep their i18n keys
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-dashboard-keys.py
+          for fixture in scripts/fixtures/chart-keys/*.json; do
+            python3 scripts/lint-chart-keys.py "$(basename "$fixture" .json)"
+          done
 
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
