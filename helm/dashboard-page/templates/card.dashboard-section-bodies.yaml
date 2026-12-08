@@ -116,6 +116,7 @@ spec:
       primaryText: '{name}'
       description: '{description}'
       cardCta: 'Start'
+      cardCtaKey: app.dashboard.onboarding.start
       navigateTo: '{navigateTo}'
       color:
         value: '{color}'
