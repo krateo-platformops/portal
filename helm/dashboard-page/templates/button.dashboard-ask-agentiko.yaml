@@ -23,6 +23,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.dashboard.ask-agentiko.label
     intent: agentiko
     size: middle
     clickActionId: ask
