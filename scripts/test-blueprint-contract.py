@@ -4,7 +4,7 @@
 WHAT IT PINS, because each is a way the page could opt a blueprint in that did not ask, fail to switch one off, or touch what it must not:
   - Register: the box is off by default; off, the key is ABSENT from the record (not empty, not "v1"); on, it is exactly "v2"; nothing else of the record changes.
   - The Contract row on the registered card and on the Approve facts says "v2" or "Not opted in", never blank.
-  - Opt in is ONE click: a merge PATCH of the record that sets the one key, no confirmation (`confirmAgentOnly`: the frontend's one way to skip it for a click a person just made).
+  - Opt in is a merge PATCH of the record that sets the one key. It writes a shared record, so it confirms like every shared write: the platform's standard confirmation with a short text, never `confirmAgentOnly` (a person's own preferences only).
   - Switch off asks first, in the dialog's own words, and REMOVES the key: a JSON merge PATCH (RFC 7386) with null, which deletes the key; the test applies the patch and proves the key is gone, not null.
   - The value stays editable AFTER Approve with no re-approval: the request carries no approved.* key, and the control is offered on an approved record.
   - A viewer who is not an approver sees the control disabled with the reason, never hidden.
@@ -107,7 +107,9 @@ def main():
     s4 = cstate()
     body = tpl(optin, s4, 'actions.rest[0].payload')
     check('R4: opt in sets the one key, to "v2", and nothing else', body, {'data': {'contract.version': 'v2'}})
-    check('R4: it is a merge PATCH of the record, one click (no confirmation: confirmAgentOnly), no dialog words', (act['headers'], act.get('confirmAgentOnly'), 'confirmation' in act), (['Content-Type: application/merge-patch+json'], True, False))
+    check('R4: it is a merge PATCH of the record, and it CONFIRMS (standard write confirmation; never confirmAgentOnly)', (act['headers'], 'confirmAgentOnly' in act, 'confirmation' in act), (['Content-Type: application/merge-patch+json'], False, True))
+    check('R4: the confirmation names the blueprint', (tpl(optin, s4, 'actions.rest[0].confirmation.title'), tpl(optin, s4, 'actions.rest[0].confirmation.message'), act['confirmation']['okLabel']),
+          (f'Opt {NAME} in to contract v2?', f'This adds contract.version v2 to the record of {NAME}. The platform then treats it as a v2 blueprint.', 'Opt in'))
     ref = optin['spec']['resourcesRefsTemplate'][0]
     check('it patches the record of this blueprint, in the records namespace', (ref['template']['verb'], ref['template']['resource'], ref['template']['namespace'], jq(expr(ref['template']['name']), s4)),
           ('PATCH', 'configmaps', A.RECORDS, f'blueprint-record-{NAME}'))
