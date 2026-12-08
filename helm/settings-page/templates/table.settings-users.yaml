@@ -46,15 +46,19 @@ spec:
          with the full value on hover. */}}
     - valueKey: user
       title: User
+      titleKey: app.settings.users-columns.user
       width: 320
     - valueKey: groups
       title: Groups
+      titleKey: app.settings.users-columns.groups
       width: 180
     - valueKey: grants
       title: Managed grants
+      titleKey: app.settings.users-columns.managed-grants
       width: 190
     - valueKey: source
       title: Source
+      titleKey: app.settings.users-columns.source
       minWidth: 120
     dataSource: []
   widgetDataTemplate:

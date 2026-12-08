@@ -34,6 +34,7 @@ spec:
   widgetData:
     name: defaultLocale
     label: Default language
+    labelKey: app.settings.language.default
     options:
       - { label: English, value: en }
       - { label: Italiano, value: it }

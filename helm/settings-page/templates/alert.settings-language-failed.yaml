@@ -10,6 +10,8 @@ spec:
     type: error
     showIcon: true
     title: The default language can't be read
+    titleKey: app.settings.language-failed.title
     description: The portal could not load the current default language, so the form is hidden to avoid saving over it.
+    descriptionKey: app.settings.language-failed.description
   resourcesRefs:
     items: []

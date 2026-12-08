@@ -31,8 +31,10 @@ spec:
     buttonConfig:
       primary:
         label: Create user
+        labelKey: app.settings.user-create.submit
       secondary:
         label: Cancel
+        labelKey: app.settings.user-create.cancel
         navigateTo: /settings
     schema:
       type: object
@@ -91,7 +93,9 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: User created — they can sign in with the username and password you set
+          successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
+          errorMessageKey: app.settings.user-create.error
           loading:
             display: true
           ops:

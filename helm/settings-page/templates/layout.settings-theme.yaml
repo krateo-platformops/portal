@@ -100,6 +100,7 @@ metadata:
 spec:
   widgetData:
     text: Preview
+    textKey: app.settings.theme-preview.title
     strong: true
   resourcesRefs:
     items: []
@@ -122,8 +123,10 @@ spec:
     selectedIndex: 2
     heading: Compositions
     body: Card content with body text.
+    bodyKey: app.settings.theme-preview.body
     tag: Ready
     buttonLabel: Primary button
+    buttonLabelKey: app.settings.theme-preview.button
 ---
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -135,6 +138,7 @@ metadata:
 spec:
   widgetData:
     text: Updates as you type. Move the pointer over a menu item to see its hover colour.
+    textKey: app.settings.theme-preview.hint
     type: secondary
   resourcesRefs:
     items: []
@@ -180,6 +184,7 @@ metadata:
 spec:
   widgetData:
     label: {{ $s.title }}
+    labelKey: app.settings.theme-section.{{ $s.id }}
     titlePlacement: left
   resourcesRefs:
     items: []
@@ -228,14 +233,16 @@ spec:
   widgetData:
     name: {{ $f.name }}
     label: {{ $f.label | quote }}
+    labelKey: app.settings.theme-field.{{ $f.slug }}
     {{- if eq $f.kind "colour" }}
     allowClear: true
     placeholder: Default
+    placeholderKey: app.settings.theme-form.default
     {{- else if eq $f.kind "mode" }}
     optionType: button
     options:
-      - { label: Light, value: light }
-      - { label: Dark, value: dark }
+      - { label: Light, labelKey: app.settings.theme-mode.light, value: light }
+      - { label: Dark, labelKey: app.settings.theme-mode.dark, value: dark }
     {{- else if eq $f.kind "number" }}
     min: 10
     max: 20
@@ -257,6 +264,7 @@ spec:
     type: info
     showIcon: true
     title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Sign-in page below).
+    titleKey: app.settings.theme-form.logo-note
   resourcesRefs:
     items: []
 {{- end }}

@@ -25,6 +25,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: persona
+    textKey: app.settings.access-grant.persona
     level: 2
   widgetDataTemplate:
     - forPath: text

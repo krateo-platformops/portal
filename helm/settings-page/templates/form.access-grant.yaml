@@ -45,6 +45,7 @@ spec:
     buttonConfig:
       primary:
         label: Grant access
+        labelKey: app.settings.access-grant.submit
         icon: fa-user-shield
     actions:
       rest:
@@ -54,7 +55,9 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: Access granted — Role + RoleBinding created; enforcement follows the RBAC informer within seconds
+          successMessageKey: app.settings.access-grant.success
           errorMessage: Grant failed — if this persona already has a managed grant in that namespace (409), revoke it first and re-grant
+          errorMessageKey: app.settings.access-grant.error
           loading:
             display: true
           ops:

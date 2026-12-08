@@ -11,6 +11,7 @@ metadata:
 spec:
   widgetData:
     text: "People who sign in through OIDC, LDAP or OAuth appear here once they hold a grant."
+    textKey: app.settings.users.note
     type: secondary
   resourcesRefs:
     items: []
