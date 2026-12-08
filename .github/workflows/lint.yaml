@@ -370,6 +370,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # dashboard-page names its static text by `<field>Key` beside the English literal (X2 step 3). Losing a key
+      # is silent (the widget renders English for everyone), so the keyed fields are pinned to a fixture.
+      - name: dashboard-page keeps its i18n keys
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-dashboard-keys.py
+
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
       # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
