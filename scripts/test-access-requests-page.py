@@ -960,6 +960,8 @@ def check_agent_refusal_bodies_as_the_server_sent_them():
         for what, body, sentence in REFUSALS:
             expect(f, f'{name}: {what}', tbi.jq(expr, {'response': body}), sentence)
         expect(f, f'{name}: a body that matches no shape is shown as it came', tbi.jq(expr, {'response': {'message': 'the server is on fire', 'code': 500}}), 'the server is on fire')
+        other = 'admission webhook "validate.kyverno.svc" denied the request: Policy some-other-policy failed: a cluster rule says no'
+        expect(f, f'{name}: another policy\'s denial keeps its prefix', tbi.jq(expr, {'response': {'message': other, 'code': 400}}), other)
         expect(f, f'{name}: an empty body is empty', tbi.jq(expr, {'response': {}}), '')
         expect(f, f'{name}: no response at all is empty', tbi.jq(expr, {'response': None}), '')
         expect(f, f'{name}: causes with no message fall back to the Kyverno or plain message',
@@ -974,14 +976,18 @@ def check_agent_refusal_is_the_guards_sentence():
     expect(f, 'the not-ready sentence, the prefix cut', a_refusal(AKYVERNO), AGUARD)
     expect(f, 'the decided-already sentence', a_refusal({'message': f'{APREFIX} {AFINAL}'}), AFINAL)
     expect(f, 'the RBAC refusal is shown as it came', a_refusal(RBAC_BODY), RBAC_BODY['message'])
-    expect(f, 'the match is on `Policy <name> failed: `, never on the policy or webhook name (it varies with the Kyverno version and failurePolicy)',
-           [a_refusal({'message': f'admission webhook "{w}" denied the request: Policy {p} failed: {AGUARD}'}) for w, p in (('validate.kyverno.svc', 'another-policy'), ('x', PREFIX.split()[1]))],
-           [AGUARD, AGUARD])
+    expect(f, 'the match is on the policy suffix: any release prefix and any webhook name are cut',
+           [a_refusal({'message': f'admission webhook "{w}" denied the request: Policy {p}agent-client-request-decided-by failed: {AGUARD}'}) for w, p in
+            (('validate.kyverno.svc', 'identity-lifecycle-'), ('x', 'my-release-'), ('y', ''))],
+           [AGUARD, AGUARD, AGUARD])
+    for name in ('some-other-policy', PREFIX.split()[1]):
+        foreign = f'admission webhook "validate.kyverno.svc" denied the request: Policy {name} failed: {GUARD}'
+        expect(f, f'a foreign policy ({name}) keeps its full prefix', a_refusal({'message': foreign}), foreign)
     expect(f, 'no message is empty', a_refusal({}), '')
     expect(f, 'a message with no wrapper is shown as it came', a_refusal({'message': 'the server is on fire'}), 'the server is on fire')
     where = [name for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates')))
-             if 'agent-client-request-decided-by' in open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()]
-    expect(f, 'no policy name is written into this tab\'s refusal', where, [])
+             if 'identity-lifecycle-agent-client-request-decided-by' in open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()]
+    expect(f, 'no full policy name is written into this tab\'s refusal', where, [])
     both = {a['errorMessage'] for a in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['actions']['rest']}
     expect(f, 'both actions use the same refusal', len(both), 1)
     revoke = {a['id']: a for a in CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']['actions']['rest']}['revoke']
