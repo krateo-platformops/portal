@@ -195,8 +195,21 @@ FAILED = ['Unavailable', 'RemoteChartUnreachable', 'SchemaDefaultContradiction',
 
 DIGEST_MESSAGE = ('the controller for version 1.2.3 is stopped: its image 1.0.0 does not announce chart-digest (absent), '
                   'so spec.chart.digest cannot be enforced')
-FOLLOWER_MESSAGE = ('this definition pins chart digest sha256:bbbb, but the controller it shares with owner older-blueprint 1.2.3 enforces sha256:aaaa: '
-                    'pin the same build as the owner, or none')
+
+
+def follower_message(follower_digest, owner_namespace, owner_name, owner_digest):
+    # Mirrors followerDigestMessage in core-provider 2.13.165
+    # (go/core-provider/internal/controllers/compositiondefinitions/cdcannouncement.go), with made-up values.
+    enforces = 'digest ' + owner_digest if owner_digest else 'no digest'
+    return (f'spec.chart.digest {follower_digest} cannot be enforced: this definition shares its composition controller with '
+            f'{owner_namespace}/{owner_name}, which pins {enforces}, '
+            "and the shared controller is stopped only for its owner's pin, never on a follower's account. "
+            'Make the two digests equal, or remove this one')
+
+
+FOLLOWER_DIGEST = 'sha256:' + '1' * 64
+FOLLOWER_OWNER_PINNED = follower_message(FOLLOWER_DIGEST, 'demo-system', 'fireworks-v1', 'sha256:' + '2' * 64)
+FOLLOWER_OWNER_UNPINNED = follower_message(FOLLOWER_DIGEST, 'demo-system', 'fireworks-v1', '')
 DIGEST_ACTION = ('The composition controller is stopped, so no composition of this blueprint is changed, until it runs an image that supports pinning '
                  'a chart to one build: roll such an image (a held back image, or a target that cannot pull the new one, is the usual cause), or remove '
                  'the pin from the blueprint. A blueprint that shares its controller with an older one must pin the same build as that one, or none.')
@@ -216,12 +229,14 @@ ALERT_CASES = [
     ('chart digest not enforceable', [cm('Ready', 'False', 'ChartDigestNotEnforceable', DIGEST_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
      {'title': "This blueprint can't be offered: its chart pin can't be enforced",
       'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
-    # A FOLLOWER (shares an older owner's controller; its pin differs from the owner's). The exact message format is not in the JSON (it says only that
-    # the message names the owner and what the shared controller enforces), so this one is illustrative: the Alert must pass whatever message through
-    # verbatim, with the same title, tag and core-provider's action as the owner case.
-    ('chart digest not enforceable, follower', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
+    # A FOLLOWER (shares an older owner's controller; its pin differs from the owner's). The message is core-provider's real format
+    # (followerDigestMessage, core-provider 2.13.165) rendered with made-up values; same title, tag and action as the owner case.
+    ('chart digest not enforceable, follower, owner pinned', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_OWNER_PINNED), cm('Synced', 'True', 'ReconcileSuccess')],
      {'title': "This blueprint can't be offered: its chart pin can't be enforced",
-      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_MESSAGE}),
+      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_OWNER_PINNED}),
+    ('chart digest not enforceable, follower, owner unpinned', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_OWNER_UNPINNED), cm('Synced', 'True', 'ReconcileSuccess')],
+     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
+      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_OWNER_UNPINNED}),
     ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
      {'title': "Changes to this blueprint aren't applied: its management policy can't be read",
       'description': "An admin fixes its management policy: the message names the value that can't be read.",
