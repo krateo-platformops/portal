@@ -200,7 +200,7 @@ def main():
     items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
     check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
-    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
+    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
           [{'label': 'Usage', 'lines': [{'text': line(x)} for x in three], 'foldAfter': 5}])
@@ -268,7 +268,7 @@ def main():
             res['annotations'] = annotations
         res.update(extra or {})
         s = O.state({'url': O.URL, 'version': '0.3.1'}, resolve=res)
-        data = A.tpl(regform, s, 'actions.rest[0].payload')['data'] if s['state'] == 'resolved' else None
+        data = O.built_register(regform, s, False)['data'] if s['state'] == 'resolved' else None
         return s, data
 
     def mt(name, unit='GiB', kind='gauge', **more):
@@ -290,7 +290,7 @@ def main():
     check('canonical: sorted in BYTE order, not locale order ("a.b" < "a_b" < "ab")', [x['name'] for x in json.loads(reg(bc(mt('ab'), mt('a_b'), mt('a.b')))[1].get('chart.usage', '[]'))], ['a.b', 'a_b', 'ab'])
     check('canonical: no space anywhere outside the strings', ' ' in reg(bc(mt('a.b', '{x}')))[1].get('chart.usage', ' ').replace('{x}', ''), False)
     check('canonical: already sorted input is unchanged', reg(bc(*json.loads(GUARD)))[1].get('chart.usage'), GUARD)
-    check("the record also carries the pin's keys, exactly as before", sorted(d_), ['chart.by', 'chart.digest', 'chart.url', 'chart.usage', 'chart.version', 'registered.by'])
+    check("the record also carries the pin's keys, exactly as before (and the click-time stamps)", sorted(d_), ['chart.at', 'chart.by', 'chart.digest', 'chart.url', 'chart.usage', 'chart.version', 'registered.at', 'registered.by'])
     # legacy and no contract
     legacy = {'serviceContract': {'usage': {'metrics': [mt('pods', '{pod}', 'gauge'), mt('cpu.seconds', 's', 'counter')]}}}
     check('legacy: serviceContract.usage.metrics is read when it is the only contract key', reg(legacy)[1].get('chart.usage'), '[{"name":"cpu.seconds","unit":"s","kind":"counter"},{"name":"pods","unit":"{pod}","kind":"gauge"}]')

@@ -135,7 +135,7 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ . as $d | select(((($d.step // "") | tostring) == "approve" or (($d.step // "") | tostring) == "sandbox") and ($d.record // null) != null) | { approve: true } ]
+          [ . as $d | select(($d.record // null) != null) | { approve: true } ]
       path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/blueprint-rollout-settings
       verb: GET
       headers:
@@ -189,6 +189,16 @@ spec:
     {{/* A digest as the mockup writes it: "sha256:" and the first four hex digits, an ellipsis, the last four. Anything else is shown as it came. */}}
     def shortDigest: if type == "string" and test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end;
     def codes($e): [ $e | .[]? | objects | .code // empty ];
+    {{/* WHO THE VIEWER IS to the approver groups (blueprint-rollout-settings, as Approve reads them): approver, other (a 403 on the settings, which only the approver groups may read, or groups that do not include the viewer's) or unknown. */}}
+    def approverRole:
+      (cm("approverSettings") | (.data // {})) as $set
+      | ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end) as $mine
+      | ((try (($set["approverGroups"] // "") | fromjson) catch null) | if type == "array" then [ .[] | strings ] else [] end) as $ap
+      | ([ $ap[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $is
+      | (codes(.approverSettingsError) | index(403) != null) as $forb
+      | if $is then "approver" elif $forb or ($ap | length) > 0 then "other" else "unknown" end;
+    {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
+    def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in · no contract.version key on the record" else "Not opted in · contract.version is \"" + $v + "\"" end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
@@ -332,6 +342,7 @@ spec:
                     else "approve" end),
              approved: $approved,
              name: $name,
+             contract: contractText(($d["contract.version"] // "") | str),
              version: $cv,
              digest: $cd,
              metering: $cm,
@@ -445,6 +456,19 @@ spec:
              next: ($phase == "done" and ($kind == "passed" or $kind == "installOnly")),
              railStatus: (if $phase == "done" and ($kind == "passed" or $kind == "installOnly") then "finish" elif $failed or $phase == "expired" then "error" else "process" end),
              payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } }) end) as $sandbox
+    | (if $rec == null then null else
+        (($rec.data // {}) as $d
+         | ($d["contract.version"] // "" | str) as $cv0
+         | approverRole as $who
+         | { value: $cv0,
+             optedIn: ($cv0 == "v2"),
+             text: contractText($cv0),
+             who: $who,
+             can: ($who == "approver"),
+             note: (if $who == "approver" then "" elif $who == "other" then "Only approvers can change this. You are signed in as " + ((.username // "") | str) + "." else "Only approvers can change this." end),
+             label: (if $cv0 == "v2" then "Switch off" else "Opt in to v2" end),
+             optInPatch: { data: { "contract.version": "v2" } },
+             offPatch: { data: { "contract.version": null } } }) end) as $contract
     | { state: $state,
         name: $name,
         nameOk: $nameOk,
@@ -468,4 +492,5 @@ spec:
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
         approval: $approval,
         sandbox: $sandbox,
+        contract: $contract,
         registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }

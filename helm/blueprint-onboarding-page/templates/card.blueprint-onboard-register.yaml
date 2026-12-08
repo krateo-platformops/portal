@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, run, step, url, version]
-  identityContext: [username]
+  identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
@@ -26,10 +26,11 @@ spec:
     - alerts
     - descriptions
     - buttons
+    - flexes
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .state == "registered" then [ { resourceRefId: "blueprint-onboard-registered" }, { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-onboard-continue-validate" } ] elif .state == "resolved" then [ { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-register-form" } ] elif .state == "failed" then [ { resourceRefId: "blueprint-onboard-failed" }, { resourceRefId: "blueprint-resolve-form" } ] else [ { resourceRefId: "blueprint-resolve-form" } ] end }'
+    expression: '${ if .state == "registered" then [ { resourceRefId: "blueprint-onboard-registered" }, { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-contract-box" }, { resourceRefId: "blueprint-onboard-continue-validate" } ] elif .state == "resolved" then [ { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-register-form" } ] elif .state == "failed" then [ { resourceRefId: "blueprint-onboard-failed" }, { resourceRefId: "blueprint-resolve-form" } ] else [ { resourceRefId: "blueprint-resolve-form" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-onboard-registered
@@ -61,6 +62,12 @@ spec:
       name: blueprint-register-form
       namespace: {{ $.Values.namespace }}
       resource: forms
+      verb: GET
+    - id: blueprint-contract-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: blueprint-onboard-continue-validate
       apiVersion: widgets.templates.krateo.io/v1beta1

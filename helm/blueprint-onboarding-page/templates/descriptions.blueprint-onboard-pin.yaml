@@ -20,6 +20,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .pin == null then [] else [ { label: "Chart", value: .pin.url }, { label: "Version", value: .pin.version }, { label: "Digest", value: .pin.digest } ] + (if .registered != null then [ { label: "Registered", value: ((if (.registered.at // "") != "" then "{moment:" + .registered.at + "}" else "" end) + (if (.registered.by // "") != "" then " by " + .registered.by else "" end)) } ] else [] end) end }'
+    expression: '${ if .pin == null then [] else [ { label: "Chart", value: .pin.url }, { label: "Version", value: .pin.version }, { label: "Digest", value: .pin.digest } ] + (if .registered != null then [ { label: "Registered", value: ((if (.registered.at // "") != "" then "{moment:" + .registered.at + "}" else "" end) + (if (.registered.by // "") != "" then " by " + .registered.by else "" end)) } ] else [] end) + (if .contract != null and .registered != null then [ { label: "Contract", value: .contract.text } ] else [] end) end }'
   resourcesRefs:
     items: []
