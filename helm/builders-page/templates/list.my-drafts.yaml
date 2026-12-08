@@ -79,9 +79,11 @@ spec:
       rowActions:
         - actionId: resume
           label: Resume
+          labelKey: app.builders.drafts.resume
           icon: fa-rotate-left
         - actionId: discard
           label: Discard
+          labelKey: app.builders.drafts.discard
           icon: fa-trash
       {{- else }}
       {{/* The change request is where a published draft goes next; the row opens it. */}}
@@ -89,6 +91,7 @@ spec:
       rowActions:
         - actionId: discard
           label: Remove from list
+          labelKey: app.builders.drafts.remove-from-list
           icon: fa-xmark
       {{- end }}
     actions:
@@ -114,6 +117,7 @@ spec:
               value: {{ $sandbox | quote }}
           successMessage: {{ ternary "Draft discarded" "Removed from your drafts" (eq $state "open") | quote }}
           errorMessage: The draft could not be removed — it may already be gone; the list refreshes on its own
+          errorMessageKey: app.builders.drafts.remove-error
           loading:
             display: true
   widgetDataTemplate:

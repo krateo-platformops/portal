@@ -39,6 +39,7 @@ spec:
   keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
     text: Time range
+    textKey: app.builders.range.label
     variant: eyebrow
   resourcesRefs:
     items: []
@@ -55,6 +56,7 @@ spec:
   widgetData:
     queryParam: range
     ariaLabel: Time range
+    ariaLabelKey: app.builders.range.aria
     defaultValue: 30d
     size: small
     options:

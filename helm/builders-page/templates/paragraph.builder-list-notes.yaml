@@ -55,6 +55,7 @@ spec:
   keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
     text: Published drafts · kept until you remove them
+    textKey: app.builders.drafts.published-label
     variant: eyebrow
   resourcesRefs:
     items: []

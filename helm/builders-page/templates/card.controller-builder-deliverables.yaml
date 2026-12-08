@@ -11,6 +11,7 @@ spec:
   widgetData:
     {{/* Where the rows come from, not what state they are in (Publishing … Ready, and Failed). */}}
     title: Controllers from this builder
+    titleKey: app.builders.controller.deliverables-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

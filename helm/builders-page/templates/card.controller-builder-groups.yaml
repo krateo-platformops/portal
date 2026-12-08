@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: RestDefinitions by API group
+    titleKey: app.builders.controller.groups-title
     titleVariant: eyebrow
     variant: outlined
     extra: ""

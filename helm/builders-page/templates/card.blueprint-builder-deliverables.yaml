@@ -19,6 +19,7 @@ spec:
     {{/* "Registered" (and "Publish failed"), so "Published blueprints" would be false of half */}}
     {{/* of them; the Status column already says which is which.                              */}}
     title: Blueprints from this builder
+    titleKey: app.builders.blueprint.deliverables-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

@@ -34,6 +34,7 @@ spec:
     name: q
     queryParam: q
     placeholder: Search by name · press Enter
+    placeholderKey: app.builders.search.placeholder
     allowClear: true
     size: middle
   resourcesRefs:
