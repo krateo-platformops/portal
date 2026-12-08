@@ -23,6 +23,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Reset to default
+    labelKey: app.dashboard.customize.reset
     type: link
     clickActionId: reset
     actions:
