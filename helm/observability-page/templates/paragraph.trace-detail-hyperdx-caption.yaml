@@ -10,6 +10,7 @@ metadata:
 spec:
   widgetData:
     text: "For a full waterfall. Opens HyperDX in a new tab; it has its own sign-in."
+    textKey: app.observability.trace.hyperdx-caption
     type: secondary
   resourcesRefs:
     items: []

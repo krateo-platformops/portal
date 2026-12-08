@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: L1 dispatch lookups
+    titleKey: app.observability.sp-l1.lookups
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

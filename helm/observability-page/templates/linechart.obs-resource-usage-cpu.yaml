@@ -18,6 +18,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: CPU
+    titleKey: app.observability.resource-usage.cpu
     xField: t
     yField: v
     colorField: series

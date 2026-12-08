@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: UAF Put declines
+    titleKey: app.observability.sp-uaf.declines
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

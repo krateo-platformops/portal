@@ -33,6 +33,7 @@ spec:
       subSecondaryText: '{foot}'
       description: '{description}'
       cardCta: Open composition
+      cardCtaKey: app.observability.open.composition
       navigateTo: '/compositions/{ns}/{name}'
       color:
         value: '{tone}'

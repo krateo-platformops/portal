@@ -16,9 +16,11 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: {{ $c.title | quote }}
+    titleKey: app.observability.slo-trend.{{ $c.name }}-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: {{ $c.note | quote }}
+    headerLeftKey: app.observability.slo-trend.{{ $c.name }}-note
     allowedResources:
     - linecharts
     - alerts

@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Responses by status code
+    titleKey: app.observability.sp-http.status
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

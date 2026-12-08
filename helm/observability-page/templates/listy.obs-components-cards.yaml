@@ -31,6 +31,7 @@ spec:
       subSecondaryText: '{foot}'
       description: '{description}'
       cardCta: Open component
+      cardCtaKey: app.observability.open.component
       navigateTo: '/observability/components/{name}'
       color:
         value: '{tone}'
