@@ -36,6 +36,7 @@ spec:
     {{/* spelled out per CR.) The arrow says the button takes you into the agent rail. Enforced by */}}
     {{/* the design lint (autopilot-button). */}}
     label: Ask Agentiko →
+    labelKey: app.alerts.detail.ask-agentiko
     intent: agentiko
     {{/* middle — matches the Edit/Delete buttons it now sits beside in the pagehead action cluster. */}}
     size: middle

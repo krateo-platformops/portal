@@ -28,6 +28,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     title: Alerts
+    titleKey: app.alerts.header.title
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget, so the page composition no longer needs a justify:flex-end */}}

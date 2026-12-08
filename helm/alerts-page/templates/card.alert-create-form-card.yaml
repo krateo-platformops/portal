@@ -11,9 +11,11 @@ metadata:
 spec:
   widgetData:
     title: Configuration
+    titleKey: app.alerts.create.configuration-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'Fields come from the Alert CRD'
+    extraKey: app.alerts.create.configuration-extra
     items:
       - resourceRefId: alert-create-form
   resourcesRefs:

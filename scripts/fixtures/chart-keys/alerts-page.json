@@ -1,0 +1,114 @@
+{
+  "keyPrefix": "app.alerts.",
+  "fields": {
+    "Button/alert-detail-delete": {
+      "actions.rest[0].successMessage": "app.alerts.detail.deleted",
+      "label": "app.alerts.detail.delete"
+    },
+    "Button/alert-detail-edit": {
+      "actions.openDrawer[0].title": "app.alerts.detail.edit-drawer-title",
+      "label": "app.alerts.detail.edit"
+    },
+    "Button/alert-detail-hyperdx-alert": {
+      "label": "app.alerts.detail.open-hyperdx-alert"
+    },
+    "Button/alert-detail-hyperdx-dashboard": {
+      "label": "app.alerts.detail.open-hyperdx-dashboard"
+    },
+    "Button/alert-detail-investigate": {
+      "label": "app.alerts.detail.ask-agentiko"
+    },
+    "Button/alert-detail-pause": {
+      "actions.rest[0].successMessage": "app.alerts.detail.paused",
+      "label": "app.alerts.detail.pause"
+    },
+    "Button/alert-detail-resume": {
+      "actions.rest[0].successMessage": "app.alerts.detail.resumed",
+      "label": "app.alerts.detail.resume"
+    },
+    "Button/alerts-ask-agentiko": {
+      "label": "app.alerts.header.ask-agentiko"
+    },
+    "Button/alerts-new": {
+      "label": "app.alerts.header.new"
+    },
+    "Card/alert-create-form-card": {
+      "extra": "app.alerts.create.configuration-extra",
+      "title": "app.alerts.create.configuration-title"
+    },
+    "Card/alert-detail-details-card": {
+      "title": "app.alerts.detail.details-title"
+    },
+    "Card/alerts-by-signal-card": {
+      "title": "app.alerts.cards.by-signal"
+    },
+    "Card/alerts-by-state-card": {
+      "title": "app.alerts.cards.by-state"
+    },
+    "Card/alerts-incident-trend-card": {
+      "title": "app.alerts.cards.incident-trend"
+    },
+    "Card/alerts-list-card": {
+      "title": "app.alerts.cards.list"
+    },
+    "Card/alerts-top-incidents-card": {
+      "title": "app.alerts.cards.top-incidents"
+    },
+    "Card/card-alert-detail-console": {
+      "title": "app.alerts.detail.console-title"
+    },
+    "Dropdown/alert-detail-more": {
+      "ariaLabel": "app.alerts.detail.more-aria"
+    },
+    "Form/alert-create": {
+      "actions.rest[0].successMessage": "app.alerts.create.created",
+      "buttonConfig.draft.label": "app.alerts.create.save-draft",
+      "buttonConfig.primary.label": "app.alerts.create.submit",
+      "buttonConfig.secondary.label": "app.alerts.create.cancel"
+    },
+    "Form/alert-edit": {
+      "actions.rest[0].successMessage": "app.alerts.edit.saved",
+      "buttonConfig.primary.label": "app.alerts.edit.save"
+    },
+    "Input/alerts-search": {
+      "placeholder": "app.alerts.toolbar.search-placeholder"
+    },
+    "Listy/alerts-cards": {
+      "itemTemplate.cardCta": "app.alerts.cards.open"
+    },
+    "PageHeader/alert-create-page-header": {
+      "subtitle": "app.alerts.create.subtitle",
+      "title": "app.alerts.header.new"
+    },
+    "PageHeader/alerts-page-header": {
+      "title": "app.alerts.header.title"
+    },
+    "Paragraph/alerts-range-label": {
+      "text": "app.alerts.toolbar.range-label"
+    },
+    "Segmented/alerts-range": {
+      "ariaLabel": "app.alerts.toolbar.range-aria"
+    },
+    "Segmented/alerts-view": {
+      "ariaLabel": "app.alerts.view.aria",
+      "options[0].label": "app.alerts.view.summary",
+      "options[1].label": "app.alerts.view.full-list"
+    },
+    "Table/alert-detail-incidents-table": {
+      "columns[1].title": "app.alerts.incidents.column-started",
+      "columns[2].title": "app.alerts.incidents.column-root-cause",
+      "columns[3].title": "app.alerts.incidents.column-state"
+    },
+    "Table/obs-alerts": {
+      "columns[0].title": "app.alerts.table.column-alert",
+      "columns[1].title": "app.alerts.table.column-description",
+      "columns[2].title": "app.alerts.table.column-threshold",
+      "columns[3].title": "app.alerts.table.column-every",
+      "columns[4].title": "app.alerts.table.column-state",
+      "columns[5].title": "app.alerts.table.column-incidents"
+    },
+    "Tabs/alert-detail-tabs": {
+      "items[0].label": "app.alerts.detail.tab-manifest"
+    }
+  }
+}

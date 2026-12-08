@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Incidents opened"
+    titleKey: app.alerts.cards.incident-trend
     titleVariant: eyebrow
     variant: outlined
     extra: ""
