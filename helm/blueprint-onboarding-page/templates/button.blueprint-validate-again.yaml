@@ -10,6 +10,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
     label: Validate again
+    labelKey: app.blueprint-onboarding.validate.again
     type: default
     icon: fa-rotate-right
     clickActionId: again

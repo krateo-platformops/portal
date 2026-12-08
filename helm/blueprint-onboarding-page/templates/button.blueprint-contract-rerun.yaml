@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Re-run test
+    labelKey: app.blueprint-onboarding.contract.rerun
     type: default
     clickActionId: rerun
     actions:

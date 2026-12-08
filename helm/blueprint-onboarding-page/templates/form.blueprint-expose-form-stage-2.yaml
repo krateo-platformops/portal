@@ -18,6 +18,7 @@ spec:
     layout: vertical
     submitActionId: save
     notice: Tenants already on the list stay on it. Withdrawing a blueprint is not supported yet.
+    noticeKey: app.blueprint-onboarding.expose.stage-2-notice
     noticeVariant: alert
     buttonConfig:
       primary:
@@ -37,6 +38,7 @@ spec:
         resourceRefId: rollout-cm
         confirmAgentOnly: true
         successMessage: Stage 2 saved.
+        successMessageKey: app.blueprint-onboarding.expose.stage-2-saved
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         headers:
         - 'Content-Type: application/merge-patch+json'

@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Approved
+    titleKey: app.blueprint-onboarding.approve.approved
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

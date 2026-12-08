@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What was approved
+    titleKey: app.blueprint-onboarding.approve.summary-title
     variant: form
     items: []
   widgetDataTemplate:

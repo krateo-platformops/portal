@@ -16,6 +16,7 @@ spec:
     type: info
     showIcon: true
     title: Approval
+    titleKey: app.blueprint-onboarding.approve.alert-title
   widgetDataTemplate:
   - forPath: description
     expression: '${ .approval.contractInfo.text // "" }'

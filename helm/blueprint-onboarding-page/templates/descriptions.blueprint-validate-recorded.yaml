@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What Validate records
+    titleKey: app.blueprint-onboarding.validate.recorded-title
     variant: form
     items: []
   widgetDataTemplate:

@@ -21,6 +21,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Step 3 · Sandbox test
+    titleKey: app.blueprint-onboarding.sandbox.card-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

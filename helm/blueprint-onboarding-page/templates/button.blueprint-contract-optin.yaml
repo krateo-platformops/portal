@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Opt in to v2
+    labelKey: app.blueprint-onboarding.contract.opt-in
     type: link
     clickActionId: optin
     actions:
@@ -29,6 +30,7 @@ spec:
           title: Opt the blueprint in to contract v2?
           message: This adds contract.version v2 to the record of the blueprint. The sandbox test then has to prove the contract for the digest before Approve is available.
           okLabel: Opt in
+          okLabelKey: app.blueprint-onboarding.contract.opt-in-ok
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ .contract.optInPatch }'

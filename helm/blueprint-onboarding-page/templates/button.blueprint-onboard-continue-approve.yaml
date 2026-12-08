@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Continue to Approve
+    labelKey: app.blueprint-onboarding.sandbox.continue
     type: primary
     clickActionId: go
     actions:

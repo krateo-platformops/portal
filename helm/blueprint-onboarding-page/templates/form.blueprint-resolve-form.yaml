@@ -20,6 +20,7 @@ spec:
     buttonConfig:
       primary:
         label: Register
+        labelKey: app.blueprint-onboarding.register.submit
     stringSchema: '{"type":"object","required":["url","version"],"properties":{"url":{"type":"string","title":"Chart URL","description":"An OCI reference, oci://registry/path/chart"},"version":{"type":"string","title":"Chart version"}}}'
     initialValues:
       url: ""

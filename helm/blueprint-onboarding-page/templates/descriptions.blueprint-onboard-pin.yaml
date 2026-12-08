@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: The pin
+    titleKey: app.blueprint-onboarding.register.pin-title
     variant: form
     items: []
   widgetDataTemplate:

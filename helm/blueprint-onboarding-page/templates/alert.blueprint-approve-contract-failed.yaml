@@ -16,9 +16,11 @@ spec:
     type: warning
     showIcon: true
     title: Approval
+    titleKey: app.blueprint-onboarding.approve.alert-title
     rowsMonospace: true
     rowsFold:
       label: Reason, as recorded
+      labelKey: app.blueprint-onboarding.sandbox.reason-label
       open: true
   widgetDataTemplate:
   - forPath: description

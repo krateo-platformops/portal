@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Switch off
+    labelKey: app.blueprint-onboarding.contract.switch-off
     type: link
     clickActionId: switch-off
     actions:
@@ -27,8 +28,10 @@ spec:
         payload: {}
         confirmation:
           title: Switch off contract v2?
+          titleKey: app.blueprint-onboarding.contract.switch-off-title
           message: This removes contract.version from the record of the blueprint. The blueprint is then no longer opted in, and the platform stops treating it as a v2 blueprint. You can opt in again later.
           okLabel: Switch off
+          okLabelKey: app.blueprint-onboarding.contract.switch-off
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ .contract.offPatch }'

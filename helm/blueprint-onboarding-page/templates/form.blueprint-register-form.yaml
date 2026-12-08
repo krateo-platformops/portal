@@ -43,10 +43,12 @@ spec:
     buttonConfig:
       primary:
         label: Register
+        labelKey: app.blueprint-onboarding.register.submit
     stringSchema: '{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2"}}}'
     fieldHelp:
     - name: contractV2
       text: Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.
+      textKey: app.blueprint-onboarding.register.contract-help
     initialValues:
       contractV2: false
     actions:
@@ -57,6 +59,7 @@ spec:
         headers:
         - 'Content-Type: application/json'
         successMessage: Registered
+        successMessageKey: app.blueprint-onboarding.register.registered
         payload: {}
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         payloadToOverride:

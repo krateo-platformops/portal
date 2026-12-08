@@ -31,6 +31,7 @@ spec:
     buttonConfig:
       primary:
         label: Approve
+        labelKey: app.blueprint-onboarding.approve.title
     stringSchema: '{"type":"object","properties":{}}'
     actions:
       rest:
@@ -40,6 +41,7 @@ spec:
         headers:
         - 'Content-Type: application/merge-patch+json'
         successMessage: Approved
+        successMessageKey: app.blueprint-onboarding.approve.approved
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         payload: {}
         payloadToOverride:

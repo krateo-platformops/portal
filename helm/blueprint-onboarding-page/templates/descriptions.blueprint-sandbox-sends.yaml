@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What Run sends
+    titleKey: app.blueprint-onboarding.sandbox.sends-title
     variant: form
     items: []
   widgetDataTemplate:
