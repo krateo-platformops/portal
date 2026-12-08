@@ -96,10 +96,10 @@ import urllib.request
 # Then moved to the release tag 2.13.162 (annotated tag dda53752d0805dfe5c8a8bc781fd02492d567862, commit bbe2cfc35ea4b73da421062aba0ccbc678b8e3b1),
 # which contains every commit pinned above (#835, #836, #853 and the rest). Against b72763e4 the JSON's verdicts and top-level text are unchanged;
 # only sinceVersion and per-writer cases moved. The pin is now a release, not an untagged commit.
-# Then moved to the release tag 2.13.164 (core-provider#867, #869): adds the CompositionDefinition reasons Ready=False/ChartDigestNotEnforceable,
+# Then moved to the release tag 2.13.165, whose two JSON files are byte-identical to 2.13.164's (behaviour-only fixes since). 2.13.164 (core-provider#867, #869): adds the CompositionDefinition reasons Ready=False/ChartDigestNotEnforceable,
 # ManagementPolicyInvalid and DeletionPolicyInvalid (failed), Ready=Unknown/ReconcilePaused (healthy) and the ControllerActive=False/ChartDigestNotEnforceable
 # condition (no verdict, which no generated list reads). No existing reason changed class.
-CORE_PROVIDER_REF = '2.13.164'
+CORE_PROVIDER_REF = '2.13.165'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
