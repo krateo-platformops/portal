@@ -39,6 +39,7 @@ spec:
       "y":
         tickCount: 4
         title: GVRs
+        titleKey: app.observability.axis.gvrs
     data: []
   widgetDataTemplate:
   - forPath: data

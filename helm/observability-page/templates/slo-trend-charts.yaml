@@ -79,6 +79,7 @@ spec:
       "y":
         tickCount: 4
         title: {{ $c.yTitle | quote }}
+        titleKey: app.observability.slo-trend.{{ $c.name }}-axis
     {{- if $c.valueFormat }}
     valueFormat: {{ $c.valueFormat | quote }}
     {{- end }}
@@ -87,6 +88,7 @@ spec:
     {{- range $f := $c.tips }}
     - field: {{ $f.field }}
       label: {{ $f.label | quote }}
+      labelKey: app.observability.slo-trend.tip-{{ $f.field }}
     {{- end }}
     {{- end }}
     {{- if $c.target }}
@@ -98,6 +100,7 @@ spec:
         "y": v
       labels:
       - text: {{ $c.targetLabel | quote }}
+        textKey: app.observability.slo-trend.{{ $c.name }}-target
         position: right
         dy: -6
         style: { fill: "#7A748F", fontSize: 11 }
