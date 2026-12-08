@@ -1,0 +1,31 @@
+{{/* Go to Sandbox test (A2, A3): from a gate that is closed because no sandbox test passed, or because the pass is for another digest, back to step 3. Primary when the pass is for an older
+     digest (A3), default otherwise (A2). Navigation only. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-go-sandbox
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Go to Sandbox test
+    type: default
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .approval.gate.state == "older" then "primary" else "default" end }'
+  - forPath: actions.navigate[0].path
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=sandbox" }'
+  resourcesRefs:
+    items: []

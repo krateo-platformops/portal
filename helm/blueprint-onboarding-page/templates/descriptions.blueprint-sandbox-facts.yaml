@@ -1,0 +1,26 @@
+{{/* The run's facts (S2, S3, S4 to S7, S9): queued, running, the recorded result, or no result. The rows are `sandbox.facts` of blueprint-onboard-state. Times are ISO strings the browser
+     writes (`format`): elapsed time is an age the browser computes, never jq's `now`, which snowplow would freeze in its cache. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Result
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ .sandbox.facts.title // "Run" }'
+  - forPath: items
+    expression: '${ .sandbox.facts.items // [] }'
+  resourcesRefs:
+    items: []

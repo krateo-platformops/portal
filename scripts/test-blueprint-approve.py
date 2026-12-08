@@ -136,7 +136,7 @@ def main():
     check('all pass: the approve view, enabled, nothing to say', view(s), ('approve', True, ''))
     check('all pass: the three checks the mockup draws, all met', [(r['label'], r['ok']) for r in s['approval']['rows']], [(t, True) for t in LONG])
     check('all pass: what is being approved', (s['approval']['version'], s['approval']['digest'], s['approval']['meteringText'], s['approval']['test']),
-          ('1.4.2', D1, 'Host: Krateo meters its containers', 'Passed {moment:2026-12-05T09:41:00Z}, at this digest'))
+          ('1.4.2', D1, 'Host: Krateo meters its containers', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}'))
 
     s = state(username=SUBMITTER)
     check('viewer = chart.by: disabled, "You submitted this version."', view(s), ('approve', False, 'You submitted this version. A second admin approves it.'))
@@ -188,19 +188,21 @@ def main():
     # --- the widgets per view
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
-    check('card, all met: facts, checks, the form, Check again', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
-    check('card, a check unmet: the disabled button instead of the form', ids(state(username=SUBMITTER)), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-disabled', 'blueprint-approve-again'])
+    check('card, all met: the gate (A1), facts, checks, the form, Check again', ids(state()), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('card, a check unmet but the gate open: no "Approve is available"; the disabled button, with that check\'s reason under it', ids(state(username=SUBMITTER)),
+          ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-disabled', 'blueprint-approve-beside', 'blueprint-approve-again'])
     check('card, not an approver: the one line, no button of any kind', ids(state(groups=())), ['blueprint-approve-waiting'])
     check('card, groups unreadable: the one line', ids(state(settings=None, errors={'approverSettingsError': [{'code': 404}]})), ['blueprint-approve-waiting'])
-    check('card titles', [tpl(card, st, 'title') for st in (state(), state(groups=()), state(settings=None))], ['Approve version 1.4.2', 'Approval', 'Approval'])
+    check('card titles', [tpl(card, st, 'title') for st in (state(), state(groups=()), state(settings=None))], ['Step 4 · Approve', 'Approval', 'Approval'])
     wait = DOCS[('Alert', 'blueprint-approve-waiting')]
     check('the line, as the mockup says it', (tpl(wait, state(groups=('devs',)), 'description'), tpl(wait, state(groups=('devs',), settings={'approverGroups': '["admins","platform"]'}), 'description')),
           ('Version 1.4.2 is waiting for a rollout approver. Only members of admins can approve it.', 'Version 1.4.2 is waiting for a rollout approver. Only members of admins, platform can approve it.'))
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
-    check('the facts: version, digest, metering, who submitted and validated, the test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Version', '1.4.2'), ('Digest', D1), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
-           ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Sandbox test', 'Passed {moment:2026-12-05T09:41:00Z}, at this digest')])
+    check('the facts: blueprint, version, digest as the mockup writes it, metering, who submitted and validated, the last sandbox test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
+          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+           ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
+    check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
     check('the checks draw a mark per row, and say what stays approved', [(i['label'], i['value']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'items')],
           [("You didn't submit this version", '✓'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", '✕'), ('Until then', '1.4.2 stays approved until 1.4.3 is.')])
@@ -208,7 +210,7 @@ def main():
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))
     dis = DOCS[('Button', 'blueprint-approve-disabled')]
-    check('the disabled button names the version and is disabled', (tpl(dis, state(username=SUBMITTER), 'label'), dis['spec']['widgetData']['disabled']), ('Approve 1.4.2', True))
+    check('the disabled button is labelled Approve, as drawn, and is disabled', (dis['spec']['widgetData']['label'], dis['spec']['widgetData']['disabled']), ('Approve', True))
 
     # --- the payload: exactly five keys, the right values
     form = DOCS[('Form', 'blueprint-approve-form')]
@@ -243,7 +245,7 @@ def main():
     offer = lambda s: len(jq(expr(ref['iterator']), s))  # noqa: E731
     check('the write is offered only when every check holds, to an approver with a username',
           (offer(state()), offer(state(username=SUBMITTER)), offer(state(groups=())), offer(state(rollout={})), offer(state(settings=None)), offer(state(username=''))), (1, 0, 0, 0, 0, 0))
-    check('the button names the version', (tpl(form, state(), 'buttonConfig.primary.label'), tpl(form, state(), 'actions.rest[0].onSuccessNavigateTo')), ('Approve 1.4.2', '/blueprints/onboard?name=openstack-vm&step=approve'))
+    check('the button is labelled Approve, as drawn; after it the page shows the record', (form['spec']['widgetData']['buttonConfig']['primary']['label'], tpl(form, state(), 'actions.rest[0].onSuccessNavigateTo')), ('Approve', '/blueprints/onboard?name=openstack-vm&step=approve'))
 
     # --- the refusal: from the prefix on, verbatim; any other failure as it came
     refuse = lambda msg: jq(expr(act['errorMessage']), {'response': {'message': msg}})  # noqa: E731
@@ -382,7 +384,7 @@ def main():
     check('Approve\'s checks are unchanged by a reason (a Failed test still blocks)', view(failed('runner-failed'))[1:], (False, "The sandbox test hasn't passed for this digest yet. Run the test, then approve."))
     s = failed('preflight:networkpolicy:allow-all')
     check('the card shows the box, after the facts and before the checks, on Failed only',
-          ([i['resourceRefId'] for i in tpl(card, s, 'items')][:3], 'blueprint-approve-why' in ids(state())), (['blueprint-approve-facts', 'blueprint-approve-why', 'blueprint-approve-checks'], False))
+          ([i['resourceRefId'] for i in tpl(card, s, 'items')][:3], 'blueprint-approve-why' in ids(state())), (['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-why'], False))
     check('the box: a sentence and the reason code as a row of plain text', (tpl(why, s, 'description'), tpl(why, s, 'rows'), why['spec']['widgetData']['title'], why['spec']['widgetData']['type']),
           ("The blueprint ships a NetworkPolicy (allow-all); the sandbox doesn't install those. A blueprint that needs one can't be tested yet.", [{'label': 'Reason code', 'value': 'preflight:networkpolicy:allow-all'}], 'Why it failed', 'error'))
     check('the box shows markup as text: the row is the code, unchanged', tpl(why, failed(markup), 'rows'), [{'label': 'Reason code', 'value': markup}])
