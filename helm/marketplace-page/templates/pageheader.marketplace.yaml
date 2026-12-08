@@ -34,7 +34,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Marketplace
+    titleKey: app.marketplace.header.title
     subtitle: The full blueprint and operator catalog, installable as governed compositions
+    subtitleKey: app.marketplace.header.subtitle
     {{/* "Ask Agentiko →" is the header's only action: the page has no primary. */}}
     allowedResources:
     - buttons

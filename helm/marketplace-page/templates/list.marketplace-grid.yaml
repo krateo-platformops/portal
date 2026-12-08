@@ -99,6 +99,7 @@ spec:
           icon: '{actionIcon}'
         - actionId: details
           label: Details
+          labelKey: app.marketplace.grid.details
           icon: fa-circle-info
     actions:
       navigate:

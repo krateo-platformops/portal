@@ -21,6 +21,7 @@ spec:
     name: q
     queryParam: q
     placeholder: Search the catalog by name or description…
+    placeholderKey: app.marketplace.search.placeholder
     allowClear: true
     size: middle
   resourcesRefs:

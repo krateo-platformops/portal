@@ -18,6 +18,7 @@ spec:
     name: sort
     queryParam: sort
     placeholder: Name (A–Z)
+    placeholderKey: app.marketplace.filter.sort-placeholder
     size: middle
     options: []
   widgetDataTemplate:
