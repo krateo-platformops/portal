@@ -152,7 +152,10 @@ CD_FAILED_TITLES = {
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
     'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
     # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse. Their titles do not say "can't be offered": a management policy that does not parse leaves the reconciler observing only, and an invalid deletion policy fails Ready on a definition that is still serving (cd-ready-reasons.json cases).
-    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
+    # Two causes (cd-ready-reasons.json): the OWNER of a controller, whose controller does not announce chart-digest (it is stopped), and a FOLLOWER
+    # sharing an older owner's controller, whose pin differs from the owner's or whose owner is unpinned (the shared controller keeps running and may
+    # well enforce pins). The title claims only what both share; the action, core-provider's, says which.
+    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart pin can't be enforced",
     'ManagementPolicyInvalid': "Changes to this blueprint aren't applied: its management policy can't be read",
     'DeletionPolicyInvalid': "This blueprint's deletion policy is not valid",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.

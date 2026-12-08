@@ -195,6 +195,8 @@ FAILED = ['Unavailable', 'RemoteChartUnreachable', 'SchemaDefaultContradiction',
 
 DIGEST_MESSAGE = ('the controller for version 1.2.3 is stopped: its image 1.0.0 does not announce chart-digest (absent), '
                   'so spec.chart.digest cannot be enforced')
+FOLLOWER_MESSAGE = ('this definition pins chart digest sha256:bbbb, but the controller it shares with owner older-blueprint 1.2.3 enforces sha256:aaaa: '
+                    'pin the same build as the owner, or none')
 DIGEST_ACTION = ('The composition controller is stopped, so no composition of this blueprint is changed, until it runs an image that supports pinning '
                  'a chart to one build: roll such an image (a held back image, or a target that cannot pull the new one, is the usual cause), or remove '
                  'the pin from the blueprint. A blueprint that shares its controller with an older one must pin the same build as that one, or none.')
@@ -212,8 +214,14 @@ ALERT_CASES = [
       'tag': 'DerivedNameTooLong', 'details': DERIVED_MESSAGE}),
     # core-provider 2.13.164's failed reasons: the portal's title, core-provider's action and the condition's message, verbatim.
     ('chart digest not enforceable', [cm('Ready', 'False', 'ChartDigestNotEnforceable', DIGEST_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
-     {'title': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
+     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
       'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
+    # A FOLLOWER (shares an older owner's controller; its pin differs from the owner's). The exact message format is not in the JSON (it says only that
+    # the message names the owner and what the shared controller enforces), so this one is illustrative: the Alert must pass whatever message through
+    # verbatim, with the same title, tag and core-provider's action as the owner case.
+    ('chart digest not enforceable, follower', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
+     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
+      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_MESSAGE}),
     ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
      {'title': "Changes to this blueprint aren't applied: its management policy can't be read",
       'description': "An admin fixes its management policy: the message names the value that can't be read.",
