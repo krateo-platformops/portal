@@ -86,6 +86,7 @@ spec:
     namespace: {{ $ns }}
   widgetData:
     label: Unpin all
+    labelKey: app.dashboard.section-menu.unpin-all
     type: text
     block: true
     clickActionId: act
