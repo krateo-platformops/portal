@@ -30,12 +30,16 @@ spec:
         repository:
           type: string
           title: Repository
+          titleKey: app.reviews.open-pr-fields.repository-title
           description: Proposed by the model. Correct it if the change belongs elsewhere.
+          descriptionKey: app.reviews.open-pr-fields.repository-description
           pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
         file:
           type: string
           title: File
+          titleKey: app.reviews.open-pr-fields.file-title
           description: Path of the file in that repository.
+          descriptionKey: app.reviews.open-pr-fields.file-description
           pattern: '^[^/].*[^/]$'
     buttonConfig:
       primary:
