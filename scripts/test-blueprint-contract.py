@@ -38,7 +38,7 @@ failures = []
 ADMIN = 'platform-admin@acme.example'
 DEV = 'app-developer@acme.example'
 URL = 'oci://ghcr.io/acme/charts/' + NAME
-ROW_V2 = 'v2 · contract.version: "v2"'
+ROW_V2 = 'v2 · contract.version: "v2" · Declared, not proven yet: the sandbox test proves it.'
 ROW_NOT = 'Not opted in · no contract.version key on the record'
 HELP = ("Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own "
         "blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.")
@@ -83,8 +83,9 @@ def main():
     off, on = O.built_register(rg, rs, False), O.built_register(rg, rs, True)
     check('R1: the box off writes NO contract key (absent, not empty, not "v1")', [k for k in off['data'] if 'contract' in k], [])
     check('R2: the box on writes contract.version: "v2" exactly', on['data'].get('contract.version'), 'v2')
-    check('R2: and nothing else of the record changes', {k: v for k, v in on['data'].items() if k != 'contract.version'}, off['data'])
-    check('the box unticked in the form (false) is the same as absent', O.built_register(rg, rs, None)['data'] == off['data'], True)
+    nostamp = lambda d: {k: v for k, v in d.items() if k not in ('registered.at', 'chart.at')}  # noqa: E731  (the stamps are the click's second: compare without them)
+    check('R2: and nothing else of the record changes', nostamp({k: v for k, v in on['data'].items() if k != 'contract.version'}), nostamp(off['data']))
+    check('the box unticked in the form (false) is the same as absent', nostamp(O.built_register(rg, rs, None)['data']) == nostamp(off['data']), True)
     check('the record carries no label, annotation or owner: only name and namespace', (sorted(on['metadata']), sorted(on)), (['name', 'namespace'], ['apiVersion', 'data', 'kind', 'metadata']))
     wd = rg['spec']['widgetData']
     check('R1: one checkbox, off by default, titled as drawn', (wd['stringSchema'], wd['initialValues']), ('{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2"}}}', {'contractV2': False}))
@@ -99,7 +100,7 @@ def main():
     check('the Contract row follows Registered on the card', [i['label'] for i in tpl(pin, cstate('v2'), 'items')], ['Chart', 'Version', 'Digest', 'Registered', 'Contract'])
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     arow = lambda s: [i['value'] for i in tpl(facts, s, 'items') if i['label'] == 'Contract']  # noqa: E731
-    check('the Approve facts show the Contract row too', (arow(A.state(record=A.rec(extra={'contract.version': 'v2'}))), arow(A.state())), ([ROW_V2], [ROW_NOT]))
+    check('the Approve facts show the Contract row too', (arow(A.state(record=A.rec(extra={'contract.version': 'v2'}))), arow(A.state())), (['v2 declared, not proven · Never tested with the contract.'], [ROW_NOT]))
 
     # --- opt in: ONE click, one key
     optin = DOCS[('Button', 'blueprint-contract-optin')]
@@ -109,7 +110,7 @@ def main():
     check('R4: opt in sets the one key, to "v2", and nothing else', body, {'data': {'contract.version': 'v2'}})
     check('R4: it is a merge PATCH of the record, and it CONFIRMS (standard write confirmation; never confirmAgentOnly)', (act['headers'], 'confirmAgentOnly' in act, 'confirmation' in act), (['Content-Type: application/merge-patch+json'], False, True))
     check('R4: the confirmation names the blueprint', (tpl(optin, s4, 'actions.rest[0].confirmation.title'), tpl(optin, s4, 'actions.rest[0].confirmation.message'), act['confirmation']['okLabel']),
-          (f'Opt {NAME} in to contract v2?', f'This adds contract.version v2 to the record of {NAME}. The platform then treats it as a v2 blueprint.', 'Opt in'))
+          (f'Opt {NAME} in to contract v2?', f'This adds contract.version v2 to the record of {NAME}. The sandbox test then has to prove the contract for the digest before Approve is available.', 'Opt in'))
     ref = optin['spec']['resourcesRefsTemplate'][0]
     check('it patches the record of this blueprint, in the records namespace', (ref['template']['verb'], ref['template']['resource'], ref['template']['namespace'], jq(expr(ref['template']['name']), s4)),
           ('PATCH', 'configmaps', A.RECORDS, f'blueprint-record-{NAME}'))

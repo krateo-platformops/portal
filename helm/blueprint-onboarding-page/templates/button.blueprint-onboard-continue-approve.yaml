@@ -23,6 +23,8 @@ spec:
           type: navigate
           path: /blueprints/onboard
   widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .sandbox.contractUnproven == true then "default" else "primary" end }'
   - forPath: actions.navigate[0].path
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:

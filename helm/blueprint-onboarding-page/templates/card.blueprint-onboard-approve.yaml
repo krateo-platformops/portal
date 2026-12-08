@@ -28,7 +28,7 @@ spec:
   - forPath: title
     expression: '${ (.approval.view // "") as $v | if $v == "waiting" or $v == "unknown" then "Approval" else "Step 4 · Approve" end }'
   - forPath: items
-    expression: '${ (.approval.view // "") as $v | (if (.approval.usageDiff // null) != null then [ { resourceRefId: "blueprint-usage-diff" } ] else [] end) as $diff | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] + $diff elif $v == "approve" then (if (.approval.gate.alert // null) != null then [ { resourceRefId: "blueprint-approve-gate" } ] else [] end) + [ { resourceRefId: "blueprint-approve-facts" } ] + $diff + [ { resourceRefId: "blueprint-approve-checks" } ] + (if .approval.can then [ { resourceRefId: "blueprint-approve-form" } ] else [ { resourceRefId: "blueprint-approve-disabled" } ] + (if (.approval.gate.beside // "") != "" then [ { resourceRefId: "blueprint-approve-beside" } ] else [] end) end) + (if .approval.gate.toSandbox == true then [ { resourceRefId: "blueprint-approve-go-sandbox" } ] else [] end) + [ { resourceRefId: "blueprint-approve-again" } ] else [] end }'
+    expression: '${ (.approval.view // "") as $v | (if (.approval.usageDiff // null) != null then [ { resourceRefId: "blueprint-usage-diff" } ] else [] end) as $diff | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] + $diff elif $v == "approve" then (if (.approval.contractFail // null) != null then [ { resourceRefId: "blueprint-approve-contract-failed" } ] + (if (.approval.contractFail.explain // "") != "" then [ { resourceRefId: "blueprint-approve-explain" } ] else [] end) elif (.approval.gate.alert // null) != null then [ { resourceRefId: "blueprint-approve-gate" } ] else [] end) + [ { resourceRefId: "blueprint-approve-facts" } ] + $diff + [ { resourceRefId: "blueprint-approve-checks" } ] + (if .approval.can then [ { resourceRefId: "blueprint-approve-form" } ] else [ { resourceRefId: "blueprint-approve-disabled" } ] + (if (.approval.gate.beside // "") != "" then [ { resourceRefId: "blueprint-approve-beside" } ] else [] end) end) + (if .approval.gate.toSandbox == true then [ { resourceRefId: "blueprint-approve-go-sandbox" } ] else [] end) + [ { resourceRefId: "blueprint-approve-again" } ] else [] end }'
   resourcesRefs:
     items:
     - id: blueprint-approve-waiting
@@ -42,6 +42,18 @@ spec:
       name: blueprint-approve-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: blueprint-approve-contract-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-contract-failed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-approve-explain
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-explain
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: blueprint-approve-gate
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -124,7 +124,7 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ . as $d | select(((($d.step // "") | tostring) == "approve" or (($d.step // "") | tostring) == "validate" or (($d.step // "") | tostring) == "sandbox") and ($d.record // null) != null) | { approve: true } ]
+          [ . as $d | select((true) and ($d.record // null) != null) | { approve: true } ]
       path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
       verb: GET
       headers:
@@ -184,11 +184,25 @@ spec:
       elif $t == "reason-malformed" then "The run failed, but the reason it recorded could not be read."
       elif $t == "verdict-unavailable" then "The blueprint installed, but the run could not get a verdict."
       elif ($t | startswith("verdict:")) then "The blueprint installed, but the run's verdict was negative."
+      elif ($t | startswith("install:contract:")) then (($t | ltrimstr("install:contract:")) as $id | (if false then ""
+          elif $id == "parse" then "blueprintContract.yaml must be present and be one YAML mapping." elif $id == "version-v2" then "The contract version must be v2." elif $id == "sections-missing" then "Every contract section must be present: version, blueprint, identity, roleMapping, capabilities, sso, usage, health, tagging, ticketing." elif $id == "rolemapping" then "roleMapping needs at least one entry; each maps a nativeRole to a predefined role or a declared capability." elif $id == "capabilities" then "capabilities needs at least one entry; aggregateTo may name only the predefined roles." elif $id == "ticketing-queue" then "ticketing.routing.queue is required, so no ticket lands unrouted." elif $id == "usage-metrics" then "usage.metrics needs at least one metric, each with a unique lowercase name, a unit and a kind (gauge, counter or capacity)." elif $id == "health-https" then "A health endpoint must use https://." elif $id == "descriptor-missing" then "The chart ships no contract descriptor." elif $id == "descriptor-count" then "The chart ships more than one contract descriptor." elif $id == "unknown" then "The contract was refused for a reason the platform could not classify. A platform operator can read the reason in the test run's log."
+          else "" end) | if . == "" then "" else "Platform's explanation: " + . end)
       else "" end;
     def kindOf($k; $kind): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == $kind) ] | first // null);
     {{/* A digest as the mockup writes it: "sha256:" and the first four hex digits, an ellipsis, the last four. Anything else is shown as it came. */}}
     def shortDigest: if type == "string" and test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end;
     def codes($e): [ $e | .[]? | objects | .code // empty ];
+    {{/* THE CONTRACT PROOF (docs/blueprint-contract.md, "The tested-contract key"): `<name>.tested-contract` is absent (never tested with the contract), "" (the latest stamped run failed) or "v2" (proven for `<name>.tested-digest`).
+         It means "proven" ONLY next to a tested-digest equal to the digest asked about. state: off (the record has not opted in), proven, failed (the key is empty for this digest), never (absent, or for another digest), unknown (the rollout ConfigMap could not be read). */}}
+    def proofOf($d; $ro; $name; $unreadAny):
+      (($d["contract.version"] // "") | str) as $v
+      | (($d["chart.digest"] // "") | str) as $cd
+      | (($ro[$name + ".tested-digest"] // "") | str) as $td
+      | ($ro | has($name + ".tested-contract")) as $has
+      | (($ro[$name + ".tested-contract"] // "") | str) as $tc
+      | { opted: ($v == "v2"), value: $v,
+          state: (if $v != "v2" then "off" elif $unreadAny then "unknown" elif $has and $tc == "v2" and $td == $cd and $cd != "" then "proven" elif $has and $tc == "" and $td == $cd and $cd != "" then "failed" else "never" end) };
+    def proofText($p): if $p.state == "proven" then "v2 proven · for this digest" elif $p.state == "never" then "v2 declared, not proven · Never tested with the contract." elif $p.state == "failed" then "v2 not proven · The last contract test failed." else null end;
     {{/* WHO THE VIEWER IS to the approver groups (blueprint-rollout-settings, as Approve reads them): approver, other (a 403 on the settings, which only the approver groups may read, or groups that do not include the viewer's) or unknown. */}}
     def approverRole:
       (cm("approverSettings") | (.data // {})) as $set
@@ -324,7 +338,12 @@ spec:
          | ($ltRaw | split(";")) as $lt
          | (($ltRaw | startswith("Passed")) and $td == $cd and $cd != "" and ($rolloutUnread | not)) as $tested
          | ((codes(.rolloutError) | index(404)) != null) as $rolloutAbsent
-         | (if $rolloutAbsent then "unavailable" elif $rolloutUnread then "unread" elif $tested then "open" elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
+         | proofOf($d; $ro; $name; (errmsg(.rolloutError) != "")) as $proof
+         | (($lt[3:] | join(";")) | .[0:200]) as $ltReason
+         | (if $rolloutAbsent then "unavailable" elif $rolloutUnread then "unread"
+            elif $tested then (if $proof.opted and $proof.state != "proven" then "contractNever" else "open" end)
+            elif $proof.state == "failed" and ($ltRaw | startswith("Failed")) then "contractFailed"
+            elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
@@ -342,7 +361,9 @@ spec:
                     else "approve" end),
              approved: $approved,
              name: $name,
-             contract: contractText(($d["contract.version"] // "") | str),
+             contract: (proofText($proof) // contractText(($d["contract.version"] // "") | str)),
+             proof: $proof.state,
+             opted: $proof.opted,
              version: $cv,
              digest: $cd,
              metering: $cm,
@@ -373,16 +394,22 @@ spec:
              test: (if $ltRaw == "" then "none yet"
                     elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed on " + ($cd | shortDigest) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end))
                     elif ($ltRaw | startswith("Passed")) then ("Passed on " + ($td | shortDigest))
-                    else ("Failed" + (if $td != "" then " on " + ($td | shortDigest) else "" end) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end)) end),
+                    else ("Failed" + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end) + (if $td != "" then ", on " + ($td | shortDigest) else "" end)) end),
+             contractFail: (if $approved and $proof.state == "failed" then { text: ($name + " " + $cv + " is still approved. The re-test failed on the contract; this does not change the approval or what tenants can use."), reason: $ltReason, explain: sbxGloss($ltReason) }
+                            elif $gate == "contractFailed" and $unmet == null then { text: "Approve is not available. This blueprint has opted in to contract v2 and the last contract test failed. Fix the contract in a new version, then run the sandbox test again.", reason: $ltReason, explain: sbxGloss($ltReason) }
+                            else null end),
+             contractInfo: (if $approved and $proof.opted and $proof.state == "never" then { text: ($name + " " + $cv + " is approved. Opting in to contract v2 changes nothing about that. A re-test on the same digest can prove the contract; it needs no new approval.") } else null end),
              gate: { state: $gate,
-                     alert: (if $gate == "open" and $unmet == null then { type: "success", text: "Approve is available. The last sandbox test passed on the digest you are approving." }
+                     alert: (if $gate == "open" and $unmet == null then { type: "success", text: (if $proof.opted then "Approve is available. The last sandbox test passed on this digest and proved contract v2." else "Approve is available. The last sandbox test passed on the digest you are approving." end) }
+                             elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again." }
                              elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again.") }
                              elif $gate == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                              elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
                              elif $gate == "none" then { type: "warning", text: "Approve is not available yet. This blueprint has no passing sandbox test." }
                              else null end),
-                     beside: (if $unmet != null then $unmet.reason elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." else "" end),
-                     toSandbox: ($gate == "none" or $gate == "older") },
+                     beside: (if $unmet != null then $unmet.reason elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
+                     toSandbox: ($gate == "none" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed"),
+                     primary: ($gate == "older" or $gate == "contractNever" or $gate == "contractFailed") },
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
              payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } elif $au != "" then { "approved.usage": null } else {} end)) }) end) as $approval
     | (if ((.step // "") | tostring) != "sandbox" or $rec == null then null else
@@ -418,6 +445,8 @@ spec:
             elif $runId != "" then (if $named then (if $kind == "" then "unread" else "done" end) else "expired" end)
             elif $kind != "" and $td == $cd and $cd != "" then "done"
             else "none" end) as $phase
+         | proofOf($d; $ro; $name; (errmsg(.rolloutError) != "")) as $proof
+         | ($proof.opted and $phase == "done" and ($kind == "passed" or $kind == "installOnly") and $proof.state != "proven") as $unproven
          | (($job.spec.activeDeadlineSeconds // {{ .Values.sandboxDeadlineSeconds }}) | tonumber | floor) as $deadline
          | ($name + " " + $cv) as $what
          | ($reason == "deadline-exceeded") as $late
@@ -429,6 +458,8 @@ spec:
              notAllowed: ($who == "other" and $phase == "none"),
              alert: (if $phase == "queued" then { type: "info", text: "Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet." }
                      elif $phase == "running" then { type: "info", text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
+                     elif $phase == "done" and $kind == "passed" and $proof.opted and $proof.state == "proven" then { type: "success", text: ($what + " passed its sandbox test, and the test proved contract v2 for this digest.") }
+                     elif $phase == "done" and $kind == "passed" and $unproven then { type: "warning", text: ($what + " passed its sandbox test. Contract v2 not proven by the last test; run the test again.") }
                      elif $phase == "done" and $kind == "passed" then { type: "success", text: ($what + " passed its sandbox test. The sandbox namespace was deleted when the result was written.") }
                      elif $phase == "done" and $kind == "installOnly" then { type: "warning", text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
                      elif $failed then { type: "error", text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
@@ -444,25 +475,32 @@ spec:
                                                       + [ { label: "Deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
                      elif $phase == "done" then { title: "Result", items: ([ { label: "Result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", value: $ltRun } ]
                                                       + (if $ltAt != "" then [ { label: "Finished at", value: $ltAt, format: "moment" } ] else [] end)
-                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]) }
+                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]
+                                                      + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
+                                                         elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
                      elif $phase == "expired" then { title: "Run", items: [ { label: "Status", value: "No result" }, { label: "Run", value: $runId }, { label: "Request", value: "gone" }, { label: "last-test", value: "does not name this run" } ] }
                      else null end),
              run: (if $phase == "none" then { label: "Run in sandbox", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
                    elif $phase == "queued" then { label: "Run in sandbox", primary: true, can: false, note: "A run is already requested for this blueprint." }
                    elif $phase == "running" then { label: "Run in sandbox", primary: true, can: false, note: "A run is in progress." }
-                   elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", primary: false, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end) }
+                   elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", primary: $unproven, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end) }
                    elif $phase == "done" or $phase == "expired" then { label: "Run again", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
                    else null end),
              next: ($phase == "done" and ($kind == "passed" or $kind == "installOnly")),
+             contractUnproven: $unproven,
              railStatus: (if $phase == "done" and ($kind == "passed" or $kind == "installOnly") then "finish" elif $failed or $phase == "expired" then "error" else "process" end),
              payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } }) end) as $sandbox
     | (if $rec == null then null else
         (($rec.data // {}) as $d
          | ($d["contract.version"] // "" | str) as $cv0
          | approverRole as $who
+         | (cm("rollout") | (.data // {})) as $ro
+         | proofOf($d; $ro; $name; (errmsg(.rolloutError) != "")) as $pr
          | { value: $cv0,
              optedIn: ($cv0 == "v2"),
-             text: contractText($cv0),
+             proof: $pr.state,
+             text: (contractText($cv0) + (if $pr.state == "never" then " · Declared, not proven yet: the sandbox test proves it." else "" end)),
+             retest: { can: ($who == "approver"), payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } },
              who: $who,
              can: ($who == "approver"),
              note: (if $who == "approver" then "" elif $who == "other" then "Only approvers can change this. You are signed in as " + ((.username // "") | str) + "." else "Only approvers can change this." end),
