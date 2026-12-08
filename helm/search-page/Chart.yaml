@@ -18,6 +18,13 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: none: it passes at 1.8.0, the oldest published frontend-crds, so the floor is that.
+  # The first frontend-crds that admits what this chart ships: the `<field>Key` fields of the widgets that carry the page's text (frontend 1.8.133).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.0"
+  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  # And, from 1.8.133, the `<field>Key` siblings that name the page's static text by catalog key: the first frontend-crds that declares
+  # the Key field of every widget this chart keys (checked tag by tag against the published CRDs).
+  # PLACEHOLDER, to be set to the frontend release that ships the app.search.* catalog entries (frontend PR
+  # feat/i18n-batch-a-catalog): the `*Key` siblings this chart now carries name them, and a frontend without them shows the
+  # English literal. 1.8.191 is a placeholder at the time of writing, not a confirmed tag.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this page is named by catalog key (app.search.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text"
