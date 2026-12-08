@@ -11,11 +11,14 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Manifest
+    titleKey: app.compositions.manifest.title
     titleVariant: eyebrow
     {{/* The manifest is the whole object: its head shows, the rest one click away (frontend Card collapsedHeight) */}}
     collapsedHeight: 280
     expandLabel: Show the whole manifest
+    expandLabelKey: app.compositions.manifest.expand
     collapseLabel: Show less
+    collapseLabelKey: app.compositions.manifest.collapse
     variant: outlined
     items:
       - resourceRefId: yamlviewer-composition-detail-manifest

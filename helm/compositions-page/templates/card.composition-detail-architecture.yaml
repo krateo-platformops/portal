@@ -15,11 +15,14 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Topology
+    titleKey: app.compositions.topology.title
     titleVariant: eyebrow
     {{/* The graph peeks: its first row, fading out, so it is clear there is more; one click opens it whole (frontend Card collapsedHeight) */}}
     collapsedHeight: 260
     expandLabel: Show full graph
+    expandLabelKey: app.compositions.topology.expand
     collapseLabel: Hide graph
+    collapseLabelKey: app.compositions.topology.collapse
     variant: outlined
     items:
       - resourceRefId: row-composition-detail-architecture-body

@@ -17,6 +17,7 @@ spec:
     namespace: {{ .Release.Namespace }}
   widgetData:
     title: Compositions
+    titleKey: app.compositions.cards.list
     titleVariant: eyebrow
     variant: outlined
     extraRefId: compositions-view

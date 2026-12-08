@@ -31,6 +31,7 @@ spec:
       subSecondaryText: '{foot}'
       description: '{description}'
       cardCta: Open composition
+      cardCtaKey: app.compositions.cards.open
       navigateTo: '/compositions/{routeNs}/{routeName}'
       color:
         value: '{tone}'

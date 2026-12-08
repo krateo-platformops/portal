@@ -16,6 +16,7 @@ spec:
   widgetData:
     title: The resources of this composition run on its cluster
     description: This platform keeps only its status.
+    descriptionKey: app.compositions.detail.remote-note
     type: info
     showIcon: true
   widgetDataTemplate:

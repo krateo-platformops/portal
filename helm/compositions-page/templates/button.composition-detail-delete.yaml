@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Delete
+    labelKey: app.compositions.detail.delete
     icon: fa-trash
     type: default
     danger: true
@@ -32,6 +33,7 @@ spec:
             - 'Accept: application/json'
           requireConfirmation: true
           successMessage: Composition deleted
+          successMessageKey: app.compositions.detail.deleted
           onSuccessNavigateTo: /compositions
           loading:
             display: true

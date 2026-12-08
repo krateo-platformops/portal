@@ -17,4 +17,5 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: This composition's topology could not be read right now. It usually returns once the composition's chart has rendered again; if it does not, an administrator can check the composition's controller.
+    textKey: app.compositions.topology.unavailable
     type: secondary

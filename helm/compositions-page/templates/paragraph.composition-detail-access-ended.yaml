@@ -12,6 +12,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: This has ended, so there’s nothing to open.
+    textKey: app.compositions.access.ended
     type: secondary
   resourcesRefs:
     items: []

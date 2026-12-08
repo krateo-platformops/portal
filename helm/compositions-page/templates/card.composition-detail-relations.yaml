@@ -11,9 +11,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Relations
+    titleKey: app.compositions.relations.title
     titleVariant: eyebrow
     variant: outlined
     tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
+    tooltipKey: app.compositions.relations.tooltip
     items:
       - resourceRefId: list-composition-detail-relations
   resourcesRefs:
