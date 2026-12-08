@@ -33,9 +33,9 @@ spec:
     footer: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif $p == "unread" then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else [ { resourceRefId: "blueprint-sandbox-result" }, { resourceRefId: "blueprint-sandbox-facts" } ] end }'
+    expression: '${ (.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else [ { resourceRefId: "blueprint-sandbox-result" }, { resourceRefId: "blueprint-sandbox-facts" } ] end }'
   - forPath: footer
-    expression: '${ (.sandbox.phase // "none") as $p | if $p == "unread" then [ { resourceRefId: "blueprint-approve-again" } ] else [ { resourceRefId: "blueprint-sandbox-run-box" } ] + (if .sandbox.next == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) end }'
+    expression: '${ (.sandbox.phase // "none") as $p | if ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-approve-again" } ] else [ { resourceRefId: "blueprint-sandbox-run-box" } ] + (if .sandbox.next == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) end }'
   resourcesRefs:
     items:
     - id: blueprint-sandbox-intro

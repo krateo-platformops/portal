@@ -91,8 +91,8 @@ def sstate(req=None, jb=None, rollout=None, run='', groups=('admins',), settings
         d['sbxJob'] = jb
     if rollout is not None:
         d['rollout'] = A.CMAP(rollout)
-    else:
-        d.setdefault('rolloutError', NOT_FOUND)
+    elif 'rolloutError' not in d:
+        d['rollout'] = A.CMAP({})  # the component creates the ConfigMap empty: present, no keys = not tested yet
     st = {'approverGroups': '["admins"]'} if settings == 'DEFAULT' else settings
     if st is not None:
         d['approverSettings'] = A.CMAP(st)
@@ -344,6 +344,18 @@ def main():
     shown = refuse(raw)
     check('the refusal: the text from the blueprint-rollout: prefix on, verbatim', shown, text)
     check('never "400 Bad Request", never the webhook\'s wrapper', ('400' in shown, 'Bad Request' in shown, 'admission webhook' in shown, 'Policy ' in shown), (False, False, False, False))
+
+    # --- the rollout ConfigMap: present with no keys is "not tested yet"; a 404 on it is a component that is not installed (never "not tested")
+    check('empty ConfigMap, no request: not run yet (S1), Run enabled', (sb(sstate())['phase'], sb(sstate())['run']['can']), ('none', True))
+    check('empty ConfigMap, a ?run= that nothing names: expired, not unavailable', sb(sstate(run=RUN))['phase'], 'expired')
+    nf = sstate(rollout=None, errors={'rolloutError': NOT_FOUND})
+    check('404 on the ConfigMap: unavailable, said plainly, never "not run yet"', (sb(nf)['phase'], sb(nf)['alert']), ('unavailable', {'type': 'warning', 'text': "The sandbox test can't be used here: the blueprint-rollout component isn't installed."}))
+    check('unavailable: Check again, no Run', cid(nf), (['blueprint-sandbox-result'], ['blueprint-approve-again']))
+    empty = gst(rollout={})
+    check('empty ConfigMap on Approve: A2, no passing run (not unavailable, not unread)', (empty['approval']['gate']['state'], tpl(gate_alert, empty, 'description'), empty['approval']['test']), ('none', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'none yet'))
+    nfa = gst(rollout=None, errors={'rolloutError': NOT_FOUND})
+    check('404 on Approve: unavailable, Approve disabled, no Go to Sandbox test', (nfa['approval']['can'], nfa['approval']['gate']['state'], tpl(gate_alert, nfa, 'description'), 'blueprint-approve-go-sandbox' in aids(nfa)),
+          (False, 'unavailable', "The sandbox test can't be used here: the blueprint-rollout component isn't installed.", False))
 
     # --- the Contract check is NOT built here: Validate is as it was
     vres = DOCS[('Descriptions', 'blueprint-validate-checks')]

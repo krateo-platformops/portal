@@ -338,7 +338,8 @@ spec:
          | (($ro[$name + ".tested-digest"] // "") | str) as $td
          | ($ltRaw | split(";")) as $lt
          | (($ltRaw | startswith("Passed")) and $td == $cd and $cd != "" and ($rolloutUnread | not)) as $tested
-         | (if $rolloutUnread then "unread" elif $tested then "open" elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
+         | ((codes(.rolloutError) | index(404)) != null) as $rolloutAbsent
+         | (if $rolloutAbsent then "unavailable" elif $rolloutUnread then "unread" elif $tested then "open" elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
@@ -393,6 +394,7 @@ spec:
              gate: { state: $gate,
                      alert: (if $gate == "open" and $unmet == null then { type: "success", text: "Approve is available. The last sandbox test passed on the digest you are approving." }
                              elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again.") }
+                             elif $gate == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                              elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
                              elif $gate == "none" then { type: "warning", text: "Approve is not available yet. This blueprint has no passing sandbox test." }
                              else null end),
@@ -429,7 +431,9 @@ spec:
          | ((($lt[3:] // []) | join(";")) | .[0:200]) as $reason
          | ($runId != "" and $ltRun == $runId) as $named
          | ((($job.status.startTime // "") | str) != "" or (($job.status.active // 0) > 0)) as $started
-         | (if $unread then "unread"
+         | (codes(.rolloutError) | index(404) != null) as $absent
+         | (if $absent then "unavailable"
+            elif $unread then "unread"
             elif $req != null then (if $named then (if $kind == "" then "unread" else "done" end) elif $started then "running" else "queued" end)
             elif $runId != "" then (if $named then (if $kind == "" then "unread" else "done" end) else "expired" end)
             elif $kind != "" and $td == $cd and $cd != "" then "done"
@@ -450,6 +454,7 @@ spec:
                      elif $failed then { type: "error", text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
                      elif $phase == "expired" then { type: "warning", text: "No result was recorded for this run. The request has expired (the {{ .Values.sandboxRequestTtl }} limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result." }
                      elif $phase == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
+                     elif $phase == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                      else null end),
              reason: (if $failed and $reason != "" then $reason else "" end),
              gloss: (if $failed then sbxGloss($reason) else "" end),
