@@ -87,6 +87,7 @@ spec:
     columns:
     - valueKey: tenant
       title: Tenant
+      titleKey: app.dashboard.tenants.column-tenant
     - valueKey: ok
       title: OK
     - valueKey: warning
@@ -99,8 +100,10 @@ spec:
       title: Paused
     - valueKey: cpu
       title: CPU
+      titleKey: app.dashboard.tenants.column-cpu
     - valueKey: memory
       title: Memory
+      titleKey: app.dashboard.tenants.column-memory
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
