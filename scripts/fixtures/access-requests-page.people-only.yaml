@@ -13,6 +13,7 @@ spec:
     namespace: krateo-access-requests
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.access-requests.header.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: ask
@@ -41,7 +42,9 @@ spec:
     namespace: krateo-access-requests
   widgetData:
     title: Decided
+    titleKey: app.access-requests.people.decided-title
     headerLeft: Newest decision first. The status follows the account through to its first sign-in.
+    headerLeftKey: app.access-requests.people.decided-help
     extra: ""
     variant: outlined
     allowedResources:
@@ -74,7 +77,9 @@ spec:
     namespace: krateo-access-requests
   widgetData:
     title: Waiting for a decision
+    titleKey: app.access-requests.people.waiting-title
     headerLeft: Oldest first.
+    headerLeftKey: app.access-requests.people.waiting-help
     extra: ""
     variant: outlined
     allowedResources:
@@ -158,7 +163,9 @@ metadata:
 spec:
   widgetData:
     title: Access requests
+    titleKey: app.access-requests.header.title
     subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+    subtitleKey: app.access-requests.header.subtitle
     allowedResources:
     - buttons
     items:
@@ -183,6 +190,7 @@ metadata:
 spec:
   widgetData:
     text: Nothing is waiting for a decision.
+    textKey: app.access-requests.people.none-waiting
     type: secondary
   resourcesRefs:
     items: []
@@ -262,20 +270,28 @@ spec:
     columns:
     - valueKey: username
       title: Username
+      titleKey: app.access-requests.table.column-username
     - valueKey: person
       title: Name
+      titleKey: app.access-requests.table.column-name
     - valueKey: email
       title: Email
+      titleKey: app.access-requests.table.column-email
     - valueKey: source
       title: From
+      titleKey: app.access-requests.table.column-from
     - valueKey: decision
       title: Decision
+      titleKey: app.access-requests.table.column-decision
     - valueKey: status
       title: Status
+      titleKey: app.access-requests.table.column-status
     - valueKey: decidedBy
       title: Decided by
+      titleKey: app.access-requests.table.column-decided-by
     - valueKey: decided
       title: Decided
+      titleKey: app.access-requests.table.column-decided
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
@@ -321,27 +337,37 @@ spec:
     rowActions:
     - actionId: approve
       label: Approve
+      labelKey: app.access-requests.actions.approve
     - actionId: reject
       label: Reject
+      labelKey: app.access-requests.actions.reject
       danger: true
     columns:
     - valueKey: username
       title: Username
+      titleKey: app.access-requests.table.column-username
     - valueKey: person
       title: Name
+      titleKey: app.access-requests.table.column-name
     - valueKey: email
       title: Email
+      titleKey: app.access-requests.table.column-email
     - valueKey: company
       title: Company
+      titleKey: app.access-requests.table.column-company
     - valueKey: country
       title: Country
+      titleKey: app.access-requests.table.column-country
     - valueKey: useCase
       title: Use case
+      titleKey: app.access-requests.table.column-use-case
       width: 200
     - valueKey: source
       title: From
+      titleKey: app.access-requests.table.column-from
     - valueKey: asked
       title: Asked
+      titleKey: app.access-requests.table.column-asked
     dataSource: []
     actions:
       rest:
@@ -360,9 +386,13 @@ spec:
           value: "krateo-access-requests"
         confirmation:
           title: Approve this request?
+          titleKey: app.access-requests.people.approve-title
           message: Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.
+          messageKey: app.access-requests.people.approve-message
           okLabel: Approve
+          okLabelKey: app.access-requests.actions.approve
         successMessage: Request approved
+        successMessageKey: app.access-requests.people.approved
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
         loading:
           display: true
@@ -381,9 +411,13 @@ spec:
           value: "krateo-access-requests"
         confirmation:
           title: Reject this request?
+          titleKey: app.access-requests.people.reject-title
           message: No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.
+          messageKey: app.access-requests.people.reject-message
           okLabel: Reject
+          okLabelKey: app.access-requests.actions.reject
         successMessage: Request rejected
+        successMessageKey: app.access-requests.people.rejected
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
         loading:
           display: true

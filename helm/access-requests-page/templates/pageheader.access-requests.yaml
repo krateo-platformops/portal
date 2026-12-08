@@ -13,7 +13,9 @@ spec:
 {{- end }}
   widgetData:
     title: Access requests
+    titleKey: app.access-requests.header.title
     subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+    subtitleKey: app.access-requests.header.subtitle
     allowedResources:
     - buttons
     items:

@@ -300,11 +300,11 @@ def check_words_are_the_mockups():
     wd = CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']
     actions = {a['id']: a for a in wd['actions']['rest']}
     expect(f, 'Approve confirmation', actions['approve']['confirmation'],
-           {'title': 'Approve this request?', 'okLabel': 'Approve',
-            'message': 'Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.'})
+           {'title': 'Approve this request?', 'titleKey': 'app.access-requests.people.approve-title', 'okLabel': 'Approve', 'okLabelKey': 'app.access-requests.actions.approve',
+            'message': 'Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.', 'messageKey': 'app.access-requests.people.approve-message'})
     expect(f, 'Reject confirmation', actions['reject']['confirmation'],
-           {'title': 'Reject this request?', 'okLabel': 'Reject',
-            'message': "No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider."})
+           {'title': 'Reject this request?', 'titleKey': 'app.access-requests.people.reject-title', 'okLabel': 'Reject', 'okLabelKey': 'app.access-requests.actions.reject',
+            'message': "No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.", 'messageKey': 'app.access-requests.people.reject-message'})
     expect(f, 'success messages', (actions['approve']['successMessage'], actions['reject']['successMessage']), ('Request approved', 'Request rejected'))
     expect(f, 'page header', {k: CHART.get('PageHeader', 'access-requests-page-header')['spec']['widgetData'][k] for k in ('title', 'subtitle')},
            {'title': 'Access requests',
@@ -961,10 +961,11 @@ def check_agent_decision_is_one_merge_patch():
         expect(f, f'{aid}: no annotation or stamp in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'decided-value', 'annotations') if m in json.dumps({k: v for k, v in a.items() if k != 'errorMessage'})], [])
     expect(f, 'confirmations, with the okLabel of the row button',
            {k: actions[k]['confirmation'] for k in actions},
-           {'approve': {'title': 'Enable this agent client?', 'okLabel': 'Approve',
-                        'message': 'Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.'},
-            'reject': {'title': 'Reject this agent client?', 'okLabel': 'Reject',
-                       'message': 'The client stays disabled in Keycloak; it is not deleted. A decision is final.'}})
+           {'approve': {'title': 'Enable this agent client?', 'titleKey': 'app.access-requests.clients.approve-title', 'okLabel': 'Approve', 'okLabelKey': 'app.access-requests.actions.approve',
+                        'message': 'Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.',
+                        'messageKey': 'app.access-requests.clients.approve-message'},
+            'reject': {'title': 'Reject this agent client?', 'titleKey': 'app.access-requests.clients.reject-title', 'okLabel': 'Reject', 'okLabelKey': 'app.access-requests.actions.reject',
+                       'message': 'The client stays disabled in Keycloak; it is not deleted. A decision is final.', 'messageKey': 'app.access-requests.clients.reject-message'}})
     expect(f, 'success messages', (actions['approve']['successMessage'], actions['reject']['successMessage']), ('Client approved. Keycloak is enabling it.', 'Client rejected'))
     expect(f, 'the tab\'s words', ([CHART_ON.get('Card', n)['spec']['widgetData']['title'] for n in ('agent-clients-waiting-card', 'agent-clients-decided-card')],
                                    [c['title'] for c in wd['columns']]),
