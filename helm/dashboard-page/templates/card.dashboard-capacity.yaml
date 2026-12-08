@@ -19,9 +19,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Capacity in use
+    titleKey: app.dashboard.capacity.title
     titleVariant: eyebrow
     variant: outlined
     extra: from the namespace's quota, now
+    extraKey: app.dashboard.capacity.extra
     allowedResources:
     - descriptions
     - paragraphs
@@ -118,6 +120,7 @@ spec:
   keyExtras: [projects, source]
   widgetData:
     text: Use over time
+    textKey: app.dashboard.capacity.over-time-label
     variant: eyebrow
   resourcesRefs:
     items: []
@@ -134,6 +137,7 @@ spec:
   keyExtras: [projects, source]
   widgetData:
     text: Not measured on this install. The usage collector is off, so there are no figures for an hour, a day or a week.
+    textKey: app.dashboard.capacity.over-time-empty
     type: secondary
   resourcesRefs:
     items: []
