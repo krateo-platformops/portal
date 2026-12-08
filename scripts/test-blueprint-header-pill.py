@@ -101,6 +101,13 @@ CASES = [
     ('derived name too long', [c('Ready', 'False', 'DerivedNameTooLong'), c('Synced', 'True', 'ReconcileSuccess')],
      'NotReady', 'red'),
     ('paused', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    # core-provider 2.13.164 (portal#728): Ready=Unknown/ReconcilePaused, written with Synced=False/ReconcilePaused when a paused definition has a pending edit.
+    ('paused, both rows', [c('Ready', 'Unknown', 'ReconcilePaused'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('paused, Ready row alone', [c('Ready', 'Unknown', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('paused over a failed Ready', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotReady', 'red'),
+    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotReady', 'red'),
     # The management-policy reasons (core-provider cd-ready-reasons.md, provider-runtime): a create the
     # policy withholds will not happen by itself (failed); an update it withholds leaves a working
     # definition (healthy); an unparseable policy or deletion policy is a Synced=False like any other.
@@ -116,6 +123,15 @@ CASES = [
     # A converging Ready=False whose pass failed is failed by Synced, and says so (portal#543).
     ('CONVERGING creating, synced false', [c('Ready', 'False', 'Creating'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'red'),
     ('ready unknown, no reason', [c('Ready', 'Unknown')], 'Unknown', 'orange'),
+]
+
+
+# (label, text in the pill program, its replacement, the cases that must then fail)
+PAUSE_MUTANTS = [
+    ('the Synced=False/ReconcilePaused guard removed', '($s.status == "False" and (cdSyncedPaused | index($s.reason // "")) != null)', 'false',
+     ['paused', 'paused over a failed Ready']),
+    ('the Ready-reason paused guard removed', ' or (cdSyncedPaused | index($r.reason // "")) != null then "paused"', ' then "paused"',
+     ['paused, Ready row alone']),
 ]
 
 
@@ -311,6 +327,16 @@ def main():
     if old != converging:
         print(f'FAIL control: without the verdict table the pill failed {old}, expected exactly {converging}')
         return 1
+    # Controls: each guard of the paused state, removed in turn, must fail the cases that need it (portal#728).
+    for label, old, new, want in PAUSE_MUTANTS:
+        if program.count(old) != 1:
+            print(f'FAIL control: {label}: the guard is not in the pill program exactly once')
+            return 1
+        lost = failures(program.replace(old, new), verbose=False)
+        if lost != want:
+            print(f'FAIL control: {label}: the pill failed {lost}, expected exactly {want}')
+            return 1
+    print(f'[PASS] controls: each of the {len(PAUSE_MUTANTS)} paused guards, removed, fails the paused cases that need it')
     print(f'[PASS] control: without core-provider\'s verdicts, the {len(converging)} converging cases read NotReady')
     bad = failures(program, verbose=True)
     print(f'{len(CASES) - len(bad)}/{len(CASES)} blueprint pill cases ok')

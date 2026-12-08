@@ -53,6 +53,7 @@ gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
 # What each verdict means on a card (readyState), with Synced=True.
+PAUSE_REASONS = ('ReconcilePaused',)  # the Ready reasons cdState reads as paused (cdSyncedPaused)
 STATE_OF = {'healthy': 'ready', 'converging': 'installing', 'failed': 'failed', 'unevaluated': 'unobserved'}
 VERDICTS = re.compile(r'def cdReadyVerdict: (\{[^}]*\});')
 PAUSED = re.compile(r'def cdSyncedPaused: (\[[^\]]*\]);')
@@ -142,6 +143,13 @@ SYNCED_CASES = [
      'failed', 'red', 'SchemaDefaultContradiction · #/properties/security: default {}: missing property'),
     ('paused: gray, never failed, names Ready',
      [cond('Ready', 'True', 'Available'), cond('Synced', 'False', 'ReconcilePaused')], 'paused', 'gray', 'Paused · Ready: Available'),
+    # core-provider 2.13.164 (portal#728): a paused definition with a pending edit reads Ready=Unknown/ReconcilePaused, in one write with Synced=False/ReconcilePaused.
+    ('paused, both rows: Paused alone, Ready\'s own reason is the pause',
+     [cond('Ready', 'Unknown', 'ReconcilePaused'), cond('Synced', 'False', 'ReconcilePaused')], 'paused', 'gray', 'Paused'),
+    ('paused: Ready=Unknown/ReconcilePaused alone is still paused, never unobserved',
+     [cond('Ready', 'Unknown', 'ReconcilePaused')], 'paused', 'gray', 'Paused'),
+    ('paused over a failed Ready: Paused, naming the reason',
+     [cond('Ready', 'False', 'Unavailable', 'x'), cond('Synced', 'False', 'ReconcilePaused')], 'paused', 'gray', 'Paused · Ready: Unavailable'),
     ('not observed with its error on Synced: failed, with Synced\'s message',
      [cond('Ready', 'Unknown', 'NotObserved'), cond('Synced', 'False', 'ReconcileError', 'connect: refused')],
      'failed', 'red', 'ReconcileError · connect: refused'),
@@ -161,6 +169,10 @@ def check_cards(program, snap):
         if c != 'Ready':
             continue
         want = STATE_OF.get(verdict)
+        if reason in PAUSE_REASONS:  # a Ready reason that is the pause reads paused whatever Synced says
+            cases.append((f'Ready={status}/{reason}, verdict {verdict}', [cond('Ready', status, reason, 'msg'), SYNCED_OK],
+                          'paused', None, 'Paused'))
+            continue
         cases.append((f'Ready={status}/{reason}, verdict {verdict}',
                       [cond('Ready', status, reason, 'msg'), SYNCED_OK], want, None,
                       (reason + ' · msg') if want == 'failed' else reason))
@@ -209,6 +221,13 @@ def check_teardown(doc, actions_text):
     return out
 
 
+PAUSE_MUTANTS = [
+    ('the Synced=False/ReconcilePaused guard removed', '($s.status == "False" and (cdSyncedPaused | index($s.reason // "")) != null)', 'false'),
+    ('the Ready-reason paused guard removed', ' or (cdSyncedPaused | index($r.reason // "")) != null then "paused"', ' then "paused"'),
+    ('the pause reason repeated as Ready\'s own', ' and (cdSyncedPaused | index($r.reason)) == null then " · Ready: "', ' then " · Ready: "'),
+]
+
+
 def controls(snap, program):
     """Each mutant must be caught. The verdict map they are checked against, and the one put in the
     cards' jq, are built from the JSON itself, and each mutant picks an entry the JSON has, so the
@@ -237,6 +256,12 @@ def controls(snap, program):
         problems.append('control: a verdict map missing a reason was NOT caught')
     if not check_defs(snap, {**verdicts, ready[0][1]: other[verdicts[ready[0][1]]]}, paused):
         problems.append('control: a verdict map disagreeing with the table was NOT caught')
+    # Mutants: each guard of the paused state, removed in turn, must fail a case (portal#728).
+    for label, old, new in PAUSE_MUTANTS:
+        if program.count(old) != 1:
+            problems.append(f'control: {label}: the guard is not in the cards program exactly once')
+        elif not check_cards(program.replace(old, new), snap):
+            problems.append(f'control: {label} was NOT caught')
     # Mutant: the card jq with the verdict table emptied must fail (a failed Ready=False with
     # Synced=True must not pass by falling back on status; converging ones would read failed).
     if not check_cards(VERDICTS.sub('def cdReadyVerdict: {};', program), snap):

@@ -96,7 +96,10 @@ import urllib.request
 # Then moved to the release tag 2.13.162 (annotated tag dda53752d0805dfe5c8a8bc781fd02492d567862, commit bbe2cfc35ea4b73da421062aba0ccbc678b8e3b1),
 # which contains every commit pinned above (#835, #836, #853 and the rest). Against b72763e4 the JSON's verdicts and top-level text are unchanged;
 # only sinceVersion and per-writer cases moved. The pin is now a release, not an untagged commit.
-CORE_PROVIDER_REF = '2.13.162'
+# Then moved to the release tag 2.13.164 (core-provider#867, #869): adds the CompositionDefinition reasons Ready=False/ChartDigestNotEnforceable,
+# ManagementPolicyInvalid and DeletionPolicyInvalid (failed), Ready=Unknown/ReconcilePaused (healthy) and the ControllerActive=False/ChartDigestNotEnforceable
+# condition (no verdict, which no generated list reads). No existing reason changed class.
+CORE_PROVIDER_REF = '2.13.164'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -148,6 +151,10 @@ CD_FAILED_TITLES = {
     'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
     'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
+    # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse.
+    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
+    'ManagementPolicyInvalid': "This blueprint can't be offered: its management policy can't be read",
+    'DeletionPolicyInvalid': "This blueprint can't be offered: its deletion policy can't be read",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
