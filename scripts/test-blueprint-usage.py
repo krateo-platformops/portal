@@ -200,7 +200,7 @@ def main():
     items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
     check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
-    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Version', 'Digest', 'Metering', 'Usage', 'Submitted', 'Validated', 'Sandbox test'])
+    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
           [{'label': 'Usage', 'lines': [{'text': line(x)} for x in three], 'foldAfter': 5}])
@@ -245,7 +245,7 @@ def main():
     check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
     check('box: markup in a unit is a line\'s text, unchanged', [l['text'] for l in bitems(st(usage=canon(mk), approved=ok_approval(usage=canon([m('a.b', 'GiB')]))))[0]['lines']],
           ['Added: c.d · **bold** [x](javascript:alert(1)) · gauge', 'Changed: a.b: unit was GiB, now <img src=x onerror=alert(1)>; kind was gauge, now counter'])
-    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
     check('the box is in the waiting view, after the line', ids(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))), ['blueprint-approve-waiting', 'blueprint-usage-diff'])
     check('waiting view, first submission: only the line', ids(st(usage=U, groups=('devs',))), ['blueprint-approve-waiting'])
     check('no box on the card when nothing differs', 'blueprint-usage-diff' in ids(st(usage=U, approved=ok_approval(usage=U))), False)

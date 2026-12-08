@@ -806,6 +806,12 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-approve.py
           python3 scripts/test-blueprint-usage.py
+      - name: Blueprint onboarding, step 3 (Sandbox test) and the Approve gate, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-sandbox.py
 
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
