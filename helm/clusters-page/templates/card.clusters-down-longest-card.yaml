@@ -11,6 +11,7 @@ spec:
   keyExtras: [health, q, view]
   widgetData:
     title: "Down longest"
+    titleKey: app.clusters.overview.down-longest-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

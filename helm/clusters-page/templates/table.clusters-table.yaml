@@ -34,18 +34,25 @@ spec:
     columns:
     - valueKey: name
       title: Name
+      titleKey: app.clusters.column.name
     - valueKey: health
       title: Health
+      titleKey: app.clusters.column.health
     - valueKey: namespace
       title: Namespace
+      titleKey: app.clusters.column.namespace
     - valueKey: version
       title: K8s
+      titleKey: app.clusters.column.k8s
     - valueKey: blueprints
       title: Blueprints
+      titleKey: app.clusters.column.blueprints
     - valueKey: compositions
       title: Compos.
+      titleKey: app.clusters.column.compositions
     - valueKey: why
       title: Why
+      titleKey: app.clusters.column.why
     dataSource: []
   widgetDataTemplate:
   {{/* One row per cluster in view. `health` is a colored `tag` pill: stringValue = the state word, */}}
