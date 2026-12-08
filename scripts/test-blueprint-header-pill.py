@@ -215,7 +215,7 @@ ALERT_CASES = [
      {'title': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
       'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
     ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
-     {'title': "This blueprint is not being reconciled: its management policy can't be read",
+     {'title': "Changes to this blueprint aren't applied: its management policy can't be read",
       'description': "An admin fixes its management policy: the message names the value that can't be read.",
       'tag': 'ManagementPolicyInvalid', 'details': 'krateo.io/management-policy "Observe,Banana" does not parse'}),
     ('deletion policy invalid', [cm('Ready', 'False', 'DeletionPolicyInvalid', 'krateo.io/deletion-policy "keep" is neither delete nor orphan'),
