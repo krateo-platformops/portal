@@ -35,6 +35,7 @@ spec:
       subSecondaryText: '{where}'
       description: '{resource}'
       cardCta: Open trace
+      cardCtaKey: app.audit.records.open-trace
       navigateTo: '{href}'
       color:
         value: '{tone}'

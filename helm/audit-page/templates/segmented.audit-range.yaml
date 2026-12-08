@@ -15,6 +15,7 @@ spec:
   widgetData:
     queryParam: range
     ariaLabel: Range
+    ariaLabelKey: app.audit.toolbar.range-aria
     defaultValue: 24h
     size: small
     options:

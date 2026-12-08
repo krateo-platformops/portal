@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     title: Top namespaces
+    titleKey: app.audit.cards.top-namespaces
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

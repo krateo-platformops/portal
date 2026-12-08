@@ -16,6 +16,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     text: 'Newest first · the latest 200 in the range, 25 a page'
+    textKey: app.audit.records.table-caption
     type: secondary
   resourcesRefs:
     items: []

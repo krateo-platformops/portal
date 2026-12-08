@@ -14,6 +14,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     text: 'Completeness: changes made directly against the Kubernetes API, bypassing the portal, are not in this trail yet. A completeness signal comes with AUDIT-5 (installer#411).'
+    textKey: app.audit.records.completeness
     type: secondary
   resourcesRefs:
     items: []

@@ -1,0 +1,65 @@
+{
+  "keyPrefix": "app.audit.",
+  "fields": {
+    "Button/audit-ask-agentiko": {
+      "label": "app.audit.header.ask-agentiko"
+    },
+    "Card/audit-activity-card": {
+      "title": "app.audit.cards.activity"
+    },
+    "Card/audit-list-card": {
+      "title": "app.audit.records.title"
+    },
+    "Card/audit-namespaces-card": {
+      "title": "app.audit.cards.top-namespaces"
+    },
+    "Card/audit-outcomes-card": {
+      "title": "app.audit.cards.outcomes"
+    },
+    "Card/audit-users-card": {
+      "title": "app.audit.cards.top-users"
+    },
+    "Input/audit-search": {
+      "placeholder": "app.audit.toolbar.search-placeholder"
+    },
+    "Listy/audit-cards": {
+      "itemTemplate.cardCta": "app.audit.records.open-trace"
+    },
+    "PageHeader/audit-page-header": {
+      "title": "app.audit.header.title"
+    },
+    "Paragraph/audit-completeness": {
+      "text": "app.audit.records.completeness"
+    },
+    "Paragraph/audit-namespace-label": {
+      "text": "app.audit.toolbar.namespace-label"
+    },
+    "Paragraph/audit-range-label": {
+      "text": "app.audit.toolbar.range-label"
+    },
+    "Paragraph/audit-table-caption": {
+      "text": "app.audit.records.table-caption"
+    },
+    "Paragraph/audit-user-label": {
+      "text": "app.audit.toolbar.user-label"
+    },
+    "Segmented/audit-range": {
+      "ariaLabel": "app.audit.toolbar.range-aria"
+    },
+    "Segmented/audit-view": {
+      "ariaLabel": "app.audit.view.aria",
+      "options[0].label": "app.audit.view.summary",
+      "options[1].label": "app.audit.view.full-list"
+    },
+    "Table/audit-records": {
+      "columns[0].title": "app.audit.table.column-time",
+      "columns[1].title": "app.audit.table.column-user",
+      "columns[2].title": "app.audit.table.column-action",
+      "columns[3].title": "app.audit.table.column-resource",
+      "columns[4].title": "app.audit.table.column-name",
+      "columns[5].title": "app.audit.table.column-namespace",
+      "columns[6].title": "app.audit.table.column-outcome",
+      "columns[7].title": "app.audit.table.column-trace"
+    }
+  }
+}
