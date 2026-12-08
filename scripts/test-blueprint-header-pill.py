@@ -101,6 +101,13 @@ CASES = [
     ('derived name too long', [c('Ready', 'False', 'DerivedNameTooLong'), c('Synced', 'True', 'ReconcileSuccess')],
      'NotReady', 'red'),
     ('paused', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    # core-provider 2.13.164 (portal#728): Ready=Unknown/ReconcilePaused, written with Synced=False/ReconcilePaused when a paused definition has a pending edit.
+    ('paused, both rows', [c('Ready', 'Unknown', 'ReconcilePaused'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('paused, Ready row alone', [c('Ready', 'Unknown', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('paused over a failed Ready', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
+    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotReady', 'red'),
+    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotReady', 'red'),
     # The management-policy reasons (core-provider cd-ready-reasons.md, provider-runtime): a create the
     # policy withholds will not happen by itself (failed); an update it withholds leaves a working
     # definition (healthy); an unparseable policy or deletion policy is a Synced=False like any other.
@@ -116,6 +123,15 @@ CASES = [
     # A converging Ready=False whose pass failed is failed by Synced, and says so (portal#543).
     ('CONVERGING creating, synced false', [c('Ready', 'False', 'Creating'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'red'),
     ('ready unknown, no reason', [c('Ready', 'Unknown')], 'Unknown', 'orange'),
+]
+
+
+# (label, text in the pill program, its replacement, the cases that must then fail)
+PAUSE_MUTANTS = [
+    ('the Synced=False/ReconcilePaused guard removed', '($s.status == "False" and (cdSyncedPaused | index($s.reason // "")) != null)', 'false',
+     ['paused', 'paused over a failed Ready']),
+    ('the Ready-reason paused guard removed', ' or (cdSyncedPaused | index($r.reason // "")) != null then "paused"', ' then "paused"',
+     ['paused, Ready row alone']),
 ]
 
 
@@ -177,6 +193,13 @@ FAILED = ['Unavailable', 'RemoteChartUnreachable', 'SchemaDefaultContradiction',
           'DerivedNameTooLong', 'CreateWithheldByPolicy']
 
 
+DIGEST_MESSAGE = ('the controller for version 1.2.3 is stopped: its image 1.0.0 does not announce chart-digest (absent), '
+                  'so spec.chart.digest cannot be enforced')
+DIGEST_ACTION = ('The composition controller is stopped, so no composition of this blueprint is changed, until it runs an image that supports pinning '
+                 'a chart to one build: roll such an image (a held back image, or a target that cannot pull the new one, is the usual cause), or remove '
+                 'the pin from the blueprint. A blueprint that shares its controller with an older one must pin the same build as that one, or none.')
+
+
 def cm(type_, status, reason='', message=''):
     return {'type': type_, 'status': status, 'reason': reason, 'message': message}
 
@@ -187,6 +210,20 @@ ALERT_CASES = [
      {'title': "This blueprint can't be offered: a name derived from it is too long",
       'description': "Shorten the chart's name or its version, then publish it again.",
       'tag': 'DerivedNameTooLong', 'details': DERIVED_MESSAGE}),
+    # core-provider 2.13.164's failed reasons: the portal's title, core-provider's action and the condition's message, verbatim.
+    ('chart digest not enforceable', [cm('Ready', 'False', 'ChartDigestNotEnforceable', DIGEST_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
+     {'title': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
+      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
+    ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
+     {'title': "Changes to this blueprint aren't applied: its management policy can't be read",
+      'description': "An admin fixes its management policy: the message names the value that can't be read.",
+      'tag': 'ManagementPolicyInvalid', 'details': 'krateo.io/management-policy "Observe,Banana" does not parse'}),
+    ('deletion policy invalid', [cm('Ready', 'False', 'DeletionPolicyInvalid', 'krateo.io/deletion-policy "keep" is neither delete nor orphan'),
+                                 cm('Synced', 'False', 'DeletionPolicyInvalid')],
+     {'title': "This blueprint's deletion policy is not valid", 'description': 'An admin sets its deletion policy to delete or orphan.',
+      'tag': 'DeletionPolicyInvalid', 'details': 'krateo.io/deletion-policy "keep" is neither delete nor orphan'}),
+    ('NONE paused, Ready=Unknown/ReconcilePaused alone', [cm('Ready', 'Unknown', 'ReconcilePaused')], None),
+    ('NONE paused, both rows', [cm('Ready', 'Unknown', 'ReconcilePaused'), cm('Synced', 'False', 'ReconcilePaused')], None),
     ('a failed reason the JSON does not list', [cm('Ready', 'False', 'SomethingNew2028', 'the new reason says why')],
      {'title': GENERIC, 'description': '', 'tag': 'SomethingNew2028', 'details': 'the new reason says why'}),
     ('NONE ready', [cm('Ready', 'True', 'Available'), cm('Synced', 'True', 'ReconcileSuccess')], None),
@@ -311,6 +348,16 @@ def main():
     if old != converging:
         print(f'FAIL control: without the verdict table the pill failed {old}, expected exactly {converging}')
         return 1
+    # Controls: each guard of the paused state, removed in turn, must fail the cases that need it (portal#728).
+    for label, old, new, want in PAUSE_MUTANTS:
+        if program.count(old) != 1:
+            print(f'FAIL control: {label}: the guard is not in the pill program exactly once')
+            return 1
+        lost = failures(program.replace(old, new), verbose=False)
+        if lost != want:
+            print(f'FAIL control: {label}: the pill failed {lost}, expected exactly {want}')
+            return 1
+    print(f'[PASS] controls: each of the {len(PAUSE_MUTANTS)} paused guards, removed, fails the paused cases that need it')
     print(f'[PASS] control: without core-provider\'s verdicts, the {len(converging)} converging cases read NotReady')
     bad = failures(program, verbose=True)
     print(f'{len(CASES) - len(bad)}/{len(CASES)} blueprint pill cases ok')
