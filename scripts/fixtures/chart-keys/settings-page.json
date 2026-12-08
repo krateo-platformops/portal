@@ -1,0 +1,247 @@
+{
+  "fields": {
+    "Alert/settings-language-failed-alert": {
+      "description": "app.settings.language-failed.description",
+      "title": "app.settings.language-failed.title"
+    },
+    "Alert/settings-theme-failed-alert": {
+      "description": "app.settings.theme-failed.description",
+      "title": "app.settings.theme-failed.title"
+    },
+    "Alert/settings-theme-logo-note": {
+      "title": "app.settings.theme-form.logo-note"
+    },
+    "Button/access-revoke": {
+      "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
+      "actions.rest[0].successMessage": "app.settings.access-revoke.success"
+    },
+    "Button/settings-theme-reset": {
+      "actions.rest[0].confirmation.message": "app.settings.theme-reset.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.theme-reset.confirm-ok",
+      "actions.rest[0].confirmation.title": "app.settings.theme-reset.confirm-title",
+      "actions.rest[0].errorMessage": "app.settings.theme-reset.error",
+      "actions.rest[0].successMessage": "app.settings.theme-reset.success",
+      "label": "app.settings.theme-reset.label"
+    },
+    "Button/settings-theme-retry": {
+      "label": "app.settings.theme-failed.retry"
+    },
+    "Button/settings-user-create-cta": {
+      "label": "app.settings.users.add"
+    },
+    "Card/access-grant-card": {
+      "title": "app.settings.access-grant.title"
+    },
+    "Card/access-grants-card": {
+      "title": "app.settings.access-grants.title"
+    },
+    "Card/access-preview-card": {
+      "title": "app.settings.access-preview.title"
+    },
+    "Card/settings-language-card": {
+      "title": "app.settings.language.title"
+    },
+    "Card/settings-portal-card": {
+      "extra": "app.settings.install-time.extra",
+      "title": "app.settings.portal.title"
+    },
+    "Card/settings-signin-card": {
+      "extra": "app.settings.install-time.extra",
+      "title": "app.settings.signin.title"
+    },
+    "Card/settings-signinpage-card": {
+      "extra": "app.settings.install-time.extra",
+      "title": "app.settings.signinpage.title"
+    },
+    "Card/settings-theme-card": {
+      "title": "app.settings.theme.title"
+    },
+    "Card/settings-users-card": {
+      "title": "app.settings.users.title"
+    },
+    "ColorPicker/settings-theme-colour-border": {
+      "label": "app.settings.theme-field.colour-border",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-colour-card": {
+      "label": "app.settings.theme-field.colour-card",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-colour-page": {
+      "label": "app.settings.theme-field.colour-page",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-colour-primary": {
+      "label": "app.settings.theme-field.colour-primary",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-colour-text": {
+      "label": "app.settings.theme-field.colour-text",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-menu-hover": {
+      "label": "app.settings.theme-field.menu-hover",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-menu-item": {
+      "label": "app.settings.theme-field.menu-item",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-menu-selected": {
+      "label": "app.settings.theme-field.menu-selected",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-menu-selected-bg": {
+      "label": "app.settings.theme-field.menu-selected-bg",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-sidebar-end": {
+      "label": "app.settings.theme-field.sidebar-end",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "ColorPicker/settings-theme-sidebar-start": {
+      "label": "app.settings.theme-field.sidebar-start",
+      "placeholder": "app.settings.theme-form.default"
+    },
+    "Divider/settings-theme-section-appearance-title": {
+      "label": "app.settings.theme-section.appearance"
+    },
+    "Divider/settings-theme-section-colours-title": {
+      "label": "app.settings.theme-section.colours"
+    },
+    "Divider/settings-theme-section-logo-title": {
+      "label": "app.settings.theme-section.logo"
+    },
+    "Divider/settings-theme-section-menu-title": {
+      "label": "app.settings.theme-section.menu"
+    },
+    "Divider/settings-theme-section-sidebar-title": {
+      "label": "app.settings.theme-section.sidebar"
+    },
+    "Form/access-grant": {
+      "actions.rest[0].errorMessage": "app.settings.access-grant.error",
+      "actions.rest[0].successMessage": "app.settings.access-grant.success",
+      "buttonConfig.primary.label": "app.settings.access-grant.submit"
+    },
+    "Form/settings-language-form": {
+      "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.language.save",
+      "actions.rest[0].confirmation.title": "app.settings.language.confirm-title",
+      "actions.rest[0].successMessage": "app.settings.language.saved",
+      "buttonConfig.primary.label": "app.settings.language.save",
+      "buttonConfig.secondary.label": "app.settings.form.discard"
+    },
+    "Form/settings-theme-form": {
+      "actions.rest[0].confirmation.message": "app.settings.theme-form.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.theme-form.save",
+      "actions.rest[0].confirmation.title": "app.settings.theme-form.confirm-title",
+      "actions.rest[0].successMessage": "app.settings.theme-form.saved",
+      "actions.rest[1].confirmation.message": "app.settings.theme-form.confirm-message",
+      "actions.rest[1].confirmation.okLabel": "app.settings.theme-form.save",
+      "actions.rest[1].confirmation.title": "app.settings.theme-form.confirm-title",
+      "actions.rest[1].successMessage": "app.settings.theme-form.saved",
+      "buttonConfig.primary.label": "app.settings.theme-form.save",
+      "buttonConfig.secondary.label": "app.settings.form.discard"
+    },
+    "Form/settings-user-create": {
+      "actions.rest[0].errorMessage": "app.settings.user-create.error",
+      "actions.rest[0].successMessage": "app.settings.user-create.success",
+      "buttonConfig.primary.label": "app.settings.user-create.submit",
+      "buttonConfig.secondary.label": "app.settings.user-create.cancel",
+      "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",
+      "schema.properties.avatarURL.title": "app.settings.user-fields.avatar-title",
+      "schema.properties.displayName.description": "app.settings.user-fields.display-name-description",
+      "schema.properties.displayName.title": "app.settings.user-fields.display-name-title",
+      "schema.properties.group.description": "app.settings.user-fields.group-description",
+      "schema.properties.group.title": "app.settings.user-fields.group-title",
+      "schema.properties.password.description": "app.settings.user-fields.password-description",
+      "schema.properties.password.title": "app.settings.user-fields.password-title",
+      "schema.properties.username.description": "app.settings.user-fields.username-description",
+      "schema.properties.username.title": "app.settings.user-fields.username-title"
+    },
+    "Input/settings-theme-font-family": {
+      "label": "app.settings.theme-field.font-family"
+    },
+    "Input/settings-theme-logo-alt": {
+      "label": "app.settings.theme-field.logo-alt"
+    },
+    "Input/settings-theme-logo-url": {
+      "label": "app.settings.theme-field.logo-url"
+    },
+    "InputNumber/settings-theme-font-size": {
+      "label": "app.settings.theme-field.font-size"
+    },
+    "Markdown/settings-audit-trail-link": {
+      "markdown": "app.settings.audit-trail.link"
+    },
+    "PageHeader/settings-page-header": {
+      "subtitle": "app.settings.header.subtitle",
+      "title": "app.settings.header.title"
+    },
+    "PageHeader/settings-user-create-page-header": {
+      "subtitle": "app.settings.user-create.subtitle",
+      "title": "app.settings.users.add"
+    },
+    "Paragraph/access-detail-title": {
+      "text": "app.settings.access-grant.persona"
+    },
+    "Paragraph/settings-language-intro": {
+      "text": "app.settings.language.intro"
+    },
+    "Paragraph/settings-platform-footnote": {
+      "text": "app.settings.platform.footnote"
+    },
+    "Paragraph/settings-signin-note": {
+      "text": "app.settings.signin.note"
+    },
+    "Paragraph/settings-theme-intro": {
+      "text": "app.settings.theme.intro"
+    },
+    "Paragraph/settings-theme-preview-hint": {
+      "text": "app.settings.theme-preview.hint"
+    },
+    "Paragraph/settings-theme-preview-title": {
+      "text": "app.settings.theme-preview.title"
+    },
+    "Paragraph/settings-users-note": {
+      "text": "app.settings.users.note"
+    },
+    "Radio/settings-theme-mode": {
+      "label": "app.settings.theme-field.mode",
+      "options[0].label": "app.settings.theme-mode.light",
+      "options[1].label": "app.settings.theme-mode.dark"
+    },
+    "Select/access-ns-select": {
+      "label": "app.settings.access-grant.namespace-label"
+    },
+    "Select/settings-language-default": {
+      "label": "app.settings.language.default"
+    },
+    "Table/access-grants": {
+      "columns[0].title": "app.settings.grants-columns.namespace",
+      "columns[1].title": "app.settings.grants-columns.subject",
+      "columns[2].title": "app.settings.grants-columns.permissions",
+      "columns[3].title": "app.settings.grants-columns.granted"
+    },
+    "Table/access-preview": {
+      "columns[0].title": "app.settings.preview-columns.capability",
+      "columns[1].title": "app.settings.preview-columns.scope",
+      "columns[2].title": "app.settings.preview-columns.access"
+    },
+    "Table/settings-users": {
+      "columns[0].title": "app.settings.users-columns.user",
+      "columns[1].title": "app.settings.users-columns.groups",
+      "columns[2].title": "app.settings.users-columns.managed-grants",
+      "columns[3].title": "app.settings.users-columns.source"
+    },
+    "Tabs/settings-tabs": {
+      "items[0].label": "app.settings.tabs.users",
+      "items[1].label": "app.settings.tabs.platform"
+    },
+    "ThemePreview/settings-theme-preview": {
+      "body": "app.settings.theme-preview.body",
+      "buttonLabel": "app.settings.theme-preview.button"
+    }
+  },
+  "keyPrefix": "app.settings."
+}
