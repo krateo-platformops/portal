@@ -21,12 +21,38 @@ spec:
     - alerts
     - descriptions
     - buttons
-    items:
-    - resourceRefId: blueprint-approve-done
-    - resourceRefId: blueprint-approve-summary
-    - resourceRefId: blueprint-approve-continue-expose
+    - paragraphs
+    - flexes
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "blueprint-approve-done" } ] + (if (.approval.contractFail // null) != null then [ { resourceRefId: "blueprint-approve-contract-failed" } ] + (if (.approval.contractFail.explain // "") != "" then [ { resourceRefId: "blueprint-approve-explain" } ] else [] end) elif (.approval.contractInfo // null) != null then [ { resourceRefId: "blueprint-approve-contract-info" } ] else [] end) + [ { resourceRefId: "blueprint-approve-summary" } ] + (if (.approval.contractFail // null) != null or (.approval.contractInfo // null) != null then [ { resourceRefId: "blueprint-contract-rerun-box" } ] else [] end) + [ { resourceRefId: "blueprint-approve-continue-expose" } ] }'
   resourcesRefs:
     items:
+    - id: blueprint-approve-contract-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-contract-failed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-approve-explain
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-explain
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-approve-contract-info
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-contract-info
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-contract-rerun-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-rerun-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: blueprint-approve-done
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-approve-done

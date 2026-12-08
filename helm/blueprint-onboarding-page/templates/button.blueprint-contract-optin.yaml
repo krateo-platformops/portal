@@ -27,7 +27,7 @@ spec:
         payload: {}
         confirmation:
           title: Opt the blueprint in to contract v2?
-          message: This adds contract.version v2 to the record of the blueprint. The platform then treats it as a v2 blueprint.
+          message: This adds contract.version v2 to the record of the blueprint. The sandbox test then has to prove the contract for the digest before Approve is available.
           okLabel: Opt in
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
@@ -35,7 +35,7 @@ spec:
   - forPath: actions.rest[0].confirmation.title
     expression: '${ "Opt " + .name + " in to contract v2?" }'
   - forPath: actions.rest[0].confirmation.message
-    expression: '${ "This adds contract.version v2 to the record of " + .name + ". The platform then treats it as a v2 blueprint." }'
+    expression: '${ "This adds contract.version v2 to the record of " + .name + ". The sandbox test then has to prove the contract for the digest before Approve is available." }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

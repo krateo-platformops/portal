@@ -1,0 +1,43 @@
+{{/* Re-run test (C6, C7): the existing sandbox Run on the approved digest: ONE create of the ConfigMap `run-<blueprint>` in the sandbox namespace as the caller, with the one data key `blueprint` (see button.blueprint-sandbox-run); the version, digest and values are the validated record's, so the run is on the same digest. A successful run needs no re-approval (rule 18 applies only when an approval is written). The redirect shows the run on step 3. A refusal or an already-requested run is the toast (blueprint.sandboxRefusal). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-rerun
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Re-run test
+    type: default
+    clickActionId: rerun
+    actions:
+      rest:
+      - id: rerun
+        type: rest
+        resourceRefId: create-run
+        headers:
+        - 'Content-Type: application/json'
+        errorMessage: '${ {{ include "blueprint.sandboxRefusal" . }}  }'
+        payload: {}
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ .contract.retest.payload }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "${ \"/blueprints/onboard?name=" + .name + "&step=sandbox&run=r\" + (.response.metadata.uid | tostring | gsub(\"-\"; \"\") | .[0:12]) }" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.contract.retest.can == true and (.username // "") != "") ] }'
+    template:
+      id: create-run
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.sandboxNamespace }}
+      name: ${ "run-" + .name }
+      verb: POST
