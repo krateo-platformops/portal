@@ -12,10 +12,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Validation notes
+    titleKey: app.reviews.run-notes.title
     titleVariant: eyebrow
     variant: outlined
     size: small
     extra: "verbatim from status.conditions"
+    extraKey: app.reviews.run-notes.extra
     items:
     - resourceRefId: review-run-notes-list
   resourcesRefs:

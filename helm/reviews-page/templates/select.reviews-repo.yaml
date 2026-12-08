@@ -16,12 +16,16 @@ spec:
   widgetData:
     name: repo
     label: Target repo
+    labelKey: app.reviews.repo.label
     queryParam: repo
     mode: multiple
     prefix: Target repo
+    prefixKey: app.reviews.repo.prefix
     placeholder: All
+    placeholderKey: app.reviews.filters.all
     size: small
     panelFooter: Counted in the state picked, under the other filters
+    panelFooterKey: app.reviews.filters.panel-footer
     options: []
   widgetDataTemplate:
   - forPath: options

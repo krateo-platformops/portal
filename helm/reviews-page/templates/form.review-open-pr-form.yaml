@@ -40,6 +40,7 @@ spec:
     buttonConfig:
       primary:
         label: Open change request
+        labelKey: app.reviews.open-pr.label
     actions:
       rest:
         - id: open-pr
@@ -49,6 +50,7 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: The change request was requested. It opens when the publish chain has run.
+          successMessageKey: app.reviews.open-pr.success
           ops:
             - resourceRefId: create-builder-publish
               payload: {}

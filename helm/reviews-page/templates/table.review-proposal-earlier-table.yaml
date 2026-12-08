@@ -18,11 +18,14 @@ spec:
     columns:
     - valueKey: title
       title: Proposal
+      titleKey: app.reviews.columns.proposal
       minWidth: 220
     - valueKey: run
       title: Run
+      titleKey: app.reviews.columns.run
     - valueKey: created
       title: Proposed
+      titleKey: app.reviews.columns.proposed
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

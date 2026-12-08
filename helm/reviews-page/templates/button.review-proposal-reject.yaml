@@ -10,6 +10,7 @@ spec:
   keyExtras: [name]
   widgetData:
     label: Reject
+    labelKey: app.reviews.reject.label
     type: default
     icon: fa-xmark
     clickActionId: open-reject
@@ -19,6 +20,7 @@ spec:
           type: openDrawer
           resourceRefId: review-reject
           title: Reject this proposal
+          titleKey: app.reviews.reject.drawer-title
           size: default
   resourcesRefs:
     items:

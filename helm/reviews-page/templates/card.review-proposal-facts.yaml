@@ -10,6 +10,7 @@ spec:
 
   widgetData:
     title: Proposal
+    titleKey: app.reviews.proposal-facts.title
     titleVariant: eyebrow
     variant: outlined
     size: small

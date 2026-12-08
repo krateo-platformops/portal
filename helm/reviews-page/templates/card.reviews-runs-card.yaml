@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     title: Recent runs
+    titleKey: app.reviews.runs.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

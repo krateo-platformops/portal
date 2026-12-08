@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Record as change request open
+    labelKey: app.reviews.record.label
     type: default
     icon: fa-code-pull-request
     clickActionId: record
@@ -26,6 +27,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Recorded as change request open
+          successMessageKey: app.reviews.record.success
           payload: {}
   widgetDataTemplate:
     - forPath: actions.rest[0].payload

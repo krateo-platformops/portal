@@ -18,6 +18,7 @@ spec:
     allowedResources:
     - buttons
     ariaLabel: More actions
+    ariaLabelKey: app.reviews.more-actions.aria
     placement: bottomRight
     items: []
   widgetDataTemplate:

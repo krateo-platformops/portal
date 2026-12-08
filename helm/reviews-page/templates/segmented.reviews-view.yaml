@@ -14,12 +14,15 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Proposals view
+    ariaLabelKey: app.reviews.view.aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.reviews.view.summary
     - value: table
       label: Full list
+      labelKey: app.reviews.view.full-list
   resourcesRefs:
     items: []

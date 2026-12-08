@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Proposals
+    titleKey: app.reviews.proposals.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: reviews-view

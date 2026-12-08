@@ -12,6 +12,7 @@ spec:
   keyExtras: [name]
   widgetData:
     label: Open change request
+    labelKey: app.reviews.open-pr.label
     type: primary
     icon: fa-code-pull-request
     clickActionId: open-dialog
@@ -21,6 +22,7 @@ spec:
           type: openDrawer
           resourceRefId: review-open-pr
           title: Open a change request
+          titleKey: app.reviews.open-pr.drawer-title
           size: large
   resourcesRefs:
     items:
