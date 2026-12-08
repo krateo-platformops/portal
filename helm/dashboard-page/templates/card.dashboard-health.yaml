@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Health of compositions
+    titleKey: app.dashboard.health.title
     titleVariant: eyebrow
     variant: outlined
     extra: ""
