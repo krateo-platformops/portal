@@ -1,0 +1,749 @@
+{
+  "keyPrefix": "app.observability.",
+  "renders": [
+    {
+      "fields": {
+        "Alert/obs-slo-layout-changed": {
+          "description": "app.observability.slo-layout.description",
+          "title": "app.observability.slo-layout.title"
+        },
+        "Button/component-detail-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Button/component-detail-restart": {
+          "label": "app.observability.component.restart"
+        },
+        "Button/observability-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Button/trace-detail-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Card/card-component-detail-conditions": {
+          "title": "app.observability.component.conditions"
+        },
+        "Card/card-component-detail-events": {
+          "title": "app.observability.component.events"
+        },
+        "Card/card-component-detail-overview": {
+          "title": "app.observability.component.overview"
+        },
+        "Card/card-component-detail-pods": {
+          "title": "app.observability.component.pods"
+        },
+        "Card/card-trace-detail-spans": {
+          "title": "app.observability.spans.title"
+        },
+        "Card/card-trace-detail-topology": {
+          "title": "app.observability.trace.services"
+        },
+        "Card/obs-by-kind-card": {
+          "title": "app.observability.by-kind.title"
+        },
+        "Card/obs-by-namespace-card": {
+          "title": "app.observability.by-namespace.title"
+        },
+        "Card/obs-components-by-state-card": {
+          "title": "app.observability.by-state.title"
+        },
+        "Card/obs-components-list-card": {
+          "title": "app.observability.components.title"
+        },
+        "Card/obs-components-readiness-card": {
+          "title": "app.observability.components.readiness"
+        },
+        "Card/obs-errors-by-service-card": {
+          "title": "app.observability.errors-by-service.title"
+        },
+        "Card/obs-recon-by-state-card": {
+          "title": "app.observability.by-state.title"
+        },
+        "Card/obs-recon-list-card": {
+          "title": "app.observability.compositions.title"
+        },
+        "Card/obs-resource-card": {
+          "title": "app.observability.top-pods.title"
+        },
+        "Card/obs-resource-trend-card": {
+          "extra": "app.observability.resource-trend.extra",
+          "title": "app.observability.resource-trend.title"
+        },
+        "Card/obs-slo-abandoned-card": {
+          "headerLeft": "app.observability.slo-trend.abandoned-note",
+          "title": "app.observability.slo-trend.abandoned-title"
+        },
+        "Card/obs-slo-api-fail-card": {
+          "headerLeft": "app.observability.slo-trend.api-fail-note",
+          "title": "app.observability.slo-trend.api-fail-title"
+        },
+        "Card/obs-slo-api-p95-card": {
+          "headerLeft": "app.observability.slo-trend.api-p95-note",
+          "title": "app.observability.slo-trend.api-p95-title"
+        },
+        "Card/obs-slo-attrs-card": {
+          "headerLeft": "app.observability.slo-trend.attrs-note",
+          "title": "app.observability.slo-trend.attrs-title"
+        },
+        "Card/obs-slo-latency-card": {
+          "title": "app.observability.slo.latency-title"
+        },
+        "Card/obs-slo-names-card": {
+          "headerLeft": "app.observability.slo-trend.names-note",
+          "title": "app.observability.slo-trend.names-title"
+        },
+        "Card/obs-slo-spans-card": {
+          "headerLeft": "app.observability.slo-trend.spans-note",
+          "title": "app.observability.slo-trend.spans-title"
+        },
+        "Card/obs-slo-ui-p95-card": {
+          "headerLeft": "app.observability.slo-trend.ui-p95-note",
+          "title": "app.observability.slo-trend.ui-p95-title"
+        },
+        "Card/obs-slo-wf-4xx-card": {
+          "headerLeft": "app.observability.slo-trend.wf-4xx-note",
+          "title": "app.observability.slo-trend.wf-4xx-title"
+        },
+        "Card/obs-slo-wf-fail-card": {
+          "headerLeft": "app.observability.slo-trend.wf-fail-note",
+          "title": "app.observability.slo-trend.wf-fail-title"
+        },
+        "Card/obs-traces-by-service-card": {
+          "title": "app.observability.by-service.title"
+        },
+        "Card/obs-traces-by-status-card": {
+          "title": "app.observability.by-status.title"
+        },
+        "Card/obs-traces-list-card": {
+          "title": "app.observability.spans.title"
+        },
+        "Card/obs-traces-slowest-card": {
+          "title": "app.observability.slowest-spans.title"
+        },
+        "Form/component-detail-scale": {
+          "actions.rest[0].successMessage": "app.observability.component.scaled",
+          "buttonConfig.primary.label": "app.observability.component.scale"
+        },
+        "Input/obs-search": {
+          "placeholder": "app.observability.search.placeholder"
+        },
+        "LineChart/obs-resource-usage-cpu": {
+          "axis.y.title": "app.observability.axis.cores",
+          "title": "app.observability.resource-usage.cpu"
+        },
+        "LineChart/obs-resource-usage-mem": {
+          "axis.y.title": "app.observability.axis.gib",
+          "title": "app.observability.resource-usage.memory"
+        },
+        "LineChart/obs-slo-abandoned": {
+          "axis.y.title": "app.observability.slo-trend.abandoned-axis"
+        },
+        "LineChart/obs-slo-api-fail": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.api-fail-target",
+          "axis.y.title": "app.observability.slo-trend.api-fail-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
+        },
+        "LineChart/obs-slo-api-p95": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.api-p95-target",
+          "axis.y.title": "app.observability.slo-trend.api-p95-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-interval",
+          "tooltipFields[1].label": "app.observability.slo-trend.tip-calls",
+          "tooltipFields[2].label": "app.observability.slo-trend.tip-note"
+        },
+        "LineChart/obs-slo-attrs": {
+          "axis.y.title": "app.observability.slo-trend.attrs-axis"
+        },
+        "LineChart/obs-slo-names": {
+          "axis.y.title": "app.observability.slo-trend.names-axis"
+        },
+        "LineChart/obs-slo-spans": {
+          "axis.y.title": "app.observability.slo-trend.spans-axis"
+        },
+        "LineChart/obs-slo-ui-p95": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.ui-p95-target",
+          "axis.y.title": "app.observability.slo-trend.ui-p95-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-interval",
+          "tooltipFields[1].label": "app.observability.slo-trend.tip-calls",
+          "tooltipFields[2].label": "app.observability.slo-trend.tip-note"
+        },
+        "LineChart/obs-slo-wf-4xx": {
+          "axis.y.title": "app.observability.slo-trend.wf-4xx-axis"
+        },
+        "LineChart/obs-slo-wf-fail": {
+          "axis.y.title": "app.observability.slo-trend.wf-fail-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
+        },
+        "Listy/obs-components-cards": {
+          "itemTemplate.cardCta": "app.observability.open.component"
+        },
+        "Listy/obs-error-log-list": {
+          "itemTemplate.cardCta": "app.observability.open.logs"
+        },
+        "Listy/obs-recon-cards": {
+          "itemTemplate.cardCta": "app.observability.open.composition"
+        },
+        "Listy/obs-traces-cards": {
+          "itemTemplate.cardCta": "app.observability.open.trace"
+        },
+        "Markdown/trace-detail-note": {
+          "markdown": "app.observability.trace.note"
+        },
+        "PageHeader/observability-page-header": {
+          "title": "app.observability.header.title"
+        },
+        "Paragraph/obs-limit-label": {
+          "text": "app.observability.limit.label"
+        },
+        "Paragraph/obs-range-label": {
+          "text": "app.observability.range.label"
+        },
+        "Paragraph/obs-sec-components-desc": {
+          "text": "app.observability.components.description"
+        },
+        "Paragraph/obs-sec-logs-desc": {
+          "text": "app.observability.logs.description"
+        },
+        "Paragraph/obs-sec-pins-desc": {
+          "text": "app.observability.pins.description"
+        },
+        "Paragraph/obs-sec-pins-label": {
+          "text": "app.observability.pins.label"
+        },
+        "Paragraph/obs-sec-traces-desc": {
+          "text": "app.observability.traces.description"
+        },
+        "Paragraph/obs-slo-desc": {
+          "text": "app.observability.slo.description"
+        },
+        "Paragraph/obs-slo-trend-note": {
+          "text": "app.observability.slo.trend-note"
+        },
+        "Paragraph/obs-traces-service-label": {
+          "text": "app.observability.traces.service-label"
+        },
+        "Paragraph/obs-traces-user-label": {
+          "text": "app.observability.traces.user-label"
+        },
+        "Table/component-detail-pods": {
+          "columns[0].title": "app.observability.columns.pod",
+          "columns[1].title": "app.observability.columns.ready",
+          "columns[2].title": "app.observability.columns.restarts",
+          "columns[3].title": "app.observability.columns.state",
+          "columns[4].title": "app.observability.columns.age",
+          "columns[5].title": "app.observability.columns.image"
+        },
+        "Table/obs-components": {
+          "columns[0].title": "app.observability.columns.component",
+          "columns[1].title": "app.observability.columns.ready",
+          "columns[2].title": "app.observability.columns.image"
+        },
+        "Table/obs-log-stream": {
+          "columns[0].title": "app.observability.columns.time",
+          "columns[1].title": "app.observability.columns.service",
+          "columns[2].title": "app.observability.columns.level",
+          "columns[3].title": "app.observability.columns.message"
+        },
+        "Table/obs-slo-latency": {
+          "columns[0].title": "app.observability.columns.objective",
+          "columns[1].title": "app.observability.columns.target",
+          "columns[2].title": "app.observability.columns.p95-falls-in",
+          "columns[3].title": "app.observability.columns.samples"
+        },
+        "Table/obs-traces": {
+          "columns[0].title": "app.observability.columns.time-utc",
+          "columns[1].title": "app.observability.columns.service",
+          "columns[2].title": "app.observability.columns.span",
+          "columns[3].title": "app.observability.columns.duration",
+          "columns[4].title": "app.observability.columns.user",
+          "columns[5].title": "app.observability.columns.status",
+          "columns[6].title": "app.observability.columns.trace"
+        },
+        "Table/platform-pins": {
+          "columns[0].title": "app.observability.columns.component",
+          "columns[1].title": "app.observability.columns.pinned-version",
+          "columns[2].title": "app.observability.columns.tier",
+          "columns[3].title": "app.observability.columns.feature",
+          "columns[4].title": "app.observability.columns.custom-values"
+        },
+        "Tabs/obs-main": {
+          "items[0].label": "app.observability.tabs.reconciliation",
+          "items[1].label": "app.observability.tabs.telemetry",
+          "items[2].label": "app.observability.tabs.components",
+          "items[3].label": "app.observability.tabs.traces",
+          "items[4].label": "app.observability.tabs.slos"
+        }
+      },
+      "name": "default",
+      "set": {}
+    },
+    {
+      "fields": {
+        "Alert/obs-slo-layout-changed": {
+          "description": "app.observability.slo-layout.description",
+          "title": "app.observability.slo-layout.title"
+        },
+        "Button/component-detail-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Button/component-detail-restart": {
+          "label": "app.observability.component.restart"
+        },
+        "Button/obs-console-link": {
+          "label": "app.observability.console.label"
+        },
+        "Button/observability-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Button/trace-detail-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.label"
+        },
+        "Button/trace-detail-hyperdx-link": {
+          "label": "app.observability.trace.hyperdx"
+        },
+        "Card/card-component-detail-conditions": {
+          "title": "app.observability.component.conditions"
+        },
+        "Card/card-component-detail-events": {
+          "title": "app.observability.component.events"
+        },
+        "Card/card-component-detail-overview": {
+          "title": "app.observability.component.overview"
+        },
+        "Card/card-component-detail-pods": {
+          "title": "app.observability.component.pods"
+        },
+        "Card/card-trace-detail-spans": {
+          "title": "app.observability.spans.title"
+        },
+        "Card/card-trace-detail-topology": {
+          "title": "app.observability.trace.services"
+        },
+        "Card/obs-by-kind-card": {
+          "title": "app.observability.by-kind.title"
+        },
+        "Card/obs-by-namespace-card": {
+          "title": "app.observability.by-namespace.title"
+        },
+        "Card/obs-components-by-state-card": {
+          "title": "app.observability.by-state.title"
+        },
+        "Card/obs-components-list-card": {
+          "title": "app.observability.components.title"
+        },
+        "Card/obs-components-readiness-card": {
+          "title": "app.observability.components.readiness"
+        },
+        "Card/obs-errors-by-service-card": {
+          "title": "app.observability.errors-by-service.title"
+        },
+        "Card/obs-latency-card": {
+          "title": "app.observability.latency.title"
+        },
+        "Card/obs-phases-card": {
+          "title": "app.observability.phases.title"
+        },
+        "Card/obs-recon-by-state-card": {
+          "title": "app.observability.by-state.title"
+        },
+        "Card/obs-recon-list-card": {
+          "title": "app.observability.compositions.title"
+        },
+        "Card/obs-resource-card": {
+          "title": "app.observability.top-pods.title"
+        },
+        "Card/obs-resource-trend-card": {
+          "extra": "app.observability.resource-trend.extra",
+          "title": "app.observability.resource-trend.title"
+        },
+        "Card/obs-slo-abandoned-card": {
+          "headerLeft": "app.observability.slo-trend.abandoned-note",
+          "title": "app.observability.slo-trend.abandoned-title"
+        },
+        "Card/obs-slo-api-fail-card": {
+          "headerLeft": "app.observability.slo-trend.api-fail-note",
+          "title": "app.observability.slo-trend.api-fail-title"
+        },
+        "Card/obs-slo-api-p95-card": {
+          "headerLeft": "app.observability.slo-trend.api-p95-note",
+          "title": "app.observability.slo-trend.api-p95-title"
+        },
+        "Card/obs-slo-attrs-card": {
+          "headerLeft": "app.observability.slo-trend.attrs-note",
+          "title": "app.observability.slo-trend.attrs-title"
+        },
+        "Card/obs-slo-latency-card": {
+          "title": "app.observability.slo.latency-title"
+        },
+        "Card/obs-slo-names-card": {
+          "headerLeft": "app.observability.slo-trend.names-note",
+          "title": "app.observability.slo-trend.names-title"
+        },
+        "Card/obs-slo-spans-card": {
+          "headerLeft": "app.observability.slo-trend.spans-note",
+          "title": "app.observability.slo-trend.spans-title"
+        },
+        "Card/obs-slo-ui-p95-card": {
+          "headerLeft": "app.observability.slo-trend.ui-p95-note",
+          "title": "app.observability.slo-trend.ui-p95-title"
+        },
+        "Card/obs-slo-wf-4xx-card": {
+          "headerLeft": "app.observability.slo-trend.wf-4xx-note",
+          "title": "app.observability.slo-trend.wf-4xx-title"
+        },
+        "Card/obs-slo-wf-fail-card": {
+          "headerLeft": "app.observability.slo-trend.wf-fail-note",
+          "title": "app.observability.slo-trend.wf-fail-title"
+        },
+        "Card/obs-throughput-card": {
+          "title": "app.observability.throughput.title"
+        },
+        "Card/obs-traces-by-service-card": {
+          "title": "app.observability.by-service.title"
+        },
+        "Card/obs-traces-by-status-card": {
+          "title": "app.observability.by-status.title"
+        },
+        "Card/obs-traces-list-card": {
+          "title": "app.observability.spans.title"
+        },
+        "Card/obs-traces-slowest-card": {
+          "title": "app.observability.slowest-spans.title"
+        },
+        "Card/sp-card-authz-memo": {
+          "title": "app.observability.sp-authz.title"
+        },
+        "Card/sp-card-build-version": {
+          "title": "app.observability.sp-build.title"
+        },
+        "Card/sp-card-cache-evictions": {
+          "title": "app.observability.sp-cache.evictions"
+        },
+        "Card/sp-card-cache-size": {
+          "title": "app.observability.sp-cache.occupancy"
+        },
+        "Card/sp-card-dep-evictions": {
+          "title": "app.observability.sp-dep.evictions"
+        },
+        "Card/sp-card-dep-health": {
+          "title": "app.observability.sp-dep.health"
+        },
+        "Card/sp-card-dep-marks": {
+          "title": "app.observability.sp-dep.marks-records"
+        },
+        "Card/sp-card-fallthrough": {
+          "title": "app.observability.sp-fallthrough.title"
+        },
+        "Card/sp-card-fallthrough-reasons": {
+          "title": "app.observability.sp-fallthrough.reasons"
+        },
+        "Card/sp-card-http-mean": {
+          "title": "app.observability.sp-http.mean"
+        },
+        "Card/sp-card-http-p95": {
+          "title": "app.observability.sp-http.p95"
+        },
+        "Card/sp-card-http-status": {
+          "title": "app.observability.sp-http.status"
+        },
+        "Card/sp-card-informer-freshness": {
+          "title": "app.observability.sp-informer.freshness"
+        },
+        "Card/sp-card-informer-states": {
+          "title": "app.observability.sp-informer.states"
+        },
+        "Card/sp-card-l1-lookups": {
+          "title": "app.observability.sp-l1.lookups"
+        },
+        "Card/sp-card-log-levels": {
+          "title": "app.observability.sp-log.levels"
+        },
+        "Card/sp-card-pod-uptime": {
+          "title": "app.observability.sp-pod.uptime"
+        },
+        "Card/sp-card-queue-depth": {
+          "title": "app.observability.sp-queue.depth"
+        },
+        "Card/sp-card-refresher-outcomes": {
+          "title": "app.observability.sp-refresher.outcomes"
+        },
+        "Card/sp-card-uaf-declines": {
+          "title": "app.observability.sp-uaf.declines"
+        },
+        "Form/component-detail-scale": {
+          "actions.rest[0].successMessage": "app.observability.component.scaled",
+          "buttonConfig.primary.label": "app.observability.component.scale"
+        },
+        "Input/obs-search": {
+          "placeholder": "app.observability.search.placeholder"
+        },
+        "LineChart/obs-reconcile-throughput": {
+          "axis.y.title": "app.observability.axis.reconciles"
+        },
+        "LineChart/obs-resource-usage-cpu": {
+          "axis.y.title": "app.observability.axis.cores",
+          "title": "app.observability.resource-usage.cpu"
+        },
+        "LineChart/obs-resource-usage-mem": {
+          "axis.y.title": "app.observability.axis.gib",
+          "title": "app.observability.resource-usage.memory"
+        },
+        "LineChart/obs-slo-abandoned": {
+          "axis.y.title": "app.observability.slo-trend.abandoned-axis"
+        },
+        "LineChart/obs-slo-api-fail": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.api-fail-target",
+          "axis.y.title": "app.observability.slo-trend.api-fail-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
+        },
+        "LineChart/obs-slo-api-p95": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.api-p95-target",
+          "axis.y.title": "app.observability.slo-trend.api-p95-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-interval",
+          "tooltipFields[1].label": "app.observability.slo-trend.tip-calls",
+          "tooltipFields[2].label": "app.observability.slo-trend.tip-note"
+        },
+        "LineChart/obs-slo-attrs": {
+          "axis.y.title": "app.observability.slo-trend.attrs-axis"
+        },
+        "LineChart/obs-slo-names": {
+          "axis.y.title": "app.observability.slo-trend.names-axis"
+        },
+        "LineChart/obs-slo-spans": {
+          "axis.y.title": "app.observability.slo-trend.spans-axis"
+        },
+        "LineChart/obs-slo-ui-p95": {
+          "annotations[0].labels[0].text": "app.observability.slo-trend.ui-p95-target",
+          "axis.y.title": "app.observability.slo-trend.ui-p95-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-interval",
+          "tooltipFields[1].label": "app.observability.slo-trend.tip-calls",
+          "tooltipFields[2].label": "app.observability.slo-trend.tip-note"
+        },
+        "LineChart/obs-slo-wf-4xx": {
+          "axis.y.title": "app.observability.slo-trend.wf-4xx-axis"
+        },
+        "LineChart/obs-slo-wf-fail": {
+          "axis.y.title": "app.observability.slo-trend.wf-fail-axis",
+          "tooltipFields[0].label": "app.observability.slo-trend.tip-failed"
+        },
+        "LineChart/sp-authz-memo": {
+          "axis.y.title": "app.observability.axis.checks"
+        },
+        "LineChart/sp-cache-evictions": {
+          "axis.y.title": "app.observability.axis.entries"
+        },
+        "LineChart/sp-cache-size": {
+          "axis.y.title": "app.observability.axis.entries"
+        },
+        "LineChart/sp-dep-evictions": {
+          "axis.y.title": "app.observability.axis.entries"
+        },
+        "LineChart/sp-dep-marks": {
+          "axis.y.title": "app.observability.axis.marks",
+          "title": "app.observability.sp-dep.marks"
+        },
+        "LineChart/sp-dep-records": {
+          "axis.y.title": "app.observability.axis.records",
+          "title": "app.observability.sp-dep.records"
+        },
+        "LineChart/sp-fallthrough": {
+          "axis.y.title": "app.observability.axis.requests"
+        },
+        "LineChart/sp-http-mean": {
+          "axis.y.title": "app.observability.axis.seconds"
+        },
+        "LineChart/sp-http-status": {
+          "axis.y.title": "app.observability.axis.responses"
+        },
+        "LineChart/sp-informer-freshness": {
+          "axis.y.title": "app.observability.axis.seconds",
+          "title": "app.observability.sp-informer.oldest-event"
+        },
+        "LineChart/sp-informer-stale": {
+          "axis.y.title": "app.observability.axis.gvrs",
+          "title": "app.observability.sp-informer.stale"
+        },
+        "LineChart/sp-l1-lookups": {
+          "axis.y.title": "app.observability.axis.lookups"
+        },
+        "LineChart/sp-log-levels": {
+          "axis.y.title": "app.observability.axis.lines"
+        },
+        "LineChart/sp-queue-depth": {
+          "axis.y.title": "app.observability.axis.items"
+        },
+        "LineChart/sp-refresher-outcomes": {
+          "axis.y.title": "app.observability.axis.refreshes"
+        },
+        "LineChart/sp-uaf-declines": {
+          "axis.y.title": "app.observability.axis.requests"
+        },
+        "Listy/obs-components-cards": {
+          "itemTemplate.cardCta": "app.observability.open.component"
+        },
+        "Listy/obs-error-log-list": {
+          "itemTemplate.cardCta": "app.observability.open.logs"
+        },
+        "Listy/obs-recon-cards": {
+          "itemTemplate.cardCta": "app.observability.open.composition"
+        },
+        "Listy/obs-traces-cards": {
+          "itemTemplate.cardCta": "app.observability.open.trace"
+        },
+        "Markdown/trace-detail-note": {
+          "markdown": "app.observability.trace.note"
+        },
+        "PageHeader/observability-page-header": {
+          "title": "app.observability.header.title"
+        },
+        "Paragraph/obs-limit-label": {
+          "text": "app.observability.limit.label"
+        },
+        "Paragraph/obs-range-label": {
+          "text": "app.observability.range.label"
+        },
+        "Paragraph/obs-sec-components-desc": {
+          "text": "app.observability.components.description"
+        },
+        "Paragraph/obs-sec-logs-desc": {
+          "text": "app.observability.logs.description"
+        },
+        "Paragraph/obs-sec-pins-desc": {
+          "text": "app.observability.pins.description"
+        },
+        "Paragraph/obs-sec-pins-label": {
+          "text": "app.observability.pins.label"
+        },
+        "Paragraph/obs-sec-traces-desc": {
+          "text": "app.observability.traces.description"
+        },
+        "Paragraph/obs-slo-desc": {
+          "text": "app.observability.slo.description"
+        },
+        "Paragraph/obs-slo-trend-note": {
+          "text": "app.observability.slo.trend-note"
+        },
+        "Paragraph/obs-traces-service-label": {
+          "text": "app.observability.traces.service-label"
+        },
+        "Paragraph/obs-traces-user-label": {
+          "text": "app.observability.traces.user-label"
+        },
+        "Paragraph/trace-detail-hyperdx-caption": {
+          "text": "app.observability.trace.hyperdx-caption"
+        },
+        "Statistic/obs-perf-p50": {
+          "title": "app.observability.perf.p50"
+        },
+        "Statistic/obs-perf-p95": {
+          "title": "app.observability.perf.p95"
+        },
+        "Statistic/obs-perf-p99": {
+          "title": "app.observability.perf.p99"
+        },
+        "Statistic/sp-build-version": {
+          "title": "app.observability.sp-build.title"
+        },
+        "Statistic/sp-dep-health-droppedcap": {
+          "title": "app.observability.sp-dep.dropped-cap"
+        },
+        "Statistic/sp-dep-health-panics": {
+          "title": "app.observability.sp-dep.panics"
+        },
+        "Statistic/sp-dep-health-queuefull": {
+          "title": "app.observability.sp-dep.queue-full"
+        },
+        "Statistic/sp-informer-states-servable": {
+          "title": "app.observability.sp-informer.servable"
+        },
+        "Statistic/sp-informer-states-synced": {
+          "title": "app.observability.sp-informer.synced"
+        },
+        "Statistic/sp-informer-states-watchbroken": {
+          "title": "app.observability.sp-informer.watch-broken"
+        },
+        "Statistic/sp-pod-uptime": {
+          "title": "app.observability.sp-pod.uptime-min"
+        },
+        "Table/component-detail-pods": {
+          "columns[0].title": "app.observability.columns.pod",
+          "columns[1].title": "app.observability.columns.ready",
+          "columns[2].title": "app.observability.columns.restarts",
+          "columns[3].title": "app.observability.columns.state",
+          "columns[4].title": "app.observability.columns.age",
+          "columns[5].title": "app.observability.columns.image"
+        },
+        "Table/obs-components": {
+          "columns[0].title": "app.observability.columns.component",
+          "columns[1].title": "app.observability.columns.ready",
+          "columns[2].title": "app.observability.columns.image"
+        },
+        "Table/obs-log-stream": {
+          "columns[0].title": "app.observability.columns.time",
+          "columns[1].title": "app.observability.columns.service",
+          "columns[2].title": "app.observability.columns.level",
+          "columns[3].title": "app.observability.columns.message"
+        },
+        "Table/obs-reconcile-by-composition": {
+          "columns[0].title": "app.observability.columns.composition",
+          "columns[1].title": "app.observability.columns.type",
+          "columns[2].title": "app.observability.columns.reconciles",
+          "columns[3].title": "app.observability.columns.p95",
+          "columns[4].title": "app.observability.columns.avg"
+        },
+        "Table/obs-reconcile-by-controller": {
+          "columns[0].title": "app.observability.columns.controller",
+          "columns[1].title": "app.observability.columns.compositions",
+          "columns[2].title": "app.observability.columns.reconciles",
+          "columns[3].title": "app.observability.columns.p95",
+          "columns[4].title": "app.observability.columns.avg"
+        },
+        "Table/obs-slo-latency": {
+          "columns[0].title": "app.observability.columns.objective",
+          "columns[1].title": "app.observability.columns.target",
+          "columns[2].title": "app.observability.columns.p95-falls-in",
+          "columns[3].title": "app.observability.columns.samples"
+        },
+        "Table/obs-traces": {
+          "columns[0].title": "app.observability.columns.time-utc",
+          "columns[1].title": "app.observability.columns.service",
+          "columns[2].title": "app.observability.columns.span",
+          "columns[3].title": "app.observability.columns.duration",
+          "columns[4].title": "app.observability.columns.user",
+          "columns[5].title": "app.observability.columns.status",
+          "columns[6].title": "app.observability.columns.trace"
+        },
+        "Table/platform-pins": {
+          "columns[0].title": "app.observability.columns.component",
+          "columns[1].title": "app.observability.columns.pinned-version",
+          "columns[2].title": "app.observability.columns.tier",
+          "columns[3].title": "app.observability.columns.feature",
+          "columns[4].title": "app.observability.columns.custom-values"
+        },
+        "Table/sp-fallthrough-reasons": {
+          "columns[0].title": "app.observability.columns.reason",
+          "columns[1].title": "app.observability.columns.increase"
+        },
+        "Table/sp-http-p95": {
+          "columns[0].title": "app.observability.columns.route",
+          "columns[1].title": "app.observability.columns.p95"
+        },
+        "Tabs/obs-main": {
+          "items[0].label": "app.observability.tabs.reconciliation",
+          "items[1].label": "app.observability.tabs.telemetry",
+          "items[2].label": "app.observability.tabs.components",
+          "items[3].label": "app.observability.tabs.traces",
+          "items[4].label": "app.observability.tabs.slos",
+          "items[5].label": "app.observability.tabs.sp-cache",
+          "items[6].label": "app.observability.tabs.sp-invalidation",
+          "items[7].label": "app.observability.tabs.sp-informers",
+          "items[8].label": "app.observability.tabs.sp-http"
+        }
+      },
+      "name": "all-flags-on",
+      "set": {
+        "observability.reconcileTracing": true,
+        "observability.snowplowSli": true,
+        "observabilityConsoleUrl": "https://observability.example"
+      }
+    }
+  ]
+}
