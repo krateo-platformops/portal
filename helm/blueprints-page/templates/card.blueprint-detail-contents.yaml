@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What it creates
+    titleKey: app.blueprints.detail.contents-title
     extra: ""
     items:
       - resourceRefId: paragraph-blueprint-detail-contents-title-none

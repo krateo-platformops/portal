@@ -21,6 +21,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What this update changes
+    titleKey: app.blueprints.update.impact-title
     extra: ''
     items:
       - resourceRefId: blueprint-impact-summary

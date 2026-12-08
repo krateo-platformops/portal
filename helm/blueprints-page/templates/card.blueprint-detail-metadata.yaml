@@ -11,6 +11,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Metadata
+    titleKey: app.blueprints.detail.metadata-title
     items:
       - resourceRefId: descriptions-blueprint-detail-metadata
   resourcesRefs:

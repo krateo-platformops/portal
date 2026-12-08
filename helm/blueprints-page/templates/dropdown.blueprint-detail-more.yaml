@@ -22,6 +22,7 @@ spec:
     allowedResources:
       - buttons
     ariaLabel: More actions
+    ariaLabelKey: app.blueprints.detail.more-aria
     placement: bottomRight
     items:
       - resourceRefId: blueprint-detail-marketplace

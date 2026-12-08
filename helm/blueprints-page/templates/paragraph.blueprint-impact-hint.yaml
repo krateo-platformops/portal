@@ -12,6 +12,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: 'Read-only: renders both chart versions with default values and lists the added, removed and modified objects. Apply with the Update version form.'
+    textKey: app.blueprints.update.impact-hint
     type: secondary
   resourcesRefs:
     items: []

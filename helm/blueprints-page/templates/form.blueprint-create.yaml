@@ -58,14 +58,17 @@ spec:
         {{/* glyph is already the mockup's right-side affordance, so NO leading FA icon (it */}}
         {{/* would double the arrow and sit on the wrong side). */}}
         label: Create composition
+        labelKey: app.blueprints.create.title
       secondary:
         label: Cancel
+        labelKey: app.blueprints.create.cancel
         {{/* Cancel → back to the Blueprints page (navigate, not a form reset). This form is */}}
         {{/* reached from a blueprint tile/detail (/blueprints/...), so /blueprints is the */}}
         {{/* user's origin — /marketplace was a dead-end for that path. */}}
         navigateTo: /blueprints
       draft:
         label: Save draft
+        labelKey: app.blueprints.create.save-draft
         {{/* Disk on Save-draft (mockup `.actionbar` left). */}}
         icon: fa-floppy-disk
     actions:
@@ -80,6 +83,7 @@ spec:
           {{/* (set by payloadToOverride below). */}}
           onSuccessNavigateTo: '${ "/compositions/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Composition created
+          successMessageKey: app.blueprints.create.created
           {{/* All from {json} (the form values) — the only context payloadToOverride jq sees */}}
           {{/* (snowplow resolves this override jq against {json: customPayload}; extras/apiRef data */}}
           {{/* are NOT visible here, which is why the blueprint namespace must arrive AS a form field). */}}

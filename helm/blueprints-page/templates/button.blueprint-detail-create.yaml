@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Create
+    labelKey: app.blueprints.actions.create
     icon: fa-plus
     type: primary
     size: middle

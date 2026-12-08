@@ -27,6 +27,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Uninstall
+    labelKey: app.blueprints.detail.uninstall
     icon: fa-trash
     type: default
     danger: true
@@ -41,6 +42,7 @@ spec:
             - 'Accept: application/json'
           requireConfirmation: true
           successMessage: Blueprint uninstalled
+          successMessageKey: app.blueprints.detail.uninstalled
           onSuccessNavigateTo: /blueprints
           loading:
             display: true

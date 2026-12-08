@@ -29,6 +29,7 @@ spec:
     buttonConfig:
       primary:
         label: Deploy to clusters
+        labelKey: app.blueprints.detail.deploy
     actions:
       rest:
         - id: submit
@@ -41,6 +42,7 @@ spec:
           {{/* deployed (the formdef's detailPath), not on /compositions, which shows none of them. */}}
           onSuccessNavigateTo: /blueprints
           successMessage: Deployment dispatched
+          successMessageKey: app.blueprints.detail.deployed
           {{/* Static body = apiVersion/kind + the release namespace; identity and spec are */}}
           {{/* per-op (payloadToOverride below, interpolated once per fanned-out cluster). */}}
           payload:

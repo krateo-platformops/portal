@@ -21,6 +21,7 @@ spec:
     name: q
     queryParam: q
     placeholder: Search blueprints by name or description…
+    placeholderKey: app.blueprints.toolbar.search-placeholder
     allowClear: true
     size: middle
   resourcesRefs:
