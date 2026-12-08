@@ -193,6 +193,13 @@ FAILED = ['Unavailable', 'RemoteChartUnreachable', 'SchemaDefaultContradiction',
           'DerivedNameTooLong', 'CreateWithheldByPolicy']
 
 
+DIGEST_MESSAGE = ('the controller for version 1.2.3 is stopped: its image 1.0.0 does not announce chart-digest (absent), '
+                  'so spec.chart.digest cannot be enforced')
+DIGEST_ACTION = ('The composition controller is stopped, so no composition of this blueprint is changed, until it runs an image that supports pinning '
+                 'a chart to one build: roll such an image (a held back image, or a target that cannot pull the new one, is the usual cause), or remove '
+                 'the pin from the blueprint. A blueprint that shares its controller with an older one must pin the same build as that one, or none.')
+
+
 def cm(type_, status, reason='', message=''):
     return {'type': type_, 'status': status, 'reason': reason, 'message': message}
 
@@ -203,6 +210,20 @@ ALERT_CASES = [
      {'title': "This blueprint can't be offered: a name derived from it is too long",
       'description': "Shorten the chart's name or its version, then publish it again.",
       'tag': 'DerivedNameTooLong', 'details': DERIVED_MESSAGE}),
+    # core-provider 2.13.164's failed reasons: the portal's title, core-provider's action and the condition's message, verbatim.
+    ('chart digest not enforceable', [cm('Ready', 'False', 'ChartDigestNotEnforceable', DIGEST_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
+     {'title': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
+      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
+    ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
+     {'title': "This blueprint is not being reconciled: its management policy can't be read",
+      'description': "An admin fixes its management policy: the message names the value that can't be read.",
+      'tag': 'ManagementPolicyInvalid', 'details': 'krateo.io/management-policy "Observe,Banana" does not parse'}),
+    ('deletion policy invalid', [cm('Ready', 'False', 'DeletionPolicyInvalid', 'krateo.io/deletion-policy "keep" is neither delete nor orphan'),
+                                 cm('Synced', 'False', 'DeletionPolicyInvalid')],
+     {'title': "This blueprint's deletion policy is not valid", 'description': 'An admin sets its deletion policy to delete or orphan.',
+      'tag': 'DeletionPolicyInvalid', 'details': 'krateo.io/deletion-policy "keep" is neither delete nor orphan'}),
+    ('NONE paused, Ready=Unknown/ReconcilePaused alone', [cm('Ready', 'Unknown', 'ReconcilePaused')], None),
+    ('NONE paused, both rows', [cm('Ready', 'Unknown', 'ReconcilePaused'), cm('Synced', 'False', 'ReconcilePaused')], None),
     ('a failed reason the JSON does not list', [cm('Ready', 'False', 'SomethingNew2028', 'the new reason says why')],
      {'title': GENERIC, 'description': '', 'tag': 'SomethingNew2028', 'details': 'the new reason says why'}),
     ('NONE ready', [cm('Ready', 'True', 'Available'), cm('Synced', 'True', 'ReconcileSuccess')], None),

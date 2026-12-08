@@ -151,10 +151,10 @@ CD_FAILED_TITLES = {
     'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
     'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
-    # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse.
+    # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse. Their titles do not say "can't be offered": a management policy that does not parse leaves the reconciler observing only, and an invalid deletion policy fails Ready on a definition that is still serving (cd-ready-reasons.json cases).
     'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart is pinned by digest and its controller can't enforce the pin",
-    'ManagementPolicyInvalid': "This blueprint can't be offered: its management policy can't be read",
-    'DeletionPolicyInvalid': "This blueprint can't be offered: its deletion policy can't be read",
+    'ManagementPolicyInvalid': "This blueprint is not being reconciled: its management policy can't be read",
+    'DeletionPolicyInvalid': "This blueprint's deletion policy is not valid",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
