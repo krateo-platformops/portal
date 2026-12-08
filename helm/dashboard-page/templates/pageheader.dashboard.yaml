@@ -27,6 +27,7 @@ spec:
   widgetData:
     title: "Good {localTimeOfDay}, {displayName}"
     subtitle: Here's what's happening across your platform
+    subtitleKey: app.dashboard.header.subtitle
     allowedResources:
     - buttons
     items:
