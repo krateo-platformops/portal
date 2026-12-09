@@ -283,7 +283,7 @@ def check_the_wizard_and_the_page(chart):
            (['Connect', 'Review', 'Verify'], 0, 1))
     w = chart.get('Form', 'register-cluster')['spec']['widgetData']
     expect(f, 'the Form reviews before it writes', w.get('reviewBeforeSubmit'), True)
-    expect(f, 'its buttons', (w['buttonConfig']['primary']['label'], w['buttonConfig']['secondary']), ('Register cluster', {'label': 'Cancel', 'navigateTo': '/clusters'}))
+    expect(f, 'its buttons', (w['buttonConfig']['primary']['label'], w['buttonConfig']['secondary']), ('Register cluster', {'label': 'Cancel', 'labelKey': 'app.clusters.register.cancel', 'navigateTo': '/clusters'}))
     page = chart.get('Flex', 'page-clusters-register')['spec']['widgetData']
     expect(f, 'the page: header, steps, form card', [i['resourceRefId'] for i in page['items']], ['clusters-register-page-header', 'register-wizard', 'register-cluster-card'])
     expect(f, 'allowedResources covers them', sorted(page['allowedResources']), ['cards', 'pageheaders', 'steps'])

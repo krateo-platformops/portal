@@ -19,6 +19,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Reconcile latency
+    titleKey: app.observability.latency.title
     titleVariant: eyebrow
     variant: outlined
     extra: 'p95 · slowest first'

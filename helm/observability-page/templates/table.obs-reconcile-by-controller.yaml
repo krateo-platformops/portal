@@ -28,14 +28,19 @@ spec:
     columns:
     - valueKey: controller
       title: Controller
+      titleKey: app.observability.columns.controller
     - valueKey: compositions
       title: Compositions
+      titleKey: app.observability.columns.compositions
     - valueKey: reconciles
       title: Reconciles
+      titleKey: app.observability.columns.reconciles
     - valueKey: p95
       title: p95
+      titleKey: app.observability.columns.p95
     - valueKey: avg
       title: avg
+      titleKey: app.observability.columns.avg
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

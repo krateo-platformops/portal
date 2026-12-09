@@ -68,8 +68,10 @@ spec:
     buttonConfig:
       primary:
         label: Register cluster
+        labelKey: app.clusters.register.submit
       secondary:
         label: Cancel
+        labelKey: app.clusters.register.cancel
         navigateTo: /clusters
     actions:
       rest:
@@ -82,6 +84,7 @@ spec:
                the same two the write used. */}}
           onSuccessNavigateTo: '${ "/clusters/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Cluster registered
+          successMessageKey: app.clusters.register.success
           {{/* The body carries the GVK and nothing that could disagree with the form: metadata.name and
                metadata.namespace come from the fields, and so does the Secret reference. */}}
           payload:

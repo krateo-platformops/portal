@@ -10,5 +10,6 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     text: 'The charts follow the range chip and stop at 7 days: the span metrics are kept for 7 days. The 30-day availability above comes from the daily rollup, which holds one figure per day, so it has no trend of p95 or of failures.'
+    textKey: app.observability.slo.trend-note
   resourcesRefs:
     items: []

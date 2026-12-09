@@ -29,6 +29,11 @@ annotations:
   # the calls of a p95 in the tooltip) and the fix that keeps a bare number in a lineY annotation a value (frontend #910).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.180"
+  # PLACEHOLDER, to be set to the frontend release that ships the app.observability.* catalog entries (frontend PR
+  # feat/i18n-batch-a-catalog): the `*Key` siblings this chart now carries name them, and a frontend without them shows the
+  # English literal. 1.8.191 is a placeholder at the time of writing, not a confirmed tag.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this page is named by catalog key (app.observability.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"

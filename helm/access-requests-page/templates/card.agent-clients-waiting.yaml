@@ -15,7 +15,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Waiting for a decision
+    titleKey: app.access-requests.people.waiting-title
     headerLeft: Oldest first. Match the client ID with the client_id= in the address openclaw mcp login printed. The name is whatever the client sent; it proves nothing.
+    headerLeftKey: app.access-requests.clients.waiting-help
     extra: ""
     variant: outlined
     allowedResources:

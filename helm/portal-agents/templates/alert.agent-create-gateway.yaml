@@ -45,6 +45,7 @@ metadata:
 spec:
   widgetData:
     title: This form creates the Agent. It cannot make the agent reachable.
+    titleKey: app.agents.create.gateway-alert-title
     type: warning
     showIcon: true
     description: >-
@@ -59,5 +60,6 @@ spec:
       is not a component, so it needs the entry. Until it is added and the Installer reconciles, the
       new Agent will report Ready and Accepted while every call to it is refused at the gateway.
       Once it exists, /agents flags this state in its Gateway column.
+    descriptionKey: app.agents.create.gateway-alert-body
   resourcesRefs:
     items: []

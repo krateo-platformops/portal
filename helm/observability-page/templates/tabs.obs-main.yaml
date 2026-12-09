@@ -28,16 +28,21 @@ spec:
     {{/* rendered a second, redundant heading line above that. The `label` is the tab's name. */}}
     items:
       - label: Reconciliation
+        labelKey: app.observability.tabs.reconciliation
         resourceRefId: obs-tab-reconciliation
       - label: Telemetry
+        labelKey: app.observability.tabs.telemetry
         resourceRefId: obs-tab-telemetry
       - label: Components
+        labelKey: app.observability.tabs.components
         resourceRefId: obs-tab-components
       {{/* installer#404: the span list. Its filter chips write ?tab=Traces, because changing the */}}
       {{/* query string remounts this widget and it opens on ?tab= (else the first tab). */}}
       - label: Traces
+        labelKey: app.observability.tabs.traces
         resourceRefId: obs-tab-traces
       - label: SLOs
+        labelKey: app.observability.tabs.slos
         resourceRefId: obs-tab-slos
       {{/* Snowplow SLI tabs (portal#201). Every panel is a ClickHouse query over the OTel tables,
            filtered to ServiceName='snowplow'. Guarded so an install without the snowplow metrics
@@ -45,12 +50,16 @@ spec:
            panel, which is worse than an absent one. */}}
       {{- if (.Values.observability | default dict).snowplowSli }}
       - label: SP · Cache
+        labelKey: app.observability.tabs.sp-cache
         resourceRefId: sp-tab-cache
       - label: SP · Invalidation
+        labelKey: app.observability.tabs.sp-invalidation
         resourceRefId: sp-tab-invalidation
       - label: SP · Informers
+        labelKey: app.observability.tabs.sp-informers
         resourceRefId: sp-tab-informers
       - label: SP · HTTP & logs
+        labelKey: app.observability.tabs.sp-http
         resourceRefId: sp-tab-http
       {{- end }}
   resourcesRefs:

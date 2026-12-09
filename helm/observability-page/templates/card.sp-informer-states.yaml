@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Informer states
+    titleKey: app.observability.sp-informer.states
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

@@ -41,16 +41,22 @@ spec:
     columns:
     - valueKey: name
       title: Pod
+      titleKey: app.observability.columns.pod
     - valueKey: ready
       title: Ready
+      titleKey: app.observability.columns.ready
     - valueKey: restarts
       title: Restarts
+      titleKey: app.observability.columns.restarts
     - valueKey: state
       title: State
+      titleKey: app.observability.columns.state
     - valueKey: age
       title: Age
+      titleKey: app.observability.columns.age
     - valueKey: image
       title: Image
+      titleKey: app.observability.columns.image
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

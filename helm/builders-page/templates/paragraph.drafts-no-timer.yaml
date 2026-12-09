@@ -12,5 +12,6 @@ spec:
   widgetData:
     type: secondary
     text: Nothing here is deleted on a timer. A draft stays until you publish and remove it, or discard it.
+    textKey: app.builders.drafts.no-timer
   resourcesRefs:
     items: []

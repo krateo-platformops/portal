@@ -12,6 +12,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     label: Add policy
+    labelKey: app.agents.action.add-policy
     icon: fa-plus
     {{/* `default`, not `primary`: two primary buttons side by side give a reader no steer. Spawning */}}
     {{/* an agent is the page's main action; adding a policy is the secondary one. */}}

@@ -32,18 +32,25 @@ spec:
     columns:
     - valueKey: time
       title: Time (UTC)
+      titleKey: app.observability.columns.time-utc
     - valueKey: service
       title: Service
+      titleKey: app.observability.columns.service
     - valueKey: span
       title: Span
+      titleKey: app.observability.columns.span
     - valueKey: duration
       title: Duration
+      titleKey: app.observability.columns.duration
     - valueKey: user
       title: User (AI calls)
+      titleKey: app.observability.columns.user
     - valueKey: status
       title: Status
+      titleKey: app.observability.columns.status
     - valueKey: trace
       title: Trace
+      titleKey: app.observability.columns.trace
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

@@ -15,7 +15,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Decided
+    titleKey: app.access-requests.people.decided-title
     headerLeft: Newest decision first. The status follows the account through to its first sign-in.
+    headerLeftKey: app.access-requests.people.decided-help
     extra: ""
     variant: outlined
     allowedResources:

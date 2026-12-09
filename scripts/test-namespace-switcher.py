@@ -116,6 +116,7 @@ def refused(version):
     return sorted({p.rsplit('.', 1)[-1] for p in pinned.undeclared(sample, spec['properties']['widgetData'])})
 floor, floor_error = pinned.floor_of('portal')
 check(f'the Select CRD at the floor ({floor}) declares every field', (floor_error, refused(floor)), (None, []) if floor_error is None else ('', []))
-check('control: 1.8.91 refuses the new fields', refused('1.8.91'), ['group', 'hint', 'summary'])
+# The Key siblings (labelKey, panelFooterKey, placeholderKey, X2 step 3) are among what 1.8.91 does not declare.
+check('control: 1.8.91 refuses the new fields', refused('1.8.91'), ['group', 'hint', 'labelKey', 'panelFooterKey', 'placeholderKey', 'summary'])
 print(f'namespace switcher: {failures} failure(s)')
 sys.exit(failures)

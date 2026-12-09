@@ -41,6 +41,11 @@ annotations:
   # release that adds them: 1.8.134).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.134"
+  # PLACEHOLDER, to be set to the frontend release that ships the app.portal.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
+  # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
+  # 1.8.191 is the next tag at the time of writing, not a confirmed one.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.portal.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text"
   # restaction.user-locale reads the caller's own ConfigMap by a path built with the `sha256` jq builtin
   # (snowplow#1664), the same read the dashboard's layout makes.
   krateo.io/requires-snowplow: ">= 1.12.87"

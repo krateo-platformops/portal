@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Your drafts
+    titleKey: app.builders.drafts.title
     extra: only you see these
     variant: outlined
     allowedResources:

@@ -43,27 +43,36 @@ spec:
     columns:
     - valueKey: chart
       title: Blueprint
+      titleKey: app.builders.column.blueprint
     - valueKey: title
       title: Change request
+      titleKey: app.builders.column.change-request
     - valueKey: version
       title: Version
+      titleKey: app.builders.column.version
     - valueKey: status
       title: Status
+      titleKey: app.builders.column.status
     {{/* THE NEXT-STEP CELL. Beside the status because it answers the question the status raises */}}
     {{/* ("Merged — so what now?"). A text cell, not a Tag: a Tag in this portal is a status, and */}}
     {{/* this is a step. The Table has no per-row action (Table.tsx: rowNavigateTo only), so the */}}
     {{/* cell names what the row click does; empty on every row with nothing for a person to do. */}}
     - valueKey: next
       title: Next step
+      titleKey: app.builders.column.next-step
     - valueKey: market
       title: Marketplace
+      titleKey: app.builders.column.marketplace
     - valueKey: pr
       title: Ref
+      titleKey: app.builders.column.ref
     - valueKey: age
       title: Published
+      titleKey: app.builders.column.published
     {{/* When the change request merged (merged_at, github-provider-kog >= 0.3.2); "-" otherwise. */}}
     - valueKey: merged
       title: Merged
+      titleKey: app.builders.column.merged
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

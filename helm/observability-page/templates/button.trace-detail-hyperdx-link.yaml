@@ -18,6 +18,7 @@ spec:
   keyExtras: [traceId]
   widgetData:
     label: Open this trace in HyperDX
+    labelKey: app.observability.trace.hyperdx
     type: default
     variant: outlined
     icon: fa-arrow-up-right-from-square

@@ -12,6 +12,7 @@ spec:
   keyExtras: [namespace, name]
   widgetData:
     title: Overview
+    titleKey: app.clusters.detail.overview-title
     titleVariant: eyebrow
     variant: outlined
     items:

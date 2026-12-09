@@ -43,10 +43,13 @@ spec:
     columns:
     - valueKey: name
       title: Variable
+      titleKey: app.agents.column.variable
     - valueKey: declared
       title: Declared on the CR
+      titleKey: app.agents.column.declared-on-cr
     - valueKey: running
       title: In the pod
+      titleKey: app.agents.column.in-pod
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

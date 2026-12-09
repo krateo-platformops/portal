@@ -29,20 +29,27 @@ spec:
     columns:
     - valueKey: group
       title: API group
+      titleKey: app.builders.column.api-group
     - valueKey: name
       title: Name
+      titleKey: app.builders.column.name
     - valueKey: namespace
       title: Namespace
+      titleKey: app.builders.column.namespace
     - valueKey: ready
       title: Ready
     - valueKey: readyReason
       title: Reason
+      titleKey: app.builders.column.reason
     - valueKey: gvk
       title: Generated kind
+      titleKey: app.builders.column.generated-kind
     - valueKey: oasPath
       title: OAS source
+      titleKey: app.builders.column.oas-source
     - valueKey: age
       title: Age
+      titleKey: app.builders.column.age
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

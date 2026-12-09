@@ -17,6 +17,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Reconcile p99
+    titleKey: app.observability.perf.p99
     value: '—'
     valueStyle:
       color: var(--red-color)

@@ -19,6 +19,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     label: New agent
+    labelKey: app.agents.action.new-agent
     icon: fa-plus
     type: primary
     size: middle

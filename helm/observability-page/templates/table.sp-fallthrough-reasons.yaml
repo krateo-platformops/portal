@@ -17,8 +17,10 @@ spec:
     columns:
     - valueKey: reason
       title: Reason
+      titleKey: app.observability.columns.reason
     - valueKey: increase
       title: Increase
+      titleKey: app.observability.columns.increase
     dataSource: []
   {{/* Audit fix: this emitted PLAIN OBJECTS ({reason, increase}) but the Table CRD's */}}
   {{/* dataSource is an array of ROWS, each row an array of CELL objects — the shape every */}}

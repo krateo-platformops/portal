@@ -16,7 +16,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Waiting for a decision
+    titleKey: app.access-requests.people.waiting-title
     headerLeft: Oldest first.
+    headerLeftKey: app.access-requests.people.waiting-help
     extra: ""
     variant: outlined
     allowedResources:

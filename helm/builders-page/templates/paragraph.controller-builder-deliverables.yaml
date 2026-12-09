@@ -23,5 +23,6 @@ spec:
       credentials, each kind's Configuration names the Secret it uses. The Next step cell says what
       is missing, or which Secret is configured; the portal does not read Secrets, so it cannot
       verify that one exists.
+    textKey: app.builders.controller.deliverables-note
   resourcesRefs:
     items: []

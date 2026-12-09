@@ -42,6 +42,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Agent control plane
+    titleKey: app.agents.header.title
     subtitle: >-
       Every agent you can read on this cluster, the model it resolves to, the tools and tool servers it may call, and who it delegates to — read from the Agent, ModelConfig and RemoteMCPServer resources.
     allowedResources:

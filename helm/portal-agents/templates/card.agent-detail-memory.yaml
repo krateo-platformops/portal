@@ -15,9 +15,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Memory & context
+    titleKey: app.agents.detail.memory-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: What this agent carries between turns — declarative.memory and declarative.context.
+    headerLeftKey: app.agents.detail.memory-subtitle
     items:
     - resourceRefId: descriptions-agent-detail-memory
   resourcesRefs:

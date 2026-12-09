@@ -22,6 +22,7 @@ spec:
       policies attached to that route and to the gateway it runs on. A hop whose route has gone away
       says so there rather than naming one that no longer exists. Steps 4 to 6 repeat for every model
       turn, delegation and tool call in a session.
+    textKey: app.agents.flow.subtitle
     type: secondary
   resourcesRefs:
     items: []
