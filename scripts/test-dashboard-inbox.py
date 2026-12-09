@@ -904,7 +904,9 @@ def _():
           (card['title'], card['extraRefId'], seg['queryParam'], seg['defaultValue'], [(o['value'], o['label']) for o in seg['options']]),
           ('Open issues', 'dashboard-needs-view', 'view', 'summary', [('summary', 'Summary'), ('table', 'Full list')]))
     alerts_seg = named(render('alerts-page'), 'Segmented', 'alerts-view')['spec']['widgetData']
-    check('...the same options as /alerts\'', seg['options'], alerts_seg['options'])
+    # /alerts names the two labels by catalog key as well (labelKey beside each literal); the shared part is the value and the label.
+    check('...the same options as /alerts\'', [(o['value'], o['label']) for o in seg['options']],
+          [(o['value'], o['label']) for o in alerts_seg['options']])
     check('the donut counts the things behind the items, by source (the agents item is a gap and a tool server)', got['by_source'],
           [('Incidents', 5), ('Platform review', 4), ('Agents', 2), ('Alerts', 1)])
     got = needs_list(inbox(extras={'state': 'todo', 'projects': 'team-a'}))
