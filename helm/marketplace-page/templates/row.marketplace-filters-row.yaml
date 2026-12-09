@@ -1,9 +1,8 @@
-{{/* The Marketplace search line (UX audit MKT-4, approved mockup 2026-11-25): the search opens the */}}
-{{/* filters at full width with the order beside it, and the chips and the Keyword select follow on */}}
-{{/* their own line (flex.marketplace-facets). A Row (NOT a Flex) so the two slots get deterministic */}}
-{{/* 24-grid widths (#86, fedepini: a Flex let the search collapse under flex-shrink): */}}
-{{/* search-wrap      LEFT  = size 18 (≈ 75%) */}}
-{{/* marketplace-sort RIGHT = size 6  (≈ 25%) */}}
+{{/* The Marketplace toolbar, the same as every root page's (2026-12-04): the filters on the left (source */}}
+{{/* and category chips, the Keyword select: flex.marketplace-facets), the search on the right in a */}}
+{{/* quarter, stacked under them when narrow. A Row (NOT a Flex) so the two slots get deterministic */}}
+{{/* 24-grid widths (#86: a Flex let the search collapse under flex-shrink). No order select: no other */}}
+{{/* page has one, and the grid is in name order (blueprints-catalog still honours an old ?sort= link). */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,24 +14,27 @@ spec:
   widgetData:
     allowedResources:
     - flexes
-    - selects
     alignment: middle
     items:
-    - resourceRefId: marketplace-search-wrap
+    - resourceRefId: marketplace-facets
       size: 18
-    - resourceRefId: marketplace-sort
+      xs: 24
+      lg: 18
+    - resourceRefId: marketplace-search-wrap
       size: 6
+      xs: 24
+      lg: 6
   resourcesRefs:
     items:
+    - id: marketplace-facets
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: marketplace-facets
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: marketplace-search-wrap
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: marketplace-search-wrap
       namespace: {{ $.Values.namespace }}
       resource: flexes
-      verb: GET
-    - id: marketplace-sort
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: marketplace-sort
-      namespace: {{ $.Values.namespace }}
-      resource: selects
       verb: GET

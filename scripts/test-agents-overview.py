@@ -395,6 +395,10 @@ def check_search():
     expect(f, 'every route keeps it', [c['route'] for c in out['groupChips']],
            ['/agents?q=%20HELM%20&group=attention', '/agents?q=%20HELM%20&group=ready', '/agents?q=%20HELM%20&group=orchestrators', '/agents?q=%20HELM%20&group=specialists', '/agents?q=%20HELM%20'])
     expect(f, 'nothing in attention: All is the default, with the agent', [c['title'] for c in w('Listy', 'agents-cards', out, ex)['dataSource']], ['helm-agent'])
+    expect(f, 'the active search is a removable chip, then Clear all',
+           [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
+           [('Search: HELM', '/agents', True), ('Clear all', '/agents', False)])
+    expect(f, 'the page draws the chips row under the toolbar', items('Flex', 'agents-overview', out, ex)[:2], ['agents-toolbar', 'agents-active-filters'])
     expect(f, 'the charts follow it', (out['byHealth'], [(p['name'], p['count']) for p in out['byPattern']]),
            ([{'state': 'Healthy', 'count': 1}], [('Specialists', 1), ('Bench (no composition)', 1)]))
     ex = {'q': 'nothing-like-this'}
@@ -704,7 +708,7 @@ def series_row(t, inp=1000, out=100, cached=400):
 def check_token_usage_tab():
     f = []
     expect(f, 'the tab: the notice, the toolbar, the figures, the main row', (items('Col', 'agents-tab-usage', {}), items('Flex', 'agents-cost', {})),
-           (['agents-cost'], ['agents-cost-notice', 'agents-cost-toolbar', 'agents-cost-stats', 'agents-cost-main']))
+           (['agents-cost'], ['agents-cost-notice', 'agents-cost-toolbar', 'agents-cost-active-search', 'agents-cost-stats', 'agents-cost-main']))
     expect(f, 'the toolbar: the range 18, the search 6', [(i['resourceRefId'], i['size'], i['xs']) for i in static('Row', 'agents-cost-toolbar')['items']],
            [('agents-cost-range', 18, 24), ('agents-cost-search-wrap', 6, 24)])
     search = static('Input', 'agents-cost-search')

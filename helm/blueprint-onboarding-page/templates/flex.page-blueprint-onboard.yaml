@@ -10,10 +10,10 @@ metadata:
   annotations:
     "krateo.io/nav-order": "917"
     "krateo.io/nav-path": "/blueprints/onboard"
-    "krateo.io/filter-keys": "name,step,url,version"
+    "krateo.io/filter-keys": "name,run,step,url,version"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -31,10 +31,10 @@ spec:
     - resourceRefId: blueprint-onboard-register
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .step == "expose" and .state == "registered" then [ { resourceRefId: "blueprint-onboard-expose" } ] elif .step == "approve" and .state == "registered" then [ { resourceRefId: (if .approval.approved == true then "blueprint-onboard-approved" else "blueprint-onboard-approve" end) } ] elif .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
+    expression: '${ [ { resourceRefId: "blueprint-onboard-header" }, { resourceRefId: "blueprint-onboard-rail" } ] + (if .step == "expose" and .state == "registered" then [ { resourceRefId: "blueprint-onboard-expose" } ] elif .step == "sandbox" and .state == "registered" then [ { resourceRefId: "blueprint-onboard-sandbox" } ] elif .step == "approve" and .state == "registered" then [ { resourceRefId: (if .approval.approved == true then "blueprint-onboard-approved" else "blueprint-onboard-approve" end) } ] elif .validation != null then [ { resourceRefId: "blueprint-onboard-validate" } ] else [ { resourceRefId: "blueprint-onboard-register" } ] end) }'
   resourcesRefs:
     items:
-{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" "blueprint-onboard-approve:cards" "blueprint-onboard-approved:cards" "blueprint-onboard-expose:cards" }}
+{{- range $id := list "blueprint-onboard-header:pageheaders" "blueprint-onboard-rail:steps" "blueprint-onboard-register:cards" "blueprint-onboard-validate:cards" "blueprint-onboard-sandbox:cards" "blueprint-onboard-approve:cards" "blueprint-onboard-approved:cards" "blueprint-onboard-expose:cards" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

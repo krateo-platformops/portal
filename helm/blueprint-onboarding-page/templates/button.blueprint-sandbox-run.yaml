@@ -1,0 +1,51 @@
+{{/* Run in sandbox / Run again: asks the platform for a run. ONE create of the ConfigMap `run-<blueprint>` in the sandbox namespace, as the caller (snowplow /call), with ONE data key,
+     `blueprint: <name>`, and no labels or annotations: the version, the digest and the values come from the blueprint's validated record, stamped by the platform's policy, so the page sends
+     nothing else. The runId is "r" + the first 12 hex digits of the created object's UID; the redirect carries it (?run=) so the page can tell a run whose request has expired from one
+     never made. Offered only when the viewer is a sandbox approver and no run is queued or running (sandbox.run.can); otherwise blueprint-sandbox-run-off stands in, disabled, with its reason.
+     A refusal is shown from its `blueprint-sandbox:` prefix on (blueprint.sandboxRefusal), never as the apiserver's 400. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Run in sandbox
+    type: primary
+    clickActionId: run
+    actions:
+      rest:
+      - id: run
+        type: rest
+        resourceRefId: create-run
+        headers:
+        - 'Content-Type: application/json'
+        errorMessage: '${ {{ include "blueprint.sandboxRefusal" . }}  }'
+        payload: {}
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ .sandbox.run.label // "Run in sandbox" }'
+  - forPath: type
+    expression: '${ if .sandbox.run.primary == false then "default" else "primary" end }'
+  - forPath: actions.rest[0].payload
+    expression: '${ .sandbox.payload }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "${ \"/blueprints/onboard?name=" + .name + "&step=sandbox&run=r\" + (.response.metadata.uid | tostring | gsub(\"-\"; \"\") | .[0:12]) }" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.sandbox.run.can == true and (.username // "") != "") ] }'
+    template:
+      id: create-run
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.sandboxNamespace }}
+      name: ${ "run-" + .name }
+      verb: POST

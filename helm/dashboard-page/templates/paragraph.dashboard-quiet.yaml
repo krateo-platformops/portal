@@ -1,9 +1,9 @@
 {{/* The calm line: one sentence for everything in view that is fine, from the sources that were read
      (a failed read says nothing here; its card says it failed). With nothing needing anyone it opens
-     "All quiet:"; beside "Needs you" it opens "The rest is fine:", because "All quiet" next to open
+     "All quiet:"; beside "Open issues" it opens "The rest is fine:", because "All quiet" next to open
      incidents would contradict the page. With no source in view it says why instead. A paused
      composition is named here, apart from the Ready ones: it needs no one, and it is not Ready. A
-     drifting one is not Ready either: it is counted apart ("1 drifting"), as well as in Needs you. */}}
+     drifting one is not Ready either: it is counted apart ("1 drifting"), as well as in Open issues. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,7 +12,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}
