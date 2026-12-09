@@ -16,8 +16,12 @@ spec:
     - cards
     - rows
     - collapses
+    - buttons
     items:
     - resourceRefId: obs-slo-desc
+{{- if .Values.observabilityConsoleUrl }}
+    - resourceRefId: obs-slo-hyperdx-link
+{{- end }}
     - resourceRefId: obs-slo-window
     - resourceRefId: obs-slo-note
     - resourceRefId: obs-slo-avail-card
@@ -36,6 +40,14 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
+{{- if .Values.observabilityConsoleUrl }}
+    - id: obs-slo-hyperdx-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-hyperdx-link
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+{{- end }}
     - id: obs-slo-window
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-slo-window

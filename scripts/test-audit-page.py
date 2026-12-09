@@ -1210,7 +1210,7 @@ def check_dashboard_layout(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-toolbar', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),

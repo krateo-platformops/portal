@@ -1,0 +1,45 @@
+{{/* Re-run test with its line under it, one column: the live button, or the disabled one with the reason. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-rerun-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    vertical: true
+    align: flex-start
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .contract.retest.can == true then [ { resourceRefId: "blueprint-contract-rerun" } ] else [ { resourceRefId: "blueprint-contract-rerun-off" }, { resourceRefId: "blueprint-contract-note" } ] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-contract-rerun
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-rerun
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-contract-rerun-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-rerun-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-contract-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

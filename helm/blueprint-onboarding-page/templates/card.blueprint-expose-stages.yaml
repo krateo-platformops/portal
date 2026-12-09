@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   apiRef:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
@@ -35,7 +35,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   apiRef:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
@@ -80,7 +80,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   apiRef:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
