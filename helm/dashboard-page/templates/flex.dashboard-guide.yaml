@@ -1,0 +1,69 @@
+{{/* "GET STARTED", the tenant's onboarding guide (S10): the section `guide` in the person's layout (_layout.tpl), placed
+     by the page root first, under the trial banner. This Flex places the card only when the guide could be read, has
+     something to check, and the caller is not a platform admin (approved frame 6c: `isAdmin`, from dashboard-guide's
+     shared admin access stage); otherwise it holds nothing and draws nothing. The card's header carries the progress
+     ("N of M steps"), its body the steps (steps.dashboard-guide-steps.yaml).
+     identityContext: [username], as the steps: dashboard-guide reads the caller's own guide. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.failed // false) | not) and ((.isAdmin // false) | not) and ((.counts.checkable // 0) > 0) then [ { resourceRefId: "dashboard-guide-card" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-guide-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Get started
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
+    allowedResources:
+    - steps
+    items:
+    - resourceRefId: dashboard-guide-steps
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ ((.counts.done // 0) | tostring) + " of " + ((.counts.checkable // 0) | tostring) + " steps" }'
+  resourcesRefs:
+    items:
+    - id: dashboard-guide-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-steps
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET

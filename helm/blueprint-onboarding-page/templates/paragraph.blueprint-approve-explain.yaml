@@ -1,0 +1,23 @@
+{{/* The platform's explanation of a contract reason (C2, C5b, C7), the platform's own sentence verbatim, with its label. Empty, and not mounted, for a reason the platform has no sentence for. */}}
+{{/*  */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-explain
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .approval.contractFail.explain // "" }'
+  resourcesRefs:
+    items: []

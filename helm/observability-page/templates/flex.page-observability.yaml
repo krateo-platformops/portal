@@ -36,11 +36,13 @@ spec:
     - pageheaders
     - rows
     - tabs
+    - listies
     vertical: true
     gap: middle
     items:
     - resourceRefId: observability-page-header
     - resourceRefId: obs-toolbar
+    - resourceRefId: obs-active-search
     - resourceRefId: obs-main
   resourcesRefs:
     items:
@@ -55,6 +57,12 @@ spec:
       name: obs-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: obs-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: obs-main
       apiVersion: widgets.templates.krateo.io/v1beta1
