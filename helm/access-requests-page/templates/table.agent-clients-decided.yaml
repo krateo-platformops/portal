@@ -1,6 +1,11 @@
 {{- if include "accessrequests.agentClients" $ }}
-{{/* The decided agent clients, newest decision first, no row actions: a decision is final. The Status is computed in the RESTAction (accessrequests.agentClientFilter):
-     Approved and not yet Enabled reads "Enabling…" (blue), Enabled green, Rejected gray, ClientGone orange with a hover line. */}}
+{{/* The decided agent clients, newest decision first. The one row action is Revoke, on a row whose computed Status is Enabled only (the `revocable` cell, "true" exactly
+     then; `visibleWhenKey` hides the button on every other row, so there is none to click, not a disabled one). The Status is computed in the RESTAction
+     (accessrequests.agentClientFilter): Approved and not yet Enabled reads "Enabling…" (blue), Enabled green, Revoking… blue (phase Enabled, Ready False with reason
+     Revoking), Rejected and Revoked gray, ClientGone orange with a hover line.
+
+     REVOKE IS ONE WRITE, the same as Approve and Reject (table.agent-clients-waiting): a merge PATCH of {"spec":{"decision":"Revoked"}} on that row's AgentClientRequest,
+     as the signed-in person. A refusal (identity-lifecycle >= 0.7.4: 400 from the policy, 422 from the CRD rules) shows the server's sentence without the apiserver's wrapper. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -8,6 +13,9 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    {{/* NOT in the portal's admins-write ClusterRole, on purpose: a decision is granted by identity-lifecycle's deciders list (see table.agent-clients-waiting). */}}
+    "krateo.io/admin-write-exempt": "decide-agent-client-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
   keyExtras: [q]
   apiRef:
@@ -20,6 +28,12 @@ spec:
     # Personal or identifying data: no download control (Table `exportable`, frontend-crds >= the floor in Chart.yaml).
     exportable: false
     size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: revoke
+      label: Revoke
+      danger: true
+      visibleWhenKey: revocable
     columns:
     - valueKey: clientId
       title: Client ID
@@ -34,9 +48,36 @@ spec:
       title: Decided by
     - valueKey: decided
       title: Decided
+    - valueKey: revokedBy
+      title: Revoked by
+    - valueKey: revoked
+      title: Revoked
     - valueKey: note
       title: Note
     dataSource: []
+    actions:
+      rest:
+      - id: revoke
+        type: rest
+        resourceRefId: decide-agent-client-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Revoked
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Revoke this agent client?
+          message: "Keycloak disables the client, and any agent using it loses access. A revoked request stays revoked: this can't be undone."
+          okLabel: Revoke
+        successMessage: Revoke requested. Keycloak is disabling the client.
+        errorMessage: '${ {{ include "accessrequests.agentClientGuardRefusal" . }} }'
+        loading:
+          display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
@@ -50,8 +91,18 @@ spec:
             ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusTooltip != "" then { tooltip: .statusTooltip } else {} end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
-            note
+            cell("revokedBy"; .revokedBy),
+            (if .revokedAt == "" then cell("revoked"; "") else (cell("revoked"; .revokedAt) + { format: "moment" }) end),
+            note,
+            cell("requestName"; .requestName),
+            cell("revocable"; if .revocable then "true" else "false" end)
          ] ] }
   resourcesRefs:
-    items: []
+    items:
+    - id: decide-agent-client-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: agentclientrequests
+      name: select-an-agent-client
+      namespace: {{ $.Values.namespace }}
+      verb: PATCH
 {{- end }}

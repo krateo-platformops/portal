@@ -32,6 +32,9 @@ THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0
  15. SEARCH is a case-insensitive prefix of the client ID, on the server, applied to both tables and the count.
  16. THE WHITELIST: conditions and every other field are on no output; the name is cut to 200 characters and is only ever a string.
  17. THE DECISION is one merge PATCH of {spec:{decision}} on the row's request, with the mockup's words; the refusal is the guard's sentence.
+ 19. REVOKE (identity-lifecycle >= 0.7.4): an Enabled client can be revoked, once. The button shows only where the computed Status is Enabled (not Enabling…, Revoking…,
+     Rejected, Revoked, Client deleted), via the `revocable` cell and `visibleWhenKey`; Status reads Revoking… (phase Enabled with Ready reason Revoking, or decision Revoked) and Revoked (gray);
+     Revoked by and Revoked fill only on a revoked row, Decided by and Decided keep the approver; the dialog, the success message and the refusals are the mockup's.
  18. Every widget reachable from the page declares the search extra (F6), and the drift guard holds at identity-lifecycle 0.7.1 with the flag on.
 
 Usage: test-access-requests-page.py [chart-dir] [--crds DIR] [--identity-lifecycle-version V]   (default helm/access-requests-page). Exit code = failed checks.
@@ -557,7 +560,7 @@ U = {'a': 'bd81e2a0-602d-463d-bf04-7e7088064555', 'b': '4f0c9a17-2b6e-4c1d-9e55-
 
 
 def acr(key, registered, decision='Pending', phase='Pending', name='OpenClaw MCP', redirects=None, default=('mcp',), optional=('offline_access',),
-        decided_by=None, decided_at=None, cleanup=False, no_decision=False, no_phase=False, ready=None):
+        decided_by=None, decided_at=None, cleanup=False, no_decision=False, no_phase=False, ready=None, revoked_by=None, revoked_at=None):
     cid = U[key]
     spec = {'clientId': cid, 'registeredAt': registered, 'decision': decision}
     if no_decision:
@@ -573,11 +576,27 @@ def acr(key, registered, decision='Pending', phase='Pending', name='OpenClaw MCP
         status['decidedBy'] = decided_by
     if decided_at:
         status['decidedAt'] = decided_at
+    if revoked_by:
+        status['revokedBy'] = revoked_by
+    if revoked_at:
+        status['revokedAt'] = revoked_at
     return {'apiVersion': 'identity.krateo.io/v1alpha1', 'kind': 'AgentClientRequest',
             'metadata': {'name': f'acr-{cid}', 'namespace': NS, 'creationTimestamp': registered,
                          'annotations': {'access.krateo.io/decided-by': ANN_MARKER}},
             'spec': spec, 'status': status}
 
+
+# The Decided table with Revoke: Enabling (c), Enabled (d), Revoking by decision alone (a), Rejected (b), Revoked (e), ClientGone (f), Revoking by Ready reason (g).
+REVOKE_ITEMS = [
+    acr('c', '2026-12-05T09:00:00Z', 'Approved', 'Pending', decided_by='admin@example.test', decided_at='2026-12-05T17:55:00Z', ready=('Enabling', 'waiting for Keycloak')),
+    acr('d', '2026-12-01T09:00:00Z', 'Approved', 'Enabled', decided_by='admin@example.test', decided_at='2026-12-05T16:02:00Z'),
+    acr('a', '2026-12-02T09:00:00Z', 'Revoked', 'Enabled', decided_by='admin@example.test', decided_at='2026-12-04T10:00:00Z'),
+    acr('b', '2026-11-30T09:00:00Z', 'Rejected', 'Rejected', decided_by='admin@example.test', decided_at='2026-12-01T08:05:00Z'),
+    acr('e', '2026-11-20T09:00:00Z', 'Revoked', 'Revoked', decided_by='admin@example.test', decided_at='2026-11-28T11:20:00Z',
+        revoked_by='ops@example.test', revoked_at='2026-12-03T14:05:00Z'),
+    acr('f', '2026-11-10T09:00:00Z', 'Approved', 'ClientGone', decided_by='admin@example.test', decided_at='2026-11-28T11:15:00Z'),
+    acr('g', '2026-12-03T09:00:00Z', 'Approved', 'Enabled', decided_by='admin@example.test', decided_at='2026-12-04T09:00:00Z', ready=('Revoking', 'Keycloak is disabling the client')),
+]
 
 # Deliberately NOT in order. Waiting: a (2 Dec), b (5 Dec), g (4 Dec, shares the prefix bd81 with a); Observing: h, i (no phase yet); Decided: the rest.
 ACR_ITEMS = [
@@ -797,13 +816,14 @@ def check_agent_status_mapping():
     expect(f, 'a row of Decided: its cells and its order',
            {k: v['stringValue'] for k, v in rows['c2d4'].items()},
            {'clientId': U['c'], 'name': 'OpenClaw MCP', 'decision': 'Approved', 'status': 'Enabling…', 'decidedBy': 'admin',
-            'decided': '2026-12-05T17:55:00Z', 'note': ''})
+            'decided': '2026-12-05T17:55:00Z', 'revokedBy': '', 'revoked': '', 'note': '', 'requestName': f'acr-{U["c"]}', 'revocable': 'false'})
     expect(f, 'the decision time is a moment', rows['c2d4']['decided'].get('format'), 'moment')
     expect(f, 'Never enabled is a tag on a Decided row too', {k: (r['note']['kind'], r['note']['stringValue']) for k, r in rows.items() if r['note']['kind'] == 'tag'},
            {'e17b': ('tag', 'Never enabled')})
     wd = CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']
-    expect(f, 'no row actions, no actions on Decided', [k for k in ('rowActions', 'rowActionsDisplay', 'actions') if k in wd], [])
-    expect(f, 'the Decided columns, in the mockup order', [c['title'] for c in wd['columns']], ['Client ID', 'Name (as sent)', 'Decision', 'Status', 'Decided by', 'Decided', 'Note'])
+    expect(f, 'the Decided columns, in the mockup order: the revoke pair after the approval pair, before Note', [c['title'] for c in wd['columns']],
+           ['Client ID', 'Name (as sent)', 'Decision', 'Status', 'Decided by', 'Decided', 'Revoked by', 'Revoked', 'Note'])
+    expect(f, 'the request name and the revocable flag ride in cells with no column', [c['valueKey'] for c in wd['columns'] if c['valueKey'] in ('requestName', 'revocable')], [])
     return f
 
 
@@ -890,7 +910,7 @@ def check_agent_whitelist():
     expect(f, 'no condition and no annotation leaves the server', [m for m in (COND_MARKER, ANN_MARKER, 'conditions', 'annotations', 'access.krateo.io') if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
            [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusTooltip',
-                          'neverEnabled', 'decidedBy', 'decidedAt']))])
+                          'neverEnabled', 'decidedBy', 'decidedAt', 'revokedBy', 'revokedAt', 'revocable']))])
     shown = json.dumps(a_cells('agent-clients-waiting', out)) + json.dumps(a_cells('agent-clients-decided', out))
     expect(f, 'no cell carries one either', [m for m in (COND_MARKER, ANN_MARKER) if m in shown], [])
     # a field the RESTAction does not name does not appear, even when it is in the object
@@ -914,23 +934,64 @@ AKYVERNO = {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Fai
             'message': 'admission webhook "nvpol.validate.kyverno.svc-fail" denied the request: ' + APREFIX + ' ' + AGUARD}
 
 
+# The refusal bodies identity-lifecycle 0.7.4 returned on kind, verbatim (the object's name is a sample).
+ACR_NAME = 'acr-bd81e2a0-602d-463d-bf04-7e7088064555'
+STATUS_422 = '{{"kind":"Status","apiVersion":"v1","metadata":{{}},"status":"Failure","message":"AgentClientRequest.identity.krateo.io \\"{n}\\" is invalid: spec.decision: Invalid value: \\"{v}\\": {s}","reason":"Invalid","details":{{"name":"{n}","group":"identity.krateo.io","kind":"AgentClientRequest","causes":[{{"reason":"FieldValueInvalid","message":"Invalid value: \\"{v}\\": {s}","field":"spec.decision"}}]}},"code":422}}'
+KYVERNO_400 = '{{"kind":"Status","apiVersion":"v1","metadata":{{}},"status":"Failure","message":"admission webhook \\"nvpol.validate.kyverno.svc-fail\\" denied the request: Policy identity-lifecycle-agent-client-request-decided-by failed: {s}","code":400}}'
+REFUSALS = [  # (what, body, the sentence a person sees)
+    ('(a) revoke of a Pending request, 422', json.loads(STATUS_422.format(n=ACR_NAME, v='Revoked', s='only an Approved request can be revoked')), 'only an Approved request can be revoked'),
+    ('(b) Revoked to Approved, 422', json.loads(STATUS_422.format(n=ACR_NAME, v='Approved', s='a revoked request stays revoked')), 'a revoked request stays revoked'),
+    ('(c) a non-decider, 400', json.loads(KYVERNO_400.format(s='only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount')),
+     'only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount'),
+    ('(d) revoke of Approved still Pending, 400', json.loads(KYVERNO_400.format(s='only an Enabled request can be revoked')), 'only an Enabled request can be revoked'),
+]
+
+
+def check_agent_refusal_bodies_as_the_server_sent_them():
+    """Every action of the tab (Approve, Reject, Revoke) reads the refusal through the one helper, so each of the four bodies is fed to each."""
+    f = []
+    actions = {}
+    for table in ('agent-clients-waiting', 'agent-clients-decided'):
+        for a in CHART_ON.get('Table', table)['spec']['widgetData']['actions']['rest']:
+            actions[f'{table}/{a["id"]}'] = a
+    expect(f, 'the actions of the tab', sorted(actions), ['agent-clients-decided/revoke', 'agent-clients-waiting/approve', 'agent-clients-waiting/reject'])
+    for name, a in actions.items():
+        expr = a['errorMessage'].strip()[2:-1]
+        for what, body, sentence in REFUSALS:
+            expect(f, f'{name}: {what}', tbi.jq(expr, {'response': body}), sentence)
+        expect(f, f'{name}: a body that matches no shape is shown as it came', tbi.jq(expr, {'response': {'message': 'the server is on fire', 'code': 500}}), 'the server is on fire')
+        other = 'admission webhook "validate.kyverno.svc" denied the request: Policy some-other-policy failed: a cluster rule says no'
+        expect(f, f'{name}: another policy\'s denial keeps its prefix', tbi.jq(expr, {'response': {'message': other, 'code': 400}}), other)
+        expect(f, f'{name}: an empty body is empty', tbi.jq(expr, {'response': {}}), '')
+        expect(f, f'{name}: no response at all is empty', tbi.jq(expr, {'response': None}), '')
+        expect(f, f'{name}: causes with no message fall back to the Kyverno or plain message',
+               tbi.jq(expr, {'response': {'message': 'plain', 'details': {'causes': [{'reason': 'x'}]}}}), 'plain')
+        expect(f, f'{name}: a cause with an empty message is not shown as an empty toast',
+               tbi.jq(expr, {'response': {'message': 'plain', 'details': {'causes': [{'message': ''}]}}}), 'plain')
+    return f
+
+
 def check_agent_refusal_is_the_guards_sentence():
     f = []
     expect(f, 'the not-ready sentence, the prefix cut', a_refusal(AKYVERNO), AGUARD)
     expect(f, 'the decided-already sentence', a_refusal({'message': f'{APREFIX} {AFINAL}'}), AFINAL)
     expect(f, 'the RBAC refusal is shown as it came', a_refusal(RBAC_BODY), RBAC_BODY['message'])
-    expect(f, 'the People policy\'s prefix is not this tab\'s: not cut', a_refusal({'message': f'{PREFIX} {GUARD}'}), f'{PREFIX} {GUARD}')
+    expect(f, 'the match is on the policy suffix: any release prefix and any webhook name are cut',
+           [a_refusal({'message': f'admission webhook "{w}" denied the request: Policy {p}agent-client-request-decided-by failed: {AGUARD}'}) for w, p in
+            (('validate.kyverno.svc', 'identity-lifecycle-'), ('x', 'my-release-'), ('y', ''))],
+           [AGUARD, AGUARD, AGUARD])
+    for name in ('some-other-policy', PREFIX.split()[1]):
+        foreign = f'admission webhook "validate.kyverno.svc" denied the request: Policy {name} failed: {GUARD}'
+        expect(f, f'a foreign policy ({name}) keeps its full prefix', a_refusal({'message': foreign}), foreign)
     expect(f, 'no message is empty', a_refusal({}), '')
     expect(f, 'a message with no wrapper is shown as it came', a_refusal({'message': 'the server is on fire'}), 'the server is on fire')
-    where = []
-    for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates'))):
-        text = open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()
-        n = len(re.findall(r'agent-client-request-decided-by failed:', text))
-        if n:
-            where.append((name, n))
-    expect(f, 'the Kyverno prefix of this tab is written in one file, once', where, [('_access-requests.tpl', 1)])
+    where = [name for name in sorted(os.listdir(os.path.join(CHART_DIR, 'templates')))
+             if 'identity-lifecycle-agent-client-request-decided-by' in open(os.path.join(CHART_DIR, 'templates', name), encoding='utf-8').read()]
+    expect(f, 'no full policy name is written into this tab\'s refusal', where, [])
     both = {a['errorMessage'] for a in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['actions']['rest']}
     expect(f, 'both actions use the same refusal', len(both), 1)
+    revoke = {a['id']: a for a in CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']['actions']['rest']}['revoke']
+    expect(f, 'Revoke uses the same refusal as Approve and Reject', {revoke['errorMessage']}, both)
     return f
 
 
@@ -970,6 +1031,91 @@ def check_agent_decision_is_one_merge_patch():
     expect(f, 'the tab\'s words', ([CHART_ON.get('Card', n)['spec']['widgetData']['title'] for n in ('agent-clients-waiting-card', 'agent-clients-decided-card')],
                                    [c['title'] for c in wd['columns']]),
            (['Waiting for a decision', 'Decided'], ['Client ID', 'Name (as sent)', 'Callback', 'Scopes', 'Registered', 'Note']))
+    return f
+
+
+def check_agent_revoke_decision_is_one_merge_patch():
+    f = []
+    table = CHART_ON.get('Table', 'agent-clients-decided')
+    wd, refs = table['spec']['widgetData'], table['spec']['resourcesRefs']['items']
+    expect(f, 'one Revoke row action, a danger button, shown only where the revocable cell says so',
+           (wd['rowActionsDisplay'], wd['rowActions']),
+           ('buttons', [{'actionId': 'revoke', 'label': 'Revoke', 'danger': True, 'visibleWhenKey': 'revocable'}]))
+    expect(f, 'the same static target as Approve and Reject',
+           [{k: r[k] for k in ('id', 'apiVersion', 'resource', 'name', 'namespace', 'verb')} for r in refs],
+           [{'id': 'decide-agent-client-request', 'apiVersion': 'identity.krateo.io/v1alpha1', 'resource': 'agentclientrequests', 'name': 'select-an-agent-client',
+             'namespace': NS, 'verb': 'PATCH'}])
+    actions = wd['actions']['rest']
+    expect(f, 'one rest action, the one the row action names', [a['id'] for a in actions], ['revoke'])
+    a = actions[0]
+    expect(f, 'the target ref', a['resourceRefId'], 'decide-agent-client-request')
+    expect(f, 'merge-patch content type', [h for h in a['headers'] if h.lower().startswith('content-type')], ['Content-Type: application/merge-patch+json'])
+    expect(f, 'the payload is only spec.decision: Revoked', a['payload'], {'spec': {'decision': 'Revoked'}})
+    rows = {by_key(r)['clientId']['stringValue']: {k: c['stringValue'] for k, c in by_key(r).items()} for r in a_cells('agent-clients-decided', a_out(REVOKE_ITEMS))}
+    values = rows[U['d']]
+    expect(f, 'the body the frontend sends, on the Enabled row', wire_body(a, None, values),
+           {'metadata': {'name': f'acr-{U["d"]}', 'namespace': NS}, 'spec': {'decision': 'Revoked'}})
+    expect(f, 'no annotation or stamp in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'decided-value', 'annotations') if m in json.dumps({k: v for k, v in a.items() if k != 'errorMessage'})], [])
+    expect(f, 'the confirmation, a danger OK labelled Revoke', a['confirmation'],
+           {'title': 'Revoke this agent client?', 'okLabel': 'Revoke',
+            'message': "Keycloak disables the client, and any agent using it loses access. A revoked request stays revoked: this can't be undone."})
+    expect(f, 'the success message', a['successMessage'], 'Revoke requested. Keycloak is disabling the client.')
+    import yaml
+    meta = yaml.safe_load(open(os.path.join(CHART_DIR, 'Chart.yaml'), encoding='utf-8').read())['annotations']
+    expect(f, 'the identity-lifecycle floor is 0.7.4 (the first CRD that admits Revoked), with its reason, never one without the other',
+           (meta.get('krateo.io/requires-identity-lifecycle'), 'spec.decision: Revoked' in meta.get('krateo.io/requires-identity-lifecycle-reason', '')), ('>= 0.7.4', True))
+    ann = table['metadata']['annotations']
+    expect(f, 'the write exemption is declared on Decided too, with its reason', (ann.get('krateo.io/admin-write-exempt'), bool(ann.get('krateo.io/admin-write-exempt-reason'))),
+           ('decide-agent-client-request', True))
+    # the refusals: the policy's two sentences lose the wrapper; the CRD's two (422) arrive as the apiserver wrote them
+    for sentence in ('only an Enabled request can be revoked', 'a decision is final: only Pending can become Approved or Rejected, and only Approved can become Revoked'):
+        expect(f, f'the policy refusal {sentence[:24]}...', tbi.jq(a['errorMessage'].strip()[2:-1], {'response': {'message': f'{APREFIX} {sentence}'}}), sentence)
+    for sentence in ('only an Approved request can be revoked', 'a revoked request stays revoked'):
+        expect(f, f'the CRD refusal shown as it came: {sentence}', tbi.jq(a['errorMessage'].strip()[2:-1], {'response': {'message': sentence}}), sentence)
+    return f
+
+
+def check_agent_revoke_status_and_cells():
+    f = []
+    out = a_out(REVOKE_ITEMS)
+    rows = {by_key(r)['clientId']['stringValue']: by_key(r) for r in a_cells('agent-clients-decided', out)}
+    want = {  # key: (decision, status, colour, revocable, revokedBy, revoked)
+        'c': ('Approved', 'Enabling…', 'blue', 'false', '', ''),
+        'd': ('Approved', 'Enabled', 'green', 'true', '', ''),
+        'a': ('Revoked', 'Revoking…', 'blue', 'false', '', ''),
+        'b': ('Rejected', 'Rejected', 'gray', 'false', '', ''),
+        'e': ('Revoked', 'Revoked', 'gray', 'false', 'ops@example.test', '2026-12-03T14:05:00Z'),
+        'f': ('Approved', 'Client deleted', 'orange', 'false', '', ''),
+        'g': ('Approved', 'Revoking…', 'blue', 'false', '', ''),
+    }
+    for key, (decision, label, color, revocable, by, at) in want.items():
+        r = rows[U[key]]
+        expect(f, f'{key}: decision, status tag, revocable', (r['decision']['stringValue'], r['status']['stringValue'], r['status']['color'], r['revocable']['stringValue']),
+               (decision, label, color, revocable))
+        expect(f, f'{key}: the Revoked by and Revoked cells (empty unless revoked), Decided by keeps the approver',
+               (r['revokedBy']['stringValue'], r['revoked']['stringValue'], r['decidedBy']['stringValue']), (by, at, 'admin@example.test'))
+    expect(f, 'the Revoked time is a moment, as Decided is', rows[U['e']]['revoked'].get('format'), 'moment')
+    expect(f, 'Revoking… names the Ready message on hover; without one, says what it waits for',
+           (rows[U['g']]['status'].get('tooltip'), rows[U['a']]['status'].get('tooltip')), ('Keycloak is disabling the client', 'Keycloak has not recorded the revoke yet.'))
+    expect(f, 'only the Enabled row can be revoked', [k for k in want if rows[U[k]]['revocable']['stringValue'] == 'true'], ['d'])
+    # phase plus Ready reason, case by case: (decision, phase, Ready) -> (label, colour, revocable)
+    cases = [
+        ('Approved', 'Enabled', ('Revoking', 'm'), 'Revoking…', 'blue', False),
+        ('Revoked', 'Enabled', ('Revoking', 'm'), 'Revoking…', 'blue', False),
+        ('Revoked', 'Enabled', None, 'Revoking…', 'blue', False),
+        ('Approved', 'Enabled', ('Enabled', 'm'), 'Enabled', 'green', True),
+        ('Approved', 'Enabled', None, 'Enabled', 'green', True),
+        ('Revoked', 'Revoked', ('Revoked', 'm'), 'Revoked', 'gray', False),
+        ('Revoked', 'Revoked', None, 'Revoked', 'gray', False),
+        ('Approved', 'Pending', ('Enabling', 'm'), 'Enabling…', 'blue', False),
+        ('Approved', 'Pending', ('Revoking', 'm'), 'Not applied', 'red', False),
+        ('Rejected', 'Rejected', None, 'Rejected', 'gray', False),
+    ]
+    for decision, phase, ready, label, color, revocable in cases:
+        got = a_out([acr('d', '2026-12-01T09:00:00Z', decision, phase, decided_at='2026-12-02T00:00:00Z', ready=ready)])['decided'][0]
+        expect(f, f'{decision}/{phase}/{ready and ready[0]}: label, colour, revocable', (got['status'], got['statusColor'], got['revocable']), (label, color, revocable))
+    # the whitelist: the conditions and the reason stay on the server
+    expect(f, 'the conditions are still not on the wire', COND_MARKER in json.dumps(out), False)
     return f
 
 
@@ -1078,7 +1224,7 @@ CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
-          check_agent_decision_is_one_merge_patch, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
+          check_agent_decision_is_one_merge_patch, check_agent_refusal_bodies_as_the_server_sent_them, check_agent_revoke_decision_is_one_merge_patch, check_agent_revoke_status_and_cells, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
 
 
 def main():
