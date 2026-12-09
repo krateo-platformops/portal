@@ -19,7 +19,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}

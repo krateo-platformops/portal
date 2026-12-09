@@ -21,9 +21,9 @@ WHAT IT GUARDS.
     reason, never "no tenants".
   - THE CLICK. A row's route is /dashboard?projects=<its namespaces, comma-joined>, the Namespace picker's
     own scoping; the Table navigates by that cell.
-  - PLACEMENT. The section `tenants` follows Health of compositions in a person's layout (hideable, foldable,
-    default on), and the inbox body places the same Collapse after the Health card where personalization is
-    not enabled.
+  - PLACEMENT. The section `tenants` is placed by the page root full width right under the stat cards (hideable in
+    Customize, default on, also where personalization is not enabled); its Flex places the titled card, whose header
+    says the summary, only for an admin.
   - With --crds DIR, every widget, as authored and as resolved, validates against the frontend CRDs.
 
 HOW. The chart is rendered with helm; each stage's own filter runs over the objects the apiserver would
@@ -80,10 +80,8 @@ MUTATIONS = [
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
     ('anything but false is admin', '_admin-access.tpl',
      'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),
-    ('section drawn for everyone', 'collapse.dashboard-sections.yaml',
-     '"cond" "($r.show // false) == true"', '"cond" "true"', ['not an admin']),
-    ('plain section drawn for everyone', 'card.dashboard-tenants.yaml',
-     'if (.show // false) == true then [ { key: "tenants"', 'if true then [ { key: "tenants"', ['not an admin']),
+    ('section drawn for everyone', 'card.dashboard-tenants.yaml',
+     'if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ]', 'if true then [ { resourceRefId: "dashboard-tenants-card" } ]', ['not an admin']),
     ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card']),
     ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card']),
     ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
@@ -98,12 +96,9 @@ MUTATIONS = [
      'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
      'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', '', ['tenant naming', 'empty', 'admin sees the card']),
-    ('the section is after Capacity, not Health', '_layout.tpl',
-     '''  {"id": "tenants",  "label": "Tenants",               "open": "dashboard-section-tenants",  "collapsed": "dashboard-section-tenants-collapsed",  "always": false},
-  {"id": "capacity", "label": "Capacity in use",       "open": "dashboard-section-capacity", "collapsed": "dashboard-section-capacity-collapsed", "always": false},
-''', '''  {"id": "capacity", "label": "Capacity in use",       "open": "dashboard-section-capacity", "collapsed": "dashboard-section-capacity-collapsed", "always": false},
-  {"id": "tenants",  "label": "Tenants",               "open": "dashboard-section-tenants",  "collapsed": "dashboard-section-tenants-collapsed",  "always": false},
-''', ['placement']),
+    ('the section is after the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
+     '(if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ]',
+     '[ { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ]', ['placement']),
     ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
     ('a part of a tenant selects it', 'restaction.dashboard-tenants.yaml', '$picked == ($nss | sort)),', '($picked | length) > 0 and all($picked[]; . as $p | $nss | index($p) != null)),', ['selected']),
     ('the link goes to the first ten, not the rest', 'restaction.dashboard-tenants.yaml', '$all[cap:][].namespaces[]', '$all[0:cap][].namespaces[]', ['cap']),
@@ -293,8 +288,8 @@ def body_ids(out):
     return [i['resourceRefId'] for i in resolved('dashboard-tenants-body', 'Card', out)['items']]
 
 
-def section_panels(out, name):
-    return resolved(name, 'Collapse', out)['items']
+def placed_card(out):
+    return [i['resourceRefId'] for i in resolved('dashboard-tenants', 'Flex', out)['items']]
 
 
 GOOD_NS = [ns_obj('tenant-acme', 'true', 'acme'), ns_obj('tenant-globex', 'true', 'globex'), ns_obj('krateo-system')]
@@ -315,39 +310,23 @@ def case(label):
 def _():
     root = named(DASH, 'Flex', 'page-dashboard')['spec']
     program = query(next(e for e in root['widgetDataTemplate'] if e['forPath'] == 'items')['expression'])
-    default = {'available': True, 'hidden': 0, 'pinned': [],
-               'sections': [{'id': i, 'visible': True, 'collapsed': False} for i in ('welcome', 'stats', 'health', 'tenants', 'capacity', 'needs', 'recent')]}
-    items = [i['resourceRefId'] for i in jq(program, default)]
-    at = items.index('dashboard-section-health') if 'dashboard-section-health' in items else -1
-    check('placement: the Tenants section is the one after Health of compositions',
-          items[at + 1:at + 2], ['dashboard-section-tenants'])
+    ids = ('guide', 'welcome', 'stats', 'tenants', 'health', 'capacity', 'recent')
+    default = {'available': True, 'hidden': 0, 'pinned': [], 'sections': [{'id': i, 'visible': True} for i in ids]}
+    for label, layout in (('a person\'s layout', default), ('personalization not enabled', {'available': False})):
+        items = [i['resourceRefId'] for i in jq(program, layout)]
+        at = items.index('dashboard-strip') if 'dashboard-strip' in items else -1
+        check(f'placement, {label}: Tenants is right under the stat cards, full width', items[at + 1:at + 2], ['dashboard-tenants'])
     hidden = copy.deepcopy(default)
     hidden['sections'][3]['visible'] = False
-    hidden['hidden'] = 0
     check('placement: a section a person hid is not placed',
-          'dashboard-section-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
-    folded = copy.deepcopy(default)
-    folded['sections'][3]['collapsed'] = True
-    check('placement: a folded one is the folded copy',
-          [i['resourceRefId'] for i in jq(program, folded) if 'tenants' in i['resourceRefId']], ['dashboard-section-tenants-collapsed'])
-    # A layout saved before the section existed has no entry for it: the layout RESTAction gives it its default place.
+          'dashboard-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
+    # A layout saved before the section existed has no entry for it: the layout RESTAction shows it.
     layout = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     saved = {'username': 'u', 'layoutCm': {'metadata': {'name': 'x'}, 'data': {'layout.json': json.dumps({'version': 1, 'sections': [
-        {'id': i, 'visible': True, 'order': n, 'collapsed': False} for n, i in enumerate(('guide', 'welcome', 'stats', 'health', 'capacity', 'needs', 'recent'))]})}}}
+        {'id': i, 'visible': True, 'order': n} for n, i in enumerate(('guide', 'welcome', 'stats', 'health', 'capacity', 'recent'))]})}}}
     got = jq('def sha256: "0123456789abcdef"; ' + layout, saved)['sections']
-    ids = [s['id'] for s in got]
-    # A saved layout numbers its sections by position, so the new one ties with the one that held its default index, and a
-    # tie goes to the section the person saved (the layout RESTAction's rule for every new section): it lands after Capacity.
-    check('placement: a layout saved before the section existed shows it, on, between Health and Needs you',
-          (ids.index('health') < ids.index('tenants') < ids.index('needs'), [s['visible'] for s in got if s['id'] == 'tenants']), (True, [True]))
-    # Where personalization is not enabled, the inbox body places the same Collapse after the Health card.
-    body = named(DASH, 'Flex', 'dashboard-inbox-body')['spec']
-    program = query(next(e for e in body['widgetDataTemplate'] if e['forPath'] == 'items')['expression'])
-    inbox_out = {'sources': [{'key': 'compositions', 'inView': True, 'failed': False, 'items': 0}], 'health': {'tiles': []}, 'capacity': None, 'facets': [{'show': False}], 'chips': [],
-                 'alerts': {}, 'agents': {}, 'incidents': {}, 'reviews': {}}
-    placed = [i['resourceRefId'] for i in jq(program, inbox_out)]
-    check('placement: where personalization is not enabled the inbox body places it right after the Health card',
-          placed[placed.index('dashboard-health') + 1:placed.index('dashboard-health') + 2], ['dashboard-tenants'])
+    check('placement: a layout saved before the section existed shows it, in its place',
+          ([s['id'] for s in got], [s['visible'] for s in got if s['id'] == 'tenants']), (list(ids), [True]))
 
 
 @case('admin sees the card')
@@ -355,13 +334,11 @@ def _():
     out = tenants(GOOD_NS, GOOD_COMPS)
     check('admin: reads the Namespaces and the quotas', READS, ['namespaces', 'quotas'])
     check('admin: shown, with rows', (out['admin'], out['show'], out['state']), (True, True, 'rows'))
-    for name in ('dashboard-section-tenants', 'dashboard-section-tenants-collapsed', 'dashboard-tenants'):
-        panels = section_panels(out, name)
-        check(f'admin: {name} holds one panel', [(p['key'], p['label'], p['resourceRefId']) for p in panels], [('tenants' if name == 'dashboard-tenants' else 'tenants', 'Tenants', 'dashboard-tenants-body')])
-        check(f'admin: {name} says how many tenants', panels[0].get('extra'), '2 tenants · quota now, not over time')
+    check('admin: the section places its card', placed_card(out), ['dashboard-tenants-card'])
+    card = resolved('dashboard-tenants-card', 'Card', out)
+    check('admin: the card is titled and says how many tenants', (card['title'], card['extra'], [i['resourceRefId'] for i in card['items']]),
+          ('Tenants', '2 tenants · quota now, not over time', ['dashboard-tenants-body']))
     check('admin: the body is the table and its footnote', body_ids(out), ['dashboard-tenants-table', 'dashboard-tenants-footnote'])
-    check('admin: the section menu is only in a person\'s layout',
-          ['extraRefId' in p for p in section_panels(out, 'dashboard-section-tenants')] + ['extraRefId' in p for p in section_panels(out, 'dashboard-tenants')], [True, False])
 
 
 @case('not an admin')
@@ -374,8 +351,7 @@ def _():
         text = json.dumps(out)
         check(f'{label}: no tenant name or count is in the answer', [w for w in ('acme', 'globex', 'tenant-') if w in text], [])
         check(f'{label}: the Namespaces and the quotas are not read', READS, [])
-        for name in ('dashboard-section-tenants', 'dashboard-section-tenants-collapsed', 'dashboard-tenants'):
-            check(f'{label}: {name} draws nothing', section_panels(out, name), [])
+        check(f'{label}: the section places nothing, so draws nothing', placed_card(out), [])
         check(f'{label}: the body has nothing to place', body_ids(out), [])
 
 
@@ -455,7 +431,7 @@ def _():
     check('cap: the link says how many are left and goes to the dashboard scoped to their Namespaces, comma-joined',
           (more['label'], more['actions']['navigate'][0]['path'], more['type']),
           ('and 2 more tenants →', '/dashboard?projects=' + ','.join(f'tenant-{n}' for n in rest).replace(',', '%2C'), 'link'))
-    check('cap: the summary counts all twelve', section_panels(out, 'dashboard-tenants')[0]['extra'], '12 tenants · quota now, not over time')
+    check('cap: the summary counts all twelve', resolved('dashboard-tenants-card', 'Card', out)['extra'], '12 tenants · quota now, not over time')
     out = tenants(ns[:10], cs[:10])
     check('cap: exactly ten is ten rows, no link, and no route to the rest', (len(out['rows']), out['more'], out['moreRoute'], body_ids(out)), (10, 0, '', ['dashboard-tenants-table', 'dashboard-tenants-footnote']))
     out = tenants(ns[:11], cs[:11])
@@ -596,8 +572,7 @@ def crd_case(crds_dir):
         for err in sorted(jsonschema.Draft7Validator(schema).iter_errors(doc), key=lambda e: list(e.path)):
             failures.append(f'{label}: {"/".join(map(str, err.path))}: {err.message[:200]}')
 
-    mine = [d for d in DASH if d.get('apiVersion', '').startswith('widgets.templates.krateo.io') and d['metadata']['name'].startswith('dashboard-tenants')
-            or (d.get('kind') == 'Collapse' and d['metadata']['name'].startswith('dashboard-section-tenants'))]
+    mine = [d for d in DASH if d.get('apiVersion', '').startswith('widgets.templates.krateo.io') and d['metadata']['name'].startswith('dashboard-tenants')]
     ns = [ns_obj(f'tenant-{n}', 'true', n) for n in ('a', 'b')]
     outs = {'rows': tenants(ns, comps('tenant-a', healthy=1, failed=1), [quota('tenant-a', {'requests.cpu': '4'}, {'requests.cpu': '4'})]),
             'empty': tenants([], []), 'unreadable': tenants([], [], errors={'namespacesError': ERR403}),

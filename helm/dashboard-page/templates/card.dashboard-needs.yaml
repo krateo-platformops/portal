@@ -1,0 +1,274 @@
+{{/* "Open issues", the left two thirds of the main row, as every overview page draws its items
+     (card.alerts-list-card.yaml): "Summary | Full list" top right, then the state chips (All by default, then Faults, Warnings and
+     To do, each that holds an item), then one card per item in that state or, with ?view=table,
+     the same items as a table. Every card and row opens the item's page, which carries the
+     per-object table. All of it is dashboard-inbox's `needs` (_needs.tpl). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Open issues
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: dashboard-needs-view
+    allowedResources:
+    - listies
+    - tables
+    - paragraphs
+    - segmenteds
+    items:
+    - resourceRefId: dashboard-needs-state-chips
+    - resourceRefId: dashboard-needs-cards
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] end) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-view
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-view
+      namespace: {{ $.Values.namespace }}
+      resource: segmenteds
+      verb: GET
+    - id: dashboard-needs-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-empty
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-needs-state-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-state-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-needs-cards
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-cards
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-needs-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+---
+{{/* "Summary | Full list", top right as on every overview page (segmented.alerts-view.yaml): the same
+     items as cards or as a table (?view=table). */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    queryParam: view
+    ariaLabel: Open issues view
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+    - value: table
+      label: Full list
+  resourcesRefs:
+    items: []
+---
+{{/* In place of the cards or the table when they would be empty: nothing needs anyone, or nothing in
+     the picked state. The calm line under the row says what is fine. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if (.needs.count // 0) == 0 then "Nothing needs you right now." else ({ fault: "No fault right now.", warning: "No warning right now.", todo: "Nothing to do right now." }[.needs.state] // "Nothing in this state right now.") end }'
+  resourcesRefs:
+    items: []
+---
+{{/* The state chips, the list's filter (?state=): All, then each state an item is in. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-state-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .needs.chips // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* One card per item in the picked state, faults first: what it
+     is, its own tag ("Open", "Firing", "Not read", a remote-deploy reason), the names behind it (at
+     most three, then "and N more"), why, and the page it opens. Red for a fault, orange for a
+     warning, no colour for work: colour marks an exception only. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-cards
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    grid: { gutter: 16, xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 }
+    split: false
+    itemTemplate:
+      rowVariant: card
+      primaryText: '{title}'
+      secondaryText: '{tag}'
+      subPrimaryText: '{meta}'
+      description: '{body}'
+      subSecondaryText: '{page}'
+      cardCta: '{cta}'
+      navigateTo: '{href}'
+      color:
+        value: '{state}'
+        map:
+          fault: red
+          warning: orange
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .needs.rows // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* Full list: the same items, one row each; a row opens the item's page. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    rowNavigateTo: '{href}'
+    columns:
+    - valueKey: title
+      title: What
+    - valueKey: state
+      title: State
+    - valueKey: page
+      title: Source
+    - valueKey: meta
+      title: Details
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.needs.rows // [])[] | [ {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title}, {valueKey:"state",kind:"tag",stringValue:.stateLabel,color:({fault:"red",warning:"orange",todo:"blue"}[.state] // "gray")}, {valueKey:"page",kind:"jsonSchemaType",type:"string",stringValue:.page}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:.meta}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:.href} ] ] }'
+  resourcesRefs:
+    items: []
+---
+{{/* "By source": how many things each item stands for, by the page it comes from (56 open
+     incidents, 194 proposals), as /compositions' "By state" donut. The chips count items; this
+     counts what is behind them. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-by-source-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    title: "By source"
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - piecharts
+    items:
+    - resourceRefId: dashboard-needs-by-source
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-by-source
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-by-source
+      namespace: {{ $.Values.namespace }}
+      resource: piecharts
+      verb: GET
+---
+kind: PieChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-by-source
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    angleField: count
+    colorField: source
+    colorMap:
+      Incidents: red
+      Alerts: orange
+      Agents: violet
+      Platform review: cyan
+      Compositions: magenta
+      Clusters: slate
+    innerRadius: 60
+    legend: true
+    legendPosition: bottom
+    height: 220
+    data: []
+  widgetDataTemplate:
+  - forPath: data
+    expression: '${ .needs.bySource // [] }'
+  resourcesRefs:
+    items: []
