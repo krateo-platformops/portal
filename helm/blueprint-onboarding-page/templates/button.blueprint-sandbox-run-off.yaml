@@ -1,0 +1,32 @@
+{{/* The Run button when a run cannot be started (S2, S3, S10): present, disabled, named as the enabled one; the reason is the line under it (blueprint-sandbox-note). It has no action. */}}
+{{/* Never hidden: a viewer who is not a sandbox approver sees the same button, disabled.  */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Run in sandbox
+    type: primary
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ .sandbox.run.label // "Run in sandbox" }'
+  - forPath: type
+    expression: '${ if .sandbox.run.primary == false then "default" else "primary" end }'
+  resourcesRefs:
+    items: []

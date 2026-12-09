@@ -32,6 +32,23 @@
       "title": "recordsNamespace",
       "type": "string"
     },
+    "sandboxDeadlineSeconds": {
+      "description": "The runner Job's hard deadline in seconds, shown by the Sandbox test step (\"45 min (2700 s)\"). Must equal blueprint-sandbox's `activeDeadlineSeconds`. No schema default: the chart default lives in values.yaml.",
+      "title": "sandboxDeadlineSeconds",
+      "type": "integer"
+    },
+    "sandboxNamespace": {
+      "description": "The namespace the sandbox test requests (ConfigMaps `run-<blueprint>`) and the runner Jobs live in; the blueprint-sandbox chart creates it and grants the approver groups create, get, list and watch on ConfigMaps and get, list and watch on Jobs there. Must match that chart's `sandboxNamespace`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "sandboxNamespace",
+      "type": "string"
+    },
+    "sandboxRequestTtl": {
+      "description": "How long a sandbox request lives before the platform removes it, as the Sandbox test step says it (\"2 h\"). Must equal blueprint-sandbox's `ttl`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "sandboxRequestTtl",
+      "type": "string"
+    },
     "settingsNamespace": {
       "description": "The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.",
       "minLength": 1,

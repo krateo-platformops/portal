@@ -1,0 +1,22 @@
+{{/* The reason under the disabled Approve button (A2, A3): what to do about the gate, or the first unmet check's own reason. `approval.gate.beside` of blueprint-onboard-state. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-beside
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .approval.gate.beside // "" }'
+  resourcesRefs:
+    items: []

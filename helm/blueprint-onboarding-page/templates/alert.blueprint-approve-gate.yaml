@@ -1,0 +1,28 @@
+{{/* THE APPROVE GATE, said once at the top of the card (A1 to A3 of the approved mockup): Approve is available only when the last sandbox test passed on the digest being approved, and
+     this says which it is: available, no passing test yet, or a pass on another digest. It mirrors the record guard's rule 18 so a person is not given a button the guard would refuse; the
+     guard stays the authority, and its refusal is shown from its `blueprint-rollout:` prefix on (the Approve form). Absent when the gate is open but another check is not met: then the
+     checks below say why, and "Approve is available" would not be true. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-gate
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Approval
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ .approval.gate.alert.type // "info" }'
+  - forPath: description
+    expression: '${ .approval.gate.alert.text // "" }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,54 @@
+{{- $side := list }}
+{{- range $s := include "dashboard.sections" . | fromJsonArray }}{{ if eq $s.where "side" }}{{ $side = append $side $s }}{{ end }}{{ end }}
+{{/* THE RIGHT THIRD of /dashboard, as /alerts' (flex.alerts-side.yaml): one card under the other,
+       - "By source": what needs you, by the page it comes from, when anything does;
+       - Health of compositions, when the compositions source is in view and was read;
+       - Capacity in use, when ?projects names exactly one Namespace;
+       - Recent changes from the audit trail.
+     Each but the first is a section a person can hide in Customize (_layout.tpl), so this column reads the
+     person's layout, as the page root does, and places the ones they show. Each placed section decides by
+     its own data whether it has something to draw (a Flex with no item draws nothing). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    - flexes
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-side-by-source
+{{- range $s := $side }}
+    - resourceRefId: {{ $s.widget }}
+{{- end }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-side-by-source" } ]{{ range $s := $side }} + (if $v[{{ $s.id | quote }}] then [ { resourceRefId: {{ $s.widget | quote }} } ] else [] end){{ end }} }'
+  resourcesRefs:
+    items:
+    - id: dashboard-side-by-source
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-side-by-source
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+{{- range $s := $side }}
+    - id: {{ $s.widget }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $s.widget }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ $s.kind }}
+      verb: GET
+{{- end }}

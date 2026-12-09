@@ -20,6 +20,7 @@ spec:
     items:
     - resourceRefId: agents-cost-notice
     - resourceRefId: agents-cost-toolbar
+    - resourceRefId: agents-cost-active-search
     - resourceRefId: agents-cost-stats
     - resourceRefId: agents-cost-main
   resourcesRefs:
@@ -35,6 +36,12 @@ spec:
       name: agents-cost-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: agents-cost-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-cost-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: agents-cost-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

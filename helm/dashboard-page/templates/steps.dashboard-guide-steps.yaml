@@ -1,10 +1,10 @@
-{{/* THE BODY OF THE "Get started" SECTION (collapse.dashboard-sections.yaml): the tenant's onboarding steps as a
+{{/* THE BODY OF THE "Get started" SECTION (flex.dashboard-guide.yaml): the tenant's onboarding steps as a
      vertical Steps, drawn from dashboard-guide. Per step, the status is the guide's state:
        done -> finish   progress -> process   attention -> error   wait and uncheckable -> wait
      The eyebrow says who acts ("Step 2 · The platform", "Step 5 · You"); the description is the step's own text and what it
      was checked from; a step in `attention` carries the platform's message as it came (the failure to act on), one that is
      converging (Creating, a helm operation) says it is progress, not a failure; a step that cannot be read from here says
-     so and why and is never drawn as done. The step list is a plain, borderless list: no card chrome, the section's header
+     so and why and is never drawn as done. The step list is a plain list inside the section card, whose header
      carries the progress ("N of M steps"). */}}
 kind: Steps
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -14,7 +14,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   identityContext: [username]
   apiRef:
     name: dashboard-guide
