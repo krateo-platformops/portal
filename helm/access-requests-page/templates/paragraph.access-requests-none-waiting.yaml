@@ -12,6 +12,7 @@ spec:
 {{- end }}
   widgetData:
     text: Nothing is waiting for a decision.
+    textKey: app.access-requests.people.none-waiting
     type: secondary
   resourcesRefs:
     items: []
