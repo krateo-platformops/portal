@@ -39,6 +39,10 @@
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
     },
+    "Segmented/dashboard-needs-view": {
+      "options[0].label": "app.dashboard.needs.view-summary",
+      "options[1].label": "app.dashboard.needs.view-full-list"
+    },
     "Select/dashboard-source": {
       "label": "app.dashboard.source.label",
       "panelFooter": "app.dashboard.source.panel-footer",
