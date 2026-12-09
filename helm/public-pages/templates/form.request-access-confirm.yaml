@@ -60,7 +60,7 @@ spec:
         "type": "object",
         "required": ["username"],
         "properties": {
-          "username": { "type": "string", "title": "Username" }
+          "username": { "type": "string", "title": "Username", "titleKey": "app.public.request-access-confirm-fields.username-title" }
         }
       }
     fieldChecks:
