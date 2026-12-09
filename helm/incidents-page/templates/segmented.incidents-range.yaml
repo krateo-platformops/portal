@@ -12,6 +12,7 @@ spec:
   widgetData:
     queryParam: range
     ariaLabel: Time range
+    ariaLabelKey: app.incidents.toolbar.range-aria
     defaultValue: 7d
     size: small
     options:

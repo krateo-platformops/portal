@@ -65,6 +65,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: Log lines & metrics
+    textKey: app.incidents.evidence.logs-title
     variant: eyebrow
   resourcesRefs:
     items: []
@@ -80,6 +81,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: Resources
+    textKey: app.incidents.evidence.resources-title
     variant: eyebrow
   resourcesRefs:
     items: []

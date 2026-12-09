@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Incidents
+    titleKey: app.incidents.cards.list
     titleVariant: eyebrow
     variant: outlined
     extraRefId: incidents-view

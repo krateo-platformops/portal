@@ -15,6 +15,7 @@ spec:
   widgetData:
     anchorId: incident-how-to-fix
     title: How to fix
+    titleKey: app.incidents.detail.how-to-fix
     titleVariant: eyebrow
     variant: outlined
     {{/* #103: fa-screwdriver-wrench's glyph sits low-right within its own viewBox, so it touched */}}

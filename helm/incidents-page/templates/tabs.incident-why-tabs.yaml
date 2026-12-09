@@ -20,6 +20,7 @@ spec:
     - markdowns
     items:
     - label: Reasoning trace
+      labelKey: app.incidents.detail.reasoning-trace
       resourceRefId: incident-trace
   widgetDataTemplate:
     - forPath: items
