@@ -494,7 +494,7 @@ def check_partial_permission(chart):
     expect(f, 'it is a count of evidence, not of the registry', out['registry'], 1)
     page = widget_data(chart, 'Flex', 'page-clusters', out, {}, 'page (partial)')
     expect(f, 'page: the warning above the toolbar', ids(page['items']),
-           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-stats', 'clusters-main'])
+           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert')
     expect(f, 'alert: a warning with its title and text', (al['type'], al['title'], al['description'] == out['partial']['description']),
            ('warning', 'You may not see every cluster', True))
@@ -548,7 +548,7 @@ def check_widgets_draw_what_the_data_says(chart):
     out, _ = run(chart, targets, cds, comps, ex)
     page = widget_data(chart, 'Flex', 'page-clusters', out, ex, 'page (mixed)')
     expect(f, 'page: header, the warning (the stray blueprint), toolbar, figures, main', ids(page['items']),
-           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-stats', 'clusters-main'])
+           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     card = widget_data(chart, 'Card', 'clusters-list-card', out, ex, 'list card (cards)')
     expect(f, 'card: the cards by default, as /compositions', ids(card['items']), ['clusters-cards'])
     ctable = widget_data(chart, 'Card', 'clusters-list-card', out | {'view': 'table'}, ex, 'list card (table)')

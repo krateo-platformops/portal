@@ -1,0 +1,31 @@
+{{/* Continue to Sandbox test: step 3 is reached from a validated chart (the label and the place are the approved mockup's V1). Navigation only: it writes nothing and checks nothing. */}}
+{{/* The Contract check the mockup draws in Validate is not built here: its carrier is not final (selfservice#49), so this button does not wait for it.  */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-continue-sandbox
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Continue to Sandbox test
+    type: primary
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .validation.tested == true then "default" else "primary" end }'
+  - forPath: actions.navigate[0].path
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=sandbox" }'
+  resourcesRefs:
+    items: []
