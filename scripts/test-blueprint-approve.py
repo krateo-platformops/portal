@@ -201,7 +201,7 @@ def main():
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: blueprint, version, digest as the mockup writes it, metering, who submitted and validated, the last sandbox test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
@@ -265,18 +265,18 @@ def main():
     flexd = DOCS[('Flex', 'page-blueprint-onboard')]
     mounted = lambda st: [i['resourceRefId'] for i in tpl(flexd, st, 'items')][-1]  # noqa: E731
     check('approved: the page mounts the approved card, whoever looks (an approver or not)', (s['approval']['view'], mounted(s)), ('approved', 'blueprint-onboard-approved'))
-    check('  the approved card: the sentence, the summary, the way on', ([i['resourceRefId'] for i in acard['spec']['widgetData']['items']], acard['spec']['widgetData']['title']),
+    check('  the approved card: the sentence, the summary, the way on', ([i['resourceRefId'] for i in tpl(acard, s, 'items')], acard['spec']['widgetData']['title']),
           (['blueprint-approve-done', 'blueprint-approve-summary', 'blueprint-approve-continue-expose'], 'Approved'))
     check('  not approved: the approve card is mounted instead', mounted(state()), 'blueprint-onboard-approve')
     check('  each card names one primary button (P6): the approved card Continue to Expose, the approve card the disabled Approve, never both',
-          ([DOCS[('Button', i['resourceRefId'])]['spec']['widgetData'].get('type') for i in acard['spec']['widgetData']['items'] if i['resourceRefId'].startswith('blueprint-approve-continue')],
+          ([DOCS[('Button', i['resourceRefId'])]['spec']['widgetData'].get('type') for i in tpl(acard, s, 'items') if i['resourceRefId'].startswith('blueprint-approve-continue')],
            [i for i in ('blueprint-approve-continue-expose', 'blueprint-approve-done', 'blueprint-approve-summary') if any(r['id'] == i for r in card['spec']['resourcesRefs']['items'])]),
           (['primary'], []))
     done = DOCS[('Alert', 'blueprint-approve-done')]
     check('  the sentence', (tpl(done, s, 'description'), done['spec']['widgetData']['title']), (f'Approved by grace: version 1.4.2, {D1}, metering: host. Next: expose it to tenants.', 'Approved'))
     summ = DOCS[('Descriptions', 'blueprint-approve-summary')]
     check('  by, at, version, digest, metering', [(i['label'], i['value']) for i in tpl(summ, s, 'items')],
-          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host')])
+          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('  Continue to Expose opens step 5', tpl(DOCS[('Button', 'blueprint-approve-continue-expose')], s, 'actions.navigate[0].path'), '/blueprints/onboard?name=openstack-vm&step=expose')
     check('approved at another version: this version is a new approval, and the old one stays', (lambda a: (a['view'], a['stays']))(state(record=rec(version='1.4.3', digest=D2, validated=('1.4.3', D2), approved=ok))['approval']), ('approve', '1.4.2 stays approved until 1.4.3 is.'))
     check('approved at this version but another digest: not approved', state(record=rec(approved={**ok, 'approved.digest': D2}))['approval']['approved'], False)
@@ -311,7 +311,7 @@ def main():
           ('/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout', '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout-settings', 'GET', 'GET'))
     for n in ('rollout', 'approverSettings'):
         it = STAGES[n]['dependsOn']['iterator']
-        check(f'{n} is read only on its steps, with a record', (len(jq(it, {'step': 'approve', 'record': rec()})), len(jq(it, {'step': 'validate', 'record': rec()})), jq(it, {'step': 'expose', 'record': rec()}), jq(it, {'step': 'approve'}), jq(it, {})), (1, 1 if n == 'rollout' else 0, [], [], []))
+        check(f'{n} is read on every step that has a record (the Register card shows the contract proof)', (len(jq(it, {'step': 'approve', 'record': rec()})), len(jq(it, {'step': 'validate', 'record': rec()})), jq(it, {'step': 'expose', 'record': rec()}), jq(it, {'step': 'approve'}), jq(it, {})), (1, 1, [{'approve': True}], [], []))
         check(f'{n} keeps going past a failure', (STAGES[n].get('continueOnError'), STAGES[n].get('errorKey')), (True, n + 'Error'))
     check('the approval is null off ?step=approve and with no record', (state(step='')['approval'], state(record=None)['approval']), (None, None))
     read = [k for k in DOCS if k[0] in ('Card', 'Form', 'Button', 'Alert', 'Descriptions', 'Steps') and k[1].startswith('blueprint-approve') or k == ('Card', 'blueprint-onboard-approve')]

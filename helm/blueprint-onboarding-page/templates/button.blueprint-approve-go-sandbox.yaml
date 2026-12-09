@@ -24,7 +24,7 @@ spec:
           path: /blueprints/onboard
   widgetDataTemplate:
   - forPath: type
-    expression: '${ if .approval.gate.state == "older" then "primary" else "default" end }'
+    expression: '${ if .approval.gate.primary == true then "primary" else "default" end }'
   - forPath: actions.navigate[0].path
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=sandbox" }'
   resourcesRefs:

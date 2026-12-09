@@ -116,6 +116,25 @@ def record(name='blueprint-a', digest=DIGEST):
 OK = {'objects': [{'kind': 'ConfigMap'}], 'valuesSchema': {'type': 'object'}, 'digest': DIGEST}
 
 
+def built_register(form, st, checked):
+    """The request body Register sends: the action payload, then each override in order, as the browser applies them (the form's values are `.json`)."""
+    import copy
+    payload = copy.deepcopy(tpl(form, st, 'actions.rest[0].payload'))
+    over = copy.deepcopy(form['spec']['widgetData']['actions']['rest'][0]['payloadToOverride'])
+    over[0]['value'] = tpl(form, st, 'actions.rest[0].payloadToOverride[0].value')
+    for o in over:
+        v = o['value']
+        val = jq(expr(v), {'json': {'contractV2': checked}}) if isinstance(v, str) and v.startswith('${') else v
+        m = re.fullmatch(r'data\["(.+)"\]', o['name'])
+        if o['name'] == 'data':
+            payload['data'] = val
+        elif m:
+            payload['data'][m.group(1)] = val
+        else:
+            raise AssertionError(o['name'])
+    return payload
+
+
 def main():
     # --- the name, and the states
     check('nothing typed: the form', state({})['state'], 'form')
@@ -178,7 +197,7 @@ def main():
     check('form', ids(state({})), ['blueprint-resolve-form'])
     check('failed: the failure and the inputs again', ids(state({'url': URL, 'version': '9'}, resolve={'error': 'x'})), ['blueprint-onboard-failed', 'blueprint-resolve-form'])
     check('resolved: the pin and Register', ids(state({'url': URL, 'version': '0.3.1'}, resolve=OK)), ['blueprint-onboard-pin', 'blueprint-register-form'])
-    check('registered: the result, the pin, and the way on to step 2', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-onboard-continue-validate'])
+    check('registered: the result, the pin, and the way on to step 2', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate'])
     rail = DOCS[('Steps', 'blueprint-onboard-rail')]
     st = lambda s: [i['status'] for i in tpl(rail, s, 'items')]  # noqa: E731
     check('rail: registered', st(state({'name': 'blueprint-a'}, record=record())), ['finish', 'wait', 'wait', 'wait', 'wait'])
@@ -191,7 +210,7 @@ def main():
     pin = DOCS[('Descriptions', 'blueprint-onboard-pin')]
     items = tpl(pin, state({'name': 'blueprint-a'}, record=record()), 'items')
     check('the pin shows the digest and who registered it, the time as a browser token', ([i['label'] for i in items], items[2]['value'], items[3]['value']),
-          (['Chart', 'Version', 'Digest', 'Registered'], DIGEST, '{moment:2026-12-03T14:02:00Z} by admin-a'))
+          (['Chart', 'Version', 'Digest', 'Registered', 'Contract'], DIGEST, '{moment:2026-12-03T14:02:00Z} by admin-a'))
 
     # --- the resolve form opens the page with the chart in the address; it writes nothing
     rf = DOCS[('Form', 'blueprint-resolve-form')]
@@ -203,19 +222,16 @@ def main():
     # --- Register: the record, exactly
     rg = DOCS[('Form', 'blueprint-register-form')]
     rs = state({'url': URL, 'version': '0.3.1'}, resolve=OK, username='Admin.User@Example')
-    pay = tpl(rg, rs, 'actions.rest[0].payload')
+    pay = built_register(rg, rs, False)
     check('the record: kind, name, namespace', (pay['kind'], pay['metadata']), ('ConfigMap', {'name': 'blueprint-record-blueprint-a', 'namespace': RECORDS}))
-    check('the record: the pin and who registered it, byte for byte (chart.by is registered.by, the caller as snowplow hands it)', pay['data'],
+    check('the record: the pin and who registered it, byte for byte (chart.by is registered.by, the caller as snowplow hands it); the box is off, so NO contract key', {k: v for k, v in pay['data'].items() if not k.endswith('.at')},
           {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': DIGEST, 'registered.by': 'Admin.User@Example', 'chart.by': 'Admin.User@Example'})
     check('chart.by == registered.by == the caller, never an empty or a different one', (pay['data'].get('chart.by'), pay['data'].get('registered.by')), ('Admin.User@Example', 'Admin.User@Example'))
     over = rg['spec']['widgetData']['actions']['rest'][0].get('payloadToOverride') or []
-    stamp = next((o for o in over if o.get('name') == 'data["registered.at"]'), None)
-    stamped = jq(expr(stamp['value']), {'json': {}}) if stamp else None
-    check('registered.at is stamped at click time: present, and an ISO time', (stamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', stamped or '') is not None), (True, True))
-    cstamp = next((o for o in over if o.get('name') == 'data["chart.at"]'), None)
-    cstamped = jq(expr(cstamp['value']), {'json': {}}) if cstamp else None
-    check('chart.at is stamped at click time too: present, and an ISO time', (cstamp is not None, re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', cstamped or '') is not None), (True, True))
-    check('the overrides write exactly registered.at and chart.at (the rest of the record is the payload)', sorted(o['name'] for o in over), ['data["chart.at"]', 'data["registered.at"]'])
+    iso = lambda v: re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', v or '') is not None  # noqa: E731
+    check('registered.at is stamped at click time: present, and an ISO time', (any(o.get('name') == 'data["registered.at"]' for o in over), iso(pay['data'].get('registered.at'))), (True, True))
+    check('chart.at is stamped at click time too: present, and an ISO time', (any(o.get('name') == 'data["chart.at"]' for o in over), iso(pay['data'].get('chart.at'))), (True, True))
+    check('the overrides write data (the pin, and the opt-in when the box is on), then registered.at and chart.at', [o['name'] for o in over], ['data', 'data["registered.at"]', 'data["chart.at"]'])
     # acmp's record guard refusals on create, each shown in full from the prefix on (the Register action cuts them like the stage actions do)
     refuse = lambda m: jq(expr(rg['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': {'message': m}})  # noqa: E731
     for m in ('blueprint-rollout: blueprint-a: chart.by must be the username of the person registering, as registered.by is.',
@@ -301,7 +317,7 @@ def main():
     check('after Validate the page shows the result', jq(expr(vf['spec']['widgetDataTemplate'][1]['expression']), okst), '/blueprints/onboard?name=blueprint-a&step=validate')
     cont = DOCS[('Button', 'blueprint-onboard-continue-validate')]
     check('Continue to validate opens step 2', tpl(cont, state({'name': 'blueprint-a'}, record=record()), 'actions.navigate[0].path'), '/blueprints/onboard?name=blueprint-a&step=validate')
-    check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-onboard-continue-validate'])
+    check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate'])
     check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({}), 'items')][-1]),
           ('blueprint-onboard-validate', 'blueprint-onboard-register'))
 
@@ -311,7 +327,7 @@ def main():
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
           ('/blueprints/onboard', ['name', 'run', 'step', 'url', 'version'], False))
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)

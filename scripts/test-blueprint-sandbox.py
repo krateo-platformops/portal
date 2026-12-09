@@ -324,7 +324,7 @@ def main():
           ['blueprint-approve-disabled', 'blueprint-approve-beside', 'blueprint-approve-go-sandbox'])
     a2f = gst(rollout={f'{NAME}.last-test': f'Failed;{RUN};{FINISHED};verdict:fail', f'{NAME}.tested-digest': D1})
     check('A2, last run failed: the same message, and the facts row reads Failed', (a2f['approval']['can'], tpl(gate_alert, a2f, 'description'), a2f['approval']['test']),
-          (False, 'Approve is not available yet. This blueprint has no passing sandbox test.', f'Failed on sha256:7f3c…7f3c at {{moment:{FINISHED}}}'))
+          (False, 'Approve is not available yet. This blueprint has no passing sandbox test.', f'Failed at {{moment:{FINISHED}}}, on sha256:7f3c…7f3c'))
     a3 = gst(rollout={f'{NAME}.last-test': f'Passed;{RUN};{FINISHED}', f'{NAME}.tested-digest': D2})
     check('A3: Passed, but on an older digest: Approve is disabled', (a3['approval']['can'], a3['approval']['gate']['state']), (False, 'older'))
     check('A3: the alert names both digests; the line under Approve; Go to Sandbox test is primary', (tpl(gate_alert, a3, 'description'), tpl(DOCS[('Paragraph', 'blueprint-approve-beside')], a3, 'text'), tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a3, 'type')),
