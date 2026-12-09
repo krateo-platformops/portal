@@ -1,0 +1,23 @@
+{{/* Opting in after Approve (C6): nothing is blocked; the approved version stays approved, and a re-test on the same digest can prove the contract with no new approval. `approval.contractInfo` of blueprint-onboard-state. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-contract-info
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Approval
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ .approval.contractInfo.text // "" }'
+  resourcesRefs:
+    items: []

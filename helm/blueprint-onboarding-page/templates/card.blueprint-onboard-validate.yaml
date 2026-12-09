@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -27,7 +27,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.validation.state // "pending") as $s | if $s == "validated" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-recorded" }, { resourceRefId: "blueprint-validate-again" } ] + (if .validation.tested == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) elif $s == "valid" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-form" } ] elif $s == "pending" then [ { resourceRefId: "blueprint-validate-again" } ] else [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-again" } ] end }'
+    expression: '${ (.validation.state // "pending") as $s | if $s == "validated" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-recorded" }, { resourceRefId: "blueprint-validate-again" }, { resourceRefId: "blueprint-onboard-continue-sandbox" } ] + (if .validation.tested == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) elif $s == "valid" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-form" } ] elif $s == "pending" then [ { resourceRefId: "blueprint-validate-again" } ] else [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-again" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-validate-result
@@ -51,6 +51,12 @@ spec:
     - id: blueprint-validate-again
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-validate-again
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-onboard-continue-sandbox
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-continue-sandbox
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

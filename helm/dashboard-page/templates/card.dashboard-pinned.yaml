@@ -1,0 +1,69 @@
+{{/* "PINNED": the compositions the person pinned, one row each (name, Namespace, state), under the header and
+     only when something is pinned (the page root places it only then). Pins are changed in Customize.
+     Each row opens the composition. A composition that is not available to the caller now is a row that
+     says so. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-pinned
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-pinned
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Pinned
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: dashboard-pinned-list
+  resourcesRefs:
+    items:
+    - id: dashboard-pinned-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-pinned-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-pinned-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-pinned
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemLayout: horizontal
+    itemTemplate:
+      ellipsis: true
+      primaryText: '{name}'
+      subPrimaryText: '{namespace}'
+      secondaryText: '{state}'
+      secondaryTextAsTag: true
+      navigateTo: '{href}'
+      color:
+        value: '{tone}'
+        map:
+          bad: red
+          warn: orange
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .rows // [] }'
+  resourcesRefs:
+    items: []
