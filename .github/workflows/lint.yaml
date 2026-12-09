@@ -1703,6 +1703,29 @@ jobs:
           set -euo pipefail
           python3 scripts/test-obs-slo.py --floor
 
+      # Four stages (obs-error-log-digest digest + tot, obs-resource-usage-series usage, obs-log-stream stream,
+      # obs-reconcile-perf phases) read krateo-portal-rollup's summary tables instead of scanning otel_logs /
+      # otel_metrics_*. Their statements are vendored byte-exact from observability's docs/portal-rollups.md at the tag,
+      # commit and blob in files/rollup/SOURCE: the check re-cuts that document and fails on any difference; with
+      # --verify-tag it also fails if the tag no longer names the pinned commit or the document is not the pinned blob.
+      - name: Rollup statements equal their pinned source
+        run: |
+          set -euo pipefail
+          python3 scripts/vendor-portal-rollups.py --check --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Rollup cut, blob pin and tag check
+        run: |
+          set -euo pipefail
+          python3 scripts/test-vendor-portal-rollups.py
+
+      # Each of the four RESTActions sends the vendored statement verbatim, for every range and every service / limit.
+      - name: Rollup stages send the vendored statements
+        run: |
+          set -euo pipefail
+          python3 scripts/test-obs-rollup.py
+
       # The SLOs tab's trend charts (X5): the 12 tiles of the HyperDX dashboard "CMP performance SLOs". Each stage
       # sends its vendored statement verbatim with the range's window and step; the filter over the answers of a
       # REAL ClickHouse (scripts/fixtures/obs-slo-series, cut by scripts/gen-obs-slo-series-fixtures.py) draws every

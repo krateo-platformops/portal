@@ -1,0 +1,6 @@
+# Cut by scripts/vendor-portal-rollups.py; edit only through it.
+repo: krateo-platformops/observability
+path: docs/portal-rollups.md
+tag: 3.1.145
+commit: 49c2dd52cf13114dab4bb8a2b5bb98daa6bdb6af
+blob: c445c832220df09dff3ba8be3277810c451ce7f5
