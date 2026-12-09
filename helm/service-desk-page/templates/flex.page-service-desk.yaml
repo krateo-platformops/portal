@@ -63,6 +63,7 @@ spec:
     items:
     - resourceRefId: service-desk-header
     - resourceRefId: service-desk-toolbar
+    - resourceRefId: service-desk-active-search
     - resourceRefId: service-desk-stats
     - resourceRefId: service-desk-main
   widgetDataTemplate:
@@ -72,7 +73,7 @@ spec:
         + (if (.failed // false) then [ { resourceRefId: "service-desk-unavailable" } ]
            else
              (if (.unreachable.show // false) then [ { resourceRefId: "service-desk-unreachable" } ] else [] end)
-             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-main" } ]
+             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-active-search" }, { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-main" } ]
            end) }
   resourcesRefs:
     items:
@@ -93,6 +94,12 @@ spec:
       name: service-desk-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: service-desk-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: service-desk-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

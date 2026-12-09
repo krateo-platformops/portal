@@ -10,17 +10,17 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: What is being approved
+    title: What you are approving
     variant: form
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval // {}) as $a | ($a.usage // {}) as $u | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Version", value: ($a.version // "") }, { label: "Digest", value: ($a.digest // "") }, { label: "Metering", value: ($a.meteringText // "") }, (if ($u.declared // false) then { label: "Usage", lines: [ ($u.lines // [])[] | { text: .text } + (if .added then { note: "New meter: it''s billed only once the price list includes it." } else {} end) ], foldAfter: 5 } + (if ($u.reference // "") != "" then { note: $u.reference } else {} end) else { label: "Usage", value: "None declared" } end), { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Sandbox test", value: ($a.test // "") } ] }'
+    expression: '${ (.approval // {}) as $a | ($a.usage // {}) as $u | def when($p): (if ($p.at // "") != "" then "{moment:" + $p.at + "}" else "" end); def by($p): (if ($p.by // "") != "" then "by " + $p.by else "" end); [ { label: "Blueprint", value: ($a.name // "") }, { label: "Version", value: ($a.version // "") }, { label: "Digest", value: (($a.digest // "") | if test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end) }, { label: "Contract", value: ($a.contract // "") }, { label: "Metering", value: ($a.meteringText // "") }, (if ($u.declared // false) then { label: "Usage", lines: [ ($u.lines // [])[] | { text: .text } + (if .added then { note: "New meter: it''s billed only once the price list includes it." } else {} end) ], foldAfter: 5 } + (if ($u.reference // "") != "" then { note: $u.reference } else {} end) else { label: "Usage", value: "None declared" } end), { label: "Submitted", value: ([ by($a.submitted), when($a.submitted) ] | map(select(. != "")) | join(", ")) }, { label: "Validated", value: ([ by($a.validated), when($a.validated) ] | map(select(. != "")) | join(", ")) }, { label: "Last sandbox test", value: ($a.test // "") } ] }'
   resourcesRefs:
     items: []

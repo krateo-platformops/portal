@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -23,6 +23,8 @@ spec:
           type: navigate
           path: /blueprints/onboard
   widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .sandbox.contractUnproven == true then "default" else "primary" end }'
   - forPath: actions.navigate[0].path
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:

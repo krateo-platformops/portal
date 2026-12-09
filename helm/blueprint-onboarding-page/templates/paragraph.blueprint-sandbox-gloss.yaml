@@ -1,0 +1,22 @@
+{{/* One plain line per reason family under a failed run (S6 to S8): what the recorded reason means. A reason the mockup draws no line for gets none (the card leaves this out). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-gloss
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .sandbox.gloss // "" }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,22 @@
+{{/* Step 3 · Sandbox test, the alert that says what a run is (S1 and S10 of the approved mockup): it creates a fresh, locked-down namespace, installs the blueprint in it and tests it, and the
+     namespace is deleted as soon as the result is written. Plain text: an Alert's description has no markup, so the namespace pattern is written without code styling. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Sandbox test
+    description: 'A run creates a fresh, locked-down namespace (bp-sbx-<runId>: resource quota, no tenant access, default-deny network), installs the blueprint in it and tests it. The namespace is deleted as soon as the result is written, whether it passed or failed.'
+  resourcesRefs:
+    items: []
