@@ -12,10 +12,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Evidence sources
+    titleKey: app.reviews.run-sources.title
     titleVariant: eyebrow
     variant: outlined
     size: small
     extra: "counts only; no telemetry is stored on the run"
+    extraKey: app.reviews.run-sources.extra
     items:
     - resourceRefId: review-run-sources-table
   resourcesRefs:

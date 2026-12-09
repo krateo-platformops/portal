@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     title: Open by kind
+    titleKey: app.reviews.by-kind.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

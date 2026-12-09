@@ -9,6 +9,8 @@ metadata:
 spec:
   widgetData:
     title: Add user
+    titleKey: app.settings.users.add
     subtitle: "Creates a portal account: a User resource plus the basic-auth Secret holding its password."
+    subtitleKey: app.settings.user-create.subtitle
   resourcesRefs:
     items: []

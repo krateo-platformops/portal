@@ -1,0 +1,183 @@
+{
+  "fields": {
+    "Alert/review-proposal-kind": {
+      "title": "app.reviews.kind-alert.title"
+    },
+    "BarChart/reviews-trend": {
+      "axis.y.title": "app.reviews.trend.axis"
+    },
+    "Button/review-proposal-ask": {
+      "label": "app.reviews.ask-agentiko.label"
+    },
+    "Button/review-proposal-open-pr": {
+      "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "label": "app.reviews.open-pr.label"
+    },
+    "Button/review-proposal-record": {
+      "actions.rest[0].successMessage": "app.reviews.record.success",
+      "label": "app.reviews.record.label"
+    },
+    "Button/review-proposal-reject": {
+      "actions.openDrawer[0].title": "app.reviews.reject.drawer-title",
+      "label": "app.reviews.reject.label"
+    },
+    "Button/review-proposal-replacement": {
+      "label": "app.reviews.replacement.label"
+    },
+    "Button/review-run-ask-agentiko": {
+      "label": "app.reviews.ask-agentiko.label"
+    },
+    "Button/reviews-ask-agentiko": {
+      "label": "app.reviews.ask-agentiko.label"
+    },
+    "Button/reviews-run-now": {
+      "label": "app.reviews.run-now.label"
+    },
+    "Card/review-proposal-change": {
+      "title": "app.reviews.proposal-change.title"
+    },
+    "Card/review-proposal-earlier": {
+      "title": "app.reviews.proposal-earlier.title"
+    },
+    "Card/review-proposal-evidence": {
+      "title": "app.reviews.proposal-evidence.title"
+    },
+    "Card/review-proposal-facts": {
+      "title": "app.reviews.proposal-facts.title"
+    },
+    "Card/review-proposal-why": {
+      "title": "app.reviews.proposal-why.title"
+    },
+    "Card/review-run-facts": {
+      "title": "app.reviews.run-facts.title"
+    },
+    "Card/review-run-notes": {
+      "extra": "app.reviews.run-notes.extra",
+      "title": "app.reviews.run-notes.title"
+    },
+    "Card/review-run-proposals": {
+      "title": "app.reviews.run-proposals.title"
+    },
+    "Card/review-run-queries": {
+      "extra": "app.reviews.run-queries.extra",
+      "title": "app.reviews.run-queries.title"
+    },
+    "Card/review-run-sources": {
+      "extra": "app.reviews.run-sources.extra",
+      "title": "app.reviews.run-sources.title"
+    },
+    "Card/review-run-steps": {
+      "title": "app.reviews.run-steps.title"
+    },
+    "Card/review-run-summary": {
+      "extra": "app.reviews.run-summary.extra",
+      "title": "app.reviews.run-summary.title"
+    },
+    "Card/reviews-by-kind-card": {
+      "title": "app.reviews.by-kind.title"
+    },
+    "Card/reviews-by-state-card": {
+      "title": "app.reviews.by-state.title"
+    },
+    "Card/reviews-list-card": {
+      "title": "app.reviews.proposals.title"
+    },
+    "Card/reviews-runs-card": {
+      "title": "app.reviews.runs.title"
+    },
+    "Card/reviews-trend-card": {
+      "title": "app.reviews.trend.title"
+    },
+    "Dropdown/review-proposal-more": {
+      "ariaLabel": "app.reviews.more-actions.aria"
+    },
+    "Flex/reviews-filter-bar": {
+      "ariaLabel": "app.reviews.filter-bar.aria"
+    },
+    "Form/review-open-pr-form": {
+      "actions.rest[0].successMessage": "app.reviews.open-pr.success",
+      "buttonConfig.primary.label": "app.reviews.open-pr.label",
+      "schema.properties.file.description": "app.reviews.open-pr-fields.file-description",
+      "schema.properties.file.title": "app.reviews.open-pr-fields.file-title",
+      "schema.properties.repository.description": "app.reviews.open-pr-fields.repository-description",
+      "schema.properties.repository.title": "app.reviews.open-pr-fields.repository-title"
+    },
+    "Form/review-reject-form": {
+      "actions.rest[0].successMessage": "app.reviews.reject.success",
+      "buttonConfig.primary.label": "app.reviews.reject.submit",
+      "schema.properties.reason.description": "app.reviews.reject-fields.reason-description",
+      "schema.properties.reason.title": "app.reviews.reject-fields.reason-title"
+    },
+    "Input/reviews-search": {
+      "placeholder": "app.reviews.search.placeholder"
+    },
+    "PageHeader/reviews-page-header": {
+      "counterLabel": "app.reviews.header.counter",
+      "title": "app.reviews.header.title"
+    },
+    "Paragraph/review-open-pr-intro": {
+      "text": "app.reviews.open-pr.intro"
+    },
+    "Paragraph/review-reject-intro": {
+      "text": "app.reviews.reject.intro"
+    },
+    "Paragraph/reviews-range-label": {
+      "text": "app.reviews.range.label"
+    },
+    "Segmented/reviews-range": {
+      "ariaLabel": "app.reviews.range.aria"
+    },
+    "Segmented/reviews-view": {
+      "ariaLabel": "app.reviews.view.aria",
+      "options[0].label": "app.reviews.view.summary",
+      "options[1].label": "app.reviews.view.full-list"
+    },
+    "Select/reviews-kind": {
+      "label": "app.reviews.kind.label",
+      "panelFooter": "app.reviews.filters.panel-footer",
+      "placeholder": "app.reviews.filters.all",
+      "prefix": "app.reviews.kind.prefix"
+    },
+    "Select/reviews-repo": {
+      "label": "app.reviews.repo.label",
+      "panelFooter": "app.reviews.filters.panel-footer",
+      "placeholder": "app.reviews.filters.all",
+      "prefix": "app.reviews.repo.prefix"
+    },
+    "Table/platform-proposals": {
+      "columns[0].title": "app.reviews.columns.proposal",
+      "columns[1].title": "app.reviews.columns.subject",
+      "columns[2].title": "app.reviews.columns.kind",
+      "columns[3].title": "app.reviews.columns.evidence-sources",
+      "columns[4].title": "app.reviews.columns.checks",
+      "columns[5].title": "app.reviews.columns.status",
+      "columns[6].title": "app.reviews.columns.superseded",
+      "columns[7].title": "app.reviews.columns.proposed",
+      "columns[8].title": "app.reviews.columns.proposed-target"
+    },
+    "Table/review-proposal-earlier-table": {
+      "columns[0].title": "app.reviews.columns.proposal",
+      "columns[1].title": "app.reviews.columns.run",
+      "columns[2].title": "app.reviews.columns.proposed"
+    },
+    "Table/review-proposal-evidence-table": {
+      "columns[0].title": "app.reviews.columns.source",
+      "columns[1].title": "app.reviews.columns.model-saw",
+      "columns[2].title": "app.reviews.columns.count"
+    },
+    "Table/review-run-proposals-table": {
+      "columns[0].title": "app.reviews.columns.proposal",
+      "columns[1].title": "app.reviews.columns.kind",
+      "columns[2].title": "app.reviews.columns.status",
+      "columns[3].title": "app.reviews.columns.checks"
+    },
+    "Table/review-run-sources-table": {
+      "columns[0].title": "app.reviews.columns.source",
+      "columns[1].title": "app.reviews.columns.state",
+      "columns[2].title": "app.reviews.columns.queries",
+      "columns[3].title": "app.reviews.columns.returned",
+      "columns[4].title": "app.reviews.columns.what-happened"
+    }
+  },
+  "keyPrefix": "app.reviews."
+}

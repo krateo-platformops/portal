@@ -14,6 +14,7 @@ metadata:
 spec:
   widgetData:
     title: Users
+    titleKey: app.settings.users.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: settings-user-create-cta

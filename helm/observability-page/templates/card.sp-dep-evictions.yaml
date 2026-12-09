@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Dep-tracker evictions by route
+    titleKey: app.observability.sp-dep.evictions
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

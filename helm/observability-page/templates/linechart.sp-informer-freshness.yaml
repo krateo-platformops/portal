@@ -14,6 +14,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Oldest event age
+    titleKey: app.observability.sp-informer.oldest-event
     xField: t
     yField: v
     colorField: series
@@ -37,6 +38,7 @@ spec:
       "y":
         tickCount: 4
         title: seconds
+        titleKey: app.observability.axis.seconds
     data: []
   widgetDataTemplate:
   - forPath: data

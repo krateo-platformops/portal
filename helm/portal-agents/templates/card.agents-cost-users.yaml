@@ -9,8 +9,10 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     title: By user
+    titleKey: app.agents.usage.by-user-title
     titleVariant: eyebrow
     tooltip: Who the agent gateway saw make each call. A service is an automated caller, such as the alert provider asking an agent for an analysis.
+    tooltipKey: app.agents.usage.by-user-tooltip
     variant: outlined
     allowedResources:
     - tables

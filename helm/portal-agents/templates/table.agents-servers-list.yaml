@@ -61,20 +61,28 @@ spec:
     columns:
     - valueKey: server
       title: Tool server
+      titleKey: app.agents.column.tool-server
     - valueKey: endpoint
       title: Endpoint
+      titleKey: app.agents.column.endpoint
     - valueKey: protocol
       title: Protocol
+      titleKey: app.agents.column.protocol
     - valueKey: timeout
       title: Timeout
+      titleKey: app.agents.column.timeout
     - valueKey: discovered
       title: Discovered
+      titleKey: app.agents.column.discovered
     - valueKey: inUse
       title: In use
+      titleKey: app.agents.column.in-use
     - valueKey: agents
       title: Agents
+      titleKey: app.agents.column.agents
     - valueKey: status
       title: Status
+      titleKey: app.agents.column.status
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

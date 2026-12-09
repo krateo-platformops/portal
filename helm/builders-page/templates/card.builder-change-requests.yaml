@@ -11,6 +11,7 @@ metadata:
 spec:
   widgetData:
     title: Change requests from the builders
+    titleKey: app.builders.changes.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

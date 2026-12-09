@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Informers servable
+    titleKey: app.observability.sp-informer.servable
     value: 0
   widgetDataTemplate:
   - forPath: value

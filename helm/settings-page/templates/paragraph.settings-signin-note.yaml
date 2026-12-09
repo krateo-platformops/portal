@@ -8,6 +8,7 @@ metadata:
 spec:
   widgetData:
     text: Changing this is done by the installer and restarts the sign-in service, so it is not editable here.
+    textKey: app.settings.signin.note
     type: secondary
   resourcesRefs:
     items: []

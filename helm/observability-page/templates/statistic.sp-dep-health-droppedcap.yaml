@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Dropped at cap
+    titleKey: app.observability.sp-dep.dropped-cap
     value: 0
     valueStyle:
       color: var(--gray-color)

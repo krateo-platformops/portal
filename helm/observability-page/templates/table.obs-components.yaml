@@ -27,10 +27,13 @@ spec:
     columns:
     - valueKey: name
       title: Component
+      titleKey: app.observability.columns.component
     - valueKey: ready
       title: Ready
+      titleKey: app.observability.columns.ready
     - valueKey: image
       title: Image
+      titleKey: app.observability.columns.image
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

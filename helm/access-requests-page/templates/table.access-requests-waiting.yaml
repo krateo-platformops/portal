@@ -47,27 +47,37 @@ spec:
     rowActions:
     - actionId: approve
       label: Approve
+      labelKey: app.access-requests.actions.approve
     - actionId: reject
       label: Reject
+      labelKey: app.access-requests.actions.reject
       danger: true
     columns:
     - valueKey: username
       title: Username
+      titleKey: app.access-requests.table.column-username
     - valueKey: person
       title: Name
+      titleKey: app.access-requests.table.column-name
     - valueKey: email
       title: Email
+      titleKey: app.access-requests.table.column-email
     - valueKey: company
       title: Company
+      titleKey: app.access-requests.table.column-company
     - valueKey: country
       title: Country
+      titleKey: app.access-requests.table.column-country
     - valueKey: useCase
       title: Use case
+      titleKey: app.access-requests.table.column-use-case
       width: 200
     - valueKey: source
       title: From
+      titleKey: app.access-requests.table.column-from
     - valueKey: asked
       title: Asked
+      titleKey: app.access-requests.table.column-asked
     dataSource: []
     actions:
       rest:
@@ -86,9 +96,13 @@ spec:
           value: {{ $.Values.namespace | quote }}
         confirmation:
           title: Approve this request?
+          titleKey: app.access-requests.people.approve-title
           message: Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.
+          messageKey: app.access-requests.people.approve-message
           okLabel: Approve
+          okLabelKey: app.access-requests.actions.approve
         successMessage: Request approved
+        successMessageKey: app.access-requests.people.approved
         errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
         loading:
           display: true
@@ -107,9 +121,13 @@ spec:
           value: {{ $.Values.namespace | quote }}
         confirmation:
           title: Reject this request?
+          titleKey: app.access-requests.people.reject-title
           message: No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.
+          messageKey: app.access-requests.people.reject-message
           okLabel: Reject
+          okLabelKey: app.access-requests.actions.reject
         successMessage: Request rejected
+        successMessageKey: app.access-requests.people.rejected
         errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
         loading:
           display: true

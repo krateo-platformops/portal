@@ -20,11 +20,14 @@ spec:
     columns:
     - valueKey: source
       title: Source
+      titleKey: app.reviews.columns.source
     - valueKey: summary
       title: What the model says it saw
+      titleKey: app.reviews.columns.model-saw
       minWidth: 260
     - valueKey: counted
       title: Count
+      titleKey: app.reviews.columns.count
       minWidth: 150
     dataSource: []
   widgetDataTemplate:

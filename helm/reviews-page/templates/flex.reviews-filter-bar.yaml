@@ -22,6 +22,7 @@ spec:
     - flexes
     role: search
     ariaLabel: Filter proposals
+    ariaLabelKey: app.reviews.filter-bar.aria
     wrap: true
     gap: small
     align: center

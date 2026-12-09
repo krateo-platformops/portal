@@ -25,6 +25,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Reconcile time
+    titleKey: app.observability.phases.title
     titleVariant: eyebrow
     variant: outlined
     extra: 'mean per phase'

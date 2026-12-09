@@ -16,6 +16,7 @@ spec:
     {{/* A verb and its object, as the approved mockup has it. No icon: the sparkle is the */}}
     {{/* Autopilot link's. */}}
     label: Build a controller
+    labelKey: app.builders.controller.compose
     size: middle
     type: primary
     clickActionId: controller-builder-compose

@@ -37,6 +37,7 @@ spec:
     {{/* spelled out per CR.) The arrow says the button takes you into the agent rail. Enforced by */}}
     {{/* the design lint (autopilot-button). */}}
     label: Ask Agentiko →
+    labelKey: app.builders.action.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: blueprint-builder-ask

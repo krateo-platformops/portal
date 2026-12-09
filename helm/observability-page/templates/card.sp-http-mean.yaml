@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Mean request duration
+    titleKey: app.observability.sp-http.mean
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

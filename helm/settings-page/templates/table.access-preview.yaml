@@ -27,10 +27,13 @@ spec:
     columns:
     - valueKey: capability
       title: Capability
+      titleKey: app.settings.preview-columns.capability
     - valueKey: scope
       title: Scope
+      titleKey: app.settings.preview-columns.scope
     - valueKey: allowed
       title: Access
+      titleKey: app.settings.preview-columns.access
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

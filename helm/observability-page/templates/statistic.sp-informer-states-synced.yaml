@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Informers synced
+    titleKey: app.observability.sp-informer.synced
     value: 0
   widgetDataTemplate:
   - forPath: value

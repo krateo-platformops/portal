@@ -9,6 +9,7 @@ spec:
   keyExtras: [health, q, view]
   widgetData:
     label: Register cluster
+    labelKey: app.clusters.action.register
     type: primary
     icon: fa-plus
     {{/* Registering a spoke = create a KubernetesTarget → navigate to the register form page */}}

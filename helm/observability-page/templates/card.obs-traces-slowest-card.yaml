@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Slowest spans
+    titleKey: app.observability.slowest-spans.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

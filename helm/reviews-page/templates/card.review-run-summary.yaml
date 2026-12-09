@@ -12,10 +12,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What the review saw
+    titleKey: app.reviews.run-summary.title
     titleVariant: eyebrow
     variant: outlined
     size: small
     extra: "the model's own summary"
+    extraKey: app.reviews.run-summary.extra
     items:
     - resourceRefId: review-run-summary-text
   resourcesRefs:

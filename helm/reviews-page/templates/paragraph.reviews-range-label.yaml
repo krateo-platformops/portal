@@ -9,6 +9,7 @@ spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     text: 'Time range'
+    textKey: app.reviews.range.label
     variant: eyebrow
   resourcesRefs:
     items: []

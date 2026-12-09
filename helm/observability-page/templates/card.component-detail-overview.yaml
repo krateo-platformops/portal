@@ -12,6 +12,7 @@ spec:
   keyExtras: [name]
   widgetData:
     title: Overview
+    titleKey: app.observability.component.overview
     titleVariant: eyebrow
     variant: outlined
     items:

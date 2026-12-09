@@ -1,0 +1,112 @@
+{
+  "fields": {
+    "Button/cluster-detail-ask-agentiko": {
+      "label": "app.clusters.action.ask-agentiko"
+    },
+    "Button/cluster-detail-edit": {
+      "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
+      "label": "app.clusters.edit.button"
+    },
+    "Button/cluster-detail-retire": {
+      "actions.openDrawer[0].title": "app.clusters.retire.drawer-title",
+      "label": "app.clusters.retire.button"
+    },
+    "Button/clusters-ask-agentiko": {
+      "label": "app.clusters.action.ask-agentiko"
+    },
+    "Button/register-cluster": {
+      "label": "app.clusters.action.register"
+    },
+    "Card/card-cluster-detail-blueprints": {
+      "title": "app.clusters.detail.blueprints-title"
+    },
+    "Card/card-cluster-detail-compositions": {
+      "title": "app.clusters.detail.compositions-title"
+    },
+    "Card/card-cluster-detail-overview": {
+      "title": "app.clusters.detail.overview-title"
+    },
+    "Card/card-cluster-detail-prereqs": {
+      "title": "app.clusters.detail.prerequisites-title"
+    },
+    "Card/clusters-by-health-card": {
+      "title": "app.clusters.overview.by-health-title"
+    },
+    "Card/clusters-down-longest-card": {
+      "title": "app.clusters.overview.down-longest-title"
+    },
+    "Card/clusters-list-card": {
+      "title": "app.clusters.overview.list-title"
+    },
+    "Card/register-cluster-card": {
+      "title": "app.clusters.register.card-title"
+    },
+    "Dropdown/cluster-detail-more": {
+      "ariaLabel": "app.clusters.detail.more-actions-aria"
+    },
+    "Form/cluster-detail-edit-form": {
+      "actions.rest[0].successMessage": "app.clusters.edit.success",
+      "buttonConfig.primary.label": "app.clusters.edit.save",
+      "notice": "app.clusters.edit.notice"
+    },
+    "Form/cluster-detail-retire-form": {
+      "actions.rest[0].successMessage": "app.clusters.retire.success",
+      "buttonConfig.primary.label": "app.clusters.retire.submit"
+    },
+    "Form/register-cluster": {
+      "actions.rest[0].successMessage": "app.clusters.register.success",
+      "buttonConfig.primary.label": "app.clusters.register.submit",
+      "buttonConfig.secondary.label": "app.clusters.register.cancel"
+    },
+    "Input/clusters-search": {
+      "placeholder": "app.clusters.search.placeholder"
+    },
+    "Listy/clusters-cards": {
+      "itemTemplate.cardCta": "app.clusters.overview.open-cluster"
+    },
+    "PageHeader/clusters-page-header": {
+      "subtitle": "app.clusters.header.subtitle",
+      "title": "app.clusters.header.title"
+    },
+    "PageHeader/clusters-register-page-header": {
+      "subtitle": "app.clusters.register.subtitle",
+      "title": "app.clusters.register.title"
+    },
+    "Paragraph/clusters-health-label": {
+      "text": "app.clusters.overview.health-label"
+    },
+    "Segmented/clusters-view": {
+      "ariaLabel": "app.clusters.view.aria",
+      "options[0].label": "app.clusters.view.summary",
+      "options[1].label": "app.clusters.view.full-list"
+    },
+    "Steps/register-wizard": {
+      "items[0].description": "app.clusters.register.step-connect-description",
+      "items[0].eyebrow": "app.clusters.register.step-1",
+      "items[0].title": "app.clusters.register.step-connect-title",
+      "items[1].description": "app.clusters.register.step-review-description",
+      "items[1].eyebrow": "app.clusters.register.step-2",
+      "items[1].title": "app.clusters.register.step-review-title",
+      "items[2].description": "app.clusters.register.step-verify-description",
+      "items[2].eyebrow": "app.clusters.register.step-3",
+      "items[2].title": "app.clusters.register.step-verify-title"
+    },
+    "Table/cluster-detail-compositions": {
+      "columns[0].title": "app.clusters.column.name",
+      "columns[1].title": "app.clusters.column.namespace",
+      "columns[2].title": "app.clusters.column.type",
+      "columns[3].title": "app.clusters.column.status",
+      "columns[4].title": "app.clusters.column.created"
+    },
+    "Table/clusters-table": {
+      "columns[0].title": "app.clusters.column.name",
+      "columns[1].title": "app.clusters.column.health",
+      "columns[2].title": "app.clusters.column.namespace",
+      "columns[3].title": "app.clusters.column.k8s",
+      "columns[4].title": "app.clusters.column.blueprints",
+      "columns[5].title": "app.clusters.column.compositions",
+      "columns[6].title": "app.clusters.column.why"
+    }
+  },
+  "keyPrefix": "app.clusters."
+}

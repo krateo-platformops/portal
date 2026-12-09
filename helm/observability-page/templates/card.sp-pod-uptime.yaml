@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Pod uptime
+    titleKey: app.observability.sp-pod.uptime
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

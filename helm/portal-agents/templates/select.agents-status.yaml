@@ -17,12 +17,16 @@ spec:
   widgetData:
     name: status
     label: Status
+    labelKey: app.agents.filter.status-label
     queryParam: status
     mode: multiple
     prefix: Status
+    prefixKey: app.agents.filter.status-prefix
     placeholder: All
+    placeholderKey: app.agents.filter.all
     size: small
     panelFooter: Counted in agents and tool servers, under the other filters
+    panelFooterKey: app.agents.filter.panel-footer
     options: []
   widgetDataTemplate:
   - forPath: options

@@ -16,6 +16,8 @@ metadata:
 spec:
   widgetData:
     title: Register cluster
+    titleKey: app.clusters.register.title
     subtitle: Add a KubernetesTarget that blueprints can deploy to
+    subtitleKey: app.clusters.register.subtitle
   resourcesRefs:
     items: []

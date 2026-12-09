@@ -18,7 +18,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Platform review
+    titleKey: app.reviews.header.title
     counterLabel: open
+    counterLabelKey: app.reviews.header.counter
     allowedResources:
     - flexes
     items:

@@ -21,6 +21,7 @@ spec:
       server actually serves, so the extra names cost nothing. A binding that names no tools at all
       reads "not specified": kagent decides what an unnamed set grants, so this page will not print
       it as none.
+    textKey: app.agents.servers.bindings-subtitle
     type: secondary
   resourcesRefs:
     items: []

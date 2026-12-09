@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Informer freshness
+    titleKey: app.observability.sp-informer.freshness
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

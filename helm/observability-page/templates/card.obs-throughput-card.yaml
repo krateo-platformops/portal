@@ -20,6 +20,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Reconcile throughput
+    titleKey: app.observability.throughput.title
     titleVariant: eyebrow
     variant: outlined
     extra: 'live · per 10 min'

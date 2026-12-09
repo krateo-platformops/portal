@@ -36,12 +36,16 @@ spec:
     columns:
     - valueKey: name
       title: Skill
+      titleKey: app.agents.column.skill
     - valueKey: id
       title: id
+      titleKey: app.agents.column.id
     - valueKey: tags
       title: Tags
+      titleKey: app.agents.column.tags
     - valueKey: description
       title: What it does
+      titleKey: app.agents.column.what-it-does
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

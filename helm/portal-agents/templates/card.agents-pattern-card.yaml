@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     title: By pattern
+    titleKey: app.agents.overview.pattern-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

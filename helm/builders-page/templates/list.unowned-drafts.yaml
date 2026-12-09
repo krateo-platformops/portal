@@ -39,9 +39,11 @@ spec:
       rowActions:
         - actionId: adopt
           label: Adopt
+          labelKey: app.builders.unowned.adopt
           icon: fa-hand-holding
         - actionId: discard
           label: Discard
+          labelKey: app.builders.drafts.discard
           icon: fa-trash
     actions:
       navigate:

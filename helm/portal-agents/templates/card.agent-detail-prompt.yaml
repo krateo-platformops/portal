@@ -28,6 +28,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Standing instructions
+    titleKey: app.agents.detail.prompt-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: The systemMessage this agent runs with.

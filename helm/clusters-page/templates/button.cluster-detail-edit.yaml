@@ -13,6 +13,7 @@ spec:
   keyExtras: [namespace, name]
   widgetData:
     label: Edit credentials
+    labelKey: app.clusters.edit.button
     icon: fa-key
     type: default
     size: middle
@@ -23,6 +24,7 @@ spec:
           type: openDrawer
           resourceRefId: edit-form
           title: Edit credentials
+          titleKey: app.clusters.edit.drawer-title
   resourcesRefs:
     items:
       - id: edit-form

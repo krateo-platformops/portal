@@ -8,6 +8,7 @@ metadata:
 spec:
   widgetData:
     text: The language everyone on this Platform sees until they choose their own. People change theirs from the account menu. Changes are recorded in the audit trail.
+    textKey: app.settings.language.intro
     type: secondary
   resourcesRefs:
     items: []

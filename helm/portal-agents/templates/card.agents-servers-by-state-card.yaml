@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     title: By state
+    titleKey: app.agents.servers.by-state-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

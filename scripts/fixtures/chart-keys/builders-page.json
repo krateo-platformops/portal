@@ -1,0 +1,239 @@
+{
+  "fields": {
+    "Button/blueprint-builder-ask": {
+      "label": "app.builders.action.ask-agentiko"
+    },
+    "Button/blueprint-builder-compose": {
+      "label": "app.builders.blueprint.compose"
+    },
+    "Button/controller-builder-ask": {
+      "label": "app.builders.action.ask-agentiko"
+    },
+    "Button/controller-builder-compose": {
+      "label": "app.builders.controller.compose"
+    },
+    "Button/portal-builder-ask": {
+      "label": "app.builders.action.ask-agentiko"
+    },
+    "Button/portal-builder-compose": {
+      "label": "app.builders.portal.compose"
+    },
+    "Card/blueprint-builder-deliverables-card": {
+      "title": "app.builders.blueprint.deliverables-title"
+    },
+    "Card/blueprint-builder-drafts-card": {
+      "headerLeft": "app.builders.drafts.subtitle",
+      "title": "app.builders.drafts.title"
+    },
+    "Card/builder-change-requests-card": {
+      "title": "app.builders.changes.title"
+    },
+    "Card/controller-builder-deliverables-card": {
+      "title": "app.builders.controller.deliverables-title"
+    },
+    "Card/controller-builder-drafts-card": {
+      "headerLeft": "app.builders.drafts.subtitle",
+      "title": "app.builders.drafts.title"
+    },
+    "Card/controller-builder-groups-card": {
+      "title": "app.builders.controller.groups-title"
+    },
+    "Card/controller-builder-registry-card": {
+      "title": "app.builders.controller.groups-title"
+    },
+    "Card/controller-configure-card": {
+      "extra": "app.builders.configure.card-extra",
+      "title": "app.builders.configure.card-title"
+    },
+    "Card/portal-builder-drafts-card": {
+      "title": "app.builders.drafts.title"
+    },
+    "Card/unowned-drafts-card": {
+      "headerLeft": "app.builders.unowned.subtitle",
+      "title": "app.builders.unowned.title"
+    },
+    "Form/controller-configure": {
+      "buttonConfig.primary.label": "app.builders.configure.save",
+      "buttonConfig.secondary.label": "app.builders.configure.cancel"
+    },
+    "Input/blueprint-builder-search": {
+      "placeholder": "app.builders.search.placeholder"
+    },
+    "Input/controller-builder-search": {
+      "placeholder": "app.builders.search.placeholder"
+    },
+    "Input/portal-builder-search": {
+      "placeholder": "app.builders.search.placeholder"
+    },
+    "Listy/blueprint-builder-cards-drafts": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/controller-builder-cards-drafts": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/my-drafts-blueprint": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/my-drafts-blueprint-published": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.remove-from-list"
+    },
+    "Listy/my-drafts-controller": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/my-drafts-controller-published": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.remove-from-list"
+    },
+    "Listy/my-drafts-page": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/my-drafts-page-published": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.remove-from-list"
+    },
+    "Listy/portal-builder-cards-drafts": {
+      "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
+      "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "Listy/unowned-drafts": {
+      "itemTemplate.rowActions[0].label": "app.builders.unowned.adopt",
+      "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
+    },
+    "PageHeader/blueprint-builder-page-header": {
+      "title": "app.builders.blueprint.title"
+    },
+    "PageHeader/controller-builder-page-header": {
+      "title": "app.builders.controller.title"
+    },
+    "PageHeader/controller-configure-page-header": {
+      "title": "app.builders.configure.title"
+    },
+    "PageHeader/portal-builder-page-header": {
+      "title": "app.builders.portal.title"
+    },
+    "Paragraph/blueprint-builder-deliverables-note": {
+      "text": "app.builders.blueprint.deliverables-note"
+    },
+    "Paragraph/blueprint-builder-published-label": {
+      "text": "app.builders.drafts.published-label"
+    },
+    "Paragraph/blueprint-builder-range-label": {
+      "text": "app.builders.range.label"
+    },
+    "Paragraph/builder-change-requests-note": {
+      "text": "app.builders.changes.note"
+    },
+    "Paragraph/controller-builder-deliverables-note": {
+      "text": "app.builders.controller.deliverables-note"
+    },
+    "Paragraph/controller-builder-published-label": {
+      "text": "app.builders.drafts.published-label"
+    },
+    "Paragraph/controller-builder-range-label": {
+      "text": "app.builders.range.label"
+    },
+    "Paragraph/drafts-no-timer-note": {
+      "text": "app.builders.drafts.no-timer"
+    },
+    "Paragraph/portal-builder-published-label": {
+      "text": "app.builders.drafts.published-label"
+    },
+    "Paragraph/portal-builder-range-label": {
+      "text": "app.builders.range.label"
+    },
+    "Segmented/blueprint-builder-range": {
+      "ariaLabel": "app.builders.range.aria"
+    },
+    "Segmented/controller-builder-range": {
+      "ariaLabel": "app.builders.range.aria"
+    },
+    "Segmented/portal-builder-range": {
+      "ariaLabel": "app.builders.range.aria"
+    },
+    "Table/blueprint-builder-deliverables": {
+      "columns[0].title": "app.builders.column.blueprint",
+      "columns[1].title": "app.builders.column.change-request",
+      "columns[2].title": "app.builders.column.version",
+      "columns[3].title": "app.builders.column.status",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.marketplace",
+      "columns[6].title": "app.builders.column.ref",
+      "columns[7].title": "app.builders.column.published",
+      "columns[8].title": "app.builders.column.merged"
+    },
+    "Table/blueprint-builder-table": {
+      "columns[1].title": "app.builders.column.status",
+      "columns[2].title": "app.builders.column.why",
+      "columns[3].title": "app.builders.column.details",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.ref",
+      "columns[6].title": "app.builders.column.updated",
+      "columns[7].title": "app.builders.column.merged"
+    },
+    "Table/builder-prs": {
+      "columns[0].title": "app.builders.column.change-request",
+      "columns[1].title": "app.builders.column.repo",
+      "columns[2].title": "app.builders.column.branch",
+      "columns[3].title": "app.builders.column.status",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.reason",
+      "columns[6].title": "app.builders.column.ref",
+      "columns[7].title": "app.builders.column.opened",
+      "columns[8].title": "app.builders.column.merged"
+    },
+    "Table/controller-builder-deliverables": {
+      "columns[0].title": "app.builders.column.controller",
+      "columns[1].title": "app.builders.column.change-request",
+      "columns[2].title": "app.builders.column.version",
+      "columns[3].title": "app.builders.column.status",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.generated-kinds",
+      "columns[6].title": "app.builders.column.ref",
+      "columns[7].title": "app.builders.column.published",
+      "columns[8].title": "app.builders.column.merged"
+    },
+    "Table/controller-builder-table": {
+      "columns[1].title": "app.builders.column.status",
+      "columns[2].title": "app.builders.column.why",
+      "columns[3].title": "app.builders.column.details",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.ref",
+      "columns[6].title": "app.builders.column.updated",
+      "columns[7].title": "app.builders.column.merged"
+    },
+    "Table/kog-restdefinitions": {
+      "columns[0].title": "app.builders.column.api-group",
+      "columns[1].title": "app.builders.column.name",
+      "columns[2].title": "app.builders.column.namespace",
+      "columns[4].title": "app.builders.column.reason",
+      "columns[5].title": "app.builders.column.generated-kind",
+      "columns[6].title": "app.builders.column.oas-source",
+      "columns[7].title": "app.builders.column.age"
+    },
+    "Table/portal-builder-table": {
+      "columns[1].title": "app.builders.column.status",
+      "columns[2].title": "app.builders.column.why",
+      "columns[3].title": "app.builders.column.details",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.ref",
+      "columns[6].title": "app.builders.column.updated",
+      "columns[7].title": "app.builders.column.merged"
+    }
+  },
+  "keyPrefix": "app.builders."
+}

@@ -35,6 +35,7 @@ spec:
       "y":
         tickCount: 4
         title: lines
+        titleKey: app.observability.axis.lines
     data: []
   widgetDataTemplate:
   - forPath: data

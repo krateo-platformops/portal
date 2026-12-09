@@ -11,9 +11,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Credentials
+    titleKey: app.builders.configure.card-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'Fields come from the generated configuration kind'
+    extraKey: app.builders.configure.card-extra
     allowedResources:
       - forms
       - paragraphs

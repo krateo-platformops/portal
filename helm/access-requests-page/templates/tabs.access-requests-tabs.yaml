@@ -16,8 +16,10 @@ spec:
     - flexes
     items:
     - label: People
+      labelKey: app.access-requests.tabs.people
       resourceRefId: access-requests-tab-people
     - label: Agent clients
+      labelKey: app.access-requests.tabs.agent-clients
       resourceRefId: access-requests-tab-agent-clients
   resourcesRefs:
     items:

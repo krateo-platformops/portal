@@ -11,6 +11,7 @@ metadata:
 spec:
   widgetData:
     text: Password rules and idle sign-out are not part of this page. They are tracked as separate work.
+    textKey: app.settings.platform.footnote
     type: secondary
   resourcesRefs:
     items: []

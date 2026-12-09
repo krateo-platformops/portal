@@ -14,8 +14,10 @@ spec:
     - flexes
     items:
     - label: Users
+      labelKey: app.settings.tabs.users
       resourceRefId: settings-tab-users
     - label: Platform
+      labelKey: app.settings.tabs.platform
       resourceRefId: settings-tab-platform
   resourcesRefs:
     items:

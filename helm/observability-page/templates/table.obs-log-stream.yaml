@@ -30,12 +30,16 @@ spec:
     columns:
     - valueKey: ts
       title: Time
+      titleKey: app.observability.columns.time
     - valueKey: svc
       title: Service
+      titleKey: app.observability.columns.service
     - valueKey: lvl
       title: Level
+      titleKey: app.observability.columns.level
     - valueKey: msg
       title: Message
+      titleKey: app.observability.columns.message
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

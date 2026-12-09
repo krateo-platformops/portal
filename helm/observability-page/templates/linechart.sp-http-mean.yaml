@@ -34,6 +34,7 @@ spec:
       "y":
         tickCount: 4
         title: seconds
+        titleKey: app.observability.axis.seconds
     data: []
   widgetDataTemplate:
   - forPath: data

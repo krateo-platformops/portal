@@ -33,6 +33,7 @@ spec:
       subSecondaryText: '{seen}'
       description: '{msg}'
       cardCta: Open its logs
+      cardCtaKey: app.observability.open.logs
       navigateTo: '{route}'
       color:
         value: '{level}'
