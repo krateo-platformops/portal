@@ -433,7 +433,7 @@ def check_mirrors_the_blueprint_builder():
     expect(f, 'hidden cells: the same three the blueprint table carries', hidden, ['ns', 'url', 'rowHref'])
     page = CHART.get('Flex', 'page-kog-builder')['spec']['widgetData']
     expect(f, 'page order: header, toolbar, figures, then the list and the charts', [i['resourceRefId'] for i in page['items']],
-           ['controller-builder-page-header', 'controller-builder-toolbar', 'controller-builder-stats', 'controller-builder-main'])
+           ['controller-builder-page-header', 'controller-builder-toolbar', 'controller-builder-active-search', 'controller-builder-stats', 'controller-builder-main'])
     expect(f, 'page: no Form, no bare Table', page['allowedResources'], ['pageheaders', 'rows', 'listies'])
     buttons = {n: CHART.get('Button', n)['spec']['widgetData'] for n in ('controller-builder-ask', 'controller-builder-compose')}
     expect(f, 'the page action, into the composer', (buttons['controller-builder-compose']['type'], buttons['controller-builder-compose']['label'],

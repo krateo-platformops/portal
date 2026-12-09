@@ -1,0 +1,49 @@
+{{/* Opt in to v2 (R4): sets `contract.version: "v2"` on the record: a merge PATCH of blueprint-record-<name> whose data holds that one key (rule 26 accepts only "v2" or absent; independent of approval, so it may be pressed on an approved blueprint and no re-approval is needed; approved.* is not in the request). The page sets no label and touches no CompositionDefinition. It writes a SHARED record, so it gets the platform's standard write confirmation, with a short confirmation text (product-owner decision 2026-12-08, superseding the mockup's one click; `confirmAgentOnly` is only for a person's own preferences and is not used). A refusal is shown from its `blueprint-rollout:` prefix on, as a toast. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-optin
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Opt in to v2
+    type: link
+    clickActionId: optin
+    actions:
+      rest:
+      - id: optin
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        confirmation:
+          title: Opt the blueprint in to contract v2?
+          message: This adds contract.version v2 to the record of the blueprint. The sandbox test then has to prove the contract for the digest before Approve is available.
+          okLabel: Opt in
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ .contract.optInPatch }'
+  - forPath: actions.rest[0].confirmation.title
+    expression: '${ "Opt " + .name + " in to contract v2?" }'
+  - forPath: actions.rest[0].confirmation.message
+    expression: '${ "This adds contract.version v2 to the record of " + .name + ". The sandbox test then has to prove the contract for the digest before Approve is available." }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.contract.can == true and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

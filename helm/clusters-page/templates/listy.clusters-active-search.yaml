@@ -1,0 +1,25 @@
+{{/* THE ACTIVE SEARCH, as one removable chip under the toolbar: "Search: <q> ×" (2026-12-04, one search
+     behaviour everywhere; /compositions draws the same chip in its active-filter row). No apiRef: snowplow
+     merges the request extras into a no-apiRef widget, so the chip reads ?q= and the page's other params
+     straight from them, and removing it keeps every param but q. Nothing is drawn without a search. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-active-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{href}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ . as $in | (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $q | if $q == "" then [] else [ { label: ("Search: " + (if ($q | length) > 40 then $q[0:39] + "…" else $q end)), removable: true, href: ([ ["health", "view"][] as $k | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] | join("&") | if . == "" then "/clusters" else "/clusters?" + . end) } ] end }'
+  resourcesRefs:
+    items: []

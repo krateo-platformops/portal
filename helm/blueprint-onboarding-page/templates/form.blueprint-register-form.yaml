@@ -13,6 +13,10 @@
      `krateo.io/metering` (no key at all when it is absent, never the string host) and the default values' `blueprintContract.usage.metrics`, validated and serialised by the
      state RESTAction; a chart whose declaration is invalid is never offered for Register.
 
+     contract.version (rule 26, blueprint-rollout >= 0.2.100): the opt-in to blueprint contract v2 is the form's one checkbox, off by default. The record's `data` is set by the FIRST override, from the
+     fields the page resolved plus, only when the box is checked, `contract.version: "v2"`; when it is off the key is ABSENT (never empty, never "v1"), because a payload cannot leave a key out
+     once the click has happened. The two stamps follow it, so they are written into that `data`. The page sets no label and touches no CompositionDefinition.
+
      FUTURE FLOW, not built here: submitting a NEW version of a registered blueprint is an UPDATE that writes chart.version, chart.digest,
      chart.by (= the requester, the guard compares it with the admission user) and chart.at (a new time) together, and nothing else of the
      chart.* keys alone: the guard refuses chart.by / chart.at changing without a version or digest change, and a version change that leaves
@@ -28,7 +32,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -39,7 +43,12 @@ spec:
     buttonConfig:
       primary:
         label: Register
-    stringSchema: '{"type":"object","properties":{}}'
+    stringSchema: '{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2"}}}'
+    fieldHelp:
+    - name: contractV2
+      text: Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.
+    initialValues:
+      contractV2: false
     actions:
       rest:
       - id: register
@@ -51,12 +60,15 @@ spec:
         payload: {}
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         payloadToOverride:
+        - { name: data, value: PLACEHOLDER }
         - { name: 'data["registered.at"]', value: '${ now | todate }' }
         - { name: 'data["chart.at"]', value: '${ now | todate }' }
         onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.metadata.name | ltrimstr("blueprint-record-")) }'
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace }, data: ({ "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } + (if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end) + (if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)) } }'
+    expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace } } }'
+  - forPath: actions.rest[0].payloadToOverride[0].value
+    expression: '${ ({ "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } + (if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end) + (if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)) as $data | "${ " + ($data | tojson) + " + (if .json.contractV2 == true then { \"contract.version\": \"v2\" } else {} end) }" }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
