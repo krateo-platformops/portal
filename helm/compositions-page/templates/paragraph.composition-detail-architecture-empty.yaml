@@ -15,4 +15,5 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: This composition's chart declares no resources for its current values.
+    textKey: app.compositions.topology.empty
     type: secondary

@@ -20,14 +20,19 @@ spec:
     columns:
     - valueKey: when
       title: When
+      titleKey: app.incidents.apply-runs.column-when
     - valueKey: who
       title: By
+      titleKey: app.incidents.apply-runs.column-by
     - valueKey: phase
       title: Result
+      titleKey: app.incidents.apply-runs.column-result
     - valueKey: exit
       title: Exit
+      titleKey: app.incidents.apply-runs.column-exit
     - valueKey: message
       title: Message
+      titleKey: app.incidents.apply-runs.column-message
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

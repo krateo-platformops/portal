@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: The analysis failed
+    titleKey: app.incidents.detail.analysis-failed
     type: error
     showIcon: true
     description: ''

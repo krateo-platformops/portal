@@ -12,6 +12,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Update version
+    titleKey: app.blueprints.update.title
     items:
       - resourceRefId: blueprint-update-form
   resourcesRefs:

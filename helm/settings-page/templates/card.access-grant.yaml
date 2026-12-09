@@ -15,6 +15,7 @@ spec:
   keyExtras: [username]
   widgetData:
     title: Grant access
+    titleKey: app.settings.access-grant.title
     titleVariant: eyebrow
     variant: outlined
     items:

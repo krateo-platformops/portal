@@ -24,11 +24,20 @@ spec:
     size: small
     items:
       - title: Blueprint
+        titleKey: app.blueprints.wizard.blueprint
         eyebrow: Step 1
+        eyebrowKey: app.blueprints.wizard.step-1
         description: Selected
+        descriptionKey: app.blueprints.wizard.blueprint-selected
       - title: Configure
+        titleKey: app.blueprints.wizard.configure
         eyebrow: Step 2
+        eyebrowKey: app.blueprints.wizard.step-2
         description: Set parameters
+        descriptionKey: app.blueprints.wizard.configure-description
       - title: Review
+        titleKey: app.blueprints.wizard.review
         eyebrow: Step 3
+        eyebrowKey: app.blueprints.wizard.step-3
         description: Review & create
+        descriptionKey: app.blueprints.wizard.review-description

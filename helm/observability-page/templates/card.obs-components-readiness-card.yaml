@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Replicas ready
+    titleKey: app.observability.components.readiness
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

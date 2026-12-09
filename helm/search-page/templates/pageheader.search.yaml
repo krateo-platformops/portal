@@ -41,6 +41,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Search results
+    titleKey: app.search.header.title
     subtitle: All resources
   widgetDataTemplate:
     {{/* The count, lifted out of the old subtitle sentence onto the title line. */}}

@@ -12,5 +12,6 @@ spec:
       The platform's publish chain commits this file to a new branch and opens a change request.
       Nothing is applied, the portal holds no merge authority, and the repository is not created if
       it does not exist: the change lands only if someone merges it there.
+    textKey: app.reviews.open-pr.intro
   resourcesRefs:
     items: []

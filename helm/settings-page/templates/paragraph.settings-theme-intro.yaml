@@ -8,6 +8,7 @@ metadata:
 spec:
   widgetData:
     text: White-label the portal for this Platform. Changes apply to everyone on their next page load and are recorded in the audit trail.
+    textKey: app.settings.theme.intro
     type: secondary
   resourcesRefs:
     items: []

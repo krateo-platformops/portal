@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Dirty-marks and dep records
+    titleKey: app.observability.sp-dep.marks-records
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

@@ -10,6 +10,7 @@ spec:
   keyExtras: [health, q, view]
   widgetData:
     title: "By health"
+    titleKey: app.clusters.overview.by-health-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

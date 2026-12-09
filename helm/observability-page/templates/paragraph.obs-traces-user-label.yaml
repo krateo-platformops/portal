@@ -12,6 +12,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     text: 'User (AI calls)'
+    textKey: app.observability.traces.user-label
     variant: eyebrow
   resourcesRefs:
     items: []

@@ -21,6 +21,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: View blueprint
+    labelKey: app.compositions.detail.view-blueprint
     type: default
     size: middle
     icon: fa-layer-group

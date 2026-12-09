@@ -25,20 +25,28 @@ spec:
     columns:
     - valueKey: username
       title: Username
+      titleKey: app.access-requests.table.column-username
     - valueKey: person
       title: Name
+      titleKey: app.access-requests.table.column-name
     - valueKey: email
       title: Email
+      titleKey: app.access-requests.table.column-email
     - valueKey: source
       title: From
+      titleKey: app.access-requests.table.column-from
     - valueKey: decision
       title: Decision
+      titleKey: app.access-requests.table.column-decision
     - valueKey: status
       title: Status
+      titleKey: app.access-requests.table.column-status
     - valueKey: decidedBy
       title: Decided by
+      titleKey: app.access-requests.table.column-decided-by
     - valueKey: decided
       title: Decided
+      titleKey: app.access-requests.table.column-decided
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

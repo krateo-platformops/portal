@@ -17,10 +17,12 @@ metadata:
 spec:
   widgetData:
     title: Add a policy
+    titleKey: app.agents.policy-create.title
     subtitle: >-
       An AgentgatewayPolicy attaches to one Gateway, HTTPRoute or Service and carries one block of
       enforcement. Role picks which block — identity, limits, resiliency and cors all write under
       spec.traffic; guardrail and passthrough under spec.backend; observability under spec.frontend
       — and the JSON body is written under it.
+    subtitleKey: app.agents.policy-create.subtitle
   resourcesRefs:
     items: []

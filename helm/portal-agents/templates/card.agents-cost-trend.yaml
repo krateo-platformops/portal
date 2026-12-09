@@ -9,8 +9,10 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     title: Spend over time
+    titleKey: app.agents.usage.spend-over-time-title
     titleVariant: eyebrow
     tooltip: US dollars per interval (UTC), stacked by the five callers who spent most in the range; the rest are "others". Priced with the agent gateway's price list.
+    tooltipKey: app.agents.usage.spend-over-time-tooltip
     variant: outlined
     allowedResources:
     - barcharts

@@ -17,11 +17,20 @@ spec:
     size: small
     items:
       - title: Connect
+        titleKey: app.clusters.register.step-connect-title
         eyebrow: Step 1
+        eyebrowKey: app.clusters.register.step-1
         description: Name, namespace, credential
+        descriptionKey: app.clusters.register.step-connect-description
       - title: Review
+        titleKey: app.clusters.register.step-review-title
         eyebrow: Step 2
+        eyebrowKey: app.clusters.register.step-2
         description: Check before registering
+        descriptionKey: app.clusters.register.step-review-description
       - title: Verify
+        titleKey: app.clusters.register.step-verify-title
         eyebrow: Step 3
+        eyebrowKey: app.clusters.register.step-3
         description: The cluster's first probe
+        descriptionKey: app.clusters.register.step-verify-description

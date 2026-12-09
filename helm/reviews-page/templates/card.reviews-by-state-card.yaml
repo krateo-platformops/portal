@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     title: By state
+    titleKey: app.reviews.by-state.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

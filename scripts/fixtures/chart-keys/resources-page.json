@@ -1,0 +1,20 @@
+{
+  "fields": {
+    "Alert/resource-detail-create-pending": {
+      "title": "app.resources.create-pending.title"
+    },
+    "Button/resource-detail-ask-agentiko": {
+      "label": "app.resources.ask-agentiko.label"
+    },
+    "Button/resource-detail-clear-create-pending": {
+      "label": "app.resources.create-pending.clear"
+    },
+    "Card/card-resource-detail-manifest": {
+      "title": "app.resources.manifest.title"
+    },
+    "Listy/resource-detail-conditions": {
+      "header": "app.resources.conditions.header"
+    }
+  },
+  "keyPrefix": "app.resources."
+}

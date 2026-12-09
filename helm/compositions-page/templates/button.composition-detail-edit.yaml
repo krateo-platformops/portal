@@ -16,6 +16,7 @@ spec:
   widgetData:
     {{/* The one primary action (approved redesign): what changing a composition means here. */}}
     label: Edit values
+    labelKey: app.compositions.detail.edit-values
     icon: fa-pen
     type: primary
     size: middle
@@ -26,6 +27,7 @@ spec:
           type: openDrawer
           resourceRefId: edit-form
           title: Edit composition
+          titleKey: app.compositions.detail.edit-drawer-title
           size: large
   resourcesRefs:
     items:

@@ -18,13 +18,17 @@ spec:
     columns:
     - valueKey: title
       title: Proposal
+      titleKey: app.reviews.columns.proposal
       minWidth: 220
     - valueKey: kind
       title: Kind
+      titleKey: app.reviews.columns.kind
     - valueKey: phase
       title: Status
+      titleKey: app.reviews.columns.status
     - valueKey: checks
       title: Checks
+      titleKey: app.reviews.columns.checks
       minWidth: 140
     dataSource: []
   widgetDataTemplate:

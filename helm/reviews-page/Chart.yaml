@@ -20,4 +20,11 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93), the computed tile border of reviews-stats, whose colour is now `color` straight from the data (no map). Before it, Flex role (reviews-filter-bar).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.117"
+  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  # And, from 1.8.133, the `<field>Key` siblings that name the page's static text by catalog key: the first frontend-crds that declares
+  # the Key field of every widget this chart keys (checked tag by tag against the published CRDs).
+  # PLACEHOLDER, to be set to the frontend release that ships the app.reviews.* catalog entries (frontend PR
+  # feat/i18n-batch-a-catalog): the `*Key` siblings this chart now carries name them, and a frontend without them shows the
+  # English literal. 1.8.191 is a placeholder at the time of writing, not a confirmed tag.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this page is named by catalog key (app.reviews.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text"

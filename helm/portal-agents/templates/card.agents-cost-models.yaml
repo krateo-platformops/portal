@@ -9,8 +9,10 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     title: Spend by model
+    titleKey: app.agents.usage.spend-by-model-title
     titleVariant: eyebrow
     tooltip: US dollars per model in the range, from every call the agent gateway served.
+    tooltipKey: app.agents.usage.spend-by-model-tooltip
     variant: outlined
     allowedResources:
     - piecharts

@@ -48,12 +48,16 @@ spec:
     columns:
     - valueKey: agent
       title: Agent
+      titleKey: app.agents.column.agent
     - valueKey: role
       title: What it is for
+      titleKey: app.agents.column.what-for
     - valueKey: route
       title: Route
+      titleKey: app.agents.column.route
     - valueKey: status
       title: Status
+      titleKey: app.agents.column.status
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

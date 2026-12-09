@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Language
+    titleKey: app.settings.language.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: settings-language-audit-link

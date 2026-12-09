@@ -1,0 +1,244 @@
+{
+  "fields": {
+    "Alert/agent-create-gateway": {
+      "description": "app.agents.create.gateway-alert-body",
+      "title": "app.agents.create.gateway-alert-title"
+    },
+    "Alert/agents-policy-ownership": {
+      "description": "app.agents.policy-create.alert-body",
+      "title": "app.agents.policy-create.alert-title"
+    },
+    "Button/agent-detail-ask-agentiko": {
+      "label": "app.agents.action.ask-agentiko"
+    },
+    "Button/agents-ask-agentiko": {
+      "label": "app.agents.action.ask-agentiko"
+    },
+    "Button/agents-new": {
+      "label": "app.agents.action.new-agent"
+    },
+    "Button/agents-policy-new": {
+      "label": "app.agents.action.add-policy"
+    },
+    "Button/agents-policy-new-header": {
+      "label": "app.agents.action.add-policy"
+    },
+    "Card/agent-create-form-card": {
+      "extra": "app.agents.create.form-card-extra",
+      "title": "app.agents.create.form-card-title"
+    },
+    "Card/agent-create-gateway-card": {
+      "extra": "app.agents.create.gateway-card-extra",
+      "title": "app.agents.create.gateway-card-title"
+    },
+    "Card/agents-cost-agents": {
+      "title": "app.agents.usage.by-agent-title",
+      "tooltip": "app.agents.usage.by-agent-tooltip"
+    },
+    "Card/agents-cost-groups": {
+      "title": "app.agents.usage.by-group-title",
+      "tooltip": "app.agents.usage.by-group-tooltip"
+    },
+    "Card/agents-cost-models": {
+      "title": "app.agents.usage.spend-by-model-title",
+      "tooltip": "app.agents.usage.spend-by-model-tooltip"
+    },
+    "Card/agents-cost-trend": {
+      "title": "app.agents.usage.spend-over-time-title",
+      "tooltip": "app.agents.usage.spend-over-time-tooltip"
+    },
+    "Card/agents-cost-users": {
+      "title": "app.agents.usage.by-user-title",
+      "tooltip": "app.agents.usage.by-user-tooltip"
+    },
+    "Card/agents-health-card": {
+      "title": "app.agents.overview.health-title"
+    },
+    "Card/agents-list-card": {
+      "title": "app.agents.overview.agents-title"
+    },
+    "Card/agents-models-card": {
+      "title": "app.agents.overview.model-title"
+    },
+    "Card/agents-pattern-card": {
+      "title": "app.agents.overview.pattern-title"
+    },
+    "Card/agents-servers-by-state-card": {
+      "title": "app.agents.servers.by-state-title"
+    },
+    "Card/agents-servers-consumers-card": {
+      "title": "app.agents.servers.consumers-title"
+    },
+    "Card/agents-servers-list-card": {
+      "title": "app.agents.servers.list-title",
+      "tooltip": "app.agents.servers.list-tooltip"
+    },
+    "Card/agents-servers-tools-card": {
+      "title": "app.agents.servers.tools-title"
+    },
+    "Card/agents-token-trend-card": {
+      "title": "app.agents.usage.token-title"
+    },
+    "Card/card-agent-detail-delegates": {
+      "title": "app.agents.detail.delegation-title"
+    },
+    "Card/card-agent-detail-deployment": {
+      "title": "app.agents.detail.deployment-title"
+    },
+    "Card/card-agent-detail-identity": {
+      "title": "app.agents.detail.identity-title"
+    },
+    "Card/card-agent-detail-manifest": {
+      "title": "app.agents.detail.manifest-title"
+    },
+    "Card/card-agent-detail-memory": {
+      "headerLeft": "app.agents.detail.memory-subtitle",
+      "title": "app.agents.detail.memory-title"
+    },
+    "Card/card-agent-detail-model": {
+      "headerLeft": "app.agents.detail.model-subtitle",
+      "title": "app.agents.detail.model-title"
+    },
+    "Card/card-agent-detail-prompt": {
+      "title": "app.agents.detail.prompt-title"
+    },
+    "Card/card-agent-detail-registration": {
+      "title": "app.agents.detail.reachability-title"
+    },
+    "Card/card-agent-detail-skills": {
+      "title": "app.agents.detail.card-title"
+    },
+    "Card/card-agent-detail-tools": {
+      "title": "app.agents.detail.tools-title"
+    },
+    "Flex/agents-filter-bar": {
+      "ariaLabel": "app.agents.filter-bar.aria"
+    },
+    "Form/agent-create": {
+      "actions.rest[0].errorMessage": "app.agents.create.error",
+      "actions.rest[0].successMessage": "app.agents.create.success",
+      "buttonConfig.draft.label": "app.agents.create.save-draft",
+      "buttonConfig.primary.label": "app.agents.create.submit",
+      "buttonConfig.review.label": "app.agents.create.review",
+      "buttonConfig.secondary.label": "app.agents.create.cancel"
+    },
+    "Form/agents-policy-create": {
+      "actions.rest[0].errorMessage": "app.agents.policy-create.error",
+      "actions.rest[0].successMessage": "app.agents.policy-create.success",
+      "buttonConfig.primary.label": "app.agents.policy-create.submit",
+      "buttonConfig.review.label": "app.agents.policy-create.review",
+      "buttonConfig.secondary.label": "app.agents.policy-create.cancel"
+    },
+    "Input/agents-cost-search": {
+      "placeholder": "app.agents.usage.search-placeholder"
+    },
+    "Input/agents-search": {
+      "placeholder": "app.agents.search.placeholder"
+    },
+    "PageHeader/agent-create-page-header": {
+      "subtitle": "app.agents.create.subtitle",
+      "title": "app.agents.create.title"
+    },
+    "PageHeader/agents-page-header": {
+      "title": "app.agents.header.title"
+    },
+    "PageHeader/agents-policies-page-header": {
+      "title": "app.agents.policies.title"
+    },
+    "PageHeader/agents-policy-create-page-header": {
+      "subtitle": "app.agents.policy-create.subtitle",
+      "title": "app.agents.policy-create.title"
+    },
+    "Paragraph/agents-cost-range-label": {
+      "text": "app.agents.usage.time-range"
+    },
+    "Paragraph/agents-flow-subtitle": {
+      "text": "app.agents.flow.subtitle"
+    },
+    "Paragraph/agents-flow-title": {
+      "text": "app.agents.flow.title"
+    },
+    "Paragraph/agents-servers-bindings-detail-title": {
+      "text": "app.agents.servers.bindings-detail-title"
+    },
+    "Paragraph/agents-servers-bindings-subtitle": {
+      "text": "app.agents.servers.bindings-subtitle"
+    },
+    "Paragraph/agents-servers-bindings-title": {
+      "text": "app.agents.servers.bindings-title"
+    },
+    "Paragraph/agents-topology-title": {
+      "text": "app.agents.topology.title"
+    },
+    "Select/agents-kind": {
+      "label": "app.agents.filter.kind-label",
+      "panelFooter": "app.agents.filter.panel-footer",
+      "placeholder": "app.agents.filter.all",
+      "prefix": "app.agents.filter.kind-prefix"
+    },
+    "Select/agents-owner": {
+      "label": "app.agents.filter.owner-label",
+      "panelFooter": "app.agents.filter.panel-footer",
+      "placeholder": "app.agents.filter.all",
+      "prefix": "app.agents.filter.owner-prefix"
+    },
+    "Select/agents-status": {
+      "label": "app.agents.filter.status-label",
+      "panelFooter": "app.agents.filter.panel-footer",
+      "placeholder": "app.agents.filter.all",
+      "prefix": "app.agents.filter.status-prefix"
+    },
+    "Table/agent-detail-delegates": {
+      "columns[0].title": "app.agents.column.agent",
+      "columns[1].title": "app.agents.column.what-for",
+      "columns[2].title": "app.agents.column.route",
+      "columns[3].title": "app.agents.column.status"
+    },
+    "Table/agent-detail-env": {
+      "columns[0].title": "app.agents.column.variable",
+      "columns[1].title": "app.agents.column.declared-on-cr",
+      "columns[2].title": "app.agents.column.in-pod"
+    },
+    "Table/agent-detail-skills": {
+      "columns[0].title": "app.agents.column.skill",
+      "columns[1].title": "app.agents.column.id",
+      "columns[2].title": "app.agents.column.tags",
+      "columns[3].title": "app.agents.column.what-it-does"
+    },
+    "Table/agent-detail-tools": {
+      "columns[0].title": "app.agents.column.server",
+      "columns[1].title": "app.agents.column.bound",
+      "columns[2].title": "app.agents.column.tools",
+      "columns[3].title": "app.agents.column.gated",
+      "columns[4].title": "app.agents.column.endpoint",
+      "columns[5].title": "app.agents.column.route"
+    },
+    "Table/agents-servers-bindings": {
+      "columns[0].title": "app.agents.column.tool-server",
+      "columns[1].title": "app.agents.column.agent",
+      "columns[2].title": "app.agents.column.bound",
+      "columns[3].title": "app.agents.column.currently-served",
+      "columns[4].title": "app.agents.column.hitl",
+      "columns[5].title": "app.agents.column.tools"
+    },
+    "Table/agents-servers-list": {
+      "columns[0].title": "app.agents.column.tool-server",
+      "columns[1].title": "app.agents.column.endpoint",
+      "columns[2].title": "app.agents.column.protocol",
+      "columns[3].title": "app.agents.column.timeout",
+      "columns[4].title": "app.agents.column.discovered",
+      "columns[5].title": "app.agents.column.in-use",
+      "columns[6].title": "app.agents.column.agents",
+      "columns[7].title": "app.agents.column.status"
+    },
+    "Tabs/agents-main": {
+      "items[0].label": "app.agents.tab.overview",
+      "items[1].label": "app.agents.tab.topology",
+      "items[2].label": "app.agents.tab.tool-servers",
+      "items[3].label": "app.agents.tab.policies",
+      "items[4].label": "app.agents.tab.token-usage",
+      "items[5].label": "app.agents.tab.request-flow"
+    }
+  },
+  "keyPrefix": "app.agents."
+}

@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Open the replacement
+    labelKey: app.reviews.replacement.label
     type: default
     clickActionId: open-replacement
     actions:

@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Clusters
+    titleKey: app.clusters.overview.list-title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: clusters-view

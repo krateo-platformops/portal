@@ -27,27 +27,36 @@ spec:
     columns:
     - valueKey: title
       title: Proposal
+      titleKey: app.reviews.columns.proposal
       minWidth: 300
     - valueKey: subject
       title: Subject
+      titleKey: app.reviews.columns.subject
       minWidth: 180
     - valueKey: kind
       title: Kind
+      titleKey: app.reviews.columns.kind
     - valueKey: sources
       title: Evidence sources
+      titleKey: app.reviews.columns.evidence-sources
       minWidth: 150
     - valueKey: checks
       title: Checks
+      titleKey: app.reviews.columns.checks
       minWidth: 150
     - valueKey: phase
       title: Status
+      titleKey: app.reviews.columns.status
     - valueKey: superseded
       title: Superseded
+      titleKey: app.reviews.columns.superseded
     - valueKey: created
       title: Proposed
+      titleKey: app.reviews.columns.proposed
       minWidth: 110
     - valueKey: target
       title: Proposed target
+      titleKey: app.reviews.columns.proposed-target
       minWidth: 180
     dataSource: []
   widgetDataTemplate:

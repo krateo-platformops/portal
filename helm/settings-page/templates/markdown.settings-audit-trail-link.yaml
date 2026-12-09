@@ -13,5 +13,6 @@ metadata:
 spec:
   widgetData:
     markdown: "Who changed what, in every namespace you can see: [**Audit trail →**](/audit)"
+    markdownKey: app.settings.audit-trail.link
   resourcesRefs:
     items: []

@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     title: Agents per server
+    titleKey: app.agents.servers.consumers-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

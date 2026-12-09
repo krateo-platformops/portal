@@ -13,6 +13,8 @@ metadata:
 spec:
   widgetData:
     title: Settings
+    titleKey: app.settings.header.title
     subtitle: Manage who can sign in, and how this Platform looks and is set up.
+    subtitleKey: app.settings.header.subtitle
   resourcesRefs:
     items: []

@@ -26,6 +26,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Reachability
+    titleKey: app.agents.detail.reachability-title
     titleVariant: eyebrow
     variant: borderless
     items:

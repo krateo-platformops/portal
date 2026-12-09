@@ -1,0 +1,148 @@
+{
+  "keyPrefix": "app.access-requests.",
+  "renders": [
+    {
+      "name": "default",
+      "set": {},
+      "fields": {
+        "Button/access-requests-ask-agentiko": {
+          "label": "app.access-requests.header.ask-agentiko"
+        },
+        "Card/access-requests-decided-card": {
+          "headerLeft": "app.access-requests.people.decided-help",
+          "title": "app.access-requests.people.decided-title"
+        },
+        "Card/access-requests-waiting-card": {
+          "headerLeft": "app.access-requests.people.waiting-help",
+          "title": "app.access-requests.people.waiting-title"
+        },
+        "PageHeader/access-requests-page-header": {
+          "subtitle": "app.access-requests.header.subtitle",
+          "title": "app.access-requests.header.title"
+        },
+        "Paragraph/access-requests-none-waiting": {
+          "text": "app.access-requests.people.none-waiting"
+        },
+        "Table/access-requests-decided": {
+          "columns[0].title": "app.access-requests.table.column-username",
+          "columns[1].title": "app.access-requests.table.column-name",
+          "columns[2].title": "app.access-requests.table.column-email",
+          "columns[3].title": "app.access-requests.table.column-from",
+          "columns[4].title": "app.access-requests.table.column-decision",
+          "columns[5].title": "app.access-requests.table.column-status",
+          "columns[6].title": "app.access-requests.table.column-decided-by",
+          "columns[7].title": "app.access-requests.table.column-decided"
+        },
+        "Table/access-requests-waiting": {
+          "actions.rest[0].confirmation.message": "app.access-requests.people.approve-message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
+          "actions.rest[0].confirmation.title": "app.access-requests.people.approve-title",
+          "actions.rest[0].successMessage": "app.access-requests.people.approved",
+          "actions.rest[1].confirmation.message": "app.access-requests.people.reject-message",
+          "actions.rest[1].confirmation.okLabel": "app.access-requests.actions.reject",
+          "actions.rest[1].confirmation.title": "app.access-requests.people.reject-title",
+          "actions.rest[1].successMessage": "app.access-requests.people.rejected",
+          "columns[0].title": "app.access-requests.table.column-username",
+          "columns[1].title": "app.access-requests.table.column-name",
+          "columns[2].title": "app.access-requests.table.column-email",
+          "columns[3].title": "app.access-requests.table.column-company",
+          "columns[4].title": "app.access-requests.table.column-country",
+          "columns[5].title": "app.access-requests.table.column-use-case",
+          "columns[6].title": "app.access-requests.table.column-from",
+          "columns[7].title": "app.access-requests.table.column-asked",
+          "rowActions[0].label": "app.access-requests.actions.approve",
+          "rowActions[1].label": "app.access-requests.actions.reject"
+        }
+      }
+    },
+    {
+      "name": "agent-clients",
+      "set": {
+        "agentClients.enabled": true
+      },
+      "fields": {
+        "Button/access-requests-ask-agentiko": {
+          "label": "app.access-requests.header.ask-agentiko"
+        },
+        "Card/access-requests-decided-card": {
+          "headerLeft": "app.access-requests.people.decided-help",
+          "title": "app.access-requests.people.decided-title"
+        },
+        "Card/access-requests-waiting-card": {
+          "headerLeft": "app.access-requests.people.waiting-help",
+          "title": "app.access-requests.people.waiting-title"
+        },
+        "Card/agent-clients-decided-card": {
+          "headerLeft": "app.access-requests.clients.decided-help",
+          "title": "app.access-requests.clients.decided-title"
+        },
+        "Card/agent-clients-waiting-card": {
+          "headerLeft": "app.access-requests.clients.waiting-help",
+          "title": "app.access-requests.people.waiting-title"
+        },
+        "Input/agent-clients-search": {
+          "placeholder": "app.access-requests.clients.search-placeholder"
+        },
+        "PageHeader/access-requests-page-header": {
+          "subtitle": "app.access-requests.header.subtitle",
+          "title": "app.access-requests.header.title"
+        },
+        "Paragraph/access-requests-none-waiting": {
+          "text": "app.access-requests.people.none-waiting"
+        },
+        "Table/access-requests-decided": {
+          "columns[0].title": "app.access-requests.table.column-username",
+          "columns[1].title": "app.access-requests.table.column-name",
+          "columns[2].title": "app.access-requests.table.column-email",
+          "columns[3].title": "app.access-requests.table.column-from",
+          "columns[4].title": "app.access-requests.table.column-decision",
+          "columns[5].title": "app.access-requests.table.column-status",
+          "columns[6].title": "app.access-requests.table.column-decided-by",
+          "columns[7].title": "app.access-requests.table.column-decided"
+        },
+        "Table/access-requests-waiting": {
+          "actions.rest[0].confirmation.message": "app.access-requests.people.approve-message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
+          "actions.rest[0].confirmation.title": "app.access-requests.people.approve-title",
+          "actions.rest[0].successMessage": "app.access-requests.people.approved",
+          "actions.rest[1].confirmation.message": "app.access-requests.people.reject-message",
+          "actions.rest[1].confirmation.okLabel": "app.access-requests.actions.reject",
+          "actions.rest[1].confirmation.title": "app.access-requests.people.reject-title",
+          "actions.rest[1].successMessage": "app.access-requests.people.rejected",
+          "columns[0].title": "app.access-requests.table.column-username",
+          "columns[1].title": "app.access-requests.table.column-name",
+          "columns[2].title": "app.access-requests.table.column-email",
+          "columns[3].title": "app.access-requests.table.column-company",
+          "columns[4].title": "app.access-requests.table.column-country",
+          "columns[5].title": "app.access-requests.table.column-use-case",
+          "columns[6].title": "app.access-requests.table.column-from",
+          "columns[7].title": "app.access-requests.table.column-asked",
+          "rowActions[0].label": "app.access-requests.actions.approve",
+          "rowActions[1].label": "app.access-requests.actions.reject"
+        },
+        "Table/agent-clients-waiting": {
+          "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
+          "actions.rest[0].confirmation.title": "app.access-requests.clients.approve-title",
+          "actions.rest[0].successMessage": "app.access-requests.clients.approved",
+          "actions.rest[1].confirmation.message": "app.access-requests.clients.reject-message",
+          "actions.rest[1].confirmation.okLabel": "app.access-requests.actions.reject",
+          "actions.rest[1].confirmation.title": "app.access-requests.clients.reject-title",
+          "actions.rest[1].successMessage": "app.access-requests.clients.rejected",
+          "columns[0].title": "app.access-requests.clients.column-client-id",
+          "columns[1].title": "app.access-requests.clients.column-name",
+          "columns[2].title": "app.access-requests.clients.column-callback",
+          "columns[3].title": "app.access-requests.clients.column-scopes",
+          "columns[4].title": "app.access-requests.clients.column-registered",
+          "columns[5].title": "app.access-requests.clients.column-note",
+          "rowActions[0].label": "app.access-requests.actions.approve",
+          "rowActions[1].label": "app.access-requests.actions.reject"
+        },
+        "Tabs/access-requests-tabs": {
+          "items[0].label": "app.access-requests.tabs.people",
+          "items[1].label": "app.access-requests.tabs.agent-clients"
+        }
+      }
+    }
+  ]
+}

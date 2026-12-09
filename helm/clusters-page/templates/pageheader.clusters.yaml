@@ -34,7 +34,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Clusters
+    titleKey: app.clusters.header.title
     subtitle: Registered clusters that blueprints and compositions can deploy to
+    subtitleKey: app.clusters.header.subtitle
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget — no Row/Col split, no `alignment: right` on the Button. */}}

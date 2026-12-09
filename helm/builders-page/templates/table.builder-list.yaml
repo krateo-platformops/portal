@@ -25,18 +25,25 @@ spec:
       title: {{ $b.noun | title }}
     - valueKey: status
       title: Status
+      titleKey: app.builders.column.status
     - valueKey: why
       title: Why
+      titleKey: app.builders.column.why
     - valueKey: meta
       title: Details
+      titleKey: app.builders.column.details
     - valueKey: next
       title: Next step
+      titleKey: app.builders.column.next-step
     - valueKey: ref
       title: Ref
+      titleKey: app.builders.column.ref
     - valueKey: at
       title: Updated
+      titleKey: app.builders.column.updated
     - valueKey: merged
       title: Merged
+      titleKey: app.builders.column.merged
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

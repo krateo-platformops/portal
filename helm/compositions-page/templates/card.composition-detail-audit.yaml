@@ -21,6 +21,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Audit
+    titleKey: app.compositions.audit.title
     titleVariant: eyebrow
     variant: outlined
     extra: last 30 days

@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Discard
+    labelKey: app.incidents.detail.discard
     icon: fa-trash
     type: default
     danger: true
@@ -30,6 +31,7 @@ spec:
             - 'Accept: application/json'
           requireConfirmation: true
           successMessage: Incident discarded
+          successMessageKey: app.incidents.detail.discarded
           onSuccessNavigateTo: /incidents
           loading:
             display: true

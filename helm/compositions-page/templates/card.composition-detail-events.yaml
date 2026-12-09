@@ -17,6 +17,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Events
+    titleKey: app.compositions.events.title
     titleVariant: eyebrow
     variant: outlined
     {{/* Honest default: no badge. Flipped on server-side only when the feed has entries. */}}

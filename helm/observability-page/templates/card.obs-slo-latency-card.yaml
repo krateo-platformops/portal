@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: 'Latency p95 · API ≤ 500 ms · UI ≤ 2 s'
+    titleKey: app.observability.slo.latency-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: By service
+    titleKey: app.observability.by-service.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

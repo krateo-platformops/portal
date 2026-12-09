@@ -32,6 +32,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Reconciliation paused
+          successMessageKey: app.compositions.detail.paused
           payload:
             metadata:
               annotations:

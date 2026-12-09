@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Refresher and prewarm depth
+    titleKey: app.observability.sp-queue.depth
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

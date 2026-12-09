@@ -21,6 +21,7 @@ spec:
   keyExtras: [namespace, name]
   widgetData:
     label: Retire cluster
+    labelKey: app.clusters.retire.button
     icon: fa-trash
     type: default
     danger: true
@@ -32,6 +33,7 @@ spec:
           type: openDrawer
           resourceRefId: retire-form
           title: Retire cluster
+          titleKey: app.clusters.retire.drawer-title
   resourcesRefs:
     items:
       - id: retire-form

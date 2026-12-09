@@ -1,0 +1,8 @@
+{
+  "fields": {
+    "PageHeader/search-page-header": {
+      "title": "app.search.header.title"
+    }
+  },
+  "keyPrefix": "app.search."
+}

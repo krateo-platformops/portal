@@ -24,10 +24,13 @@ spec:
     {{/* not used. `label` is the panel's eyebrow, `placeholder` the master row and the closed */}}
     {{/* control with nothing picked; several picked read as one line (`summary`). */}}
     label: Namespaces
+    labelKey: app.portal.namespaces.label
     mode: multiple
     placeholder: All namespaces
+    placeholderKey: app.portal.namespaces.all
     summary: '{count} namespaces'
     panelFooter: kept from page to page
+    panelFooterKey: app.portal.namespaces.panel-footer
     size: small
     allowClear: true
     options: []

@@ -20,6 +20,7 @@ spec:
     - listies
     items:
     - label: Incident
+      labelKey: app.incidents.detail.tab-incident
       resourceRefId: incident-manifest
   widgetDataTemplate:
     - forPath: items

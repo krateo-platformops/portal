@@ -20,6 +20,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Compositions on this cluster
+    titleKey: app.clusters.detail.compositions-title
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag

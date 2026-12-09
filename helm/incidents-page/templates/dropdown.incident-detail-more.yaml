@@ -20,6 +20,7 @@ spec:
     allowedResources:
       - buttons
     ariaLabel: More actions
+    ariaLabelKey: app.incidents.detail.more-aria
     placement: bottomRight
     items: []
   widgetDataTemplate:

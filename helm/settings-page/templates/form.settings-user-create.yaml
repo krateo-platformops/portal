@@ -31,8 +31,10 @@ spec:
     buttonConfig:
       primary:
         label: Create user
+        labelKey: app.settings.user-create.submit
       secondary:
         label: Cancel
+        labelKey: app.settings.user-create.cancel
         navigateTo: /settings
     schema:
       type: object
@@ -41,7 +43,9 @@ spec:
         username:
           type: string
           title: Username
+          titleKey: app.settings.user-fields.username-title
           description: "Lower-case letters, digits and dashes, at most 63 characters. Becomes the login name, the User resource name, and the <username>-password Secret."
+          descriptionKey: app.settings.user-fields.username-description
           {{/* A DNS-1123 label: authn's User CRD refuses any other name (authn#142). maxLength */}}
           {{/* matters as much as the pattern: without it a 64-character name passes here, the */}}
           {{/* <username>-password Secret is created, the User is refused, and a retry gets 409. */}}
@@ -50,7 +54,9 @@ spec:
         displayName:
           type: string
           title: Display name
+          titleKey: app.settings.user-fields.display-name-title
           description: "Shown in the portal header and on the Users list."
+          descriptionKey: app.settings.user-fields.display-name-description
         {{/* A password field: masked as it is typed and in the confirm, and never sent anywhere */}}
         {{/* but the /call body (the frontend honours format: password + writeOnly). */}}
         password:
@@ -58,16 +64,22 @@ spec:
           format: password
           writeOnly: true
           title: Password
+          titleKey: app.settings.user-fields.password-title
           description: "Stored in a kubernetes.io/basic-auth Secret alongside the username. Give the person a way to change it; the portal has no self-service password reset."
+          descriptionKey: app.settings.user-fields.password-description
         avatarURL:
           type: string
           title: Avatar URL
+          titleKey: app.settings.user-fields.avatar-title
           description: "Optional. Any URL; leave blank for the generated default."
+          descriptionKey: app.settings.user-fields.avatar-description
         group:
           type: string
           title: Group
+          titleKey: app.settings.user-fields.group-title
           {{/* Each option states its actual effect, traced to a live ClusterRoleBinding. */}}
           description: "Least privilege by default. Neither named option is read-only: 'devs' can CREATE compositions in demo-system, and 'admins' grants FULL CLUSTER ADMINISTRATOR rights (Group/admins is bound to ClusterRole/cluster-admin). Pick 'admins' only for someone who should administer the whole cluster."
+          descriptionKey: app.settings.user-fields.group-description
           {{/* Each option states its REAL effect, traced to a live binding — a review found the
                'devs' label understated it. Group/devs is bound to
                Role/devs-create-get-list-any-composition-in-demo-namespace, whose rule is
@@ -91,7 +103,9 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: User created — they can sign in with the username and password you set
+          successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
+          errorMessageKey: app.settings.user-create.error
           loading:
             display: true
           ops:

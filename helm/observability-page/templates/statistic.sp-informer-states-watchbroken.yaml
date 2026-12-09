@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Watches broken
+    titleKey: app.observability.sp-informer.watch-broken
     value: 0
     valueStyle:
       color: var(--gray-color)

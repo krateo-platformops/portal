@@ -37,23 +37,31 @@ spec:
     rowActions:
     - actionId: approve
       label: Approve
+      labelKey: app.access-requests.actions.approve
     - actionId: reject
       label: Reject
+      labelKey: app.access-requests.actions.reject
       danger: true
     columns:
     - valueKey: clientId
       title: Client ID
+      titleKey: app.access-requests.clients.column-client-id
     - valueKey: name
       title: Name (as sent)
+      titleKey: app.access-requests.clients.column-name
       width: 200
     - valueKey: callback
       title: Callback
+      titleKey: app.access-requests.clients.column-callback
     - valueKey: scopes
       title: Scopes
+      titleKey: app.access-requests.clients.column-scopes
     - valueKey: registered
       title: Registered
+      titleKey: app.access-requests.clients.column-registered
     - valueKey: note
       title: Note
+      titleKey: app.access-requests.clients.column-note
     dataSource: []
     actions:
       rest:
@@ -72,9 +80,13 @@ spec:
           value: {{ $.Values.namespace | quote }}
         confirmation:
           title: Enable this agent client?
+          titleKey: app.access-requests.clients.approve-title
           message: Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.
+          messageKey: app.access-requests.clients.approve-message
           okLabel: Approve
+          okLabelKey: app.access-requests.actions.approve
         successMessage: Client approved. Keycloak is enabling it.
+        successMessageKey: app.access-requests.clients.approved
         errorMessage: '${ {{ include "accessrequests.agentClientGuardRefusal" . }} }'
         loading:
           display: true
@@ -93,9 +105,13 @@ spec:
           value: {{ $.Values.namespace | quote }}
         confirmation:
           title: Reject this agent client?
+          titleKey: app.access-requests.clients.reject-title
           message: The client stays disabled in Keycloak; it is not deleted. A decision is final.
+          messageKey: app.access-requests.clients.reject-message
           okLabel: Reject
+          okLabelKey: app.access-requests.actions.reject
         successMessage: Client rejected
+        successMessageKey: app.access-requests.clients.rejected
         errorMessage: '${ {{ include "accessrequests.agentClientGuardRefusal" . }} }'
         loading:
           display: true

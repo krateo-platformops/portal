@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     title: Health
+    titleKey: app.agents.overview.health-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

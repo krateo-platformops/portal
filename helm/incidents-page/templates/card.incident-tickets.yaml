@@ -26,6 +26,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Zendesk requests for this incident
+    titleKey: app.incidents.tickets.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:
@@ -118,6 +119,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Raise a Zendesk request
+    labelKey: app.incidents.tickets.raise
     icon: fa-plus
     type: default
     size: small

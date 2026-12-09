@@ -36,6 +36,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Observability
+    titleKey: app.observability.header.title
     allowedResources:
     - buttons
     items:

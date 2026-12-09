@@ -29,6 +29,7 @@ spec:
       subPrimaryText: '{meta}'
       subSecondaryText: '{foot}'
       cardCta: Open cluster
+      cardCtaKey: app.clusters.overview.open-cluster
       navigateTo: '{href}'
       color:
         value: '{tone}'

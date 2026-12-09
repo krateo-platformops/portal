@@ -17,12 +17,16 @@ spec:
     columns:
     - valueKey: objective
       title: Objective
+      titleKey: app.observability.columns.objective
     - valueKey: target
       title: Target
+      titleKey: app.observability.columns.target
     - valueKey: p95
       title: p95 falls in
+      titleKey: app.observability.columns.p95-falls-in
     - valueKey: samples
       title: Samples
+      titleKey: app.observability.columns.samples
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

@@ -17,14 +17,19 @@ spec:
     columns:
     - valueKey: source
       title: Source
+      titleKey: app.reviews.columns.source
     - valueKey: state
       title: State
+      titleKey: app.reviews.columns.state
     - valueKey: queried
       title: Queries
+      titleKey: app.reviews.columns.queries
     - valueKey: returned
       title: Returned
+      titleKey: app.reviews.columns.returned
     - valueKey: detail
       title: What happened
+      titleKey: app.reviews.columns.what-happened
       minWidth: 240
     dataSource: []
   widgetDataTemplate:

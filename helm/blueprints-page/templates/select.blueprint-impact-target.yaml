@@ -31,6 +31,7 @@ spec:
     name: to
     queryParam: to
     placeholder: Select a version to preview
+    placeholderKey: app.blueprints.update.picker-placeholder
     size: middle
     allowClear: true
     options: []

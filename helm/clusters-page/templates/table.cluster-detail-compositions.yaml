@@ -26,14 +26,19 @@ spec:
     columns:
     - valueKey: name
       title: Name
+      titleKey: app.clusters.column.name
     - valueKey: namespace
       title: Namespace
+      titleKey: app.clusters.column.namespace
     - valueKey: kind
       title: Type
+      titleKey: app.clusters.column.type
     - valueKey: status
       title: Status
+      titleKey: app.clusters.column.status
     - valueKey: created
       title: Created
+      titleKey: app.clusters.column.created
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

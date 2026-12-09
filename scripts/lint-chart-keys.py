@@ -23,7 +23,21 @@ THE RULES, over the rendered chart:
   2. The set of (widget, path, key) triples equals the fixture exactly, both ways: a converted field cannot regress to
      literal-only, and a new keyed field is a reviewed change to the fixture.
   3. A keyed field is never a forPath of its widget: the key replaces the field after the server resolved it, so it
-     would REPLACE the computed text.
+     would REPLACE the computed text. The key itself may be computed: a widgetDataTemplate `forPath: <field>Key`
+     whose jq expression chooses between keys (the literal `<field>` stays beside as the fallback, and is not
+     itself a forPath). A computed key is only allowed on a `<field>Key`.
+  4. Every key a computed `<field>Key` expression can emit (each "app.…" string in the expression) follows the same
+     scheme and prefix as rule 1, and there is at least one. The fixture pins them as a SORTED LIST, so a key
+     added to or dropped from the expression is a reviewed change; a field with one static key is pinned as a string.
+
+  5. A Form's `stringSchema` (a JSON string; Form.tsx parses it and resolves the keys itself) is read like the rest of
+     widgetData: rules 1-4 apply inside it, and a field is addressed by its schema path, e.g.
+     `stringSchema.properties.username.title`. A Form's `schema` object needs nothing new.
+  6. OPT-IN PER CHART, by `"allowUnkeyed": { "Form/name": { "stringSchema.properties.country.oneOf[*].title": "reason" } }`
+     in the fixture (an empty object opts in with nothing allowed): every `title` and `description` literal in a
+     Form's `schema` or `stringSchema`, at any depth and in oneOf items too, is keyed or listed with a reason (`[*]`
+     stands for any list index). An entry that is not needed any more (keyed, or gone) is refused. A chart without
+     `allowUnkeyed` is not asked.
 
 NOT CHECKED HERE: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is another
 repository; a key with no entry shows its literal, which is the designed rollout state.
@@ -56,12 +70,19 @@ def keyed(docs, prefix):
             continue
         who = f"{d['kind']}/{d['metadata']['name']}"
         spec = d.get('spec') or {}
-        overridden = {t.get('forPath') for t in spec.get('widgetDataTemplate') or [] if isinstance(t, dict)}
+        templates = [t for t in spec.get('widgetDataTemplate') or [] if isinstance(t, dict)]
+        overridden = {t.get('forPath') for t in templates}
 
         def walk(node, path):
             if isinstance(node, dict):
                 for k, v in node.items():
-                    if k.endswith('Key') and len(k) > 3 and isinstance(v, str) and k[:-3] in node and v.startswith('app.'):
+                    if k == 'stringSchema' and isinstance(v, str) and v.strip():
+                        schema = schema_of(v)
+                        if schema is None:
+                            problems.append(f'{who} {path}{k}: not valid JSON, so its keys cannot be read')
+                        else:
+                            walk(schema, f'{path}{k}.')
+                    elif k.endswith('Key') and len(k) > 3 and isinstance(v, str) and k[:-3] in node and v.startswith('app.'):
                         field = path + k[:-3]
                         found.setdefault(who, {})[field] = v
                         if not scheme.match(v):
@@ -77,7 +98,91 @@ def keyed(docs, prefix):
                     walk(v, f'{path[:-1]}[{i}].')
 
         walk(spec.get('widgetData') or {}, '')
+        for t in templates:
+            target = t.get('forPath') or ''
+            last = re.split(r'[.\]]', target.rstrip(']'))[-1] if target else ''
+            if not (last.endswith('Key') and len(last) > 3):
+                continue
+            field = target[:-3]
+            emitted = sorted(set(KEY_IN_EXPRESSION.findall(str(t.get('expression') or ''))))
+            for k in emitted:
+                if not scheme.match(k):
+                    problems.append(f'{who} {target}: the expression can emit {k!r}, which is not {prefix}<component>.<purpose>')
+            if not emitted:
+                problems.append(f'{who} {target}: a computed key whose expression holds no "app.…" key')
+            if not isinstance(at(spec.get('widgetData') or {}, field), str):
+                problems.append(f'{who} {field}: the literal beside the computed {last} is missing or not a string')
+            if field in overridden:
+                problems.append(f'{who} {field}: computed by a widgetDataTemplate forPath as well as keyed by {last}; the literal is the fallback and stays a literal')
+            static = found.get(who, {}).get(field)
+            found.setdefault(who, {})[field] = sorted(set(emitted) | ({static} if isinstance(static, str) else set()))
     return found, problems
+
+
+def schema_of(text):
+    """A Form's `stringSchema` (a JSON string) as a tree, or None when it is not JSON."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def keyable(docs, allow):
+    """Findings of rule 5, for a fixture that opts in with `allowUnkeyed`: every title and description literal in a
+    Form's `schema` or `stringSchema` (at any depth, oneOf items included) is keyed or listed with a reason."""
+    problems = []
+    if allow is None:
+        return problems
+    for d in docs:
+        if 'widgets.templates' not in d.get('apiVersion', '') or d.get('kind') != 'Form':
+            continue
+        who = f"{d['kind']}/{d['metadata']['name']}"
+        wd = (d.get('spec') or {}).get('widgetData') or {}
+        listed = {p: r for p, r in (allow.get(who) or {}).items()}
+        seen = set()
+        for field in ('schema', 'stringSchema'):
+            tree = schema_of(wd[field]) if isinstance(wd.get(field), str) else wd.get(field)
+            if not isinstance(tree, (dict, list)):
+                continue
+
+            def walk(node, path):
+                if isinstance(node, dict):
+                    for k, v in node.items():
+                        if k in ('title', 'description') and isinstance(v, str) and LETTERS.search(re.sub(r'\$\{[^}]*\}|\{[^}]*\}', '', v)) \
+                                and not (isinstance(node.get(k + 'Key'), str) and node[k + 'Key'].startswith('app.')):
+                            full = f'{path}{k}'
+                            hit = next((p for p in listed if re.fullmatch(re.escape(p).replace(r'\[\*\]', r'\[\d+\]'), full)), None)
+                            if hit is None:
+                                problems.append(f'{who} {full}: a literal with no key and not listed in allowUnkeyed')
+                            else:
+                                seen.add(hit)
+                        walk(v, f'{path}{k}.')
+                elif isinstance(node, list):
+                    for i, v in enumerate(node):
+                        walk(v, f'{path[:-1]}[{i}].')
+            walk(tree, f'{field}.')
+        for p, reason in listed.items():
+            if not isinstance(reason, str) or not reason.strip():
+                problems.append(f'{who} {p}: allowUnkeyed needs a reason')
+            if p not in seen:
+                problems.append(f'{who} {p}: listed in allowUnkeyed but it is keyed, absent or no longer a literal')
+    return problems
+
+
+LETTERS = re.compile(r'[A-Za-z].*[A-Za-z]')
+KEY_IN_EXPRESSION = re.compile(r'"(app\.[^"\\]*)"')
+
+
+def at(node, path):
+    """The value at a forPath-style path (a.b[0].c) in a widgetData tree, or None."""
+    for part in re.findall(r'[^.\[\]]+|\[\d+\]', path):
+        if part.startswith('['):
+            node = node[int(part[1:-1])] if isinstance(node, list) and int(part[1:-1]) < len(node) else None
+        else:
+            node = node.get(part) if isinstance(node, dict) else None
+        if node is None:
+            return None
+    return node
 
 
 def compare(found, expected):
@@ -104,6 +209,34 @@ def controls():
     assert keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P)[1], 'a key outside the prefix must be reported'
     assert keyed(doc({'label': 'L', 'labelKey': 'app.x.y.z'}, [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed field must be reported'
     assert keyed(doc({'valueKey': 'n', 'value': 'x'}), P)[0] == {}, 'a data path named *Key is not a message key'
+    form = lambda ss, **wd: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Form', 'metadata': {'name': 'f'},
+                              'spec': {'widgetData': {'stringSchema': json.dumps(ss), **wd}}}]
+    ssk = {'properties': {'a': {'title': 'A', 'titleKey': 'app.x.y.z'}}}
+    fk = keyed(form(ssk), P)
+    assert fk == ({'Form/f': {'stringSchema.properties.a.title': 'app.x.y.z'}}, []), fk
+    assert keyed(form({'properties': {'a': {'title': 'A', 'titleKey': 'app.page.y.z'}}}), P)[1], 'a stringSchema key off the prefix must be reported'
+    assert compare(fk[0], {}), 'a stringSchema key the fixture does not pin must be reported'
+    assert compare(keyed(form({'properties': {'a': {'title': 'A'}}}), P)[0], fk[0]), 'a stringSchema key dropped from the render must be reported'
+    assert keyed([{**form({})[0], 'spec': {'widgetData': {'stringSchema': '{not json'}}}], P)[1], 'a stringSchema that is not JSON must be reported'
+    bare = {'properties': {'a': {'title': 'A one'}, 'c': {'oneOf': [{'title': 'Italy'}, {'title': 'Peru'}]}}}
+    assert keyable(form(bare), None) == [], 'a fixture that did not opt in is not asked'
+    assert len(keyable(form(bare), {})) == 3, 'every keyable literal not keyed or listed must be reported'
+    allow = {'Form/f': {'stringSchema.properties.a.title': 'kept English', 'stringSchema.properties.c.oneOf[*].title': 'country names'}}
+    assert keyable(form(bare), allow) == [], keyable(form(bare), allow)
+    assert keyable(form(ssk), allow), 'a listed literal that is keyed or gone must be reported'
+    one = {'properties': {'a': {'title': 'A one'}}}
+    assert keyable(form(one), {'Form/f': {'stringSchema.properties.a.title': 'kept'}}) == [], 'a listed literal with a reason is accepted'
+    assert keyable(form(one), {'Form/f': {'stringSchema.properties.a.title': ''}}), 'an allowUnkeyed entry needs a reason'
+    pick = lambda expr: [{'forPath': 'labelKey', 'expression': expr}]
+    two = '${ if .a then "app.x.y.z" else "app.x.y.w" end }'
+    computed = keyed(doc({'label': 'L'}, pick(two)), P)
+    assert computed == ({'Button/b': {'label': ['app.x.y.w', 'app.x.y.z']}}, []), computed
+    assert keyed(doc({'label': 'L'}, pick('${ if .a then "app.x.y.z" else "app.page.y.z" end }')), P)[1], 'an emitted key off the scheme must be reported'
+    assert compare(computed[0], {}), 'a computed key the fixture does not pin must be reported'
+    assert compare(computed[0], {'Button/b': {'label': ['app.x.y.z']}}), 'a key dropped from the fixture list, or added to the expression, must be reported'
+    assert compare(keyed(doc({'label': 'L'}, pick('${ "app.x.y.z" }')), P)[0], computed[0]), 'a key dropped from the expression must be reported'
+    assert keyed(doc({'label': 'L'}, pick('${ "none" }')), P)[1], 'an expression with no key must be reported'
+    assert keyed(doc({'label': 'L'}, pick(two) + [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed key beside a computed literal must be reported'
     assert renders_of({'fields': ok}) == [{'name': 'default', 'set': {}, 'fields': ok}], 'no renders: one default render'
     two = {'renders': [{'name': 'default', 'set': {}, 'fields': ok}, {'name': 'flag', 'set': {'a.b': True}, 'fields': {}}]}
     assert [r['name'] for r in renders_of(two)] == ['default', 'flag'], 'renders keep their names and order'
@@ -152,6 +285,7 @@ def lint(chart, write):
             count += 1
             continue
         found, problems = keyed(docs, pinned['keyPrefix'])
+        problems += keyable(docs, pinned.get('allowUnkeyed'))
         if write:
             out_renders.append({**render, 'fields': found})
             print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets (prefix {pinned["keyPrefix"]})')
@@ -165,6 +299,8 @@ def lint(chart, write):
         count += len(problems)
     if write and count == 0:
         body = {'keyPrefix': pinned['keyPrefix']}
+        if 'allowUnkeyed' in pinned:
+            body['allowUnkeyed'] = pinned['allowUnkeyed']
         if 'renders' in pinned:
             body['renders'] = out_renders
         else:

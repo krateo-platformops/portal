@@ -13,6 +13,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Summary
+    titleKey: app.incidents.view.summary
     titleVariant: eyebrow
     variant: outlined
     icon:

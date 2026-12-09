@@ -38,6 +38,7 @@ spec:
       "y":
         tickCount: 4
         title: lookups
+        titleKey: app.observability.axis.lookups
     data: []
   widgetDataTemplate:
   - forPath: data

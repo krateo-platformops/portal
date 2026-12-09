@@ -1,0 +1,13 @@
+{
+  "fields": {
+    "Button/new-composition": {
+      "label": "app.portal.action.create-composition"
+    },
+    "Select/project-select": {
+      "label": "app.portal.namespaces.label",
+      "panelFooter": "app.portal.namespaces.panel-footer",
+      "placeholder": "app.portal.namespaces.all"
+    }
+  },
+  "keyPrefix": "app.portal."
+}

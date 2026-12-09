@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     title: "Needing attention longest"
+    titleKey: app.compositions.cards.longest
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

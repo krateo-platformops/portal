@@ -11,6 +11,7 @@ metadata:
 spec:
   widgetData:
     label: Try again
+    labelKey: app.settings.theme-failed.retry
     type: default
     icon: fa-rotate-right
     clickActionId: retry

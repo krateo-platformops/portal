@@ -27,23 +27,32 @@ spec:
     columns:
     - valueKey: chart
       title: Controller
+      titleKey: app.builders.column.controller
     - valueKey: title
       title: Change request
+      titleKey: app.builders.column.change-request
     - valueKey: version
       title: Version
+      titleKey: app.builders.column.version
     - valueKey: status
       title: Status
+      titleKey: app.builders.column.status
     - valueKey: next
       title: Next step
+      titleKey: app.builders.column.next-step
     - valueKey: gvk
       title: Generated kinds
+      titleKey: app.builders.column.generated-kinds
     - valueKey: pr
       title: Ref
+      titleKey: app.builders.column.ref
     - valueKey: age
       title: Published
+      titleKey: app.builders.column.published
     {{/* When the change request merged (merged_at, github-provider-kog >= 0.3.2); "-" otherwise. */}}
     - valueKey: merged
       title: Merged
+      titleKey: app.builders.column.merged
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

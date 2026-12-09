@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Spans
+    titleKey: app.observability.spans.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: obs-traces-view-chips

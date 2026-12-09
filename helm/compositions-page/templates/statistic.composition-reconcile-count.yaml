@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Reconciles
+    titleKey: app.compositions.reconcile.count
     value: 0
   widgetDataTemplate:
     - forPath: value

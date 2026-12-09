@@ -18,6 +18,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     label: Open in HyperDX
+    labelKey: app.observability.slo-hyperdx.label
     icon: fa-arrow-up-right-from-square
     type: default
     variant: outlined

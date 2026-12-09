@@ -28,6 +28,7 @@ spec:
     buttonConfig:
       primary:
         label: Retire cluster
+        labelKey: app.clusters.retire.submit
       secondary:
         hidden: true
     actions:
@@ -38,6 +39,7 @@ spec:
           headers:
             - 'Accept: application/json'
           successMessage: Cluster retired
+          successMessageKey: app.clusters.retire.success
           onSuccessNavigateTo: /clusters
   widgetDataTemplate:
     - forPath: title

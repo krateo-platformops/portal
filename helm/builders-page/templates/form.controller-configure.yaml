@@ -40,8 +40,10 @@ spec:
     buttonConfig:
       primary:
         label: Save credentials
+        labelKey: app.builders.configure.save
       secondary:
         label: Cancel
+        labelKey: app.builders.configure.cancel
         navigateTo: /controller-builder
     actions:
       rest:

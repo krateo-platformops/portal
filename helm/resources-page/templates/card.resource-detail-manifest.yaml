@@ -10,6 +10,7 @@ spec:
   keyExtras: [namespace, group, version, plural, name]
   widgetData:
     title: Manifest
+    titleKey: app.resources.manifest.title
     titleVariant: eyebrow
     variant: outlined
     items:
