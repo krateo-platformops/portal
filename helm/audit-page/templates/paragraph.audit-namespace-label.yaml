@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     text: 'Namespace'
+    textKey: app.audit.toolbar.namespace-label
     variant: eyebrow
   resourcesRefs:
     items: []

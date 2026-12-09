@@ -37,20 +37,28 @@ spec:
     columns:
     - valueKey: time
       title: Time (UTC)
+      titleKey: app.audit.table.column-time
     - valueKey: user
       title: User
+      titleKey: app.audit.table.column-user
     - valueKey: action
       title: Action
+      titleKey: app.audit.table.column-action
     - valueKey: resource
       title: Resource
+      titleKey: app.audit.table.column-resource
     - valueKey: name
       title: Name
+      titleKey: app.audit.table.column-name
     - valueKey: namespace
       title: Namespace
+      titleKey: app.audit.table.column-namespace
     - valueKey: outcome
       title: Outcome
+      titleKey: app.audit.table.column-outcome
     - valueKey: trace
       title: Trace
+      titleKey: app.audit.table.column-trace
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
