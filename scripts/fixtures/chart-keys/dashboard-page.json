@@ -1,8 +1,5 @@
 {
   "fields": {
-    "Button/dashboard-act-pinned-clear": {
-      "label": "app.dashboard.section-menu.unpin-all"
-    },
     "Button/dashboard-ask-agentiko": {
       "label": "app.dashboard.ask-agentiko.label"
     },
@@ -20,33 +17,6 @@
     "Card/dashboard-health": {
       "title": "app.dashboard.health.title"
     },
-    "Dropdown/dashboard-menu-capacity": {
-      "ariaLabel": "app.dashboard.section-menu.aria-capacity"
-    },
-    "Dropdown/dashboard-menu-guide": {
-      "ariaLabel": "app.dashboard.section-menu.aria-guide"
-    },
-    "Dropdown/dashboard-menu-health": {
-      "ariaLabel": "app.dashboard.section-menu.aria-health"
-    },
-    "Dropdown/dashboard-menu-needs": {
-      "ariaLabel": "app.dashboard.section-menu.aria-needs"
-    },
-    "Dropdown/dashboard-menu-pinned": {
-      "ariaLabel": "app.dashboard.section-menu.aria-pinned"
-    },
-    "Dropdown/dashboard-menu-recent": {
-      "ariaLabel": "app.dashboard.section-menu.aria-recent"
-    },
-    "Dropdown/dashboard-menu-stats": {
-      "ariaLabel": "app.dashboard.section-menu.aria-stats"
-    },
-    "Dropdown/dashboard-menu-tenants": {
-      "ariaLabel": "app.dashboard.section-menu.aria-tenants"
-    },
-    "Dropdown/dashboard-menu-welcome": {
-      "ariaLabel": "app.dashboard.section-menu.aria-welcome"
-    },
     "Flex/dashboard-filter-bar": {
       "ariaLabel": "app.dashboard.filter-bar.aria"
     },
@@ -58,9 +28,6 @@
     },
     "Listy/onboarding-empty": {
       "header": "app.dashboard.onboarding.header",
-      "itemTemplate.cardCta": "app.dashboard.onboarding.start"
-    },
-    "Listy/onboarding-empty-body": {
       "itemTemplate.cardCta": "app.dashboard.onboarding.start"
     },
     "PageHeader/dashboard-page-header": {

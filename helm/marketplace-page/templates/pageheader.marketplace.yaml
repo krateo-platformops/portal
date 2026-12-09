@@ -1,4 +1,5 @@
-{{/* The /marketplace page header — title, the live count with its noun, and the subtitle, in one CR. */}}
+{{/* The /marketplace page header — title and subtitle, in one CR. NO COUNT beside the title since */}}
+{{/* 2026-12-04, as on the other root pages: the category and source chips carry the counts. */}}
 {{/* */}}
 {{/* Replaces FIVE: flex.marketplace-header (a vertical Flex), flex.marketplace-title-line (a */}}
 {{/* baseline-aligned Flex inside it), paragraph.marketplace-eyebrow, paragraph.marketplace-title and */}}
@@ -40,13 +41,6 @@ spec:
     - buttons
     items:
     - resourceRefId: marketplace-ask-agentiko
-  widgetDataTemplate:
-    {{/* Was the number inside paragraph.marketplace-count's "(23 charts)". */}}
-    - forPath: counter
-      expression: '${ .count // 0 }'
-    {{/* Was the noun inside the same brackets — it tracks the active source facet. */}}
-    - forPath: counterLabel
-      expression: '${ .countLabel // "charts" }'
   resourcesRefs:
     items:
     - id: marketplace-ask-agentiko
