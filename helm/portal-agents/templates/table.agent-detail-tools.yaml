@@ -45,16 +45,22 @@ spec:
     columns:
     - valueKey: server
       title: Server
+      titleKey: app.agents.column.server
     - valueKey: bound
       title: Bound
+      titleKey: app.agents.column.bound
     - valueKey: tools
       title: Tools
+      titleKey: app.agents.column.tools
     - valueKey: gated
       title: Gated
+      titleKey: app.agents.column.gated
     - valueKey: endpoint
       title: Endpoint
+      titleKey: app.agents.column.endpoint
     - valueKey: route
       title: Route
+      titleKey: app.agents.column.route
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

@@ -13,9 +13,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Model
+    titleKey: app.agents.detail.model-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: The ModelConfig this agent names, what it resolves to, and the gateway route its baseUrl lands on.
+    headerLeftKey: app.agents.detail.model-subtitle
     items:
     - resourceRefId: descriptions-agent-detail-model
   resourcesRefs:

@@ -16,9 +16,11 @@ metadata:
 spec:
   widgetData:
     title: Configuration
+    titleKey: app.agents.create.form-card-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'Fields come from the live Agent CRD · tools and delegation are under Advanced'
+    extraKey: app.agents.create.form-card-extra
     items:
       - resourceRefId: agent-create-form
   resourcesRefs:

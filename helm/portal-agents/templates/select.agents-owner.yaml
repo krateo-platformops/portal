@@ -16,12 +16,16 @@ spec:
   widgetData:
     name: owner
     label: Owner
+    labelKey: app.agents.filter.owner-label
     queryParam: owner
     mode: multiple
     prefix: Owner
+    prefixKey: app.agents.filter.owner-prefix
     placeholder: All
+    placeholderKey: app.agents.filter.all
     size: small
     panelFooter: Counted in agents and tool servers, under the other filters
+    panelFooterKey: app.agents.filter.panel-footer
     options: []
   widgetDataTemplate:
   - forPath: options

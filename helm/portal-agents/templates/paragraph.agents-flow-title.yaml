@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     text: One request, seven hops
+    textKey: app.agents.flow.title
     strong: true
   resourcesRefs:
     items: []

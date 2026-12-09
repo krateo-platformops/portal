@@ -9,6 +9,7 @@ metadata:
 spec:
   widgetData:
     label: Add policy
+    labelKey: app.agents.action.add-policy
     icon: fa-plus
     type: primary
     size: middle

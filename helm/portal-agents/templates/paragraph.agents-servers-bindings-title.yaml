@@ -14,6 +14,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     text: Who may call what
+    textKey: app.agents.servers.bindings-title
     level: 3
   resourcesRefs:
     items: []
