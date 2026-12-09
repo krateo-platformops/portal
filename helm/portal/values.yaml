@@ -22,7 +22,7 @@ adminGroupReadAccess: false
 adminGroupWriteAccess: false
 
 # @schema
-# description: With adminGroupWriteAccess, ALSO render the Role and RoleBinding that let `admins` create and patch the blueprint onboarding records (ConfigMaps in `onboarding.recordsNamespace`, written by /blueprints/onboard). That namespace belongs to acmp's blueprint-rollout chart, which creates it: a Role in a namespace that does not exist yet fails the install, so this is OFF until that chart is installed (the installer turns it on with it). Ignored while adminGroupWriteAccess is false. The rules are generated like the others (scripts/derive-admin-writes.py).
+# description: Render the Role and RoleBinding that let `admins` create and patch the blueprint onboarding records (ConfigMaps in `onboarding.recordsNamespace`, written by /blueprints/onboard). That namespace belongs to acmp's blueprint-rollout chart, which creates it: a Role in a namespace that does not exist yet fails the install, so this is OFF until that chart is installed (the installer turns it on with it). It is grantable on its own: with adminGroupWriteAccess false it renders ONLY this Role and its RoleBinding, none of the admins-write ClusterRole. The rules are generated like the others (scripts/derive-admin-writes.py).
 # type: boolean
 # @schema
 adminWriteBlueprintRecords: false
