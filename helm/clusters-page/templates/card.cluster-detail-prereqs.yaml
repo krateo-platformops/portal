@@ -14,6 +14,7 @@ spec:
   keyExtras: [namespace, name]
   widgetData:
     title: Prerequisites
+    titleKey: app.clusters.detail.prerequisites-title
     titleVariant: eyebrow
     variant: outlined
     items:

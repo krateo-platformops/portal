@@ -16,12 +16,16 @@ spec:
   widgetData:
     name: kind
     label: Kind
+    labelKey: app.agents.filter.kind-label
     queryParam: kind
     mode: multiple
     prefix: Kind
+    prefixKey: app.agents.filter.kind-prefix
     placeholder: All
+    placeholderKey: app.agents.filter.all
     size: small
     panelFooter: Counted in agents and tool servers, under the other filters
+    panelFooterKey: app.agents.filter.panel-footer
     options: []
   widgetDataTemplate:
   - forPath: options

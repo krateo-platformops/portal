@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Tools
+    titleKey: app.agents.detail.tools-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: Bound tools per RemoteMCPServer.

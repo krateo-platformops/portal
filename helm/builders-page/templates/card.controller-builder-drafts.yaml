@@ -23,7 +23,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Your drafts
+    titleKey: app.builders.drafts.title
     headerLeft: Saved as you work. A closed tab or a crash loses nothing — resume any draft here.
+    headerLeftKey: app.builders.drafts.subtitle
     extra: only you see these
     variant: outlined
     allowedResources:

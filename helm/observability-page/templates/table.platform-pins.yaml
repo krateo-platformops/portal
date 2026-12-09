@@ -28,14 +28,19 @@ spec:
     columns:
     - valueKey: name
       title: Component
+      titleKey: app.observability.columns.component
     - valueKey: version
       title: Pinned version
+      titleKey: app.observability.columns.pinned-version
     - valueKey: tier
       title: Tier
+      titleKey: app.observability.columns.tier
     - valueKey: feature
       title: Feature
+      titleKey: app.observability.columns.feature
     - valueKey: tuned
       title: Custom values
+      titleKey: app.observability.columns.custom-values
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

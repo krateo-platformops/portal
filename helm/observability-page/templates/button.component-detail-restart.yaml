@@ -26,6 +26,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Restart
+    labelKey: app.observability.component.restart
     icon: fa-rotate
     type: default
     size: middle

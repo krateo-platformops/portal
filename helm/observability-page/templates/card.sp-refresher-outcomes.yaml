@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Refresher outcomes
+    titleKey: app.observability.sp-refresher.outcomes
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

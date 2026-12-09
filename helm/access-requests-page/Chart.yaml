@@ -16,6 +16,13 @@ sources:
   - https://github.com/krateo-platformops/portal
 annotations:
   krateo.io/category: application
+  # PLACEHOLDER, to be set to the frontend release that ships the app.access-requests.* catalog entries (frontend PR
+  # feat/i18n-batch-c-catalog): the `*Key` siblings name them, and a frontend without them shows the English literal.
+  # 1.8.191 is the next tag after the pilot's placeholder at the time of writing, not a confirmed one. Kept up here, away
+  # from the requires-frontend-crd lines below, which the open revoke PR (#727) edits. No requires-frontend-crd change:
+  # the Key fields are in the CRDs from frontend-crds 1.8.133, below the floor below.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the Italian text of the access requests page's static labels comes with the app.access-requests.* catalog entries; a frontend without them shows the English literals"
   krateo.io/maturity: alpha
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: Table rowActions with `rowActionsDisplay: buttons` and the row action `danger`

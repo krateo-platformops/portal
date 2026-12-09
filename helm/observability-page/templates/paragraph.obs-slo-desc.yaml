@@ -9,5 +9,6 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     text: 'Service level objectives for the portal API (snowplow) and the UI, from the span metrics the alerts read.'
+    textKey: app.observability.slo.description
   resourcesRefs:
     items: []

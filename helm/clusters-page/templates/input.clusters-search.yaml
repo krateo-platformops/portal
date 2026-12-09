@@ -16,6 +16,7 @@ spec:
     {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
     {{/* box reads as broken while the user types. */}}
     placeholder: Search clusters · press Enter
+    placeholderKey: app.clusters.search.placeholder
     allowClear: true
     size: middle
   resourcesRefs:

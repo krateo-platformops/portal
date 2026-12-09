@@ -33,10 +33,13 @@ spec:
     buttonConfig:
       primary:
         label: Create policy
+        labelKey: app.agents.policy-create.submit
       review:
         label: Review →
+        labelKey: app.agents.policy-create.review
       secondary:
         label: Cancel
+        labelKey: app.agents.policy-create.cancel
         navigateTo: /agents/policies
     actions:
       rest:
@@ -47,7 +50,9 @@ spec:
             - 'Content-Type: application/json'
           onSuccessNavigateTo: /agents/policies
           successMessage: Policy created. It is standalone — the agentgateway-policies composition does not know about it and will not reconcile it, which also means nothing will restore it if it is deleted.
+          successMessageKey: app.agents.policy-create.success
           errorMessage: Policy not created — a policy with that name may already exist in that namespace (409), the JSON body may not satisfy the CRD schema (422), or you may not hold create on agentgatewaypolicies.agentgateway.dev there.
+          errorMessageKey: app.agents.policy-create.error
           loading:
             display: true
           {{/* apiVersion/kind travel in the body: buildPayload merges the action payload first, then */}}

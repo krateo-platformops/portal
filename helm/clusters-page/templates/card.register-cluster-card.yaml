@@ -9,6 +9,7 @@ metadata:
 spec:
   widgetData:
     title: Cluster
+    titleKey: app.clusters.register.card-title
     titleVariant: eyebrow
     variant: outlined
     items:

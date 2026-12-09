@@ -32,6 +32,7 @@ spec:
     {{/* the mockup: the sparkle belongs to the Autopilot link beside it, and one glyph in the  */}}
     {{/* action row keeps the two routes easy to tell apart at a glance.                         */}}
     label: Compose a blueprint
+    labelKey: app.builders.blueprint.compose
     size: middle
     type: primary
     clickActionId: blueprint-builder-compose

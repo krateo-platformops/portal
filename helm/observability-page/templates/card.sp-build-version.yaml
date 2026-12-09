@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Running build
+    titleKey: app.observability.sp-build.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

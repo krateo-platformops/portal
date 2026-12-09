@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     title: By model
+    titleKey: app.agents.overview.model-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

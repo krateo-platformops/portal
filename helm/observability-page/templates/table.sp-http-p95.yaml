@@ -18,8 +18,10 @@ spec:
     columns:
     - valueKey: route
       title: Route
+      titleKey: app.observability.columns.route
     - valueKey: p95
       title: p95
+      titleKey: app.observability.columns.p95
     dataSource: []
   {{/* Audit fix: this emitted PLAIN OBJECTS ({reason, increase}) but the Table CRD's */}}
   {{/* dataSource is an array of ROWS, each row an array of CELL objects — the shape every */}}

@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Authorisation memo
+    titleKey: app.observability.sp-authz.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

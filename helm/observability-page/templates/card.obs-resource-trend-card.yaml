@@ -15,9 +15,11 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Resource usage trend
+    titleKey: app.observability.resource-trend.title
     titleVariant: eyebrow
     variant: outlined
     extra: 'cluster total'
+    extraKey: app.observability.resource-trend.extra
     items:
     - resourceRefId: obs-resource-usage-cpu
     - resourceRefId: obs-resource-usage-mem

@@ -13,6 +13,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Dirty marks
+    titleKey: app.observability.sp-dep.marks
     xField: t
     yField: v
     colorField: series
@@ -36,6 +37,7 @@ spec:
       "y":
         tickCount: 4
         title: marks
+        titleKey: app.observability.axis.marks
     data: []
   widgetDataTemplate:
   - forPath: data

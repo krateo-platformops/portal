@@ -27,6 +27,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Deployment
+    titleKey: app.agents.detail.deployment-title
     titleVariant: eyebrow
     variant: outlined
     headerLeft: The workload this Agent renders into, and the environment it runs with.

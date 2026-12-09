@@ -20,6 +20,7 @@ spec:
     - selects
     role: search
     ariaLabel: Filter agents and tool servers
+    ariaLabelKey: app.agents.filter-bar.aria
     wrap: true
     gap: small
     align: center

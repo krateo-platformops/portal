@@ -17,6 +17,7 @@ spec:
     allowedResources:
       - buttons
     ariaLabel: More actions
+    ariaLabelKey: app.clusters.detail.more-actions-aria
     placement: bottomRight
     items:
       - resourceRefId: cluster-detail-retire

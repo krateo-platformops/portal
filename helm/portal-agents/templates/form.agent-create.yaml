@@ -64,15 +64,19 @@ spec:
     buttonConfig:
       primary:
         label: Create agent
+        labelKey: app.agents.create.submit
       review:
         label: Review →
+        labelKey: app.agents.create.review
       secondary:
         label: Cancel
+        labelKey: app.agents.create.cancel
         {{/* Cancel → back to the inventory (navigate, not a form reset); this form is reached from */}}
         {{/* /agents, so that is the user's origin. */}}
         navigateTo: /agents
       draft:
         label: Save draft
+        labelKey: app.agents.create.save-draft
         icon: fa-floppy-disk
     actions:
       rest:
@@ -86,7 +90,9 @@ spec:
           {{/* path when that slice lands. */}}
           onSuccessNavigateTo: /agents
           successMessage: Agent created — it is NOT reachable yet. Register it at the gateway (Installer componentValues) before anyone tries to use it.
+          successMessageKey: app.agents.create.success
           errorMessage: Agent not created — an agent with that name may already exist in that namespace (409), or you may not hold create on agents.kagent.dev there.
+          errorMessageKey: app.agents.create.error
           loading:
             display: true
           {{/* apiVersion/kind travel in the body (buildPayload merges the action payload first, then */}}

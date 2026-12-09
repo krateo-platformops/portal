@@ -17,6 +17,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     label: View in console
+    labelKey: app.observability.console.label
     icon: fa-arrow-up-right-from-square
     type: default
     variant: outlined

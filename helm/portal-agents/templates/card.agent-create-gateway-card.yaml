@@ -20,9 +20,11 @@ metadata:
 spec:
   widgetData:
     title: Before this agent can be used
+    titleKey: app.agents.create.gateway-card-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'Rendered by another chart — not by this form'
+    extraKey: app.agents.create.gateway-card-extra
     extraVariant: tag
     extraStatus: warning
     items:

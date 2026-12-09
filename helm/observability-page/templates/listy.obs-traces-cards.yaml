@@ -32,6 +32,7 @@ spec:
       subSecondaryText: '{foot}'
       description: '{description}'
       cardCta: Open trace
+      cardCtaKey: app.observability.open.trace
       navigateTo: '/observability/traces/{traceId}'
       color:
         value: '{tone}'

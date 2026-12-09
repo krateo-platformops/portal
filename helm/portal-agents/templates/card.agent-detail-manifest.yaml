@@ -13,6 +13,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Manifest
+    titleKey: app.agents.detail.manifest-title
     titleVariant: eyebrow
     variant: outlined
     items:

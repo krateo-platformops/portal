@@ -12,6 +12,7 @@ spec:
   keyExtras: [namespace, name]
   widgetData:
     title: Blueprints on this cluster
+    titleKey: app.clusters.detail.blueprints-title
     titleVariant: eyebrow
     variant: outlined
     items:

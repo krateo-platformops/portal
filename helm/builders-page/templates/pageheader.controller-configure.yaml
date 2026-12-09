@@ -10,6 +10,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Configure credentials
+    titleKey: app.builders.configure.title
     subtitle: Store the credential this controller calls its API with, and the configuration that points at it
   widgetDataTemplate:
     - forPath: subtitle

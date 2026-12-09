@@ -14,6 +14,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Identity
+    titleKey: app.agents.detail.identity-title
     titleVariant: eyebrow
     variant: outlined
     items:

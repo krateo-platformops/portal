@@ -9,6 +9,7 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   widgetData:
     text: 'Time range'
+    textKey: app.agents.usage.time-range
     variant: eyebrow
   resourcesRefs:
     items: []
