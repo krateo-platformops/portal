@@ -1,0 +1,24 @@
+{{/* S10: a viewer who is not a sandbox approver sees the step, never a hidden one: the button is disabled with its reason and this says who can run it. "admins" is the default of the
+     approver groups, as the mockup says; the viewer's own name is the username snowplow hands the page. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-notallowed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Not allowed
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ "Only members of the approver groups (by default, admins) can run a sandbox test. You are signed in as " + (.username // "") + ", who is not in one of them. Ask an approver to run it." }'
+  resourcesRefs:
+    items: []

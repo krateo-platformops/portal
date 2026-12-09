@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   widgetData:
     title: Onboard a blueprint
     subtitle: Register a blueprint's chart, validate and test it, approve it, then expose it to tenants in stages.

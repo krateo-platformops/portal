@@ -1176,6 +1176,13 @@ def check_overview_search(chart):
     expect(f, 'the range and the view are URL-bound switches: no routes built', ('viewChips' in out, 'rangeChips' in out), (False, False))
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says the view is searched', (href, '(search "DOCUMENT")' in prompt), ('/reviews?q=DOCUMENT', True))
+    expect(f, 'the active search is a removable chip, then Clear all',
+           [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
+           [('Search: DOCUMENT', '/reviews', True), ('Clear all', '/reviews', False)])
+    with_kind = ov(chart, {'q': 'document', 'kind': 'Documentation'})[0]
+    expect(f, 'beside a facet chip: the facet, the search, then Clear all',
+           [(c['label'], c['href']) for c in with_kind['chips']],
+           [('Kind: Documentation', '/reviews?q=document'), ('Search: document', '/reviews?kind=Documentation'), ('Clear all', '/reviews')])
     expect(f, 'by target repo too', [r['name'] for r in ov(chart, {'q': 'org/portal'})[0]['rows']], ['p-w1'])
     out, w = ov(chart, {'q': 'zzz'})
     expect(f, 'nothing matches: said', (items(w, 'reviews-list-card')[:2], w['reviews-empty']['text']),

@@ -1,0 +1,26 @@
+{{/* The sandbox test's status as one alert (S2 to S5 and S9 of the approved mockup): its type and its sentence, `sandbox.alert` of blueprint-onboard-state. A failed run that recorded a
+     reason is blueprint-sandbox-failed instead, which carries the reason too. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-result
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Sandbox test
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ .sandbox.alert.type // "info" }'
+  - forPath: description
+    expression: '${ .sandbox.alert.text // "" }'
+  resourcesRefs:
+    items: []
