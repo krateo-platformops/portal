@@ -26,9 +26,10 @@ Where nothing does (no Kyverno, as on krateo-057; no namespace; no ConfigMap; no
 says so: the Customize button is disabled with "Personalization isn't enabled on this installation" and no
 section has a menu. It shows the default layout, which is today's dashboard.
 
-`layout.namespace` (default `krateo-user-layouts`) names the namespace. The chart needs a snowplow with the
-`sha256` jq builtin (snowplow#1664: `krateo.io/requires-snowplow`) and the frontend-crds that admit the
-widget fields it uses (`krateo.io/requires-frontend-crd`); both annotations are placeholders until released.
+`layout.namespace` (default `krateo-user-layouts`) names the namespace. The chart needs snowplow >= 1.12.92
+(the `sha256` jq builtin from snowplow#1664, the apiRef-on-error opt-in from snowplow#1697 and the access
+stage; `krateo.io/requires-snowplow`) and frontend-crd >= 1.8.181 (`krateo.io/requires-frontend-crd`), as
+declared in `helm/dashboard-page/Chart.yaml`.
 
 ## The layout
 
@@ -41,7 +42,9 @@ widget fields it uses (`krateo.io/requires-frontend-crd`); both annotations are 
   "scope": { "namespaces": ["team-a"] } }
 ```
 
-The chart fixes the section ids (`welcome`, `stats`, `health`, `capacity`, `needs`, `recent`). An id the chart
+The chart fixes the section ids (`welcome`, `stats`, `health`, `tenants`, `capacity`, `needs`, `recent`). `tenants` is the Tenants card, drawn only for a
+caller who may list every composition kind cluster-wide (`dashboard-tenants`); for anyone else it holds nothing and
+draws nothing. An id the chart
 does not have is ignored, a section the layout does not name takes its default place, a value of the wrong
 kind is its default, and a layout that does not parse is the default layout.
 

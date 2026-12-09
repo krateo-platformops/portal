@@ -22,6 +22,17 @@ returned separately (DYNAMIC) and the grant deliberately does not cover them.
 
 SECRETS. Excluded by construction; a stage that reads one is reported in SECRET_READS (lint-ra-secrets.py
 is the gate that keeps that list empty).
+
+EXEMPTIONS. A page may read a kind that is DELIBERATELY not in the admins-read ClusterRole because another chart's RBAC
+grants it to a narrower set of people (the Access requests page: identity-lifecycle's deciders Role, never every admin,
+because the requests hold personal data). The page says so on the RESTAction itself:
+
+    krateo.io/admin-read-exempt: "identity.krateo.io/accessrequests"            # group/resource[, group/resource]
+    krateo.io/admin-read-exempt-reason: "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role"
+
+Narrow by construction: only the named group/resource, only that RESTAction's stages, and only with a non-empty reason. Every
+other stage of the same RESTAction, and every other RESTAction, is derived as before. An exemption that has no reason, or
+that no stage of its RESTAction reads (stale), is a finding (BAD_EXEMPTIONS), so the list cannot rot into a blanket.
 """
 import glob
 import os
@@ -37,7 +48,10 @@ NS = 'krateo-system'
 READ_VERBS = ['get', 'list', 'watch']
 # Flag states under which every stage is rendered (the same ones lint-caller-cluster-reads uses).
 EXTRA_VALUES = {'portal': ['observability.snowplowSli=true', 'enableIncidentResponse=true'],
-                'observability-page': ['observability.reconcileTracing=true']}
+                'observability-page': ['observability.reconcileTracing=true'],
+                # The Agent clients tab (its RESTAction reads agentclientrequests, a deciders-only read) exists only with the flag on: render it, so its exemption is
+                # derived and tested, and a read added there without one fails here.
+                'access-requests-page': ['agentClients.enabled=true']}
 EXCLUDED_CHARTS = ('builder-publish',)
 
 
@@ -144,44 +158,85 @@ def parse(path):
     return (group, res, ns, name)
 
 
-def derive(repo=REPO):
-    """-> (reads, dynamic, secret_reads).
+EXEMPT_ANN = 'krateo.io/admin-read-exempt'
+EXEMPT_REASON_ANN = 'krateo.io/admin-read-exempt-reason'
+
+
+def exemption_of(doc):
+    """-> ({(group, resource)}, reason) a RESTAction declares; group '' is the core group."""
+    ann = (doc.get('metadata') or {}).get('annotations') or {}
+    names = {tuple((x.strip().split('/', 1) + [''])[:2]) for x in str(ann.get(EXEMPT_ANN, '')).split(',') if x.strip()}
+    return names, str(ann.get(EXEMPT_REASON_ANN, '')).strip()
+
+
+def derive_docs(docs):
+    """-> (reads, dynamic, secret_reads, exempted, bad_exemptions) over rendered documents.
     reads: {(group, resource): {'named': set of literal names, 'whole': bool}}
            whole = at least one stage reads the collection (or a name that is computed).
-    dynamic: [(ra, stage, path)]   secret_reads: [(ra, stage, path)]"""
-    reads, dynamic, secret_reads = {}, [], []
-    for chart in charts():
-        for d in render(chart, repo):
-            if d.get('kind') != 'RESTAction':
+    dynamic: [(ra, stage, path)]   secret_reads: [(ra, stage, path)]
+    exempted: [(ra, group, resource, reason)] reads left out by a declared exemption
+    bad_exemptions: [str] an exemption with no reason, or that nothing in its RESTAction reads."""
+    reads, dynamic, secret_reads, exempted, bad = {}, [], [], [], []
+    for d in docs:
+        if d.get('kind') != 'RESTAction':
+            continue
+        ra = d['metadata']['name']
+        ex, reason = exemption_of(d)
+        if ex and not reason:
+            bad.append(f'{ra}: {EXEMPT_ANN} without {EXEMPT_REASON_ANN}')
+        hit = set()
+        for st in (d.get('spec') or {}).get('api') or []:
+            if st.get('endpointRef'):
                 continue
-            ra = d['metadata']['name']
-            for st in (d.get('spec') or {}).get('api') or []:
-                if st.get('endpointRef'):
-                    continue
-                if (st.get('verb') or 'GET').upper() != 'GET':
-                    continue
-                p = parse(st.get('path'))
-                if p is None:
-                    continue
-                g, res, ns, name = p
-                if g not in ('', '{}', '?') and res == '{}':
-                    res = '*'          # a Krateo-owned group whose plural is chosen by the data (compositions)
-                if '{}' in (g, res) or g == '?' or res == '?':
-                    dynamic.append((ra, st.get('name'), (st.get('path') or '')[:90]))
-                    continue
-                if res.split('/')[0] == 'secrets' and g == '':
-                    secret_reads.append((ra, st.get('name'), st.get('path')))
-                    continue
-                e = reads.setdefault((g, res), {'named': set(), 'whole': False})
-                if name and '{}' not in name:
-                    e['named'].add(name)
-                else:
-                    e['whole'] = True
+            if (st.get('verb') or 'GET').upper() != 'GET':
+                continue
+            p = parse(st.get('path'))
+            if p is None:
+                continue
+            g, res, ns, name = p
+            if g not in ('', '{}', '?') and res == '{}':
+                res = '*'          # a Krateo-owned group whose plural is chosen by the data (compositions)
+            if '{}' in (g, res) or g == '?' or res == '?':
+                dynamic.append((ra, st.get('name'), (st.get('path') or '')[:90]))
+                continue
+            if res.split('/')[0] == 'secrets' and g == '':
+                secret_reads.append((ra, st.get('name'), st.get('path')))
+                continue
+            if (g, res) in ex and reason:
+                hit.add((g, res))
+                exempted.append((ra, g, res, reason))
+                continue
+            e = reads.setdefault((g, res), {'named': set(), 'whole': False})
+            if name and '{}' not in name:
+                e['named'].add(name)
+            else:
+                e['whole'] = True
+        for g, res in sorted(ex - hit):
+            if reason:
+                bad.append(f'{ra}: exempts {g}/{res}, which none of its stages reads')
+    return reads, dynamic, secret_reads, sorted(set(exempted)), bad
+
+
+def finish(reads):
     # REQUIRED, not only derived: the platform-admin gate asks "may list composition.krateo.io `*` at cluster
     # scope" (the literal RBAC wildcard), and composition kinds are CRDs created at runtime, so the rule must
     # exist even on a platform whose stages happen not to name a composition plural.
     reads.setdefault(('composition.krateo.io', '*'), {'named': set(), 'whole': True})['whole'] = True
-    return reads, sorted(set(dynamic)), secret_reads
+    return reads
+
+
+# What the last derive() left out by exemption, and what it found wrong with the exemptions (read by test-admins-read).
+EXEMPTED = []
+BAD_EXEMPTIONS = []
+
+
+def derive(repo=REPO):
+    """-> (reads, dynamic, secret_reads) over every chart's render; see derive_docs."""
+    docs = [d for chart in charts() for d in render(chart, repo)]
+    reads, dynamic, secret_reads, exempted, bad = derive_docs(docs)
+    EXEMPTED[:] = exempted
+    BAD_EXEMPTIONS[:] = bad
+    return finish(reads), sorted(set(dynamic)), secret_reads
 
 
 def rules(reads):

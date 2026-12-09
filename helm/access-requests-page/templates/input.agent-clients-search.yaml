@@ -1,0 +1,21 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* Search: the start of a client ID, case-insensitive, written to ?q= on Enter and removed when cleared. agent-client-requests applies it to both tables
+     and the count, on the server. Same Input as every other page search (clusters-search, compositions-search). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    name: q
+    queryParam: q
+    placeholder: "Find a client: paste the first 8 characters of its client ID · press Enter"
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []
+{{- end }}

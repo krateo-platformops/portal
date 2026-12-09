@@ -1,7 +1,8 @@
-{{/* "Cluster" — the link from a composition on a remote cluster to that cluster's page
-     (/clusters/{namespace}/{name}, the namespace being the blueprint's: a target resolves only there), beside the Blueprint link in the header. composition-detail projects the cluster
-     (`cluster.name`, `cluster.href`, server-built); the click is a plain literal navigate. The header
-     actions Flex draws this Button only for a remote cluster (flex.composition-detail-actions), so on
+{{/* "View cluster" — from a composition on a remote cluster to that cluster's page
+     (/clusters/{namespace}/{name}, the namespace being the blueprint's: a target resolves only there), in the
+     header's "⋯" menu after View blueprint. The cluster's name is in the Metadata card. composition-detail projects the cluster
+     (`cluster.name`, `cluster.href`, server-built); the click is a plain literal navigate. The menu
+     draws this Button only for a remote cluster (dropdown.composition-detail-more), so on
      this platform it is not there. A Descriptions row cannot carry a link, which is why the link is a
      Button and the Metadata card's Cluster row is text. */}}
 kind: Button
@@ -17,8 +18,8 @@ spec:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Cluster
-    type: link
+    label: View cluster
+    type: default
     size: middle
     icon: fa-server
     clickActionId: cluster
@@ -28,8 +29,6 @@ spec:
           type: navigate
           path: /clusters
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ "Cluster " + (.cluster.name // "") }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "cluster", type: "navigate", path: (if (.cluster.href // "") != "" then .cluster.href else "/clusters" end) } ] } }'
   resourcesRefs:

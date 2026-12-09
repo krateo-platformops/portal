@@ -13,9 +13,11 @@
 */}}
 {{- define "dashboard.sections" -}}
 [
+  {"id": "guide",    "label": "Get started",           "open": "dashboard-section-guide",    "collapsed": "dashboard-section-guide-collapsed",    "always": false},
   {"id": "welcome",  "label": "Welcome cards",         "open": "dashboard-section-welcome",  "collapsed": "dashboard-section-welcome-collapsed",  "always": false},
   {"id": "stats",    "label": "Stat cards",            "open": "dashboard-section-stats",    "collapsed": "dashboard-section-stats-collapsed",    "always": true},
   {"id": "health",   "label": "Health of compositions", "open": "dashboard-section-health",   "collapsed": "dashboard-section-health-collapsed",   "always": true},
+  {"id": "tenants",  "label": "Tenants",               "open": "dashboard-section-tenants",  "collapsed": "dashboard-section-tenants-collapsed",  "always": false},
   {"id": "capacity", "label": "Capacity in use",       "open": "dashboard-section-capacity", "collapsed": "dashboard-section-capacity-collapsed", "always": false},
   {"id": "needs",    "label": "Needs you",             "open": "dashboard-needs-you",        "collapsed": "dashboard-needs-you-collapsed",        "always": true},
   {"id": "recent",   "label": "Recent changes",        "open": "dashboard-recent-changes",   "collapsed": "dashboard-recent-changes-collapsed",   "always": true}

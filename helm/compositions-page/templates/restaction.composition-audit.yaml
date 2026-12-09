@@ -1,0 +1,79 @@
+{{/* The composition page's "Audit" card (Activity tab): who changed THIS composition, from the audit
+     trail in ClickHouse (krateo_audit), the same records the /audit page lists. The latest eight of
+     the last 30 days whose namespace and object name are the composition's: created, its values
+     edited, paused, deleted, whoever did it (the portal, Agentiko, kubectl through snowplow). Every
+     outcome, so a refused or failed change shows too; previews (dry runs) are not changes.
+
+     WHO SEES THEM is the /audit page's rule, unchanged: _audit.tpl is a byte-for-byte copy of
+     audit-page's (scripts/test-composition-audit.py fails when the two differ). Reading a namespace's
+     audit records is a grant an administrator makes on purpose (`list` auditrecords.audit.krateo.io);
+     a caller who may not read this namespace's trail gets NO ClickHouse call, because the iterator
+     yields nothing, and the card says the trail is not shared with them.
+
+     ITS OWN RESTAction, as the dashboard's Recent changes: the ClickHouse read goes through an
+     endpointRef, and snowplow declines to cache a RESTAction that makes one and each widget reading
+     it, so it stays out of composition-detail, which the rest of the page reads.
+
+     THE QUERY, decoded:
+       SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr,
+         LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method,
+         LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind,
+         LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name,
+         LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome,
+         LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server,
+         count() OVER () AS matched
+       FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL 30 DAY AND NOT <dryRun>
+         AND LogAttributes['k8s.namespace.name'] = '<namespace>' AND LogAttributes['k8s.resource.name'] = '<name>'
+       ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON
+     The namespace and the name are checked as Kubernetes names before they go into SQL, so neither
+     can close the string. */}}
+{{- $pop := include "audit.sql.population" . -}}
+{{- $dry := include "audit.sql.dryRun" . -}}
+{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $iterator := printf "%s def okName: test(\"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$\"); [ ({n: ((.name // \"\") | tostring), ns: ((.namespace // \"\") | tostring)} + (%s)) | select((.n | okName) and (.ns | okNs)) | select(.all or (.ns as $ns | any(.acc[]; . == $ns))) ]" (include "audit.valid" .) (include "audit.access" .) -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: composition-audit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" . | nindent 4 }}
+    - name: records
+      dependsOn:
+        name: allNamespaces
+        iterator: '{{ $iterator }}'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" "' ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON" }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+  {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}; 64-bit integers arrive as strings or numbers,
+       so `num` reads both. Named with _audit.tpl's own formats, so a change reads here as on /audit.
+       A READ THAT RETURNED NOTHING FAILED: ClickHouse answers every query it ran with an object, an
+       empty month included, so a call that brought no object back (no Secret clickhouse-portal-endpoint,
+       say) is "could not be read", never "no changes". */}}
+  filter: >
+    {{ include "audit.valid" . }} {{ include "audit.format" . }}
+    ({{ include "audit.access" . }}) as $a
+    | ((.namespace // "") | tostring) as $ns
+    | ((.name // "") | tostring) as $name
+    | ($ns | okNs) as $nsOk
+    | ($nsOk and ($a.all or any($a.acc[]; . == $ns))) as $queried
+    | [ ((.records | objects | .data) // [])[]
+        | { tsMs: (.ts_ms | num), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
+            resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
+            namespace: (.ns // ""), outcome: (.outcome // ""), code: ((.code // "") | tostring), server: (.server // ""),
+            matched: (.matched | num) }
+        | . + { verb: auditAction, at: (.tsMs | tostring | auditUtc), tag: auditOutcomeTag } ] as $rows
+    | { scope: (if ($queried | not) then "none" else "granted" end),
+        failed: ($queried and (.recordsError != null or ((.records | type) != "object"))),
+        total: (($rows[0].matched) // 0),
+        rows: $rows,
+        auditHref: ("/audit?range=30d" + (if $nsOk then "&auditNamespace=" + $ns else "" end) + (if $name != "" then "&q=" + ($name | @uri) else "" end)) }

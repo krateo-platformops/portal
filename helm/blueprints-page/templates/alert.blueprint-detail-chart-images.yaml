@@ -1,0 +1,33 @@
+{{/* core-provider cannot record this blueprint's chart images (core-provider #819: the CompositionDefinition condition */}}
+{{/* ChartImagesRecorded=False/TooManyImages or Unknown/NotRendered). It does NOT affect Ready, so this is a WARNING, */}}
+{{/* never the red definition-failed Alert. The condition's message is the collapsed "Details", verbatim; the body is */}}
+{{/* core-provider's action. Built by blueprint-detail's chartImagesAlert, mounted by page-blueprint-detail under the */}}
+{{/* type-check alert only when there is one (Recorded, no condition and any other reason draw nothing). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-blueprint-detail-chart-images
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    title: ""
+    type: warning
+    showIcon: true
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ .chartImagesAlert.title // "" }'
+    - forPath: description
+      expression: '${ .chartImagesAlert.description // "" }'
+    - forPath: tag
+      expression: '${ .chartImagesAlert.reason // "" }'
+    - forPath: details
+      expression: '${ .chartImagesAlert.message // "" }'
+  resourcesRefs:
+    items: []

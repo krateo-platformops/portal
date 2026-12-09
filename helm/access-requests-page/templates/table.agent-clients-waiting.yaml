@@ -1,0 +1,125 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* The agent clients waiting for a decision (decision Pending AND phase Pending), oldest first, each row with Approve and Reject.
+
+     A DECISION IS ONE WRITE, exactly as for People (table.access-requests-waiting): a merge PATCH of {"spec":{"decision":"Approved"|"Rejected"}} on that
+     row's AgentClientRequest (acr-<clientId>), with the signed-in person's own credential and Content-Type application/merge-patch+json. Both actions name ONE
+     static ref whose name is a sentinel that is never a request; the row's own name replaces it through payloadToOverride metadata.name, and
+     metadata.namespace is the chart's. The row's name rides in a cell with no column (`requestName`).
+
+     THE CELLS. Client ID is the full ID as plain text: the Table cell contract has neither a monospace nor a partial-emphasis (first 8 characters) form. Name is the
+     client's own text, plain, with the full text on hover (the column is narrow, so a long one is cut). Callback is the loopback port only. Registered is a time
+     formatted `ago`, with the full date to the second on hover. "Never enabled" is its own column: a cell holds one thing.
+
+     THE REFUSAL. errorMessage is the guard's sentence without the apiserver's wrapper (accessrequests.agentClientGuardRefusal). */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    {{/* NOT in the portal's admins-write ClusterRole, on purpose: a decision is granted by identity-lifecycle's deciders list, never to every admin. */}}
+    "krateo.io/admin-write-exempt": "decide-agent-client-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    # Personal or identifying data: no download control (Table `exportable`, frontend-crds >= the floor in Chart.yaml).
+    exportable: false
+    size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: approve
+      label: Approve
+    - actionId: reject
+      label: Reject
+      danger: true
+    columns:
+    - valueKey: clientId
+      title: Client ID
+    - valueKey: name
+      title: Name (as sent)
+      width: 200
+    - valueKey: callback
+      title: Callback
+    - valueKey: scopes
+      title: Scopes
+    - valueKey: registered
+      title: Registered
+    - valueKey: note
+      title: Note
+    dataSource: []
+    actions:
+      rest:
+      - id: approve
+        type: rest
+        resourceRefId: decide-agent-client-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Enable this agent client?
+          message: Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.
+          okLabel: Approve
+        successMessage: Client approved. Keycloak is enabling it.
+        errorMessage: '${ {{ include "accessrequests.agentClientGuardRefusal" . }} }'
+        loading:
+          display: true
+      - id: reject
+        type: rest
+        resourceRefId: decide-agent-client-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Reject this agent client?
+          message: The client stays disabled in Keycloak; it is not deleted. A decision is final.
+          okLabel: Reject
+        successMessage: Client rejected
+        errorMessage: '${ {{ include "accessrequests.agentClientGuardRefusal" . }} }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", color: "gray", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
+         [ (.waiting // [])[] | [
+            cell("clientId"; .clientId),
+            (cell("name"; .name | dash) + { tooltip: .name }),
+            cell("callback"; .callback | dash),
+            cell("scopes"; .scopes | dash),
+            (if .registeredAt == "" then cell("registered"; "—") else (cell("registered"; .registeredAt) + { format: "ago" }) end),
+            note,
+            cell("requestName"; .requestName)
+         ] ] }
+  resourcesRefs:
+    items:
+    - id: decide-agent-client-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: agentclientrequests
+      name: select-an-agent-client
+      namespace: {{ $.Values.namespace }}
+      verb: PATCH
+{{- end }}

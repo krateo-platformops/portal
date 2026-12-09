@@ -11,7 +11,7 @@ WHAT IT PINS
     composition detail (header pill, Alert, Metadata row) say the same thing about the same state.
   - Placed is quiet, however old lastMirroredAt is: there is NO stale verdict (a RESTAction result that reads `now` freezes
     in snowplow's cache: lazy L1 TTL of 3600 s, no resync). The age is the browser's: the ISO time passes through to a
-    Descriptions item (format ago) and an {ago:<ISO>} token in the header subtitle. TargetNotFound, TargetUnreachable,
+    Descriptions item (format ago) in the Metadata card (the header has no subtitle since 2026-12-04). TargetNotFound, TargetUnreachable,
     TargetNotSeeded and MirrorFailing each have a plain label and a sentence, then the message verbatim. Pending and AnnotationIgnored are declared and not written
     yet: the state's name and the message, no special copy, and the status is not touched.
   - Placement ABSENT (an older core-provider, or a composition that runs here) falls back to the target's connection,
@@ -297,7 +297,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     f = []
     ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
     local_tab = ['composition-detail-architecture-row', 'card-composition-detail-relations']
-    derived = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'composition-detail-status-facts', 'list-composition-detail-problems']
+    derived = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'list-composition-detail-problems']
     for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
                                         ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
                                         ('local', detail_out(chart, target='', conn=''), local_tab, True)):
@@ -305,6 +305,9 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
         got = ids('Card', 'card-composition-detail-status', out)
         expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], derived if status_has else [])
         expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
+        expect(f, f'{label}: the Resources panel only where its resources are read', ids('Row', 'composition-detail-status-row', out),
+               ['card-composition-detail-status', 'card-composition-detail-resource-summary', 'card-composition-detail-reconcile-summary'] if status_has
+               else ['card-composition-detail-status', 'card-composition-detail-reconcile-summary'])
     out = detail_out(chart)
     alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'title'), out), chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
     expect(f, 'the Alert says where they are', alert, ('The resources of this composition run on prod-eu', 'info'))
@@ -346,7 +349,7 @@ def check_the_detail_names_the_definition_the_composition_names(chart):
         expect(f, f'{label}: no cluster, no blueprint, said as not recorded', (out['cluster']['name'], out['blueprintName'], out['blueprintHref'], out['ownerKnown']), ('', '', '/blueprints', False))
         rows = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out) if i['label'] == 'Cluster']
         expect(f, f'{label}: the Cluster row', rows, ['Owner not recorded yet'])
-        expect(f, f'{label}: the Blueprint button', tbi.jq(chart.expression('Button', 'composition-detail-blueprint', 'label'), dict(out, detail={'status': {}})), 'Blueprint: owner not recorded yet')
+        expect(f, f'{label}: View blueprint opens the blueprints index', tbi.jq(chart.expression('Button', 'composition-detail-blueprint', 'actions'), out)['navigate'][0]['path'], '/blueprints')
     return f
 
 
@@ -594,13 +597,10 @@ def check_the_age_is_passed_through_as_iso(chart):
     expect(f, 'the detail carries the ISO time core-provider wrote, not an age', (out['placement']['mirroredAt'], 'ago' in str(out['placement']).lower().replace('{ago:', '')), (iso, False))
     items = tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), out)
     expect(f, 'a Descriptions item with format ago', [i for i in items if i['label'] == 'Last mirrored'], [{'label': 'Last mirrored', 'value': iso, 'format': 'ago'}])
-    subtitle = tbi.jq(chart.expression('PageHeader', 'composition-detail-page-header', 'subtitle'), out)
-    expect(f, 'a quiet secondary line under the title: the {ago:} token the browser writes', subtitle.endswith(' · last mirrored {ago:' + iso + '}'), True)
     for label, pl in (('no placement', None), ('a placement with no time', placement('Placed', mirrored_ago=None)),
                       ('a time that is not one', dict(placement('Placed'), lastMirroredAt='yesterday }{ago:x'))):
         o = detail_out(chart, pl=pl)
-        sub = tbi.jq(chart.expression('PageHeader', 'composition-detail-page-header', 'subtitle'), o)
-        expect(f, f'{label}: no Last mirrored item, no token in the subtitle', ([i for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), o) if i['label'] == 'Last mirrored'], 'last mirrored' in sub), ([], False))
+        expect(f, f'{label}: no Last mirrored item', [i for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-metadata', 'items'), o) if i['label'] == 'Last mirrored'], [])
     # The problem states keep their Alerts, and carry the time as an item too.
     out = detail_out(chart, pl=placement('MirrorFailing', MSG, mirrored_ago=7200))
     expect(f, 'MirrorFailing: its Alert, and the age beside it', (surface(chart, out)[1], placement_item(chart, out)), (True, iso_of(7200)))

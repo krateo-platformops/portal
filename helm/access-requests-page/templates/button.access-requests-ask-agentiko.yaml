@@ -1,0 +1,32 @@
+{{/* "Ask Agentiko →" on /access-requests, as on every data page: it navigates to THIS page with an ?ask seed the rail consumes on mount.
+     Same object as clusters-page's button.clusters-ask-agentiko. The seed (the RESTAction's `askHref`, @uri-encoded) holds the two counts
+     only: no name, email or use case of a requester. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko →
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /access-requests
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/access-requests" end) } ] } }'
+  resourcesRefs:
+    items: []

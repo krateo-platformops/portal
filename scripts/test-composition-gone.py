@@ -140,11 +140,14 @@ def main():
     header = named(docs, 'PageHeader', 'composition-detail-page-header')
     for label, out, tag in (('deleted', deleted, 'Not found'), ('refused', refused, 'Not readable')):
         check(f'{label}: title is the name from the link', jq(template(header, 'title'), out), 'demo-1125')
-        check(f'{label}: subtitle is the namespace, no "created ?"', jq(template(header, 'subtitle'), out), 'Composition · tenant-bob')
         check(f'{label}: one grey tag', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'gray'}])
         check(f'{label}: no actions', jq(template(header, 'items'), out), [])
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
-    check('present: subtitle', jq(template(header, 'subtitle'), present).startswith('K · tenant-bob · created '), True)
+    check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
+          [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), (False, []))
+    meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items'), present)
+    check('present: the Metadata card carries Kind and Created (ago)',
+          [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'ago')])
     check('present: tags', jq(template(header, 'tags'), present), [{'label': 'Ready', 'color': 'green'}])
     check('present: the actions stay', jq(template(header, 'items'), present), [{'resourceRefId': 'composition-detail-actions'}])
     walk = cases['no name or namespace asked for (the Phase-1 walk)']
@@ -223,18 +226,18 @@ def main():
     check('cluster: the Metadata row, per case',
           [cluster_row(o) for o in (hub, healthy, down, nocd)],
           [['This platform'], ['prod-eu · Healthy'], ['prod-us · Down'], []])
-    actions = named(docs, 'Flex', 'composition-detail-actions')
+    actions = named(docs, 'Dropdown', 'composition-detail-more')
     acts = lambda out: [i['resourceRefId'] for i in jq(template(actions, 'items'), out)]
-    check('cluster: the link is in the header for a remote cluster only',
+    check('cluster: View cluster is in the ⋯ menu for a remote cluster only',
           [('composition-detail-cluster' in acts(o)) for o in (hub, healthy, down, nocd)], [False, True, True, False])
-    check('cluster: the header keeps its other buttons in order', acts(down),
-          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-diagnose', 'composition-detail-sync',
-           'composition-detail-edit', 'composition-detail-more'])
-    check('cluster: every action it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
+    check('cluster: the menu keeps its other items in order', acts(down),
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
+           'composition-detail-pause', 'composition-detail-delete'])
+    check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')
-    check('cluster: the link goes to /clusters/{namespace}/{name}',
-          (jq(template(button, 'label'), down), jq(template(button, 'actions'), down)),
-          ('Cluster prod-us', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/krateo-system/prod-us'}]}))
+    check('cluster: View cluster goes to /clusters/{namespace}/{name}',
+          (button['spec']['widgetData']['label'], jq(template(button, 'actions'), down)),
+          ('View cluster', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/krateo-system/prod-us'}]}))
     health = named(docs, 'Card', 'card-composition-detail-health')
     check('cluster: a remote composition\'s Conditions are said to be mirrored',
           [jq(template(health, 'title'), o) for o in (hub, down)], ['Conditions', 'Conditions (mirrored)'])

@@ -600,30 +600,11 @@ check('control: the old composition-namespace join fails the join cases', bool(j
 failures.extend(join_failures(prog))
 
 # ---------------------------------------------------------------------------------------------
-# THE ROW'S STATED HEALTH (frontend Listy itemTemplate.health). The page header's worst-child pill
-# used to infer each child's health from the row COLOUR, where `unread` is the same grey as a
-# genuinely unknown child: a healthy installer read "└─ ReadyUnknown · 3 of 137 children not Ready"
-# over three Secrets the portal never reads. Now each row states it. The map must cover every state
-# the RA emits; `unread` is `excluded` (not counted); every other state keeps the verdict its colour
-# gave, so this changes nothing for any child but the unread ones.
-import re as _re
-COLOUR_VERDICT = {'green': 'ready', 'violet': 'notSynced', 'orange': 'pending', 'red': 'notReady', 'gray': 'unknown'}
-HEALTH_TOKENS = {'ready', 'pending', 'unknown', 'notSynced', 'notReady', 'excluded'}
-m = _re.search(r'\{([^{}]*)\} as \$health', expr)
-health_map = dict(_re.findall(r'(\w+): "(\w+)"', m.group(1))) if m else {}
-check('the relations list states each row\'s health', relations['spec']['widgetData']['itemTemplate'].get('health'), '{health}')
-check('every emitted state has a health', sorted(emitted - set(health_map)), [])
-check('no health map entry is dead', sorted(set(health_map) - emitted), [])
-check('every health is a token the header knows', sorted(set(health_map.values()) - HEALTH_TOKENS), [])
-check('unread is excluded', health_map.get('unread'), 'excluded')
-check('every other state keeps its colour\'s verdict',
-      {k: v for k, v in health_map.items() if k != 'unread'},
-      {k: COLOUR_VERDICT[colour_map[k]] for k in health_map if k != 'unread' and k in colour_map})
-rows_out = jq(expr.strip().removeprefix('${').removesuffix('}'), {'resources': [
-    {'kind': 'Secret', 'name': 'hyperdx-admin-creds', 'ns': 'krateo-system', 'state': 'unread', 'stateLabel': 'Unread', 'navHref': ''},
-    {'kind': 'Deployment', 'name': 'snowplow', 'ns': 'krateo-system', 'state': 'healthy', 'stateLabel': 'Healthy', 'navHref': '/x'}]})
-check('each resolved row carries its health', [(r['name'], r['health']) for r in rows_out],
-      [('hyperdx-admin-creds', 'excluded'), ('snowplow', 'ready')])
+# NO STATED HEALTH. The rows used to state each child's health for the page header's worst-child pill
+# (frontend Listy itemTemplate.health); the pill is gone (frontend 1.8.182), and the Status panel says
+# how many resources are ready, converging or unjudged. Nothing on the row may feed it any more.
+check('the relations list states no health', 'health' in relations['spec']['widgetData']['itemTemplate'], False)
+check('the rows carry no health', '$health' in expr or 'health:' in expr, False)
 
 # ---------------------------------------------------------------------------------------------
 # NOT THERE (visual audit CMP-2). A paused composition's two children had been deleted; the page read

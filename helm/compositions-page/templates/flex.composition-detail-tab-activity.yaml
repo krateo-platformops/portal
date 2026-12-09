@@ -1,4 +1,4 @@
-{{/* COMPOSITION DETAIL REDESIGN, step 3 (approved): the "Activity" tab. What has happened to it: its events, and how often and how fast it reconciles. */}}
+{{/* COMPOSITION DETAIL REDESIGN, step 3 (approved): the "Activity" tab. How often and how fast it reconciles (first), then what has happened to it: its events, and who changed it (the audit trail). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,13 +14,20 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-composition-detail-events
       - resourceRefId: card-composition-detail-reconcile
+      - resourceRefId: card-composition-detail-events
+      - resourceRefId: card-composition-detail-audit
   resourcesRefs:
     items:
       - id: card-composition-detail-events
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-composition-detail-events
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-audit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-audit
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

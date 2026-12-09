@@ -1,0 +1,31 @@
+{{/* Continue to Approve: step 4 is reached from a validated chart whose sandbox test passed for the pinned digest (validation.tested, from the rollout
+     ConfigMap `<name>.last-test` and `<name>.tested-digest`, the guard's own rule 18). Until then the page offers no way on: there is nothing to approve. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-continue-approve
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Continue to Approve
+    type: primary
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .sandbox.contractUnproven == true then "default" else "primary" end }'
+  - forPath: actions.navigate[0].path
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
+  resourcesRefs:
+    items: []

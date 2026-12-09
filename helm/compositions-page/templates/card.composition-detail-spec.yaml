@@ -12,6 +12,10 @@ spec:
   widgetData:
     title: Specification
     titleVariant: eyebrow
+    {{/* Values can hold whole files (a chart, an OpenAPI document): the first ones show, the rest one click away (frontend Card collapsedHeight) */}}
+    collapsedHeight: 360
+    expandLabel: Show all values
+    collapseLabel: Show fewer values
     variant: outlined
     items:
       - resourceRefId: descriptions-composition-detail-spec

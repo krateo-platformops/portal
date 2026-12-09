@@ -1,0 +1,161 @@
+{
+  "version": "v1alpha1",
+  "namespaceTemplate": "<user>",
+  "contract": {
+    "serviceContract": {
+      "version": "v1",
+      "schema": "assembly/service-contract/schema/service-contract-v1.schema.json",
+      "sha256": "f0c0fb6b8791361cbdcbe12d26599903e572db71c4af77d8b1f2a28810485a39"
+    },
+    "cmpContract": {
+      "version": "v1",
+      "schema": "assembly/service-contract/schema/cmp-contract-v1.schema.json"
+    }
+  },
+  "catalog": [
+    {
+      "service": "openstack",
+      "descriptor": "assembly/service-catalog/openstack/descriptor.yaml",
+      "chartVersion": "0.3.46"
+    }
+  ],
+  "steps": [
+    {
+      "id": "sign-in",
+      "title": "Sign in",
+      "actor": "tenant",
+      "description": "Sign in to the portal with GitHub.",
+      "config": [
+        "assembly/parent-auth/oauthconfig-github.yaml",
+        "assembly/parent-auth/restaction-github-groups.yaml"
+      ],
+      "doneWhen": {
+        "authenticated": true
+      }
+    },
+    {
+      "id": "tenant-namespace",
+      "title": "Your tenant space is created",
+      "actor": "platform",
+      "description": "The platform creates the tenant's namespace, its role, quota, limits and default-deny network policy, on the first sign-in.",
+      "config": [
+        "assembly/parent-isolation/kyverno/01-tenant-namespace-on-login.yaml"
+      ],
+      "doneWhen": {
+        "access": {
+          "verb": "get",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
+        }
+      }
+    },
+    {
+      "id": "tenant-reader",
+      "title": "You can read your tenant space",
+      "actor": "platform",
+      "description": "The platform binds the tenant-reader role to the tenant in their own namespace: read-only, no Secrets, never cluster-wide.",
+      "config": [
+        "assembly/capability-catalog/values.yaml"
+      ],
+      "doneWhen": {
+        "access": {
+          "verb": "get",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
+        }
+      }
+    },
+    {
+      "id": "tenant-admin",
+      "title": "You administer your tenant space",
+      "actor": "platform",
+      "description": "The platform makes the tenant the tenant-admin of their own namespace, by default: their services, costs, alerts, audit trail and support tickets there, never cluster-wide. An admin can give one tenant another of the six roles instead, in the ConfigMap krateo-system/tenant-roles.",
+      "config": [
+        "assembly/onboarding/tenant-admin/tenant-admin-binding.yaml",
+        "assembly/onboarding/tenant-admin/tenant-roles-resync.yaml",
+        "assembly/onboarding/tenant-admin/tenant-roles-guard.yaml",
+        "assembly/onboarding/tenant-admin/kyverno-background-rbac.yaml"
+      ],
+      "doneWhen": {
+        "access": {
+          "verb": "create",
+          "group": "composition.krateo.io",
+          "resource": "selfservicekrateoes",
+          "namespace": "<user>"
+        }
+      }
+    },
+    {
+      "id": "request-krateo",
+      "title": "Request your Krateo",
+      "actor": "tenant",
+      "description": "Request a Krateo of your own from the one card on the portal, tagged with the CMP's mandatory tags.",
+      "config": [
+        "assembly/parent-portal/compositiondefinition-selfservice-krateo.yaml",
+        "assembly/parent-portal/form-selfservice-krateo.yaml"
+      ],
+      "tagPolicies": [
+        "tag-policy-cmp-required-tags",
+        "tag-policy-cmp-environment-values",
+        "tag-policy-cmp-cost-center-values",
+        "tag-policy-cmp-naming"
+      ],
+      "doneWhen": {
+        "cluster": "parent",
+        "group": "composition.krateo.io",
+        "kind": "SelfserviceKrateo",
+        "resource": "selfservicekrateoes",
+        "namespace": "<user>",
+        "name": "<instance>"
+      }
+    },
+    {
+      "id": "krateo-ready",
+      "title": "Your Krateo is ready",
+      "actor": "platform",
+      "description": "The platform provisions an isolated Krateo for the tenant and seeds its admin.",
+      "doneWhen": {
+        "cluster": "parent",
+        "group": "composition.krateo.io",
+        "kind": "SelfserviceKrateo",
+        "resource": "selfservicekrateoes",
+        "namespace": "<user>",
+        "name": "<instance>",
+        "condition": {
+          "type": "Ready",
+          "status": "True"
+        }
+      }
+    },
+    {
+      "id": "child-sign-in",
+      "title": "Sign in to your Krateo",
+      "actor": "tenant",
+      "description": "Sign in to your own Krateo as its admin, with the credentials you chose in the request.",
+      "doneWhen": {
+        "manual": true
+      }
+    },
+    {
+      "id": "add-service",
+      "title": "Add a service",
+      "actor": "tenant",
+      "description": "Install a service from your Krateo's catalog. Today the catalog offers OpenStack.",
+      "service": "openstack",
+      "doneWhen": {
+        "cluster": "child",
+        "group": "composition.krateo.io",
+        "kind": "Openstack",
+        "resource": "openstacks",
+        "condition": {
+          "type": "Ready",
+          "status": "True"
+        },
+        "checkable": false,
+        "reason": "child cluster; can't be checked from the parent"
+      }
+    }
+  ]
+}

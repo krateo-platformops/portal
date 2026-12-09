@@ -1,0 +1,45 @@
+{{/* The Run button with the line under it, one column (the mockup's button-with-reason): the live button, or the disabled one, and the note. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    vertical: true
+    align: flex-start
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: (if .sandbox.run.can == true then "blueprint-sandbox-run" else "blueprint-sandbox-run-off" end) } ] + (if (.sandbox.run.note // "") != "" then [ { resourceRefId: "blueprint-sandbox-note" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-run
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-run-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

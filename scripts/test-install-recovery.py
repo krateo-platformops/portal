@@ -56,7 +56,7 @@ def comp(status, reason, recovery=None, fails=None):
     return {'detail': {'metadata': {'name': 'shop'}, 'status': st}}
 
 
-BASE = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'composition-detail-status-facts',
+BASE = ['composition-detail-status-verdict', 'list-composition-detail-rail',
         'list-composition-detail-problems', 'composition-incidents']
 RETRY, ERROR = 'composition-detail-install-retry', 'composition-detail-install-error'
 docs = tmv.render(tmv.COMPOSITIONS)

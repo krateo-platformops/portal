@@ -1,0 +1,34 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* AGENT CLIENT REQUESTS: the AgentClientRequests of one namespace, read as the CALLER, split into the two tables of the Agent clients tab.
+     Rendered only when `agentClients.enabled` is true, so a cluster where identity-lifecycle does not serve the kind (a 404) never has this RESTAction, and the People tab,
+     which reads its own RESTAction, never depends on it.
+
+     One step, one list: identity.krateo.io agentclientrequests in `.Values.namespace`, a bare path so snowplow dials it with the signed-in person's own
+     credential. Who may read it is identity-lifecycle's deciders Role, not this chart. The read is NOT continueOnError, for the reason the People read is not
+     (restaction.access-requests): a refused read must fail the widgets, never draw "Nothing is waiting".
+
+     THE FILTER (accessrequests.agentClientFilter, _access-requests.tpl) rebuilds each request from the fields the tables show: the status conditions and every
+     other field never leave the server. It returns waiting (decision Pending AND phase Pending, oldest registration first), decided (decision other than Pending,
+     newest decision first), the counts, observingCount (phase Observing: details still being read, no buttons), the lines the cards say, and the search query.
+     ?q= is the search box: a case-insensitive prefix of the client ID, applied here, on the server. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agent-client-requests
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    {{/* NOT in the portal's admins-read ClusterRole, on purpose: who may read agent client requests is identity-lifecycle's deciders list, never every admin
+         (the same reason as the AccessRequests read). scripts/test-admins-read.py leaves it out because of these two annotations. */}}
+    "krateo.io/admin-read-exempt": "identity.krateo.io/agentclientrequests"
+    "krateo.io/admin-read-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/agentclientrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    {{- include "accessrequests.agentClientFilter" $ | nindent 4 }}
+{{- end }}

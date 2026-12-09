@@ -1,0 +1,24 @@
+{{/* A viewer who is not a rollout approver gets no button: only this line, naming the groups the record's guard accepts (read from the approver-groups
+     ConfigMap, never hard-coded). The same line, differently worded, when those groups could not be read. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Approval
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ if (.approval.view // "") == "unknown" then "The groups that can approve could not be read, so approving is not offered here." else ("Version " + (.approval.version // "") + " is waiting for a rollout approver. Only members of " + ((.approval.approvers // []) | join(", ")) + " can approve it.") end  + (if (.approval.stays // "") != "" and (.approval.usageDiff // null) == null then " " + .approval.stays else "" end) }'
+  resourcesRefs:
+    items: []
