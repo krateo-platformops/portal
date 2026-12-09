@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Reset to the default theme
+    labelKey: app.settings.theme-reset.label
     type: default
     danger: true
     clickActionId: reset
@@ -34,11 +35,16 @@ spec:
             spec:
               widgetData: {}
           successMessage: The portal is back on the default theme
+          successMessageKey: app.settings.theme-reset.success
           errorMessage: "The theme was not reset, and nothing was changed. It may have changed since this page loaded. Reload and try again."
+          errorMessageKey: app.settings.theme-reset.error
           confirmation:
             title: Reset to the default theme?
+            titleKey: app.settings.theme-reset.confirm-title
             message: This removes the custom theme and returns the portal to the default colours, font and sidebar for everyone. The logo is cleared. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.theme-reset.confirm-message
             okLabel: Reset theme
+            okLabelKey: app.settings.theme-reset.confirm-ok
   widgetDataTemplate:
     - forPath: actions.rest[0].payload.metadata
       expression: '${ .theme.metadata // {} }'

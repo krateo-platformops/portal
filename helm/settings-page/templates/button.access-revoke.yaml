@@ -37,7 +37,9 @@ spec:
           headers:
             - 'Accept: application/json'
           successMessage: Grant revoked — RoleBinding and Role deleted
+          successMessageKey: app.settings.access-revoke.success
           errorMessage: Revoke failed — the grant may have been changed outside the portal; refresh and retry
+          errorMessageKey: app.settings.access-revoke.error
           loading:
             display: true
           ops:

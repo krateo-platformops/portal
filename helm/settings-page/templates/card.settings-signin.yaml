@@ -9,9 +9,11 @@ metadata:
 spec:
   widgetData:
     title: Sign-in
+    titleKey: app.settings.signin.title
     titleVariant: eyebrow
     variant: outlined
     extra: Set at install time
+    extraKey: app.settings.install-time.extra
     extraVariant: tag
     allowedResources:
     - descriptions

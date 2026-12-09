@@ -39,8 +39,10 @@ spec:
     buttonConfig:
       primary:
         label: Save theme
+        labelKey: app.settings.theme-form.save
       secondary:
         label: Discard changes
+        labelKey: app.settings.form.discard
     items:
       - resourceRefId: settings-theme-layout
     actions:
@@ -51,6 +53,7 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: Theme saved
+          successMessageKey: app.settings.theme-form.saved
           errorMessage: '${ if ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Someone else saved a theme while this page was open, so nothing was saved. Reload the page and make your changes again." else ("The theme was not saved. " + (.response.message // "")) end }'
           loading:
             display: true
@@ -65,8 +68,11 @@ spec:
               value: '{{ include "settings.theme.createJq" . }}'
           confirmation:
             title: Save the theme?
+            titleKey: app.settings.theme-form.confirm-title
             message: This changes the theme for everyone using this Platform. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.theme-form.confirm-message
             okLabel: Save theme
+            okLabelKey: app.settings.theme-form.save
             changes:
 {{- range $s := $sections }}{{ range $f := $s.fields }}
               - { name: {{ $f.name }}, label: {{ $f.label | quote }} }
@@ -77,6 +83,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Theme saved
+          successMessageKey: app.settings.theme-form.saved
           errorMessage: '${ if ((.response.code // 0) == 404 or (.response.reason // "") == "NotFound") then "The theme no longer exists, so nothing was saved. Reload the page and make your changes again." else ("The theme was not saved. " + (.response.message // "")) end }'
           loading:
             display: true
@@ -85,8 +92,11 @@ spec:
               value: '{{ include "settings.theme.updateJq" . }}'
           confirmation:
             title: Save the theme?
+            titleKey: app.settings.theme-form.confirm-title
             message: This changes the theme for everyone using this Platform. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.theme-form.confirm-message
             okLabel: Save theme
+            okLabelKey: app.settings.theme-form.save
             changes:
 {{- range $s := $sections }}{{ range $f := $s.fields }}
               - { name: {{ $f.name }}, label: {{ $f.label | quote }} }

@@ -15,6 +15,7 @@ spec:
   keyExtras: [username]
   widgetData:
     title: What can this persona do?
+    titleKey: app.settings.access-preview.title
     titleVariant: eyebrow
     variant: outlined
     items:

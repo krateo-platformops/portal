@@ -29,12 +29,16 @@ spec:
     columns:
     - valueKey: namespace
       title: Namespace
+      titleKey: app.settings.grants-columns.namespace
     - valueKey: subject
       title: Subject
+      titleKey: app.settings.grants-columns.subject
     - valueKey: permissions
       title: Permissions
+      titleKey: app.settings.grants-columns.permissions
     - valueKey: created
       title: Granted
+      titleKey: app.settings.grants-columns.granted
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
