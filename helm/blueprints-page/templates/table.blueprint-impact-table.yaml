@@ -28,12 +28,16 @@ spec:
     columns:
       - valueKey: change
         title: Change
+        titleKey: app.blueprints.impact.column-change
       - valueKey: kind
         title: Kind
+        titleKey: app.blueprints.impact.column-kind
       - valueKey: name
         title: Name
+        titleKey: app.blueprints.impact.column-name
       - valueKey: detail
         title: Detail
+        titleKey: app.blueprints.impact.column-detail
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

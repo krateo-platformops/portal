@@ -60,6 +60,7 @@ spec:
       rowActions:
         - actionId: configure
           label: Create
+          labelKey: app.blueprints.actions.create
           icon: fa-plus
           type: primary
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
