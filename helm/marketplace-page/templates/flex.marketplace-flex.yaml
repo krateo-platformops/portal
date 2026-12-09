@@ -26,7 +26,7 @@ spec:
     items:
       - resourceRefId: marketplace-page-header
       - resourceRefId: marketplace-filters-row
-      - resourceRefId: marketplace-facets
+      - resourceRefId: marketplace-active-search
       - resourceRefId: marketplace-grid
   resourcesRefs:
     items:
@@ -43,11 +43,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: rows
         verb: GET
-      - id: marketplace-facets
+      - id: marketplace-active-search
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-facets
+        name: marketplace-active-search
         namespace: {{ $.Values.namespace }}
-        resource: flexes
+        resource: listies
         verb: GET
       - id: marketplace-grid
         apiVersion: widgets.templates.krateo.io/v1beta1

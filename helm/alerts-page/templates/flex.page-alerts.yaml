@@ -37,6 +37,7 @@ spec:
     items:
     - resourceRefId: alerts-page-header
     - resourceRefId: alerts-toolbar
+    - resourceRefId: alerts-active-search
     - resourceRefId: alerts-stats
     - resourceRefId: alerts-main
   resourcesRefs:
@@ -52,6 +53,12 @@ spec:
       name: alerts-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: alerts-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: alerts-stats
       apiVersion: widgets.templates.krateo.io/v1beta1
