@@ -29,6 +29,7 @@ spec:
     submitActionId: submit
     submitDisabledWhenPristine: true
     notice: Enter the names of an existing Secret. This page never reads the Secret, so it cannot tell you whether it exists or holds a usable credential; the next probe does, and says so on this page.
+    noticeKey: app.clusters.edit.notice
     schema:
       type: object
       required:
@@ -51,6 +52,7 @@ spec:
     buttonConfig:
       primary:
         label: Save credentials
+        labelKey: app.clusters.edit.save
     actions:
       rest:
         - id: submit
@@ -59,6 +61,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Credentials updated. The next probe will use them.
+          successMessageKey: app.clusters.edit.success
           payloadToOverride:
             - { name: spec.kubeconfigRef.name, value: '${ .json.secretName }' }
             - { name: spec.kubeconfigRef.namespace, value: '${ .json.secretNamespace }' }

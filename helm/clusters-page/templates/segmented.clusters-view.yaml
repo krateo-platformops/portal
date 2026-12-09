@@ -15,12 +15,15 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Clusters view
+    ariaLabelKey: app.clusters.view.aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.clusters.view.summary
     - value: table
       label: Full list
+      labelKey: app.clusters.view.full-list
   resourcesRefs:
     items: []

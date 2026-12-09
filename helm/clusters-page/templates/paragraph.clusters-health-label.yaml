@@ -9,6 +9,7 @@ spec:
   keyExtras: [health, q, view]
   widgetData:
     text: 'Health'
+    textKey: app.clusters.overview.health-label
     variant: eyebrow
   resourcesRefs:
     items: []
