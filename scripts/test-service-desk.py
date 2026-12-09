@@ -342,7 +342,7 @@ def check_chips(chart):
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (bogus state)')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (bogus state)')
     expect(f, 'a bogus state still draws chips and says so', (ids(root['items']), ids(card['items'])),
-           (['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
+           (['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
     return f
 
 
@@ -559,7 +559,7 @@ def check_unreachable_warning(chart):
     pending = [r for r in out['rows'] if r['name'] == 'zr-pending'][0]
     expect(f, 'no per-row mark: the row keeps its last known status', pending['label'], 'Pending')
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (unreachable)')
-    expect(f, 'the warning sits above everything but the header', ids(root['items']), ['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-stats', 'service-desk-main'])
+    expect(f, 'the warning sits above everything but the header', ids(root['items']), ['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'])
     alert = widget(chart, 'Alert', 'service-desk-unreachable', out, ex, 'unreachable alert')
     expect(f, 'the alert is a warning', alert['type'], 'warning')
     out, ex = queue(chart, [zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending')], state='all')
@@ -604,7 +604,7 @@ def check_empty_queue(chart):
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (empty)')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (empty)')
     expect(f, 'the chips stay, at 0, over the sentence', (ids(root['items']), ids(card['items'])),
-           (['service-desk-header', 'service-desk-toolbar', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
+           (['service-desk-header', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
     res = widget(chart, 'Result', 'service-desk-empty', out, ex, 'empty')
     expect(f, 'empty title', res['title'], 'No Zendesk requests yet.')
     expect(f, 'it says where a request goes', 'go to Zendesk' in res['subTitle'], True)

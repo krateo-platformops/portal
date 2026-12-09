@@ -1,0 +1,29 @@
+{{/* A contract failure on Approve (C5b: the gate is closed because the last contract test failed; C7: a re-test of an approved version failed on the contract): the sentence, and the reason AS RECORDED in a labelled monospace box (open). The platform's explanation is blueprint-approve-explain under it. `approval.contractFail` of blueprint-onboard-state; the reason is the runner's text, shown as plain text. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-contract-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Approval
+    rowsMonospace: true
+    rowsFold:
+      label: Reason, as recorded
+      open: true
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ .approval.contractFail.text // "" }'
+  - forPath: rows
+    expression: '${ [ (.approval.contractFail.reason // empty | select(. != "")) ] }'
+  resourcesRefs:
+    items: []

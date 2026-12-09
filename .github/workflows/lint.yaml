@@ -806,6 +806,19 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-approve.py
           python3 scripts/test-blueprint-usage.py
+      - name: Blueprint onboarding, step 3 (Sandbox test) and the Approve gate, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-sandbox.py
+      - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-blueprint-contract.py
+          python3 scripts/test-blueprint-contract-proof.py
 
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
@@ -1550,6 +1563,11 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-dashboard-layout.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
+      # Every page search shows what it searches for, the same way: a removable "Search: <q>" chip under the
+      # toolbar, drawn from the request extras or from the page RESTAction's chips (lint-search-chips).
+      - name: Every search shows its chip
+        run: python3 scripts/lint-search-chips.py
 
       # The Tenants card (mockup C6, platform admins only): the permission gate (a caller who may not list every
       # composition kind cluster-wide gets nothing, and the Namespace and quota reads are not made), the counts as
