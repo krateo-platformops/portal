@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Enable for all tenants
+    labelKey: app.blueprint-onboarding.expose.enable-all
     type: primary
     clickActionId: enable-all
     actions:
@@ -21,6 +22,7 @@ spec:
         type: rest
         resourceRefId: rollout-cm
         successMessage: Offered to all tenants.
+        successMessageKey: app.blueprint-onboarding.expose.enabled-all
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         headers:
         - 'Content-Type: application/merge-patch+json'
@@ -30,6 +32,7 @@ spec:
           title: Offer this blueprint to all tenants?
           message: Every tenant namespace, today's and any created later, will see this blueprint in its Marketplace.
           okLabel: Enable for all tenants
+          okLabelKey: app.blueprint-onboarding.expose.enable-all
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ { data: { (.name + ".stage"): "all" } } }'

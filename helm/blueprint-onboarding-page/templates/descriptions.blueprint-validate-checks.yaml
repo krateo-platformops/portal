@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Checks
+    titleKey: app.blueprint-onboarding.validate.checks-title
     variant: form
     items: []
   widgetDataTemplate:

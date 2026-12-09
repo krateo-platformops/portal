@@ -17,11 +17,11 @@ spec:
     size: small
     current: 0
     items:
-    - { eyebrow: Step 1, title: Register, description: Pinned }
-    - { eyebrow: Step 2, title: Validate, description: Render and values schema }
-    - { eyebrow: Step 3, title: Sandbox test, description: Fresh namespace }
-    - { eyebrow: Step 4, title: Approve, description: Who and when }
-    - { eyebrow: Step 5, title: Expose to tenants, description: Three stages }
+    - { eyebrow: Step 1, eyebrowKey: app.blueprint-onboarding.rail.step-1, title: Register, titleKey: app.blueprint-onboarding.rail.register, description: Pinned, descriptionKey: app.blueprint-onboarding.rail.register-description }
+    - { eyebrow: Step 2, eyebrowKey: app.blueprint-onboarding.rail.step-2, title: Validate, titleKey: app.blueprint-onboarding.rail.validate, description: Render and values schema, descriptionKey: app.blueprint-onboarding.rail.validate-description }
+    - { eyebrow: Step 3, eyebrowKey: app.blueprint-onboarding.rail.step-3, title: Sandbox test, titleKey: app.blueprint-onboarding.sandbox.title, description: Fresh namespace, descriptionKey: app.blueprint-onboarding.rail.sandbox-description }
+    - { eyebrow: Step 4, eyebrowKey: app.blueprint-onboarding.rail.step-4, title: Approve, titleKey: app.blueprint-onboarding.approve.title, description: Who and when, descriptionKey: app.blueprint-onboarding.rail.approve-description }
+    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: Expose to tenants, titleKey: app.blueprint-onboarding.rail.expose, description: Three stages, descriptionKey: app.blueprint-onboarding.rail.expose-description }
   widgetDataTemplate:
   - forPath: current
     expression: '${ if .step == "sandbox" then 2 elif .step == "approve" then 3 else 0 end }'

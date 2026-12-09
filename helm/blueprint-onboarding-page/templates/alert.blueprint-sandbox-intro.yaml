@@ -17,6 +17,8 @@ spec:
     type: info
     showIcon: true
     title: Sandbox test
+    titleKey: app.blueprint-onboarding.sandbox.title
     description: 'A run creates a fresh, locked-down namespace (bp-sbx-<runId>: resource quota, no tenant access, default-deny network), installs the blueprint in it and tests it. The namespace is deleted as soon as the result is written, whether it passed or failed.'
+    descriptionKey: app.blueprint-onboarding.sandbox.intro
   resourcesRefs:
     items: []

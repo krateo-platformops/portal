@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Go to Sandbox test
+    labelKey: app.blueprint-onboarding.approve.go-sandbox
     type: default
     clickActionId: go
     actions:

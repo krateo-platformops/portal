@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Approve
+    labelKey: app.blueprint-onboarding.approve.title
     type: primary
     disabled: true
     clickActionId: none

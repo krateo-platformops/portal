@@ -17,6 +17,7 @@ spec:
     type: info
     showIcon: true
     title: Sandbox test
+    titleKey: app.blueprint-onboarding.sandbox.title
   widgetDataTemplate:
   - forPath: type
     expression: '${ .sandbox.alert.type // "info" }'

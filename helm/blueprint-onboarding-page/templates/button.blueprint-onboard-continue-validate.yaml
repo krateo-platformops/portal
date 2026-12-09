@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Continue to validate
+    labelKey: app.blueprint-onboarding.register.continue
     type: primary
     clickActionId: go
     actions:

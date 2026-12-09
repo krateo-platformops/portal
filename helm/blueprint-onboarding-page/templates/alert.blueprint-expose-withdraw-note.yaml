@@ -12,6 +12,8 @@ spec:
     type: info
     showIcon: true
     title: Withdrawing a blueprint is not supported yet
+    titleKey: app.blueprint-onboarding.expose.withdraw-title
     description: A stage can be raised, not lowered, and a tenant cannot be taken off the Stage 2 list.
+    descriptionKey: app.blueprint-onboarding.expose.withdraw-description
   resourcesRefs:
     items: []

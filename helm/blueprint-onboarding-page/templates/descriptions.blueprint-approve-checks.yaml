@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Before it can be approved
+    titleKey: app.blueprint-onboarding.approve.checks-title
     variant: form
     items: []
   widgetDataTemplate:

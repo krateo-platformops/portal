@@ -273,7 +273,7 @@ def main():
     fl = DOCS[('Alert', 'blueprint-sandbox-failed')]
     fs = sstate(req=request(), rollout=result('Failed', reason='install:not-ready:deployment/openstack-vm-api'))
     check('the failed alert: error, the reason in a labelled monospace box that is open', (tpl(fl, fs, 'type'), tpl(fl, fs, 'rows'), fl['spec']['widgetData']['rowsMonospace'], fl['spec']['widgetData']['rowsFold']),
-          ('error', ['install:not-ready:deployment/openstack-vm-api'], True, {'label': 'Reason, as recorded', 'open': True}))
+          ('error', ['install:not-ready:deployment/openstack-vm-api'], True, {'label': 'Reason, as recorded', 'labelKey': 'app.blueprint-onboarding.sandbox.reason-label', 'open': True}))
     check('the gloss widget', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'text'), 'The blueprint was installed in the sandbox, but a workload did not become ready.')
     check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Digest tested']))
     sends = tpl(DOCS[('Descriptions', 'blueprint-sandbox-sends')], sstate(), 'items')

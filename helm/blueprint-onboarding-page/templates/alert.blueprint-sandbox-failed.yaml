@@ -17,9 +17,11 @@ spec:
     type: error
     showIcon: true
     title: Sandbox test
+    titleKey: app.blueprint-onboarding.sandbox.title
     rowsMonospace: true
     rowsFold:
       label: Reason, as recorded
+      labelKey: app.blueprint-onboarding.sandbox.reason-label
       open: true
   widgetDataTemplate:
   - forPath: type

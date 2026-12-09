@@ -17,6 +17,7 @@ spec:
     type: info
     showIcon: true
     title: Approval
+    titleKey: app.blueprint-onboarding.approve.alert-title
   widgetDataTemplate:
   - forPath: description
     expression: '${ if (.approval.view // "") == "unknown" then "The groups that can approve could not be read, so approving is not offered here." else ("Version " + (.approval.version // "") + " is waiting for a rollout approver. Only members of " + ((.approval.approvers // []) | join(", ")) + " can approve it.") end  + (if (.approval.stays // "") != "" and (.approval.usageDiff // null) == null then " " + .approval.stays else "" end) }'
