@@ -52,12 +52,12 @@ REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
 NS = 'krateo-system'
 LAYOUT_NS = 'krateo-user-layouts'
-IDS = ['welcome', 'stats', 'health', 'capacity', 'recent']
+IDS = ['guide', 'welcome', 'stats', 'tenants', 'health', 'capacity', 'recent']
 ALWAYS = ['stats', 'health', 'recent']
-LABELS = {'welcome': 'Welcome cards', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
+LABELS = {'guide': 'Get started', 'welcome': 'Welcome cards', 'tenants': 'Tenants', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
           'recent': 'Recent changes'}
 # Where each section is placed, and by which widget: the root places the top ones, dashboard-side the side ones.
-TOP = {'welcome': 'onboarding-empty', 'stats': 'dashboard-strip'}
+TOP = {'guide': 'dashboard-guide', 'welcome': 'onboarding-empty', 'stats': 'dashboard-strip', 'tenants': 'dashboard-tenants'}
 SIDE = {'health': 'dashboard-side-health', 'capacity': 'dashboard-side-capacity', 'recent': 'dashboard-recent'}
 USER = 'dana'
 
@@ -331,7 +331,7 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'onboarding-empty', 'dashboard-controls', 'dashboard-strip', 'dashboard-main', 'dashboard-footer']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-controls', 'dashboard-strip', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer']
 SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity', 'dashboard-recent']
 
 
@@ -362,14 +362,14 @@ def _():
     layout = doc([sec('stats', visible=False), sec('welcome'), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'onboarding-empty', 'dashboard-controls', 'dashboard-main', 'dashboard-footer', 'dashboard-hidden-note'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-controls', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer', 'dashboard-hidden-note'])
     check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
           ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned under the welcome cards, above the toolbar, only when something is pinned', items[:5],
-          ['dashboard-page-header', 'dashboard-trial', 'onboarding-empty', 'dashboard-pinned', 'dashboard-controls'])
+    check('Pinned under the guide and the welcome cards, above the toolbar, only when something is pinned', items[:6],
+          ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-pinned', 'dashboard-controls'])
     check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
@@ -459,7 +459,8 @@ def _():
     for kw in (dict(), dict(layout=doc()), dict(error=STATUS(404)), dict(error=STATUS(403)), dict(error=STATUS(500)), dict(user=None)):
         check(f'the RESTAction always says its state ({kw})', 'state' in layout_out(**kw), True)
     meta = open(os.path.join(REPO, 'helm', 'dashboard-page', 'Chart.yaml'), encoding='utf-8').read()
-    check('the chart needs a snowplow that has the annotation', 'krateo.io/requires-snowplow: ">= 1.12.89"' in meta, True)
+    check('the chart needs a snowplow that has the annotation and the access stage kind', 'krateo.io/requires-snowplow: ">= 1.12.92"' in meta, True)
+    check('and the snowplow CRDs that admit the access stage (applied before them, the field is pruned)', 'krateo.io/requires-snowplow-crd: ">= 1.12.92"' in meta, True)
 
 
 @case('a layout that cannot be computed gives the default dashboard and a Customize that says why')
@@ -503,25 +504,25 @@ def payload_of(values):
 
 @case('the Customize form: initial values, the payload, and a round trip that changes nothing')
 def _():
-    layout = doc([sec('welcome'), sec('stats', visible=False), sec('health'), sec('capacity'), sec('recent')],
+    layout = doc([sec('guide'), sec('welcome'), sec('stats', visible=False), sec('tenants'), sec('health'), sec('capacity'), sec('recent')],
                  pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}], namespaces=['team-a', 'team-b'])
     out = layout_out(layout=layout)
     form = resolved('dashboard-customize-form', 'Form', out)
     iv = form['initialValues']
     check('the sections, in the page\'s order, with names the person knows', [(s['label'], s['visible']) for s in iv['sections']],
-          [('Welcome cards', True), ('Stat cards', False), ('Health of compositions', True), ('Capacity in use', True), ('Recent changes', True)])
+          [('Get started', True), ('Welcome cards', True), ('Stat cards', False), ('Tenants', True), ('Health of compositions', True), ('Capacity in use', True), ('Recent changes', True)])
     check('pins are `Kind/namespace/name`, the default Namespaces a list', (iv['pinned'], iv['scope']), (['App/team-a/one'], ['team-a', 'team-b']))
     sent = payload_of(form_values(iv))
     check('a round trip with no edit writes back what the layout holds', sent, {**layout, 'sections': layout['sections']})
     iv2 = form_values(iv)
-    iv2['sections'][1]['visible'] = True
-    iv2['sections'][4]['visible'] = False
+    iv2['sections'][2]['visible'] = True
+    iv2['sections'][6]['visible'] = False
     iv2['pinned'] = ['App/team-a/one', 'Db/team-b/two']
     iv2['scope'] = []
     sent = payload_of(iv2)
     check('an edit: the switches are their values',
           [(s['id'], s['visible'], s['order']) for s in sent['sections']],
-          [('welcome', True, 0), ('stats', True, 1), ('health', True, 2), ('capacity', True, 3), ('recent', False, 4)])
+          [('guide', True, 0), ('welcome', True, 1), ('stats', True, 2), ('tenants', True, 3), ('health', True, 4), ('capacity', True, 5), ('recent', False, 6)])
     check('an edit: pins and scope', (sent['pinned'], sent['scope']), ([{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}, {'kind': 'Db', 'namespace': 'team-b', 'name': 'two'}], {'namespaces': []}))
     check('a pin name containing a slash survives', payload_of({**iv, 'pinned': ['App/ns/a/b']})['pinned'], [{'kind': 'App', 'namespace': 'ns', 'name': 'a/b'}])
     action = form['actions']['rest'][0]
@@ -622,12 +623,13 @@ def _():
         name = TOP.get(i) or SIDE[i]
         w = next(d for d in DASH if d.get('metadata', {}).get('name') == name and d.get('apiVersion', '').startswith('widgets'))['spec']
         check(f'{i}: the section widget declares no identity, so it is the same for everyone and the same hidden or not',
-              ('identityContext' in w, 'dashboard-layout' in json.dumps(w.get('apiRef'))), (False, False))
+              ('identityContext' in w, 'dashboard-layout' in json.dumps(w.get('apiRef'))), (i == 'guide', False))
     for d in [d for d in DASH if 'spec' in d]:
         if d['kind'] in ('Flex', 'Card', 'Listy', 'Descriptions', 'Paragraph') and 'identityContext' not in d['spec']:
             api = d['spec'].get('apiRef', {}).get('name')
             check(f'{d["metadata"]["name"]}: reads no layout without a declared identity', api in ('dashboard-layout', 'dashboard-pinned'), False)
-    declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'])
+    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps')
+    declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
     reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned'))
     check('every widget that reads the layout declares identityContext: [username], and no other does', declared, reads)
 

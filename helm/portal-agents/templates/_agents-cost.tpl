@@ -60,7 +60,10 @@
 {{- end }}
 
 {{/* The agent gateway's access log: one row per model call it proxied. A retried OTLP export can
-     store a row twice, so rows are made distinct on the call's own time and client address first.
+     store a row twice, so the rows are reduced to one per call identity first (agentsCost.sql.cid).
+     That rule is shared with billing's usage writer and the budget alerts, so all three count the
+     same calls: one row per (TraceId, SpanId) when both are non-empty; a row with an empty TraceId
+     or SpanId is its own call and is never merged with another row.
      `cost_usd` is what the gateway charged the call when it made it, priced with the list it had
      then, so a later price change does not reprice the past. A call the gateway could not price
      carries none (or 0, when its price list failed to load): `hc` keeps those apart, and the filter
@@ -69,42 +72,59 @@
      not come from an agent runtime (every agent reaches the model through an OpenAI SDK client;
      the alert provider's comparison is a plain HTTP POST). Split around $bk, $tier and the window. */}}
 {{- /* agentgateway 1.6+ (v1.7.0 chosen, observability's heads-up 2026-11-21) moves its OTLP access log
-     from scope `request` to `agentgateway.access`, and `src.addr` (ip:port) becomes `client.address` (ip,
-     no port). Both shapes are read, so the cost page keeps its numbers across the gateway roll and must
-     be live BEFORE it: the scope is IN (both), and the source is src.addr when present (today's records,
-     exactly as before, port included), else client.address. `src` only de-duplicates identical log rows
-     and pairs a gateway row to its span (LIMIT 1 BY ts, src), so a port-less value works the same there. */ -}}
+     from scope `request` to `agentgateway.access`. Both shapes are read, so the cost page keeps its numbers
+     across the gateway roll and must be live BEFORE it: the scope is IN (both). The client address
+     (`src.addr`, then `client.address`) is no longer read: a call is identified by (TraceId, SpanId), not by
+     when and from where it came, so two concurrent calls from one NAT'd address stay two. */ -}}
+{{- /* The call identity of an access-log row, one ClickHouse expression: `<TraceId>/<SpanId>` when both are
+     non-empty, else a per-row key that no other row has. The caller then keeps one row per `cid`
+     (ORDER BY ts LIMIT 1 BY cid). The id-less key is rowNumberInAllBlocks(): a counter shared by every
+     thread of the query, so no two rows get the same value (identical id-less rows stay two), and it is
+     computed once per row where the projection runs, which is inside the subquery that is then
+     de-duplicated (the totals query; the pairing reads only rows that have both ids).
+     It is not stable between runs, and need not be: it is only ever compared within one query. The
+     `row/` prefix cannot collide with a hex id. A random UUID was not used: nothing in ClickHouse's
+     contract says it is evaluated once per row in every position (a CTE or a join side may be
+     re-evaluated). */ -}}
+{{- define "agentsCost.sql.cid" -}}
+if(TraceId != '' AND SpanId != '', concat(TraceId, '/', SpanId), concat('row/', toString(rowNumberInAllBlocks())))
+{{- end }}
 {{- define "agentsCost.sql.gw1" }}SELECT toUnixTimestamp(toStartOfInterval(ts, INTERVAL {{ end }}
 {{- define "agentsCost.sql.gw2" }} SECOND)) AS t, usr, team, principal, model, provider, cmp, {{ end }}
-{{- define "agentsCost.sql.gw3" }} AS tier, cost > 0 AS hc, count() AS calls, sum(i) AS inp, sum(c) AS cached, sum(o) AS outp, sum(r) AS reas, sum(cost) AS rec FROM (SELECT DISTINCT Timestamp AS ts, coalesce(nullIf(LogAttributes['src.addr'], ''), LogAttributes['client.address']) AS src, LogAttributes['jwt.sub'] AS usr, LogAttributes['team'] AS team, LogAttributes['principal'] AS principal, if(LogAttributes['model'] != '', LogAttributes['model'], LogAttributes['gen_ai.request.model']) AS model, LogAttributes['gen_ai.provider.name'] AS provider, (LogAttributes['jwt.sub'] = '{{ include "agentsCost.comparisonCaller" . }}' AND NOT match(LogAttributes['user_agent'], '^(Async)?OpenAI/')) AS cmp, toUInt64OrZero(LogAttributes['gen_ai.usage.input_tokens']) AS i, toUInt64OrZero(LogAttributes['gen_ai.usage.cache_read.input_tokens']) AS c, toUInt64OrZero(LogAttributes['gen_ai.usage.output_tokens']) AS o, toUInt64OrZero(LogAttributes['gen_ai.usage.reasoning_tokens']) AS r, toFloat64OrZero(LogAttributes['cost_usd']) AS cost FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND has(mapKeys(LogAttributes), 'gen_ai.usage.input_tokens') AND Timestamp >= toDateTime({{ end }}
+{{- define "agentsCost.sql.gw3" }} AS tier, cost > 0 AS hc, count() AS calls, sum(i) AS inp, sum(c) AS cached, sum(o) AS outp, sum(r) AS reas, sum(cost) AS rec FROM (SELECT Timestamp AS ts, {{ include "agentsCost.sql.cid" . }} AS cid, LogAttributes['jwt.sub'] AS usr, LogAttributes['team'] AS team, LogAttributes['principal'] AS principal, if(LogAttributes['model'] != '', LogAttributes['model'], LogAttributes['gen_ai.request.model']) AS model, LogAttributes['gen_ai.provider.name'] AS provider, (LogAttributes['jwt.sub'] = '{{ include "agentsCost.comparisonCaller" . }}' AND NOT match(LogAttributes['user_agent'], '^(Async)?OpenAI/')) AS cmp, toUInt64OrZero(LogAttributes['gen_ai.usage.input_tokens']) AS i, toUInt64OrZero(LogAttributes['gen_ai.usage.cache_read.input_tokens']) AS c, toUInt64OrZero(LogAttributes['gen_ai.usage.output_tokens']) AS o, toUInt64OrZero(LogAttributes['gen_ai.usage.reasoning_tokens']) AS r, toFloat64OrZero(LogAttributes['cost_usd']) AS cost FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND has(mapKeys(LogAttributes), 'gen_ai.usage.input_tokens') AND Timestamp >= toDateTime({{ end }}
 {{- define "agentsCost.sql.until" }}) AND Timestamp < toDateTime({{ end }}
-{{- define "agentsCost.sql.gw4" }})) GROUP BY t, usr, team, principal, model, provider, cmp, tier, hc ORDER BY t LIMIT 20000 FORMAT JSON{{ end }}
+{{- define "agentsCost.sql.gw4" }}) ORDER BY ts LIMIT 1 BY cid) GROUP BY t, usr, team, principal, model, provider, cmp, tier, hc ORDER BY t LIMIT 20000 FORMAT JSON{{ end }}
 
 {{/* Spend per agent. The gateway cannot tell agents apart (they share a ModelConfig and send the
      caller's token), and the agent runtime's own span per model call cannot be priced on its own:
      it reports no cached tokens (0 on every kagent span), while the gateway sees most agent input
-     served from cache. So each span (`kagent.app_name` = <namespace>__NS__<name>, `-` written `_`)
-     is matched to the gateway's row for the SAME call: same model, same input and output token
-     counts, the nearest within a minute. The pairing is one to one: each span keeps its nearest
-     row, then each row keeps its nearest span, so two identical calls can never both claim one row
-     (the span left over is counted as missing, which is what happened to its row). The matched
-     rows carry the gateway's own tokens, provider and recorded cost, and are priced like every
-     other gateway row.
+     served from cache. So each gateway row is attributed to the agent through the trace, never by
+     guessing: the access row's (TraceId, SpanId) is the gateway's own span in otel_traces; its
+     ParentSpanId is the agent's HTTP client span; that span's ParentSpanId is the kagent LLM span
+     (`kagent.app_name` = <namespace>__NS__<name>, `-` written `_`, with the call's tokens). All
+     three hops are inside one TraceId and each is one to one, so a call is one row and one span.
+     The agent is read from the LLM span, not from the HTTP span's ServiceName: `kagent.app_name`
+     carries the namespace, which is what the readable-agent list and the agent's link are keyed by,
+     and the service name does not. A row whose chain does not resolve (no TraceId or SpanId, a
+     gateway span with no parent as the older agent build sent no traceparent, a hop missing) is
+     attributed to no agent: it stays in every total and shows under "Other calls". Nothing is
+     matched on model, tokens or time. The matched rows carry the gateway's own tokens, provider
+     and recorded cost, and are priced like every other gateway row.
 
-     Both sides are timed at the call's END. The gateway logs a call when it completes; a span is
-     stamped when it starts, seconds to minutes earlier, so its end is Timestamp + Duration. A
-     matched call counts in the window its gateway row is in, the rule every other figure follows,
-     so the agents never add up to more than the Spend figure. The match itself looks a minute past
-     both edges, so a call that straddles one is still found. `spans` counts the matched spans that
-     end inside the window and the second part counts every such span, so a call with no gateway
-     row is counted and said, not guessed. Spans are read from 15 minutes before the window, longer
-     than the gateway lets a model call run (10 minutes). Only the agents the caller can read are
-     asked for. Split around the window, the agent list and $tier. */}}
+     A call is timed at its END: the gateway logs it when it completes; a span is stamped when it
+     starts, so its end is Timestamp + Duration. A matched call counts in the window its gateway row
+     is in, the rule every other figure follows, so the agents never add up to more than the Spend
+     figure. The join looks a minute past both edges, so a call that straddles one is still found.
+     `spans` counts the matched spans that end inside the window and the second part counts every
+     such span, so a call with no gateway row is counted and said, not guessed. Spans (every hop)
+     are read from 15 minutes before the window, longer than the gateway lets a model call run
+     (10 minutes). Only the agents the caller can read are asked for. The inner joins leave no
+     NULL to read (join_use_nulls does not matter). Split around the window, the agent list and $tier. */}}
 {{- define "agentsCost.sql.agA" }}WITH toDateTime({{ end }}
 {{- define "agentsCost.sql.agB" }}) AS wf, toDateTime({{ end }}
 {{- define "agentsCost.sql.agC" }}) AS wt, [{{ end }}
-{{- define "agentsCost.sql.agD" }}] AS apps SELECT 'm' AS k, app, model, provider, {{ end }}
-{{- define "agentsCost.sql.agE" }} AS tier, cost > 0 AS hc, countIf(gin) AS calls, sumIf(i, gin) AS inp, sumIf(c, gin) AS cached, sumIf(o, gin) AS outp, sumIf(r, gin) AS reas, sumIf(cost, gin) AS rec, countIf(sin) AS spans FROM (SELECT * FROM (SELECT s.app AS app, g.model AS model, g.provider AS provider, g.i AS i, g.c AS c, g.o AS o, g.r AS r, g.cost AS cost, (g.ts >= wf AND g.ts < wt) AS gin, (s.te >= wf AND s.te < wt) AS sin, g.ts AS gts, g.src AS gsrc, abs(toUnixTimestamp64Milli(g.ts) - toUnixTimestamp64Milli(s.te)) AS gap FROM (SELECT DISTINCT SpanId AS sid, addNanoseconds(Timestamp, Duration) AS te, SpanAttributes['kagent.app_name'] AS app, SpanAttributes['gen_ai.request.model'] AS model, toUInt64OrZero(SpanAttributes['gen_ai.usage.input_tokens']) AS i, toUInt64OrZero(SpanAttributes['gen_ai.usage.output_tokens']) AS o FROM otel_traces WHERE has(mapKeys(SpanAttributes), 'kagent.app_name') AND has(mapKeys(SpanAttributes), 'gen_ai.usage.input_tokens') AND has(apps, SpanAttributes['kagent.app_name']) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE AND te >= wf - INTERVAL 1 MINUTE AND te < wt + INTERVAL 1 MINUTE) AS s INNER JOIN (SELECT DISTINCT Timestamp AS ts, coalesce(nullIf(LogAttributes['src.addr'], ''), LogAttributes['client.address']) AS src, if(LogAttributes['model'] != '', LogAttributes['model'], LogAttributes['gen_ai.request.model']) AS model, LogAttributes['gen_ai.provider.name'] AS provider, toUInt64OrZero(LogAttributes['gen_ai.usage.input_tokens']) AS i, toUInt64OrZero(LogAttributes['gen_ai.usage.cache_read.input_tokens']) AS c, toUInt64OrZero(LogAttributes['gen_ai.usage.output_tokens']) AS o, toUInt64OrZero(LogAttributes['gen_ai.usage.reasoning_tokens']) AS r, toFloat64OrZero(LogAttributes['cost_usd']) AS cost FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND has(mapKeys(LogAttributes), 'gen_ai.usage.input_tokens') AND Timestamp >= wf - INTERVAL 1 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE) AS g ON s.model = g.model AND s.i = g.i AND s.o = g.o WHERE gap < 60000 ORDER BY gap LIMIT 1 BY s.sid) ORDER BY gap LIMIT 1 BY gts, gsrc) GROUP BY app, model, provider, tier, hc UNION ALL SELECT 's' AS k, app, '' AS model, '' AS provider, 0 AS tier, false AS hc, uniqExact(sid) AS calls, 0 AS inp, 0 AS cached, 0 AS outp, 0 AS reas, 0 AS rec, 0 AS spans FROM (SELECT SpanId AS sid, SpanAttributes['kagent.app_name'] AS app, addNanoseconds(Timestamp, Duration) AS te FROM otel_traces WHERE has(mapKeys(SpanAttributes), 'kagent.app_name') AND has(mapKeys(SpanAttributes), 'gen_ai.usage.input_tokens') AND has(apps, SpanAttributes['kagent.app_name']) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt AND te >= wf AND te < wt) GROUP BY app FORMAT JSON{{ end }}
+{{- define "agentsCost.sql.agD" }}] AS apps, acc AS (SELECT Timestamp AS ts, TraceId AS tid, SpanId AS gsid, if(LogAttributes['model'] != '', LogAttributes['model'], LogAttributes['gen_ai.request.model']) AS model, LogAttributes['gen_ai.provider.name'] AS provider, toUInt64OrZero(LogAttributes['gen_ai.usage.input_tokens']) AS i, toUInt64OrZero(LogAttributes['gen_ai.usage.cache_read.input_tokens']) AS c, toUInt64OrZero(LogAttributes['gen_ai.usage.output_tokens']) AS o, toUInt64OrZero(LogAttributes['gen_ai.usage.reasoning_tokens']) AS r, toFloat64OrZero(LogAttributes['cost_usd']) AS cost FROM otel_logs WHERE ScopeName IN ('request', 'agentgateway.access') AND has(mapKeys(LogAttributes), 'gen_ai.usage.input_tokens') AND TraceId != '' AND SpanId != '' AND Timestamp >= wf - INTERVAL 1 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE ORDER BY ts LIMIT 1 BY tid, gsid) SELECT 'm' AS k, app, model, provider, {{ end }}
+{{- define "agentsCost.sql.agE" }} AS tier, cost > 0 AS hc, countIf(gin) AS calls, sumIf(i, gin) AS inp, sumIf(c, gin) AS cached, sumIf(o, gin) AS outp, sumIf(r, gin) AS reas, sumIf(cost, gin) AS rec, uniqExactIf(sid, sin) AS spans FROM (SELECT l.app AS app, g.model AS model, g.provider AS provider, g.i AS i, g.c AS c, g.o AS o, g.r AS r, g.cost AS cost, (g.ts >= wf AND g.ts < wt) AS gin, (l.te >= wf AND l.te < wt) AS sin, l.lsid AS sid FROM acc AS g INNER JOIN (SELECT TraceId AS tid, SpanId AS gsid, ParentSpanId AS hsid FROM otel_traces WHERE ParentSpanId != '' AND (TraceId, SpanId) IN (SELECT tid, gsid FROM acc) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE LIMIT 1 BY tid, gsid) AS w ON g.tid = w.tid AND g.gsid = w.gsid INNER JOIN (SELECT TraceId AS tid, SpanId AS hsid, ParentSpanId AS lsid FROM otel_traces WHERE ParentSpanId != '' AND (TraceId, SpanId) IN (SELECT TraceId, ParentSpanId FROM otel_traces WHERE (TraceId, SpanId) IN (SELECT tid, gsid FROM acc) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE LIMIT 1 BY tid, hsid) AS h ON w.tid = h.tid AND w.hsid = h.hsid INNER JOIN (SELECT TraceId AS tid, SpanId AS lsid, addNanoseconds(Timestamp, Duration) AS te, SpanAttributes['kagent.app_name'] AS app FROM otel_traces WHERE has(mapKeys(SpanAttributes), 'kagent.app_name') AND has(mapKeys(SpanAttributes), 'gen_ai.usage.input_tokens') AND has(apps, SpanAttributes['kagent.app_name']) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt + INTERVAL 1 MINUTE LIMIT 1 BY tid, lsid) AS l ON h.tid = l.tid AND h.lsid = l.lsid) GROUP BY app, model, provider, tier, hc UNION ALL SELECT 's' AS k, app, '' AS model, '' AS provider, 0 AS tier, false AS hc, uniqExact(sid) AS calls, 0 AS inp, 0 AS cached, 0 AS outp, 0 AS reas, 0 AS rec, 0 AS spans FROM (SELECT SpanId AS sid, SpanAttributes['kagent.app_name'] AS app, addNanoseconds(Timestamp, Duration) AS te FROM otel_traces WHERE has(mapKeys(SpanAttributes), 'kagent.app_name') AND has(mapKeys(SpanAttributes), 'gen_ai.usage.input_tokens') AND has(apps, SpanAttributes['kagent.app_name']) AND Timestamp >= wf - INTERVAL 15 MINUTE AND Timestamp < wt AND te >= wf AND te < wt) GROUP BY app FORMAT JSON{{ end }}
 
 {{/* Number handling, pricing and display, for the filter.
 

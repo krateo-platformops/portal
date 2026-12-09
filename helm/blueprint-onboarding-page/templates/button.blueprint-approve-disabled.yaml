@@ -1,0 +1,26 @@
+{{/* The button when a check is not met: present, disabled, labelled Approve as the approved mockup draws it (the card's title names the version); the line under it says why (blueprint-approve-beside). It has no action. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-disabled
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Approve
+    type: primary
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  resourcesRefs:
+    items: []

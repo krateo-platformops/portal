@@ -1,10 +1,12 @@
 {{/* /dashboard: the platform's "needs you" inbox, laid out as every root page is (/alerts, /compositions,
      /incidents, /clusters, /reviews, /audit): no folding panels, top to bottom
        - the header, with Customize, Ask Agentiko and New composition;
-       - the trial banner and, while the caller owns no composition, the welcome cards (each hides itself);
+       - the trial banner, the tenant's "Get started" guide (never to a platform admin) and, while the caller owns
+         no composition, the welcome cards (each hides itself);
        - Pinned, when the person pinned something;
        - the toolbar: the Source filter and the active-filter chips (dashboard-controls);
        - the stat cards, one per source in view (dashboard-strip);
+       - Tenants, to a platform admin only (dashboard-tenants: the table is wide, so full width, not in the side column);
        - the main row (row.dashboard-main.yaml): "Open issues" on the left two thirds, with the state chips and
          Summary | Full list as on every overview page; on the right third, the items by source, the
          health of compositions, capacity in use and the recent changes;
@@ -65,9 +67,11 @@ spec:
     items:
     - resourceRefId: dashboard-page-header
     - resourceRefId: dashboard-trial
+    - resourceRefId: dashboard-guide
     - resourceRefId: onboarding-empty
     - resourceRefId: dashboard-controls
     - resourceRefId: dashboard-strip
+    - resourceRefId: dashboard-tenants
     - resourceRefId: dashboard-main
     - resourceRefId: dashboard-footer
     {{/* The person's default Namespace, put in the address on the first landing of the session when it
@@ -75,12 +79,12 @@ spec:
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.welcome then [ { resourceRefId: "onboarding-empty" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" } ] else [] end) + (if $v.welcome then [ { resourceRefId: "onboarding-empty" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "onboarding-empty:listies" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
+{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "onboarding-empty:listies" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -17,3 +17,34 @@ readerGroups:
 # type: string
 # @schema
 recordsNamespace: krateo-blueprint-records
+
+# @schema
+# description: The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.
+# type: string
+# @schema
+settingsNamespace: krateo-system
+
+# @schema
+# description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]).
+# type: array
+# @schema
+approverGroups:
+  - admins
+
+# @schema
+# description: The namespace the sandbox test requests (ConfigMaps `run-<blueprint>`) and the runner Jobs live in; the blueprint-sandbox chart creates it and grants the approver groups create, get, list and watch on ConfigMaps and get, list and watch on Jobs there. Must match that chart's `sandboxNamespace`. No schema default: the chart default lives in values.yaml.
+# type: string
+# @schema
+sandboxNamespace: krateo-sandbox
+
+# @schema
+# description: The runner Job's hard deadline in seconds, shown by the Sandbox test step ("45 min (2700 s)"). Must equal blueprint-sandbox's `activeDeadlineSeconds`. No schema default: the chart default lives in values.yaml.
+# type: integer
+# @schema
+sandboxDeadlineSeconds: 2700
+
+# @schema
+# description: How long a sandbox request lives before the platform removes it, as the Sandbox test step says it ("2 h"). Must equal blueprint-sandbox's `ttl`. No schema default: the chart default lives in values.yaml.
+# type: string
+# @schema
+sandboxRequestTtl: 2 h

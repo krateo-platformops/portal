@@ -1,0 +1,34 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* The People tab: today's two cards, unchanged, in a Flex of their own so the Tabs widget can hold them. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-tab-people
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: access-requests-waiting-card
+    - resourceRefId: access-requests-decided-card
+  resourcesRefs:
+    items:
+    - id: access-requests-waiting-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-waiting-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: access-requests-decided-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+{{- end }}

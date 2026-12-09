@@ -34,10 +34,12 @@ spec:
     layout: vertical
     submitActionId: save
     notice: Saved to your account. Your layout follows you to any device you sign in on. Hidden sections are still kept up to date; they are just not shown.
+    noticeKey: app.dashboard.customize.notice
     noticeVariant: alert
     buttonConfig:
       primary:
         label: Save
+        labelKey: app.dashboard.customize.save
     stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show"}}}},"pinned":{"type":"array","title":"Pinned compositions","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","items":{"type":"string"}}}}'
     objectFields:
     - path: sections
@@ -56,6 +58,7 @@ spec:
     fieldHelp:
     - name: scope
       text: Shown when you open the dashboard, only if the address does not already name a Namespace.
+      textKey: app.dashboard.customize.scope-help
     initialValues:
       sections: []
       pinned: []
@@ -67,6 +70,7 @@ spec:
         resourceRefId: layout-cm
         confirmAgentOnly: true
         successMessage: Dashboard saved to your account.
+        successMessageKey: app.dashboard.customize.saved
         headers:
         - 'Content-Type: application/merge-patch+json'
         payloadToOverride:

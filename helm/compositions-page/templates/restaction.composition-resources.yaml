@@ -346,12 +346,11 @@ spec:
                        cannot read as converging here. The names below are not in that table: another
                        runtime's reasons, and the ones the chart reports from its own checks. */}}
                   elif (["Unavailable", "CreateFailed", "UpdateFailed", "CreateUnreachable",
-                         "NoCreateVerbDeclared", "NoIdentifierRecorded", "CreateOutcomeUnknown"] | any(. == $rr))
+                         "NoCreateVerbDeclared", "NoIdentifierRecorded"] | any(. == $rr))
                     or ($rs == "False" and (readyFalseFailed | any(. == $rr)))
                     or ($rs == "False" and (["SchemaDefaultContradiction", "RemoteChartUnreachable",
                          "ValuesSchemaMissing", "DerivedNameTooLong", "CreateRefusedPersistently"] | any(. == $rr)))
                     then {s: "failed", l: "NotReady"}
-                  elif $rr == "ZeroEvidence" then {s: "noReadiness", l: $rr}
                   {{/* NotObserved and ObserveFailed ARE THE SAME FACT FROM TWO RUNTIMES (provider-runtime
                        markNotObserved, pkg/reconciler/ready.go:60; unstructured-runtime ObserveFailed,
                        pkg/tools/unstructured/condition/condition.go:50), so both get the same state; the
@@ -361,8 +360,20 @@ spec:
                        `ReadyNotSetAfterObserve` (reconciler.ReasonReadyNotSetAfterObserve, v1.8.1). That
                        is not a condition reason: it is synthesised from the pair, so the pill matches the
                        event an operator will find. */}}
+                  {{/* A child COMPOSITION's Ready=Unknown reads as core-provider's table classes it (portal.readyReasonDefs, generated
+                       from docs/ready-reasons.json): healthy, converging or failed. The table is a composition's, and lists no group
+                       column, so it is applied to this group only; every other krateo kind keeps the runtimes' readings below
+                       (NotObserved and ObserveFailed are theirs, unevaluated). */}}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownFailed | any(. == $rr)) then {s: "failed", l: "NotReady"}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
+                  elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
                   elif $rr == "NotObserved" or $rr == "ObserveFailed" then
                     (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
+                  {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
+                       generated into readyUnevaluated (portal.readyReasonDefs): nothing could be assessed, so the row
+                       reads the reason verbatim and counts as no evidence. After the arm above, which keeps ObserveFailed's own
+                       reading, and after the failed arms, which keep their precedence. */}}
+                  elif (readyUnevaluated | any(. == $rr)) then {s: "noReadiness", l: $rr}
                   {{/* The label of a converging Ready=False is the reason verbatim, except where the
                        portal's one definition of a composition's converging reasons names another
                        (portal.readyReasonDefs: a timer-bounded helm operation reads Pending). */}}

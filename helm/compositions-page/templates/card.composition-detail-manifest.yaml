@@ -12,6 +12,10 @@ spec:
   widgetData:
     title: Manifest
     titleVariant: eyebrow
+    {{/* The manifest is the whole object: its head shows, the rest one click away (frontend Card collapsedHeight) */}}
+    collapsedHeight: 280
+    expandLabel: Show the whole manifest
+    collapseLabel: Show less
     variant: outlined
     items:
       - resourceRefId: yamlviewer-composition-detail-manifest

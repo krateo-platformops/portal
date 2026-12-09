@@ -1,0 +1,28 @@
+{{/* The /access-requests header: the title, and one line saying what approving does and who is recorded. The one action is "Ask Agentiko →"; a decision
+     is made on a row. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  widgetData:
+    title: Access requests
+    subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: access-requests-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: access-requests-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

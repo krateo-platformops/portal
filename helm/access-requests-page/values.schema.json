@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": true,
+  "properties": {
+    "namespace": {
+      "description": "The namespace the AccessRequests live in AND this chart installs its page objects into (the page roots, widgets and RESTActions). It is the namespace identity-lifecycle's accessRequest.namespace names, where identity-lifecycle creates it and its deciders Role grants the readers; this chart creates neither the namespace nor any RBAC. Install this chart only where identity-lifecycle's accessRequest.enabled is true. Changing it after install orphans the previous namespace's objects, which Helm will not prune because it no longer renders them. No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a namespace set through componentValues. The chart default lives in values.yaml instead.",
+      "minLength": 1,
+      "title": "namespace",
+      "type": "string"
+    },
+    "agentClients": {
+      "description": "The Agent clients part of this page: MCP clients (such as OpenClaw) that registered themselves with Krateo and wait for the same deciders to enable or reject them. Set it to true only where identity-lifecycle's agentClientRequests.enabled is true (identity-lifecycle 0.7.1 or later), which serves the AgentClientRequest kind and grants the deciders Role its rules; this chart creates no RBAC. When it is false or absent the page has no tabs and renders exactly as before. No schema default: the default lives in values.yaml.",
+      "title": "agentClients",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "description": "Show the Agent clients tab, with its RESTAction, tables and search. Needs identity-lifecycle 0.7.1 or later with agentClientRequests.enabled true, and its deciders Role granting the widget kinds the tab adds (tabs, inputs). Where the kind is not served the tab's tables fail; the People tab does not. Must match identity-lifecycle's agentClientRequests.enabled (IL ≥ 0.7.1). Page on, IL off: the tab shows its failed state (404). IL on, page off: requests are filed but nobody sees them. No schema default: the default lives in values.yaml.",
+          "title": "enabled",
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "type": "object"
+}

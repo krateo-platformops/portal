@@ -1,0 +1,55 @@
+{
+  "fields": {
+    "Button/dashboard-ask-agentiko": {
+      "label": "app.dashboard.ask-agentiko.label"
+    },
+    "Button/dashboard-customize": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "label": "app.dashboard.customize.label"
+    },
+    "Button/dashboard-customize-reset": {
+      "label": "app.dashboard.customize.reset"
+    },
+    "Card/dashboard-capacity": {
+      "extra": "app.dashboard.capacity.extra",
+      "title": "app.dashboard.capacity.title"
+    },
+    "Card/dashboard-health": {
+      "title": "app.dashboard.health.title"
+    },
+    "Flex/dashboard-filter-bar": {
+      "ariaLabel": "app.dashboard.filter-bar.aria"
+    },
+    "Form/dashboard-customize-form": {
+      "actions.rest[0].successMessage": "app.dashboard.customize.saved",
+      "buttonConfig.primary.label": "app.dashboard.customize.save",
+      "fieldHelp[0].text": "app.dashboard.customize.scope-help",
+      "notice": "app.dashboard.customize.notice"
+    },
+    "Listy/onboarding-empty": {
+      "header": "app.dashboard.onboarding.header",
+      "itemTemplate.cardCta": "app.dashboard.onboarding.start"
+    },
+    "PageHeader/dashboard-page-header": {
+      "subtitle": "app.dashboard.header.subtitle"
+    },
+    "Paragraph/dashboard-capacity-over-time": {
+      "text": "app.dashboard.capacity.over-time-empty"
+    },
+    "Paragraph/dashboard-capacity-over-time-label": {
+      "text": "app.dashboard.capacity.over-time-label"
+    },
+    "Select/dashboard-source": {
+      "label": "app.dashboard.source.label",
+      "panelFooter": "app.dashboard.source.panel-footer",
+      "placeholder": "app.dashboard.source.placeholder",
+      "prefix": "app.dashboard.source.prefix"
+    },
+    "Table/dashboard-tenants-table": {
+      "columns[0].title": "app.dashboard.tenants.column-tenant",
+      "columns[6].title": "app.dashboard.tenants.column-cpu",
+      "columns[7].title": "app.dashboard.tenants.column-memory"
+    }
+  },
+  "keyPrefix": "app.dashboard."
+}

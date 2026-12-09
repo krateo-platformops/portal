@@ -17,12 +17,16 @@ spec:
   widgetData:
     name: source
     label: Source
+    labelKey: app.dashboard.source.label
     queryParam: source
     mode: multiple
     prefix: Source
+    prefixKey: app.dashboard.source.prefix
     placeholder: All
+    placeholderKey: app.dashboard.source.placeholder
     size: small
     panelFooter: Counted in items that need someone
+    panelFooterKey: app.dashboard.source.panel-footer
     options: []
   widgetDataTemplate:
   - forPath: options

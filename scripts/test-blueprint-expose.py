@@ -5,17 +5,20 @@ Renders helm/blueprint-onboarding-page and runs the real programs (blueprint-exp
 write evaluates at submit).
 
 WHAT IT PINS, because each is a way the page could lie or lose a tenant:
-  - The state: stage (no entry is 1), the Stage 2 list, the tenant count, and the last test as "Not tested for <version>" once the record changed since
-    the run (tested-rv = the record's resourceVersion).
-  - A raise is offered only from the stage below, only for a Pass that covers the record as it is now, and never for a blueprint that could not be read.
-    A raise that is not offered says why.
+  - The state: stage (no entry is 1), the Stage 2 list, the tenant count, and the last test as "Not tested for the approved version" when the platform's
+    `<name>.tested-digest` is not the record's approved.digest.
+  - A raise is offered only from the stage below, only when `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest
+    (acmp's guard, mirrored; NO resourceVersion comparison: approving patches the record and would deadlock it), and never for a blueprint that could not be
+    read. An unapproved record says "Approve it first."; otherwise "Pass a sandbox test of the approved version first (step 3)."; a newer version
+    registered but not approved leaves the approved digest, and so the raise, as it was; APPROVING the newer one moves approved.digest, the test points at the old
+    digest, and the raise is refused with that reason until the newer approved version is tested.
   - Tenants offered are namespaces labelled krateo.io/tenant=true that hold at least one SelfserviceKrateo, stored under their krateo.io/tenant-user label,
     with the served version of SelfserviceKrateo resolved, never pinned.
   - RAISE-ONLY: no widget writes `platform`, no write lowers a stage, the Stage 2 form re-sends the tenants already on the list with the new ones (so none
     is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
   - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 writes at once for the person's own click.
   - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
-  - acmp's nine `blueprint-rollout:` refusals show from the prefix on, verbatim; any other failure is shown as it came.
+  - acmp's nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
   - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
 
 WHAT THIS CANNOT TEST: whether acmp's guard accepts the write (it is the authority), and the apiserver's RBAC.
@@ -86,9 +89,16 @@ NAME = 'blueprint-a'
 GUARD = 'blueprint-rollout:'
 
 
-def rec(rv='100', version='0.3.1', name=NAME):
-    return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{name}', 'resourceVersion': rv},
-            'data': {'chart.version': version, 'chart.digest': 'sha256:' + 'ab' * 32}}
+D1 = 'sha256:' + 'ab' * 32
+D2 = 'sha256:' + 'cd' * 32
+
+
+def rec(rv='100', version='0.3.1', name=NAME, approved=D1, chart_digest=None, approved_version=None):
+    """The onboarding record. `approved`: the digest Approve recorded (None: not approved). `rv` is only noise: nothing compares it."""
+    data = {'chart.version': version, 'chart.digest': chart_digest or D1}
+    if approved:
+        data.update({'approved.by': 'admin-b', 'approved.at': '2026-12-01T08:00:00Z', 'approved.version': approved_version or version, 'approved.digest': approved})
+    return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{name}', 'resourceVersion': rv}, 'data': data}
 
 
 def tenant_ns(name, user, tenant='true'):
@@ -113,7 +123,7 @@ def state(record='DEFAULT', rollout=None, tenants=3, errors=None, name=NAME, nam
     return jq(RA['spec']['filter'], d)
 
 
-PASSED = {f'{NAME}.last-test': 'Passed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-rv': '100'}
+PASSED = {f'{NAME}.last-test': 'Passed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-digest': D1}
 
 
 def main():
@@ -127,11 +137,23 @@ def main():
     check('stage 3: the Stage 2 list is kept, nothing to raise', (s['stage'], s['tenants'], s['canStage2'], s['canStage3']), (3, ['a', 'b'], False, False))
     check('a tenant list that is junk is empty', state(rollout={f'{NAME}.tenants': ',,'})['tenants'], [])
 
-    # --- a raise needs a Pass that covers the record as it is now
-    s = state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-rv': '100'})
-    check('failed test: no raise, and why', (s['canStage2'], s['why']), (False, 'Pass a sandbox test for 0.3.1 first (step 3).'))
-    s = state(record=rec(rv='101'), rollout=PASSED)
-    check('record changed since the run: not tested for it', (s['lastTest']['label'], s['canStage2']), ('Not tested for 0.3.1', False))
+    # --- a raise needs a Pass of the APPROVED digest (acmp's guard, mirrored)
+    WHY_NOT_TESTED = 'Pass a sandbox test of the approved version first (step 3).'
+    s = state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-digest': D1})
+    check('failed test: no raise, and why', (s['canStage2'], s['why']), (False, WHY_NOT_TESTED))
+    s = state(record=rec(approved=None), rollout=PASSED)
+    check('not approved: no raise, "Approve it first." (whatever the test says)', (s['approved'], s['canStage2'], s['canStage3'], s['why']), (False, False, False, 'Approve it first.'))
+    s = state(record=rec(approved=D2), rollout=PASSED)
+    check('approved at a digest the test did not cover: no raise, the test reason', (s['canStage2'], s['why'], s['lastTest']['label']), (False, WHY_NOT_TESTED, 'Not tested for the approved version'))
+    s = state(record=rec(approved=D2, chart_digest=D2, version='0.4.0'), rollout=PASSED)
+    check('approved, then a NEWER version registered and approved: the old test no longer matches, so no raise', (s['canStage2'], s['why']), (False, WHY_NOT_TESTED))
+    s = state(record=rec(approved=D1, chart_digest=D2, version='0.4.0', approved_version='0.3.1'), rollout=PASSED)
+    check('a newer version registered but not approved: the approved one is what was tested, so the raise stays (the guard compares the approved digest), and the page names the approved version', (s['canStage2'], s['version']), (True, '0.3.1'))
+    check('unapproved AND a Pass with no tested-digest: two empty digests are not a match, so no raise', (lambda s: (s['canStage2'], s['why']))(state(record=rec(approved=None), rollout={f'{NAME}.last-test': 'Passed;run1;2026-12-01T09:41:00Z'})), (False, 'Approve it first.'))
+    check('a Pass with no tested-digest at all is not a Pass of the approved version', state(rollout={f'{NAME}.last-test': 'Passed;run1;2026-12-01T09:41:00Z'})['canStage2'], False)
+    check('last-test must START with Passed', (state(rollout={f'{NAME}.last-test': 'NotPassed;run1;x', f'{NAME}.tested-digest': D1})['canStage2'], state(rollout={f'{NAME}.last-test': 'Passed', f'{NAME}.tested-digest': D1})['canStage2']), (False, True))
+    check('the record being patched (a new resourceVersion) changes nothing: approving then raising does not deadlock', (state(record=rec(rv='101'), rollout=PASSED)['canStage2'], state(record=rec(rv='9999'), rollout=PASSED)['canStage2']), (True, True))
+    check('the gate reads no resourceVersion at all', 'resourceVersion' in json.dumps(RA['spec']['filter']), False)
     check('never tested', state(rollout={})['lastTest']['label'], 'Never tested')
     s = state(record=None, rollout=PASSED)
     check('record unread: nothing is offered', (s['known'], s['canStage2'], s['canStage3'], s['why']), (False, False, False, 'This blueprint could not be read, so its rollout cannot be changed.'))
@@ -231,13 +253,39 @@ def main():
         f'{GUARD} {NAME}: unknown stage bogus; use platform, selected or all.',
         f'{GUARD} {NAME}: lowering the stage from all to selected is not allowed. Withdrawing a blueprint is not supported yet.',
         f'{GUARD} {NAME}: removing the stage is not allowed. Withdrawing a blueprint is not supported yet.',
-        f'{GUARD} {NAME}: the stage can be raised only after a passing test of the current blueprint record (last-test must be Passed for this version).',
+        f'{GUARD} {NAME}: the stage can be raised only after a second admin approved a version that passed the sandbox test (last-test Passed and tested-digest equal to the approved digest).',
         f'{GUARD} {NAME}: stage selected needs at least one tenant.',
         f'{GUARD} {NAME}: these tenants do not exist: owner-x, owner-y.',
         f'{GUARD} {NAME}: removing tenants from a rollout is not allowed: owner-a, owner-b. Withdrawing a blueprint is not supported yet.',
-        f'{GUARD} {NAME}: last-test and tested-rv are written by the platform only.',
+        f'{GUARD} {NAME}: last-test and tested-digest are written by the platform only.',
         "blueprint-rollout: only rollout approvers can change a blueprint's stage or tenants.",
     ]
+    # the record guard's eighteen refusals (record-policy.yaml, 0.2.89): the page that registers shows them in full too
+    record_messages = [f'{GUARD} {NAME}: {t}' for t in (
+        'the name is used by a platform component and cannot be registered as a blueprint; register it under another name.',
+        'registered.by must be the username of the person registering.',
+        'registered.at is required when a blueprint is registered.',
+        'a blueprint cannot be created already approved; approve a validated record.',
+        'chart.by must be the username of the person registering, as registered.by is.',
+        'chart.at is required when a blueprint is registered.',
+        'registered.by, registered.at and chart.url cannot be changed after registration.',
+        'chart.by must be the username of the person submitting this version.',
+        'chart.at must be set to the time this version is submitted.',
+        'chart.by and chart.at change only together with chart.version or chart.digest.',
+        'validated.version, validated.digest, validated.by and validated.at are written together.',
+        'validated.by must be the username of the person validating.',
+        'approved.by, approved.at, approved.version and approved.digest are written together and cannot be removed.',
+        'only rollout approvers can approve a blueprint version.',
+        'approved.by must be the username of the person approving.',
+        'a version must be approved by a second admin, not the one who submitted it.',
+        "the approved version and digest must be the validated ones, and the validated digest must be the record's chart digest.",
+        'the sandbox test has not passed for this digest (last-test Passed and tested-digest equal to the approved digest are required).')]
+    rg = DOCS[('Form', 'blueprint-register-form')]
+    for d in (form, btn, rg):
+        for m in record_messages:
+            wrapped = ('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-blueprint-records/blueprint-record-x was blocked due to the following policies\n\n'
+                       f'krateo-blueprint-record:\n  record: Policy krateo-blueprint-record failed: {m}')
+            check(f'{d["metadata"]["name"]}: record guard "{m[len(GUARD) + len(NAME) + 3:][:50]}" reads from the prefix on, in full', refusal(wrapped, d), m)
     for d in (form, btn):
         for m in messages:
             wrapped = ('admission webhook "vpol.validate.kyverno.svc-fail" denied the request: resource ConfigMap/krateo-system/blueprint-rollout was blocked due to the following policies\n\n'

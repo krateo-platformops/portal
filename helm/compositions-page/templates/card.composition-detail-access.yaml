@@ -42,6 +42,7 @@ spec:
         + (if $a.open then [ ({ resourceRefId: "composition-detail-access-open" } + $live), ({ resourceRefId: "composition-detail-access-url" } + $live) ] else [] end)
         + (if $a.plainUrl != "" then [ ({ resourceRefId: "composition-detail-access-plain-url" } + $live) ] else [] end)
         + (if $a.message != "" then [ ({ resourceRefId: "composition-detail-access-message" } + $live) ] else [] end)
+        + (if ($a.note // "") != "" then [ ({ resourceRefId: "composition-detail-access-note" } + $live) ] else [] end)
         + (if $e != "" then [ { resourceRefId: "composition-detail-access-ended", showFrom: $e } ] else [] end) }
   resourcesRefs:
     items:
@@ -72,6 +73,12 @@ spec:
       - id: composition-detail-access-message
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access-message
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-access-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-note
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

@@ -15,6 +15,7 @@ spec:
     - selects
     role: search
     ariaLabel: Filter the inbox
+    ariaLabelKey: app.dashboard.filter-bar.aria
     wrap: true
     gap: small
     items:

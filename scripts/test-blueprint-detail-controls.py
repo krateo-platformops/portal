@@ -16,8 +16,9 @@ Two things are checked, over the chart as rendered:
      which must keep every control.
 
 And UNINSTALL'S PLACE AND WORDS (UX audit BP-4, approved mockup): Uninstall is under the header's
-"⋯" menu (blueprint-detail-more), never in the row beside Create, and the menu, not the row, follows
-`may.uninstall`. Its rest action's `confirmation` is the page's (blueprint-detail's `confirmation`):
+"⋯" menu (blueprint-detail-more), never in the row beside Create. Since 2026-12-04 the row holds only Ask
+Agentiko and Create; View in marketplace, Deploy to clusters and Uninstall are under "⋯", and the menu,
+not the row, follows `may` (fleet, uninstall). Its rest action's `confirmation` is the page's (blueprint-detail's `confirmation`):
 "Uninstall <name>?", what it removes, an amber Alert listing the compositions created from it with
 their state and a link, none when there are none, and "could not be listed" when they were not read.
 The Details card has no Ready or Synced row (the header's pill reads both).
@@ -163,7 +164,11 @@ def main():
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
-    actions = template(get(docs, 'Flex', 'blueprint-detail-actions')['spec']['widgetDataTemplate'][0]['expression'])
+    # The row (2026-12-04): only Ask Agentiko and Create, then "⋯"; it follows nothing. The menu follows `may`.
+    row_spec = get(docs, 'Flex', 'blueprint-detail-actions')['spec']
+    row = [i['resourceRefId'] for i in row_spec['widgetData']['items']]
+    if row != ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'] or row_spec.get('widgetDataTemplate'):
+        f.append(f'actions row: {row}, template {row_spec.get("widgetDataTemplate")} — only Ask Agentiko, Create and the menu, always')
     more = [d for d in docs if d.get('kind') == 'Dropdown' and d['metadata']['name'] == 'blueprint-detail-more']
     if not more:
         f.append('no Dropdown blueprint-detail-more: Uninstall is not under "⋯"')
@@ -177,25 +182,20 @@ def main():
     base = {'availableVersions': ['1.0.0', '1.1.0'], 'currentVersion': '1.0.0'}
     for fleet_ok, uninstall_ok, update_ok in itertools.product([True, False], repeat=3):
         out = dict(base, may={'fleet': fleet_ok, 'uninstall': uninstall_ok, 'update': update_ok})
-        got_a = [i['resourceRefId'] for i in jq(actions, out)]
-        want_a = (['blueprint-detail-marketplace'] + (['blueprint-detail-fleet'] if fleet_ok else [])
-                  + ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'])
-        if got_a != want_a:
-            f.append(f'actions, may={out["may"]}: {got_a} != {want_a}')
         if menu is not None:
             got_m = [i['resourceRefId'] for i in jq(menu, out)]
-            if got_m != (['blueprint-detail-delete'] if uninstall_ok else []):
-                f.append(f'menu, may={out["may"]}: {got_m}')
+            want_m = (['blueprint-detail-marketplace'] + (['blueprint-detail-fleet'] if fleet_ok else [])
+                      + (['blueprint-detail-delete'] if uninstall_ok else []))
+            if got_m != want_m:
+                f.append(f'menu, may={out["may"]}: {got_m} != {want_m}')
         got_r = [i['resourceRefId'] for i in jq(right, out)]
         # "What it creates" leads the column for EVERY reader (UX review round 3); the update flow follows `may`.
         want_r = ['card-blueprint-detail-contents'] + (['card-blueprint-detail-update', 'card-blueprint-impact-picker'] if update_ok else [])
         if got_r != want_r:
             f.append(f'right column, may={out["may"]}: {got_r} != {want_r}')
     for label, out in [('no may', dict(base)), ('may with nulls', dict(base, may={'fleet': None, 'uninstall': None, 'update': None}))]:
-        if len(jq(actions, out)) != 5:
-            f.append(f'actions, {label}: {jq(actions, out)} — every control must stay')
-        if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-delete']:
-            f.append(f'menu, {label}: {jq(menu, out)} — Uninstall must stay')
+        if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']:
+            f.append(f'menu, {label}: {jq(menu, out)} — every control must stay')
         if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-contents', 'card-blueprint-detail-update', 'card-blueprint-impact-picker']:
             f.append(f'right column, {label}: {jq(right, out)} — the contents card, then the update flow, must stay')
 

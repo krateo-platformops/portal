@@ -1,0 +1,65 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* The three one-line texts of the Agent clients tab. Each is the RESTAction's own sentence (it knows the search), so the count and the words cannot disagree. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-none-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Nothing is waiting for a decision.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .waitingEmptyText // "Nothing is waiting for a decision." }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-none-decided
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No agent client has been decided yet.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .decidedEmptyText // "No agent client has been decided yet." }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-clients-observing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: agent-client-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Some registrations are still being read from Keycloak.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .observingText // "" }'
+  resourcesRefs:
+    items: []
+{{- end }}

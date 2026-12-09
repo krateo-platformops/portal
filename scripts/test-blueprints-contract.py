@@ -136,16 +136,16 @@ def main():
     check('the records are read in the configured namespace', STAGES['records']['path'], '/api/v1/namespaces/krateo-blueprint-records/configmaps')
     check('the rollout ConfigMap is acmp\'s', STAGES['rollout']['path'], '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout')
 
-    # --- the tile: the stage replaces the origin tag only on the contract-filtered view
+    # --- the tile: the stage replaces the tier tag only on the contract-filtered view
     grid = page[('Listy', 'blueprints-grid')]
     expr = next(t['expression'] for t in grid['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
     staged = answer(CDS, {'contract': '1'}, records=recs, rollout=ro)
-    tags = {r['name']: r['originTag'] for r in jq(expr, staged)}
+    tags = {r['name']: r['tag'] for r in jq(expr, staged)}
     check('filtered: the stage is the tag', (tags['blueprint-b'], tags['blueprint-f']), ('Stage 2 · 2 tenants', 'Stage 1 · Admins only'))
-    plain = {r['name']: r['originTag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
-    check('not filtered: the origin tag stays', (plain['blueprint-a'], plain['blueprint-f']), ('Added', ''))
-    unknown = {r['name']: r['originTag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
-    check('filtered but no stage known: the origin tag stays', unknown['blueprint-b'], 'Added')
+    plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
+    check('not filtered: the tier tag stays', (plain['blueprint-a'], plain['blueprint-f']), ('blueprint', 'blueprint'))
+    unknown = {r['name']: r['tag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
+    check('filtered but no stage known: the tier tag stays', unknown['blueprint-b'], 'blueprint')
 
     # --- every widget of the page declares the extra
     for kind, name in (('Listy', 'blueprints-grid'), ('Listy', 'blueprints-category-chips'), ('Button', 'blueprints-ask-agentiko')):

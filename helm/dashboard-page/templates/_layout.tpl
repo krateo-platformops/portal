@@ -10,8 +10,10 @@
 */}}
 {{- define "dashboard.sections" -}}
 [
+  {"id": "guide",    "label": "Get started",            "where": "top",  "widget": "dashboard-guide",         "kind": "flexes",  "always": false},
   {"id": "welcome",  "label": "Welcome cards",          "where": "top",  "widget": "onboarding-empty",        "kind": "listies", "always": false},
   {"id": "stats",    "label": "Stat cards",             "where": "top",  "widget": "dashboard-strip",         "kind": "listies", "always": true},
+  {"id": "tenants",  "label": "Tenants",                "where": "top",  "widget": "dashboard-tenants",       "kind": "flexes",  "always": false},
   {"id": "health",   "label": "Health of compositions", "where": "side", "widget": "dashboard-side-health",   "kind": "flexes",  "always": true},
   {"id": "capacity", "label": "Capacity in use",        "where": "side", "widget": "dashboard-side-capacity", "kind": "flexes",  "always": false},
   {"id": "recent",   "label": "Recent changes",         "where": "side", "widget": "dashboard-recent",        "kind": "cards",   "always": true}

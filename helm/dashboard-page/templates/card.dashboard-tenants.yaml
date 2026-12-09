@@ -1,0 +1,266 @@
+{{/* TENANTS (approved mockup C6; platform admins only). The body is a Card of one Table and one note:
+       rows        the Table (a row per tenant; a click on it scopes the dashboard to that tenant's Namespaces, the
+                   Namespace picker's own ?projects=) and a footnote that explains the figures, and says how many
+                   tenants the first ten leave out;
+       empty       one sentence: no Namespace carries the tenant label;
+       unreadable  one sentence with the reason, never "no tenants".
+     dashboard-tenants (the RESTAction) answers `show` only to a caller who may list every composition kind
+     cluster-wide, so for anyone else the Flex below places nothing and draws nothing: no frame, no
+     "admins only" line.
+     WHERE IT IS PLACED. The section `tenants` (_layout.tpl): a person may hide it in Customize; the page root places
+     `dashboard-tenants` (below) full width under the stat cards.
+     QUOTA CELLS are `meter` cells (frontend 1.8.181): the reading ("7.5 of 8 cores") above a thin bar filled to used/limit, neutral,
+     and orange when ANY one of the tenant's Namespaces has passed 90% of its limit (the tooltip says so). A resource with no
+     quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
+     THE SELECTED ROW is the tenant whose Namespaces are exactly the picker's ?projects= (`rowSelectedKey`, frontend 1.8.181). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: borderless
+    allowedResources:
+    - tables
+    - buttons
+    - paragraphs
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "dashboard-tenants-more" } ] else [] end) + [ { resourceRefId: "dashboard-tenants-footnote" } ] elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: dashboard-tenants-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-more
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-tenants-footnote
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-footnote
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-tenants-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+---
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    {{/* The whole template is one placeholder, so the row's `route` cell is the path as built (its query kept). */}}
+    rowNavigateTo: '{route}'
+    {{/* The row whose `selected` cell reads "true" is the picked tenant (frontend 1.8.181). */}}
+    rowSelectedKey: selected
+    columns:
+    - valueKey: tenant
+      title: Tenant
+      titleKey: app.dashboard.tenants.column-tenant
+    - valueKey: ok
+      title: OK
+    - valueKey: warning
+      title: Warning
+    - valueKey: critical
+      title: Critical
+    - valueKey: unknown
+      title: Unknown
+    - valueKey: paused
+      title: Paused
+    - valueKey: cpu
+      title: CPU
+      titleKey: app.dashboard.tenants.column-cpu
+    - valueKey: memory
+      title: Memory
+      titleKey: app.dashboard.tenants.column-memory
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >-
+      ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
+           + (if $v == 0 then { color: "faint" } elif $mark != "" then { color: $mark } else {} end);
+         def quota($k; $c): if $c.state == "quota" and $c.pct != null
+                            then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.text,
+                                   tooltip: (($c.pct | tostring) + "% of the limit" + (if $c.hi then "; one of its Namespaces has passed 90%" else "" end)) }
+                                 + (if $c.hi then { color: "orange" } else {} end)
+                            else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.text }
+                                 + (if $c.state == "quota" then {} else { color: "faint" } end) end;
+         [ (.rows // [])[]
+           | [ { valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name, secondaryText: (.namespaces | join(", ")) },
+               num("ok"; .ok; ""), num("warning"; .warning; "orange"), num("critical"; .critical; "red"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
+               quota("cpu"; .cpu), quota("memory"; .memory),
+               { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route },
+               { valueKey: "selected", kind: "jsonSchemaType", type: "string", stringValue: (if .selected then "true" else "false" end) } ] ] }
+  resourcesRefs:
+    items: []
+---
+{{/* "and N more tenants": the dashboard scoped to the Namespaces of the tenants the first ten leave out. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: ""
+    type: link
+    size: middle
+    clickActionId: more
+    actions:
+      navigate:
+        - id: more
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+    - forPath: label
+      expression: '${ "and " + ((.more // 0) | tostring) + " more " + (if (.more // 0) == 1 then "tenant" else "tenants" end) + " →" }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "more", type: "navigate", path: (if (.moreRoute // "") != "" then .moreRoute else "/dashboard" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-footnote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces, orange when any one of them has passed 90%. Tenants only: other Namespaces are in the totals above." }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if .state == "unreadable" then "The tenants could not be read: " + ((.error // "") | rtrimstr(".")) + "." else "No tenants yet. No Namespace is labelled krateo.io/tenant. A Namespace joins this list when onboarding labels it." end }'
+  - forPath: type
+    expression: '${ if .state == "unreadable" then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []
+---
+{{/* THE SECTION: `tenants` in the person's layout (_layout.tpl), placed by the page root full width under the stat cards
+     (the table has seven columns: the side third is too narrow for it). This Flex places the card only when
+     dashboard-tenants answers `show` (a caller who may list every composition kind cluster-wide); for anyone else it
+     holds nothing and draws nothing: no frame, no "admins only" line. The card says the summary in its header. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Tenants
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: dashboard-tenants-body
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.summary // "") }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-body
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

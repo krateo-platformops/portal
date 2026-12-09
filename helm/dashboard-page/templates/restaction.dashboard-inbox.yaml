@@ -30,19 +30,19 @@
      shell's scope) narrows the compositions and blueprints to its namespaces, as compositions-list
      does; the other sources live in the platform namespace and are not narrowed.
 
-     NOT READY leaves out Ready=Unknown/ZeroEvidence: the children publish no readiness the
+     NOT READY leaves out Ready=Unknown/ZeroEvidence (ChildrenForbidden counts as failed, portal#719): the children publish no readiness the
      controller can read, which is permanent and nobody's defect (compositions-list's `assessable`).
      A composition's class is its state, the one every page reads (portal.compositionStateDefs,
      copied into this chart). What needs someone is what needs attention there
-     (compositionNeedsAttention: NotReady, Degraded, Children unreadable, Drift) and what is not
+     (compositionNeedsAttention: NotReady, Degraded, Drift) and what is not
      Ready yet (Pending). A paused composition is neither (decided 2026-11-25): it reports Ready=True
      on purpose, it is never Ready (portal #530) and never needs attention, so it is counted apart
      and named among what is fine. READY is the shared state healthy only: a drifting composition
      reports Ready=True but is not Ready (decided 2026-11-25); it is in Open issues (it needs
      attention) and the calm line names it apart.
      THE NOT READY TILE'S COLOUR is computed here (`notReadyTone`): "bad" (red) when one counted
-     composition has failed (NotReady, Degraded, Children unreadable: compositionNeedsAttention, as
-     not Ready leaves drift out), "warn" (orange) when every counted one is converging (Pending), and
+     composition has failed (NotReady, which includes Ready=Unknown/ChildrenForbidden: portal#719), "warn" (orange) when every counted one is
+     Degraded (either kind) or converging (Pending), and
      "" at zero.
 
      CAPACITY IN USE is read only when ?projects names exactly one namespace: that namespace's
@@ -259,16 +259,7 @@ spec:
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "dashboard.needsDefs" . | nindent 4 }}
-    # snowplow ACCUMULATES an errorKey (resolve.go accumulateErrorKey): a list whose entries are
-    # the apiserver's Status object or a bare message. "" means the read worked.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "dashboard.readDefs" . | nindent 4 }}
     # A FEATURE THAT IS NOT INSTALLED IS NOT A FAILURE. The apiserver answers 404 for a list of a
     # resource type it does not serve (no CRD: "404 page not found" for an unknown group, "the server
     # could not find the requested resource" for an unknown kind in a served one), and snowplow keeps
@@ -282,32 +273,6 @@ spec:
       else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l
            | (($l | length) > 0) and all($l[]; type == "object" and .code == 404)
       end;
-    def cut($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
-    # Human units, computed here: cores to two decimals (three under a tenth), bytes in the largest
-    # binary unit that reads as 1 or more, to one decimal, trailing zeros dropped.
-    def rnd($p): (. * $p | round) / $p;
-    def coresText:
-      if . == 0 then "0"
-      elif . < 0.1 then (rnd(1000) | if . == 0 then "< 0.001" else tostring end)
-      else rnd(100) | tostring end;
-    def bytesUnit: . as $b | first(([["TiB", 1099511627776], ["GiB", 1073741824], ["MiB", 1048576], ["KiB", 1024]][]
-                                    | select((($b / .[1]) | rnd(10)) >= 1)), ["B", 1]);
-    def bytesIn($u): ((. / $u[1]) | rnd(10) | tostring) + " " + $u[0];
-    # A failed read's reason, short: the apiserver Status' reason in words and its HTTP code, never
-    # the raw upstream body (snowplow's envelope for a non-2xx answer carries the body as message).
-    def shortErr($e):
-      [ ($e | if type == "array" then .[] else . end)
-        | if type == "object" then
-            ([ ((.reason // "") | tostring | select(. != "" and . != "Failure")
-                | gsub("(?<a>[a-z])(?<b>[A-Z])"; "\(.a) \(.b)") | ascii_downcase) ] | .[0]) as $why
-            | ((.code // null) | if type == "number" then "HTTP " + tostring else null end) as $code
-            | if $why != null and $code != null then $why + " (" + $code + ")"
-              elif $why != null then $why
-              elif $code != null then $code
-              else ((.message // "") | tostring | split("\n")[0] | cut(80)) end
-          elif . == null then ""
-          else (tostring | split("\n")[0] | cut(80)) end ]
-      | map(select(. != "")) | unique | join("; ") | cut(120);
     # A composition's class: its state, the one every page reads (portal.compositionStateDefs).
     def cclass: compositionVerdict.state;
     def readyReason: ([ (.conditions // [])[] | select(.type == "Ready") ] | .[0].reason) // "";
@@ -388,7 +353,7 @@ spec:
     | { total: ($comps | length),
         ready: ([ $comps[] | select(.class == "healthy") ] | length),
         notReady: ($notReady | length),
-        notReadyTone: (if ($notReady | length) == 0 then "" elif any($notReady[]; .class | compositionNeedsAttention) then "bad" else "warn" end),
+        notReadyTone: (if ($notReady | length) == 0 then "" elif any($notReady[]; (.class | compositionNeedsAttention) and .class != "degraded") then "bad" else "warn" end),
         paused: ($paused | length),
         drift: ($drift | length),
         notAssessable: ([ $comps[] | select(.class == "unknown") ] | length),
@@ -405,8 +370,8 @@ spec:
          { key: "warning", title: "Warning", icon: "fa-triangle-exclamation", classes: ["pending", "drift", "degraded"],
            statuses: "pending,drift,degraded", caption: "changing, drifting or with unhealthy workloads", alarm: "orange" },
          { key: "critical", title: "Critical", icon: "fa-circle-xmark", classes: ["failed"], statuses: "failed", caption: "failed", alarm: "red" },
-         { key: "unknown", title: "Unknown", icon: "fa-circle-question", classes: ["unknown", "unreadable"],
-           statuses: "unknown,unreadable", caption: "can’t be assessed", alarm: "" } ]
+         { key: "unknown", title: "Unknown", icon: "fa-circle-question", classes: ["unknown"],
+           statuses: "unknown", caption: "can’t be assessed", alarm: "" } ]
        | map(. as $h | ([ $comps[] | select(.class | IN($h.classes[])) ] | length) as $v
              | { key, title, icon, caption, value: ($v | tostring),
                  color: (if $v > 0 and .alarm != "" then .alarm else "" end), highlight: ($v > 0 and .alarm != ""),

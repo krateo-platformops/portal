@@ -1,0 +1,32 @@
+{{/* "Open in HyperDX" on the SLOs tab. The portal is the primary place for the SLOs; the HyperDX */}}
+{{/* dashboard "CMP performance SLOs" is the operators' deep-dive. HyperDX 2.46.0's dashboards list */}}
+{{/* page reads a `tag` query param (comma-separated, AND-matched, case-insensitive) and the */}}
+{{/* provisioned dashboard carries the tags slo and cmp. The dashboard id is minted per install, so */}}
+{{/* the link goes by tags. Same guard as button.obs-console-link: only rendered when a deployer sets */}}
+{{/* observabilityConsoleUrl, and col.obs-tab-slos guards BOTH its item and its ref on the same */}}
+{{/* condition (a ref to an absent Button is a dangling ref). A trailing "/" on the base is trimmed, */}}
+{{/* as the trace link does. The frontend opens an absolute http(s) navigate target in a new tab. */}}
+{{- if .Values.observabilityConsoleUrl }}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-hyperdx-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: Open in HyperDX
+    icon: fa-arrow-up-right-from-square
+    type: default
+    variant: outlined
+    clickActionId: obs-slo-open-hyperdx
+    actions:
+      navigate:
+        - id: obs-slo-open-hyperdx
+          type: navigate
+          path: {{ printf "%s/dashboards/list?tag=slo,cmp" (.Values.observabilityConsoleUrl | trimSuffix "/") | quote }}
+  resourcesRefs:
+    items: []
+{{- end }}

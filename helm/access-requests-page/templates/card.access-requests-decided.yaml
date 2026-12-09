@@ -1,0 +1,35 @@
+{{/* "Decided": the count, what the order is and what the status follows, then the table. No actions: a decision cannot be changed here. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Decided
+    headerLeft: Newest decision first. The status follows the account through to its first sign-in.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    items:
+    - resourceRefId: access-requests-decided
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.decidedCount // 0) | tostring }'
+  resourcesRefs:
+    items:
+    - id: access-requests-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET

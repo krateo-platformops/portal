@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The composition detail header's actions (approved redesign, step 2), over the rendered chart.
 
-  - the blueprint is a LINK, labelled with its name and the installed version, not one more button;
-  - exactly ONE primary action, "Edit values";
-  - Pause and Delete live under the "More actions" Dropdown, never in the row beside Edit;
-  - the row's order: blueprint link, Ask Agentiko, Refresh, Edit values, the menu;
+  - the row holds only Ask Agentiko and "Edit values" (the ONE primary action), then the menu;
+  - View blueprint (a secondary button), View cluster (a remote composition only), Refresh, Pause and
+    Delete live under the "More actions" Dropdown, in that order;
   - the re-read button is labelled "Refresh", not "Sync": it only GETs the composition again for the
     page (the controller does not reconcile), so it keeps its icon and its GET.
 """
@@ -49,16 +48,32 @@ def main():
 
     row = docs[('Flex', 'composition-detail-actions')]['spec']['widgetData']['items']
     check('row order', [i['resourceRefId'] for i in row],
-          ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-sync', 'composition-detail-edit', 'composition-detail-more'])
-    menu = docs[('Dropdown', 'composition-detail-more')]['spec']['widgetData']
-    check('menu items', [i['resourceRefId'] for i in menu['items']], ['composition-detail-pause', 'composition-detail-delete'])
+          ['composition-detail-diagnose', 'composition-detail-edit', 'composition-detail-more'])
+    more = docs[('Dropdown', 'composition-detail-more')]
+    menu = more['spec']['widgetData']
+    check('menu items', [i['resourceRefId'] for i in menu['items']],
+          ['composition-detail-blueprint', 'composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
     check('menu name', menu['ariaLabel'], 'More actions')
+    expr = next(t['expression'] for t in more['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    for label, cluster, want in [
+        ('this platform', {'name': 'This platform', 'hub': True}, []),
+        ('no cluster', {}, []),
+        ('a remote cluster', {'name': 'prod-eu', 'hub': False}, ['composition-detail-cluster']),
+    ]:
+        got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': cluster}), capture_output=True, text=True, check=True).stdout)
+        check(f'menu, {label}', [i['resourceRefId'] for i in got],
+              ['composition-detail-blueprint'] + want + ['composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
+    declared = {r['id'] for r in more['spec']['resourcesRefs']['items']}
+    check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
+                                                       'composition-detail-pause', 'composition-detail-delete'}, True)
 
     buttons = {name: docs[('Button', name)]['spec']['widgetData'] for name in
                ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-sync', 'composition-detail-edit']}
     check('one primary, and it is Edit values', [(n, b['label']) for n, b in buttons.items() if b.get('type') == 'primary'],
           [('composition-detail-edit', 'Edit values')])
-    check('the blueprint is a link', buttons['composition-detail-blueprint']['type'], 'link')
+    check('View blueprint is a secondary button', (buttons['composition-detail-blueprint']['label'], buttons['composition-detail-blueprint']['type']), ('View blueprint', 'default'))
+    cluster = docs[('Button', 'composition-detail-cluster')]['spec']['widgetData']
+    check('View cluster is a secondary button', (cluster['label'], cluster['type']), ('View cluster', 'default'))
     refresh = buttons['composition-detail-sync']
     check('the re-read button says Refresh', (refresh['label'], refresh['icon']), ('Refresh', 'fa-arrows-rotate'))
     action = next(a for a in refresh['actions']['rest'] if a['id'] == refresh['clickActionId'])
@@ -66,18 +81,7 @@ def main():
                if r['template']['id'] == action['resourceRefId'])['template']
     check('Refresh only re-reads the composition', (ref['verb'], action['successMessage']), ('GET', 'Composition refreshed'))
 
-    tmpl = docs[('Button', 'composition-detail-blueprint')]['spec']['widgetDataTemplate']
-    expr = next(t['expression'] for t in tmpl if t['forPath'] == 'label').strip().removeprefix('${').removesuffix('}').strip()
-    for data, want in [
-        ({'blueprintName': 'example-webapp', 'detail': {'metadata': {}, 'status': {'helmChartVersion': '1.4.2-rc.1'}}}, 'Blueprint example-webapp 1.4.2-rc.1'),
-        # A component of the installer: the label is its parent's version (krateo-057, frontend).
-        ({'blueprintName': 'frontend', 'detail': {'metadata': {'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}},
-                                                  'status': {'helmChartVersion': '1.8.83'}}}, 'Blueprint frontend 1.8.83'),
-        ({'blueprintName': 'x', 'detail': {'metadata': {'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}}, 'status': {}}}, 'Blueprint x'),
-        ({'blueprintName': '', 'detail': {'metadata': {}}}, 'Blueprint'),
-    ]:
-        got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
-        check(f'blueprint label {data["blueprintName"] or "(none)"}', got, want)
+    check('the blueprint label is static', [t['forPath'] for t in docs[('Button', 'composition-detail-blueprint')]['spec']['widgetDataTemplate']], ['actions'])
 
     tmpl = docs[('Descriptions', 'descriptions-composition-detail-metadata')]['spec']['widgetDataTemplate']
     expr = next(t['expression'] for t in tmpl if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()

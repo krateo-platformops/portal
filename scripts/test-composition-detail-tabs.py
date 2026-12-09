@@ -23,6 +23,7 @@ CARDS = {
     'card-composition-detail-status', 'card-composition-detail-architecture', 'card-composition-detail-relations',
     'card-composition-detail-spec', 'card-composition-detail-manifest', 'card-composition-detail-events',
     'card-composition-detail-reconcile', 'card-composition-detail-health', 'card-composition-detail-metadata',
+    'card-composition-detail-audit', 'card-composition-detail-resource-summary', 'card-composition-detail-reconcile-summary',
 }
 TABS = ['Resources', 'Values', 'Activity', 'Conditions & metadata']
 

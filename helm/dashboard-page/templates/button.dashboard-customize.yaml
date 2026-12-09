@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Customize
+    labelKey: app.dashboard.customize.label
     type: default
     size: middle
     disabled: true
@@ -29,6 +30,7 @@ spec:
         type: openDrawer
         resourceRefId: dashboard-customize-body
         title: Customize dashboard
+        titleKey: app.dashboard.customize.drawer-title
         size: default
   widgetDataTemplate:
   - forPath: disabled
