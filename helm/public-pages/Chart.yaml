@@ -18,6 +18,7 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: Form checkboxes[].hideOptionalMark (request-access).
+  # The first frontend-crds that admits what this chart ships: Form fieldLayout (request-access rows), first in 1.8.185;
+  # before it, checkboxes[].hideOptionalMark (1.8.44).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.44"
+  krateo.io/requires-frontend-crd: ">= 1.8.185"
