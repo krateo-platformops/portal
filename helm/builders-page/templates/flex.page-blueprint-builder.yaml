@@ -38,11 +38,13 @@ spec:
     items:
     - resourceRefId: blueprint-builder-page-header
     - resourceRefId: blueprint-builder-toolbar
+    - resourceRefId: blueprint-builder-active-search
     - resourceRefId: blueprint-builder-stats
     - resourceRefId: blueprint-builder-main
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-page-header" "resource" "pageheaders") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-toolbar" "resource" "rows") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-active-search" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-stats" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-main" "resource" "rows") | nindent 4 }}

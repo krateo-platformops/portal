@@ -18,6 +18,10 @@
      item carrying the error, and it says nothing about that source being fine. The agent gateway's
      reads are three-state (portal.agentsGateway): when they cannot be judged, that is an item too.
 
+     NEEDS YOU is `needs` (_needs.tpl): the items as every overview page lists its own, with ?state=
+     (Faults, Warnings, To do; All by default) and ?view=table (Full list, the Segmented). Neither narrows the
+     strip, the health, the calm line or the prompt: they choose how the list is drawn.
+
      THE FILTER is ?source= (portal.facets): which pages' items are in view. Each base item is one
      thing that needs someone (an open incident, a firing alert, an agent the gateway cannot reach,
      a tool server not Accepted, a proposal waiting for a decision, a composition not Ready or
@@ -34,7 +38,7 @@
      Ready yet (Pending). A paused composition is neither (decided 2026-11-25): it reports Ready=True
      on purpose, it is never Ready (portal #530) and never needs attention, so it is counted apart
      and named among what is fine. READY is the shared state healthy only: a drifting composition
-     reports Ready=True but is not Ready (decided 2026-11-25); it is in Needs you (it needs
+     reports Ready=True but is not Ready (decided 2026-11-25); it is in Open issues (it needs
      attention) and the calm line names it apart.
      THE NOT READY TILE'S COLOUR is computed here (`notReadyTone`): "bad" (red) when one counted
      composition has failed (NotReady, which includes Ready=Unknown/ChildrenForbidden: portal#719), "warn" (orange) when every counted one is
@@ -254,6 +258,7 @@ spec:
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "dashboard.needsDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
     # A FEATURE THAT IS NOT INSTALLED IS NOT A FAILURE. The apiserver answers 404 for a list of a
     # resource type it does not serve (no CRD: "404 page not found" for an unknown group, "the server
@@ -272,6 +277,8 @@ spec:
     def cclass: compositionVerdict.state;
     def readyReason: ([ (.conditions // [])[] | select(.type == "Ready") ] | .[0].reason) // "";
     ((.projects // "") | tostring) as $projects
+    | ((.state // "") | tostring) as $stateSel
+    | (((.view // "") | tostring) == "table") as $tableView
     | ($projects | split(",") | map(select(. != ""))) as $projSel
     | def inScope: ($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n));
     # ── incidents ──────────────────────────────────────────────────────────────────────────────
@@ -505,7 +512,7 @@ spec:
     | fx_filters(["source"]) as $flt
     | ($src | map({key: .key, value: .label}) | from_entries) as $names
     | [ fx_facet($base; $flt; "source"; "Source"; $names) ] as $facets
-    | fx_params(["projects", "source"]) as $params
+    | fx_params(["projects", "source", "state", "view"]) as $params
     | ($flt.source // []) as $picked
     | [ $src[] | . + {inView: (($picked | length) == 0 or (.key as $k | any($picked[]; . == $k)))} ] as $src
     | ([ $src[] | {key: .key, value: .} ] | from_entries) as $by
@@ -570,3 +577,5 @@ spec:
         projects: $projects,
         askHref: ((fx_href("/dashboard"; $params) | if test("[?]") then . + "&" else . + "?" end) + "ask=" + ($prompt | @uri))
       }
+    # ── Open issues, as every overview page's list (_needs.tpl): ?state= and ?view=table ─────────
+    | . + { needs: needsBlock($params; $stateSel; $tableView) }

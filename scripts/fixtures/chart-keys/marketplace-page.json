@@ -25,9 +25,6 @@
     },
     "Select/marketplace-keyword": {
       "placeholder": "app.marketplace.filter.keyword-placeholder"
-    },
-    "Select/marketplace-sort": {
-      "placeholder": "app.marketplace.filter.sort-placeholder"
     }
   },
   "keyPrefix": "app.marketplace."

@@ -1,6 +1,6 @@
-{{/* "2 sections hidden. They are still kept up to date." One line under the sections, only while something
+{{/* "2 sections hidden. They are still kept up to date." One line at the foot of the page, only while something
      the caller hid would otherwise be here. It counts the sections that are there whatever the data (stat
-     cards, health, needs you, recent changes), never one that hides itself for want of data (no Namespace
+     cards, health, recent changes), never one that hides itself for want of data (no Namespace
      picked, no source in view), so it never claims a hidden section that would have been empty anyway.
      "Still kept up to date": a hidden section is not drawn and is not skipped; the person finds it again
      in Customize. */}}
@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   identityContext: [username]
   apiRef:
     name: dashboard-layout

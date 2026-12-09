@@ -20,7 +20,7 @@ spec:
     {{/* ?q=), but the field must be present or the CDC apply is rejected and the portal composition wedges. */}}
     name: q
     queryParam: q
-    placeholder: Search the catalog by name or description…
+    placeholder: Search the catalog · press Enter
     placeholderKey: app.marketplace.search.placeholder
     allowClear: true
     size: middle
