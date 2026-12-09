@@ -1,0 +1,31 @@
+{
+  "fields": {
+    "Button/marketplace-ask-agentiko": {
+      "label": "app.marketplace.action.ask-agentiko"
+    },
+    "Button/marketplace-detail-ask-agentiko": {
+      "label": "app.marketplace.action.ask-agentiko"
+    },
+    "Card/card-marketplace-detail-about": {
+      "title": "app.marketplace.detail.about-title"
+    },
+    "Form/blueprint-install": {
+      "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
+      "buttonConfig.secondary.label": "app.marketplace.install.cancel"
+    },
+    "Input/marketplace-search": {
+      "placeholder": "app.marketplace.search.placeholder"
+    },
+    "Listy/marketplace-grid": {
+      "itemTemplate.rowActions[1].label": "app.marketplace.grid.details"
+    },
+    "PageHeader/marketplace-page-header": {
+      "subtitle": "app.marketplace.header.subtitle",
+      "title": "app.marketplace.header.title"
+    },
+    "Select/marketplace-keyword": {
+      "placeholder": "app.marketplace.filter.keyword-placeholder"
+    }
+  },
+  "keyPrefix": "app.marketplace."
+}

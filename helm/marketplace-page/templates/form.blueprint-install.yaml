@@ -28,6 +28,7 @@ spec:
         label: Install blueprint
       secondary:
         label: Cancel
+        labelKey: app.marketplace.install.cancel
         navigateTo: /marketplace
     actions:
       rest:
@@ -68,6 +69,7 @@ spec:
             - 'Content-Type: application/json'
           onSuccessNavigateTo: '/blueprints/${namespace}/${name}'
           successMessage: Blueprint installed, with its status projection
+          successMessageKey: app.marketplace.install.success-with-status
           ops:
             - resourceRefId: create-status-restaction
               payload: {}
