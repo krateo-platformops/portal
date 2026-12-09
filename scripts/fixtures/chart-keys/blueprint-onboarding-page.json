@@ -1,5 +1,5 @@
 {
-  "keyPrefix": "app.blueprint-onboarding.",
+  "allowUnkeyed": {},
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -139,15 +139,20 @@
     },
     "Form/blueprint-expose-form-stage-2": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.stage-2-saved",
-      "notice": "app.blueprint-onboarding.expose.stage-2-notice"
+      "notice": "app.blueprint-onboarding.expose.stage-2-notice",
+      "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
     },
     "Form/blueprint-register-form": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.register.registered",
       "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
-      "fieldHelp[0].text": "app.blueprint-onboarding.register.contract-help"
+      "fieldHelp[0].text": "app.blueprint-onboarding.register.contract-help",
+      "stringSchema.properties.contractV2.title": "app.blueprint-onboarding.register-fields.contract-v2-title"
     },
     "Form/blueprint-resolve-form": {
-      "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit"
+      "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
+      "stringSchema.properties.url.description": "app.blueprint-onboarding.resolve-fields.url-description",
+      "stringSchema.properties.url.title": "app.blueprint-onboarding.resolve-fields.url-title",
+      "stringSchema.properties.version.title": "app.blueprint-onboarding.resolve-fields.version-title"
     },
     "Form/blueprint-validate-form": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.validate.validated",
@@ -174,5 +179,6 @@
       "items[4].eyebrow": "app.blueprint-onboarding.rail.step-5",
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }
-  }
+  },
+  "keyPrefix": "app.blueprint-onboarding."
 }
