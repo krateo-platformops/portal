@@ -24,7 +24,7 @@ annotations:
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # The frontend that pairs the short fields of the request-access card (a container of its own, so a narrow card or a
   # phone is one column) and draws the phone section select (frontend#978), and that keeps each input under its label at
-  # the form's large size (frontend#990). Both merged after the 1.8.192 tag. 1.8.193 is the next tag, not a confirmed one
+  # the form's large size (frontend#990). Both land after the 1.8.192 tag. 1.8.193 is the next tag, not a confirmed one
   # at the time of writing. This chart merges only after it is published.
   krateo.io/requires-frontend: ">= 1.8.193"
   krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978, and the label spacing with frontend#990; an older frontend keeps a pair of fields in two columns on a phone and leaves a 24px gap between each label and its input at size large"
