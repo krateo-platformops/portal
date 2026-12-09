@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: p95 duration
+    titleKey: app.compositions.reconcile.p95
     value: '—'
   widgetDataTemplate:
     - forPath: value

@@ -27,6 +27,7 @@ spec:
     namespace: {{ .Release.Namespace }}
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.compositions.header.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: ask

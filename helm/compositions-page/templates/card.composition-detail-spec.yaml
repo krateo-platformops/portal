@@ -11,11 +11,14 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Specification
+    titleKey: app.compositions.spec.title
     titleVariant: eyebrow
     {{/* Values can hold whole files (a chart, an OpenAPI document): the first ones show, the rest one click away (frontend Card collapsedHeight) */}}
     collapsedHeight: 360
     expandLabel: Show all values
+    expandLabelKey: app.compositions.spec.expand
     collapseLabel: Show fewer values
+    collapseLabelKey: app.compositions.spec.collapse
     variant: outlined
     items:
       - resourceRefId: descriptions-composition-detail-spec

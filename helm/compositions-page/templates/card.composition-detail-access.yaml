@@ -24,6 +24,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Access
+    titleKey: app.compositions.access.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

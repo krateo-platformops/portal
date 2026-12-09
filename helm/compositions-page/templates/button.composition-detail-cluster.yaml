@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: View cluster
+    labelKey: app.compositions.detail.view-cluster
     type: default
     size: middle
     icon: fa-server

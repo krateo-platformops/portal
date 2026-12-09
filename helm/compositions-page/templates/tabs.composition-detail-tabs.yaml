@@ -15,12 +15,16 @@ spec:
       - flexes
     items:
       - label: Resources
+        labelKey: app.compositions.tabs.resources
         resourceRefId: composition-detail-tab-resources
       - label: Values
+        labelKey: app.compositions.tabs.values
         resourceRefId: composition-detail-tab-values
       - label: Activity
+        labelKey: app.compositions.tabs.activity
         resourceRefId: composition-detail-tab-activity
       - label: Conditions & metadata
+        labelKey: app.compositions.tabs.conditions-metadata
         resourceRefId: composition-detail-tab-conditions
   resourcesRefs:
     items:

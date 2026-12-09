@@ -24,6 +24,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Where it is
+    titleKey: app.compositions.topology.where
     column: 1
     size: small
     items: []
