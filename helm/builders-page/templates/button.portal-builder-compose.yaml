@@ -21,6 +21,7 @@ spec:
   keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
     label: Compose a page
+    labelKey: app.builders.portal.compose
     icon: fa-table-cells-large
     size: middle
     type: primary

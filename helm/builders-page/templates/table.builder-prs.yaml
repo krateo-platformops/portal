@@ -46,28 +46,37 @@ spec:
     columns:
     - valueKey: title
       title: Change request
+      titleKey: app.builders.column.change-request
     - valueKey: repo
       title: Repo
+      titleKey: app.builders.column.repo
     - valueKey: head
       title: Branch
+      titleKey: app.builders.column.branch
     - valueKey: status
       title: Status
+      titleKey: app.builders.column.status
     {{/* THE NEXT-STEP CELL — same column as on /blueprint-builder: a text cell naming the person's */}}
     {{/* next step, which the row click leads to (the Table has no per-row action), empty on */}}
     {{/* every row with nothing to do. A text cell, not a Tag, because it is a step, not a state. */}}
     - valueKey: next
       title: Next step
+      titleKey: app.builders.column.next-step
     {{/* Exception-only in spirit: a healthy row leaves it empty. It exists because the status chip */}}
     {{/* can now say "Publish failed", and a red chip with nowhere to point is a dead end. */}}
     - valueKey: reason
       title: Reason
+      titleKey: app.builders.column.reason
     - valueKey: pr
       title: Ref
+      titleKey: app.builders.column.ref
     - valueKey: opened
       title: Opened
+      titleKey: app.builders.column.opened
     {{/* When the change request merged (merged_at, github-provider-kog >= 0.3.2); "-" otherwise. */}}
     - valueKey: merged
       title: Merged
+      titleKey: app.builders.column.merged
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

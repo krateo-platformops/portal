@@ -38,5 +38,6 @@ spec:
       its change request while it is in review, the form that installs it once the change is
       merged, and the blueprint itself once it registers — from then on it is listed on the
       Blueprints page, where people create compositions from it.
+    textKey: app.builders.blueprint.deliverables-note
   resourcesRefs:
     items: []

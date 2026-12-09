@@ -15,6 +15,7 @@ metadata:
 spec:
   widgetData:
     title: RestDefinitions by API group
+    titleKey: app.builders.controller.groups-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:
