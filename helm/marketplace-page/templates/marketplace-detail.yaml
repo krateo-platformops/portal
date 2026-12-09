@@ -303,6 +303,7 @@ spec:
   keyExtras: [name]
   widgetData:
     title: About
+    titleKey: app.marketplace.detail.about-title
     {{/* #82 §0.6: description + metadata rows + the home/sources/package links (moved here from the */}}
     {{/* deleted "Source & links" panel), so it's one panel instead of two. */}}
     items:
@@ -422,6 +423,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.marketplace.action.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: ask
