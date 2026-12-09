@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Pause
+    labelKey: app.alerts.detail.pause
     icon: fa-circle-pause
     type: default
     size: middle
@@ -32,6 +33,7 @@ spec:
               annotations:
                 krateo.io/paused: "true"
           successMessage: Alert paused
+          successMessageKey: app.alerts.detail.paused
           loading:
             display: true
   resourcesRefs:

@@ -41,6 +41,7 @@ spec:
     - yamlviewers
     items:
     - label: Manifest
+      labelKey: app.alerts.detail.tab-manifest
       resourceRefId: alert-detail-manifest
   widgetDataTemplate:
     - forPath: items

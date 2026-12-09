@@ -22,6 +22,7 @@ spec:
     allowedResources:
       - buttons
     ariaLabel: More actions
+    ariaLabelKey: app.alerts.detail.more-aria
     placement: bottomRight
     items:
       - resourceRefId: alert-detail-pause

@@ -13,6 +13,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Details
+    titleKey: app.alerts.detail.details-title
     titleVariant: eyebrow
     variant: outlined
     items:

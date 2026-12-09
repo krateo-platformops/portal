@@ -25,6 +25,7 @@ spec:
     buttonConfig:
       primary:
         label: Save changes
+        labelKey: app.alerts.edit.save
     actions:
       rest:
         - id: submit
@@ -33,6 +34,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Alert updated
+          successMessageKey: app.alerts.edit.saved
           {{/* The whole form payload becomes spec (merge-patch updates spec in place). */}}
           payloadToOverride:
             - { name: spec, value: '${ .json }' }

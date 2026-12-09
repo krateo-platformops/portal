@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Delete
+    labelKey: app.alerts.detail.delete
     icon: fa-trash
     type: default
     danger: true
@@ -33,6 +34,7 @@ spec:
             - 'Accept: application/json'
           requireConfirmation: true
           successMessage: Alert deleted
+          successMessageKey: app.alerts.detail.deleted
           onSuccessNavigateTo: /alerts
           loading:
             display: true

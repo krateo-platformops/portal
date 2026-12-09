@@ -13,12 +13,15 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Alerts view
+    ariaLabelKey: app.alerts.view.aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.alerts.view.summary
     - value: table
       label: Full list
+      labelKey: app.alerts.view.full-list
   resourcesRefs:
     items: []

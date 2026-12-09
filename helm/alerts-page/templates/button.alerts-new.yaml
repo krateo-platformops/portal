@@ -14,6 +14,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     label: New alert
+    labelKey: app.alerts.header.new
     icon: fa-plus
     type: primary
     size: middle

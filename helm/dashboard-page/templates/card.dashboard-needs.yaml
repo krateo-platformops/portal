@@ -83,8 +83,10 @@ spec:
     options:
     - value: summary
       label: Summary
+      labelKey: app.dashboard.needs.view-summary
     - value: table
       label: Full list
+      labelKey: app.dashboard.needs.view-full-list
   resourcesRefs:
     items: []
 ---

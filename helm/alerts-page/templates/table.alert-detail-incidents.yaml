@@ -28,10 +28,13 @@ spec:
       title: '#'
     - valueKey: started
       title: Started
+      titleKey: app.alerts.incidents.column-started
     - valueKey: cause
       title: Root cause
+      titleKey: app.alerts.incidents.column-root-cause
     - valueKey: state
       title: State
+      titleKey: app.alerts.incidents.column-state
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
