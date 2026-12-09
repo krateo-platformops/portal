@@ -18,7 +18,13 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: Form fieldLayout (request-access rows), first in 1.8.185;
-  # before it, checkboxes[].hideOptionalMark (1.8.44).
+  # The first frontend-crds that admits what this chart ships: Form fieldLayout (request-access rows), which is in
+  # frontend-crds 1.8.185 and not in 1.8.184 (probed from the published charts). Card centered and maxWidth, and
+  # Flex align, are declared from 1.8.183 or earlier. Before fieldLayout the floor was checkboxes[].hideOptionalMark (1.8.44).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
+  # The frontend that pairs the short fields of the request-access card (a container of its own, so a narrow card or a
+  # phone is one column) and draws the phone section select: frontend#978, merged after the 1.8.192 tag. 1.8.193 is the
+  # next tag, not a confirmed one at the time of writing. This chart merges only after it is published.
+  krateo.io/requires-frontend: ">= 1.8.193"
+  krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978; an older frontend keeps a pair of fields in two columns on a phone"
   krateo.io/requires-frontend-crd: ">= 1.8.185"
