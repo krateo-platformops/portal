@@ -40,7 +40,10 @@ spec:
            components, the Portal for builder-publish), or when its status.kind is a kind that created
            others among the definitions read (the installer's own definition); "added" otherwise
            (installed from the Marketplace or a Builder). Computed from labels and status, never from
-           a list of names. originTag is the tile's tag: "Added", or "" (no tag) for a platform one. */}}
+           a list of names. originTag is "Added", or "" for a platform one.
+           TIER (2026-12-04): the krateo.io/tier label the installer stamps (platform, observability), or
+           "blueprint" for a definition without one. The /blueprints grid tints the tile and tags the card
+           by it, as before the BP-3 neutral tint; the chips still filter by origin. */}}
       filter: >
         {{ include "portal.cdReadyDefs" . }}
         ([ .compdefs.items[]? | (.metadata.labels // {})["krateo.io/composition-kind"] // "" | select(. != "") ] | unique) as $creators
@@ -67,6 +70,7 @@ spec:
              readyColor: {"ready": "", "failed": "red", "drift": "red", "installing": "orange", "paused": "gray", "unobserved": "orange"}[$st.state],
              origin: (if $platform then "platform" else "added" end),
              originTag: (if $platform then "" else "Added" end),
+             tier: ((.metadata.labels // {})["krateo.io/tier"] // "" | if . == "" then "blueprint" else . end),
              contract: (((.metadata.labels // {})["krateo.io/blueprint-contract"] == "true") or (((.metadata.labels // {})["krateo.io/cmp-service"] // "") != ""))
            }]
     {{/* THE STAGE OF EACH BLUEPRINT (S10), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys

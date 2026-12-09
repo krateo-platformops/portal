@@ -24,9 +24,12 @@ annotations:
   # {until:<ISO>|..} / {from:<ISO>|..} in text (the Access card's plan, colour and "ends"/"ended"). The Access card's deadline is
   # the browser's: composition-detail sends access.endsAt and the card's items carry the instant they appear or go. Below it a
   # trial that ended would still show its Open button, and the text would show the tokens as written.
-  krateo.io/requires-frontend-crd: ">= 1.8.176"
-  krateo.io/requires-frontend: ">= 1.8.176"
-  krateo.io/requires-frontend-reason: "the Access card's deadline is decided in the browser: composition-detail sends access.endsAt, the card's items carry showFrom/showUntil and its text carries {until:}/{from:} (frontend 1.8.176); before it an ended trial still shows its Open button and the tokens show as written"
+  # 1.8.182 admits Card collapsedHeight / expandLabel / collapseLabel (frontend-crds) and is the first frontend that cuts a card's
+  # body to a glance: the composition page's Topology, Specification and Manifest. Below it the API server prunes those fields
+  # from the CRs (kind, 2026-12-03), so the cards are drawn whole (an OpenAPI file runs a thousand lines).
+  krateo.io/requires-frontend-crd: ">= 1.8.182"
+  krateo.io/requires-frontend: ">= 1.8.182"
+  krateo.io/requires-frontend-reason: "the Topology, Specification and Manifest cards of the composition page are cut to a glance and opened on a click (Card collapsedHeight, frontend 1.8.182); before it they are drawn whole. Also the Access card's deadline is decided in the browser: composition-detail sends access.endsAt, the card's items carry showFrom/showUntil and its text carries {until:}/{from:} (frontend 1.8.176); before it an ended trial still shows its Open button and the tokens show as written"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"

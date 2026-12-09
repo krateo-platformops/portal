@@ -6,6 +6,11 @@
 {{/* Colour tracks urgency: blue with more than 2 days left, orange inside the last 2 days, */}}
 {{/* red once it has ended. The browser decides it (frontend 1.8.176): the data holds the instants, */}}
 {{/* never a verdict, so it is right whenever it is read and changes at the instant with the page open. */}}
+{{/* */}}
+{{/* LLM CREDIT: while the tenant's credit is suspended (restaction.tenant-trial sends `credit`), a second row says why and */}}
+{{/* until when: red for a trial (it does not come back), orange for a monthly limit that ends by itself ("resumes in 12 */}}
+{{/* days", the date in the viewer's zone), blue and "renewed" once that instant has passed, all in the browser. A standard */}}
+{{/* plan has no countdown, so this row is then the whole card. Nothing while credit is active. */}}
 apiVersion: widgets.templates.krateo.io/v1beta1
 kind: Listy
 metadata:
@@ -39,7 +44,7 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       expression: >-
-        ${ if (.trial == null) then []
+        ${ (if .trial == null then []
            else
              .trial as $t
              | $t.expiresAt as $e
@@ -49,6 +54,34 @@ spec:
                    icon: ("{until:" + $e + "|fa-hourglass-half}{from:" + $e + "|fa-hourglass-end}"),
                    color: ("{until:" + $w + "|blue}{from:" + $w + "|{until:" + $e + "|orange}}{from:" + $e + "|red}"),
                    description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + ". Contact your platform admin to keep this environment.}") } ]
-           end }
+           end) as $trialRows
+           | (if .credit == null then []
+              else
+                .credit as $c
+                | (if $c.allowanceUsd == null then "" else "$" + $c.allowanceUsd end) as $a
+                | ($c.suspendedUntil // "") as $u
+                | if $c.reason == "trial_exhausted" then
+                    [ { name: "Your trial's LLM credit is used up",
+                        icon: "fa-pause",
+                        color: "red",
+                        description: ("Agentiko can't answer until the plan is upgraded." + (if $a == "" then "" else " The trial included " + $a + " of LLM credit." end) + " Contact your platform admin to upgrade.") } ]
+                  elif $c.reason == "monthly_limit" and $u != "" then
+                    [ { name: ("{until:" + $u + "|Monthly LLM credit used up · resumes {ago:" + $u + "}}{from:" + $u + "|Monthly LLM credit renewed}"),
+                        icon: ("{until:" + $u + "|fa-pause}{from:" + $u + "|fa-rotate-right}"),
+                        color: ("{until:" + $u + "|orange}{from:" + $u + "|blue}"),
+                        description: ("{until:" + $u + "|The " + (if $a == "" then "" else $a + " " end) + "monthly allowance renews on {moment:" + $u + "}. Until then Agentiko can't answer. Contact your platform admin to upgrade.}{from:" + $u + "|The allowance renewed on {moment:" + $u + "}. Reload to use Agentiko again.}") } ]
+                  elif $c.reason == "monthly_limit" then
+                    [ { name: "Monthly LLM credit used up",
+                        icon: "fa-pause",
+                        color: "orange",
+                        description: ("The " + (if $a == "" then "" else $a + " " end) + "monthly allowance is used up. Until it renews Agentiko can't answer. Contact your platform admin to upgrade.") } ]
+                  else
+                    [ { name: "LLM credit used up",
+                        icon: "fa-pause",
+                        color: "orange",
+                        description: "Agentiko can't answer right now. Contact your platform admin to upgrade." } ]
+                  end
+              end) as $creditRows
+           | $trialRows + $creditRows }
   resourcesRefs:
     items: []

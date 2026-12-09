@@ -334,7 +334,9 @@ def resolved(name, kind, out):
 
 def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
-    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items']]
+    # `dashboard-tenants` (the admin-only Tenants card) is placed after the health card whatever the inbox says and holds
+    # nothing for a caller who is not an admin: its placement and its gate are test-dashboard-tenants.py's.
+    body = [i['resourceRefId'] for i in resolved('dashboard-inbox-body', 'Flex', out)['items'] if i['resourceRefId'] != 'dashboard-tenants']
     strip_w = resolved('dashboard-strip', 'Listy', out)
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
     strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]
@@ -401,7 +403,7 @@ def _():
     check('health: each state opens the list filtered to it, every scope',
           [t['route'] for t in health['tiles']],
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
-           '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown,unreadable'])
+           '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
     check('health: the tiles draw the data\'s colour with icons, in the default bordered tile, never highlighted',
           {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
@@ -513,7 +515,7 @@ def _():
           [['open', 'always'], ['ended', 'always']])
 
 
-# --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden in --------------------------
+# --- 2. Not Ready: ZeroEvidence out, other Unknowns and ChildrenForbidden (failed) in --------------------------
 @case('not Ready leaves out ZeroEvidence')
 def _():
     out = inbox()
@@ -527,7 +529,7 @@ def _():
     check('defects: InventoryNotRecorded, ChildrenForbidden, a failure and the four converging reasons are not Ready', c['notReady'], 7)
     check('defects: ZeroEvidence still set aside', c['notAssessable'], 2)
     check('defects: each problem is classed, the paused one is none', sorted((p['name'], p['class']) for p in c['problems']), [
-        ('broken', 'failed'), ('children-forbidden', 'unreadable'),
+        ('broken', 'failed'), ('children-forbidden', 'failed'),
         ('creating', 'pending'), ('deleting', 'pending'), ('helm-pending', 'pending'), ('helm-running', 'pending'), ('inventory-not-recorded', 'pending')])
     got = page(out)
     check('defects: the tile goes red', got['strip'][2], ('Compositions not Ready', '7', 'of 89', 'red'))
@@ -547,13 +549,13 @@ def _():
     out = inbox(raw={'allCompositions': {'items': COMPS057 + [failing(unknown('alerts-page', 'ObserveFailed')),
                                                               unknown('first-observe', 'ObserveFailed'),
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
-    check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden keeps unreadable',
+    check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden is failed (portal#719)',
           sorted((p['name'], p['class']) for p in out['compositions']['problems']),
-          [('alerts-page', 'failed'), ('children-forbidden', 'unreadable'), ('first-observe', 'pending')])
+          [('alerts-page', 'failed'), ('children-forbidden', 'failed'), ('first-observe', 'pending')])
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
-    check('health: a failed one is Critical, red and standing out; a converging one is Warning; unreadable is Unknown',
+    check('health: a failed one is Critical, red and standing out; a converging one is Warning; ZeroEvidence is Unknown; ChildrenForbidden is Critical',
           (states['critical'], states['warning'][1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
-          (('1', 'red', True), ('orange', True), True, ('', False)))
+          (('2', 'red', True), ('orange', True), True, ('', False)))
     scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS057}})
     check('health: a namespace scope narrows the counts and rides the links',
           (scoped['health']['total'] <= out['health']['total'] - 3, scoped['health']['tiles'][0]['route']),
@@ -622,10 +624,13 @@ def _():
           ('warn', ('Compositions not Ready', '2', 'of 83', 'orange')))
     check('one failed among converging: red', tile([unknown('creating', 'Creating', 'False'), unknown('broken', 'ApplyFailed', 'False')]),
           ('bad', ('Compositions not Ready', '2', 'of 83', 'red')))
-    check('Children unreadable: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
+    check('ChildrenForbidden is failed: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
     degraded = unknown('web', 'Available', 'True')
     degraded['status']['workloadHealthy'] = False
-    check('Degraded: red', tile([degraded])[0], 'bad')
+    check('Degraded (workload): orange, not red', tile([degraded])[0], 'warn')
+    chart_degraded = unknown('chart', 'Degraded', 'False')
+    check('Degraded (chart, Ready=False/Degraded): orange, not red', tile([chart_degraded])[0], 'warn')
+    check('Degraded beside a failed one: red', tile([degraded, unknown('broken', 'ApplyFailed', 'False')])[0], 'bad')
     check('drift alone is not not Ready: no colour', tile([drifting('drifted')]), ('', ('Compositions not Ready', '0', 'of 82', None)))
     check('a paused one: no colour', tile([i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']),
           ('', ('Compositions not Ready', '0', 'of 82', None)))
@@ -1022,7 +1027,7 @@ def _():
     check('capacity: each resource, used of limit, in human units', got['rows'],
           [('Pods', '3 of 10'), ('CPU', '1.5 of 4 cores'), ('Memory', '3.2 GiB of 8 GiB'), ('Volumes (PVCs)', '2 of 5')])
     check('capacity: Use over time is the fixed sentence, under an eyebrow', got['over'],
-          ({'text': 'Use over time', 'variant': 'eyebrow'}, OVER_TIME))
+          ({'text': 'Use over time', 'textKey': 'app.dashboard.capacity.over-time-label', 'variant': 'eyebrow'}, OVER_TIME))
     check('capacity: the data keeps the numbers in base units', [(r['key'], r['used'], r['hard']) for r in out['capacity']['rows']],
           [('pods', 3, 10), ('cpu', 1.5, 4), ('memory', 3276 * 2**20, 8 * 2**30), ('volumes', 2, 5)])
     # Each resource on its own: a resource no quota limits is left out.

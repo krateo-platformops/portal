@@ -12,7 +12,9 @@ carry per-writer detail only.
 This script writes, from the JSON at CORE_PROVIDER_REF:
   helm/portal/templates/_ready-reasons.tpl      the `def readyFalseFailed: [...];` list (the
                                                 Ready entries with status False and verdict failed)
-                                                and the `def readyFalseConverging: {...};` map in
+                                                and the `def readyUnevaluated: [...];` list (the Ready
+                                                reasons whose verdict is unevaluated), and the
+                                                `def readyFalseConverging: {...};` map in
                                                 portal.readyReasonDefs: the Ready entries with
                                                 status False and verdict converging, each mapped to
                                                 its pill label (PILL_LABELS, the portal's own words);
@@ -69,7 +71,35 @@ import urllib.request
 # Then moved to d15c6c0397bb7f708c42a2edc81e3a83b87fc0a9 (core-provider main, #796): NumberOrStringPolicyChecked/TypeCheckFailed
 # has new meaning and action text, and TeardownAwaitingDecision is sinceVersion 2.13.158. Not in a release yet: re-pin to the tag
 # after 2.13.158.
-CORE_PROVIDER_REF = 'd15c6c0397bb7f708c42a2edc81e3a83b87fc0a9'
+# Then moved to 7b2d719eb73e59dbc56ba0fb6858e834db0c5e91 (core-provider main, #815): adds RBACComplete GrantPending,
+# GrantRefused and GrantorUnavailable. Nothing emits them yet. Re-pin to the tag that contains it once it exists.
+# Then moved to 978c0288712d2e8e66568e54e220878be037e280 (core-provider main, #816): adds the CompositionDefinition reasons
+# Ready=False/ChartDigestMismatch and ChartVersionMismatch.
+# Then moved to c1e32e00fdd3d399c0181c3a14077ee74cea6b4e (core-provider main, #819): adds the CompositionDefinition condition
+# ChartImagesRecorded (Recorded, TooManyImages, NotRendered).
+# Then moved to 831a72b36b2775f91acde9f81c7ebe3f7d97a8f9 (core-provider main, #821): adds Ready=Unknown/GrantNotSettled (verdict
+# unevaluated, rolls up as healthy) and ChartRenderable=Unknown/GrantNotSettled, both clearance indefinite.
+# Then moved to 085f908d5afaf157e4c007d1dfe1b7104f35def1 (core-provider main, #828): adds Ready=False/Degraded (converging: the chart projects
+# status.health ready=false with reason Degraded, the composition has status.firstReadyTime, and no child is observed failed) and the
+# composition status field status.firstReadyTime. The same range changes only per-writer cases and detailFields (#833, #820), no top-level text.
+# Then moved to af376af3b20888bcdd6df5a341eb8115ade07974 (core-provider main, #834): adds the CompositionDefinition reasons
+# Ready=False/ChartUnreadable, ScaledToZeroUndeclared, ControllerRolloutFailed, ControllerNotRunning and ServedVersionRefused (all
+# failed), and narrows Unavailable to transient causes only; adds status.controllerAvailability. #834, not in a release yet; re-pin
+# to 2.13.162 once tagged.
+# Then moved to f57d17100e1246bceee805419f10272e9dd37c3d (core-provider main, #835): adds Ready=Unknown/ChildrenNotObserved (verdict
+# converging), narrows ZeroEvidence to "children read fine, no readiness signal", and moves the child reason CreateOutcomeUnknown from
+# failed to converging. #835, not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to a981a7696ac0f246a100f8604c8af0dce156a066 (core-provider main, #836): adds Ready=Unknown/ReconcileGracefullyPaused (healthy).
+# #836, not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to b72763e4f69ebf3f4d84bc277c45b18cf619199a (core-provider main, #853): the class of Ready=Unknown/ChildrenForbidden goes from
+# converging to failed (the portal reads it failed by hand since #720). Not in a release yet; re-pin to the tag that contains it once it exists.
+# Then moved to the release tag 2.13.162 (annotated tag dda53752d0805dfe5c8a8bc781fd02492d567862, commit bbe2cfc35ea4b73da421062aba0ccbc678b8e3b1),
+# which contains every commit pinned above (#835, #836, #853 and the rest). Against b72763e4 the JSON's verdicts and top-level text are unchanged;
+# only sinceVersion and per-writer cases moved. The pin is now a release, not an untagged commit.
+# Then moved to the release tag 2.13.165, whose two JSON files are byte-identical to 2.13.164's (behaviour-only fixes since). 2.13.164 (core-provider#867, #869): adds the CompositionDefinition reasons Ready=False/ChartDigestNotEnforceable,
+# ManagementPolicyInvalid and DeletionPolicyInvalid (failed), Ready=Unknown/ReconcilePaused (healthy) and the ControllerActive=False/ChartDigestNotEnforceable
+# condition (no verdict, which no generated list reads). No existing reason changed class.
+CORE_PROVIDER_REF = '2.13.165'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -88,8 +118,11 @@ STATUSES = ('True', 'False', 'Unknown')
 PILL_LABELS = {
     'Creating': 'Creating',
     'Deleting': 'Deleting',
+    'Degraded': 'Degraded',
     'HelmOperationInProgress': 'Pending',
     'PendingHelmOperation': 'Pending',
+    # From core-provider #835: reclassified from failed. Its existence check is retried every resync, so it is a wait like the helm ones.
+    'CreateOutcomeUnknown': 'Pending',
 }
 
 # The blueprint page's error Alert title for each Ready=False reason core-provider declares failed on a
@@ -103,12 +136,28 @@ PILL_LABELS = {
 # is titled CD_FAILED_TITLE_GENERIC, with no action.
 CD_FAILED_TITLE_GENERIC = "This blueprint can't be offered"
 CD_FAILED_TITLES = {
-    'Unavailable': "This blueprint can't be offered: its chart or its controller is not available",
+    'Unavailable': "This blueprint can't be offered: its chart or its controller is temporarily not available",
     'RemoteChartUnreachable': "This blueprint can't be offered: the remote cluster can't reach its chart",
     'SchemaDefaultContradiction': "This blueprint can't be offered: a default in its chart's values schema is not valid",
     'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
     'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
     'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    # From core-provider #816 (978c0288).
+    'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
+    'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
+    # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
+    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
+    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
+    'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
+    'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
+    'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
+    # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse. Their titles do not say "can't be offered": a management policy that does not parse leaves the reconciler observing only, and an invalid deletion policy fails Ready on a definition that is still serving (cd-ready-reasons.json cases).
+    # Two causes (cd-ready-reasons.json): the OWNER of a controller, whose controller does not announce chart-digest (it is stopped), and a FOLLOWER
+    # sharing an older owner's controller, whose pin differs from the owner's or whose owner is unpinned (the shared controller keeps running and may
+    # well enforce pins). The title claims only what both share; the action, core-provider's, says which.
+    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart pin can't be enforced",
+    'ManagementPolicyInvalid': "Changes to this blueprint aren't applied: its management policy can't be read",
+    'DeletionPolicyInvalid': "This blueprint's deletion policy is not valid",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
     'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
 }
@@ -123,6 +172,8 @@ COPIES = {
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
+UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
+UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -216,6 +267,22 @@ def jq(value):
 def ready_false_failed(doc):
     """readyFalseFailed, sorted: the Ready=False reasons core-provider's verdict calls failed."""
     return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'False' and e['verdict'] == 'failed' and e.get('reason')})
+
+
+def ready_unevaluated(doc):
+    """readyUnevaluated, sorted: every Ready reason core-provider's verdict calls unevaluated (a parent's rollup counts none of them)."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['verdict'] == 'unevaluated' and e.get('reason')})
+
+
+def ready_unknown(doc, verdict):
+    """The Ready=Unknown reasons core-provider's verdict puts in this class, sorted. With readyUnevaluated (the `unevaluated` class, which
+    covers every status) these are the whole of the table's Unknown rows, so a page reads an Unknown reason's class here and names none."""
+    return sorted({e['reason'] for e in ready_entries(doc) if e['status'] == 'Unknown' and e['verdict'] == verdict and e.get('reason')})
+
+
+def unknown_defs(doc):
+    return ' '.join(f'def readyUnknown{name}: {jq(ready_unknown(doc, verdict))};'
+                    for name, verdict in (('Healthy', 'healthy'), ('Converging', 'converging'), ('Failed', 'failed')))
 
 
 def ready_false_converging(doc):
@@ -365,9 +432,11 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
                                 FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
+                                UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
+                                UNKNOWN_SPAN, unknown_defs(tables[COMPOSITION]), READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
@@ -411,6 +480,9 @@ def controls(root, tables):
             return ['control: a freshly generated tree does not pass --check']
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
     edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
+             ('a hand-edited readyUnevaluated', READY_TPL, 'def readyUnevaluated: [', 'def readyUnevaluated: ["HandEdited", '),
+             ('a hand-edited readyUnknownFailed', READY_TPL, 'def readyUnknownFailed: [', 'def readyUnknownFailed: ["HandEdited", '),
+             ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
     copy = next(iter(copies_of(root, READY_TPL)), None)

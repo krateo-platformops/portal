@@ -1,0 +1,59 @@
+{{/* The decided requests, newest decision first, no row actions: a decision cannot be changed here. The Status is status.phase verbatim, as a tag in
+     the portal's status colours (restaction accessrequests.filter holds the map): Onboarded green; Approved, UserCreated and EmailQueued blue (in
+     progress); Conflict orange, with what to do as its tooltip; Rejected gray. A request the controller has not acted on yet shows its decision. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    # Personal or identifying data: no download control (Table `exportable`, frontend-crds >= the floor in Chart.yaml).
+    exportable: false
+    size: middle
+    columns:
+    - valueKey: username
+      title: Username
+    - valueKey: person
+      title: Name
+    - valueKey: email
+      title: Email
+    - valueKey: source
+      title: From
+    - valueKey: decision
+      title: Decision
+    - valueKey: status
+      title: Status
+    - valueKey: decidedBy
+      title: Decided by
+    - valueKey: decided
+      title: Decided
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def dash: if . == "" then "—" else . end;
+         [ (.decided // [])[] | [
+            cell("username"; .username),
+            cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
+            cell("email"; .email),
+            cell("source"; .source | dash),
+            cell("decision"; .decision),
+            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            cell("decidedBy"; .decidedBy | dash),
+            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
+         ] ] }
+  resourcesRefs:
+    items: []

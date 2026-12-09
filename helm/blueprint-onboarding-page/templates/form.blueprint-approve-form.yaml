@@ -1,0 +1,62 @@
+{{/* Approve: ONE UPDATE of the record `blueprint-record-<name>` (a merge PATCH, which the record guard sees as an UPDATE) writing approved.by, approved.at,
+     approved.version, approved.digest and approved.metering TOGETHER, never one of them alone and never removing any (rules 13, 15 to 18, 20 and 21 of
+     the record contract):
+       approved.by        the caller's username as snowplow hands it, unchanged (the value Register stamps as chart.by and registered.by), because the guard
+                          compares it with the admission user
+       approved.at        stamped when the person presses the button (a jq `now` at click time, never read back as an age: scripts/jq-now-allowed.txt)
+       approved.version   the record's validated.version
+       approved.digest    the record's validated.digest (the guard requires it to equal chart.digest)
+       approved.metering  the record's chart.metering, or `host` when the record has none. ALWAYS written, explicitly: the guard refuses an approval whose
+                          metering is not the submission's, and billing follows what was approved
+       approved.usage     the record's chart.usage (the exact string the card shows), written when the record has chart.usage; `null` (a merge-patch delete) when it has none but the earlier approval carried approved.usage (an omitted key would KEEP the old value and rule 25 would refuse); omitted only when neither side has one: the guard (rule 25, blueprint-rollout
+                          >= 0.2.98) refuses an approval whose approved.usage differs from the record's chart.usage at that moment, absent on both sides being equal
+     The form is offered only when every check of `approval` holds (approval.can); the guard stays the authority, and its refusal is shown from its prefix
+     on (the same text Register and Expose show). The form has no field: the card lists exactly what is being approved. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: approve
+    buttonConfig:
+      primary:
+        label: Approve
+    stringSchema: '{"type":"object","properties":{}}'
+    actions:
+      rest:
+      - id: approve
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        successMessage: Approved
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["approved.at"]', value: '${ now | todate }' }
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: .approval.payload } }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.approval.view == "approve" and .approval.can == true and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

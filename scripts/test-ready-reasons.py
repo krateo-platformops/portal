@@ -15,11 +15,12 @@ that what is there means what the JSON says. Checks, in order:
   1. The keys of readyFalseConverging are exactly the JSON's Ready entries with status False and
      verdict `converging`, and every label is a non-empty string.
   2. Every Ready entry's (status, verdict) is one the portal's states express. The portal reads a
-     composition by Ready's status and that one set (portal.compositionStateDefs): True is Ready,
-     False is converging when in the set and NotReady otherwise, Unknown is pending, unknown or
-     unreadable, never NotReady on its own. So True must be healthy, False converging or failed, and
-     Unknown converging or unevaluated; core-provider reclassifying a reason outside that (an Unknown
-     that is failed) fails here, so how the portal shows it is decided first.
+     composition by Ready's status and its class (portal.compositionStateDefs): True must be healthy,
+     False converging or failed, Unknown any class, because an Unknown reason is read through the
+     generated lists readyUnknownHealthy/Converging/Failed and readyUnevaluated, never by name.
+  2b. Those three lists are exactly the JSON's Ready=Unknown reasons of each class.
+  2c. No consumer (the state define, the resources RESTAction, the header pill) names an Unknown
+     reason the JSON classes failed or converging: they read the lists.
   3. Every Ready reason portal.compositionStateDefs names (paused, unreadable, unknown) is in the JSON.
   4. portal.reasonActionsDefs (helm/portal/templates/_reason-actions.tpl, generated, included by no
      page yet), rendered by helm inside a single-quoted YAML string as a page would, and run by jq:
@@ -48,6 +49,8 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+PAGEHEADER = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'pageheader.composition-detail.yaml')
+RESOURCES = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'restaction.composition-resources.yaml')
 DEFS = os.path.join(REPO, 'helm', 'portal', 'templates', '_ready-reasons.tpl')
 STATE = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-state.tpl')
 JQ = os.environ.get('JQ', 'jq')
@@ -57,7 +60,7 @@ gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
 # What each Ready status can mean in the portal's states (check 2).
-EXPRESSIBLE = {'True': {'healthy'}, 'False': {'converging', 'failed'}, 'Unknown': {'converging', 'unevaluated'}}
+EXPRESSIBLE = {'True': {'healthy'}, 'False': {'converging', 'failed'}, 'Unknown': {'healthy', 'converging', 'failed', 'unevaluated'}}  # every class: the generated readyUnknown* lists carry them
 
 
 def read(path):
@@ -68,6 +71,83 @@ def read(path):
 def converging_keys(defs_text):
     m = re.search(r'def readyFalseConverging:\s*(\{.*?\});', defs_text)
     return json.loads(m.group(1)) if m else None
+
+
+def unevaluated_list(defs_text):
+    m = re.search(r'def readyUnevaluated:\s*(\[.*?\]);', defs_text)
+    return json.loads(m.group(1)) if m else None
+
+
+def check_unevaluated(doc, listed):
+    """readyUnevaluated is every Ready reason the JSON calls unevaluated, no more and no fewer."""
+    if listed is None:
+        return ['_ready-reasons.tpl: no readyUnevaluated definition found']
+    want = sorted({e['reason'] for e in doc['reasons'] if e['condition'] == 'Ready' and e['verdict'] == 'unevaluated' and e.get('reason')})
+    if not want:
+        return ['ready-reasons.json lists no unevaluated Ready reason, so readyUnevaluated tests nothing']
+    return [] if sorted(listed) == want else [f'readyUnevaluated {sorted(listed)} != the JSON\'s unevaluated Ready reasons {want}']
+
+
+# The resources RESTAction's one arm for the RUNTIMES' NotObserved and ObserveFailed (provider-runtime, unstructured-runtime), the
+# reading of every krateo kind that is not a composition. The table's NotObserved row is the composition's own, a different fact
+# with the same word, so this arm may name them; the composition arms read the generated lists.
+RUNTIME_ARM = 'elif $rr == "NotObserved" or $rr == "ObserveFailed" then'
+
+
+def unknown_lists(defs_text):
+    m = re.search(r'def readyUnknownHealthy:\s*(\[.*?\]); def readyUnknownConverging:\s*(\[.*?\]); def readyUnknownFailed:\s*(\[.*?\]);', defs_text)
+    return None if not m else {'healthy': json.loads(m.group(1)), 'converging': json.loads(m.group(2)), 'failed': json.loads(m.group(3))}
+
+
+def check_unknown(doc, listed):
+    """readyUnknown{Healthy,Converging,Failed} are the JSON's Ready=Unknown reasons of each class, no more and no fewer."""
+    if listed is None:
+        return ['_ready-reasons.tpl: no readyUnknownHealthy/Converging/Failed definitions found']
+    out = []
+    for verdict in ('healthy', 'converging', 'failed'):
+        want = sorted({e['reason'] for e in doc['reasons']
+                       if e['condition'] == 'Ready' and e['status'] == 'Unknown' and e['verdict'] == verdict and e.get('reason')})
+        if sorted(listed[verdict]) != want:
+            out.append(f'readyUnknown{verdict.title()} {sorted(listed[verdict])} != the JSON\'s Ready=Unknown reasons classed {verdict} {want}')
+    return out
+
+
+def check_consumers_name_no_class(doc, texts):
+    """No consumer names, as a quoted string, an Unknown reason the JSON classes failed or converging: it reads the lists."""
+    names = sorted({e['reason'] for e in doc['reasons'] if e['condition'] == 'Ready' and e['status'] == 'Unknown'
+                    and e['verdict'] in ('failed', 'converging') and e.get('reason')})
+    return [f'{label} names the Unknown reason "{n}", which the JSON classes failed or converging: read readyUnknown* instead'
+            for label, text in texts.items() for n in names if f'"{n}"' in text or f"'{n}'" in text]
+
+
+# The classes core-provider 2.13.162 gave the reasons that moved or arrived (issue #713), written out so a
+# regenerate that silently moved one fails here by name instead of passing because the JSON and the lists
+# moved together. (status, reason) -> the class, and the generated list that must hold it.
+PINNED = {
+    ('Unknown', 'ChildrenForbidden'): ('failed', 'readyUnknownFailed'),
+    ('False', 'CreateOutcomeUnknown'): ('converging', 'readyFalseConverging'),
+    ('Unknown', 'ChildrenNotObserved'): ('converging', 'readyUnknownConverging'),
+    ('Unknown', 'NotObserved'): ('converging', 'readyUnknownConverging'),
+    ('Unknown', 'ReconcileGracefullyPaused'): ('healthy', 'readyUnknownHealthy'),
+}
+
+
+def check_pinned(doc, defs_text, pinned=PINNED):
+    """Each PINNED reason is that class in the JSON, in its generated list, and in no other class's list."""
+    lists = {'readyFalseConverging': set(converging_keys(defs_text) or {})}
+    for name in ('readyFalseFailed', 'readyUnknownHealthy', 'readyUnknownConverging', 'readyUnknownFailed'):
+        m = re.search(r'def %s:\s*(\[.*?\]);' % name, defs_text)
+        lists[name] = set(json.loads(m.group(1))) if m else set()
+    out = []
+    for (status, reason), (verdict, listname) in pinned.items():
+        got = [e['verdict'] for e in doc['reasons'] if e['condition'] == 'Ready' and e['status'] == status and e.get('reason') == reason]
+        if got != [verdict]:
+            out.append(f'Ready={status}/{reason}: the JSON classes it {got}, the portal pins {verdict}')
+        if reason not in lists[listname]:
+            out.append(f'Ready={status}/{reason}: not in generated {listname}')
+        out += [f'Ready={status}/{reason}: also in generated {n}, which is another class' for n, v in lists.items()
+                if n != listname and reason in v and (n.startswith('readyFalse') == (status == 'False'))]
+    return out
 
 
 def named_reasons(state_text):
@@ -176,13 +256,39 @@ def controls(doc, named):
            lambda rs, i: rs[i].update(verdict='failed'))
     mutant('a converging Ready=False reason added', 0,
            lambda rs, i: rs.append({'condition': 'Ready', 'status': 'False', 'reason': 'NewReason2028', 'verdict': 'converging'}))
-    mutant('an Unknown reason reclassified failed', first(lambda e: e['status'] == 'Unknown'),
-           lambda rs, i: rs[i].update(verdict='failed'))
+    unk = unknown_lists(read(DEFS))
+    built = {v: sorted({e['reason'] for e in ready if e['status'] == 'Unknown' and e['verdict'] == v and e.get('reason')})
+             for v in ('healthy', 'converging', 'failed')}
+    if check_unknown(doc, built):
+        problems.append('control: the Unknown lists built from the JSON are refused')
+    for label, pred in (('a failed', lambda e: e['status'] == 'Unknown' and e['verdict'] == 'failed'),
+                        ('a converging', lambda e: e['status'] == 'Unknown' and e['verdict'] == 'converging'),
+                        ('a healthy', lambda e: e['status'] == 'Unknown' and e['verdict'] == 'healthy')):
+        at = first(pred)
+        if at is None:
+            problems.append(f'control: the JSON has no {label} Ready=Unknown reason to reclassify, so it tests nothing')
+            continue
+        for new in ('healthy', 'converging', 'failed', 'unevaluated'):
+            if new == doc['reasons'][at]['verdict']:
+                continue
+            d = copy.deepcopy(doc)
+            d['reasons'][at]['verdict'] = new
+            if not check_unknown(d, built):
+                problems.append(f'control: {label} Ready=Unknown reason reclassified {new}, against the lists built from the unchanged JSON, was NOT caught')
+    if not check_unknown(doc, {**built, 'failed': built['failed'][1:]}) or not check_unknown(doc, {**built, 'healthy': built['healthy'] + ['Extra2028']}):
+        problems.append('control: an Unknown list missing or adding a reason was NOT caught')
+    if check_consumers_name_no_class(doc, {'t': ''}) or not check_consumers_name_no_class(doc, {'t': 'x == "' + (built['failed'] or ['?'])[0] + '"'}):
+        problems.append('control: a consumer naming a failed Unknown reason was NOT caught')
     mutant('a reason the state rule names removed', first(lambda e: e['reason'] in named),
            lambda rs, i: rs.__setitem__(slice(None), [e for e in rs if not (e['condition'] == 'Ready' and e['reason'] == rs[i]['reason'])]))
     mutant('no Ready entries', 0, lambda rs, i: rs.__setitem__(slice(None), [e for e in rs if e['condition'] != 'Ready']))
     if not defs or not check(doc, dict(list(defs.items())[1:]), named):
         problems.append('control: a definition missing a converging key was NOT caught')
+    want_un = sorted({e['reason'] for e in ready if e['verdict'] == 'unevaluated' and e.get('reason')})
+    if check_unevaluated(doc, want_un):
+        problems.append('control: the unevaluated list built from the JSON is refused')
+    elif not check_unevaluated(doc, want_un[1:]) or not check_unevaluated(doc, want_un + ['Extra2028']):
+        problems.append('control: a readyUnevaluated list missing or adding a reason was NOT caught')
     if not named:
         problems.append('control: no Ready reason found named in portal.compositionStateDefs, so check 3 reads nothing')
     return problems
@@ -202,6 +308,14 @@ def main():
     named = named_reasons(read(STATE))
     problems = controls(doc, named)
     actions_defs = render_actions_defs()
+    _moved = copy.deepcopy(doc)
+    for e in _moved['reasons']:
+        if e['reason'] == 'ChildrenForbidden':
+            e['verdict'] = 'converging'
+    if not check_pinned(_moved, read(DEFS)):
+        problems.append('control: ChildrenForbidden reclassified to converging was NOT caught by the pinned classes')
+    if not check_pinned(doc, read(DEFS).replace('"CreateOutcomeUnknown": "Pending", ', '')):
+        problems.append('control: CreateOutcomeUnknown dropped from readyFalseConverging was NOT caught by the pinned classes')
     broken = {**tables, gen.CD: copy.deepcopy(tables[gen.CD])}
     broken[gen.CD]['reasons'][0]['action'] = 'not what the defs say'
     if not check_actions(actions_defs, broken):
@@ -210,9 +324,12 @@ def main():
         for p in problems:
             print(f'[FAIL] {p}')
         return len(problems)
-    print('[PASS] controls: a reclassified reason, an added converging reason, an Unknown reason that is failed, a removed '
+    print('[PASS] controls: a reclassified Unknown reason (each class to each other), a consumer naming one, a reclassified reason, an added converging reason, an Unknown reason that is failed, a removed '
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
-    failures = check(doc, defs, named) + check_actions(actions_defs, tables)
+    failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS))) + check_pinned(doc, read(DEFS))
+                + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
+                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, '')})
+                + check_actions(actions_defs, tables))
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

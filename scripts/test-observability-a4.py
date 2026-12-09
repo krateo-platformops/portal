@@ -17,7 +17,7 @@ EACH LISTING TAB (Reconciliation, Telemetry, Components, Traces):
   - the search (?q=, case-insensitive, trimmed): the rows, the counts and the figures follow it;
     every route the tab builds carries it; nothing matching is said, "No <thing> matches "<q>"."
 RECONCILIATION (obs-reconciliation): the state is compositions-list's railState; Needs attention is
-NotReady, Degraded, Children unreadable and Drift (compositionNeedsAttention), never Paused; with reconcile tracing, a composition is
+NotReady, Degraded and Drift (compositionNeedsAttention), never Paused; with reconcile tracing, a composition is
 dated from its reconcile spans (kind|ns|name, trace-only rows dropped) and Overdue when it has none
 in the window or none for 5 min; unreadable or empty traces date nothing and flag nothing; the
 full list's columns follow the data.
@@ -164,7 +164,7 @@ def recon_out(c, extras=None, spans=SPANS, lists=None, ch_down=False, crds=CDS):
     return gates.resolve(c.get('RESTAction', 'obs-reconciliation'), extras or {}, resp)
 
 
-CARD_MAP = {'failed': 'red', 'degraded': 'red', 'unreadable': 'orange', 'drift': 'orange', 'paused': 'gray',
+CARD_MAP = {'failed': 'red', 'degraded': 'orange', 'drift': 'orange', 'paused': 'gray',
             'unknown': 'gray', 'pending': 'blue', 'healthy': 'green'}
 
 
@@ -755,7 +755,7 @@ def check_recon_paused(on):
            (out['counts']['attention'], out['counts']['paused'], out['matched'], out['emptyText'],
             [s['caption'] for s in out['stats'] if s['title'] == 'Needs attention']),
            (0, 1, 0, 'No composition needs attention. 1 paused composition is under the Paused chip.',
-            ['nothing NotReady, degraded, drifted or unreadable']))
+            ['nothing NotReady, degraded or drifted']))
     expect(f, 'paused only: the Paused chip is there to point to', [(c['label'], c['count']) for c in out['chips'] if c['key'] == 'paused'], [('Paused', 1)])
     held2 = comp('Portal', 'krateo-system', 'held-2', '2026-09-01T10:00:00Z',
                  [cond('Ready', 'True', 'ReconcileGracefullyPaused'), cond('Synced', 'True', 'ReconcileSuccess')])

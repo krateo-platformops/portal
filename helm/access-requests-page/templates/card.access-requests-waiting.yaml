@@ -1,0 +1,45 @@
+{{/* "Waiting for a decision": the count, "Oldest first.", then the table, or one line when nothing is Pending. The count and the
+     choice between table and line come from the same read as the rows, so they cannot disagree. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-waiting-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Waiting for a decision
+    headerLeft: Oldest first.
+    extra: ""
+    variant: outlined
+    allowedResources:
+    - tables
+    - paragraphs
+    items:
+    - resourceRefId: access-requests-waiting
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.waitingCount // 0) | tostring }'
+  - forPath: items
+    expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
+  resourcesRefs:
+    items:
+    - id: access-requests-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-waiting
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: access-requests-none-waiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-none-waiting
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

@@ -3,7 +3,7 @@
 
   Every write of the rollout, from every control on step 5, is a merge PATCH of the ConfigMap `blueprint-rollout` in krateo-system (acmp's guard
   chart creates and guards it), setting flat keys `<name>.stage` (platform | selected | all) and, for Stage 2, `<name>.tenants` (a comma list of
-  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-rv` (acmp).
+  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-digest` (acmp).
 
   ROLLOUT IS RAISE-ONLY today: platform -> selected -> all. Lowering a stage, or taking a tenant off the Stage 2 list, is a WITHDRAW, and acmp's
   guard refuses it, because withdrawing a blueprint can prune the child's CompositionDefinition, CRD and instances. So nothing here writes a lower stage:
@@ -105,11 +105,11 @@ def eligibleTenants: ([ (.selfservices // empty) | [ . ] | flatten | .[] | strin
     <name>: unknown stage <new>; use platform, selected or all.
     <name>: lowering the stage from <old> to <new> is not allowed. Withdrawing a blueprint is not supported yet.
     <name>: removing the stage is not allowed. Withdrawing a blueprint is not supported yet.
-    <name>: the stage can be raised only after a passing test of the current blueprint record (last-test must be Passed for this version).
+    <name>: the stage can be raised only after a second admin approved a version that passed the sandbox test (last-test Passed and tested-digest equal to the approved digest).
     <name>: stage selected needs at least one tenant.
     <name>: these tenants do not exist: <names>.
     <name>: removing tenants from a rollout is not allowed: <names>. Withdrawing a blueprint is not supported yet.
-    <name>: last-test and tested-rv are written by the platform only.
+    <name>: last-test and tested-digest are written by the platform only.
     only rollout approvers can change a blueprint's stage or tenants.
   The apiserver's admission error wraps that with the policy's name (`krateo-blueprint-rollout:`, which contains the prefix, so the match must not start inside a longer name: it needs a character that cannot be part of one before it), so the error shows the text from the prefix on; any other failure is shown as it
   came. The input is the action's jq input: the response is `.response`. No single quote, so it can sit in a single-quoted YAML string.

@@ -1,0 +1,32 @@
+{{/* A failed sandbox test (S6 to S8 of the approved mockup): the sentence, and the reason AS RECORDED in a labelled monospace box (the rows, open by default). The reason is
+     `sandbox.reason` of blueprint-onboard-state: the runner's text, shown as plain text, never as markup. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: Sandbox test
+    rowsMonospace: true
+    rowsFold:
+      label: Reason, as recorded
+      open: true
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ .sandbox.alert.type // "error" }'
+  - forPath: description
+    expression: '${ .sandbox.alert.text // "" }'
+  - forPath: rows
+    expression: '${ [ (.sandbox.reason // empty) ] }'
+  resourcesRefs:
+    items: []

@@ -1,13 +1,17 @@
 {{/* WHO OPENS /blueprints/onboard. The page is an admin page: it calls the render service with a shared credential (blueprint-render-endpoint,
      not the caller's own) and writes the onboarding records, so it is admin-only by RBAC, not only by navigation. It lives in its own
-     namespace, and only the groups of `readerGroups` (admins) may list its page root and read its widgets. A group with no RoleBinding here
-     gets the denied view on a deep link. `list` cannot be narrowed by resourceNames, which is why the namespace is the boundary. */}}
-{{- range $g := .Values.readerGroups }}
----
+     namespace, and only `readerGroups` (admins) and `approverGroups` (the groups blueprint-rollout lets approve, which must equal its own list)
+     may list its page root and read its widgets. A group with no RoleBinding here gets the denied view on a deep link. `list` cannot be narrowed by
+     resourceNames, which is why the namespace is the boundary.
+     ONE Role, ONE RoleBinding: its subjects are readerGroups and approverGroups together, each group once; neither list replaces the other.
+     blueprint-rollout grants only in the namespaces it owns, so an approver who is not in readerGroups gets the page from here. This chart grants the page
+     and nothing else: the records, the rollout ConfigMap and the approver settings are blueprint-rollout's and the portal's roles. */}}
+{{- $groups := concat (.Values.readerGroups | default list) (.Values.approverGroups | default list) | uniq }}
+{{- if $groups }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-blueprint-onboarding-pages
+  name: read-blueprint-onboarding-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -27,14 +31,16 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-blueprint-onboarding-pages
+  name: read-blueprint-onboarding-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-blueprint-onboarding-pages
+  name: read-blueprint-onboarding-pages
 subjects:
+{{- range $g := $groups }}
 - kind: Group
   name: {{ $g }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}

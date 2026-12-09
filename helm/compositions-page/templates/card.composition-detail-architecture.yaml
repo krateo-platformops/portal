@@ -16,6 +16,10 @@ spec:
   widgetData:
     title: Topology
     titleVariant: eyebrow
+    {{/* The graph peeks: its first row, fading out, so it is clear there is more; one click opens it whole (frontend Card collapsedHeight) */}}
+    collapsedHeight: 260
+    expandLabel: Show full graph
+    collapseLabel: Hide graph
     variant: outlined
     items:
       - resourceRefId: row-composition-detail-architecture-body

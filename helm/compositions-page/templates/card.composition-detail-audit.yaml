@@ -1,0 +1,118 @@
+{{/* "Audit", in the Activity tab under Events: who changed this composition and when, from the audit
+     trail (composition-audit). One line per change, newest first: what was done and how it ended
+     ("Update", "Delete"), then who and when (UTC, as on /audit). A line opens /audit on
+     that change; "See all N in Audit →" when the month holds more than the eight shown. A change that did
+     not go through carries its outcome as a tag on the right ("denied · 403"), the only colour on the card.
+
+     A caller whose trail is not shared with them, or whose read failed, gets one sentence saying so,
+     never an empty month. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-audit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-audit
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Audit
+    titleVariant: eyebrow
+    variant: outlined
+    extra: last 30 days
+    allowedResources:
+      - listies
+      - paragraphs
+    items:
+      - resourceRefId: list-composition-detail-audit
+  widgetDataTemplate:
+    - forPath: extra
+      expression: '${ if .scope == "none" then "not shared with you" elif .failed then "could not be read" else "last 30 days" end }'
+    - forPath: items
+      expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "paragraph-composition-detail-audit-note" } ] else [ { resourceRefId: "list-composition-detail-audit" } ] end }'
+  resourcesRefs:
+    items:
+      - id: list-composition-detail-audit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-composition-detail-audit
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: paragraph-composition-detail-audit-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: paragraph-composition-detail-audit-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+---
+{{/* The changes, newest first. Colour marks an exception only: a failed change's tag red, a denied one's orange; a
+     change that went through has no tag. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-composition-detail-audit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-audit
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      ellipsis: true
+      primaryText: '{what}'
+      subPrimaryText: '{who}'
+      secondaryText: '{state}'
+      secondaryTextAsTag: true
+      navigateTo: '{href}'
+      color:
+        value: '{tone}'
+        map:
+          failure: red
+          denied: orange
+    footer: ""
+    footerNavigateTo: /audit?range=30d
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ (.auditHref // "/audit?range=30d") as $all | [ (.rows // [])[] | { what: .verb, state: (if .outcome == "success" or .outcome == "" then "" else .tag.label end), who: ((if .user != "" then .user else "no user (controller)" end) + " · " + .at + " UTC"), tone: .outcome, href: ($all + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri)) } ] }'
+    - forPath: footer
+      expression: '${ if (.total // 0) > ((.rows // []) | length) then "See all " + ((.total // 0) | tostring) + " in Audit →" else "" end }'
+    - forPath: footerNavigateTo
+      expression: '${ .auditHref // "/audit?range=30d" }'
+  resourcesRefs:
+    items: []
+---
+{{/* In place of the list: the trail is not shared with the caller, could not be read, or the month is empty. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: paragraph-composition-detail-audit-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: composition-audit
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ if .scope == "none" then "The audit trail of this namespace is not shared with you. An administrator grants it per namespace (list auditrecords.audit.krateo.io)." elif .failed then "The audit trail could not be read. The /audit page reads the same records." else "No changes to this composition in the last 30 days." end }'
+    - forPath: type
+      expression: '${ if .failed and .scope != "none" then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []

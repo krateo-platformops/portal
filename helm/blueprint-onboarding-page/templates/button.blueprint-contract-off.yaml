@@ -1,0 +1,47 @@
+{{/* Switch off (R3, R5): REMOVES `contract.version` from the record: a JSON merge PATCH (RFC 7386) whose data has that key set to null, which the apiserver reads as "delete the key" (the Approve form removes approved.usage the same way); it is not left as null or empty. Only switching off asks first, with R5's words: the write confirmation opens with this title, message and OK label. Independent of approval (no re-approval, approved.* is not in the request). A refusal is shown from its `blueprint-rollout:` prefix on, as a toast. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Switch off
+    type: link
+    clickActionId: switch-off
+    actions:
+      rest:
+      - id: switch-off
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        confirmation:
+          title: Switch off contract v2?
+          message: This removes contract.version from the record of the blueprint. The blueprint is then no longer opted in, and the platform stops treating it as a v2 blueprint. You can opt in again later.
+          okLabel: Switch off
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ .contract.offPatch }'
+  - forPath: actions.rest[0].confirmation.message
+    expression: '${ "This removes contract.version from the record of " + .name + ". The blueprint is then no longer opted in, and the platform stops treating it as a v2 blueprint. You can opt in again later." }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.contract.can == true and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

@@ -23,13 +23,12 @@ spec:
     - paragraphs
     - listies
     {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the one place that answers "is it OK, and if
-         not, what": the verdict, the desired-vs-actual bar, the counts, only the resources that need
-         attention, and this composition's incidents (decision: incidents INSIDE the Status card, not
+         not, what": the verdict, the desired-vs-actual bar, only the resources that need attention,
+         and this composition's incidents. The counts moved to the Resources and Reconcile panels beside it (card.composition-detail-summaries.yaml) (decision: incidents INSIDE the Status card, not
          above it). The Synced badge (extra) is unchanged. */}}
     items:
     - resourceRefId: composition-detail-status-verdict
     - resourceRefId: list-composition-detail-rail
-    - resourceRefId: composition-detail-status-facts
     - resourceRefId: list-composition-detail-problems
     - resourceRefId: composition-incidents
   {{/* Badge = the composition's REAL `Synced` condition (not a derived Converged/Reconciling label): */}}
@@ -47,7 +46,7 @@ spec:
        derived from that read (N of M missing, % match, the rail, the counts, the problems) would be a statement about
        resources that are not where it looks. So none of them is drawn: the Resources tab says where they are. */}}
   - forPath: items
-    expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | [ (if $remote then empty else "composition-detail-status-verdict" end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error" else empty end), (if $remote then empty else "list-composition-detail-rail", "composition-detail-status-facts", "list-composition-detail-problems" end), "composition-incidents" ] | map({resourceRefId: .}) }'
+    expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | [ (if $remote then empty else "composition-detail-status-verdict" end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error" else empty end), (if $remote then empty else "list-composition-detail-rail", "list-composition-detail-problems" end), "composition-incidents" ] | map({resourceRefId: .}) }'
   - forPath: extra
     expression: '${ (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Synced")) | .[0]) as $s | (($s.reason // "") == "ReconcilePaused" or ($s.reason // "") == "ReconcileGracefullyPaused") as $paused | (if $s == null then "Unknown" elif $paused then "Paused" elif $s.status == "True" then "Synced" else "NotSynced" end) as $base | if .workloadHealthy == false then ($base + " · Unhealthy") else $base end }'
   - forPath: extraStatus
@@ -78,12 +77,6 @@ spec:
       name: list-composition-detail-rail
       namespace: {{ $.Values.namespace }}
       resource: listies
-      verb: GET
-    - id: composition-detail-status-facts
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: composition-detail-status-facts
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
       verb: GET
     - id: list-composition-detail-problems
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -1,0 +1,36 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* The page's two tabs: People (today's two tables) and Agent clients. The open tab is kept in the address (?tab=<label>, the Tabs widget).
+     The labels carry no count: the Tabs widget keys the open tab, the deep link and the page state on the label, so a label that changes with the
+     count would lose the open tab on every decision. The counts are on the cards. */}}
+kind: Tabs
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-tabs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    allowedResources:
+    - flexes
+    items:
+    - label: People
+      resourceRefId: access-requests-tab-people
+    - label: Agent clients
+      resourceRefId: access-requests-tab-agent-clients
+  resourcesRefs:
+    items:
+    - id: access-requests-tab-people
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-tab-people
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: access-requests-tab-agent-clients
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-tab-agent-clients
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+{{- end }}
