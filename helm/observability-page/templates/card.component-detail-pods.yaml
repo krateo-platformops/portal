@@ -13,6 +13,7 @@ spec:
   keyExtras: [name]
   widgetData:
     title: Pods
+    titleKey: app.observability.component.pods
     titleVariant: eyebrow
     variant: outlined
     items:

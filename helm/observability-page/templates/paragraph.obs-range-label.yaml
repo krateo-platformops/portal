@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     text: 'Time range'
+    textKey: app.observability.range.label
     variant: eyebrow
   resourcesRefs:
     items: []

@@ -12,6 +12,7 @@ spec:
   keyExtras: [traceId]
   widgetData:
     title: Services
+    titleKey: app.observability.trace.services
     titleVariant: eyebrow
     variant: outlined
     items:

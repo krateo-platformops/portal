@@ -14,5 +14,6 @@ spec:
   keyExtras: [traceId]
   widgetData:
     markdown: "This diagram shows which services the request passed through, not how long each took. For timing, read the span list."
+    markdownKey: app.observability.trace.note
   resourcesRefs:
     items: []

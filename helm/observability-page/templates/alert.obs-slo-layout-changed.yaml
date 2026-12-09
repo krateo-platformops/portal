@@ -11,6 +11,8 @@ spec:
     type: warning
     showIcon: true
     title: 'No percentiles for this window'
+    titleKey: app.observability.slo-layout.title
     description: 'The latency buckets changed during this window, and a percentile over two bucket layouts would be made up. They come back once the older layout leaves the window. Shorter ranges show them already.'
+    descriptionKey: app.observability.slo-layout.description
   resourcesRefs:
     items: []

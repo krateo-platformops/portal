@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: ERROR and WARN lines
+    titleKey: app.observability.sp-log.levels
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

@@ -13,6 +13,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Top pods by memory
+    titleKey: app.observability.top-pods.title
     titleVariant: eyebrow
     variant: outlined
     extra: 'top pods · live'

@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Resolved-cache occupancy
+    titleKey: app.observability.sp-cache.occupancy
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

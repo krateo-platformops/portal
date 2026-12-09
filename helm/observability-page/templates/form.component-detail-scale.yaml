@@ -25,6 +25,7 @@ spec:
     buttonConfig:
       primary:
         label: Scale
+        labelKey: app.observability.component.scale
     actions:
       rest:
         - id: scale
@@ -34,6 +35,7 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           requireConfirmation: true
           successMessage: Replica count updated
+          successMessageKey: app.observability.component.scaled
           payloadToOverride:
             {{/* The Form submits {replicas: N}; the apiserver wants it under spec. Sent as a
                  merge patch so nothing else in the spec is touched. */}}

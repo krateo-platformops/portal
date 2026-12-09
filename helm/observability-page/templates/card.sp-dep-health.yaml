@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: Dep-tracker health
+    titleKey: app.observability.sp-dep.health
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

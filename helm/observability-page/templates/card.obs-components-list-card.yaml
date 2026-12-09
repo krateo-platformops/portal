@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Components
+    titleKey: app.observability.components.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: obs-components-view-chips

@@ -15,6 +15,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     title: GVRs stale over 1 h
+    titleKey: app.observability.sp-informer.stale
     xField: t
     yField: v
     colorField: series
@@ -38,6 +39,7 @@ spec:
       "y":
         tickCount: 4
         title: GVRs
+        titleKey: app.observability.axis.gvrs
     data: []
   widgetDataTemplate:
   - forPath: data

@@ -36,14 +36,19 @@ spec:
     columns:
     - valueKey: name
       title: Composition
+      titleKey: app.observability.columns.composition
     - valueKey: kind
       title: Type
+      titleKey: app.observability.columns.type
     - valueKey: reconciles
       title: Reconciles
+      titleKey: app.observability.columns.reconciles
     - valueKey: p95
       title: p95
+      titleKey: app.observability.columns.p95
     - valueKey: avg
       title: avg
+      titleKey: app.observability.columns.avg
     dataSource: []
   widgetDataTemplate:
   {{/* Rows already sorted slowest-first server-side. p95 tinted by threshold; avg stays */}}

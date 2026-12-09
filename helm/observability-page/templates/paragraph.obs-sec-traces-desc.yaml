@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     text: "The newest 200 spans in the time range, newest first. A span opens its trace."
+    textKey: app.observability.traces.description
     type: secondary
   resourcesRefs:
     items: []
