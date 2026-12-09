@@ -12,6 +12,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Evidence
+    titleKey: app.reviews.proposal-evidence.title
     titleVariant: eyebrow
     variant: outlined
     size: small

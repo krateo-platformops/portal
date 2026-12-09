@@ -28,6 +28,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Run review now
+    labelKey: app.reviews.run-now.label
     icon: fa-play
     type: primary
     size: middle

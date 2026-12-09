@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Kind not served
+    titleKey: app.reviews.kind-alert.title
     type: warning
     showIcon: true
   widgetDataTemplate:

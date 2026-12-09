@@ -12,6 +12,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Proposed by this run
+    titleKey: app.reviews.run-proposals.title
     titleVariant: eyebrow
     variant: outlined
     size: small

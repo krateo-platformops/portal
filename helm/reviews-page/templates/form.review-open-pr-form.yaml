@@ -30,16 +30,21 @@ spec:
         repository:
           type: string
           title: Repository
+          titleKey: app.reviews.open-pr-fields.repository-title
           description: Proposed by the model. Correct it if the change belongs elsewhere.
+          descriptionKey: app.reviews.open-pr-fields.repository-description
           pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
         file:
           type: string
           title: File
+          titleKey: app.reviews.open-pr-fields.file-title
           description: Path of the file in that repository.
+          descriptionKey: app.reviews.open-pr-fields.file-description
           pattern: '^[^/].*[^/]$'
     buttonConfig:
       primary:
         label: Open change request
+        labelKey: app.reviews.open-pr.label
     actions:
       rest:
         - id: open-pr
@@ -49,6 +54,7 @@ spec:
           headers:
             - 'Content-Type: application/json'
           successMessage: The change request was requested. It opens when the publish chain has run.
+          successMessageKey: app.reviews.open-pr.success
           ops:
             - resourceRefId: create-builder-publish
               payload: {}

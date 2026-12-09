@@ -12,10 +12,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Queries issued
+    titleKey: app.reviews.run-queries.title
     titleVariant: eyebrow
     variant: outlined
     size: small
     extra: "SQL as the service sent it, with the window"
+    extraKey: app.reviews.run-queries.extra
     items:
     - resourceRefId: review-run-queries-list
   resourcesRefs:

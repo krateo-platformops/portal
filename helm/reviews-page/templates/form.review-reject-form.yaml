@@ -25,11 +25,14 @@ spec:
         reason:
           type: string
           title: Reason (optional)
+          titleKey: app.reviews.reject-fields.reason-title
           description: Why this change should not be made. Kept on the proposal.
+          descriptionKey: app.reviews.reject-fields.reason-description
           maxLength: 1000
     buttonConfig:
       primary:
         label: Reject proposal
+        labelKey: app.reviews.reject.submit
     actions:
       rest:
         - id: reject
@@ -38,6 +41,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Proposal rejected
+          successMessageKey: app.reviews.reject.success
           payload:
             spec:
               decision:
