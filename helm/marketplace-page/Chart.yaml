@@ -31,8 +31,8 @@ annotations:
   # PLACEHOLDER, to be set to the frontend release that ships the app.marketplace.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
-  krateo.io/requires-frontend: ">= 1.8.191"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.marketplace.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text"
+  krateo.io/requires-frontend: ">= 1.8.192"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.marketplace.* entries, Italian for the person who picks it); a frontend before 1.8.192 (frontend #982, which also carries the search placeholder wording) shows the English text or an older wording"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
   # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
