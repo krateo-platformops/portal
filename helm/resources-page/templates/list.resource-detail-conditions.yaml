@@ -19,6 +19,7 @@ spec:
     split: false
     hideWhenEmpty: true
     header: Conditions
+    headerKey: app.resources.conditions.header
     itemTemplate:
       iconVariant: dot
       color:

@@ -23,6 +23,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: This resource is stuck waiting on an external create
+    titleKey: app.resources.create-pending.title
     type: warning
     showIcon: true
     description: >-

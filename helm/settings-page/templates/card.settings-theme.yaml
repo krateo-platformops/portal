@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Theme
+    titleKey: app.settings.theme.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: settings-theme-audit-link

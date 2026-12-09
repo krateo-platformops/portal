@@ -10,6 +10,7 @@ metadata:
 spec:
   widgetData:
     label: Add user
+    labelKey: app.settings.users.add
     type: primary
     icon: fa-plus
     clickActionId: settings-user-create-nav

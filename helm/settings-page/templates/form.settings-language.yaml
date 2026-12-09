@@ -28,8 +28,10 @@ spec:
     buttonConfig:
       primary:
         label: Save language
+        labelKey: app.settings.language.save
       secondary:
         label: Discard changes
+        labelKey: app.settings.form.discard
     items:
       - resourceRefId: settings-language-layout
     actions:
@@ -40,6 +42,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Default language saved
+          successMessageKey: app.settings.language.saved
           errorMessage: '${ if ((.response.code // 0) == 404 or (.response.reason // "") == "NotFound") then "The default language no longer exists, so nothing was saved. Reload the page and make your change again." else ("The default language was not saved. " + (.response.message // "")) end }'
           loading:
             display: true
@@ -47,8 +50,11 @@ spec:
             - { name: data.defaultLocale, value: '${ .json.defaultLocale }' }
           confirmation:
             title: Save the default language?
+            titleKey: app.settings.language.confirm-title
             message: This changes the default language for everyone on this Platform who has not chosen their own. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.language.confirm-message
             okLabel: Save language
+            okLabelKey: app.settings.language.save
   widgetDataTemplate:
     {{/* What the form opens with: the saved language, English when none is saved. */}}
     - forPath: initialValues
