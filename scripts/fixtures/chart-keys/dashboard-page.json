@@ -1,4 +1,5 @@
 {
+  "allowUnkeyed": {},
   "fields": {
     "Button/dashboard-ask-agentiko": {
       "label": "app.dashboard.ask-agentiko.label"
@@ -42,7 +43,12 @@
       "actions.rest[0].successMessage": "app.dashboard.customize.saved",
       "buttonConfig.primary.label": "app.dashboard.customize.save",
       "fieldHelp[0].text": "app.dashboard.customize.scope-help",
-      "notice": "app.dashboard.customize.notice"
+      "notice": "app.dashboard.customize.notice",
+      "stringSchema.properties.pinned.description": "app.dashboard.customize-fields.pinned-description",
+      "stringSchema.properties.pinned.title": "app.dashboard.customize-fields.pinned-title",
+      "stringSchema.properties.scope.title": "app.dashboard.customize-fields.scope-title",
+      "stringSchema.properties.sections.items.properties.visible.title": "app.dashboard.customize-fields.section-visible-title",
+      "stringSchema.properties.sections.title": "app.dashboard.customize-fields.sections-title"
     },
     "Listy/onboarding-empty": {
       "header": "app.dashboard.onboarding.header",
