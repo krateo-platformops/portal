@@ -12,6 +12,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: What you asked
+    titleKey: app.service-desk.request.asked-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

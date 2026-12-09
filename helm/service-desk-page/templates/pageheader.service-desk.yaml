@@ -30,6 +30,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Service desk
+    titleKey: app.service-desk.header.title
     {{/* No subtitle: the breadcrumb above the title says where this is, and the figures below say
          the rest (the /incidents dashboard's header). */}}
     allowedResources:

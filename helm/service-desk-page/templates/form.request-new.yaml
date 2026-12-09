@@ -71,9 +71,11 @@ spec:
     buttonConfig:
       primary:
         label: Raise request
+        labelKey: app.service-desk.new.submit
         icon: fa-paper-plane
       secondary:
         label: Cancel
+        labelKey: app.service-desk.new.cancel
         navigateTo: /service-desk
     actions:
       rest:
