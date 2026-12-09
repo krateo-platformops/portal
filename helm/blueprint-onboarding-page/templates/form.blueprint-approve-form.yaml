@@ -20,7 +20,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
@@ -45,8 +45,6 @@ spec:
         payloadToOverride:
         - { name: 'data["approved.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
-  - forPath: buttonConfig.primary.label
-    expression: '${ "Approve " + (.approval.version // "") }'
   - forPath: actions.rest[0].payload
     expression: '${ { data: .approval.payload } }'
   - forPath: actions.rest[0].onSuccessNavigateTo

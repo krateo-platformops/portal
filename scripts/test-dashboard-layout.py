@@ -10,22 +10,21 @@ WHAT IT GUARDS.
     layout; 403 or 404 is "not enabled" (Customize disabled with the note, no section has a menu). Any
     other failure is `unreadable`, said apart: it says nothing about the installation. Everything but a
     layout is the default layout, never an error.
-  - What comes out is always complete and safe: each chart section once, in the person's order; an id the
-    chart does not have is dropped, a new chart section takes its default place, a value of the wrong kind
-    is its default, a layout that does not parse is the default, a Namespace that is not a DNS label
-    never reaches the address.
-  - The page root places the person's sections in their order, minus the hidden, each folded or open as
-    they chose; "Pinned" first and only when something is pinned; the note for hidden sections counts only
-    sections that are always there; the default Namespace is the root's `queryDefaults`.
+  - What comes out is always complete and safe: each chart section once, in the chart's order (a section
+    has a fixed place); an id the chart does not have is dropped (the retired `needs`), a saved order or
+    `collapsed` is read past, a value of the wrong kind is its default, a layout that does not parse is the
+    default, a Namespace that is not a DNS label never reaches the address.
+  - The page is laid out as every root page: header, toolbar, stat cards, then one row with "Open issues" on
+    the left two thirds and the side column on the right; no Collapse anywhere. The root places the top
+    sections the person shows, the side column the side ones; "Pinned" only when something is pinned; the
+    note for hidden sections counts only sections that are always there; the default Namespace is the
+    root's `queryDefaults`. Where personalization is not enabled every section is shown.
   - Hiding is presentation only: a hidden section's own widget is unchanged and still computes.
-  - Every section menu item is a Button whose payload is the WHOLE new layout.json computed by the server
-    (hide, move, collapse), whose Undo puts back the stored layout.json exactly, and whose confirmation
-    (the words Agentiko's press asks with) names the change. Move up is not offered first, Move down last.
   - Agentiko and a person press the same control: `confirmAgentOnly` is on every write of the person's own
-    layout, and nothing else in this chart sets it.
-  - The Customize form: initial values from the layout, the submitted values produce the same layout the
-    quick actions would (a round trip changes nothing), no field name is on screen (the identifiers are
-    `hiddenFields`), and Reset removes the key (and can be undone).
+    layout (the Customize form and Reset), and nothing else in this chart sets it.
+  - The Customize form: initial values from the layout, a round trip changes nothing, no field name is on
+    screen (the identifiers are `hiddenFields`), sections are only shown or hidden (no reorder, no fold),
+    and Reset removes the key (and can be undone).
   - Pinned compositions are the caller's own list: one that is gone or hidden from them is a row saying
     "Not available", never its details.
   - Every widget, as authored and as resolved in every case, validates against the frontend CRDs (with
@@ -53,10 +52,13 @@ REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
 NS = 'krateo-system'
 LAYOUT_NS = 'krateo-user-layouts'
-IDS = ['guide', 'welcome', 'stats', 'health', 'tenants', 'capacity', 'needs', 'recent']
-ALWAYS = ['stats', 'health', 'needs', 'recent']
-LABELS = {'guide': 'Get started', 'welcome': 'Welcome cards', 'stats': 'Stat cards', 'health': 'Health of compositions', 'tenants': 'Tenants', 'capacity': 'Capacity in use',
-          'needs': 'Needs you', 'recent': 'Recent changes'}
+IDS = ['guide', 'welcome', 'stats', 'tenants', 'health', 'capacity', 'recent']
+ALWAYS = ['stats', 'health', 'recent']
+LABELS = {'guide': 'Get started', 'welcome': 'Welcome cards', 'tenants': 'Tenants', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
+          'recent': 'Recent changes'}
+# Where each section is placed, and by which widget: the root places the top ones, dashboard-side the side ones.
+TOP = {'guide': 'dashboard-guide', 'welcome': 'onboarding-empty', 'stats': 'dashboard-strip', 'tenants': 'dashboard-tenants'}
+SIDE = {'health': 'dashboard-side-health', 'capacity': 'dashboard-side-capacity', 'recent': 'dashboard-recent'}
 USER = 'dana'
 
 failures = []
@@ -188,8 +190,8 @@ def ra_in(layout=None, raw=None, error=None, user=USER, absent=False):
     return d
 
 
-def sec(i, visible=True, collapsed=False, order=None):
-    return {'id': i, 'visible': visible, 'collapsed': collapsed, 'order': IDS.index(i) if order is None else order}
+def sec(i, visible=True, order=None):
+    return {'id': i, 'visible': visible, 'order': IDS.index(i) if order is None else order}
 
 
 def doc(sections=None, pinned=None, namespaces=None):
@@ -252,12 +254,13 @@ def _():
 # --- 2. the three answers --------------------------------------------------------------------------------
 @case('the three answers: 200 with a layout, 200 without, 403 or 404')
 def _():
-    out = layout_out(layout=doc([sec('needs', order=0), sec('stats', visible=False, order=1)] + [sec(i, order=2 + n) for n, i in enumerate(['welcome', 'health', 'capacity', 'recent'])]))
+    out = layout_out(layout=doc([sec('recent', order=0), sec('stats', visible=False, order=1)] + [sec(i, order=2 + n) for n, i in enumerate(['welcome', 'health', 'capacity'])]))
     check('200 with a layout: ready', (out['state'], out['available']), ('ready', True))
-    check('200 with a layout: that order', order_of(out), ['needs', 'guide', 'stats', 'welcome', 'health', 'capacity', 'tenants', 'recent'])
+    check('200 with a layout: the chart\'s order whatever the saved one (a section has a fixed place)', order_of(out), IDS)
+    check('200 with a layout: its choices', [(s['id'], s['visible']) for s in out['sections']], [(i, i != 'stats') for i in IDS])
     out = layout_out()
     check('200 without layout.json: the default layout', (out['state'], out['available'], order_of(out), out['raw']), ('ready', True, IDS, ''))
-    check('default: all visible, none collapsed', [(s['visible'], s['collapsed']) for s in out['sections']], [(True, False)] * 8)
+    check('default: all visible, and a section is only its id and whether it shows', out['sections'], [{'id': i, 'visible': True} for i in IDS])
     for code in (403, 404):
         out = layout_out(error=STATUS(code))
         check(f'{code}: disabled, and the default layout', (out['state'], out['available'], order_of(out)), ('disabled', False, IDS))
@@ -272,12 +275,13 @@ def _():
 
 @case('what comes out is always complete and safe')
 def _():
-    out = layout_out(layout=doc([sec('recent', order=0), {'id': 'nonsense', 'visible': False, 'order': 1}, sec('stats', order=2)]))
-    check('an id the chart lacks is dropped; the rest keep the person\'s order, the new ones their default place',
-          order_of(out), ['recent', 'guide', 'welcome', 'stats', 'health', 'tenants', 'capacity', 'needs'])
+    out = layout_out(layout=doc([sec('recent', order=0), {'id': 'nonsense', 'visible': False, 'order': 1}, {'id': 'needs', 'visible': False, 'order': 2}, sec('stats', order=3)]))
+    check('an id the chart lacks is dropped (the retired `needs` too); the rest in the chart\'s order', order_of(out), IDS)
     check('every chart section exactly once', sorted(order_of(out)), sorted(IDS))
+    out = layout_out(layout={'sections': [{'id': 'health', 'visible': False, 'collapsed': True, 'order': 0}]})
+    check('a layout saved when sections folded: `collapsed` is read past, `visible` kept', out['sections'][IDS.index('health')], {'id': 'health', 'visible': False})
     out = layout_out(layout={'sections': [{'id': 'stats', 'visible': 'no', 'collapsed': 1, 'order': 'first'}]})
-    check('a value of the wrong kind is its default', [(s['visible'], s['collapsed']) for s in out['sections'] if s['id'] == 'stats'], [(True, False)])
+    check('a value of the wrong kind is its default', [s['visible'] for s in out['sections'] if s['id'] == 'stats'], [True])
     check('and the order stays the default', order_of(out), IDS)
     out = layout_out(layout={'sections': [sec('stats'), sec('stats', visible=False)]})
     check('a repeated id: the first wins', [s['visible'] for s in out['sections'] if s['id'] == 'stats'], [True])
@@ -327,230 +331,67 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-OPEN = {'guide': 'dashboard-section-guide', 'welcome': 'dashboard-section-welcome', 'stats': 'dashboard-section-stats', 'health': 'dashboard-section-health', 'tenants': 'dashboard-section-tenants',
-        'capacity': 'dashboard-section-capacity', 'needs': 'dashboard-needs-you', 'recent': 'dashboard-recent-changes'}
-FRAME = ['dashboard-page-header', 'dashboard-trial', 'dashboard-controls']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-controls', 'dashboard-strip', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer']
+SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity', 'dashboard-recent']
 
 
-TODAY = ['dashboard-page-header', 'dashboard-trial', 'onboarding-empty', 'dashboard-inbox-body', 'dashboard-recent-changes']
+def side(layout=None, **kw):
+    return [i['resourceRefId'] for i in resolved('dashboard-side', 'Flex', layout_out(layout=layout, **kw))['items']]
 
 
-@case('the root places today\'s dashboard when nothing is saved')
+@case('the root places the dashboard as every root page: header, toolbar, stat cards, the main row, the calm line')
 def _():
     items, root, _out = placed()
-    check('enabled, nothing saved: header, trial, the sections in the default order with the filter bar above the first inbox section and the calm line after Needs you',
-          items, ['dashboard-page-header', 'dashboard-trial', OPEN['guide'], OPEN['welcome'], 'dashboard-controls'] + [OPEN[i] for i in IDS[2:7]] + ['dashboard-footer', OPEN['recent']])
+    check('enabled, nothing saved', items, DEFAULT)
+    check('the side column: by source, health, capacity, recent changes', side(), SIDE_ALL)
     check('no default Namespace', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
     for state, err in (('not enabled (404)', STATUS(404)), ('forbidden (403)', STATUS(403)), ('unreadable', STATUS(500))):
-        items, _root, _out = placed(error=err)
-        check(f'{state}: exactly the dashboard as it was, item for item', items, TODAY)
-    check('anonymous (prewarm): the same', placed(user=None)[0], TODAY)
-    root_doc = named(DASH, 'Flex', 'page-dashboard')['spec']
-    check('the root declares the identity its answer depends on, and the layout as its data', (root_doc.get('identityContext'), root_doc['apiRef']['name']), (['username'], 'dashboard-layout'))
+        check(f'{state}: every section shown', (placed(error=err)[0], side(error=err)), (DEFAULT, SIDE_ALL))
+    check('anonymous (prewarm): the same', (placed(user=None)[0], side(user=None)), (DEFAULT, SIDE_ALL))
+    for name in ('page-dashboard', 'dashboard-side'):
+        w = named(DASH, 'Flex', name)['spec']
+        check(f'{name} declares the identity its answer depends on, and the layout as its data', (w.get('identityContext'), w['apiRef']['name']), (['username'], 'dashboard-layout'))
+    main = named(DASH, 'Row', 'dashboard-main')['spec']['widgetData']['items']
+    check('the main row: Open issues on two thirds, the side column on one, full width when narrow',
+          [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in main], [('dashboard-needs-list', 16, 24, 16), ('dashboard-side', 8, 24, 8)])
+    check('no folding panel anywhere on the page', sorted({d['kind'] for d in DASH if d.get('kind') in ('Collapse', 'Dropdown')}), [])
 
 
-def src(*keys, items=1):
-    return [{'key': k, 'inView': True, 'failed': False, 'items': items} for k in keys]
-
-
-# Inbox answers (the fields the placing conditions read) and compositions-list answers, per scenario.
-SCENARIOS = {
-    'everything': ({'sources': src('incidents', 'alerts', 'compositions'), 'facets': [{'show': True}], 'chips': [{'x': 1}], 'health': {'summary': 's'}, 'capacity': {'rows': []}}, {'list': [{'name': 'a'}]}),
-    'quiet': ({'sources': src('compositions', items=0), 'facets': [{'show': False}], 'chips': [], 'health': {'summary': 's'}, 'capacity': None, 'compositions': {}}, {'list': [{'name': 'a'}]}),
-    'one namespace': ({'sources': src('compositions'), 'facets': [{'show': False}], 'chips': [], 'health': {'summary': 's'}, 'capacity': {'rows': []}}, {'list': [{'name': 'a'}]}),
-    'no source in view': ({'sources': [], 'facets': [], 'chips': [], 'health': None, 'capacity': None}, {'list': [{'name': 'a'}]}),
-    'first run': ({'sources': src('incidents', 'alerts'), 'facets': [{'show': True}], 'chips': [], 'health': None, 'capacity': None}, {'list': []}),
-    'first run, no sources': ({'sources': [], 'facets': [], 'chips': [], 'health': None, 'capacity': None}, {'list': []}),
-}
-
-
-def wrapper_inner(name, kind, ds):
-    return [p['resourceRefId'] for p in resolved(name, kind, ds)['items']]
-
-
-def flattened(items, inbox, comps):
-    """The widgets a dashboard draws, in order, for a list of the root's items: a container opens into what it places,
-    a section into the widget it wraps, a section with no panel into nothing."""
-    out = []
-    for ref in items:
-        if ref in ('dashboard-controls', 'dashboard-footer', 'dashboard-inbox-body'):
-            kind = 'Flex'
-            sub = [i['resourceRefId'] for i in resolved(ref, kind, inbox)['items']]
-            # `dashboard-tenants` is placed by the body always and draws nothing for a caller who is not an admin
-            # (its own RESTAction's answer, test-dashboard-tenants.py), so it is not among what the dashboard draws.
-            out.extend([i for i in sub if i != 'dashboard-tenants'])
-        elif ref.startswith('dashboard-section-'):
-            base = ref.replace('-collapsed', '')
-            # The Tenants section reads its own RESTAction (dashboard-tenants), which answers a caller who is not an admin
-            # with nothing (test-dashboard-tenants.py): the dashboard of everyone else is what it was.
-            ds = comps if base.endswith('welcome') else ({} if base.endswith('tenants') else inbox)
-            panels = resolved(ref, 'Collapse', ds)['items']
-            out.extend([panels[0]['resourceRefId'].removesuffix('-body')] if panels else [])
-        elif ref == 'dashboard-tenants':
-            out.extend([])
-        elif ref in ('dashboard-needs-you', 'dashboard-needs-you-collapsed'):
-            # Its own jq builds a card per source with something for someone (tested by test-dashboard-inbox.py);
-            # it draws exactly when one source is failed or has items, the condition the old body placed it by.
-            out.extend(['dashboard-needs-you'] if any(s['inView'] and (s['failed'] or s['items'] > 0) for s in inbox['sources']) else [])
-        elif ref == 'onboarding-empty':
-            out.extend(['onboarding-empty'] if resolved(ref, 'Listy', comps)['dataSource'] else [])
-        else:
-            out.append(ref)
-    return out
-
-
-@case('where personalization is enabled and nothing is saved, the dashboard draws what it drew before, in the same order')
+@case('the root and the side column place the sections the person shows, and nothing else')
 def _():
-    for name, (inbox, comps) in SCENARIOS.items():
-        before = flattened(TODAY, inbox, comps)
-        after = flattened(placed()[0], inbox, comps)
-        check(f'{name}: the same widgets in the same order', after, before)
-        for state, err in (('not enabled', STATUS(404)), ('unreadable', STATUS(500))):
-            check(f'{name}, {state}: the same widgets in the same order', flattened(placed(error=err)[0], inbox, comps), before)
-
-
-@case('the root places their sections, their order, folded or open, minus the hidden')
-def _():
-    layout = doc([sec('needs', order=0), sec('recent', collapsed=True, order=1), sec('stats', visible=False, order=2),
-                  sec('welcome', order=3), sec('health', collapsed=True, order=4), sec('capacity', order=5)])
-    items, root, _out = placed(layout)
-    check('order, folded variants, the hidden one absent, the note for it; the filter bar above the first inbox section, the calm line right after Needs you',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-controls', 'dashboard-needs-you', 'dashboard-footer', 'dashboard-section-guide', 'dashboard-recent-changes-collapsed',
-                  'dashboard-section-welcome', 'dashboard-section-health-collapsed', 'dashboard-section-tenants', 'dashboard-section-capacity', 'dashboard-hidden-note'])
-    items, _r, _o = placed(doc([sec('needs', visible=False, order=0)] + [sec(i, order=n + 1) for n, i in enumerate([x for x in IDS if x != 'needs'])]))
-    check('Needs you hidden: the calm line stays at its place', items.index('dashboard-footer'), items.index('dashboard-section-guide') - 1)
-    items, _r, _o = placed(doc([sec(i, visible=(i == 'welcome'), order=n) for n, i in enumerate(IDS)]))
-    check('no inbox section shown: the filter bar still has a place', 'dashboard-controls' in items, True)
+    layout = doc([sec('stats', visible=False), sec('welcome'), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
+    items, _root, _out = placed(layout)
+    check('stat cards hidden: not placed; the hidden note for it and recent changes',
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-controls', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer', 'dashboard-hidden-note'])
+    check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
+    items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
+    check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
+          ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned comes first, before every section', items[:4], ['dashboard-page-header', 'dashboard-trial', 'dashboard-pinned', OPEN['guide']])
+    check('Pinned under the guide and the welcome cards, above the toolbar, only when something is pinned', items[:6],
+          ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'onboarding-empty', 'dashboard-pinned', 'dashboard-controls'])
+    check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
-    allrefs = {r['id'] for r in named(DASH, 'Flex', 'page-dashboard')['spec']['resourcesRefs']['items']}
-    for layout in (doc(), layout):
-        got, _r, _o = placed(layout)
-        check('every placed widget is a ref of the root', [i for i in got if i not in allrefs], [])
+    for wname, layout_ in (('page-dashboard', doc()), ('page-dashboard', layout), ('dashboard-side', doc()), ('dashboard-side', layout)):
+        allrefs = {r['id'] for r in named(DASH, 'Flex', wname)['spec']['resourcesRefs']['items']}
+        got = [i['resourceRefId'] for i in resolved(wname, 'Flex', layout_out(layout=layout_))['items']]
+        check(f'{wname}: every placed widget is one of its refs', [i for i in got if i not in allrefs], [])
 
 
 @case('every section id agrees across the chart')
 def _():
     doc_ra = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
-    check('the layout RESTAction knows exactly the chart\'s sections', re.search(r'def ids: (\[.*?\]);', doc_ra).group(1), json.dumps(IDS).replace('", "', '", "'))
-    for i in IDS:
-        for suffix in ('', '-collapsed'):
-            name = OPEN[i] + suffix
-            named(DASH, 'Collapse', name)
-        named(DASH, 'Dropdown', f'dashboard-menu-{i}')
-        for a in ('hide', 'up', 'down', 'collapse'):
-            named(DASH, 'Button', f'dashboard-act-{i}-{a}')
-    check('the open and folded copies differ only in which panel starts open',
-          [(named(DASH, 'Collapse', OPEN[i])['spec']['widgetData']['defaultActiveKey'] != [],
-            named(DASH, 'Collapse', OPEN[i] + '-collapsed')['spec']['widgetData']['defaultActiveKey'])
-           for i in IDS], [(True, [])] * 8)
-
-
-# --- 4. the section menus -------------------------------------------------------------------------------
-def menu(i, layout=None, **kw):
-    out = layout_out(layout=layout, **kw)
-    return [x['resourceRefId'].split(f'dashboard-act-{i}-')[1] for x in resolved(f'dashboard-menu-{i}', 'Dropdown', out)['items']]
-
-
-@case('a section menu offers what can be done, and nothing where personalization is not enabled')
-def _():
-    check('a middle section', menu('health'), ['hide', 'up', 'down', 'collapse'])
-    check('the first: no Move up', menu('guide'), ['hide', 'down', 'collapse'])
-    check('the last: no Move down', menu('recent'), ['hide', 'up', 'collapse'])
-    layout = doc([sec('stats', visible=False)] + [sec(i, order=n + 1) for n, i in enumerate([x for x in IDS if x != 'stats'])])
-    check('the first VISIBLE one is first, a hidden one above it does not count', menu('guide', layout), ['hide', 'down', 'collapse'])
-    check('a hidden section has no menu (it is not drawn)', menu('stats', layout), [])
-    for label, kw in (('not enabled', {'error': STATUS(404)}), ('forbidden', {'error': STATUS(403)}), ('unreadable', {'error': STATUS(500)}), ('no identity', {'user': None})):
-        check(f'{label}: no section has a menu', [menu(i, **kw) for i in IDS], [[] for _ in IDS])
-    check('Pinned has Unpin all, only when something is pinned and the layout is usable',
-          [[x['resourceRefId'] for x in resolved('dashboard-menu-pinned', 'Dropdown', layout_out(layout=lay, **kw))['items']]
-           for lay, kw in ((doc(pinned=[{'kind': 'A', 'namespace': 'n', 'name': 'm'}]), {}), (doc(), {}), (None, {'error': STATUS(403)}))],
-          [['dashboard-act-pinned-clear'], [], []])
-    for i in IDS:
-        w = named(DASH, 'Dropdown', f'dashboard-menu-{i}')['spec']
-        check(f'{i}: the menu\'s Buttons are mounted before it opens (Agentiko presses them), and its data is the caller\'s',
-              (w['widgetData']['keepMounted'], w.get('identityContext')), (True, ['username']))
-
-
-# --- 5. the actions -------------------------------------------------------------------------------------
-def button(i, a, layout=None, **kw):
-    out = layout_out(layout=layout, **kw)
-    data = resolved(f'dashboard-act-{i}-{a}', 'Button', out)
-    return data, data['actions']['rest'][0], out
-
-
-def stored_doc(action):
-    return json.loads(action['payload']['data']['layout.json'])
-
-
-@case('hide, move and collapse each compute the whole new layout')
-def _():
-    layout = doc([sec('stats', order=0), sec('health', collapsed=True, order=1), sec('welcome', visible=False, order=2),
-                  sec('needs', order=3), sec('capacity', order=4), sec('recent', order=5), sec('guide', order=6)],
-                 pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a'])
-    _d, act, out = button('health', 'hide', layout)
-    new = stored_doc(act)
-    check('hide: that section is hidden, nothing else changes', [(s['id'], s['visible'], s['collapsed'], s['order']) for s in new['sections']],
-          [('stats', True, False, 0), ('health', False, True, 1), ('welcome', False, False, 2), ('needs', True, False, 3), ('capacity', True, False, 4), ('tenants', True, False, 5), ('recent', True, False, 6), ('guide', True, False, 7)])
-    check('hide: the pins and the default Namespace are carried', (new['pinned'], new['scope'], new['version']), ([{'kind': 'App', 'namespace': 'a', 'name': 'b'}], {'namespaces': ['team-a']}, 1))
-    _d, act, _o = button('health', 'collapse', layout)
-    check('collapse: a folded section is expanded', [s['collapsed'] for s in stored_doc(act)['sections'] if s['id'] == 'health'], [False])
-    _d, act, _o = button('stats', 'collapse', layout)
-    check('collapse: an open section is folded', [s['collapsed'] for s in stored_doc(act)['sections'] if s['id'] == 'stats'], [True])
-    _d, act, _o = button('needs', 'up', layout)
-    check('up: swaps with the visible neighbour, passing the hidden one (the hidden one keeps its place in the list)',
-          [s['id'] for s in stored_doc(act)['sections']], ['stats', 'needs', 'welcome', 'health', 'capacity', 'tenants', 'recent', 'guide'])
-    _d, act, _o = button('health', 'down', layout)
-    new = stored_doc(act)
-    check('down: swaps with the next visible one', [s['id'] for s in new['sections']], ['stats', 'needs', 'welcome', 'health', 'capacity', 'tenants', 'recent', 'guide'])
-    check('the new document\'s order is the place in the array', [s['order'] for s in new['sections']], list(range(8)))
-    _d, act, _o = button('guide', 'down', layout)
-    check('a move with nowhere to go changes nothing', [s['id'] for s in stored_doc(act)['sections']], ['stats', 'health', 'welcome', 'needs', 'capacity', 'tenants', 'recent', 'guide'])
-    new = stored_doc(button('stats', 'hide', None)[1])
-    check('from the default layout (no key stored), each of them writes a complete document', sorted(s['id'] for s in new['sections']), sorted(IDS))
-
-
-@case('every action is the person\'s own write: audited, undoable, and confirmed only when an agent presses it')
-def _():
-    layout = doc()
-    for i in IDS:
-        for a in ('hide', 'up', 'down', 'collapse'):
-            data, act, out = button(i, a, layout)
-            tag = f'{i}/{a}'
-            check(f'{tag}: a merge PATCH target and the person\'s-own flag', (act['type'], act['resourceRefId'], act['confirmAgentOnly'], act['headers']), ('rest', 'layout-cm', True, []))
-            check(f'{tag}: the payload is only data["layout.json"], a string', list(act['payload']), ['data'])
-            check(f'{tag}: ...a JSON document', isinstance(json.loads(act['payload']['data']['layout.json']), dict), True)
-            check(f'{tag}: Undo puts the stored layout.json back exactly', act['undo'], {'restore': [{'name': 'data["layout.json"]', 'value': out['raw']}]})
-            conf = act['confirmation']
-            check(f'{tag}: the words Agentiko\'s press asks with', (conf['title'], conf['okLabel']), ('Agentiko wants to change your dashboard', 'Allow'))
-            check(f'{tag}: they name the change and where it is saved', (LABELS[i] in conf['message'], conf['message'].endswith('Saved to your account.')), (True, True))
-            check(f'{tag}: the toast says what was saved', (LABELS[i] in act['successMessage'], act['successMessage'].endswith('Saved to your account.')), (True, True))
-            check(f'{tag}: no field name on screen', [k for k in re.findall(r'layout\.json|\bvisible\b|data\[|\bsections\b|\bpayload\b|\bkind\b', conf['message'] + act['successMessage'] + data['label'])], [])
-    stored = {'version': 1, 'sections': [sec('stats', collapsed=True)] + [sec(i, order=n + 1) for n, i in enumerate(IDS[:1] + IDS[2:])], 'pinned': [], 'scope': {'namespaces': []}}
-    raw = json.dumps(stored)
-    _d, act, out = button('stats', 'hide', raw=raw)
-    check('Undo restores the stored text byte for byte, whatever it holds', act['undo']['restore'][0]['value'], raw)
-    check('the collapse Button says which it will do', (button('stats', 'collapse', raw=raw)[0]['label'], button('health', 'collapse', raw=raw)[0]['label']),
-          ('Expand by default', 'Collapse by default'))
-    check('...and the toast says it', ('start expanded' in button('stats', 'collapse', raw=raw)[1]['successMessage'], 'start collapsed' in button('health', 'collapse', raw=raw)[1]['successMessage']), (True, True))
-
-
-@case('the write goes to the caller\'s own ConfigMap, by name, and to nothing else')
-def _():
-    out = layout_out()
-    for name, kind in [('dashboard-act-stats-hide', 'Button'), ('dashboard-customize-form', 'Form'), ('dashboard-customize-reset', 'Button'), ('dashboard-act-pinned-clear', 'Button')]:
-        refs = [r for r in refs_of(name, kind, out) if r.get('id') == 'layout-cm']
-        check(f'{name}: one ref, a PATCH of the caller\'s ConfigMap', refs, [{'id': 'layout-cm', 'apiVersion': 'v1', 'resource': 'configmaps', 'namespace': LAYOUT_NS, 'name': f'dashboard-{sha16(USER)}', 'verb': 'PATCH'}])
-        check(f'{name}: no ref without an identity', [r for r in refs_of(name, kind, layout_out(user=None)) if r.get('id') == 'layout-cm'], [])
-    for d in DASH:
-        if d.get('kind') == 'Button' or d.get('kind') == 'Form':
-            tpl = d['spec'].get('resourcesRefsTemplate') or []
-            for t in tpl:
-                check(f'{d["metadata"]["name"]}: only ever PATCHes', t['template']['verb'], 'PATCH')
-    users = {'dana': sha16('dana'), 'sam': sha16('sam')}
-    check('two people never share a ConfigMap name', len(set(users.values())), 2)
+    check('the layout RESTAction knows exactly the chart\'s sections', re.search(r'def ids: (\[.*?\]);', doc_ra).group(1), json.dumps(IDS))
+    check('every section has its place, top or side', sorted(list(TOP) + list(SIDE)), sorted(IDS))
+    root_refs = {r['id']: r for r in named(DASH, 'Flex', 'page-dashboard')['spec']['resourcesRefs']['items']}
+    side_refs = {r['id']: r for r in named(DASH, 'Flex', 'dashboard-side')['spec']['resourcesRefs']['items']}
+    check('the top sections are the root\'s refs', [w in root_refs for w in TOP.values()], [True] * len(TOP))
+    check('the side sections are the side column\'s refs', [w in side_refs for w in SIDE.values()], [True] * len(SIDE))
+    for w in list(TOP.values()) + list(SIDE.values()):
+        ref = root_refs.get(w) or side_refs.get(w)
+        kind = {'listies': 'Listy', 'flexes': 'Flex', 'cards': 'Card'}[ref['resource']]
+        named(DASH, kind, w)
 
 
 @case('only the person\'s own layout writes carry confirmAgentOnly')
@@ -560,8 +401,22 @@ def _():
         text = json.dumps(d['spec'])
         if 'confirmAgentOnly' in text:
             flagged.append(d['metadata']['name'])
-    want = sorted([f'dashboard-act-{i}-{a}' for i in IDS for a in ('hide', 'up', 'down', 'collapse')] + ['dashboard-act-pinned-clear', 'dashboard-customize-form', 'dashboard-customize-reset'])
-    check('exactly the layout writers', sorted(flagged), want)
+    check('exactly the layout writers', sorted(flagged), ['dashboard-customize-form', 'dashboard-customize-reset'])
+
+
+@case('the write goes to the caller\'s own ConfigMap, by name, and to nothing else')
+def _():
+    out = layout_out()
+    for name, kind in [('dashboard-customize-form', 'Form'), ('dashboard-customize-reset', 'Button')]:
+        refs = [r for r in refs_of(name, kind, out) if r.get('id') == 'layout-cm']
+        check(f'{name}: one ref, a PATCH of the caller\'s ConfigMap', refs, [{'id': 'layout-cm', 'apiVersion': 'v1', 'resource': 'configmaps', 'namespace': LAYOUT_NS, 'name': f'dashboard-{sha16(USER)}', 'verb': 'PATCH'}])
+        check(f'{name}: no ref without an identity', [r for r in refs_of(name, kind, layout_out(user=None)) if r.get('id') == 'layout-cm'], [])
+    for d in DASH:
+        if d.get('kind') == 'Button' or d.get('kind') == 'Form':
+            for t in d['spec'].get('resourcesRefsTemplate') or []:
+                check(f'{d["metadata"]["name"]}: only ever PATCHes', t['template']['verb'], 'PATCH')
+    users = {'dana': sha16('dana'), 'sam': sha16('sam')}
+    check('two people never share a ConfigMap name', len(set(users.values())), 2)
 
 
 # --- 6. Customize --------------------------------------------------------------------------------------
@@ -595,9 +450,9 @@ COULDNT = "Personalization couldn't be loaded"
 def _():
     readers = [d for d in DASH if d.get('apiVersion', '').startswith('widgets.templates.krateo.io')
                and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
-    check('the readers are the root, the Customize button, the writers, the menus and the note',
-          sorted({d['metadata']['name'] for d in readers if not d['metadata']['name'].startswith(('dashboard-act-', 'dashboard-menu-'))}),
-          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-hidden-note', 'page-dashboard'])
+    check('the readers are the root, the side column, the Customize button, the writers and the note',
+          sorted(d['metadata']['name'] for d in readers),
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-hidden-note', 'dashboard-side', 'page-dashboard'])
     for d in readers:
         check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
               d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
@@ -612,7 +467,7 @@ def _():
 def _():
     for m in MARKERS:
         items, root, _out = placed_from(m)
-        check(f'{m["reason"]}: today\'s dashboard, item for item', items, TODAY)
+        check(f'{m["reason"]}: every section shown', (items, [i['resourceRefId'] for i in resolved('dashboard-side', 'Flex', m)['items']]), (DEFAULT, SIDE_ALL))
         check(f'{m["reason"]}: no default Namespace, as for any default', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
         d = resolved('dashboard-customize', 'Button', m)
         check(f'{m["reason"]}: Customize disabled with the reason', (d['disabled'], d['tooltip']), (True, COULDNT))
@@ -628,16 +483,8 @@ def _():
 @case('the other layout readers draw nothing, and say nothing false, when the layout cannot be computed')
 def _():
     for m in MARKERS:
-        for s in IDS:
-            check(f'{m["reason"]}: the {s} menu has no item', resolved(f'dashboard-menu-{s}', 'Dropdown', m)['items'], [])
-        check(f'{m["reason"]}: the Pinned menu has no item', resolved('dashboard-menu-pinned', 'Dropdown', m)['items'], [])
         check(f'{m["reason"]}: the hidden note is empty', resolved('dashboard-hidden-note', 'Paragraph', m)['text'], '')
         check(f'{m["reason"]}: no writer has anything to patch', refs_of('dashboard-customize-reset', 'Button', m), [])
-        for s in IDS:
-            for a in ('hide', 'up', 'down', 'collapse'):
-                resolved(f'dashboard-act-{s}-{a}', 'Button', m)
-                check(f'{m["reason"]}: act {s}/{a} patches nothing', [r for r in refs_of(f'dashboard-act-{s}-{a}', 'Button', m) if r.get('id') == 'layout-cm'], [])
-        resolved('dashboard-act-pinned-clear', 'Button', m)
         resolved('dashboard-customize-reset', 'Button', m)
         form = resolved('dashboard-customize-form', 'Form', m)
         check(f'{m["reason"]}: the form opens empty', form['initialValues'], {'sections': [], 'pinned': [], 'scope': []})
@@ -657,26 +504,25 @@ def payload_of(values):
 
 @case('the Customize form: initial values, the payload, and a round trip that changes nothing')
 def _():
-    layout = doc([sec('needs', order=0), sec('recent', collapsed=True, order=1), sec('stats', visible=False, order=2),
-                  sec('welcome', order=3), sec('tenants', order=4), sec('health', order=5), sec('capacity', order=6), sec('guide', order=7)],
+    layout = doc([sec('guide'), sec('welcome'), sec('stats', visible=False), sec('tenants'), sec('health'), sec('capacity'), sec('recent')],
                  pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}], namespaces=['team-a', 'team-b'])
     out = layout_out(layout=layout)
     form = resolved('dashboard-customize-form', 'Form', out)
     iv = form['initialValues']
-    check('the sections, in the person\'s order, with names the person knows', [(s['label'], s['visible'], s['collapsed']) for s in iv['sections']],
-          [('Needs you', True, False), ('Recent changes', True, True), ('Stat cards', False, False), ('Welcome cards', True, False), ('Tenants', True, False), ('Health of compositions', True, False), ('Capacity in use', True, False), ('Get started', True, False)])
+    check('the sections, in the page\'s order, with names the person knows', [(s['label'], s['visible']) for s in iv['sections']],
+          [('Get started', True), ('Welcome cards', True), ('Stat cards', False), ('Tenants', True), ('Health of compositions', True), ('Capacity in use', True), ('Recent changes', True)])
     check('pins are `Kind/namespace/name`, the default Namespaces a list', (iv['pinned'], iv['scope']), (['App/team-a/one'], ['team-a', 'team-b']))
     sent = payload_of(form_values(iv))
     check('a round trip with no edit writes back what the layout holds', sent, {**layout, 'sections': layout['sections']})
     iv2 = form_values(iv)
-    iv2['sections'][0], iv2['sections'][1] = iv2['sections'][1], iv2['sections'][0]
     iv2['sections'][2]['visible'] = True
+    iv2['sections'][6]['visible'] = False
     iv2['pinned'] = ['App/team-a/one', 'Db/team-b/two']
     iv2['scope'] = []
     sent = payload_of(iv2)
-    check('an edit: the order is the rows\' order, the switches their values',
+    check('an edit: the switches are their values',
           [(s['id'], s['visible'], s['order']) for s in sent['sections']],
-          [('recent', True, 0), ('needs', True, 1), ('stats', True, 2), ('welcome', True, 3), ('tenants', True, 4), ('health', True, 5), ('capacity', True, 6), ('guide', True, 7)])
+          [('guide', True, 0), ('welcome', True, 1), ('stats', True, 2), ('tenants', True, 3), ('health', True, 4), ('capacity', True, 5), ('recent', False, 6)])
     check('an edit: pins and scope', (sent['pinned'], sent['scope']), ([{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}, {'kind': 'Db', 'namespace': 'team-b', 'name': 'two'}], {'namespaces': []}))
     check('a pin name containing a slash survives', payload_of({**iv, 'pinned': ['App/ns/a/b']})['pinned'], [{'kind': 'App', 'namespace': 'ns', 'name': 'a/b'}])
     action = form['actions']['rest'][0]
@@ -689,9 +535,9 @@ def _():
     form = named(DASH, 'Form', 'dashboard-customize-form')['spec']['widgetData']
     schema = json.loads(form['stringSchema'])
     rows = schema['properties']['sections']['items']['properties']
-    check('the switches say what they do', (rows['visible']['title'], rows['collapsed']['title']), ('Show', 'Collapsed by default'))
-    check('the section list is a fixed, reorderable list titled by the section name; its identifiers are not drawn',
-          form['objectFields'], [{'path': 'sections', 'displayField': 'label', 'reorderable': True, 'fixedRows': True, 'hiddenFields': ['id', 'label']}])
+    check('one switch per section, and it says what it does', {k: v.get('title') for k, v in rows.items() if k not in ('id', 'label')}, {'visible': 'Show'})
+    check('the section list is a fixed list, not reorderable (a section has its place), titled by the section name; its identifiers are not drawn',
+          form['objectFields'], [{'path': 'sections', 'displayField': 'label', 'fixedRows': True, 'hiddenFields': ['id', 'label']}])
     check('every drawn field has a title the person reads', [p.get('title') for k, p in schema['properties'].items()],
           ['Sections', 'Pinned compositions', 'Default Namespace'])
     check('the pins and the Namespaces are closed pick-lists from RESTActions the caller may read',
@@ -747,10 +593,9 @@ def _():
     check('no layout, no pins: no rows', pinned_out(None, comps)['rows'], [])
     paused = pinned_out(doc(pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'p'}]), [comp('App', 'team-a', 'p', reason='ReconcilePaused')])
     check('a paused one is Paused and not an exception', (paused['rows'][0]['state'], paused['rows'][0]['tone']), ('Paused', ''))
-    section = resolved('dashboard-pinned', 'Collapse', out)
-    check('the section: Pinned, counted, with its own menu, open', ([(p['key'], p['label'], p['count'], p['extraRefId']) for p in section['items']], section['defaultActiveKey']),
-          ([('pinned', 'Pinned', 4, 'dashboard-menu-pinned')], ['pinned']))
-    check('no rows, no section', resolved('dashboard-pinned', 'Collapse', {'rows': []})['items'], [])
+    card = resolved('dashboard-pinned', 'Card', out)
+    check('the card: Pinned, as every card of the page', (card['title'], card['variant'], [i['resourceRefId'] for i in card['items']]), ('Pinned', 'outlined', ['dashboard-pinned-list']))
+    check('its list is the rows', resolved('dashboard-pinned-list', 'Listy', out)['dataSource'], out['rows'])
     ra = named(DASH, 'RESTAction', 'dashboard-pinned')['spec']
     check('the compositions are listed under the caller\'s own access', [(s['name'], bool(s.get('userAccessFilter'))) for s in ra['api']], [('layoutCm', False), ('crds', True), ('allCompositions', True)])
 
@@ -775,15 +620,15 @@ def _():
 @case('a hidden section is not skipped: its widget has no layout to read')
 def _():
     for i in IDS:
-        w = named(DASH, 'Collapse', OPEN[i])['spec']
-        # the guide is the one section drawn per caller (it reads the caller's own namespace); it still reads no layout
+        name = TOP.get(i) or SIDE[i]
+        w = next(d for d in DASH if d.get('metadata', {}).get('name') == name and d.get('apiVersion', '').startswith('widgets'))['spec']
         check(f'{i}: the section widget declares no identity, so it is the same for everyone and the same hidden or not',
               ('identityContext' in w, 'dashboard-layout' in json.dumps(w.get('apiRef'))), (i == 'guide', False))
     for d in [d for d in DASH if 'spec' in d]:
-        if d['kind'] in ('Collapse', 'Card', 'Listy', 'Descriptions', 'Paragraph') and 'identityContext' not in d['spec']:
+        if d['kind'] in ('Flex', 'Card', 'Listy', 'Descriptions', 'Paragraph') and 'identityContext' not in d['spec']:
             api = d['spec'].get('apiRef', {}).get('name')
             check(f'{d["metadata"]["name"]}: reads no layout without a declared identity', api in ('dashboard-layout', 'dashboard-pinned'), False)
-    guide = ('dashboard-section-guide', 'dashboard-section-guide-collapsed', 'dashboard-guide-steps')
+    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps')
     declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
     reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned'))
     check('every widget that reads the layout declares identityContext: [username], and no other does', declared, reads)
@@ -792,18 +637,17 @@ def _():
 @case('what each section shows is the inbox\'s decision, not the layout\'s')
 def _():
     def items(name, ds):
-        return resolved(name, 'Collapse', ds)['items']
+        return [i['resourceRefId'] for i in resolved(name, 'Flex', ds)['items']]
     src = lambda *keys: [{'key': k, 'inView': True, 'failed': False, 'items': 0} for k in keys]  # noqa: E731
-    check('stat cards: a panel when a source is in view, none when no source is', (len(items('dashboard-section-stats', {'sources': src('alerts')})), len(items('dashboard-section-stats', {'sources': []}))), (1, 0))
-    check('health: needs the compositions source and its read', (len(items('dashboard-section-health', {'sources': src('compositions'), 'health': {'summary': '1 paused · 9 in all'}})),
-                                                                 len(items('dashboard-section-health', {'sources': src('alerts'), 'health': {'summary': 'x'}})),
-                                                                 len(items('dashboard-section-health', {'sources': src('compositions'), 'health': None}))), (1, 0, 0))
-    check('health: the summary line is the panel\'s', items('dashboard-section-health', {'sources': src('compositions'), 'health': {'summary': '1 paused · 9 in all'}})[0]['extra'], '1 paused · 9 in all')
-    check('capacity: only when the inbox has capacity (one Namespace)', (len(items('dashboard-section-capacity', {'sources': [], 'capacity': {'rows': []}})), len(items('dashboard-section-capacity', {'sources': [], 'capacity': None}))), (1, 0))
-    check('welcome: only while the caller owns no composition', (len(items('dashboard-section-welcome', {'list': []})), len(items('dashboard-section-welcome', {'list': [{'name': 'x'}]}))), (1, 0))
-    for i in ('stats', 'health', 'capacity', 'welcome'):
-        panel = items(f'dashboard-section-{i}', {'sources': src('compositions'), 'health': {'summary': ''}, 'capacity': {'rows': []}, 'list': []})[0]
-        check(f'{i}: the section carries its own menu and the widget it wraps', (panel['key'], panel['label'], panel['extraRefId']), (i, LABELS[i], f'dashboard-menu-{i}'))
+    strip = named(DASH, 'Listy', 'dashboard-strip')['spec']['widgetData']
+    check('stat cards: nothing drawn when no source is in view', (strip['hideWhenEmpty'], resolved('dashboard-strip', 'Listy', {'sources': []})['dataSource']), (True, []))
+    check('health: needs the compositions source and its read', (items('dashboard-side-health', {'sources': src('compositions'), 'health': {'summary': '1 paused · 9 in all'}}),
+                                                                 items('dashboard-side-health', {'sources': src('alerts'), 'health': {'summary': 'x'}}),
+                                                                 items('dashboard-side-health', {'sources': src('compositions'), 'health': None})), (['dashboard-health'], [], []))
+    check('capacity: only when the inbox has capacity (one Namespace)', (items('dashboard-side-capacity', {'capacity': {'rows': []}}), items('dashboard-side-capacity', {'capacity': None})), (['dashboard-capacity'], []))
+    check('by source: only when something needs someone', (items('dashboard-side-by-source', {'needs': {'count': 2}}), items('dashboard-side-by-source', {'needs': {'count': 0}}), items('dashboard-side-by-source', {})),
+          (['dashboard-needs-by-source-card'], [], []))
+    check('welcome: only while the caller owns no composition', (len(resolved('onboarding-empty', 'Listy', {'list': []})['dataSource']) > 0, resolved('onboarding-empty', 'Listy', {'list': [{'name': 'x'}]})['dataSource']), (True, []))
 
 
 # --- 9. every widget against the CRDs ------------------------------------------------------------------------
@@ -850,7 +694,7 @@ def crd_case(crds_dir):
         validate(f'authored {d["kind"]} {d["metadata"]["name"]}', d)
     layouts = {
         'default': dict(),
-        'personal': dict(layout=doc([sec('needs', order=0), sec('recent', collapsed=True, order=1), sec('stats', visible=False, order=2), sec('welcome', order=3), sec('health', order=4), sec('capacity', order=5)],
+        'personal': dict(layout=doc([sec('welcome'), sec('stats', visible=False), sec('health'), sec('capacity'), sec('recent', visible=False)],
                                     pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}], namespaces=['team-a'])),
         'not enabled': dict(error=STATUS(404)),
         'unreadable': dict(error=STATUS(500)),
@@ -865,10 +709,10 @@ def crd_case(crds_dir):
             doc_['spec']['widgetData'] = resolved(d['metadata']['name'], d['kind'], out)
             validate(f'resolved[{case_name}] {d["kind"]} {d["metadata"]["name"]}', doc_)
     pinned = pinned_out(layouts['personal']['layout'], [comp('App', 'team-a', 'one')])
-    for name in ('dashboard-pinned',):
-        d = copy.deepcopy(named(DASH, 'Collapse', name))
-        d['spec']['widgetData'] = resolved(name, 'Collapse', pinned)
-        validate(f'resolved Collapse {name}', d)
+    for name, kind in (('dashboard-pinned', 'Card'), ('dashboard-pinned-list', 'Listy')):
+        d = copy.deepcopy(named(DASH, kind, name))
+        d['spec']['widgetData'] = resolved(name, kind, pinned)
+        validate(f'resolved {kind} {name}', d)
     del mine
     return counted[0]
 

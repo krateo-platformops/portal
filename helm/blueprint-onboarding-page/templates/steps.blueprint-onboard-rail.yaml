@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, step, url, version]
+  keyExtras: [name, run, step, url, version]
   identityContext: [username]
   apiRef:
     name: blueprint-onboard-state
@@ -19,11 +19,13 @@ spec:
     items:
     - { eyebrow: Step 1, title: Register, description: Pinned }
     - { eyebrow: Step 2, title: Validate, description: Render and values schema }
-    - { eyebrow: Step 3, title: Sandbox test, description: Fresh sandbox }
+    - { eyebrow: Step 3, title: Sandbox test, description: Fresh namespace }
     - { eyebrow: Step 4, title: Approve, description: Who and when }
     - { eyebrow: Step 5, title: Expose to tenants, description: Three stages }
   widgetDataTemplate:
+  - forPath: current
+    expression: '${ if .step == "sandbox" then 2 elif .step == "approve" then 3 else 0 end }'
   - forPath: items
-    expression: '${ [ { eyebrow: "Step 1", title: "Register", description: (if .state == "failed" then "Not registered" elif .state == "registered" then "Pinned" else "Chart and version" end), status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }, { eyebrow: "Step 2", title: "Validate", description: "Render and values schema", status: "wait" }, { eyebrow: "Step 3", title: "Sandbox test", description: "Fresh sandbox", status: "wait" }, { eyebrow: "Step 4", title: "Approve", description: "Who and when", status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) }, { eyebrow: "Step 5", title: "Expose to tenants", description: "Three stages", status: (if .step == "expose" then "process" else "wait" end) } ] }'
+    expression: '${ [ { eyebrow: "Step 1", title: "Register", description: (if .state == "failed" then "Not registered" elif .state == "registered" then "Pinned" else "Chart and version" end), status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }, { eyebrow: "Step 2", title: "Validate", description: "Render and values schema", status: (if .step == "sandbox" or .step == "approve" then "finish" else "wait" end) }, { eyebrow: "Step 3", title: "Sandbox test", description: "Fresh namespace", status: (if .step == "sandbox" then (.sandbox.railStatus // "process") elif .step == "approve" then "finish" else "wait" end) }, { eyebrow: "Step 4", title: "Approve", description: "Who and when", status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) }, { eyebrow: "Step 5", title: "Expose to tenants", description: "Three stages", status: (if .step == "expose" then "process" else "wait" end) } ] }'
   resourcesRefs:
     items: []

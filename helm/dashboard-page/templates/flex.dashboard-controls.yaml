@@ -1,7 +1,5 @@
-{{/* THE FILTER BAR AND THE ACTIVE-FILTER CHIPS, from dashboard-inbox, above the sections. They were the head
-     of the inbox body, which also held the sections themselves; the sections are widgets of their own now
-     (the person places, hides and folds them), so what is left of the body is these two and the calm line
-     (flex.dashboard-footer.yaml). Each is placed only when it has something to say:
+{{/* THE TOOLBAR: the filter bar and the active-filter chips, from dashboard-inbox, above the stat cards
+     and the main row, where every root page has its toolbar. Each is placed only when it has something to say:
        - the filter bar, when the source facet shows (two or more sources have items, or a source is
          picked; decision Q2) - otherwise one Select with one value would be a control that does nothing;
        - the active-filter chips, when a filter is applied.
@@ -14,7 +12,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}

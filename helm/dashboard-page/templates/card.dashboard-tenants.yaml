@@ -5,11 +5,10 @@
        empty       one sentence: no Namespace carries the tenant label;
        unreadable  one sentence with the reason, never "no tenants".
      dashboard-tenants (the RESTAction) answers `show` only to a caller who may list every composition kind
-     cluster-wide, so for anyone else the section Collapse below holds no panel and draws nothing: no frame, no
+     cluster-wide, so for anyone else the Flex below places nothing and draws nothing: no frame, no
      "admins only" line.
-     WHERE IT IS PLACED. In a person's layout it is the section `tenants` (collapse.dashboard-sections.yaml: hide,
-     move, fold, after Health of compositions). Where personalization is not enabled the root is today's dashboard,
-     and the inbox body places `dashboard-tenants` (the same Collapse, with no menu) after the Health card.
+     WHERE IT IS PLACED. The section `tenants` (_layout.tpl): a person may hide it in Customize; the page root places
+     `dashboard-tenants` (below) full width under the stat cards.
      QUOTA CELLS are `meter` cells (frontend 1.8.181): the reading ("7.5 of 8 cores") above a thin bar filled to used/limit, neutral,
      and orange when ANY one of the tenant's Namespaces has passed 90% of its limit (the tooltip says so). A resource with no
      quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
@@ -22,7 +21,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
@@ -71,7 +70,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
@@ -134,7 +133,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
@@ -164,7 +163,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
@@ -185,7 +184,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
@@ -200,10 +199,11 @@ spec:
   resourcesRefs:
     items: []
 ---
-{{/* THE SECTION WHERE PERSONALIZATION IS NOT ENABLED: the same Collapse, with no section menu (there is no layout to
-     change). Placed by dashboard-inbox-body after the Health card; a Collapse with no panel draws nothing, so a
-     caller who is not an admin sees today's dashboard. */}}
-kind: Collapse
+{{/* THE SECTION: `tenants` in the person's layout (_layout.tpl), placed by the page root full width under the stat cards
+     (the table has seven columns: the side third is too narrow for it). This Flex places the card only when
+     dashboard-tenants answers `show` (a caller who may list every composition kind cluster-wide); for anyone else it
+     holds nothing and draws nothing: no frame, no "admins only" line. The card says the summary in its header. */}}
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: dashboard-tenants
@@ -211,18 +211,51 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
-    defaultActiveKey: [tenants]
+    vertical: true
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.show // false) == true then [ { key: "tenants", label: "Tenants", resourceRefId: "dashboard-tenants-body", extra: (.summary // "") } ] else [] end }'
+    expression: '${ if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-tenants-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenants-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenants-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-tenants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Tenants
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: dashboard-tenants-body
+  widgetDataTemplate:
+  - forPath: extra
+    expression: '${ (.summary // "") }'
   resourcesRefs:
     items:
     - id: dashboard-tenants-body

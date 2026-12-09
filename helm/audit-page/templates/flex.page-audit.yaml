@@ -46,6 +46,7 @@ spec:
     items:
     - resourceRefId: audit-page-header
     - resourceRefId: audit-toolbar
+    - resourceRefId: audit-active-search
     - resourceRefId: audit-stats
     - resourceRefId: audit-main
   resourcesRefs:
@@ -61,6 +62,12 @@ spec:
       name: audit-toolbar
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: audit-active-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-active-search
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET
     - id: audit-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

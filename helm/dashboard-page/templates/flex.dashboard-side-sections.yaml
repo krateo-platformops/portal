@@ -1,0 +1,41 @@
+{{/* The side cards that have something to draw only on some data, each in a Flex that places its card
+     then and nothing otherwise (a Flex with no item draws nothing), on dashboard-inbox:
+       by-source  something needs someone (the donut of "Open issues" by the page it comes from)
+       health     the compositions source is in view and its read worked
+       capacity   ?projects names exactly one Namespace (dashboard-inbox's `capacity` is null otherwise) */}}
+{{- $ns := $.Values.namespace }}
+{{- $wraps := list
+  (dict "name" "dashboard-side-by-source" "card" "dashboard-needs-by-source-card" "cond" "((.needs.count // 0) > 0)")
+  (dict "name" "dashboard-side-health" "card" "dashboard-health" "cond" "(.health != null and any((.sources // [])[]; .inView and .key == \"compositions\"))")
+  (dict "name" "dashboard-side-capacity" "card" "dashboard-capacity" "cond" "(.capacity != null)") }}
+{{- range $w := $wraps }}
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $w.name }}
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $ns }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if {{ $w.cond }} then [ { resourceRefId: {{ $w.card | quote }} } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: {{ $w.card }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $w.card }}
+      namespace: {{ $ns }}
+      resource: cards
+      verb: GET
+{{- end }}
