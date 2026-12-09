@@ -23,6 +23,9 @@ spec:
       - markdowns
     vertical: true
     gap: middle
+    {{/* Centred, so the sign-in line sits under the 560px card, in the card's column. The card keeps
+         its own width (a capped Card fills its container up to maxWidth). */}}
+    align: center
     items:
       - resourceRefId: request-access-card
       {{/* Under the card, and still there when the form's Result replaces the form (mockup 1.4). */}}
