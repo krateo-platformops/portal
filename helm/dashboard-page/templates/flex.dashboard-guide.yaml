@@ -49,6 +49,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Get started
+    titleKey: app.dashboard.guide.title
     titleVariant: eyebrow
     variant: outlined
     extra: ""
