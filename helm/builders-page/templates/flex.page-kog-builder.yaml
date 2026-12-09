@@ -42,11 +42,13 @@ spec:
     items:
     - resourceRefId: controller-builder-page-header
     - resourceRefId: controller-builder-toolbar
+    - resourceRefId: controller-builder-active-search
     - resourceRefId: controller-builder-stats
     - resourceRefId: controller-builder-main
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-page-header" "resource" "pageheaders") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-toolbar" "resource" "rows") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-active-search" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-stats" "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-main" "resource" "rows") | nindent 4 }}

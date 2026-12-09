@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""lint-search-chips — every page search shows what it is searching for, the same way (2026-12-04).
+
+A page with a search (an Input writing ?q=) draws the active search as one removable chip under its
+toolbar: "Search: <q> ×". /blueprints searched and showed nothing, while /compositions drew the chip;
+the reader could not tell a narrowed grid from a full one.
+
+For every chart with an Input whose queryParam is q, the rendered chart must mount (be referenced from a
+widget's resourcesRefs) a Listy that draws that chip, either:
+  - from the request extras (no apiRef): its dataSource expression is evaluated here with jq —
+    no search: no chip; a search: one removable "Search: <q>" chip whose link keeps every other param
+    and drops q; or
+  - from its RESTAction's chips (apiRef): that RESTAction, in any chart, builds a "Search: " chip.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import glob
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+JQ = os.environ.get('JQ', 'jq')
+
+
+def render(chart_dir):
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', chart_dir, copy], check=True)
+        chart = os.path.join(copy, 'Chart.yaml')
+        with open(chart, encoding='utf-8') as handle:
+            text = handle.read().replace('CHART_VERSION', '0.0.0')
+        with open(chart, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    return [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict)]
+
+
+def jq(program, data):
+    out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def main():
+    charts = {os.path.basename(os.path.dirname(c)): render(os.path.dirname(c)) for c in sorted(glob.glob(os.path.join(ROOT, 'helm', '*', 'Chart.yaml')))}
+    ra_chips = {d['metadata']['name'] for docs in charts.values() if docs for d in docs
+                if d.get('kind') == 'RESTAction' and '\\"Search: \\"' in json.dumps(d.get('spec', {}))}
+    bad = []
+    searched = 0
+    for chart, docs in charts.items():
+        if not docs:
+            continue
+        inputs = [d for d in docs if d.get('kind') == 'Input' and ((d.get('spec') or {}).get('widgetData') or {}).get('queryParam') == 'q']
+        if not inputs:
+            continue
+        searched += 1
+        mounted = {i.get('name') for d in docs for i in (((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or [])}
+        listies = [d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] in mounted]
+        ok = False
+        for listy in listies:
+            spec = listy['spec']
+            expr = next((t['expression'] for t in spec.get('widgetDataTemplate') or [] if t.get('forPath') == 'dataSource'), '')
+            if 'apiRef' in spec:
+                if spec['apiRef'].get('name') in ra_chips and 'chips' in expr:
+                    ok = True
+                continue
+            if '"Search: "' not in expr:
+                continue
+            program = expr.strip()[2:-1]
+            keys = spec.get('keyExtras') or []
+            other = next((k for k in keys if k not in ('q', 'spotlight')), None)
+            name = listy['metadata']['name']
+            if jq(program, {}) != []:
+                bad.append(f'{chart}/{name}: draws a chip without a search')
+                continue
+            extras = {'q': '  web app  '}
+            if other:
+                extras[other] = 'x y'
+            got = jq(program, extras)
+            if len(got) != 1 or got[0].get('label') != 'Search: web app' or got[0].get('removable') is not True:
+                bad.append(f'{chart}/{name}: the chip is not one removable "Search: web app": {got}')
+                continue
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(got[0].get('href', '')).query)
+            if 'q' in query or (other and query.get(other) != ['x y']):
+                bad.append(f'{chart}/{name}: removing the search must drop q and keep {other}: {got[0].get("href")}')
+                continue
+            ok = True
+        if not ok:
+            bad.append(f'{chart}: has a search ({inputs[0]["metadata"]["name"]}) but mounts no "Search: <q>" chip')
+    for b in bad:
+        print('FAIL', b)
+    print(f'search chips: {searched} charts with a search, {len(bad)} failure(s)')
+    return 1 if bad or searched == 0 else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

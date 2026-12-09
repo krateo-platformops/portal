@@ -60,7 +60,7 @@ def render():
         text = open(chart).read().replace('CHART_VERSION', '0.0.1')
         open(chart, 'w').write(text)
         done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s', 'templates/restaction.dashboard-guide.yaml',
-                               '-s', 'templates/collapse.dashboard-sections.yaml', '-s', 'templates/steps.dashboard-guide-steps.yaml'],
+                               '-s', 'templates/flex.dashboard-guide.yaml', '-s', 'templates/steps.dashboard-guide-steps.yaml'],
                               capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
@@ -261,25 +261,26 @@ def main():
     # --- the section and its steps
     def named(kind, name):
         return next(d for d in DOCS if d['kind'] == kind and d['metadata']['name'] == name)
-    ids = {}
-    for suffix, active in (('', ['guide']), ('-collapsed', [])):
-        c = named('Collapse', f'dashboard-section-guide{suffix}')
-        check(f'section{suffix}: per caller, takes the page filter keys, reads the guide', (c['spec'].get('identityContext'), c['spec']['keyExtras'], c['spec']['apiRef']['name']), (['username'], ['projects', 'source'], 'dashboard-guide'))
-        check(f'section{suffix}: starts {"open" if active else "folded"}', c['spec']['widgetData']['defaultActiveKey'], active)
-        e = c['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
-        check(f'section{suffix}: the menu and the body are its refs', sorted(r['id'] for r in c['spec']['resourcesRefs']['items']), ['dashboard-guide-steps', 'dashboard-menu-guide'])
-        ids[suffix] = e
-    e = ids['']
-    placed = jq(e, run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL))[0]
-    check('section placed for a tenant, with the progress in the header', [(p['key'], p['label'], p['extra'], p['resourceRefId'], p['extraRefId']) for p in placed],
-          [('guide', 'Get started', '6 of 6 steps', 'dashboard-guide-steps', 'dashboard-menu-guide')])
-    check('progress counts the checkable steps only (the manual and child steps are not)', [p['extra'] for p in jq(e, run(U, sk(U, 'krateo-a'), access=FULL))[0]], ['5 of 6 steps'])
+    sec = named('Flex', 'dashboard-guide')
+    card = named('Card', 'dashboard-guide-card')
+    for label, w in (('section', sec), ('card', card)):
+        check(f'{label}: per caller, takes the page filter keys, reads the guide', (w['spec'].get('identityContext'), w['spec']['keyExtras'], w['spec']['apiRef']['name']), (['username'], ['projects', 'source', 'state', 'view'], 'dashboard-guide'))
+    check('section: places the card, and only it', [r['id'] for r in sec['spec']['resourcesRefs']['items']], ['dashboard-guide-card'])
+    check('card: titled, the steps its body', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]), ('Get started', ['dashboard-guide-steps']))
+    e = sec['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    x = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extra')['expression'].strip()[2:-1]
+    tenant = run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL)
+    check('section placed for a tenant, with the progress in the card header', ([p['resourceRefId'] for p in jq(e, tenant)[0]], jq(x, tenant)[0]),
+          (['dashboard-guide-card'], '6 of 6 steps'))
+    check('progress counts the checkable steps only (the manual and child steps are not)', jq(x, run(U, sk(U, 'krateo-a'), access=FULL))[0], '5 of 6 steps')
     adm = [acc('list', '', resource='*')]
     erroring = jq(RA['spec']['filter'], {'username': U, 'guide': guide_stage(), 'adminError': [{'message': 'rbac evaluation failed'}]})[0]
-    check('an erroring admin stage still shows the guide', [p['key'] for p in jq(e, erroring)[0]], ['guide'])
+    shown = lambda out: [p['resourceRefId'] for p in jq(e, out)[0]] == ['dashboard-guide-card']
+    check('an erroring admin stage still shows the guide', shown(erroring), True)
     check('a platform admin is not shown the guide (frame 6c)', jq(e, run(U, admin=adm))[0], [])
-    check('a caller the admin check says is not an admin is', [p['key'] for p in jq(e, run(U, admin=[{**adm[0], 'allowed': False}]))[0]], ['guide'])
-    check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', [p['extra'] for p in jq(e, run(U, 'UNSET'))[0]], ['1 of 6 steps'])
+    check('a caller the admin check says is not an admin is', shown(run(U, admin=[{**adm[0], 'allowed': False}])), True)
+    newbie = run(U, 'UNSET')
+    check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', (shown(newbie), jq(x, newbie)[0]), (True, '1 of 6 steps'))
     check('an unreadable guide: nothing is drawn', jq(e, run(U, 'UNSET', None))[0], [])
     steps = named('Steps', 'dashboard-guide-steps')
     check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
