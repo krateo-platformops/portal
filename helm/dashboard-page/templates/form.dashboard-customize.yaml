@@ -1,14 +1,12 @@
 {{- $sections := include "dashboard.sections" . | fromJsonArray }}
 {{- $labels := list }}
 {{- range $s := $sections }}{{ $labels = append $labels (printf "%q: %q" $s.id $s.label) }}{{ end }}
-{{- $defs := include "dashboard.layoutDefs" . }}
 {{/* THE CUSTOMIZE FORM: every personal setting of the dashboard, on one form. Saved as one write: a merge
      PATCH of the caller's own ConfigMap, `data["layout.json"]`, built by the server's jq from the values.
 
-       Sections            each section once, in the order shown: Show, Collapsed by default, Move up and
-                           Move down (the Form's `reorderable` list, with the identifier carried but not
-                           drawn: "No field names on screen"). The chart fixes the sections, so there is
-                           no Add and no Remove.
+       Sections            each section once, in the order the page draws them: Show (with the identifier
+                           carried but not drawn: "No field names on screen"). The chart fixes the sections
+                           and their places (_layout.tpl), so there is no Add, no Remove and no reorder.
        Pinned compositions the compositions the caller may see (dashboard-pin-options), several, in the
                            order picked.
        Default Namespace   the Namespace(s) to show on the first landing of a session when the address does
@@ -27,7 +25,7 @@ metadata:
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   identityContext: [username]
   apiRef:
     name: dashboard-layout
@@ -42,11 +40,10 @@ spec:
       primary:
         label: Save
         labelKey: app.dashboard.customize.save
-    stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show"},"collapsed":{"type":"boolean","title":"Collapsed by default"}}}},"pinned":{"type":"array","title":"Pinned compositions","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","items":{"type":"string"}}}}'
+    stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show"}}}},"pinned":{"type":"array","title":"Pinned compositions","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","items":{"type":"string"}}}}'
     objectFields:
     - path: sections
       displayField: label
-      reorderable: true
       fixedRows: true
       hiddenFields: [id, label]
     autocomplete:
@@ -78,10 +75,10 @@ spec:
         - 'Content-Type: application/merge-patch+json'
         payloadToOverride:
         - name: 'data["layout.json"]'
-          value: '${ { version: 1, sections: [ .json.sections | to_entries[] | { id: .value.id, visible: (.value.visible // false), order: .key, collapsed: (.value.collapsed // false) } ], pinned: [ (.json.pinned // [])[] | split("/") | select(length >= 3) | { kind: .[0], namespace: .[1], name: (.[2:] | join("/")) } ], scope: { namespaces: (.json.scope // []) } } | tojson }'
+          value: '${ { version: 1, sections: [ .json.sections | to_entries[] | { id: .value.id, visible: (.value.visible // false), order: .key } ], pinned: [ (.json.pinned // [])[] | split("/") | select(length >= 3) | { kind: .[0], namespace: .[1], name: (.[2:] | join("/")) } ], scope: { namespaces: (.json.scope // []) } } | tojson }'
   widgetDataTemplate:
   - forPath: initialValues
-    expression: '${ (.sections = (.sections // []) | .pinned = (.pinned // []) | .scope = (.scope // { namespaces: [] })) as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible, collapsed: .collapsed } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
+    expression: '${ (.sections = (.sections // []) | .pinned = (.pinned // []) | .scope = (.scope // { namespaces: [] })) as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
   - forPath: actions.rest[0].undo
     expression: '${ { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } }'
   resourcesRefs:

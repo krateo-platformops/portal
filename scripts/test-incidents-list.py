@@ -471,7 +471,7 @@ def check_layout():
     f = []
     out = resolve(responses(), {})
     expect(f, 'the page', items_of('Flex', 'page-incidents', out),
-           ['incidents-page-header', 'incidents-toolbar', 'incidents-stats', 'incidents-main'])
+           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-main'])
     bar = widget_data('Row', 'incidents-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('incidents-range-group', 18, 24), ('incidents-search-wrap', 6, 24)])

@@ -16,7 +16,7 @@ metadata:
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [projects, source]
+  keyExtras: [projects, source, state, view]
   identityContext: [username]
   apiRef:
     name: dashboard-layout

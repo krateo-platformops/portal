@@ -358,7 +358,7 @@ def check_widgets(c):
     expect(p, 'no samples says what to look at', (a['type'], a['title'], 'OTEL_COLLECTOR_URL' in a['description']), ('info', 'No samples in this window', True))
     expect(p, 'a failed read says so, for this chart only', (f['type'], f['title'], f['description']), ('warning', SEC, 'This chart only; the others are unaffected.'))
     # the chart: data, the target as a lineY in the object form, an axis that reaches both, days on a week
-    for name, key, target, label in [('ui-p95', 'uiP95', 2000, 'target 2 s'), ('api-p95', 'apiP95', 500, 'target 500 ms'), ('api-fail', 'apiFail', 0.1, 'objective 0.1 %')]:
+    for name, key, target, label in [('ui-p95', 'uiP95', 2000, 'target 2 s'), ('api-p95', 'apiP95', 500, 'target 500 ms'), ('api-fail', 'apiFail', 0.1, 'objective 0.1 %'), ('wf-fail', 'wfFail', 0.1, 'objective 0.1 %')]:
         wd = rw('LineChart', f'obs-slo-{name}', day_series, name)
         ann = (wd.get('annotations') or [{}])[0]
         expect(p, f'{name}: the target is a dashed lineY, as an object (a bare number is turned into a Date)',
@@ -367,13 +367,16 @@ def check_widgets(c):
         expect(p, f'{name}: the axis reaches the data and the target', (wd['scale']['y']['domainMax'], wd['scale']['y']['domainMax'] >= target), (day_series['charts'][key]['max'], True))
         expect(p, f'{name}: the tooltip rows and the value format',
                (wd.get('valueFormat'), wd.get('tooltipFields')),
-               (('{value} %' if name == 'api-fail' else '{value} ms'),
-                [{'field': 'failed', 'label': 'Failed'}] if name == 'api-fail' else [{'field': 'interval', 'label': 'p95 in'}, {'field': 'calls', 'label': 'calls'}, {'field': 'note', 'label': 'note'}]))
+               (('{value} %' if name.endswith('-fail') else '{value} ms'),
+                [{'field': 'failed', 'label': 'Failed'}] if name.endswith('-fail') else [{'field': 'interval', 'label': 'p95 in'}, {'field': 'calls', 'label': 'calls'}, {'field': 'note', 'label': 'note'}]))
         expect(p, f'{name}: slots are drawn', (wd['xField'], wd['yField'], wd['slotField'], wd['colorField']), ('t', 'v', 'slot', 'series'))
-    for name in ('wf-fail', 'wf-4xx'):
+    for name in ('wf-4xx',):
         wd = rw('LineChart', f'obs-slo-{name}', day_series, name)
         expect(p, f'{name}: no target (nothing to draw against)', 'annotations' in wd, False)
-        expect(p, f'{name}: its tooltip', (wd.get('valueFormat'), [f['label'] for f in wd.get('tooltipFields', [])]), (('{value} %', ['Failed']) if name == 'wf-fail' else (None, [])))
+        expect(p, f'{name}: its tooltip', (wd.get('valueFormat'), [f['label'] for f in wd.get('tooltipFields', [])]), (None, []))
+    titles = {n: rw('Card', f'obs-slo-{n}-card', day_series, n).get('title') for n in ('api-fail', 'wf-fail')}
+    expect(p, 'both availability charts name the objective in the title',
+           titles, {'api-fail': 'API · failure share · objective ≤ 0.1 %', 'wf-fail': 'UI · widget fetch failure share · objective ≤ 0.1 %'})
     expect(p, 'a week is drawn in days, a day in hours', (rw('LineChart', 'obs-slo-api-p95', week, 'week')['xTimeUnit'], rw('LineChart', 'obs-slo-api-p95', day_series, 'day')['xTimeUnit']), ('day', 'hour'))
     expect(p, 'the UI colours', rw('LineChart', 'obs-slo-ui-p95', day_series, 'ui')['colorMap'],
            {'Page load': 'cyan', 'Open a composition': 'magenta', 'Submit a form': 'violet', 'Publish a page': 'olive'})
@@ -401,6 +404,36 @@ def check_widgets(c):
     return p
 
 
+HDX = 'https://hdx.example.test'
+HDX_TAIL = 'https://hdx.example.test/dashboards/list?tag=slo,cmp'
+
+
+def check_hyperdx_link(c):
+    """The SLOs tab links to the HyperDX dashboards list by tag, only when observabilityConsoleUrl is set."""
+    p = []
+    for console in (HDX, HDX + '/'):
+        w = traces.render(console=console)
+        tab = w.get('Col', 'obs-tab-slos')['spec']
+        expect(p, f'{console!r}: the tab items, link right after the description', [i['resourceRefId'] for i in tab['widgetData']['items']][:3],
+               ['obs-slo-desc', 'obs-slo-hyperdx-link', 'obs-slo-window'])
+        expect(p, f'{console!r}: the ref', [r['id'] for r in tab['resourcesRefs']['items'] if r['name'] == 'obs-slo-hyperdx-link'], ['obs-slo-hyperdx-link'])
+        expect(p, f'{console!r}: buttons are allowed in the tab', 'buttons' in tab['widgetData']['allowedResources'], True)
+        btn = w.get('Button', 'obs-slo-hyperdx-link')['spec']['widgetData']
+        nav = btn['actions']['navigate'][0]
+        expect(p, f'{console!r}: the exact href', nav['path'], HDX_TAIL)
+        expect(p, f'{console!r}: label, icon, click action', (btn['label'], btn['icon'], btn['clickActionId']), ('Open in HyperDX', 'fa-arrow-up-right-from-square', nav['id']))
+    # nothing without a console: no Button, no item, no ref
+    tab = c.get('Col', 'obs-tab-slos')['spec']
+    try:
+        c.get('Button', 'obs-slo-hyperdx-link')
+        p.append('the Button renders with no observabilityConsoleUrl')
+    except LookupError:
+        pass
+    expect(p, 'no console: no item', [i['resourceRefId'] for i in tab['widgetData']['items'] if 'hyperdx' in i['resourceRefId']], [])
+    expect(p, 'no console: no ref', [r['name'] for r in tab['resourcesRefs']['items'] if 'hyperdx' in r['name']], [])
+    return p
+
+
 def main():
     args = sys.argv[1:]
     crds_dir, source = None, ''
@@ -417,6 +450,7 @@ def main():
         ('the rules: NULL, two layouts, no rows, a failed statement, every range', lambda: check_rules(c)),
         ('Diagnostics: all quiet, or a warning, never a zero for an unread counter', lambda: check_diagnostics(c)),
         ('the widgets: the chart or its Alert, the target as a lineY object, the folded group, the tab', lambda: check_widgets(c)),
+        ('the SLOs tab links to HyperDX by tag, only when a console is configured', lambda: check_hyperdx_link(c)),
     ]
     failed = 0
     for label, run in checks:
