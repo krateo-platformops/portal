@@ -89,14 +89,19 @@ spec:
       titleKey: app.dashboard.tenants.column-tenant
     - valueKey: ok
       title: OK
+      titleKey: app.dashboard.tenants.column-ok
     - valueKey: warning
       title: Warning
+      titleKey: app.dashboard.tenants.column-warning
     - valueKey: critical
       title: Critical
+      titleKey: app.dashboard.tenants.column-critical
     - valueKey: unknown
       title: Unknown
+      titleKey: app.dashboard.tenants.column-unknown
     - valueKey: paused
       title: Paused
+      titleKey: app.dashboard.tenants.column-paused
     - valueKey: cpu
       title: CPU
       titleKey: app.dashboard.tenants.column-cpu
@@ -246,6 +251,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Tenants
+    titleKey: app.dashboard.tenants.title
     titleVariant: eyebrow
     variant: outlined
     extra: ""
