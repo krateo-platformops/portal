@@ -49,6 +49,8 @@
       "stringSchema.properties.username.title": "app.public.request-access-confirm-fields.username-title",
       "submitPost.otherwise.alert.description": "app.public.request-access-confirm.send-failed-text",
       "submitPost.otherwise.alert.title": "app.public.request-access-confirm.send-failed-title",
+      "submitPost.requiresExtras.result.extra[0].label": "app.public.request-access-confirm.link-expired-action",
+      "submitPost.requiresExtras.result.title": "app.public.request-access-confirm.link-expired-title",
       "submitPost.responses[0].result.subtitle": "app.public.request-access-confirm.filed-text",
       "submitPost.responses[0].result.title": "app.public.request-access-confirm.filed-title",
       "submitPost.responses[1].fieldErrors.message": "app.public.request-access-confirm.username-taken",

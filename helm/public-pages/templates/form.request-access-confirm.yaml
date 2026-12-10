@@ -127,6 +127,17 @@ spec:
       bodyExtras:
         submission: s
         token: t
+      {{/* A page opened without the link's s and t (the fragment cut off, or a plain visit): the same
+           Result as an expired link (mockup 2.5, one message for all three), from the first render, with
+           no form to fill in and nothing sent. */}}
+      requiresExtras:
+        keys: [s, t]
+        result:
+          status: warning
+          title: "This link has expired or was already used."
+          titleKey: app.public.request-access-confirm.link-expired-title
+          extra:
+            - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
       responses:
         - when: { status: [200], bodyField: status, equals: [filed] }
           result:
