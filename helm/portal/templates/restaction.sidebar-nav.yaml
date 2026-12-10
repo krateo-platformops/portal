@@ -29,6 +29,11 @@
   the separator. The Menu CRD's `group` field (frontend-crds) is what lets the resolved Menu carry
   it; an item with no group renders with no heading, as before.
 
+  `krateo.io/nav-group-key` TRAVELS ON THE ITEM AS `groupKey`, beside `group`: the catalog key of the heading's name
+  (app.portal.nav-group.<name>), which the Menu widget declares as items[].groupKey (frontend-crds 1.8.199) and the
+  frontend resolves in the viewer's language, falling back to `group`. Like labelKey it is read ONLY where the root
+  has a `nav-group`: a key with no group would invent a heading for an entry that has none.
+
   IT ALSO EMITS `refs`, AND THAT IS LOAD-BEARING TWICE. `$roots` is bound BEFORE the slug and alias
   fan-out, so refs are one-per-page-root: an alias cannot produce a duplicate. menu.sidebar-nav feeds it to resourcesRefsTemplate, which
   lands in status.resourcesRefs.items[] — the edge snowplow re-derives `allowed` on per identity,
@@ -240,7 +245,8 @@ spec:
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
           + (if $a["krateo.io/nav-label"] and $a["krateo.io/nav-label-key"] then { labelKey: $a["krateo.io/nav-label-key"] } else {} end)
           + (if $a["krateo.io/nav-icon"]  then { icon:  $a["krateo.io/nav-icon"]  } else {} end)
-          + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end) ),
+          + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end)
+          + (if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"] then { groupKey: $a["krateo.io/nav-group-key"] } else {} end) ),
         ( if $linkOnly then empty
           else ( ($a["krateo.io/nav-alias"] // "") | split(",")[] | select(length > 0)
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )

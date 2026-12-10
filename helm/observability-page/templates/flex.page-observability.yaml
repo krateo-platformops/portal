@@ -23,6 +23,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Observability"
+    "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-icon": "fa-chart-line"
     "krateo.io/nav-label": "Observability"
     "krateo.io/nav-label-key": "app.observability.header.title"

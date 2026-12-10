@@ -1222,7 +1222,7 @@ def check_chart_conventions(c):
     ann = c.get('Flex', 'page-audit')['metadata']['annotations']
     expect(p, 'nav', {k: v for k, v in ann.items() if k.startswith('krateo.io/nav-')},
            {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-label-key': 'app.audit.header.title', 'krateo.io/nav-icon': 'fa-clipboard-list',
-            'krateo.io/nav-group': 'Observability', 'krateo.io/nav-order': '15'})
+            'krateo.io/nav-group': 'Observability', 'krateo.io/nav-group-key': 'app.portal.nav-group.observability', 'krateo.io/nav-order': '15'})
     expect(p, 'the page root names every param its widgets receive (krateo.io/filter-keys)',
            ann.get('krateo.io/filter-keys'), ','.join(KEY_EXTRAS))
     expect(p, 'and declares them itself', c.get('Flex', 'page-audit')['spec']['keyExtras'], KEY_EXTRAS)

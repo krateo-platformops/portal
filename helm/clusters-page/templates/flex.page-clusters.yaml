@@ -31,6 +31,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-group-key": "app.portal.nav-group.administration"
     "krateo.io/nav-icon": "fa-server"
     "krateo.io/nav-label": "Clusters"
     "krateo.io/nav-label-key": "app.clusters.header.title"

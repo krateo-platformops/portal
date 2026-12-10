@@ -18,6 +18,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Observability"
+    "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-icon": "fa-bell"
     "krateo.io/nav-label": "Alerts"
     "krateo.io/nav-label-key": "app.alerts.header.title"

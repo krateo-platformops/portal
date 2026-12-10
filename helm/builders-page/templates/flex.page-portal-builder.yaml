@@ -27,6 +27,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Builders"
+    "krateo.io/nav-group-key": "app.portal.nav-group.builders"
     "krateo.io/nav-icon": "fa-hammer"
     "krateo.io/nav-label": "Portal Builder"
     "krateo.io/nav-label-key": "app.builders.portal.title"

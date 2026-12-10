@@ -60,7 +60,7 @@ def page(name, namespace, **nav):
 
 PAGES = {'pages': [
     page('page-reviews', 'krateo-reviews', path='/reviews', label='Platform review', label_key='app.reviews.header.title', order='14',
-         group='Observability'),
+         group='Observability', group_key='app.portal.nav-group.observability'),
     page('page-controller-builder', 'krateo-builders', path='/controller-builder', label='Controller Builder',
          order='23', alias='/kog-builder,/api-builder'),
     page('page-composition-detail', 'krateo-compositions', path='/compositions/{namespace}/{name}'),
@@ -176,6 +176,30 @@ check('control: a filter that emits the key without a label is caught',
       unguarded != expr and label_keys([HIDDEN], unguarded) != {}, str(label_keys([HIDDEN], unguarded)))
 
 
+# --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
+def group_keys(roots, filter_expr=expr):
+    """path -> groupKey, for the items that carry one."""
+    return {i['path']: i['groupKey'] for i in run_on({'pages': roots}, filter_expr)['items'] if 'groupKey' in i}
+
+
+GROUPED = page('page-grouped', 'krateo-g', path='/grouped', label='Grouped', group='Platform', group_key='app.portal.nav-group.platform')
+NO_GROUP = page('page-nogroup', 'krateo-g', path='/nogroup', label='No group', group_key='app.portal.nav-group.platform')
+check('a root with krateo.io/nav-group-key carries it as groupKey, beside group',
+      group_keys(PAGES['pages']) == {'/reviews': 'app.portal.nav-group.observability'}
+      and [i['group'] for i in out['items'] if i['path'] == '/reviews'] == ['Observability'], str(group_keys(PAGES['pages'])))
+check('a group with no key and a root with no group carry none',
+      group_keys([GROUPED]) == {'/grouped': 'app.portal.nav-group.platform'} and group_keys([page('page-g2', 'k', path='/g2', label='G', group='Platform')]) == {},
+      str(group_keys([GROUPED])))
+check('a group key on a root with no group is NOT emitted (it would invent a heading)',
+      group_keys([NO_GROUP]) == {} and all('group' not in i for i in run_on({'pages': [NO_GROUP]})['items']), str(run_on({'pages': [NO_GROUP]})))
+no_gkey = expr.replace('groupKey: $a["krateo.io/nav-group-key"]', 'groupKeyX: 0')
+check('control: a filter that drops the group key is caught',
+      no_gkey != expr and group_keys(PAGES['pages'], no_gkey) == {} and group_keys(PAGES['pages']) != {}, str(group_keys(PAGES['pages'], no_gkey)))
+ungrouped = expr.replace('if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"]', 'if $a["krateo.io/nav-group-key"]')
+check('control: a filter that emits the group key without a group is caught',
+      ungrouped != expr and group_keys([NO_GROUP], ungrouped) != {}, str(group_keys([NO_GROUP], ungrouped)))
+
+
 # --- the app shell's declared tree: the header's context slot is a ref, not an address in code --------------
 [shell] = [d for d in docs if d.get('kind') == 'Layout' and d['metadata']['name'] == 'app-shell']
 [header_context] = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'header-context']
@@ -228,7 +252,7 @@ else:
     check(f'the Layout CRD at the floor ({floor}) declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], floor_layout) == [],
           str(pinned.undeclared(shell['spec']['widgetData'], floor_layout)))
     for version, fields in (('1.8.86', {'linkOnly'}), ('1.8.76', {'namespace', 'linkOnly'})):
-        check(f'control: {version} refuses {sorted(fields | {"home", "labelKey"})} and nothing else',
-              {p.rsplit('.', 1)[-1] for p in refused(version)} == fields | {'home', 'labelKey'}, str(refused(version)))
+        check(f'control: {version} refuses {sorted(fields | {"groupKey", "home", "labelKey"})} and nothing else',
+              {p.rsplit('.', 1)[-1] for p in refused(version)} == fields | {'groupKey', 'home', 'labelKey'}, str(refused(version)))
 print(f'sidebar nav: {len(out["items"])} items, {failures} failure(s)')
 sys.exit(failures)

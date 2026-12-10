@@ -10,6 +10,7 @@ the key is silent: the entry renders, in English, for everyone. So, over every r
   - a root with a `nav-label` has a `nav-label-key`, and a `nav-label-key` has a `nav-label` (a key with no label
     would resolve into a label and unhide a route that was meant to be hidden);
   - the key follows the catalog's scheme `app.<area>.<component>.<purpose>` (lowercase, kebab inside a segment);
+  - THE SAME FOR THE GROUP HEADING: `krateo.io/nav-group` pairs with `krateo.io/nav-group-key`, held to the same rules;
   - the key has an entry in the frontend catalog, English AND Italian, and the English entry IS the `nav-label`, so
     the literal the sidebar falls back to and the text the catalog says cannot drift apart or point at another text.
 
@@ -39,9 +40,32 @@ _spec.loader.exec_module(tbi)
 
 LABEL = 'krateo.io/nav-label'
 KEY = 'krateo.io/nav-label-key'
+GROUP = 'krateo.io/nav-group'
+GROUP_KEY = 'krateo.io/nav-group-key'
 SEGMENT = r'[a-z0-9]+(?:-[a-z0-9]+)*'
 SCHEME = re.compile(rf'^app\.{SEGMENT}\.{SEGMENT}\.{SEGMENT}$')
 CATALOG_URL = 'https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/'
+
+
+def _pair(who, name_field, key_field, notes, en, it):
+    """The findings for one name annotation and its key annotation (the sidebar group heading)."""
+    name, key = notes.get(name_field), notes.get(key_field)
+    if name is None and key is None:
+        return []
+    if name and not key:
+        return [f'{who}: {name_field} {name!r} has no {key_field}: the heading is English for everyone']
+    if key and not name:
+        return [f'{who}: {key_field} {key!r} with no {name_field}: the key would give an entry a heading it does not have']
+    if not isinstance(key, str) or not SCHEME.match(key):
+        return [f'{who}: {key_field} {key!r} is not app.<area>.<component>.<purpose> (lowercase, kebab inside a segment)']
+    found = []
+    if key not in en:
+        found.append(f'{who}: {key_field} {key!r} has no entry in the frontend catalog (en.json)')
+    elif en[key] != name:
+        found.append(f'{who}: {key_field} {key!r} is {en[key]!r} in the catalog, but {name_field} is {name!r}')
+    if key not in it:
+        found.append(f'{who}: {key_field} {key!r} has no entry in the frontend catalog (it.json)')
+    return found
 
 
 def check(docs, en, it):
@@ -49,10 +73,11 @@ def check(docs, en, it):
     found = []
     for doc in docs:
         notes = (doc.get('metadata') or {}).get('annotations') or {}
+        meta = doc.get('metadata') or {}
+        who = f"{doc.get('kind')} {meta.get('namespace', '?')}/{meta.get('name')}"
+        found += _pair(who, GROUP, GROUP_KEY, notes, en, it)
         if LABEL not in notes and KEY not in notes:
             continue
-        meta = doc['metadata']
-        who = f"{doc.get('kind')} {meta.get('namespace', '?')}/{meta.get('name')}"
         label, key = notes.get(LABEL), notes.get(KEY)
         if label and not key:
             found.append(f'{who}: {LABEL} {label!r} has no {KEY}: the entry is English for everyone')
@@ -105,14 +130,28 @@ def main():
         got = len(check([doc], sample_en, sample_it))
         if got != want:
             findings.append(f'control "{name}": {got} finding(s), expected {want}')
+    group = {**root, 'metadata': {**root['metadata'], 'annotations': {GROUP: 'Platform', GROUP_KEY: 'app.portal.nav-group.platform'}}}
+    gen, git_ = {'app.portal.nav-group.platform': 'Platform'}, {'app.portal.nav-group.platform': 'Piattaforma'}
+    for name, notes, want in (
+            ('a good group', {GROUP: 'Platform', GROUP_KEY: 'app.portal.nav-group.platform'}, 0),
+            ('a group with no key', {GROUP: 'Platform'}, 1),
+            ('a group key with no group', {GROUP_KEY: 'app.portal.nav-group.platform'}, 1),
+            ('a group key the catalog lacks', {GROUP: 'Platform', GROUP_KEY: 'app.portal.nav-group.nowhere'}, 2),
+            ('a group key that says another text', {GROUP: 'Platforms', GROUP_KEY: 'app.portal.nav-group.platform'}, 1)):
+        got = len(check([{**group, 'metadata': {**group['metadata'], 'annotations': notes}}], gen, git_))
+        if got != want:
+            findings.append(f'control "{name}": {got} finding(s), expected {want}')
     if len(check([root], sample_en, {})) != 1:
         findings.append('control "a key with no Italian entry" was not caught')
     labelled = [d for d in docs if LABEL in ((d.get('metadata') or {}).get('annotations') or {})]
+    grouped = [d for d in docs if GROUP in ((d.get('metadata') or {}).get('annotations') or {})]
+    if not grouped:
+        findings.append('no page root with a nav-group was rendered: the lint is looking at nothing')
     if not labelled:
         findings.append('no page root with a nav-label was rendered: the lint is looking at nothing')
     for finding in findings:
         print(f'[FAIL] {finding}')
-    print(f'nav-label-key: {len(labelled)} labelled root(s), {len(findings)} finding(s)')
+    print(f'nav-label-key: {len(labelled)} labelled root(s), {len(grouped)} grouped, {len(findings)} finding(s)')
     return len(findings)
 
 

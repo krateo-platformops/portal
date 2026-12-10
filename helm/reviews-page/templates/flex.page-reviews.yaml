@@ -30,6 +30,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Observability"
+    "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-icon": "fa-clipboard-check"
     "krateo.io/nav-label": "Platform review"
     "krateo.io/nav-label-key": "app.reviews.header.title"

@@ -20,6 +20,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Builders"
+    "krateo.io/nav-group-key": "app.portal.nav-group.builders"
     "krateo.io/nav-icon": "fa-pen-ruler"
     "krateo.io/nav-label": "Blueprint Builder"
     "krateo.io/nav-label-key": "app.builders.blueprint.title"

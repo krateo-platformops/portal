@@ -25,6 +25,7 @@ metadata:
   annotations:
     "krateo.io/nav-alias": "/compositions/{namespace}"
     "krateo.io/nav-group": "Operations"
+    "krateo.io/nav-group-key": "app.portal.nav-group.operations"
     "krateo.io/nav-icon": "fa-cubes"
     "krateo.io/nav-label": "Compositions"
     "krateo.io/nav-label-key": "app.compositions.header.title"

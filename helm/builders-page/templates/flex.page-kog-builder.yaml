@@ -24,6 +24,7 @@ metadata:
   annotations:
     "krateo.io/nav-alias": "/kog-builder,/api-builder"
     "krateo.io/nav-group": "Builders"
+    "krateo.io/nav-group-key": "app.portal.nav-group.builders"
     "krateo.io/nav-icon": "fa-plug"
     "krateo.io/nav-label": "Controller Builder"
     "krateo.io/nav-label-key": "app.builders.controller.title"
