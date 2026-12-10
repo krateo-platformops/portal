@@ -1,5 +1,5 @@
 {
-  "keyPrefix": "app.incidents.",
+  "allowUnkeyed": {},
   "fields": {
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
@@ -74,7 +74,8 @@
     },
     "Form/incident-reanalyze-form": {
       "actions.rest[0].successMessage": "app.incidents.detail.reanalyzed",
-      "buttonConfig.primary.label": "app.incidents.detail.reanalyze"
+      "buttonConfig.primary.label": "app.incidents.detail.reanalyze",
+      "schema.properties.feedback.title": "app.incidents.reanalyze-fields.feedback-title"
     },
     "Input/incidents-search": {
       "placeholder": "app.incidents.toolbar.search-placeholder"
@@ -128,5 +129,6 @@
     "Tabs/incident-why-tabs": {
       "items[0].label": "app.incidents.detail.reasoning-trace"
     }
-  }
+  },
+  "keyPrefix": "app.incidents."
 }
