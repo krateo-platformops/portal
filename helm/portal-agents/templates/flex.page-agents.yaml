@@ -43,6 +43,7 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-icon": "fa-robot"
     "krateo.io/nav-label": "Agents"
+    "krateo.io/nav-label-key": "app.agents.nav.label"
     "krateo.io/nav-order": "14"
     "krateo.io/nav-path": "/agents"
     {{/* The Overview tab's filter params (root-pages UX slice 3a), its group chips (group) and the */}}

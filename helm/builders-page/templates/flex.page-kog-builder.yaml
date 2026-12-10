@@ -26,6 +26,7 @@ metadata:
     "krateo.io/nav-group": "Builders"
     "krateo.io/nav-icon": "fa-plug"
     "krateo.io/nav-label": "Controller Builder"
+    "krateo.io/nav-label-key": "app.builders.controller.title"
     "krateo.io/nav-order": "23"
     "krateo.io/nav-path": "/controller-builder"
     "krateo.io/filter-keys": "state,range,view,q"

@@ -27,6 +27,7 @@ metadata:
     "krateo.io/nav-group": "Operations"
     "krateo.io/nav-icon": "fa-cubes"
     "krateo.io/nav-label": "Compositions"
+    "krateo.io/nav-label-key": "app.compositions.header.title"
     "krateo.io/nav-order": "2"
     "krateo.io/nav-path": "/compositions"
     "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view"

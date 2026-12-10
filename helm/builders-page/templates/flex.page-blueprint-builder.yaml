@@ -22,6 +22,7 @@ metadata:
     "krateo.io/nav-group": "Builders"
     "krateo.io/nav-icon": "fa-pen-ruler"
     "krateo.io/nav-label": "Blueprint Builder"
+    "krateo.io/nav-label-key": "app.builders.blueprint.title"
     "krateo.io/nav-order": "22"
     "krateo.io/nav-path": "/blueprint-builder"
     "krateo.io/filter-keys": "state,range,view,q"

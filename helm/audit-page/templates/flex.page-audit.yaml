@@ -27,6 +27,7 @@ metadata:
   annotations:
     "krateo.io/nav-path": "/audit"
     "krateo.io/nav-label": "Audit"
+    "krateo.io/nav-label-key": "app.audit.header.title"
     "krateo.io/nav-icon": "fa-clipboard-list"
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-order": "15"

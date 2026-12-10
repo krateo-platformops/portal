@@ -20,6 +20,7 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-icon": "fa-triangle-exclamation"
     "krateo.io/nav-label": "Incidents"
+    "krateo.io/nav-label-key": "app.incidents.header.title"
     "krateo.io/nav-order": "12"
     "krateo.io/nav-path": "/incidents"
     "krateo.io/filter-keys": "projects,status,range,view,q"

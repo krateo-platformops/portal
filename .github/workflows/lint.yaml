@@ -1239,6 +1239,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-home.py
 
+      # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
+      # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
+      - name: Sidebar labels are catalog keys
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-nav-label-key.py
+
       # The namespace switcher: tenants by name under their own heading, no "project", the platform's chip
       # only when the install names itself; its computed fields held against the Select CRD at the floor.
       - name: Namespace switcher

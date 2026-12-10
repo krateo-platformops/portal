@@ -25,6 +25,7 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-icon": "fa-chart-line"
     "krateo.io/nav-label": "Observability"
+    "krateo.io/nav-label-key": "app.observability.header.title"
     "krateo.io/nav-order": "11"
     "krateo.io/nav-path": "/observability"
     "krateo.io/filter-keys": "projects,range,tab,serviceName,limit,traceService,traceUser,traceStatus,latencyBy,status,componentStatus,q,view"

@@ -32,6 +32,7 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-icon": "fa-clipboard-check"
     "krateo.io/nav-label": "Platform review"
+    "krateo.io/nav-label-key": "app.reviews.header.title"
     "krateo.io/nav-order": "14"
     "krateo.io/nav-path": "/reviews"
     "krateo.io/filter-keys": "projects,kind,repo,today,q,view,state,range"

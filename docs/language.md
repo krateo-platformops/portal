@@ -69,3 +69,29 @@ error is logged.
 
 The same as for the dashboard: where nothing provisions the per-person ConfigMap and its Role (no Kyverno, no
 namespace, no ConfigMap, no grant) the switcher is shown disabled and everyone sees the Platform's default.
+
+## Translating a sidebar entry: `krateo.io/nav-label-key`
+
+A page root names its sidebar entry with the annotation `krateo.io/nav-label`, an English string. Beside it, put
+`krateo.io/nav-label-key`, the frontend catalog key of that name:
+
+```yaml
+metadata:
+  annotations:
+    "krateo.io/nav-label": "Platform review"
+    "krateo.io/nav-label-key": "app.reviews.header.title"
+```
+
+The `sidebar-nav` RESTAction emits the key as the item's `labelKey`, beside `label` (the Menu CRD declares
+`items[].labelKey` since frontend-crds 1.8.133). The frontend shows the catalog text in the person's language and
+falls back to `label`, so the English literal stays. The key is read only where there is a `nav-label`: a root with no
+label is a hidden route, and a key alone would resolve into a label and give it a sidebar entry.
+
+- Use the page's own header-title key when the sidebar text and the header text are the same (`app.<area>.header.title`),
+  else add a key `app.<area>.nav.label` to the frontend catalog (`ui/src/i18n/en.json` and `it.json`).
+- `scripts/lint-nav-label-key.py` refuses a `nav-label` with no key, a key with no label, a key that is not
+  `app.<area>.<component>.<purpose>`, a key missing from the frontend catalog (English or Italian), and a catalog text that
+  is not the `nav-label`. It reads the catalog from the frontend's main, so the catalog change merges first.
+- `krateo.io/nav-group` (the heading) has no key field in the Menu schema and stays English.
+- Charts of another repository adopt it the same way: the annotation beside their `krateo.io/nav-label`. Nothing else in
+  this chart changes for them, and an install that has the annotation but a frontend without the key shows the label.

@@ -10,6 +10,7 @@ metadata:
     "krateo.io/nav-group": "Operations"
     "krateo.io/nav-icon": "fa-layer-group"
     "krateo.io/nav-label": "Blueprints"
+    "krateo.io/nav-label-key": "app.blueprints.header.title"
     "krateo.io/nav-order": "3"
     "krateo.io/nav-path": "/blueprints"
     "krateo.io/verbose": "true"
