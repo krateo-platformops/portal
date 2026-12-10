@@ -27,10 +27,10 @@ annotations:
   # the form's large size (frontend#990), and that carries the app.public.* catalog entries the forms' *Key siblings
   # name (the Italian field titles). All land after the 1.8.192 tag. 1.8.193 is the next tag, not a confirmed one
   # at the time of writing. This chart merges only after it is published.
-  # 1.8.199 adds Form submitPost.requiresExtras (the confirm page without its link fragment), which the frontend-crds
-  # of 1.8.199 admit and earlier ones refuse, so the CRD floor rises with it.
+  # 1.8.198 also adds Form submitPost.requiresExtras (the confirm page without its link fragment), which the frontend-crds
+  # of 1.8.198 admit and earlier ones refuse, so the CRD floor rises with it.
   # 1.8.198 adds the catalog entries for everything else on both pages (titles, buttons, help, validation copy and
   # every result and alert); the keys these templates name for them show their English literal on an older frontend.
-  krateo.io/requires-frontend: ">= 1.8.199"
-  krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978, the label spacing with frontend#990, and the Italian text of both pages (titles, buttons, help, validation copy and every result and alert) with the app.public.request-access.* and app.public.request-access-confirm.* catalog entries (frontend 1.8.198), and a confirm page opened without its link's fragment shows the expired-link Result instead of a form that can only fail (submitPost.requiresExtras, frontend 1.8.199); an older frontend keeps a pair of fields in two columns on a phone, leaves a 24px gap between each label and its input at size large, and shows the English literals instead of the Italian text"
-  krateo.io/requires-frontend-crd: ">= 1.8.199"
+  krateo.io/requires-frontend: ">= 1.8.198"
+  krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978, the label spacing with frontend#990, and the Italian text of both pages (titles, buttons, help, validation copy and every result and alert) with the app.public.request-access.* and app.public.request-access-confirm.* catalog entries (frontend 1.8.198), and a confirm page opened without its link's fragment shows the expired-link Result instead of a form that can only fail (submitPost.requiresExtras, frontend 1.8.198); an older frontend keeps a pair of fields in two columns on a phone, leaves a 24px gap between each label and its input at size large, and shows the English literals instead of the Italian text"
+  krateo.io/requires-frontend-crd: ">= 1.8.198"
