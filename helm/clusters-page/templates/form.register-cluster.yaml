@@ -45,25 +45,34 @@ spec:
         name:
           type: string
           title: Cluster name
+          titleKey: app.clusters.register-fields.name-title
           description: 'The KubernetesTarget’s name: lowercase letters, digits and dashes. “hub” is reserved.'
+          descriptionKey: app.clusters.register-fields.name-description
           pattern: '^(?!hub$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
         namespace:
           type: string
           title: Namespace
+          titleKey: app.clusters.register-fields.namespace-title
           description: Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {{ $.Release.Namespace }}.
           enum: []
         secretName:
           type: string
           title: Kubeconfig Secret name
+          titleKey: app.clusters.register-fields.secret-name-title
           description: Name of the existing Secret that holds the cluster’s credential
+          descriptionKey: app.clusters.register-fields.secret-name-description
         secretNamespace:
           type: string
           title: Kubeconfig Secret namespace
+          titleKey: app.clusters.register-fields.secret-namespace-title
           description: Namespace of that Secret (usually the cluster’s namespace)
+          descriptionKey: app.clusters.register-fields.secret-namespace-description
         secretKey:
           type: string
           title: Secret key
+          titleKey: app.clusters.register-fields.secret-key-title
           description: Key within the Secret that holds the kubeconfig
+          descriptionKey: app.clusters.register-fields.secret-key-description
           default: kubeconfig
     buttonConfig:
       primary:

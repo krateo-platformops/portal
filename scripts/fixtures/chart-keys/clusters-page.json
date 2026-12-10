@@ -1,4 +1,9 @@
 {
+  "allowUnkeyed": {
+    "Form/register-cluster": {
+      "schema.properties.namespace.description": "embeds the release namespace (Blueprints can deploy only to clusters in their own namespace; Deploy to clusters uses the Helm release namespace), which a catalog string cannot carry"
+    }
+  },
   "fields": {
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
@@ -47,7 +52,13 @@
     "Form/cluster-detail-edit-form": {
       "actions.rest[0].successMessage": "app.clusters.edit.success",
       "buttonConfig.primary.label": "app.clusters.edit.save",
-      "notice": "app.clusters.edit.notice"
+      "notice": "app.clusters.edit.notice",
+      "schema.properties.secretKey.description": "app.clusters.edit-fields.secret-key-description",
+      "schema.properties.secretKey.title": "app.clusters.edit-fields.secret-key-title",
+      "schema.properties.secretName.description": "app.clusters.edit-fields.secret-name-description",
+      "schema.properties.secretName.title": "app.clusters.edit-fields.secret-name-title",
+      "schema.properties.secretNamespace.description": "app.clusters.edit-fields.secret-namespace-description",
+      "schema.properties.secretNamespace.title": "app.clusters.edit-fields.secret-namespace-title"
     },
     "Form/cluster-detail-retire-form": {
       "actions.rest[0].successMessage": "app.clusters.retire.success",
@@ -56,7 +67,16 @@
     "Form/register-cluster": {
       "actions.rest[0].successMessage": "app.clusters.register.success",
       "buttonConfig.primary.label": "app.clusters.register.submit",
-      "buttonConfig.secondary.label": "app.clusters.register.cancel"
+      "buttonConfig.secondary.label": "app.clusters.register.cancel",
+      "schema.properties.name.description": "app.clusters.register-fields.name-description",
+      "schema.properties.name.title": "app.clusters.register-fields.name-title",
+      "schema.properties.namespace.title": "app.clusters.register-fields.namespace-title",
+      "schema.properties.secretKey.description": "app.clusters.register-fields.secret-key-description",
+      "schema.properties.secretKey.title": "app.clusters.register-fields.secret-key-title",
+      "schema.properties.secretName.description": "app.clusters.register-fields.secret-name-description",
+      "schema.properties.secretName.title": "app.clusters.register-fields.secret-name-title",
+      "schema.properties.secretNamespace.description": "app.clusters.register-fields.secret-namespace-description",
+      "schema.properties.secretNamespace.title": "app.clusters.register-fields.secret-namespace-title"
     },
     "Input/clusters-search": {
       "placeholder": "app.clusters.search.placeholder"
