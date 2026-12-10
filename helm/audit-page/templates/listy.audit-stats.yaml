@@ -26,7 +26,7 @@ spec:
       navigateTo: '{route}'
       primaryText: '{title}'
       secondaryText: '{value}'
-      subPrimaryText: '{caption}'
+      subPrimaryText: '{detail}'
       color:
         value: '{color}'
       highlight: '{highlight}'

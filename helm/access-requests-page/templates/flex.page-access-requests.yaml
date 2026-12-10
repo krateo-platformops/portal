@@ -10,6 +10,7 @@ metadata:
     "krateo.io/nav-group": "Administration"
     "krateo.io/nav-icon": "fa-user-check"
     "krateo.io/nav-label": "Access requests"
+    "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
 {{- if include "accessrequests.agentClients" $ }}

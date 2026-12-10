@@ -20,6 +20,7 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-icon": "fa-bell"
     "krateo.io/nav-label": "Alerts"
+    "krateo.io/nav-label-key": "app.alerts.header.title"
     "krateo.io/nav-order": "13"
     "krateo.io/nav-path": "/alerts"
     "krateo.io/filter-keys": "projects,status,range,view,q"

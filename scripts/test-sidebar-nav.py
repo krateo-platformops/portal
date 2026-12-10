@@ -59,7 +59,8 @@ def page(name, namespace, **nav):
 
 
 PAGES = {'pages': [
-    page('page-reviews', 'krateo-reviews', path='/reviews', label='Platform review', order='14', group='Observability'),
+    page('page-reviews', 'krateo-reviews', path='/reviews', label='Platform review', label_key='app.reviews.header.title', order='14',
+         group='Observability'),
     page('page-controller-builder', 'krateo-builders', path='/controller-builder', label='Controller Builder',
          order='23', alias='/kog-builder,/api-builder'),
     page('page-composition-detail', 'krateo-compositions', path='/compositions/{namespace}/{name}'),
@@ -152,6 +153,29 @@ for what, notes in (('a non-"true" value', {'krateo.io/nav-home': 'yes', 'krateo
           str(navhome.check([{'kind': 'Flex', 'metadata': {'name': 'p', 'annotations': notes}}])))
 
 
+# --- labelKey: the catalog key of the label, on the labelled item only --------------------------------------
+def label_keys(roots, filter_expr=expr):
+    """path -> labelKey, for the items that carry one."""
+    return {i['path']: i['labelKey'] for i in run_on({'pages': roots}, filter_expr)['items'] if 'labelKey' in i}
+
+
+KEYED = page('page-keyed', 'krateo-k', path='/keyed', label='Keyed', label_key='app.x.nav.keyed', alias='/keyed-too')
+HIDDEN = page('page-hidden', 'krateo-k', path='/hidden/{name}', label_key='app.x.nav.hidden')
+check('a labelled root with krateo.io/nav-label-key carries it as labelKey, beside label',
+      label_keys(PAGES['pages']) == {'/reviews': 'app.reviews.header.title'}
+      and [i['label'] for i in out['items'] if i['path'] == '/reviews'] == ['Platform review'], str(label_keys(PAGES['pages'])))
+check('its alias (route-only) and a root without a key carry none',
+      label_keys([KEYED]) == {'/keyed': 'app.x.nav.keyed'}, str(label_keys([KEYED])))
+check('a key on a root with no label is NOT emitted (it would resolve into a label and unhide the route)',
+      label_keys([HIDDEN]) == {} and all('label' not in i for i in run_on({'pages': [HIDDEN]})['items']), str(run_on({'pages': [HIDDEN]})))
+no_key = expr.replace('labelKey: $a["krateo.io/nav-label-key"]', 'labelKeyX: 0')
+check('control: a filter that drops the key is caught',
+      no_key != expr and label_keys(PAGES['pages'], no_key) == {} and label_keys(PAGES['pages']) != {}, str(label_keys(PAGES['pages'], no_key)))
+unguarded = expr.replace('if $a["krateo.io/nav-label"] and $a["krateo.io/nav-label-key"]', 'if $a["krateo.io/nav-label-key"]')
+check('control: a filter that emits the key without a label is caught',
+      unguarded != expr and label_keys([HIDDEN], unguarded) != {}, str(label_keys([HIDDEN], unguarded)))
+
+
 # --- the app shell's declared tree: the header's context slot is a ref, not an address in code --------------
 [shell] = [d for d in docs if d.get('kind') == 'Layout' and d['metadata']['name'] == 'app-shell']
 [header_context] = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'header-context']
@@ -204,7 +228,7 @@ else:
     check(f'the Layout CRD at the floor ({floor}) declares what app-shell sets', pinned.undeclared(shell['spec']['widgetData'], floor_layout) == [],
           str(pinned.undeclared(shell['spec']['widgetData'], floor_layout)))
     for version, fields in (('1.8.86', {'linkOnly'}), ('1.8.76', {'namespace', 'linkOnly'})):
-        check(f'control: {version} refuses {sorted(fields | {"home"})} and nothing else',
-              {p.rsplit('.', 1)[-1] for p in refused(version)} == fields | {'home'}, str(refused(version)))
+        check(f'control: {version} refuses {sorted(fields | {"home", "labelKey"})} and nothing else',
+              {p.rsplit('.', 1)[-1] for p in refused(version)} == fields | {'home', 'labelKey'}, str(refused(version)))
 print(f'sidebar nav: {len(out["items"])} items, {failures} failure(s)')
 sys.exit(failures)

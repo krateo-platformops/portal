@@ -1077,6 +1077,9 @@ def check_filter_chips(c):
     oc = tbi.resolved_widget(c, 'Listy', 'audit-outcome-chips', fac, {'auditOutcome': 'failure'}, 'outcome chips')['spec']['widgetData']['dataSource']
     expect(p, 'outcome chips, in the library\'s order', [(x['label'], x['active'], x.get('count')) for x in oc],
            [('All', False, None), ('Success', False, 8), ('Failure', True, 2), ('Denied', False, 1)])
+    expect(p, 'the closed outcome words and All name a catalog key beside the English label',
+           [(x['label'], x.get('labelKey')) for x in oc],
+           [('All', 'app.audit.outcome.all'), ('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied')])
     expect(p, 'an outcome chip route', oc[3]['route'], '/audit?range=24h&auditOutcome=denied')
     plus = tbi.widget(c, 'Listy', 'audit-user-chips', 'dataSource', fac, {'auditUser': 'a+b/c='})[-1]
     expect(p, 'a user value with + / = is @uri-encoded in the route', (plus['label'], plus['route']),
@@ -1218,7 +1221,7 @@ def check_chart_conventions(c):
                 p.append(f'{ra["metadata"]["name"]}/{step["name"]}: an apiserver stage with no userAccessFilter')
     ann = c.get('Flex', 'page-audit')['metadata']['annotations']
     expect(p, 'nav', {k: v for k, v in ann.items() if k.startswith('krateo.io/nav-')},
-           {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-icon': 'fa-clipboard-list',
+           {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-label-key': 'app.audit.header.title', 'krateo.io/nav-icon': 'fa-clipboard-list',
             'krateo.io/nav-group': 'Observability', 'krateo.io/nav-order': '15'})
     expect(p, 'the page root names every param its widgets receive (krateo.io/filter-keys)',
            ann.get('krateo.io/filter-keys'), ','.join(KEY_EXTRAS))
@@ -1349,7 +1352,7 @@ def ids(items):
 
 
 def figures(out):
-    return [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']]
+    return [(s['title'], s['value'], s['detail'], s['tone']) for s in out['stats']]
 
 
 def looks(out):
@@ -1590,11 +1593,11 @@ def check_side_charts(c):
     expect(p, 'outcomes donut', wd(c, 'PieChart', 'audit-outcomes', out)['data'],
            [{'outcome': 'Success', 'count': 8}, {'outcome': 'Failure', 'count': 2}, {'outcome': 'Denied', 'count': 1}])
     expect(p, 'top users: bars against the first, a row filters to the user',
-           [(x['name'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
+           [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),
             ('— (no user name)', '2', 50, '/audit?range=24h&auditUser=%28none%29'), ('ci-bot', '1', 25, '/audit?range=24h&auditUser=ci-bot')])
     expect(p, 'top namespaces: six, a cluster-scoped row does not navigate',
-           [(x['name'], x['count'], x['href']) for x in wd(c, 'Listy', 'audit-top-namespaces', out)['dataSource']],
+           [(x['label'], x['count'], x['href']) for x in wd(c, 'Listy', 'audit-top-namespaces', out)['dataSource']],
            [('team-a', '5', '/audit?range=24h&auditNamespace=team-a'), ('team-b', '2', '/audit?range=24h&auditNamespace=team-b'),
             ('— (no namespace)', '1', ''), ('demo-system', '1', '/audit?range=24h&auditNamespace=demo-system'),
             ('krateo-system', '1', '/audit?range=24h&auditNamespace=krateo-system'),
@@ -1602,11 +1605,11 @@ def check_side_charts(c):
     reqs, ta, _ = records_all(c, {'auditNamespace': 'team-a'}, ADMIN)
     expect(p, 'the breakdown SQL carries the chips', sql_of(reqs['breakdown']),
            breakdown_sql(cond=" AND LogAttributes['k8s.namespace.name'] = 'team-a'"))
-    expect(p, 'the charts follow the chips', ([(x['name'], x['count']) for x in ta['topUsers']], [x['name'] for x in ta['topNamespaces']], ta['byOutcome']),
+    expect(p, 'the charts follow the chips', ([(x['label'], x['count']) for x in ta['topUsers']], [x['label'] for x in ta['topNamespaces']], ta['byOutcome']),
            ([('j.doe', '4'), ('— (no user name)', '1')], ['team-a'],
             [{'outcome': 'Success', 'count': 3}, {'outcome': 'Failure', 'count': 1}, {'outcome': 'Denied', 'count': 1}]))
     _, member, _ = records_all(c, {}, TEAM_A)
-    expect(p, 'a member\'s charts count their namespaces only', [x['name'] for x in member['topNamespaces']], ['team-a'])
+    expect(p, 'a member\'s charts count their namespaces only', [x['label'] for x in member['topNamespaces']], ['team-a'])
     odd = AUDIT + [rec(30 * 60 * 1000, 'team-a', 'j.doe', 'PATCH', 'githubrepos', 'odd', 'partial', 200, group='github.krateo.io')]
     _, o, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=odd))
     expect(p, 'an outcome the library does not write is Other (gray)', o['byOutcome'][-1], {'outcome': 'Other', 'count': 1})
@@ -1634,7 +1637,8 @@ def check_search(c):
            ('STOREFRONT', ['storefront-web'], 4))
     expect(p, 'the figures follow it', [x[1] for x in figures(out)], ['4', '2', '1', '1', '2'])
     expect(p, 'the lines follow it', sum(x['v'] for x in out['trend']), 4)
-    expect(p, 'the charts follow it', [(x['name'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
+    expect(p, 'the charts follow it', [(x['label'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
+    expect(p, 'only the placeholder row names a key', [x.get('labelKey') for x in out['topUsers']], [None, 'app.audit.top.no-user'])
     for q, want in (('ci-bot', ['release-tag']), ('create', ['audit-reader', 'storefront-web', 'storefront-web', 'storefront-web']),
                     ('Denied', ['storefront-web']), ('api.github', ['storefront-web']), ('RBAC.authorization', ['audit-reader']),
                     ('export', ['audit-records'])):

@@ -29,6 +29,7 @@ metadata:
     "krateo.io/nav-group": "Builders"
     "krateo.io/nav-icon": "fa-hammer"
     "krateo.io/nav-label": "Portal Builder"
+    "krateo.io/nav-label-key": "app.builders.portal.title"
     "krateo.io/nav-order": "21"
     "krateo.io/nav-path": "/portal-builder"
     "krateo.io/filter-keys": "state,range,view,q"

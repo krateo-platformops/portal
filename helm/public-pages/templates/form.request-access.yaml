@@ -44,6 +44,7 @@ spec:
     {{/* The page heading lives in the Form, so it goes when the "Check your inbox" Result
          replaces the form (mockup 1.4). */}}
     title: "Request access"
+    titleKey: app.public.request-access.title
     layout: vertical
     size: large
     {{/* Fields not marked "(optional)" are required (mockup screen 1): antd's own
@@ -53,6 +54,7 @@ spec:
     buttonConfig:
       primary:
         label: "Request access"
+        labelKey: app.public.request-access.button
         block: true
         size: large
       {{/* No Reset: the mockup's card has one full-width action. */}}
@@ -72,12 +74,18 @@ spec:
     fieldHelp:
       - name: phone
         text: "Start with + and your country code. Spaces are fine."
+        textKey: app.public.request-access.phone-help
     checkboxes:
       - name: consentProcessing
         link:
           text: {{ $copy.privacyPolicy.text | quote }}
+          {{/* The catalog's phrase only while the phrase is the default: an operator's own wording stays theirs. */}}
+          {{- if eq $copy.privacyPolicy.text "privacy policy" }}
+          textKey: app.public.request-access.privacy-link
+          {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
         requiredMessage: "Please agree to the processing of your details; we can’t review a request without it."
+        requiredMessageKey: app.public.request-access.consent-required
       {{/* Optional, but the approved mockup draws it without "(optional)": frontend 1.8.44's
            hideOptionalMark (needs frontend-crds 1.8.44 or later). */}}
       - name: consentNewsletter
@@ -85,12 +93,12 @@ spec:
     {{/* The approved required-field copy (mockup v3, "Validation copy"). The same sentences
          answer the intake's 400 below, so a field reads the same whichever side refused it. */}}
     validationMessages:
-      - { name: firstName, requiredMessage: "Enter your first name." }
-      - { name: lastName, requiredMessage: "Enter your last name." }
-      - { name: email, requiredMessage: "Enter a valid email address, like jane@example.com." }
-      - { name: company, requiredMessage: "Enter your company." }
-      - { name: country, requiredMessage: "Choose your country." }
-      - { name: useCase, requiredMessage: "Tell us what you’d like to use it for." }
+      - { name: firstName, requiredMessage: "Enter your first name.", requiredMessageKey: app.public.request-access.first-name-required }
+      - { name: lastName, requiredMessage: "Enter your last name.", requiredMessageKey: app.public.request-access.last-name-required }
+      - { name: email, requiredMessage: "Enter a valid email address, like jane@example.com.", requiredMessageKey: app.public.request-access.email-required }
+      - { name: company, requiredMessage: "Enter your company.", requiredMessageKey: app.public.request-access.company-required }
+      - { name: country, requiredMessage: "Choose your country.", requiredMessageKey: app.public.request-access.country-required }
+      - { name: useCase, requiredMessage: "Tell us what you’d like to use it for.", requiredMessageKey: app.public.request-access.use-case-required }
     {{/* A JSON STRING, not `schema`: the client parses it in source order, so the fields render
          in the order written here. The property order IS the field order. */}}
     stringSchema: |-
@@ -125,12 +133,15 @@ spec:
             status: info
             icon: fa-envelope
             title: "Check your inbox"
+            titleKey: app.public.request-access.sent-title
             subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in."
+            subtitleKey: app.public.request-access.sent-text
         {{/* 400 {fields}: each named field gets its own message, inline under it (mockup 1.2). */}}
         - when: { status: [400] }
           fieldErrors:
             namesFrom: fields
             message: "Check this field."
+            messageKey: app.public.request-access.field-invalid
             fieldMessages:
               firstName: "Enter your first name."
               lastName: "Enter your last name."
@@ -144,7 +155,9 @@ spec:
           alert:
             type: warning
             title: "Too many requests"
+            titleKey: app.public.request-access.rate-limited-title
             description: "We’ve had too many requests in a short time. Wait a while, then try again."
+            descriptionKey: app.public.request-access.rate-limited-text
             retryAfterDescription: "We’ve had too many requests in a short time. Try again in {retryAfter}."
       {{/* Anything else (a 5xx, a 503 when the intake is full, no answer at all): an inline error
            above the button, and nothing typed is lost (1.5). */}}
@@ -152,6 +165,8 @@ spec:
         alert:
           type: error
           title: "We couldn’t send your request"
+          titleKey: app.public.request-access.failed-title
           description: "Something went wrong on our side. Your details are still here, so try again later."
+          descriptionKey: app.public.request-access.failed-text
   resourcesRefs:
     items: []

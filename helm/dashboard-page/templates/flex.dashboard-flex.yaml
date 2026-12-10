@@ -41,6 +41,7 @@ metadata:
     "krateo.io/nav-icon": "fa-gauge"
     "krateo.io/nav-home": "true"
     "krateo.io/nav-label": "Dashboard"
+    "krateo.io/nav-label-key": "app.dashboard.nav.label"
     "krateo.io/nav-order": "1"
     "krateo.io/nav-path": "/dashboard"
     "krateo.io/filter-keys": "projects,source,state,view"

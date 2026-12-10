@@ -34,6 +34,17 @@
   lands in status.resourcesRefs.items[] — the edge snowplow re-derives `allowed` on per identity,
   and the edge the prewarm walker follows.
 
+  `krateo.io/nav-label-key` TRAVELS ON THE ITEM AS `labelKey`. It names the frontend catalog key of the
+  entry's label (the same `<field>Key` sibling rule every widget uses): the Menu CRD declares
+  items[].labelKey since frontend-crds 1.8.133, and the frontend resolves it in the viewer's language,
+  falling back to `label`, so `krateo.io/nav-label` stays beside it as the literal. It is read ONLY
+  where there is a `nav-label` (a label-less root is a hidden route, and a key with no literal would
+  resolve into a label and unhide it). A page root that names its sidebar entry names the key too:
+  scripts/lint-nav-label-key.py refuses a label with no key, a key that is not in the frontend
+  catalog, and a key that does not follow the catalog's naming scheme. Another chart's page roots
+  (a different repo) adopt it the same way: the annotation beside `krateo.io/nav-label`.
+  `group` has no key field in the Menu schema, so a group heading stays English.
+
   Every entry carries its page root's `namespace` as well: the address when its ref could NOT be
   checked. snowplow (>= 1.12.75) returns such a ref with an `error` and no path, and the frontend
   then spells the address itself, as flexes/<page> in this namespace. Without it, it would look in
@@ -227,6 +238,7 @@ spec:
                   + (if ($a["krateo.io/nav-home"] // "") == "true" then { home: true } else {} end)
            end)
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
+          + (if $a["krateo.io/nav-label"] and $a["krateo.io/nav-label-key"] then { labelKey: $a["krateo.io/nav-label-key"] } else {} end)
           + (if $a["krateo.io/nav-icon"]  then { icon:  $a["krateo.io/nav-icon"]  } else {} end)
           + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end) ),
         ( if $linkOnly then empty
