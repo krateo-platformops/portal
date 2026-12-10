@@ -27,6 +27,7 @@
                   AND LogAttributes['k8s.resource.resource'] = 'auditrecords')
          AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews',
                   'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews')
+         AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit'
        ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON
      `matched` counts the whole window (a window function runs before LIMIT), so the panel can say
      how many changes the week holds while it shows five. Previews (dry runs) are not changes and are
@@ -75,7 +76,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON" }}" }'
+      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" (printf " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND ScopeName != '%s' ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON" (include "audit.scope.identity" .)) }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'

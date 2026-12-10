@@ -234,6 +234,7 @@ NOW_MS = 1794218652000                    # 2026-11-09 10:04:12 UTC
 H = 3600 * 1000
 SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
+RDC_FULL = 'github.com/krateo-platformops/rest-dynamic-controller/audit'      # demo's spelling
 IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
 TRACE_KEPT_A = '4f1c9e2a7b3d4c5e8f9a0b1c2d3ea07e'
 TRACE_KEPT_SYS = '9b30aa55c1d24e6f8a7b6c5d4e3f11c2'
@@ -468,12 +469,14 @@ def sql_of(path):
 
 # The SQL this page sends, written out independently of the chart's defines.
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+       "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
-UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName != 'rest-dynamic-controller/audit') OR "
+UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
+          "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit') OR "
           "(LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
@@ -508,9 +511,11 @@ def facets_sql(window='24 HOUR', access=''):
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
 # action is searched as the page names it, too (POST is "Create").
 SEARCHED = ["LogAttributes['user.name']",
-            "CASE WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
+            "CASE WHEN ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit' AND LogAttributes['krateo.action'] != '' "
+            "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
+            "LogAttributes['krateo.audit.affected_user.name']",
             "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", "LogAttributes['k8s.resource.resource']",
             "LogAttributes['k8s.resource.kind']", "LogAttributes['k8s.resource.group']", "LogAttributes['k8s.resource.name']",
             "LogAttributes['k8s.namespace.name']", "LogAttributes['outcome']", "LogAttributes['server.address']"]
@@ -802,8 +807,41 @@ def check_identity_lifecycle_scope(c):
     team_b_only = Caller('b.only', [('list', 'audit.krateo.io', 'auditrecords', 'team-b')])
     _, o, _ = records(c, {}, team_b_only, FakeClickHouse(rows=AUDIT + IDENT_ROWS))
     expect(p, 'a reader of another namespace sees no identity row', [r for r in o['rows'] if r['scope'] == IDENT], [])
+    # The search finds what is on screen: the displayed action (the krateo.action) and the person acted on, and
+    # not the IdP method's "Update"/"Create" that the row does not show.
+    sch = FakeClickHouse(rows=AUDIT + IDENT_ROWS)
+    for q, want in (('deactivate.user', ['deactivate.user']), ('DEACTIVATE', ['deactivate.user']), ('session.logout', ['session.logout']),
+                    ('leaver', ['deactivate.user', 'revoke.binding', 'session.logout']), ('keycloak.example', ['deactivate.user', 'session.logout']),
+                    ('revoke.binding', ['revoke.binding'])):
+        _, o, _ = records_all(c, {'q': q}, ADMIN, sch)
+        expect(p, f'?q={q}: identity rows by what they show',
+               sorted(r['action'] for r in o['rows'] if r['scope'] == IDENT), want)
+    # "Update" is the method of a deactivate.user write, which the row does not display: it does not match it.
+    _, o, _ = records_all(c, {'q': 'update'}, ADMIN, sch)
+    expect(p, '?q=update does not find an identity row (its Action reads deactivate.user)',
+           [r for r in o['rows'] if r['scope'] == IDENT], [])
     # The kept subquery admits the same scopes, so an identity record's own trace can be linked.
     expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 2)
+    return p
+
+
+def check_rest_dynamic_controller_both_spellings(c):
+    """demo writes the scope as github.com/krateo-platformops/rest-dynamic-controller/audit (123 rows in 30 days);
+    an older cluster as the bare rest-dynamic-controller/audit. Both are in the population, both are exempt from the
+    user.name rule, and neither is counted unread for it."""
+    p = []
+    rows = [rec(i * 60000 + 1000, 'team-a', '', 'POST', '', 'repo-' + tag, 'success', 201, group='github.krateo.io',
+                kind='Repo', action='rest.write', scope=sc, extra={'server.address': 'api.github.com'})
+            for i, (tag, sc) in enumerate((('bare', RDC), ('full', RDC_FULL)))]
+    ch = FakeClickHouse(rows=rows)
+    _, out, _ = records(c, {}, ADMIN, ch)
+    expect(p, 'both spellings are in the table', sorted(r['name'] for r in out['rows']), ['repo-bare', 'repo-full'])
+    expect(p, 'a blank user is expected on both: nothing unread', (out['counts']['unread'], out['counts']['classifiedUnread']), (0, 0))
+    expect(p, 'both conform', [r['conforming'] for r in out['rows']], [True, True])
+    # and a snowplow row with no user is still a gap
+    ch = FakeClickHouse(rows=rows + [rec(500, 'team-a', '', 'PATCH', 'labels', 'nameless', 'success', 200)])
+    _, out, _ = records(c, {}, ADMIN, ch)
+    expect(p, 'a snowplow record without user.name is still unread', out['counts']['unread'], 1)
     return p
 
 
@@ -1678,6 +1716,8 @@ def main():
         ('only the two audit scopes, no previews, bounded windows', lambda: check_population_and_previews(c)),
         ('identity-lifecycle: offboarding rows for cluster-wide readers only, not unread, readable',
          lambda: check_identity_lifecycle_scope(c)),
+        ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',
+         lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
         ('a trace links only when it is kept and openable', lambda: check_trace_link_only_when_kept(c)),
         ('the row-count check passes when it should and speaks when it does not', lambda: check_row_count_check(c)),

@@ -62,13 +62,21 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
 github.com/krateo-platformops/identity-lifecycle/audit
 {{- end }}
 
+{{/* rest-dynamic-controller's scope, in the two spellings found in krateo_audit: the bare
+     `rest-dynamic-controller/audit` (the older cluster) and `github.com/krateo-platformops/rest-dynamic-controller/audit`
+     (demo, 123 rows in 30 days, which the page did not match before). One list, so every rule that names it
+     (the population, `kept`, the user.name exception here and in `conforming`) reads both. */}}
+{{- define "audit.scopes.rdc" -}}
+'rest-dynamic-controller/audit', 'github.com/krateo-platformops/rest-dynamic-controller/audit'
+{{- end }}
+
 {{/* THE ALLOWLIST OF SCOPES THAT WRITE AUDIT RECORDS into krateo_audit, ONE definition used by the
      population and by the `kept` subquery. The table also holds the agent gateway's access log
      (ScopeName `request`) and test rows; neither is an audit record and neither may appear, which
      is why this is a list of names and never "everything but". A scope joins it only when its
      writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle). */}}
 {{- define "audit.scopes" -}}
-'github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', '{{ include "audit.scope.identity" . }}'
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}'
 {{- end }}
 
 {{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
@@ -99,7 +107,7 @@ github.com/krateo-platformops/identity-lifecycle/audit
      A missing NAMESPACE is expected on an identity-lifecycle record in the same way: `deactivate.user`
      and `session.logout` are writes to the identity provider, cluster-scoped, so they carry none. */}}
 {{- define "audit.sql.unread" -}}
-((LogAttributes['user.name'] = '' AND ScopeName != 'rest-dynamic-controller/audit') OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName != '{{ include "audit.scope.identity" . }}') OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
+((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName != '{{ include "audit.scope.identity" . }}') OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
@@ -125,7 +133,7 @@ github.com/krateo-platformops/identity-lifecycle/audit
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .scope == "{{ include "audit.scope.identity" . }}" and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: if .affected != "" and .name != "" then .affected + " · " + .name elif .affected != "" then .affected else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
+def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .scope == "{{ include "audit.scope.identity" . }}" and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction
