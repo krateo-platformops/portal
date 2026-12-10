@@ -8,7 +8,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, run, step, url, version]
-  identityContext: [username]
+  identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}

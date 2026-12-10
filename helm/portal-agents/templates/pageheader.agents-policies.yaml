@@ -27,6 +27,10 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  # The RESTAction reads every one of these (def href) to build the back-link to /agents, so the link keeps the
+  # person's scope and filters. snowplow drops a request extra a widget does not declare. The list is the one
+  # the other agents-page widgets declare.
+  keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
   apiRef:
     name: agents-policies
     namespace: {{ $.Values.namespace }}

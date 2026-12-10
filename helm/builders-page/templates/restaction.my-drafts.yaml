@@ -29,8 +29,8 @@
 {{/* errored page. */}}
 {{/* */}}
 {{/* draft.json is parsed only for three scalars (the publish link, the thread, the file count) and */}}
-{{/* the chart version; the body itself — up to 512 KiB of tree — is never returned. `kind` in */}}
-{{/* extras narrows to one kind; each page's widgets also select their own. */}}
+{{/* the chart version; the body itself — up to 512 KiB of tree — is never returned. It takes no */}}
+{{/* `kind` extra: nothing sends one, and each page's widgets select their own kind. */}}
 {{/* */}}
 {{/* WHICH KINDS ARE RECORDS, AND WHERE EACH RESUMES, is portal.draftBuilders (_builder.tpl), not */}}
 {{/* this filter: a record whose kind no builder declares is not listed (nothing could resume it), */}}
@@ -53,13 +53,11 @@
 | ((.username // "") | if type == "string" then . else "" end) as $username
 | ($username | ascii_downcase | gsub("[^a-z0-9-]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "")
    | if . == "" then "unknown" else . end) as $owner
-| ((.kind // "") | if type == "string" then . else "" end) as $kind
 | { owner: (if $username == "" then "" else $owner end),
     items: (if $username == "" or $owner == "unknown" then [] else
       [ ((.records.items // [])[]
         | select((.metadata.labels["krateo.io/purpose"] // "") == "draft-record")
         | select((.metadata.labels["krateo.io/draft-owner"] // "") == $owner)
-        | select($kind == "" or (.metadata.labels["krateo.io/draft-kind"] // "") == $kind)
         | ((.data["draft.json"] // "") | (try fromjson catch {}) | if type == "object" then . else {} end) as $body
         | ((.metadata.labels["krateo.io/draft-kind"] // $body.kind // "") | tostring) as $recordKind
         | ((.metadata.labels["krateo.io/draft-state"] // $body.state // "open") | tostring) as $state

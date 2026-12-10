@@ -1,0 +1,41 @@
+{
+  "allowUndeclared": {
+    "Descriptions/krateo-compositions/descriptions-composition-detail-architecture-where": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "FlowChart/krateo-compositions/flowchart-composition-detail-architecture": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Row/krateo-compositions/row-composition-detail-architecture-body": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Steps/krateo-compositions/steps-composition-detail-architecture": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Listy/krateo-dashboard/onboarding-empty": {
+      "cluster": "the first-run check must not be narrowed by composition filters; reuses compositions-list unfiltered, the dashboard sends none of these",
+      "kind": "the first-run check must not be narrowed by composition filters; reuses compositions-list unfiltered, the dashboard sends none of these",
+      "namespace": "the first-run check must not be narrowed by composition filters; reuses compositions-list unfiltered, the dashboard sends none of these",
+      "status": "the first-run check must not be narrowed by composition filters; reuses compositions-list unfiltered, the dashboard sends none of these"
+    },
+    "Button/krateo-marketplace/marketplace-ask-agentiko": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Listy/krateo-marketplace/marketplace-category-chips": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Listy/krateo-marketplace/marketplace-source-toggle": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "PageHeader/krateo-marketplace/marketplace-page-header": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Select/krateo-marketplace/marketplace-keyword": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    }
+  }
+}

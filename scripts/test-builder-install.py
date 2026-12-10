@@ -1365,12 +1365,16 @@ def check_my_drafts_are_the_callers_own(chart):
            'https://github.com/krateo-blueprints/aws-vpc-network/pull/1')
     expect(f, 'the chart version and file count, from the tree', [by['payments-api/blueprint']['version'], by['payments-api/blueprint']['files']], ['0.2.0', 3])
     expect(f, 'the body itself is never returned', any('body' in r or 'data' in r or isinstance(r.get('files'), dict) for r in rows), False)
-    kinds = resolve(chart, 'my-drafts', responses, {'username': me, 'kind': 'page'})['items']
-    expect(f, 'extras kind narrows to one kind', [r['kind'] for r in kinds], ['page'])
-    kinds = resolve(chart, 'my-drafts', responses, {'username': me, 'kind': 'controller'})['items']
-    expect(f, 'extras kind narrows to controller', [r['recordName'] for r in kinds], [f'draft-controller-{owner}-petstore'])
-    listed = resolve(chart, 'my-drafts', responses, {'username': me, 'kind': 'widget'})['items']
-    expect(f, 'a kind no builder declares is never listed, even asked for', listed, [])
+    # The filter is the owner and nothing else: a `kind` extra no longer narrows (nothing sends one, and each
+    # page's widgets select their own kind), so asking for one changes neither the rows nor whose they are, and
+    # a kind no builder declares (the orphan record) is still never listed.
+    named = [r['recordName'] for r in rows]
+    for asked in ('page', 'controller', 'widget'):
+        got = resolve(chart, 'my-drafts', responses, {'username': me, 'kind': asked})['items']
+        expect(f, f'a kind extra ({asked}) does not change the rows: still the caller\'s own, newest first',
+               [r['recordName'] for r in got], named)
+        expect(f, f'a kind extra ({asked}) never lists another owner or an undeclared kind',
+               [r['recordName'] for r in got if 'alice' in r['recordName'] or r['kind'] == 'widget'], [])
 
     # The sanitizer, against the kernel, on names that exercise every step of it.
     for username in ('Jordan.Lee@Example.com', 'ADMIN', '--a__b--', 'x' * 39 + '-yyyy', 'élodie', 'cyberjoker'):
