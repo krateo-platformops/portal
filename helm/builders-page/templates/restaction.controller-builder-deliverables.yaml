@@ -9,7 +9,7 @@
 {{/* A controller is a chart of N RestDefinitions (plus their OAS ConfigMaps). REGISTER creates its */}}
 {{/* CompositionDefinition — the same /marketplace/<chart>/install form the blueprint's Install */}}
 {{/* step opens, pre-filled from the publish's root compositiondefinition.yaml. INSTALL creates the */}}
-{{/* claim of the kind that CompositionDefinition generates (/blueprints/<ns>/<chart>/new); its */}}
+{{/* claim of the kind that CompositionDefinition generates (/compositions/new/<ns>/<chart>); its */}}
 {{/* release renders the RestDefinitions, which core-provider labels with the claim's */}}
 {{/* krateo.io/composition-kind/-name/-namespace — that is the join. READY is every one of them */}}
 {{/* Ready, and the row shows the kinds oasgen generated from them. CONFIGURE CREDENTIALS is the */}}
@@ -364,7 +364,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
          # request; else nothing.
          rowHref: (if $failure != null then $failure.href
                    elif registerable($cd; $end; $hasReg) then ("/marketplace/" + $chart + "/install")
-                   elif $installable then ("/blueprints/" + $cd.namespace + "/" + $chart + "/new")
+                   elif $installable then ("/compositions/new/" + $cd.namespace + "/" + $chart)
                    elif ($allReady and $needsCreds) then ("/controller-builder/configure/" + $unconfigured[0].namespace + "/" + $unconfigured[0].name)
                    elif ($ins | length) > 0 then ("/compositions/" + $ins[0].namespace + "/" + $ins[0].name)
                    elif $cd != null then ("/blueprints/" + $cd.namespace + "/" + $chart)

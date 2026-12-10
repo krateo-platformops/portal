@@ -1,0 +1,34 @@
+{{/* "Ask Agentiko →" on /compositions/new: the same agent entry point as the other pages
+     (`intent: agentiko`, A4; `type` and `icon` are ignored, so they are not set). It reopens this
+     page with an ?ask seed the rail consumes on mount, built server-side by blueprints-cards
+     (`.pick.askHref`): help choosing, with the names of the blueprints in view, or, with none,
+     what a blueprint is and how one gets installed. ?q and ?projects are kept. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* contract and origin too: blueprints-cards reads them (the catalog's filters, which .pick ignores). */}}
+  keyExtras: [contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: Ask Agentiko →
+    labelKey: app.compositions.header.ask-agentiko
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /compositions/new
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.pick.askHref // "") != "" then .pick.askHref else "/compositions/new" end) } ] } }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,76 @@
+{{/* /compositions/new — step 1 of Create composition: choose the blueprint the composition starts
+     from. Top to bottom: the header (Ask Agentiko), the three steps (Blueprint, Configure, Review)
+     with Blueprint current, the count and the search on one row, one card per blueprint a
+     composition is created from, and a footer line pointing to the Blueprints page for the
+     platform components, with Cancel.
+
+     WHY A PAGE OF ITS OWN. "Create composition" used to navigate to /blueprints: the sidebar moved
+     from Compositions to Blueprints, the page said nothing about creating, and every installed
+     blueprint (27 platform components on a stock install) wore the same "Create" as the handful a
+     composition is made from. Here the reader stays under Compositions (the route's first segment
+     selects the menu item), the step is named, and the list holds only blueprints of tier
+     "blueprint" that are Ready (blueprints-cards `.pick`). Step 2 is the existing create form, at
+     /compositions/new/{namespace}/{name} (blueprints-page flex.page-blueprint-create).
+
+     ROUTING. `/compositions/new` is a static segment, so it outranks page-compositions' templated
+     alias /compositions/{namespace} — "new" never reaches that page as a namespace.
+
+     krateo.io/filter-keys names the URL params this page's widgets receive (lint-keyextras). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-composition-new
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "905"
+    "krateo.io/nav-path": "/compositions/new"
+    "krateo.io/filter-keys": "projects,q"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - steps
+    - flexes
+    - listies
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: composition-new-page-header
+    - resourceRefId: composition-new-steps
+    - resourceRefId: composition-new-toolbar
+    - resourceRefId: composition-new-grid
+    - resourceRefId: composition-new-footer
+  resourcesRefs:
+    items:
+    - id: composition-new-page-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-page-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: composition-new-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-steps
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET
+    - id: composition-new-toolbar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-toolbar
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: composition-new-grid
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-grid
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: composition-new-footer
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-footer
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

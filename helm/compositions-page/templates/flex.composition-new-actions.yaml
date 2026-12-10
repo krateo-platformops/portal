@@ -1,0 +1,33 @@
+{{/* /compositions/new footer buttons: the Blueprints page (every installed blueprint, platform
+     components included) and Cancel, back to Compositions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: composition-new-all-blueprints
+    - resourceRefId: composition-new-cancel
+  resourcesRefs:
+    items:
+    - id: composition-new-all-blueprints
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-all-blueprints
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: composition-new-cancel
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-cancel
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

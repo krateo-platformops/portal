@@ -1,0 +1,36 @@
+{{/* /compositions/new: the line for a reader looking for a platform component, which this page
+     leaves out on purpose, and Cancel, back to Compositions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-footer
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    justify: space-between
+    align: center
+    wrap: true
+    gap: middle
+    items:
+    - resourceRefId: composition-new-platform-note
+    - resourceRefId: composition-new-actions
+  resourcesRefs:
+    items:
+    - id: composition-new-platform-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-platform-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-new-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

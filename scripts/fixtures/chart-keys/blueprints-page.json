@@ -1,11 +1,7 @@
 {
-  "keyPrefix": "app.blueprints.",
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
-    },
-    "Button/blueprint-detail-create": {
-      "label": "app.blueprints.actions.create"
     },
     "Button/blueprint-detail-delete": {
       "actions.rest[0].successMessage": "app.blueprints.detail.uninstalled",
@@ -69,9 +65,6 @@
     "Input/blueprints-search": {
       "placeholder": "app.blueprints.toolbar.search-placeholder"
     },
-    "Listy/blueprints-grid": {
-      "itemTemplate.rowActions[0].label": "app.blueprints.actions.create"
-    },
     "PageHeader/blueprint-create-page-header": {
       "title": "app.blueprints.create.title"
     },
@@ -102,5 +95,6 @@
       "columns[2].title": "app.blueprints.impact.column-name",
       "columns[3].title": "app.blueprints.impact.column-detail"
     }
-  }
+  },
+  "keyPrefix": "app.blueprints."
 }

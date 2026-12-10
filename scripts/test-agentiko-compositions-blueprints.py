@@ -346,7 +346,7 @@ check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
       [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', 'blueprint')])
 # 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
 check('blueprints grid: Create is a primary button',
-      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')])
+      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create composition', 'primary')])
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']

@@ -15,14 +15,15 @@ spec:
     labelKey: app.portal.action.create-composition
     type: primary
     icon: fa-plus
-    {{/* A composition is created ONLY from an installed blueprint → navigate to /blueprints */}}
-    {{/* (the installed-blueprint catalog); pick one → its detail page → Create. The Marketplace */}}
-    {{/* is for INSTALLING blueprints (deploying CompositionDefinitions), not creating compositions. */}}
+    {{/* A composition is created ONLY from an installed blueprint. The click opens step 1 of the */}}
+    {{/* Create composition wizard, /compositions/new (compositions-page), which lists the blueprints */}}
+    {{/* a composition is created from; the reader stays under Compositions. It used to go to the */}}
+    {{/* /blueprints catalog, which changed section and listed platform components too. */}}
     clickActionId: new-composition-nav
     actions:
       navigate:
         - id: new-composition-nav
-          path: /blueprints
+          path: /compositions/new
           type: navigate
   resourcesRefs:
     items: []

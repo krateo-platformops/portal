@@ -1,0 +1,24 @@
+{{/* /compositions/new footer: the platform components this page leaves out, and where they are.
+     The count is every installed blueprint of another tier (blueprints-cards `.pick.platformCount`);
+     with none, the line is empty. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-platform-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* contract and origin too: blueprints-cards reads them (the catalog's filters, which .pick ignores). */}}
+  keyExtras: [contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ (.pick.platformCount // 0) as $n | if $n == 0 then "" elif $n == 1 then "Looking for a platform component? The 1 platform blueprint is on the Blueprints page." else "Looking for a platform component? The " + ($n | tostring) + " platform blueprints are on the Blueprints page." end }'
+  resourcesRefs:
+    items: []

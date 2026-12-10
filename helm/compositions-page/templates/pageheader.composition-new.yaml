@@ -1,0 +1,26 @@
+{{/* The /compositions/new header: what this page is for, and Ask Agentiko for a reader who does not
+     know which blueprint fits. No primary: choosing a card IS the action. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    title: Create composition
+    subtitle: Choose the blueprint your composition starts from. You set its parameters in the next step.
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: composition-new-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: composition-new-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

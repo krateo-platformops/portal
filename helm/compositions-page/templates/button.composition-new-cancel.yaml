@@ -1,0 +1,23 @@
+{{/* /compositions/new footer: Cancel, back to Compositions. Nothing has been typed yet on this
+     step, so there is nothing to lose. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-cancel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    label: Cancel
+    type: default
+    size: middle
+    clickActionId: cancel
+    actions:
+      navigate:
+        - id: cancel
+          type: navigate
+          path: /compositions
+  resourcesRefs:
+    items: []

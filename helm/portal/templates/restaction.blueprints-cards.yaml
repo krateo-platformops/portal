@@ -106,6 +106,12 @@ spec:
        core-provider wrote) and how many are still installing, paused or not observed (readyState). `readError` is the compdefs step's error, which
        continueOnError used to hide: a refused list looked like a platform with no blueprints. With
        nothing read the prompt asks what the error means instead of saying there are none. */}}
+  {{/* PICK (compositions-page, /compositions/new, step 1 of Create composition): the blueprints a
+       composition is created from — tier "blueprint" (not a platform or observability component)
+       and Ready — under the same ?q and ?projects, ignoring ?origin and ?contract, which are the
+       catalog's own filters. `platformCount` is every installed blueprint of another tier, for the
+       line that sends the reader to the Blueprints page for those; `askHref` seeds Agentiko on
+       /compositions/new with the names in view. */}}
   filter: >
     def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
@@ -166,5 +172,22 @@ spec:
                 active: ($k == $sel),
                 route: (qs([["origin", (if $k == "all" then "" else $k end)]] + $carry) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)}),
         readError: $readError,
-        askHref: ("/blueprints?" + qs([["origin", (if $sel == "all" then "" else $sel end)]] + $carry) + "ask=" + ($prompt | @uri))
+        askHref: ("/blueprints?" + qs([["origin", (if $sel == "all" then "" else $sel end)]] + $carry) + "ask=" + ($prompt | @uri)),
+        pick: (($others | map(select((.tier // "blueprint") == "blueprint" and .readyState == "ready"))) as $pick
+          | ([ $all[] | select((.tier // "blueprint") != "blueprint") ] | length) as $platformCount
+          | {
+              cards: $pick,
+              platformCount: $platformCount,
+              summary: (if $readError != "" and ($all | length) == 0 then "The blueprints could not be read (" + $readError + ")."
+                        elif ($pick | length) == 0 then (if $q != "" then "No blueprint you can create from matches \"" + ((.q // "") | tostring | cap(60)) + "\"." else "There is no blueprint to create a composition from yet." end)
+                        elif ($pick | length) == 1 then "1 blueprint you can create from"
+                        else (($pick | length) | tostring) + " blueprints you can create from" end),
+              askHref: ("/compositions/new?" + qs([["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)]]) + "ask=" + (
+                (if ($pick | length) == 0 then
+                   "I want to create a composition, but no blueprint is ready to create from" + (if $q != "" then " for \"" + ((.q // "") | tostring | cap(60)) + "\"" else "" end) + ". Explain what a blueprint is and how one gets installed."
+                 else
+                   "Help me choose the blueprint to create a composition from. Ask me what I need, then point me to the one that fits. The blueprints I can create from: "
+                   + ($pick | .[0:20] | map((.metadata.name // "") + (if (.provisions // "") != "" then " (provisions " + .provisions + ")" else "" end)) | join(", ")) + "."
+                 end) | @uri))
+            })
       }

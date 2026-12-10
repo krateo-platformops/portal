@@ -1,5 +1,5 @@
 {{/* Wayfinding indicator for the blueprint create flow (Blueprint ✓ / Configure / Review). */}}
-{{/* The blueprint is already chosen (reached via /marketplace/{ns}/{name}/new), so */}}
+{{/* The blueprint is already chosen (reached via /compositions/new/{ns}/{name}), so */}}
 {{/* `current: 1` marks Blueprint done (antd auto-styles prior steps as finished) and */}}
 {{/* Configure active. Review is REAL: the Form (reviewBeforeSubmit) reveals an in-place */}}
 {{/* read-only summary of the entered values before the final create — so the indicator's */}}
@@ -17,7 +17,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [from, name, namespace]
   widgetData:
     current: 1
     reviewCurrent: 2
@@ -41,3 +41,9 @@ spec:
         eyebrowKey: app.blueprints.wizard.step-3
         description: Review & create
         descriptionKey: app.blueprints.wizard.review-description
+  {{/* Step 1's description is the blueprint chosen on /compositions/new (the route's `name`), so */}}
+  {{/* the finished step says what was picked; "Selected" without one. Step 1 of the wizard is */}}
+  {{/* drawn on that page with the same three steps (compositions-page steps.composition-new). */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { title: "Blueprint", titleKey: "app.blueprints.wizard.blueprint", eyebrow: "Step 1", eyebrowKey: "app.blueprints.wizard.step-1" } + (if (.name // "") != "" then { description: .name } else { description: "Selected", descriptionKey: "app.blueprints.wizard.blueprint-selected" } end), { title: "Configure", titleKey: "app.blueprints.wizard.configure", eyebrow: "Step 2", eyebrowKey: "app.blueprints.wizard.step-2", description: "Set parameters", descriptionKey: "app.blueprints.wizard.configure-description" }, { title: "Review", titleKey: "app.blueprints.wizard.review", eyebrow: "Step 3", eyebrowKey: "app.blueprints.wizard.step-3", description: "Review & create", descriptionKey: "app.blueprints.wizard.review-description" } ] }'
