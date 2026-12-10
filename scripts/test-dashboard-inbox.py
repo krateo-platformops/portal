@@ -963,11 +963,11 @@ def recent_card(out):
     """The side card: its header, what it holds, the lines, the link and the sentence."""
     card = resolved('dashboard-recent', 'Card', out)
     lst = resolved('dashboard-recent-list', 'Listy', out)
-    return {'extra': card['extra'], 'kids': [i['resourceRefId'] for i in card['items']],
+    return {'extra': card['extraKey'], 'kids': [i['resourceRefId'] for i in card['items']],
             'lines': [(r['what'], r['who']) for r in lst['dataSource']],
             'hrefs': [r['href'] for r in lst['dataSource']], 'navigateTo': lst['itemTemplate'].get('navigateTo'),
             'footer': (lst['footer'], lst['footerNavigateTo']),
-            'note': (resolved('dashboard-recent-note', 'Paragraph', out)['text'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
+            'note': (resolved('dashboard-recent-note', 'Paragraph', out)['textKey'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
 
 
 def ch_rows(n, total):
@@ -981,12 +981,12 @@ def ch_rows(n, total):
 def _():
     it, out, c = recent_changes({'namespaces': [], 'allNamespaces': False})
     check('no audit access: no ClickHouse call', it, [])
-    check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0].startswith('The audit trail of your namespaces is not shared with you.')),
-          (['dashboard-recent-note'], 'not shared with you', True))
+    check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0]),
+          (['dashboard-recent-note'], 'app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
     check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
-          ('last 7 days', ['dashboard-recent-list'], 5, ('See all 12 in Audit →', '/audit?range=7d')))
+          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('See all 12 in Audit →', '/audit?range=7d')))
     what, who = c['lines'][0]
     check('a line reads action and target, then who, where and when', (what, who[:len(f'admin · {NS} · ')], who[-15:]),
           ('Update compositions/c0', f'admin · {NS} · ', '11-12 23:26 UTC'))
@@ -995,13 +995,13 @@ def _():
     check('three this week: no See all', c['footer'][0], '')
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recentError': ['connection refused']})
     check('ClickHouse failed: said, as a warning, not an empty week', (c['extra'], c['kids'], c['note']),
-          ('could not be read', ['dashboard-recent-note'], ('The audit trail could not be read. The /audit page reads the same records.', 'warning')))
+          ('app.dashboard.recent.extra-failed', ['dashboard-recent-note'], ('app.dashboard.recent.note-failed', 'warning')))
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(0, 0)})
-    check('an empty week: said', (c['kids'], c['note']), (['dashboard-recent-note'], ('No changes in the last 7 days.', 'secondary')))
+    check('an empty week: said', (c['kids'], c['note']), (['dashboard-recent-note'], ('app.dashboard.recent.note-empty', 'secondary')))
     # Called and nothing came back, with no error either (no Secret clickhouse-portal-endpoint on the
     # cluster, kind 2026-12-03): a failed read, never an empty week.
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False})
-    check('called, no answer and no error: could not be read, not an empty week', (c['extra'], c['note'][1]), ('could not be read', 'warning'))
+    check('called, no answer and no error: could not be read, not an empty week', (c['extra'], c['note'][1]), ('app.dashboard.recent.extra-failed', 'warning'))
     # The producer records `-` as the name when the request path has none (every create): the line
     # reads the resource alone, never "tickets/-" (live check on 057, 2026-11-14).
     created = ch_rows(2, 2)
