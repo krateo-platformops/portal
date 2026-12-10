@@ -21,3 +21,5 @@ annotations:
   # The first frontend-crds that admits what this chart ships: Form checkboxes[].hideOptionalMark (request-access).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.44"
+  krateo.io/requires-frontend: ">= 1.8.193"
+  krateo.io/requires-frontend-reason: "the Italian text of the request-access forms' field titles comes with the app.public.* catalog entries (frontend 1.8.193); a frontend without them shows the English literals"
