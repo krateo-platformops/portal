@@ -44,7 +44,7 @@ spec:
       primary:
         label: Register
         labelKey: app.blueprint-onboarding.register.submit
-    stringSchema: '{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2"}}}'
+    stringSchema: '{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2","titleKey":"app.blueprint-onboarding.register-fields.contract-v2-title"}}}'
     fieldHelp:
     - name: contractV2
       text: Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.

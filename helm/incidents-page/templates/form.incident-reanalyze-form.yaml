@@ -22,6 +22,7 @@ spec:
         feedback:
           type: string
           title: What is wrong with the analysis (optional)
+          titleKey: app.incidents.reanalyze-fields.feedback-title
           maxLength: 2000
     buttonConfig:
       primary:

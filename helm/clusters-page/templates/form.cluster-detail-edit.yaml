@@ -40,15 +40,21 @@ spec:
         secretName:
           type: string
           title: Kubeconfig secret name
+          titleKey: app.clusters.edit-fields.secret-name-title
           description: Name of the Secret that holds the cluster's credential
+          descriptionKey: app.clusters.edit-fields.secret-name-description
         secretNamespace:
           type: string
           title: Kubeconfig secret namespace
+          titleKey: app.clusters.edit-fields.secret-namespace-title
           description: Namespace of that Secret
+          descriptionKey: app.clusters.edit-fields.secret-namespace-description
         secretKey:
           type: string
           title: Kubeconfig secret key
+          titleKey: app.clusters.edit-fields.secret-key-title
           description: Key within the Secret that holds the kubeconfig (leave it kubeconfig for a Secret that holds a token and a server)
+          descriptionKey: app.clusters.edit-fields.secret-key-description
     buttonConfig:
       primary:
         label: Save credentials

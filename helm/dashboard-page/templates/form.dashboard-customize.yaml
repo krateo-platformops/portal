@@ -40,7 +40,7 @@ spec:
       primary:
         label: Save
         labelKey: app.dashboard.customize.save
-    stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show"}}}},"pinned":{"type":"array","title":"Pinned compositions","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","items":{"type":"string"}}}}'
+    stringSchema: '{"type":"object","properties":{"sections":{"type":"array","title":"Sections","titleKey":"app.dashboard.customize-fields.sections-title","items":{"type":"object","properties":{"id":{"type":"string"},"label":{"type":"string"},"visible":{"type":"boolean","title":"Show","titleKey":"app.dashboard.customize-fields.section-visible-title"}}}},"pinned":{"type":"array","title":"Pinned compositions","titleKey":"app.dashboard.customize-fields.pinned-title","description":"Pinned compositions appear in a Pinned section at the top of the dashboard.","descriptionKey":"app.dashboard.customize-fields.pinned-description","items":{"type":"string"}},"scope":{"type":"array","title":"Default Namespace","titleKey":"app.dashboard.customize-fields.scope-title","items":{"type":"string"}}}}'
     objectFields:
     - path: sections
       displayField: label
