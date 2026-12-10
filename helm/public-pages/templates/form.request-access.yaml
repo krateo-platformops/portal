@@ -61,6 +61,14 @@ spec:
     textareas:
       - name: useCase
         rows: 3
+    {{/* The mockup's rows ("Public form and phone"): the names side by side, the email alone, company
+         and country side by side. Forced, because the country list (249 options) is never a short
+         field, so the automatic pairing would put the email beside the company instead. A card
+         narrower than about 480px of form shows one column whatever this says. */}}
+    fieldLayout:
+      - fields: [firstName, lastName]
+      - fields: [email]
+      - fields: [company, country]
     fieldHelp:
       - name: phone
         text: "Start with + and your country code. Spaces are fine."

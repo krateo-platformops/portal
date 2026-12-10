@@ -1,6 +1,10 @@
 {{/* Screen 1's card: the request form, alone. No card title — the heading is the Form's own
      `title`, so it goes when a Result replaces the form, as every result state in the approved
-     mockup drops the page heading. */}}
+     mockup drops the page heading.
+
+     A 560px column in the middle of the page (mockup "Public form and phone"): wide enough for
+     first and last name, and company and country, to share a row (the Form pairs short fields
+     from about 480px of card body). On a phone the frontend lifts the cap. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,6 +15,8 @@ metadata:
 spec:
   widgetData:
     variant: outlined
+    centered: true
+    maxWidth: 560
     allowedResources:
       - forms
     items:
