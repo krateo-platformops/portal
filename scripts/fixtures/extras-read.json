@@ -15,6 +15,12 @@
     "Steps/krateo-compositions/steps-composition-detail-architecture": {
       "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
       "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Listy/krateo-dashboard/onboarding-empty": {
+      "cluster": "reuses compositions-list unfiltered; the dashboard sends none of these",
+      "kind": "reuses compositions-list unfiltered; the dashboard sends none of these",
+      "namespace": "reuses compositions-list unfiltered; the dashboard sends none of these",
+      "status": "reuses compositions-list unfiltered; the dashboard sends none of these"
     }
   }
 }

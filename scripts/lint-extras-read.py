@@ -36,14 +36,16 @@ printed as DYNAMIC and does not fail the lint; scripts/test-jqreads.py holds the
 ALLOWED. scripts/fixtures/extras-read.json: {"allowUndeclared": {"<Kind>/<namespace>/<name>": {"<extra>":
 "<reason>"}}}. An entry needs a written reason and is refused when it no longer matches a read.
 
-USAGE: lint-extras-read.py [--list] [--json] [--chart NAME]
+USAGE: lint-extras-read.py [--list] [--json] [--chart NAME] [--set KEY=VAL[,KEY=VAL]]
+  --set renders with those helm values, so a value switch cannot hide a stage or a widget: CI runs the
+  default values and then the switches on (observability.reconcileTracing, observability.snowplowSli).
   --list   print every finding grouped by chart and exit 0 (an inventory, no gate)
   --json   with --list: machine-readable
 Exit code = findings (without --list).
 """
 if __name__ == '__main__':
     import _args
-    _args.check(flags=('--list', '--json'), valued=('--chart',))
+    _args.check(flags=('--list', '--json'), valued=('--chart', '--set'))
 import glob
 import json
 import os
@@ -72,6 +74,19 @@ IDENTITY_KEYS = ('username', 'groups')
 DEFAULT_ERROR_KEY = 'error'  # snowplow restactions/api reserved_extras.go defaultErrorKey
 
 
+HELM_SET = []  # KEY=VAL pairs from --set
+
+
+def chart_set(chart_dir):
+    """The --set pairs this chart declares (a chart's values.schema.json refuses a key it doesn't have)."""
+    try:
+        top = set(re.findall(r'^([A-Za-z0-9_-]+):', open(os.path.join(chart_dir, 'values.yaml')).read(), re.M))
+    except OSError:
+        return []
+    keep = [kv for kv in HELM_SET if kv.split('.')[0] in top]
+    return ['--set', ','.join(keep)] if keep else []
+
+
 def render(chart_dir):
     with tempfile.TemporaryDirectory(prefix='lint-extras-read-') as tmp:
         c = os.path.join(tmp, os.path.basename(chart_dir.rstrip('/')))
@@ -81,7 +96,7 @@ def render(chart_dir):
             t = f.read()
         with open(p, 'w') as f:
             f.write(t.replace('CHART_VERSION', '0.0.0-dev'))
-        out = subprocess.run(['helm', 'template', 'lint-extras-read', c, '--namespace', 'krateo-system'],
+        out = subprocess.run(['helm', 'template', 'lint-extras-read', c, '--namespace', 'krateo-system'] + chart_set(chart_dir),
                              capture_output=True, text=True)
         if out.returncode != 0:
             return None, out.stderr.strip().splitlines()[-1] if out.stderr.strip() else 'helm template failed'
@@ -332,6 +347,8 @@ def load_allow():
 def main():
     args = sys.argv[1:]
     only = args[args.index('--chart') + 1] if '--chart' in args else None
+    if '--set' in args:
+        HELM_SET.extend(args[args.index('--set') + 1].split(','))
     docs = {}
     problems = []
     for c in sorted(glob.glob(os.path.join(HELM_DIR, '*/Chart.yaml'))):

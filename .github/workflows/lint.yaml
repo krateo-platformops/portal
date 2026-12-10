@@ -84,14 +84,16 @@ jobs:
           python3 scripts/lint-keyextras.py
 
       # snowplow drops a request extra a widget does not declare in keyExtras (snowplow #1793). The reader's own
-      # cases and mutations gate; the inventory of widgets that read an undeclared extra is printed, not gated,
-      # until each one has a verdict (declare it, or an allowUndeclared entry with a reason): then this step
-      # drops `--list` and gates.
+      # cases and mutations gate, and so does every widget that reads an extra it does not declare (an
+      # allowUndeclared entry in scripts/fixtures/extras-read.json needs a reason). The second run renders
+      # with the value switches on, so a switch cannot hide a stage or a widget.
       - name: extras-read reader cases
         run: python3 scripts/test-jqreads.py
 
-      - name: undeclared extras inventory
-        run: python3 scripts/lint-extras-read.py --list
+      - name: undeclared extras
+        run: python3 scripts/lint-extras-read.py
+      - name: undeclared extras, value switches on
+        run: python3 scripts/lint-extras-read.py --set observability.reconcileTracing=true,observability.snowplowSli=true
 
   # The chart declares its configuration surface twice — `# @schema` blocks in values.yaml and the
   # checked-in values.schema.json the installer actually enforces (it applies the SCHEMA's

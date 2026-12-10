@@ -163,8 +163,16 @@ spec:
     | ((($in.status // "") | tostring | ascii_downcase) | if . == "" then "all" else . end) as $sel
     | ((($in.view // "") | tostring) == "table") as $tableView
     # THE TRACES. Read only when the step answered with an object and no error.
+    {{- /* `last` and `lastError` are the dict keys of the last-reconcile stage, rendered only under
+           reconcileTracing. With tracing off there is no such stage, so the RESTAction must not read
+           them: a request extra of that name would otherwise be read (and snowplow drops it). */}}
+    {{- if (.Values.observability | default dict).reconcileTracing }}
     | (.last | if type == "object" then . else null end) as $ch
     | ($tracing and $ch != null and (.lastError // null) == null) as $read
+    {{- else }}
+    | null as $ch
+    | false as $read
+    {{- end }}
     | [ (($ch // {}).data // [])[] | select(type == "object" and (.name // "") != "") ] as $spans
     | (if ($tracing | not) then "off" elif ($read | not) then "unavailable" elif ($spans | length) == 0 then "empty" else "ok" end) as $telemetry
     | ($spans | map({ key: ((.kind // "") + "|" + (.ns // "") + "|" + (.name // "")),
