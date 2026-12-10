@@ -1232,6 +1232,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
+      # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
+      - name: forPath parents exist
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-forpath-parent.py
+
       # At most one page root is the portal's home (krateo.io/nav-home), and it is a page `/` can open.
       - name: One home page
         run: |
