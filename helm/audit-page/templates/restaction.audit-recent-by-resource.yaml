@@ -1,0 +1,90 @@
+{{/* audit-recent-by-resource: the latest N audit records of the last 7 days whose resource is one of a set of
+     plurals, for another chart's card ("recent role changes") that must not copy audit SQL. It is the
+     Dashboard's "Recent changes" (restaction.dashboard-recent-changes.yaml) with a resource predicate: the same
+     records, the same access, the same row shape and the same states.
+
+     THE CONTRACT (another repository references it by name and namespace):
+       RESTAction  audit-recent-by-resource, in this chart's namespace (values `namespace`, default krateo-audit)
+       extras IN   resources  comma-separated resource plurals, 1 to 10, e.g. `rolebindings,clusterroles`.
+                              Strict (see audit.recent.input): an invalid value makes no request and sets
+                              `invalid: true`.
+                   limit      an integer, clamped to 1..20, default 5.
+                   The caller's widget must carry both in `apiRef.extras` (or declare them in keyExtras
+                   when they ride the route): snowplow drops an undeclared extra (#1793).
+       window                 fixed at the last 7 days. Previews, failed and denied requests, access reviews,
+                              the audit trail's own records and the identity-lifecycle / access-review
+                              scopes are left out, exactly as in the Dashboard's card.
+       OUT         scope      "none" (no namespace's audit trail is shared with the caller: no call was made),
+                              "all" (the caller may read every namespace's) or "namespaces" (some)
+                   failed     true when the read was made and did not answer; never true with scope "none"
+                              or invalid input
+                   invalid    true when `resources` is not accepted; no read was made
+                   total      how many records match in the whole window (not limited), for "See all N"
+                   rows       [{tsMs, scope, user, action, method, resource, kind, group, name, namespace,
+                              outcome, code, server, matched, verb, target, at}], newest first, at most `limit`;
+                              the Dashboard's row shape, `verb`/`target`/`at` named with the /audit formats
+                   resources  the accepted plurals ([] when invalid)
+                   limit      the clamped limit
+                   auditHref  "/audit?range=7d". THE /audit PAGE HAS NO RESOURCE FILTER (its params are range,
+                              auditNamespace, auditOutcome, auditUser, projects, view, q), and the free-text `q`
+                              matches many fields, so no link is built that would show the same records; a
+                              caller wanting one must wait for the page to gain one.
+
+     WHO SEES WHICH ROWS is the /audit page's rule, from the same two access stages (audit.accessStages, which
+     fail closed): the namespaces where the caller may `list` auditrecords.audit.krateo.io, or all. The
+     RESTAction itself is readable by the audit page's readerGroups (rbac.page-readers.yaml grants `get` on
+     restactions in this namespace); a caller outside them gets a 403 from /call before any stage runs.
+
+     THE QUERY is the Dashboard's, with ` AND LogAttributes['k8s.resource.resource'] IN ('a', 'b')` after the
+     success filter and `LIMIT <limit>` in place of 5. */}}
+{{- $window := include "audit.window" . -}}
+{{- $filters := include "audit.sql.filters" . -}}
+{{- $pop := include "audit.sql.population" . -}}
+{{- $dry := include "audit.sql.dryRun" . -}}
+{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $iterator := printf "%s %s [ (recentIn) as $ri | select($ri.valid) | ({r: \"7d\", ns: \"\", usr: \"\", oc: \"success\", res: $ri.res, n: $ri.n} + (%s)) | select(.all or (.acc | length) > 0) ]" (include "audit.valid" .) (include "audit.recent.input" .) (include "audit.access" .) -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: audit-recent-by-resource
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" . | nindent 4 }}
+    - name: recent
+      dependsOn:
+        name: allNamespaces
+        iterator: '{{ $iterator }}'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: '${ {{ $window }} | {{ $filters }} | (.res | map($q + . + $q) | join(", ") | @uri) as $resC | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" " AND LogAttributes['k8s.resource.resource'] IN (" }}" + $resC + "{{ include "audit.enc" (printf ") AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT " (include "audit.scopes.verbatim" .)) }}" + (.n | tostring) + "{{ include "audit.enc" " FORMAT JSON" }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recentError
+  {{/* A read that returned nothing failed (see the Dashboard's RESTAction): ClickHouse answers every query it ran
+       with an object, so a call made and no object back is `failed`. */}}
+  filter: >
+    {{ include "audit.valid" . }} {{ include "audit.format" . }} {{ include "audit.recent.input" . }}
+    recentIn as $ri
+    | ({{ include "audit.access" . }}) as $a
+    | ($a.all or ($a.acc | length) > 0) as $granted
+    | ($granted and $ri.valid) as $queried
+    | [ ((.recent | objects | .data) // [])[]
+        | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
+            resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
+            namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
+            matched: (.matched | num) }
+        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
+    | { scope: (if ($granted | not) then "none" elif $a.all then "all" else "namespaces" end),
+        failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
+        invalid: ($ri.valid | not),
+        total: (($rows[0].matched) // 0),
+        rows: $rows,
+        resources: (if $ri.valid then $ri.res else [] end),
+        limit: $ri.n,
+        auditHref: "/audit?range=7d" }
