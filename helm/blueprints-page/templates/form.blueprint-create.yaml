@@ -25,7 +25,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [from, name, namespace]
   apiRef:
     name: blueprint-formdef
     namespace: {{ $.Values.namespace }}
@@ -62,10 +62,9 @@ spec:
       secondary:
         label: Cancel
         labelKey: app.blueprints.create.cancel
-        {{/* Cancel → back to the Blueprints page (navigate, not a form reset). This form is */}}
-        {{/* reached from a blueprint tile/detail (/blueprints/...), so /blueprints is the */}}
-        {{/* user's origin — /marketplace was a dead-end for that path. */}}
-        navigateTo: /blueprints
+        {{/* Cancel → back where the wizard was opened (?from: /compositions/new, /blueprints or a */}}
+        {{/* blueprint's page), set in widgetDataTemplate below; /compositions without one. */}}
+        navigateTo: /compositions
       draft:
         label: Save draft
         labelKey: app.blueprints.create.save-draft
@@ -109,6 +108,10 @@ spec:
   widgetDataTemplate:
     - forPath: schema
       expression: '${ .schemaSpec }'
+    {{/* Cancel's target: ?from when it is a portal path under /compositions, /blueprints or */}}
+    {{/* /dashboard (anything else, an outside URL included, is ignored), else /compositions. */}}
+    - forPath: buttonConfig.secondary.navigateTo
+      expression: '${ ((.from // "") | tostring) as $f | if ($f | test("^/(compositions|blueprints|dashboard)(/[A-Za-z0-9._-]+)*$")) then $f else "/compositions" end }'
     {{/* Order-preserving schema (authoring order): the raw values.schema.json as a STRING; the */}}
     {{/* Form prefers `stringSchema` over `schema` and JSON.parses it client-side (key insertion */}}
     {{/* order survives), so fields render in the blueprint's authoring order, not the CRD's */}}

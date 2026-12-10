@@ -1,0 +1,19 @@
+{{/* /compositions/new: search the blueprints by name or by the kind they provision (?q, read by
+     blueprints-cards). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    name: q
+    queryParam: q
+    placeholder: Search by name or what it provisions · press Enter
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

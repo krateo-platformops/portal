@@ -1,5 +1,10 @@
-{{/* Convention page root for the templated create route /marketplace/{namespace}/{name}/new */}}
-{{/* (nav item `page: blueprint-create` → resource `flexes`, name `page-<slug>`). */}}
+{{/* Convention page root for step 2 of Create composition, /compositions/new/{namespace}/{name} */}}
+{{/* (nav item `page: blueprint-create` → resource `flexes`, name `page-<slug>`). Step 1, choosing */}}
+{{/* the blueprint, is /compositions/new (compositions-page flex.page-composition-new). The old */}}
+{{/* route, /blueprints/{namespace}/{name}/new, stays as an alias so saved links keep working. */}}
+{{/* */}}
+{{/* ?from is the page the wizard was opened from (/compositions/new, /blueprints, a blueprint's */}}
+{{/* page); the form's Cancel goes back there (form.blueprint-create). */}}
 {{/* */}}
 {{/* Renders the ONE generic create Form (forms/blueprint-create) for every blueprint. */}}
 {{/* The blueprint identity (namespace/name) arrives via ?extras and flows to the form's */}}
@@ -12,11 +17,13 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-order": "910"
-    "krateo.io/nav-path": "/blueprints/{namespace}/{name}/new"
+    "krateo.io/nav-path": "/compositions/new/{namespace}/{name}"
+    "krateo.io/nav-alias": "/blueprints/{namespace}/{name}/new"
+    "krateo.io/filter-keys": "from"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [from, name, namespace]
   widgetData:
     allowedResources:
       - pageheaders

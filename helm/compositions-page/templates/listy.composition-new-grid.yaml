@@ -1,0 +1,58 @@
+{{/* /compositions/new: one card per blueprint a composition is created from (blueprints-cards
+     `.pick.cards`: tier "blueprint", Ready). The same card as the Blueprints page, with one action:
+     Select, which opens step 2 for that blueprint, as does a click on the card. Step 2 is
+     /compositions/new/{namespace}/{name}; its Cancel comes back here (?from). */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Listy
+metadata:
+  name: composition-new-grid
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* contract and origin too: blueprints-cards reads them (the catalog's filters, which .pick ignores). */}}
+  keyExtras: [contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    grid:
+      gutter: 16
+      column: 3
+      xs: 1
+      sm: 2
+      md: 2
+      lg: 3
+    pagination:
+      pageSize: 24
+    dataSource: []
+    itemTemplate:
+      rowVariant: card
+      iconVariant: tile
+      icon: fa-cube
+      primaryText: '{name}'
+      subPrimaryText: 'v{version}'
+      secondaryText: '{tier}'
+      secondaryTextAsTag: true
+      subSecondaryText: '{namespace}'
+      description: '{desc}'
+      navigateTo: '/compositions/new/{namespace}/{name}?from=%2Fcompositions%2Fnew'
+      rowActions:
+        - actionId: select
+          label: Select
+          type: primary
+      color:
+        value: '{tier}'
+        map:
+          blueprint: magenta
+        default: gray
+    actions:
+      navigate:
+        - id: select
+          type: navigate
+          path: /compositions/new/${namespace}/${name}?from=%2Fcompositions%2Fnew
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.pick.cards // [])[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
+  resourcesRefs:
+    items: []

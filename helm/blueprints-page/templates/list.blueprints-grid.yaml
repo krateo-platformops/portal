@@ -52,15 +52,17 @@ spec:
       description: '{desc}'
       {{/* Whole-card click → the blueprint detail page (Delete / version-update live there). */}}
       navigateTo: '/blueprints/{namespace}/{name}'
-      {{/* "Create" — a footer action button that opens the create-composition form for THIS */}}
+      {{/* "Create composition" — a footer action button that opens step 2 of the wizard for THIS */}}
+      {{/* blueprint (/compositions/new/{ns}/{name}; its Cancel comes back here through ?from). */}}
+      {{/* The full label since 2026-12-10: on a blueprint card a bare "Create" read as "create a */}}
+      {{/* blueprint". The labelKey went with it: the catalog's entry translates "Create". */}}
       {{/* blueprint. Labelled "Create" (not "Configure") to match the detail page's verb and */}}
       {{/* telegraph that it provisions an instance, not a settings page (CTA-audit B1). */}}
       {{/* PRIMARY (2026-12-04, reverting UX review round 3's secondary): Create is the card's one */}}
       {{/* action, so it reads as the way to provision from this blueprint. */}}
       rowActions:
         - actionId: configure
-          label: Create
-          labelKey: app.blueprints.actions.create
+          label: Create composition
           icon: fa-plus
           type: primary
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
@@ -84,7 +86,7 @@ spec:
       navigate:
         - id: configure
           type: navigate
-          path: /blueprints/${namespace}/${name}/new
+          path: /compositions/new/${namespace}/${name}?from=%2Fblueprints
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage else (.tier // "blueprint") end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'

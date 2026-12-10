@@ -1,0 +1,27 @@
+{{/* The Create composition steps on /compositions/new, with Blueprint current. Step 2's page
+     (blueprints-page steps.create-wizard) draws the same three with Blueprint done, so the reader
+     sees one wizard across the two routes. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    current: 0
+    size: small
+    items:
+      - title: Blueprint
+        eyebrow: Step 1
+        description: Choose one
+      - title: Configure
+        eyebrow: Step 2
+        description: Set parameters
+      - title: Review
+        eyebrow: Step 3
+        description: Review & create
+  resourcesRefs:
+    items: []

@@ -1,0 +1,26 @@
+{{/* /compositions/new: "N blueprints you can create from", or why there are none (nothing
+     matches the search, nothing is installed, or the list could not be read), from
+     blueprints-cards `.pick.summary`. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-count
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* contract and origin too: blueprints-cards reads them (the catalog's filters, which .pick ignores). */}}
+  keyExtras: [contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .pick.summary // "" }'
+  - forPath: type
+    expression: '${ if (.readError // "") != "" then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []

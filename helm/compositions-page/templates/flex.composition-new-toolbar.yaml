@@ -1,0 +1,35 @@
+{{/* /compositions/new: how many blueprints are in view, and the search, on one row. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-toolbar
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - inputs
+    justify: space-between
+    align: center
+    wrap: true
+    gap: middle
+    items:
+    - resourceRefId: composition-new-count
+    - resourceRefId: composition-new-search
+  resourcesRefs:
+    items:
+    - id: composition-new-count
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-count
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-new-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-search
+      namespace: {{ $.Values.namespace }}
+      resource: inputs
+      verb: GET

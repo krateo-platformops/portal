@@ -1,5 +1,6 @@
 {{/* "Create" — instantiate a composition FROM this installed blueprint (→ the generated create */}}
-{{/* form at /blueprints/{namespace}/{name}/new). The concrete path is baked server-side from the */}}
+{{/* form, step 2 of the wizard, at /compositions/new/{namespace}/{name}, with ?from naming this */}}
+{{/* page so its Cancel comes back here). The concrete path is baked server-side from the */}}
 {{/* blueprint-detail RA (.namespace/.name) so the click is a plain literal navigate (no client jq). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -15,8 +16,9 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Create
-    labelKey: app.blueprints.actions.create
+    {{/* The full label since 2026-12-10, as on the Blueprints cards: a bare "Create" on a */}}
+    {{/* blueprint's page read as "create a blueprint". */}}
+    label: Create composition
     icon: fa-plus
     type: primary
     size: middle
@@ -28,6 +30,6 @@ spec:
           path: /blueprints
   widgetDataTemplate:
     - forPath: actions
-      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new") } ] } }'
+      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/compositions/new/" + (.namespace) + "/" + (.name) + "?from=" + ("/blueprints/" + (.namespace) + "/" + (.name) | @uri)) } ] } }'
   resourcesRefs:
     items: []
