@@ -72,10 +72,24 @@ github.com/krateo-platformops/identity-lifecycle/audit
 github.com/krateo-platformops/access-review/audit
 {{- end }}
 
-{{/* The scopes whose records show their krateo.action as the Action, and may carry no namespace by
-     design (a cluster-scoped record): identity-lifecycle and access-review. */}}
+{{/* The scopes whose records show their krateo.action as the Action (the HTTP method would misname
+     what they did): identity-lifecycle and access-review. Used by auditAction and the search CASE. */}}
 {{- define "audit.scopes.verbatim" -}}
 '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}'
+{{- end }}
+
+{{/* The scopes whose records may legitimately carry NO namespace, as a JSON array (one source for the
+     SQL list below and for `conforming`'s jq): identity-lifecycle, whose `deactivate.user` and
+     `session.logout` are writes to the identity provider, not to a namespaced object; and
+     access-review, whose `revoke.binding` of a ClusterRoleBinding is cluster-scoped. */}}
+{{- define "audit.scopes.namespaceOptional" -}}
+{{- list (include "audit.scope.identity" .) (include "audit.scope.accessreview" .) | toJson -}}
+{{- end }}
+
+{{/* The same list as SQL string literals. */}}
+{{- define "audit.scopes.namespaceOptional.sql" -}}
+{{- $q := list -}}{{- range (include "audit.scopes.namespaceOptional" . | fromJsonArray) -}}{{- $q = append $q (printf "'%s'" .) -}}{{- end -}}
+{{- join ", " $q -}}
 {{- end }}
 
 {{/* rest-dynamic-controller's scope, in the two spellings found in krateo_audit: the bare
@@ -125,7 +139,7 @@ github.com/krateo-platformops/access-review/audit
      holds for an access-review `revoke.binding` of a ClusterRoleBinding (no namespace by design). Its
      user.name is the controller's ServiceAccount, always written, so a blank one is still a gap. */}}
 {{- define "audit.sql.unread" -}}
-((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.verbatim" . }})) OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
+((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.namespaceOptional.sql" . }})) OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
