@@ -1743,6 +1743,79 @@ def print_sql(c):
     print('### Facets, non-admin [team-a]\n' + sql_of(reqs[0][1]) + '\n')
 
 
+ROLE_ROWS = (
+    [rec(1 * H, 'team-a', 'j.doe', 'POST', 'rolebindings', 'dev-access', 'success', 201, group='rbac.authorization.k8s.io'),
+     rec(2 * H, 'team-b', 'ci-bot', 'PATCH', 'rolebindings', 'b-access', 'success', 200, group='rbac.authorization.k8s.io'),
+     rec(3 * H, '', 'admin', 'POST', 'clusterroles', 'audit-reader', 'success', 201, group='rbac.authorization.k8s.io'),
+     rec(4 * H, 'team-a', 'j.doe', 'POST', 'roles', 'a-role', 'success', 201, group='rbac.authorization.k8s.io'),
+     rec(5 * H, 'team-a', 'j.doe', 'POST', 'rolebindings', 'refused', 'failure', 403, group='rbac.authorization.k8s.io'),
+     rec(6 * H, 'team-a', 'j.doe', 'POST', 'rolebindings', 'preview', 'success', 201, group='rbac.authorization.k8s.io',
+         action='call.dryRun'),
+     rec(8 * 24 * H, 'team-a', 'j.doe', 'POST', 'rolebindings', 'last-week', 'success', 201, group='rbac.authorization.k8s.io')]
+    + [rec(20 * H + i * 60000, 'team-a', 'j.doe', 'PATCH', 'clusterroles', f'cr-{i}', 'success', 200,
+           group='rbac.authorization.k8s.io') for i in range(25)])
+
+
+def recent_by_resource(c, extras, caller=ADMIN, broken=False):
+    """(requests, output, stand-in) of audit-recent-by-resource over ROLE_ROWS."""
+    ch = FakeClickHouse(rows=ROLE_ROWS)
+    responses = dict(APISERVER)
+    responses['recent'] = (lambda path: None) if broken else ch
+    reqs, _, out = resolve(c.get('RESTAction', 'audit-recent-by-resource'), extras, responses, caller)
+    return [r for r in reqs if r[0] == 'recent'], out, ch
+
+
+def check_recent_by_resource(c):
+    p = []
+    two = {'resources': 'rolebindings,clusterroles', 'limit': '3'}
+    reqs, out, _ = recent_by_resource(c, two)
+    sql = sql_of(reqs[0][1])
+    expect(p, 'two plurals: one IN list', "AND LogAttributes['k8s.resource.resource'] IN ('rolebindings', 'clusterroles') AND NOT" in sql, True)
+    expect(p, 'two plurals: the limit is the one asked', sql.split(' ORDER BY Timestamp DESC ')[1], 'LIMIT 3 FORMAT JSON')
+    expect(p, 'two plurals: only those resources, newest first, three rows',
+           [(r['resource'], r['name']) for r in out['rows']], [('rolebindings', 'dev-access'), ('rolebindings', 'b-access'), ('clusterroles', 'audit-reader')])
+    expect(p, 'two plurals: total counts every match in the week, not the limit (2 rolebindings + 26 clusterroles; failed, preview and old left out)', out['total'], 28)
+    expect(p, 'two plurals: states', (out['scope'], out['failed'], out['invalid'], out['resources'], out['limit'], out['auditHref']),
+           ('all', False, False, ['rolebindings', 'clusterroles'], 3, '/audit?range=7d'))
+    expect(p, 'a row has the Dashboard shape', sorted(out['rows'][0]), sorted(
+        ['tsMs', 'scope', 'user', 'action', 'method', 'resource', 'kind', 'group', 'name', 'namespace', 'outcome', 'code', 'server', 'matched', 'verb', 'target', 'at']))
+    expect(p, 'a row reads as on /audit', (out['rows'][0]['verb'], out['rows'][0]['target']), ('Create', 'rolebindings · rbac.authorization.k8s.io'))
+    # A member sees their namespace's rows only: the access predicate is the page's.
+    reqs, out, _ = recent_by_resource(c, {'resources': 'rolebindings,clusterroles', 'limit': '20'}, TEAM_A)
+    expect(p, 'a team-a member: rows of team-a only', {r['namespace'] for r in out['rows']}, {'team-a'})
+    expect(p, 'a team-a member: scope', out['scope'], 'namespaces')
+    expect(p, 'a team-a member: the access predicate is in the SQL', "IN ('team-a')" in sql_of(reqs[0][1]), True)
+    # The injection attempts: no request, said as invalid, never failed.
+    for bad in ["rolebindings' OR '1'='1", "roles') OR (1=1", 'rolebindings,', ',roles', 'role bindings', 'Roles', 'roles;DROP TABLE krateo_audit',
+                'roles%27', 'a' * 64, 'roles,roles', ','.join(f'r{i}' for i in range(11)), '', "roles\\", 'roles\n', '../x', 'roles/status']:
+        reqs, out, ch = recent_by_resource(c, {'resources': bad})
+        expect(p, f'resources={bad!r}: no request', (reqs, ch.queries), ([], []))
+        expect(p, f'resources={bad!r}: invalid, not failed, nothing shown', (out['invalid'], out['failed'], out['rows'], out['resources'], out['total']), (True, False, [], [], 0))
+    reqs, out, _ = recent_by_resource(c, {})
+    expect(p, 'no resources: refused', (reqs, out['invalid']), ([], True))
+    reqs, out, _ = recent_by_resource(c, {'resources': ['roles']})
+    expect(p, 'a list for resources: refused', (reqs, out['invalid']), ([], True))
+    # The limit: clamped to 1..20, 5 when absent or not an integer.
+    for given, want in [({}, 5), ({'limit': '0'}, 1), ({'limit': '-4'}, 1), ({'limit': '1'}, 1), ({'limit': '7'}, 7), ({'limit': '20'}, 20),
+                        ({'limit': '21'}, 20), ({'limit': '1000'}, 20), ({'limit': '999999999'}, 5), ({'limit': 'abc'}, 5), ({'limit': '1.5'}, 5),
+                        ({'limit': "5; DROP TABLE x"}, 5), ({'limit': ''}, 5), ({'limit': 12}, 12)]:
+        reqs, out, _ = recent_by_resource(c, dict(given, resources='clusterroles'))
+        expect(p, f'limit={given.get("limit")!r}', (sql_of(reqs[0][1]).split(' ORDER BY Timestamp DESC ')[1], len(out['rows']), out['limit']), (f'LIMIT {want} FORMAT JSON', want, want))
+    # Not shared: no namespace's audit trail is granted, so no call and the scope says so.
+    for who in (NOBODY, COMPOSITIONS_ONLY):
+        reqs, out, ch = recent_by_resource(c, two, who)
+        expect(p, f'{who.name}: no request', (reqs, ch.queries), ([], []))
+        expect(p, f'{who.name}: not shared, not failed, not invalid', (out['scope'], out['failed'], out['invalid'], out['rows'], out['total']), ('none', False, False, [], 0))
+    # Failed: the call was made and nothing came back.
+    reqs, out, _ = recent_by_resource(c, two, ADMIN, broken=True)
+    expect(p, 'a failed read: made, failed, not an empty week', (len(reqs), out['failed'], out['invalid'], out['rows']), (1, True, False, []))
+    responses = dict(APISERVER)
+    responses['namespaces'] = lambda path: None
+    reqs, _, out = resolve(c.get('RESTAction', 'audit-recent-by-resource'), two, responses, TEAM_A)
+    expect(p, 'the namespaces stage failing closes the read', ([r for r in reqs if r[0] == 'recent'], out['scope'], out['failed']), ([], 'none', False))
+    return p
+
+
 def main():
     args = sys.argv[1:]
     crds_dir, source = None, ''
@@ -1791,6 +1864,7 @@ def main():
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),
         ('A4 search is a bound parameter: injections find nothing and break nothing', lambda: check_search_injection(c)),
+        ('audit-recent-by-resource: a plural filter, strict input, the limit clamped, the not-shared and failed states', lambda: check_recent_by_resource(c)),
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored_widgets_validate(c)))
