@@ -158,10 +158,20 @@ def check_state_chips():
 def check_stats_and_empty():
     f = []
     out = resolve({})
-    rows = [(t['title'], t['value'], t['caption'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
+    rows = [(t['title'], t['value'], t['detail'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
     expect(f, 'the figures, as drawn', rows, [('NotReady', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
                                               ('Drift', '1', 'Synced=False', 'drift'), ('Paused', '1', 'ReconcilePaused', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
+    expect(f, 'a tile names its title key and, where the caption is a fixed phrase, its detail key; composed captions have none',
+           [(t['titleKey'], t.get('detailKey')) for t in w('Listy', 'compositions-stats', out)['dataSource']],
+           [('app.compositions.state.failed', None), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
+            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', None)])
+    expect(f, 'every state chip names its key beside its English label',
+           [(c['label'], c['labelKey']) for c in out['stateChips']][:3],
+           [('Needs attention', 'app.compositions.state.attention'), ('NotReady', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
+    expect(f, 'the scope chips name theirs',
+           [(c['label'], c['labelKey']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']],
+           [('My workloads', 'app.compositions.scope.chip-workloads'), ('Platform', 'app.compositions.scope.chip-platform'), ('Everything', 'app.compositions.scope.chip-all')])
     tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
     cmap = w('Listy', 'compositions-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
@@ -198,7 +208,7 @@ def check_stats_and_empty():
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),
            ('The compositions could not be read (compositiondefinitions is forbidden), so nothing on this page counts them.', 'warning'))
-    expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['caption'], t['color'], t['highlight']) for t in out['stats']},
+    expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['detail'], t['color'], t['highlight']) for t in out['stats']},
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))
     return f
