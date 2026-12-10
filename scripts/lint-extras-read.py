@@ -21,8 +21,9 @@ A `${ ... }` span is a jq program; the iterator and resourcesFrom may also be ba
 A key read at the root of the widget data source is a REQUEST EXTRA unless it is: a key the apiRef's result
 carries (the literal keys of the RESTAction's spec.filter output, or its stage names, errorKeys and `slice` when
 it has no filter), an inline extra the author supplies (spec.apiRef.extras, spec.resourcesRefsTemplateExtras), or
-reserved (resolver-written: slice, username, groups, displayName, tz; snowplow resolve.go
-viewerContextKeys and the pagination block). In a RESTAction a root key is a request extra unless it is a stage
+the pagination block `slice`. The viewer-context keys are extras like any other, with their own declaration:
+`username` and `groups` need spec.identityContext or keyExtras, `displayName` and `tz` need keyExtras (snowplow
+strips them otherwise); an identityContext entry other than username/groups is ineffective and reported. In a RESTAction a root key is a request extra unless it is a stage
 name, an errorKey or `slice`.
 
 HOW IT TELLS A REQUEST EXTRA FROM A TEMPLATE-LOCAL READ (scripts/_jqreads.py). It parses the jq program and
@@ -61,9 +62,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HELM_DIR = os.environ.get('HELM_DIR', os.path.join(HERE, '..', 'helm'))
 FIXTURE = os.path.join(HERE, 'fixtures', 'extras-read.json')
 WIDGET_GROUP = 'widgets.templates.krateo.io'
-# Resolver-written keys: never request extras a widget declares. snowplow resolve.go viewerContextKeys
-# {username, groups, displayName, tz} and the pagination block `slice` (api/resolve.go).
-RESERVED = {'slice', 'username', 'groups', 'displayName', 'tz'}
+# Resolver-written keys, never request extras: the pagination block `slice` (api/resolve.go; the other reserved
+# dict keys are the RESTAction's own stage names and errorKeys). The viewer-context keys are NOT reserved: snowplow
+# strips them unless the widget declares them (resolve.go sanitizeUndeclaredViewerContextExtras): `username` and
+# `groups` through spec.identityContext or keyExtras, `displayName` and `tz` through keyExtras only
+# (GetIdentityContext honours only username and groups, widgets.go).
+RESERVED = {'slice'}
+IDENTITY_KEYS = ('username', 'groups')
 DEFAULT_ERROR_KEY = 'error'  # snowplow restactions/api reserved_extras.go defaultErrorKey
 
 
@@ -300,11 +305,18 @@ def analyse(docs_by_chart):
                     msg = 'cannot parse %s' % e
                     if msg not in ra_notes.setdefault(ra_key, []):
                         ra_notes[ra_key].append(msg)
+            identity = set(spec.get('identityContext') or [])
             for n, wh in sorted(reads.items()):
                 if n in RESERVED or n in declared or n in inline:
                     continue
+                if n in IDENTITY_KEYS and n in identity:
+                    continue
                 findings.append({'chart': ch, 'widget': ident, 'extra': n, 'where': sorted(set(wh)),
                                  'declared': sorted(declared)})
+            for e in sorted(identity - set(IDENTITY_KEYS)):
+                findings.append({'chart': ch, 'widget': ident, 'extra': e,
+                                 'where': ['spec.identityContext entry is ineffective: only username and groups '
+                                           'are honoured'], 'declared': sorted(declared)})
     for key, notes in sorted(ra_notes.items()):
         for n in notes:
             infos.append(('RESTAction', 'RESTAction/%s/%s' % key, n))

@@ -134,7 +134,16 @@ def run_lint_cases(L):
         ('a declared read passes', [widget('w', '${ .projects }', ['projects'])], []),
         ('a read under a pipe is not a root read', [widget('w', '${ .list | map(.x) }', [], None)],
          [('w', 'list')]),
-        ('a reserved key is not an extra', [widget('w', '${ (.username // "") + (.tz // "") }')], []),
+        ('username needs identityContext or keyExtras', [widget('w', '${ .username }')], [('w', 'username')]),
+        ('username declared in identityContext passes', [dict(widget('w', '${ .username }'), spec=dict(
+            widget('w', '${ .username }')['spec'], identityContext=['username']))], []),
+        ('tz is not covered by identityContext', [dict(widget('w', '${ .tz }'), spec=dict(
+            widget('w', '${ .tz }')['spec'], identityContext=['tz']))], [('w', 'tz'), ('w', 'tz')]),
+        ('displayName declared in keyExtras passes', [widget('w', '${ .displayName }', ['displayName'])], []),
+        ('an object field named displayName is not the viewer extra',
+         [widget('w', '${ .spec.displayName // (.items[] | .displayName) }')], [('w', 'spec'), ('w', 'items')][:0] +
+         [('w', 'items'), ('w', 'spec')]),
+        ('slice is the pagination block', [widget('w', '${ .slice.page }')], []),
         ('inline apiRef extras are the author\'s', [widget('w', '${ .p }', None, {'name': 'r', 'namespace': 'ns',
                                                                                  'extras': {'p': 'x'}}),
                                                   ra('r', [], '{}')], []),
