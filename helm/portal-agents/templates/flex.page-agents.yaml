@@ -41,6 +41,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Observability"
+    "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-icon": "fa-robot"
     "krateo.io/nav-label": "Agents"
     "krateo.io/nav-label-key": "app.agents.nav.label"

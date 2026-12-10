@@ -35,6 +35,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Platform"
+    "krateo.io/nav-group-key": "app.portal.nav-group.platform"
     "krateo.io/nav-icon": "fa-headset"
     "krateo.io/nav-label": "Service desk"
     "krateo.io/nav-label-key": "app.service-desk.header.title"

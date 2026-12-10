@@ -46,8 +46,8 @@ annotations:
   # PLACEHOLDER, to be set to the frontend release that ships the app.agents.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
-  krateo.io/requires-frontend: ">= 1.8.198"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.agents.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar entry's own name (app.agents.nav.label, the page root's krateo.io/nav-label-key) is in the catalog from 1.8.198"
+  krateo.io/requires-frontend: ">= 1.8.199"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.agents.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar entry's own name (app.agents.nav.label, the page root's krateo.io/nav-label-key) is in the catalog from 1.8.198; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"

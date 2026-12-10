@@ -30,6 +30,7 @@ metadata:
     "krateo.io/nav-label-key": "app.audit.header.title"
     "krateo.io/nav-icon": "fa-clipboard-list"
     "krateo.io/nav-group": "Observability"
+    "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-order": "15"
     "krateo.io/filter-keys": "projects,range,auditNamespace,auditUser,auditOutcome,q,view"
     "krateo.io/verbose": "true"

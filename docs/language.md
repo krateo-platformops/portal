@@ -92,6 +92,9 @@ label is a hidden route, and a key alone would resolve into a label and give it 
 - `scripts/lint-nav-label-key.py` refuses a `nav-label` with no key, a key with no label, a key that is not
   `app.<area>.<component>.<purpose>`, a key missing from the frontend catalog (English or Italian), and a catalog text that
   is not the `nav-label`. It reads the catalog from the frontend's main, so the catalog change merges first.
-- `krateo.io/nav-group` (the heading) has no key field in the Menu schema and stays English.
+- The heading, `krateo.io/nav-group`, is translated the same way with `krateo.io/nav-group-key`
+  (`app.portal.nav-group.<name>`: operations, administration, observability, platform, builders). The RESTAction emits it
+  as the item's `groupKey` beside `group` (the Menu CRD declares `items[].groupKey` since frontend-crds 1.8.199), only
+  where the root has a `nav-group`. The same lint pairs group and key and holds the catalog text equal to the group name.
 - Charts of another repository adopt it the same way: the annotation beside their `krateo.io/nav-label`. Nothing else in
   this chart changes for them, and an install that has the annotation but a frontend without the key shows the label.

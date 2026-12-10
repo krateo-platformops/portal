@@ -8,6 +8,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-group-key": "app.portal.nav-group.administration"
     "krateo.io/nav-icon": "fa-user-check"
     "krateo.io/nav-label": "Access requests"
     "krateo.io/nav-label-key": "app.access-requests.header.title"
