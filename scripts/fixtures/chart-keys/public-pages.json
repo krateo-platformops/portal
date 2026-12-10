@@ -1,0 +1,24 @@
+{
+  "allowUnkeyed": {
+    "Form/request-access": {
+      "stringSchema.properties.country.oneOf[*].title": "localized by the browser from the ISO code (Intl.DisplayNames); these English titles are the fallback"
+    }
+  },
+  "fields": {
+    "Form/request-access": {
+      "stringSchema.properties.company.title": "app.public.request-access-fields.company-title",
+      "stringSchema.properties.consentNewsletter.title": "app.public.request-access-fields.consent-newsletter-title",
+      "stringSchema.properties.consentProcessing.title": "app.public.request-access-fields.consent-processing-title",
+      "stringSchema.properties.country.title": "app.public.request-access-fields.country-title",
+      "stringSchema.properties.email.title": "app.public.request-access-fields.email-title",
+      "stringSchema.properties.firstName.title": "app.public.request-access-fields.first-name-title",
+      "stringSchema.properties.lastName.title": "app.public.request-access-fields.last-name-title",
+      "stringSchema.properties.phone.title": "app.public.request-access-fields.phone-title",
+      "stringSchema.properties.useCase.title": "app.public.request-access-fields.use-case-title"
+    },
+    "Form/request-access-confirm": {
+      "stringSchema.properties.username.title": "app.public.request-access-confirm-fields.username-title"
+    }
+  },
+  "keyPrefix": "app.public."
+}
