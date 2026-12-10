@@ -1,5 +1,8 @@
 {{/* Screen 2's card: the username form, alone. No card title, for the reason
-     request-access-card gives: the heading is the Form's, and goes with it. */}}
+     request-access-card gives: the heading is the Form's, and goes with it.
+
+     The same 560px centred column as screen 1's card, so the two screens line up. On a phone the
+     frontend lifts the cap. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,6 +13,8 @@ metadata:
 spec:
   widgetData:
     variant: outlined
+    centered: true
+    maxWidth: 560
     allowedResources:
       - forms
     items:

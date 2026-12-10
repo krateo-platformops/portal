@@ -341,6 +341,15 @@ SCREEN1_429 = ("We’ve had too many requests in a short time. Wait a while, the
                "We’ve had too many requests in a short time. Try again in {retryAfter}.")
 
 
+def literal(node):
+    """The node without its `<field>Key` catalog siblings (lint-chart-keys pins those): the English literal is what these checks compare."""
+    if isinstance(node, dict):
+        return {k: literal(v) for k, v in node.items() if not (k.endswith('Key') and isinstance(v, str) and v.startswith('app.'))}
+    if isinstance(node, list):
+        return [literal(v) for v in node]
+    return node
+
+
 def check_every_intake_answer_is_mapped(chart):
     f = []
     got = forms(chart)
@@ -356,13 +365,13 @@ def check_every_intake_answer_is_mapped(chart):
     if not req['submitPost'].get('otherwise') or not conf['submitPost'].get('otherwise') or not conf['fieldChecks'][0].get('otherwise'):
         f.append('an `otherwise` is missing')
     by = {whens([e])[0]: e for e in conf['submitPost']['responses']}
-    if by.get('200:limit', {}).get('result') != SUBMIT_LIMIT:
+    if literal(by.get('200:limit', {}).get('result')) != SUBMIT_LIMIT:
         f.append(f'submit limit result {by.get("200:limit", {}).get("result")}, want {SUBMIT_LIMIT}')
     by = {whens([e])[0]: e for e in conf['fieldChecks'][0]['answers']}
     lim = by.get('200:limit', {})
     if (lim.get('validateStatus'), lim.get('message')) != ('warning', CHECK_LIMIT):
         f.append(f'check limit {(lim.get("validateStatus"), lim.get("message"))}, want warning / {CHECK_LIMIT!r}')
-    if conf.get('validationMessages') != [{'name': 'username', 'requiredMessage': 'Choose a username.'}]:
+    if literal(conf.get('validationMessages')) != [{'name': 'username', 'requiredMessage': 'Choose a username.'}]:
         f.append(f'empty-username copy {conf.get("validationMessages")}, want "Choose a username."')
     by = {whens([e])[0]: e for e in req['submitPost']['responses']}
     alert = by.get('429', {}).get('alert') or {}
@@ -423,7 +432,7 @@ def check_legal_copy_comes_from_values(_chart):
     if props['consentNewsletter']['title'] != 'Acme news please.':
         f.append(f'newsletter label {props["consentNewsletter"]["title"]!r} is not the value')
     link = next((c.get('link') for c in wd['checkboxes'] if c['name'] == 'consentProcessing'), None)
-    if link != {'text': 'our notice', 'href': 'https://acme.example/privacy'}:
+    if link != {'text': 'our notice', 'href': 'https://acme.example/privacy'}:  # no textKey: the catalog must not replace an operator's phrase
         f.append(f'privacy link {link} is not the values')
     return f
 
