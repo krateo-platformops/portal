@@ -1,5 +1,11 @@
 {
   "emitted": {
+    "RESTAction/blueprints-cards": [
+      "app.blueprints.origin.added",
+      "app.blueprints.origin.all",
+      "app.blueprints.origin.contract",
+      "app.blueprints.origin.platform"
+    ],
     "RESTAction/compositions-list": [
       "app.compositions.state.all",
       "app.compositions.state.attention",
