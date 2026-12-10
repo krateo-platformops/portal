@@ -239,7 +239,7 @@ spec:
          # never: the condition says this Alert opens no incidents (a metric or a value), so this
          # list is the only place it is seen; otherwise its incident is not opened yet.
          | ($c.status == "False") as $never
-         | { name: (.spec.displayName // .metadata.name // ""),
+         | ({ name: (.spec.displayName // .metadata.name // ""),
              state: (.status.state // "ALERT"),
              never: $never,
              detail: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "Metric · opens no incidents" else "Value · opens no incidents" end)
@@ -252,7 +252,7 @@ spec:
                    else null end),
              askHref: ("/incidents?ask=" + (("Investigate the \"" + (.spec.displayName // .metadata.name // "this alert") + "\" observability alert — it is firing but has no open incident."
                + (if $never and ($c.message // "") != "" then " It never opens one: " + $c.message else "" end)
-               + " Run a root-cause analysis and give me the concrete next steps.") | @uri)) }
+               + " Run a root-cause analysis and give me the concrete next steps.") | @uri)) } | if .detailKey == null then del(.detailKey) else . end)
        ] | sort_by(.never) | .[0:8]) as $awaiting
     | def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
       def cap($k): if length > $k then (.[0:($k - 1)] + "…") else . end;
