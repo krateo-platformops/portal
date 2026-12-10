@@ -25,7 +25,7 @@ spec:
         value: red
       primaryText: '{name}'
       subPrimaryText: '{detail}'
-      secondaryText: Investigate →
+      secondaryText: '{label}'
       navigateTo: '{askHref}'
       ellipsis: true
     dataSource: []

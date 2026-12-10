@@ -2,6 +2,7 @@
   "allowUnkeyed": {},
   "emitted": {
     "RESTAction/incidents-list": [
+      "app.incidents.awaiting.action-investigate",
       "app.incidents.awaiting.detail-metric-no-incidents",
       "app.incidents.awaiting.detail-no-incidents",
       "app.incidents.awaiting.detail-not-opened",

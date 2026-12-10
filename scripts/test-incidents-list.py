@@ -575,6 +575,9 @@ def check_awaiting():
     expect(f, 'the list: alert, why, opens Agentiko on it',
            ([(a['name'], a['detail']) for a in lst['dataSource']], lst['itemTemplate']['navigateTo'], lst['header']),
            ([(a['name'], a['detail']) for a in out['awaiting']], '{askHref}', ''))
+    expect(f, 'the list: the action reads the item label, which names its catalog key',
+           (lst['itemTemplate']['secondaryText'], [(a['label'], a['labelKey']) for a in out['awaiting']]),
+           ('{label}', [('Investigate →', 'app.incidents.awaiting.action-investigate')] * len(out['awaiting'])))
     return f
 
 
