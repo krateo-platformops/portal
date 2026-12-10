@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Step 2 · Validate
+    titleKey: app.blueprint-onboarding.validate.card-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

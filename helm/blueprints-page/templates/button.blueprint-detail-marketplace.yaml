@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: View in marketplace
+    labelKey: app.blueprints.detail.view-marketplace
     type: default
     size: middle
     icon: fa-store

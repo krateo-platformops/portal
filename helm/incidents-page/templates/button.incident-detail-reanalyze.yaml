@@ -12,6 +12,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     label: Re-run analysis
+    labelKey: app.incidents.detail.reanalyze
     icon: fa-rotate
     type: default
     size: middle
@@ -22,6 +23,7 @@ spec:
           type: openDrawer
           resourceRefId: incident-reanalyze-form
           title: Re-run the analysis
+          titleKey: app.incidents.detail.reanalyze-drawer-title
           size: default
   resourcesRefs:
     items:

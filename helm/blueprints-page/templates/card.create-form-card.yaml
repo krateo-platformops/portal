@@ -19,9 +19,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Configuration
+    titleKey: app.blueprints.create.configuration-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'Fields come from the selected blueprint'
+    extraKey: app.blueprints.create.configuration-extra
     items:
       - resourceRefId: blueprint-form
   resourcesRefs:

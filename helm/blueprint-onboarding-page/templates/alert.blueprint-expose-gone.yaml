@@ -15,6 +15,7 @@ spec:
     type: info
     showIcon: true
     title: Some tenants are no longer present
+    titleKey: app.blueprint-onboarding.expose.gone-title
   widgetDataTemplate:
   - forPath: description
     expression: '${ (.gone // []) as $g | ($g | join(", ")) + (if ($g | length) == 1 then " is on the Stage 2 list but its namespace no longer exists." else " are on the Stage 2 list but their namespaces no longer exist." end) }'

@@ -41,7 +41,31 @@ spec:
     layout: vertical
     submitActionId: submit
     stringSchema: |-
-      {"type":"object","required":["subjectKind","subjectName","namespace","preset"],"properties":{"subjectKind":{"type":"string","title":"Subject kind","description":"Grant to a single user or to a group (group membership is evaluated by the cluster, not resolved here)","enum":["User","Group"],"default":"User"},"subjectName":{"type":"string","title":"Subject name","description":"The username or group the grant applies to"},"namespace":{"type":"string","title":"Namespace","description":"The namespace the grant is scoped to — v1 grants are namespaced only (Role + RoleBinding)"},"preset":{"type":"string","title":"Capability preset","description":"viewer = read compositions + blueprints · operator = viewer + create/update compositions · editor = all verbs on compositions + blueprints · custom = use the advanced fields below","enum":["viewer","operator","editor","custom"],"default":"viewer"},"apiGroups":{"type":"array","title":"API groups (custom)","description":"Custom preset only — e.g. composition.krateo.io; empty string means the core group","items":{"type":"string"}},"resources":{"type":"array","title":"Resources (custom)","description":"Custom preset only — resource plurals, e.g. compositiondefinitions","items":{"type":"string"}},"verbs":{"type":"array","title":"Verbs (custom)","description":"Custom preset only","items":{"type":"string","enum":["get","list","watch","create","update","patch","delete"]}}}}
+      {"type":"object","required":["subjectKind","subjectName","namespace","preset"],"properties":{"subjectKind":{"type":"string","title":"Subject kind","titleKey":"app.settings.access-grant-fields.subject-kind-title","description":"Grant to a single user or to a group (group membership is evaluated by the cluster, not resolved here)","descriptionKey":"app.settings.access-grant-fields.subject-kind-description","enum":["User","Group"],"default":"User"},"subjectName":{"type":"string","title":"Subject name","titleKey":"app.settings.access-grant-fields.subject-name-title","description":"The username or group the grant applies to","descriptionKey":"app.settings.access-grant-fields.subject-name-description"},"namespace":{"type":"string","title":"Namespace","titleKey":"app.settings.access-grant-fields.namespace-title","description":"The namespace the grant is scoped to — v1 grants are namespaced only (Role + RoleBinding)","descriptionKey":"app.settings.access-grant-fields.namespace-description"},"preset":{"type":"string","title":"Capability preset","titleKey":"app.settings.access-grant-fields.preset-title","enum":["viewer","operator","editor","custom"],"oneOf":[{"const":"viewer","title":"viewer","titleKey":"app.settings.access-grant-fields.preset-viewer-title","description":"Read compositions and blueprints in this namespace. Nothing can be changed.","descriptionKey":"app.settings.access-grant-fields.preset-viewer-description"},{"const":"operator","title":"operator","titleKey":"app.settings.access-grant-fields.preset-operator-title","description":"Everything viewer can do, and create and update compositions. Nothing can be deleted.","descriptionKey":"app.settings.access-grant-fields.preset-operator-description"},{"const":"editor","title":"editor","titleKey":"app.settings.access-grant-fields.preset-editor-title","description":"Every action on compositions and blueprints in this namespace, deleting included.","descriptionKey":"app.settings.access-grant-fields.preset-editor-description"},{"const":"custom","title":"custom","titleKey":"app.settings.access-grant-fields.preset-custom-title","description":"Choose the API groups, resources and verbs yourself.","descriptionKey":"app.settings.access-grant-fields.preset-custom-description"}],"default":"viewer"},"apiGroups":{"type":"array","title":"API groups","titleKey":"app.settings.access-grant-fields.api-groups-title","description":"For example composition.krateo.io; an empty string means the core group","descriptionKey":"app.settings.access-grant-fields.api-groups-description","items":{"type":"string"}},"resources":{"type":"array","title":"Resources","titleKey":"app.settings.access-grant-fields.resources-title","description":"Resource plurals, for example compositiondefinitions","descriptionKey":"app.settings.access-grant-fields.resources-description","items":{"type":"string"}},"verbs":{"type":"array","title":"Verbs","titleKey":"app.settings.access-grant-fields.verbs-title","items":{"type":"string","enum":["get","list","watch","create","update","patch","delete"]}}}}
+    {{/* API groups, Resources and Verbs matter only for the custom preset: they are rendered (and submitted) only while preset == custom,
+         with the note "Shown because Capability preset is custom" (frontend >= 1.8.191). The payload jq below ignores them for every other preset. */}}
+    displayingDependencies:
+      - name: apiGroups
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
+      - name: resources
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
+      - name: verbs
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
     buttonConfig:
       primary:
         label: Grant access

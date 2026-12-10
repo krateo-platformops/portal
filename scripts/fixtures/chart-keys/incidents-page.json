@@ -1,0 +1,134 @@
+{
+  "allowUnkeyed": {},
+  "fields": {
+    "Alert/incident-error": {
+      "title": "app.incidents.detail.analysis-failed"
+    },
+    "Button/incident-detail-close": {
+      "actions.rest[0].successMessage": "app.incidents.detail.closed",
+      "label": "app.incidents.detail.close"
+    },
+    "Button/incident-detail-diagnose": {
+      "label": "app.incidents.detail.ask-agentiko"
+    },
+    "Button/incident-detail-discard": {
+      "actions.rest[0].successMessage": "app.incidents.detail.discarded",
+      "label": "app.incidents.detail.discard"
+    },
+    "Button/incident-detail-reanalyze": {
+      "actions.openDrawer[0].title": "app.incidents.detail.reanalyze-drawer-title",
+      "label": "app.incidents.detail.reanalyze"
+    },
+    "Button/incident-raise-ticket": {
+      "label": "app.incidents.tickets.raise"
+    },
+    "Button/incident-rem-applied": {
+      "actions.rest[0].successMessage": "app.incidents.remediation.recorded",
+      "label": "app.incidents.remediation.applied"
+    },
+    "Button/incident-rem-apply": {
+      "label": "app.incidents.remediation.apply"
+    },
+    "Button/incident-rem-run-apply": {
+      "label": "app.incidents.remediation.run-apply"
+    },
+    "Button/incident-ticket-proposal-dismiss": {
+      "actions.rest[0].successMessage": "app.incidents.tickets.proposal-dismissed",
+      "label": "app.incidents.tickets.proposal-dismiss"
+    },
+    "Button/incident-ticket-proposal-raise": {
+      "label": "app.incidents.tickets.proposal-review"
+    },
+    "Button/incidents-ask-agentiko": {
+      "label": "app.incidents.header.ask-agentiko"
+    },
+    "Card/incident-sec-remediation-card": {
+      "title": "app.incidents.detail.how-to-fix"
+    },
+    "Card/incident-summary-card": {
+      "title": "app.incidents.view.summary"
+    },
+    "Card/incident-tickets-card": {
+      "title": "app.incidents.tickets.title"
+    },
+    "Card/incident-why-card": {
+      "title": "app.incidents.detail.reasoning"
+    },
+    "Card/incidents-awaiting-card": {
+      "title": "app.incidents.cards.awaiting"
+    },
+    "Card/incidents-by-state-card": {
+      "title": "app.incidents.cards.by-state"
+    },
+    "Card/incidents-list-card": {
+      "title": "app.incidents.cards.list"
+    },
+    "Card/incidents-trend-card": {
+      "title": "app.incidents.cards.trend"
+    },
+    "Card/incidents-ttr-card": {
+      "title": "app.incidents.cards.time-to-resolve"
+    },
+    "Dropdown/incident-detail-more": {
+      "ariaLabel": "app.incidents.detail.more-aria"
+    },
+    "Form/incident-reanalyze-form": {
+      "actions.rest[0].successMessage": "app.incidents.detail.reanalyzed",
+      "buttonConfig.primary.label": "app.incidents.detail.reanalyze",
+      "schema.properties.feedback.title": "app.incidents.reanalyze-fields.feedback-title"
+    },
+    "Input/incidents-search": {
+      "placeholder": "app.incidents.toolbar.search-placeholder"
+    },
+    "Listy/incidents-cards": {
+      "itemTemplate.cardCta": "app.incidents.cards.open"
+    },
+    "PageHeader/incidents-page-header": {
+      "title": "app.incidents.header.title"
+    },
+    "Paragraph/incident-evidence-logs-title": {
+      "text": "app.incidents.evidence.logs-title"
+    },
+    "Paragraph/incident-evidence-resources-title": {
+      "text": "app.incidents.evidence.resources-title"
+    },
+    "Paragraph/incidents-range-label": {
+      "text": "app.incidents.toolbar.range-label"
+    },
+    "Segmented/incidents-range": {
+      "ariaLabel": "app.incidents.toolbar.range-aria"
+    },
+    "Segmented/incidents-view": {
+      "ariaLabel": "app.incidents.view.aria",
+      "options[0].label": "app.incidents.view.summary",
+      "options[1].label": "app.incidents.view.full-list"
+    },
+    "Table/incident-apply-runs": {
+      "columns[0].title": "app.incidents.apply-runs.column-when",
+      "columns[1].title": "app.incidents.apply-runs.column-by",
+      "columns[2].title": "app.incidents.apply-runs.column-result",
+      "columns[3].title": "app.incidents.apply-runs.column-exit",
+      "columns[4].title": "app.incidents.apply-runs.column-message"
+    },
+    "Table/incident-evidence-resources": {
+      "columns[1].title": "app.incidents.evidence.column-type",
+      "columns[2].title": "app.incidents.evidence.column-name",
+      "columns[3].title": "app.incidents.evidence.column-namespace"
+    },
+    "Table/incidents-table": {
+      "columns[1].title": "app.incidents.table.column-incident",
+      "columns[2].title": "app.incidents.table.column-root-cause",
+      "columns[3].title": "app.incidents.table.column-category",
+      "columns[4].title": "app.incidents.table.column-target",
+      "columns[5].title": "app.incidents.table.column-state",
+      "columns[6].title": "app.incidents.table.column-age"
+    },
+    "Tabs/incident-detail-tabs": {
+      "items[0].label": "app.incidents.detail.tab-incident"
+    },
+    "Tabs/incident-why-tabs": {
+      "items[0].label": "app.incidents.detail.reasoning-trace"
+    }
+  },
+  "keyPrefix": "app.incidents."
+}

@@ -43,18 +43,25 @@ spec:
     columns:
     - valueKey: subject
       title: Subject
+      titleKey: app.service-desk.table.column-subject
     - valueKey: status
       title: Status
+      titleKey: app.service-desk.table.column-status
     - valueKey: priority
       title: Priority
+      titleKey: app.service-desk.table.column-priority
     - valueKey: kind
       title: Kind
+      titleKey: app.service-desk.table.column-kind
     - valueKey: zendesk
       title: Zendesk #
+      titleKey: app.service-desk.table.column-zendesk
     - valueKey: raisedBy
       title: Raised by
+      titleKey: app.service-desk.table.column-raised-by
     - valueKey: updated
       title: Updated
+      titleKey: app.service-desk.table.column-updated
     dataSource: []
   widgetDataTemplate:
   {{/* The subject is capped at ~110 characters so it cannot crush the trailing columns. */}}

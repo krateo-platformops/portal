@@ -44,24 +44,30 @@ spec:
     columns:
     - valueKey: name
       title: Alert
+      titleKey: app.alerts.table.column-alert
     {{/* Description gets a floor: it says what each alert catches, and under fitContent it would */}}
     {{/* otherwise be the first column to ellipsise. The short columns give up their slack instead. */}}
     - valueKey: description
       title: Description
+      titleKey: app.alerts.table.column-description
       minWidth: 380
     - valueKey: threshold
       title: Threshold
+      titleKey: app.alerts.table.column-threshold
       minWidth: 110
     - valueKey: interval
       title: Every
+      titleKey: app.alerts.table.column-every
       minWidth: 80
     - valueKey: state
       title: State
+      titleKey: app.alerts.table.column-state
       minWidth: 90
     {{/* Whether a firing opens an incident (obs-alerts' incidents): "Yes", or "No" with the reason */}}
     {{/* in a word, gray, so the alerts that never reach /incidents are told apart at a glance. */}}
     - valueKey: incidents
       title: Incidents
+      titleKey: app.alerts.table.column-incidents
       minWidth: 120
     dataSource: []
   widgetDataTemplate:

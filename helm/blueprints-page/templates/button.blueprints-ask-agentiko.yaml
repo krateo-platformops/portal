@@ -24,6 +24,7 @@ spec:
     namespace: {{ .Release.Namespace }}
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.blueprints.header.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: ask

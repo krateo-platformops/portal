@@ -14,6 +14,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Console
+    titleKey: app.alerts.detail.console-title
     titleVariant: eyebrow
     variant: outlined
     items:

@@ -14,12 +14,15 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Records view
+    ariaLabelKey: app.audit.view.aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.audit.view.summary
     - value: table
       label: Full list
+      labelKey: app.audit.view.full-list
   resourcesRefs:
     items: []

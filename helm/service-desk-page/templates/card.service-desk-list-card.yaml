@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Requests
+    titleKey: app.service-desk.cards.list
     titleVariant: eyebrow
     variant: outlined
     extraRefId: service-desk-view

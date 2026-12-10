@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Activity
+    titleKey: app.audit.cards.activity
     titleVariant: eyebrow
     variant: outlined
     extra: per hour

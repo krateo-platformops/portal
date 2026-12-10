@@ -14,6 +14,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     label: Edit
+    labelKey: app.alerts.detail.edit
     icon: fa-pen
     type: default
     size: middle
@@ -24,6 +25,7 @@ spec:
           type: openDrawer
           resourceRefId: edit-form
           title: Edit alert
+          titleKey: app.alerts.detail.edit-drawer-title
           size: large
   resourcesRefs:
     items:

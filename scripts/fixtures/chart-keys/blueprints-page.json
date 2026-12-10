@@ -1,0 +1,106 @@
+{
+  "keyPrefix": "app.blueprints.",
+  "fields": {
+    "Button/blueprint-detail-ask-agentiko": {
+      "label": "app.blueprints.detail.ask-agentiko"
+    },
+    "Button/blueprint-detail-create": {
+      "label": "app.blueprints.actions.create"
+    },
+    "Button/blueprint-detail-delete": {
+      "actions.rest[0].successMessage": "app.blueprints.detail.uninstalled",
+      "label": "app.blueprints.detail.uninstall"
+    },
+    "Button/blueprint-detail-fleet": {
+      "actions.openDrawer[0].title": "app.blueprints.detail.deploy",
+      "label": "app.blueprints.detail.deploy"
+    },
+    "Button/blueprint-detail-marketplace": {
+      "label": "app.blueprints.detail.view-marketplace"
+    },
+    "Button/blueprints-ask-agentiko": {
+      "label": "app.blueprints.header.ask-agentiko"
+    },
+    "Card/card-blueprint-detail-compositions": {
+      "title": "app.blueprints.detail.compositions-title"
+    },
+    "Card/card-blueprint-detail-contents": {
+      "title": "app.blueprints.detail.contents-title"
+    },
+    "Card/card-blueprint-detail-deployed-on": {
+      "title": "app.blueprints.detail.deployed-on-title"
+    },
+    "Card/card-blueprint-detail-impact": {
+      "title": "app.blueprints.update.impact-title"
+    },
+    "Card/card-blueprint-detail-info": {
+      "title": "app.blueprints.detail.details-title"
+    },
+    "Card/card-blueprint-detail-metadata": {
+      "title": "app.blueprints.detail.metadata-title"
+    },
+    "Card/card-blueprint-detail-update": {
+      "title": "app.blueprints.update.title"
+    },
+    "Card/card-blueprint-impact-picker": {
+      "title": "app.blueprints.update.picker-title"
+    },
+    "Card/create-form-card": {
+      "extra": "app.blueprints.create.configuration-extra",
+      "title": "app.blueprints.create.configuration-title"
+    },
+    "Dropdown/blueprint-detail-more": {
+      "ariaLabel": "app.blueprints.detail.more-aria"
+    },
+    "Form/blueprint-create": {
+      "actions.rest[0].successMessage": "app.blueprints.create.created",
+      "buttonConfig.draft.label": "app.blueprints.create.save-draft",
+      "buttonConfig.primary.label": "app.blueprints.create.title",
+      "buttonConfig.secondary.label": "app.blueprints.create.cancel"
+    },
+    "Form/blueprint-update": {
+      "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "buttonConfig.primary.label": "app.blueprints.update.title"
+    },
+    "Form/fleet-rollout": {
+      "actions.rest[0].successMessage": "app.blueprints.detail.deployed",
+      "buttonConfig.primary.label": "app.blueprints.detail.deploy"
+    },
+    "Input/blueprints-search": {
+      "placeholder": "app.blueprints.toolbar.search-placeholder"
+    },
+    "Listy/blueprints-grid": {
+      "itemTemplate.rowActions[0].label": "app.blueprints.actions.create"
+    },
+    "PageHeader/blueprint-create-page-header": {
+      "title": "app.blueprints.create.title"
+    },
+    "PageHeader/blueprints-page-header": {
+      "subtitle": "app.blueprints.header.subtitle",
+      "title": "app.blueprints.header.title"
+    },
+    "Paragraph/blueprint-impact-hint": {
+      "text": "app.blueprints.update.impact-hint"
+    },
+    "Select/blueprint-impact-target": {
+      "placeholder": "app.blueprints.update.picker-placeholder"
+    },
+    "Steps/create-wizard": {
+      "items[0].description": "app.blueprints.wizard.blueprint-selected",
+      "items[0].eyebrow": "app.blueprints.wizard.step-1",
+      "items[0].title": "app.blueprints.wizard.blueprint",
+      "items[1].description": "app.blueprints.wizard.configure-description",
+      "items[1].eyebrow": "app.blueprints.wizard.step-2",
+      "items[1].title": "app.blueprints.wizard.configure",
+      "items[2].description": "app.blueprints.wizard.review-description",
+      "items[2].eyebrow": "app.blueprints.wizard.step-3",
+      "items[2].title": "app.blueprints.wizard.review"
+    },
+    "Table/blueprint-impact-table": {
+      "columns[0].title": "app.blueprints.impact.column-change",
+      "columns[1].title": "app.blueprints.impact.column-kind",
+      "columns[2].title": "app.blueprints.impact.column-name",
+      "columns[3].title": "app.blueprints.impact.column-detail"
+    }
+  }
+}

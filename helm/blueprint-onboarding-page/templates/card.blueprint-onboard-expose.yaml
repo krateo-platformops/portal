@@ -10,6 +10,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
     title: Step 5 · Expose to tenants
+    titleKey: app.blueprint-onboarding.expose.card-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

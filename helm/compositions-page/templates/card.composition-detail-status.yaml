@@ -14,6 +14,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Status
+    titleKey: app.compositions.status.title
     titleVariant: eyebrow
     variant: outlined
     extra: ''

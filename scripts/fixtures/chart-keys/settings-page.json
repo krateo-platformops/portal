@@ -1,4 +1,5 @@
 {
+  "allowUnkeyed": {},
   "fields": {
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
@@ -121,7 +122,27 @@
     "Form/access-grant": {
       "actions.rest[0].errorMessage": "app.settings.access-grant.error",
       "actions.rest[0].successMessage": "app.settings.access-grant.success",
-      "buttonConfig.primary.label": "app.settings.access-grant.submit"
+      "buttonConfig.primary.label": "app.settings.access-grant.submit",
+      "stringSchema.properties.apiGroups.description": "app.settings.access-grant-fields.api-groups-description",
+      "stringSchema.properties.apiGroups.title": "app.settings.access-grant-fields.api-groups-title",
+      "stringSchema.properties.namespace.description": "app.settings.access-grant-fields.namespace-description",
+      "stringSchema.properties.namespace.title": "app.settings.access-grant-fields.namespace-title",
+      "stringSchema.properties.preset.oneOf[0].description": "app.settings.access-grant-fields.preset-viewer-description",
+      "stringSchema.properties.preset.oneOf[0].title": "app.settings.access-grant-fields.preset-viewer-title",
+      "stringSchema.properties.preset.oneOf[1].description": "app.settings.access-grant-fields.preset-operator-description",
+      "stringSchema.properties.preset.oneOf[1].title": "app.settings.access-grant-fields.preset-operator-title",
+      "stringSchema.properties.preset.oneOf[2].description": "app.settings.access-grant-fields.preset-editor-description",
+      "stringSchema.properties.preset.oneOf[2].title": "app.settings.access-grant-fields.preset-editor-title",
+      "stringSchema.properties.preset.oneOf[3].description": "app.settings.access-grant-fields.preset-custom-description",
+      "stringSchema.properties.preset.oneOf[3].title": "app.settings.access-grant-fields.preset-custom-title",
+      "stringSchema.properties.preset.title": "app.settings.access-grant-fields.preset-title",
+      "stringSchema.properties.resources.description": "app.settings.access-grant-fields.resources-description",
+      "stringSchema.properties.resources.title": "app.settings.access-grant-fields.resources-title",
+      "stringSchema.properties.subjectKind.description": "app.settings.access-grant-fields.subject-kind-description",
+      "stringSchema.properties.subjectKind.title": "app.settings.access-grant-fields.subject-kind-title",
+      "stringSchema.properties.subjectName.description": "app.settings.access-grant-fields.subject-name-description",
+      "stringSchema.properties.subjectName.title": "app.settings.access-grant-fields.subject-name-title",
+      "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
     },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",

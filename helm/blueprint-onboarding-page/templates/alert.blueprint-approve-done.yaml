@@ -15,6 +15,7 @@ spec:
     type: success
     showIcon: true
     title: Approved
+    titleKey: app.blueprint-onboarding.approve.approved
   widgetDataTemplate:
   - forPath: description
     expression: '${ (.approval.approvedRecord // {}) as $r | "Approved by " + ($r.by // "") + ": version " + ($r.version // "") + ", " + ($r.digest // "") + ", metering: " + ($r.metering // "") + ". Next: expose it to tenants." }'

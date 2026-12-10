@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Pinned
+    titleKey: app.dashboard.pinned.title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

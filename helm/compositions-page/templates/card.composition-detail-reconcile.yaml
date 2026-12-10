@@ -13,9 +13,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Reconcile activity
+    titleKey: app.compositions.reconcile.activity-title
     titleVariant: eyebrow
     variant: outlined
     extra: 'last 6h · reconcile trace spans'
+    extraKey: app.compositions.reconcile.activity-extra
     items:
       - resourceRefId: composition-detail-reconcile-row
   resourcesRefs:

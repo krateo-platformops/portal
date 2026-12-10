@@ -26,6 +26,7 @@ spec:
     buttonConfig:
       primary:
         label: Update version
+        labelKey: app.blueprints.update.title
     actions:
       rest:
         - id: submit
@@ -34,6 +35,7 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Blueprint version updated
+          successMessageKey: app.blueprints.update.updated
           {{/* Merge-patch body = only spec.chart.version; url/repo are left untouched. */}}
           payload: {}
           payloadToOverride:

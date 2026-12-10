@@ -10,6 +10,7 @@ spec:
   keyExtras: [state, range, view, q]
   widgetData:
     title: "Waiting for your reply"
+    titleKey: app.service-desk.cards.waiting
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

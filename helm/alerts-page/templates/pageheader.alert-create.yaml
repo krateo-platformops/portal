@@ -17,9 +17,11 @@ metadata:
 spec:
   widgetData:
     title: New alert
+    titleKey: app.alerts.header.new
     subtitle: >-
       Define a HyperDX alert rule — what to watch, the threshold and the evaluation interval. Fields
       come from the live Alert CRD; a firing alert opens on the Incidents page and auto-triages in
       Agentiko.
+    subtitleKey: app.alerts.create.subtitle
   resourcesRefs:
     items: []

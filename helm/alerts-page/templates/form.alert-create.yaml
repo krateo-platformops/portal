@@ -40,13 +40,16 @@ spec:
     buttonConfig:
       primary:
         label: Create alert
+        labelKey: app.alerts.create.submit
       secondary:
         label: Cancel
+        labelKey: app.alerts.create.cancel
         {{/* Cancel → back to the /alerts rule catalog (navigate, not a form reset); this form is */}}
         {{/* reached from /alerts, so that is the user's origin. */}}
         navigateTo: /alerts
       draft:
         label: Save draft
+        labelKey: app.alerts.create.save-draft
         icon: fa-floppy-disk
     actions:
       rest:
@@ -59,6 +62,7 @@ spec:
           {{/* `.json`, which carries metadata.name + metadata.namespace (set by payloadToOverride). */}}
           onSuccessNavigateTo: '${ "/alerts/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Alert created
+          successMessageKey: app.alerts.create.created
           {{/* metadata.name      ← __alert_name__       (user-entered Alert name) */}}
           {{/* metadata.namespace ← __alert_namespace__  (the create-permitted ns picker; snowplow's */}}
           {{/* POST /call derives the target namespace from body metadata.namespace, */}}

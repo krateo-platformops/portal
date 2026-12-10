@@ -1,0 +1,75 @@
+{
+  "keyPrefix": "app.service-desk.",
+  "fields": {
+    "Button/request-ask-agentiko": {
+      "label": "app.service-desk.request.ask-agentiko"
+    },
+    "Button/service-desk-ask-agentiko": {
+      "label": "app.service-desk.header.ask-agentiko"
+    },
+    "Button/service-desk-raise": {
+      "label": "app.service-desk.header.raise"
+    },
+    "Card/request-asked-card": {
+      "title": "app.service-desk.request.asked-title"
+    },
+    "Card/service-desk-by-priority-card": {
+      "title": "app.service-desk.cards.by-priority"
+    },
+    "Card/service-desk-by-status-card": {
+      "title": "app.service-desk.cards.by-status"
+    },
+    "Card/service-desk-list-card": {
+      "title": "app.service-desk.cards.list"
+    },
+    "Card/service-desk-trend-card": {
+      "title": "app.service-desk.cards.trend"
+    },
+    "Card/service-desk-waiting-card": {
+      "title": "app.service-desk.cards.waiting"
+    },
+    "Form/request-new": {
+      "buttonConfig.primary.label": "app.service-desk.new.submit",
+      "buttonConfig.secondary.label": "app.service-desk.new.cancel"
+    },
+    "Input/service-desk-search": {
+      "placeholder": "app.service-desk.toolbar.search-placeholder"
+    },
+    "Listy/service-desk-cards": {
+      "itemTemplate.cardCta": "app.service-desk.cards.open"
+    },
+    "PageHeader/request-new-header": {
+      "subtitle": "app.service-desk.new.subtitle",
+      "title": "app.service-desk.header.raise"
+    },
+    "PageHeader/service-desk-header": {
+      "title": "app.service-desk.header.title"
+    },
+    "Paragraph/request-replies-text": {
+      "text": "app.service-desk.request.replies-later"
+    },
+    "Paragraph/service-desk-range-label": {
+      "text": "app.service-desk.toolbar.range-label"
+    },
+    "Segmented/service-desk-range": {
+      "ariaLabel": "app.service-desk.toolbar.range-aria"
+    },
+    "Segmented/service-desk-view": {
+      "ariaLabel": "app.service-desk.view.aria",
+      "options[0].label": "app.service-desk.view.summary",
+      "options[1].label": "app.service-desk.view.full-list"
+    },
+    "Table/service-desk-requests": {
+      "columns[0].title": "app.service-desk.table.column-subject",
+      "columns[1].title": "app.service-desk.table.column-status",
+      "columns[2].title": "app.service-desk.table.column-priority",
+      "columns[3].title": "app.service-desk.table.column-kind",
+      "columns[4].title": "app.service-desk.table.column-zendesk",
+      "columns[5].title": "app.service-desk.table.column-raised-by",
+      "columns[6].title": "app.service-desk.table.column-updated"
+    },
+    "Tag/request-last-known": {
+      "label": "app.service-desk.request.last-known"
+    }
+  }
+}

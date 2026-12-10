@@ -41,6 +41,7 @@ spec:
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
       description: '{cause}'
       cardCta: Open incident
+      cardCtaKey: app.incidents.cards.open
       navigateTo: '/incidents/{namespace}/{name}'
       color:
         value: '{state}'

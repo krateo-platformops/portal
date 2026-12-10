@@ -21,6 +21,7 @@ spec:
     buttonConfig:
       primary:
         label: Validate
+        labelKey: app.blueprint-onboarding.validate.submit
     stringSchema: '{"type":"object","properties":{}}'
     actions:
       rest:
@@ -30,6 +31,7 @@ spec:
         headers:
         - 'Content-Type: application/merge-patch+json'
         successMessage: Validated
+        successMessageKey: app.blueprint-onboarding.validate.validated
         payload: {}
         payloadToOverride:
         - { name: 'data["validated.at"]', value: '${ now | todate }' }

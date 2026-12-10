@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     text: 'Show'
+    textKey: app.compositions.toolbar.scope-label
     variant: eyebrow
   resourcesRefs:
     items: []

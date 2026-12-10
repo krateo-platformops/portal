@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     title: Firing, not investigated
+    titleKey: app.incidents.cards.awaiting
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

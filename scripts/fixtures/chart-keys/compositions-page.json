@@ -1,0 +1,162 @@
+{
+  "keyPrefix": "app.compositions.",
+  "fields": {
+    "Alert/composition-detail-remote-resources": {
+      "description": "app.compositions.detail.remote-note"
+    },
+    "Button/composition-detail-blueprint": {
+      "label": "app.compositions.detail.view-blueprint"
+    },
+    "Button/composition-detail-cluster": {
+      "label": "app.compositions.detail.view-cluster"
+    },
+    "Button/composition-detail-delete": {
+      "actions.rest[0].successMessage": "app.compositions.detail.deleted",
+      "label": "app.compositions.detail.delete"
+    },
+    "Button/composition-detail-diagnose": {
+      "label": "app.compositions.detail.ask-agentiko"
+    },
+    "Button/composition-detail-edit": {
+      "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
+      "label": "app.compositions.detail.edit-values"
+    },
+    "Button/composition-detail-pause": {
+      "actions.rest[0].successMessage": "app.compositions.detail.paused"
+    },
+    "Button/composition-detail-sync": {
+      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
+      "label": "app.compositions.detail.refresh"
+    },
+    "Button/compositions-ask-agentiko": {
+      "label": "app.compositions.header.ask-agentiko"
+    },
+    "Card/card-composition-detail-architecture": {
+      "collapseLabel": "app.compositions.topology.collapse",
+      "expandLabel": "app.compositions.topology.expand",
+      "title": "app.compositions.topology.title"
+    },
+    "Card/card-composition-detail-audit": {
+      "title": "app.compositions.audit.title"
+    },
+    "Card/card-composition-detail-events": {
+      "title": "app.compositions.events.title"
+    },
+    "Card/card-composition-detail-manifest": {
+      "collapseLabel": "app.compositions.manifest.collapse",
+      "expandLabel": "app.compositions.manifest.expand",
+      "title": "app.compositions.manifest.title"
+    },
+    "Card/card-composition-detail-metadata": {
+      "title": "app.compositions.metadata.title"
+    },
+    "Card/card-composition-detail-reconcile": {
+      "extra": "app.compositions.reconcile.activity-extra",
+      "title": "app.compositions.reconcile.activity-title"
+    },
+    "Card/card-composition-detail-reconcile-summary": {
+      "extra": "app.compositions.reconcile.last-6h",
+      "title": "app.compositions.reconcile.title"
+    },
+    "Card/card-composition-detail-relations": {
+      "title": "app.compositions.relations.title",
+      "tooltip": "app.compositions.relations.tooltip"
+    },
+    "Card/card-composition-detail-resource-summary": {
+      "title": "app.compositions.tabs.resources"
+    },
+    "Card/card-composition-detail-spec": {
+      "collapseLabel": "app.compositions.spec.collapse",
+      "expandLabel": "app.compositions.spec.expand",
+      "title": "app.compositions.spec.title"
+    },
+    "Card/card-composition-detail-status": {
+      "title": "app.compositions.status.title"
+    },
+    "Card/composition-detail-access": {
+      "title": "app.compositions.access.title"
+    },
+    "Card/compositions-by-kind-card": {
+      "title": "app.compositions.cards.by-kind"
+    },
+    "Card/compositions-by-state-card": {
+      "title": "app.compositions.cards.by-state"
+    },
+    "Card/compositions-list-card": {
+      "title": "app.compositions.cards.list"
+    },
+    "Card/compositions-longest-card": {
+      "title": "app.compositions.cards.longest"
+    },
+    "Descriptions/descriptions-composition-detail-architecture-where": {
+      "title": "app.compositions.topology.where"
+    },
+    "Dropdown/composition-detail-more": {
+      "ariaLabel": "app.compositions.detail.more-aria"
+    },
+    "Form/composition-edit": {
+      "actions.rest[0].successMessage": "app.compositions.edit.saved",
+      "buttonConfig.primary.label": "app.compositions.edit.save"
+    },
+    "Input/compositions-search": {
+      "placeholder": "app.compositions.toolbar.search-placeholder"
+    },
+    "Listy/compositions-cards": {
+      "itemTemplate.cardCta": "app.compositions.cards.open"
+    },
+    "PageHeader/compositions-page-header": {
+      "title": "app.compositions.header.title"
+    },
+    "Paragraph/composition-detail-access-ended": {
+      "text": "app.compositions.access.ended"
+    },
+    "Paragraph/compositions-cluster-label": {
+      "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-scope-label": {
+      "text": "app.compositions.toolbar.scope-label"
+    },
+    "Paragraph/paragraph-composition-detail-architecture-empty": {
+      "text": "app.compositions.topology.empty"
+    },
+    "Paragraph/paragraph-composition-detail-architecture-unavailable": {
+      "text": "app.compositions.topology.unavailable"
+    },
+    "Paragraph/paragraph-composition-detail-architecture-unreadable": {
+      "text": "app.compositions.topology.unreadable-configmaps"
+    },
+    "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
+      "text": "app.compositions.topology.unreadable-kind"
+    },
+    "Segmented/compositions-view": {
+      "ariaLabel": "app.compositions.view.aria",
+      "options[0].label": "app.compositions.view.summary",
+      "options[1].label": "app.compositions.view.full-list"
+    },
+    "Statistic/composition-reconcile-count": {
+      "title": "app.compositions.reconcile.count"
+    },
+    "Statistic/composition-reconcile-last": {
+      "title": "app.compositions.reconcile.last"
+    },
+    "Statistic/composition-reconcile-p95": {
+      "title": "app.compositions.reconcile.p95"
+    },
+    "Table/compositions-table": {
+      "columns[0].title": "app.compositions.table.column-name",
+      "columns[1].title": "app.compositions.table.column-type",
+      "columns[2].title": "app.compositions.table.column-namespace",
+      "columns[3].title": "app.compositions.table.column-cluster",
+      "columns[4].title": "app.compositions.status.title",
+      "columns[5].title": "app.compositions.table.column-coverage",
+      "columns[6].title": "app.compositions.reconcile.title",
+      "columns[7].title": "app.compositions.table.column-created"
+    },
+    "Tabs/composition-detail-tabs": {
+      "items[0].label": "app.compositions.tabs.resources",
+      "items[1].label": "app.compositions.tabs.values",
+      "items[2].label": "app.compositions.tabs.activity",
+      "items[3].label": "app.compositions.tabs.conditions-metadata"
+    }
+  }
+}

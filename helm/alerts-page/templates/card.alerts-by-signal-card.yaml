@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     title: "By signal"
+    titleKey: app.alerts.cards.by-signal
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

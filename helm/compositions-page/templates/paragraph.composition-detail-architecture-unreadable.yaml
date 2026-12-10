@@ -16,4 +16,5 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: This composition's topology is not readable with your access. An administrator can grant read access to its ConfigMaps in this namespace.
+    textKey: app.compositions.topology.unreadable-configmaps
     type: secondary

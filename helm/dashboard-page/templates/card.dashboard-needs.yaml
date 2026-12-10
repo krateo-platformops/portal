@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Open issues
+    titleKey: app.dashboard.needs.title
     titleVariant: eyebrow
     variant: outlined
     extraRefId: dashboard-needs-view
@@ -78,13 +79,16 @@ spec:
   widgetData:
     queryParam: view
     ariaLabel: Open issues view
+    ariaLabelKey: app.dashboard.needs.view-aria
     defaultValue: summary
     size: small
     options:
     - value: summary
       label: Summary
+      labelKey: app.dashboard.needs.view-summary
     - value: table
       label: Full list
+      labelKey: app.dashboard.needs.view-full-list
   resourcesRefs:
     items: []
 ---
@@ -198,12 +202,16 @@ spec:
     columns:
     - valueKey: title
       title: What
+      titleKey: app.dashboard.needs.column-what
     - valueKey: state
       title: State
+      titleKey: app.dashboard.needs.column-state
     - valueKey: page
       title: Source
+      titleKey: app.dashboard.needs.column-source
     - valueKey: meta
       title: Details
+      titleKey: app.dashboard.needs.column-details
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
@@ -225,6 +233,7 @@ spec:
   keyExtras: [projects, source, state, view]
   widgetData:
     title: "By source"
+    titleKey: app.dashboard.needs.by-source-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

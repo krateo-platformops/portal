@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Recent changes
+    titleKey: app.dashboard.recent.title
     titleVariant: eyebrow
     variant: outlined
     extra: last 7 days

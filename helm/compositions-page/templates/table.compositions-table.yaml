@@ -24,10 +24,13 @@ spec:
     columns:
     - valueKey: name
       title: Name
+      titleKey: app.compositions.table.column-name
     - valueKey: kind
       title: Type
+      titleKey: app.compositions.table.column-type
     - valueKey: ns
       title: Namespace
+      titleKey: app.compositions.table.column-namespace
     {{/* WHERE IT RUNS (remote-deploy mockup frame 10). The hub reads "This platform"; a remote cluster is
          a Tag coloured by its connection (Healthy green, Down red, anything else gray). A Table has no dot
          cell, so the Tag stands for the frame's cluster dot, and it carries the cluster's name, so the
@@ -35,8 +38,10 @@ spec:
          readable by the caller: that says nothing about where it runs. */}}
     - valueKey: cluster
       title: Cluster
+      titleKey: app.compositions.table.column-cluster
     - valueKey: status
       title: Status
+      titleKey: app.compositions.status.title
     {{/* BLANK UNLESS THE READING IS PARTIAL, which is what makes a column acceptable here at all.
          core-provider's rollup reports Ready=True with reason AvailablePartialCoverage when MOST
          CHILDREN COULD NOT BE HEALTH-EVALUATED — so the green pill beside this is correct and
@@ -52,11 +57,14 @@ spec:
          could not carry the count. */}}
     - valueKey: coverage
       title: Coverage
+      titleKey: app.compositions.table.column-coverage
       minWidth: 90
     - valueKey: reconcile
       title: Reconcile
+      titleKey: app.compositions.reconcile.title
     - valueKey: age
       title: Created
+      titleKey: app.compositions.table.column-created
     dataSource: []
     {{/* Live-refresh: watch the composition kinds this table lists. Computed from the */}}
     {{/* data (the distinct apiVersion/kind in .list) — NOT a hardcoded kind list — so it */}}

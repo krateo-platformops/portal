@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, status, range, view, q]
   widgetData:
     title: "By state"
+    titleKey: app.alerts.cards.by-state
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

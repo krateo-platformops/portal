@@ -11,6 +11,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     text: Replies from Zendesk will appear here in a later version.
+    textKey: app.service-desk.request.replies-later
     type: secondary
   resourcesRefs:
     items: []

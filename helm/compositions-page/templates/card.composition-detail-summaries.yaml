@@ -14,6 +14,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Resources
+    titleKey: app.compositions.tabs.resources
     titleVariant: eyebrow
     variant: outlined
     allowedResources:
@@ -41,9 +42,11 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Reconcile
+    titleKey: app.compositions.reconcile.title
     titleVariant: eyebrow
     variant: outlined
     extra: last 6h
+    extraKey: app.compositions.reconcile.last-6h
     allowedResources:
       - listies
     items:

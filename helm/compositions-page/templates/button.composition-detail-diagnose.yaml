@@ -26,6 +26,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Ask Agentiko →
+    labelKey: app.compositions.detail.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: diagnose

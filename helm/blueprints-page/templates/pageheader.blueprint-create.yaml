@@ -35,6 +35,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Create composition
+    titleKey: app.blueprints.create.title
     subtitle: Configure and provision a new resource from the selected blueprint
   widgetDataTemplate:
     {{/* Was paragraph.create-subtitle's `forPath: text`, unchanged apart from the field it targets. */}}

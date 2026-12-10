@@ -15,6 +15,7 @@ spec:
     type: success
     showIcon: true
     title: Registered
+    titleKey: app.blueprint-onboarding.register.registered
   widgetDataTemplate:
   - forPath: description
     expression: '${ (.name + " " + (.pin.version // "") + " is pinned. Nothing is validated, tested or exposed yet.") }'

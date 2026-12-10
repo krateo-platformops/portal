@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Stage 1 · Platform admins only"
+    titleKey: app.blueprint-onboarding.expose.stage-1
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag
@@ -41,6 +42,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Stage 2 · Selected tenants"
+    titleKey: app.blueprint-onboarding.expose.stage-2
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag
@@ -86,6 +88,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Stage 3 · All tenants"
+    titleKey: app.blueprint-onboarding.expose.stage-3
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag

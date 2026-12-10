@@ -18,11 +18,12 @@ spec:
     layout: vertical
     submitActionId: save
     notice: Tenants already on the list stay on it. Withdrawing a blueprint is not supported yet.
+    noticeKey: app.blueprint-onboarding.expose.stage-2-notice
     noticeVariant: alert
     buttonConfig:
       primary:
         label: Enable Stage 2
-    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","items":{"type":"string"}}}}'
+    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","titleKey":"app.blueprint-onboarding.expose-fields.tenants-title","items":{"type":"string"}}}}'
     autocomplete:
     - name: tenants
       resourceRefId: tenant-options
@@ -37,6 +38,7 @@ spec:
         resourceRefId: rollout-cm
         confirmAgentOnly: true
         successMessage: Stage 2 saved.
+        successMessageKey: app.blueprint-onboarding.expose.stage-2-saved
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         headers:
         - 'Content-Type: application/merge-patch+json'

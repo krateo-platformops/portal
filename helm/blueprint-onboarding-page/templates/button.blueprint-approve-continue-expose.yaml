@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Continue to Expose
+    labelKey: app.blueprint-onboarding.approve.continue
     type: primary
     clickActionId: go
     actions:

@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Close
+    labelKey: app.incidents.detail.close
     icon: fa-circle-xmark
     {{/* C26: Close dismisses without deleting anything: the dismiss role, the neutral outline (amber until the revision of 2026-11-25). */}}
     intent: dismiss
@@ -34,6 +35,7 @@ spec:
               closed: true
           requireConfirmation: true
           successMessage: Incident closed
+          successMessageKey: app.incidents.detail.closed
           loading:
             display: true
   resourcesRefs:

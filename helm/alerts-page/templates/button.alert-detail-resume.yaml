@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Resume
+    labelKey: app.alerts.detail.resume
     icon: fa-circle-play
     type: default
     size: middle
@@ -31,6 +32,7 @@ spec:
               annotations:
                 krateo.io/paused: "false"
           successMessage: Alert resumed
+          successMessageKey: app.alerts.detail.resumed
           loading:
             display: true
   resourcesRefs:

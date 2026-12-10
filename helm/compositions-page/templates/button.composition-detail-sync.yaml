@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Refresh
+    labelKey: app.compositions.detail.refresh
     icon: fa-arrows-rotate
     {{/* Secondary since the approved redesign: "Edit values" is the one primary action. */}}
     {{/* metadata.name stays composition-detail-sync: the actions Flex references it by name. */}}
@@ -32,6 +33,7 @@ spec:
           headers:
             - 'Accept: application/json'
           successMessage: Composition refreshed
+          successMessageKey: app.compositions.detail.refreshed
           loading:
             display: true
   resourcesRefs:

@@ -98,20 +98,22 @@ spec:
         "type": "object",
         "required": ["firstName", "lastName", "email", "company", "country", "useCase", "consentProcessing"],
         "properties": {
-          "firstName": { "type": "string", "title": "First name" },
-          "lastName": { "type": "string", "title": "Last name" },
-          "email": { "type": "string", "title": "Email" },
-          "company": { "type": "string", "title": "Company" },
+          "firstName": { "type": "string", "title": "First name", "titleKey": "app.public.request-access-fields.first-name-title" },
+          "lastName": { "type": "string", "title": "Last name", "titleKey": "app.public.request-access-fields.last-name-title" },
+          "email": { "type": "string", "title": "Email", "titleKey": "app.public.request-access-fields.email-title" },
+          "company": { "type": "string", "title": "Company", "titleKey": "app.public.request-access-fields.company-title" },
           "country": {
             "type": "string",
             "title": "Country",
+            "titleKey": "app.public.request-access-fields.country-title",
+            "format": "iso3166-alpha2",
             "enum": {{ $codes | toJson }},
             "oneOf": {{ $options | toJson }}
           },
-          "phone": { "type": "string", "title": "Phone" },
-          "useCase": { "type": "string", "title": "What would you like to use it for?" },
-          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }} },
-          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }} }
+          "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
+          "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
+          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-processing-title" },
+          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title" }
         }
       }
     submitPost:

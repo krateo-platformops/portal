@@ -23,9 +23,10 @@ annotations:
   # Flex align, are declared from 1.8.183 or earlier. Before fieldLayout the floor was checkboxes[].hideOptionalMark (1.8.44).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # The frontend that pairs the short fields of the request-access card (a container of its own, so a narrow card or a
-  # phone is one column) and draws the phone section select (frontend#978), and that keeps each input under its label at
-  # the form's large size (frontend#990). Both land after the 1.8.192 tag. 1.8.193 is the next tag, not a confirmed one
+  # phone is one column) and draws the phone section select (frontend#978), that keeps each input under its label at
+  # the form's large size (frontend#990), and that carries the app.public.* catalog entries the forms' *Key siblings
+  # name (the Italian field titles). All land after the 1.8.192 tag. 1.8.193 is the next tag, not a confirmed one
   # at the time of writing. This chart merges only after it is published.
   krateo.io/requires-frontend: ">= 1.8.193"
-  krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978, and the label spacing with frontend#990; an older frontend keeps a pair of fields in two columns on a phone and leaves a 24px gap between each label and its input at size large"
+  krateo.io/requires-frontend-reason: "the request-access card's forced field rows (fieldLayout) and the single column on a narrow card or a phone come with frontend#978, the label spacing with frontend#990, and the Italian text of the forms' field titles with the app.public.* catalog entries (frontend 1.8.193); an older frontend keeps a pair of fields in two columns on a phone, leaves a 24px gap between each label and its input at size large, and shows the English literals instead of the Italian titles"
   krateo.io/requires-frontend-crd: ">= 1.8.185"

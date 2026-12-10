@@ -16,6 +16,7 @@ spec:
     {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
     {{/* box reads as broken while the user types. */}}
     placeholder: Search requests · press Enter
+    placeholderKey: app.service-desk.toolbar.search-placeholder
     allowClear: true
     size: middle
   resourcesRefs:

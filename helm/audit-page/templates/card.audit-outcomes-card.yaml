@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
     title: Outcomes
+    titleKey: app.audit.cards.outcomes
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

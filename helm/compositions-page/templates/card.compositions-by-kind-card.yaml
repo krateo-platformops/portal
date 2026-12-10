@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     title: "By kind"
+    titleKey: app.compositions.cards.by-kind
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

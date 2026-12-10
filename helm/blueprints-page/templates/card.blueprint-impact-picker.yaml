@@ -15,6 +15,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Preview update impact
+    titleKey: app.blueprints.update.picker-title
     items:
       - resourceRefId: blueprint-impact-target
       - resourceRefId: blueprint-impact-hint

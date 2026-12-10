@@ -29,6 +29,7 @@ spec:
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
   widgetData:
     title: Compositions
+    titleKey: app.compositions.header.title
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget, which is what the outer Flex existed to do. */}}

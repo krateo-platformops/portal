@@ -88,8 +88,8 @@ def main():
     check('the box unticked in the form (false) is the same as absent', nostamp(O.built_register(rg, rs, None)['data']) == nostamp(off['data']), True)
     check('the record carries no label, annotation or owner: only name and namespace', (sorted(on['metadata']), sorted(on)), (['name', 'namespace'], ['apiVersion', 'data', 'kind', 'metadata']))
     wd = rg['spec']['widgetData']
-    check('R1: one checkbox, off by default, titled as drawn', (wd['stringSchema'], wd['initialValues']), ('{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2"}}}', {'contractV2': False}))
-    check('R1, R2: the help sentence, as drawn', wd['fieldHelp'], [{'name': 'contractV2', 'text': HELP}])
+    check('R1: one checkbox, off by default, titled as drawn', (wd['stringSchema'], wd['initialValues']), ('{"type":"object","properties":{"contractV2":{"type":"boolean","title":"Opt in to blueprint contract v2","titleKey":"app.blueprint-onboarding.register-fields.contract-v2-title"}}}', {'contractV2': False}))
+    check('R1, R2: the help sentence, as drawn', wd['fieldHelp'], [{'name': 'contractV2', 'text': HELP, 'textKey': 'app.blueprint-onboarding.register.contract-help'}])
 
     # --- R3, R4: the Contract row
     pin = DOCS[('Descriptions', 'blueprint-onboard-pin')]

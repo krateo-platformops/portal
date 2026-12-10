@@ -442,11 +442,21 @@ def check_newsletter_shows_no_optional_mark(chart):
     return f
 
 
+def check_country_carries_the_localization_marker(chart):
+    """The country names are localized in the browser from the ISO code only when the property says so."""
+    f = []
+    c = countries(chart)
+    if c.get('format') != 'iso3166-alpha2':
+        f.append(f"country property format is {c.get('format')!r}, want 'iso3166-alpha2' (frontend >= 1.8.193)")
+    return f
+
+
 CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails_on_a_mutation,
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
-          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark]
+          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
+          check_country_carries_the_localization_marker]
 
 
 def crd_schemas(crds_dir):

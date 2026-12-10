@@ -1,4 +1,5 @@
 {
+  "allowUnkeyed": {},
   "fields": {
     "Button/dashboard-ask-agentiko": {
       "label": "app.dashboard.ask-agentiko.label"
@@ -14,8 +15,26 @@
       "extra": "app.dashboard.capacity.extra",
       "title": "app.dashboard.capacity.title"
     },
+    "Card/dashboard-guide-card": {
+      "title": "app.dashboard.guide.title"
+    },
     "Card/dashboard-health": {
       "title": "app.dashboard.health.title"
+    },
+    "Card/dashboard-needs-by-source-card": {
+      "title": "app.dashboard.needs.by-source-title"
+    },
+    "Card/dashboard-needs-list": {
+      "title": "app.dashboard.needs.title"
+    },
+    "Card/dashboard-pinned": {
+      "title": "app.dashboard.pinned.title"
+    },
+    "Card/dashboard-recent": {
+      "title": "app.dashboard.recent.title"
+    },
+    "Card/dashboard-tenants-card": {
+      "title": "app.dashboard.tenants.title"
     },
     "Flex/dashboard-filter-bar": {
       "ariaLabel": "app.dashboard.filter-bar.aria"
@@ -24,7 +43,12 @@
       "actions.rest[0].successMessage": "app.dashboard.customize.saved",
       "buttonConfig.primary.label": "app.dashboard.customize.save",
       "fieldHelp[0].text": "app.dashboard.customize.scope-help",
-      "notice": "app.dashboard.customize.notice"
+      "notice": "app.dashboard.customize.notice",
+      "stringSchema.properties.pinned.description": "app.dashboard.customize-fields.pinned-description",
+      "stringSchema.properties.pinned.title": "app.dashboard.customize-fields.pinned-title",
+      "stringSchema.properties.scope.title": "app.dashboard.customize-fields.scope-title",
+      "stringSchema.properties.sections.items.properties.visible.title": "app.dashboard.customize-fields.section-visible-title",
+      "stringSchema.properties.sections.title": "app.dashboard.customize-fields.sections-title"
     },
     "Listy/onboarding-empty": {
       "header": "app.dashboard.onboarding.header",
@@ -39,14 +63,30 @@
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
     },
+    "Segmented/dashboard-needs-view": {
+      "ariaLabel": "app.dashboard.needs.view-aria",
+      "options[0].label": "app.dashboard.needs.view-summary",
+      "options[1].label": "app.dashboard.needs.view-full-list"
+    },
     "Select/dashboard-source": {
       "label": "app.dashboard.source.label",
       "panelFooter": "app.dashboard.source.panel-footer",
       "placeholder": "app.dashboard.source.placeholder",
       "prefix": "app.dashboard.source.prefix"
     },
+    "Table/dashboard-needs-table": {
+      "columns[0].title": "app.dashboard.needs.column-what",
+      "columns[1].title": "app.dashboard.needs.column-state",
+      "columns[2].title": "app.dashboard.needs.column-source",
+      "columns[3].title": "app.dashboard.needs.column-details"
+    },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",
+      "columns[1].title": "app.dashboard.tenants.column-ok",
+      "columns[2].title": "app.dashboard.tenants.column-warning",
+      "columns[3].title": "app.dashboard.tenants.column-critical",
+      "columns[4].title": "app.dashboard.tenants.column-unknown",
+      "columns[5].title": "app.dashboard.tenants.column-paused",
       "columns[6].title": "app.dashboard.tenants.column-cpu",
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }

@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Last reconcile
+    titleKey: app.compositions.reconcile.last
     value: '—'
     format: ago
   widgetDataTemplate:

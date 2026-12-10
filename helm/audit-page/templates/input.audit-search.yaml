@@ -17,6 +17,7 @@ spec:
     {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
     {{/* box reads as broken while the user types. */}}
     placeholder: Search records · press Enter
+    placeholderKey: app.audit.toolbar.search-placeholder
     allowClear: true
     size: middle
   resourcesRefs:

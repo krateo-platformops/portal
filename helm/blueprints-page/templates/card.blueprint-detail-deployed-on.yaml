@@ -15,6 +15,7 @@ spec:
   keyExtras: [name, namespace]
   widgetData:
     title: Deployed on
+    titleKey: app.blueprints.detail.deployed-on-title
     titleVariant: eyebrow
     variant: outlined
     items:

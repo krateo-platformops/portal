@@ -20,4 +20,11 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93), the computed tile border of service-desk-stats, whose colour is now `color` straight from the data (no map). Before it, Form textareas (request-new).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.117"
+  # 1.8.133 is the first frontend-crds whose widgets declare the `<field>Key` siblings this chart now carries beside its English
+  # literals (X2 step 3: frontend i18n keys); before it the strict CRDs refuse them. The earlier floor was 1.8.117.
+  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  # PLACEHOLDER, to be set to the frontend release that ships the app.service-desk.* catalog entries (frontend PR
+  # feat/i18n-batch-c-catalog): the `*Key` siblings name them, and a frontend without them shows the English literal.
+  # 1.8.191 is the next tag after the pilot's placeholder at the time of writing, not a confirmed one.
+  krateo.io/requires-frontend: ">= 1.8.191"
+  krateo.io/requires-frontend-reason: "the Italian text of the service desk pages' static labels (list, request and raise a request) comes with the app.service-desk.* catalog entries; a frontend without them shows the English literals"
