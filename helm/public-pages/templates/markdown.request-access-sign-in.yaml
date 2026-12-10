@@ -10,5 +10,6 @@ metadata:
 spec:
   widgetData:
     markdown: "Already have an account? [Sign in](/login)"
+    markdownKey: app.public.request-access.sign-in
   resourcesRefs:
     items: []
