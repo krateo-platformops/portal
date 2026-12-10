@@ -1,5 +1,33 @@
 {
   "allowUnkeyed": {},
+  "emitted": {
+    "RESTAction/incidents-list": [
+      "app.incidents.awaiting.detail-metric-no-incidents",
+      "app.incidents.awaiting.detail-no-incidents",
+      "app.incidents.awaiting.detail-not-opened",
+      "app.incidents.awaiting.detail-value-no-incidents",
+      "app.incidents.state.all",
+      "app.incidents.state.analyzing",
+      "app.incidents.state.closed",
+      "app.incidents.state.open",
+      "app.incidents.state.resolved",
+      "app.incidents.state.verifying",
+      "app.incidents.stats.detail-analyzing",
+      "app.incidents.stats.detail-median-24h",
+      "app.incidents.stats.detail-median-30d",
+      "app.incidents.stats.detail-median-7d",
+      "app.incidents.stats.detail-none-24h",
+      "app.incidents.stats.detail-none-30d",
+      "app.incidents.stats.detail-none-7d",
+      "app.incidents.stats.detail-resolved-24h",
+      "app.incidents.stats.detail-resolved-30d",
+      "app.incidents.stats.detail-resolved-7d",
+      "app.incidents.stats.detail-unread",
+      "app.incidents.stats.detail-verifying",
+      "app.incidents.stats.detail-verifying-no-verdict",
+      "app.incidents.stats.title-time-to-resolve"
+    ]
+  },
   "fields": {
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
