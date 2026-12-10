@@ -103,9 +103,9 @@ def nd_cards($r; $s):
                     $s; "Open"; $k) end)
   end;
 def nd_states:
-  [ { key: "fault", label: "Faults", tag: "Fault", tone: "bad" },
-    { key: "warning", label: "Warnings", tag: "Warning", tone: "warn" },
-    { key: "todo", label: "To do", tag: "To do", tone: "" } ];
+  [ { key: "fault", label: "Faults", labelKey: "app.dashboard.needs.chip-fault", tag: "Fault", tone: "bad" },
+    { key: "warning", label: "Warnings", labelKey: "app.dashboard.needs.chip-warning", tag: "Warning", tone: "warn" },
+    { key: "todo", label: "To do", labelKey: "app.dashboard.needs.chip-todo", tag: "To do", tone: "" } ];
 def needsBlock($params; $sel; $table):
   . as $r
   | ([ (.sources // [])[] | select(.inView) ]) as $view
@@ -121,9 +121,9 @@ def needsBlock($params; $sel; $table):
       table: $table,
       count: ($cards | length),
       status: (if any($cards[]; .tone == "bad") then "error" elif any($cards[]; .tone == "warn") then "warning" else "" end),
-      chips: ([ { key: "all", label: "All", count: ($cards | length) } ]
+      chips: ([ { key: "all", label: "All", labelKey: "app.dashboard.needs.chip-all", count: ($cards | length) } ]
               + [ nd_states[] | . as $s | ([ $cards[] | select(.state == $s.key) ] | length) as $k
-                  | select($k > 0 or $state == $s.key) | { key: $s.key, label: $s.label, count: $k } ]
+                  | select($k > 0 or $state == $s.key) | { key: $s.key, label: $s.label, labelKey: $s.labelKey, count: $k } ]
               | map(. + { active: (.key == $state), route: go(.key; $table) })),
       bySource: ([ $cards | group_by(.source)[] | { source: .[0].page, count: (map(.count) | add) } ] | sort_by(-.count, .source)) };
 {{- end -}}
