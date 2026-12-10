@@ -1077,6 +1077,9 @@ def check_filter_chips(c):
     oc = tbi.resolved_widget(c, 'Listy', 'audit-outcome-chips', fac, {'auditOutcome': 'failure'}, 'outcome chips')['spec']['widgetData']['dataSource']
     expect(p, 'outcome chips, in the library\'s order', [(x['label'], x['active'], x.get('count')) for x in oc],
            [('All', False, None), ('Success', False, 8), ('Failure', True, 2), ('Denied', False, 1)])
+    expect(p, 'the closed outcome words and All name a catalog key beside the English label',
+           [(x['label'], x.get('labelKey')) for x in oc],
+           [('All', 'app.audit.outcome.all'), ('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied')])
     expect(p, 'an outcome chip route', oc[3]['route'], '/audit?range=24h&auditOutcome=denied')
     plus = tbi.widget(c, 'Listy', 'audit-user-chips', 'dataSource', fac, {'auditUser': 'a+b/c='})[-1]
     expect(p, 'a user value with + / = is @uri-encoded in the route', (plus['label'], plus['route']),
@@ -1349,7 +1352,7 @@ def ids(items):
 
 
 def figures(out):
-    return [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']]
+    return [(s['title'], s['value'], s['detail'], s['tone']) for s in out['stats']]
 
 
 def looks(out):
@@ -1602,7 +1605,7 @@ def check_side_charts(c):
     reqs, ta, _ = records_all(c, {'auditNamespace': 'team-a'}, ADMIN)
     expect(p, 'the breakdown SQL carries the chips', sql_of(reqs['breakdown']),
            breakdown_sql(cond=" AND LogAttributes['k8s.namespace.name'] = 'team-a'"))
-    expect(p, 'the charts follow the chips', ([(x['name'], x['count']) for x in ta['topUsers']], [x['name'] for x in ta['topNamespaces']], ta['byOutcome']),
+    expect(p, 'the charts follow the chips', ([(x['label'], x['count']) for x in ta['topUsers']], [x['label'] for x in ta['topNamespaces']], ta['byOutcome']),
            ([('j.doe', '4'), ('— (no user name)', '1')], ['team-a'],
             [{'outcome': 'Success', 'count': 3}, {'outcome': 'Failure', 'count': 1}, {'outcome': 'Denied', 'count': 1}]))
     _, member, _ = records_all(c, {}, TEAM_A)
