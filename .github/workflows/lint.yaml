@@ -90,6 +90,8 @@ jobs:
       - name: extras-read reader cases
         run: python3 scripts/test-jqreads.py
 
+      - name: marketplace spotlight probe
+        run: python3 scripts/test-marketplace-spotlight.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
