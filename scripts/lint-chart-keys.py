@@ -39,14 +39,27 @@ THE RULES, over the rendered chart:
      stands for any list index). An entry that is not needed any more (keyed, or gone) is refused. A chart without
      `allowUnkeyed` is not asked.
 
-NOT CHECKED HERE: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is another
-repository; a key with no entry shows its literal, which is the designed rollout state.
+  7. KEYS A COMPUTED ITEM EMITS (the Listy `dataSource` and the RESTAction that feeds it). A computed item names
+     its own translatable text by a `<field>Key` inside the item (`{label: "All", labelKey: "app.x.y.z"}`), and the
+     frontend resolves it at any depth, arrays included. Those keys sit inside a jq expression, where rules 1-4
+     cannot see them, so: every `"app.…"` string literal in (a) a widgetDataTemplate expression that is not a
+     `<field>Key` forPath and (b) a RESTAction's `spec.filter` and `spec.api[].filter` is a key; each follows the
+     scheme (`app.<area>.<component>.<purpose>`) under the fixture's keyPrefix or one of its `emittedPrefixes` (a
+     RESTAction in one chart feeds a page of another, so the area is the page's), and the SORTED LIST per resource
+     (`Kind/name` for a filter, `Kind/name <forPath>` for a template) is pinned in the fixture's `emitted`
+     (per render, like `fields`). A key added to or dropped from an expression is a reviewed change. A resource
+     whose expressions hold no key is not listed.
+
+NOT CHECKED HERE by default: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is
+another repository; a key with no entry shows its literal, which is the designed rollout state. `--catalog DIR` (the
+frontend's ui/src/i18n, or a directory holding en.json and it.json) checks it for the keys of rule 7: every emitted
+key has an entry in both. CI fetches the catalog from the frontend's main, so the catalog change merges first.
 
 Usage: lint-chart-keys.py [--write] [chart ...]  (no chart: every fixture). Exit code = findings. Runs its own controls first.
 """
 if __name__ == '__main__':
     import _args
-    _args.check(flags=('--write',), positionals=100)
+    _args.check(flags=('--write',), valued=('--catalog',), positionals=100)
 import importlib.util
 import json
 import os
@@ -119,6 +132,52 @@ def keyed(docs, prefix):
     return found, problems
 
 
+def emitted(docs, prefixes):
+    """({ 'Kind/name[ forPath]': [sorted keys] }, problems): every "app.…" literal a computed item's expression can
+    emit (rule 7): a widgetDataTemplate expression not computing a `<field>Key`, and a RESTAction's filters."""
+    scheme = re.compile('^(?:' + '|'.join(re.escape(x) for x in prefixes) + r')[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
+    found, problems = {}, []
+
+    def take(label, text):
+        keys = sorted(set(EMITTED_KEY.findall(str(text or ''))))
+        for k in keys:
+            if not scheme.match(k):
+                problems.append(f'{label}: the expression can emit {k!r}, which is not <prefix><component>.<purpose> under {sorted(prefixes)}')
+        if keys:
+            found[label] = keys
+
+    for d in docs:
+        who = f"{d.get('kind')}/{(d.get('metadata') or {}).get('name')}"
+        spec = d.get('spec') or {}
+        if 'widgets.templates' in d.get('apiVersion', ''):
+            for t in spec.get('widgetDataTemplate') or []:
+                if not isinstance(t, dict):
+                    continue
+                target = t.get('forPath') or ''
+                last = re.split(r'[.\]]', target.rstrip(']'))[-1] if target else ''
+                if last.endswith('Key') and len(last) > 3:
+                    continue
+                take(f'{who} {target}', t.get('expression'))
+        elif d.get('kind') == 'RESTAction':
+            take(who, spec.get('filter'))
+            for i, step in enumerate(spec.get('api') or []):
+                if isinstance(step, dict) and step.get('filter'):
+                    take(f"{who} api[{step.get('name', i)}]", step.get('filter'))
+    return found, problems
+
+
+def catalog_findings(found, catalog):
+    """Rule 7 against the frontend catalog: every emitted key has an English and an Italian entry."""
+    en, it = catalog
+    out = []
+    for who, keys in sorted(found.items()):
+        for k in keys:
+            for name, cat in (('en.json', en), ('it.json', it)):
+                if k not in cat:
+                    out.append(f'{who}: {k!r} has no entry in the frontend catalog ({name})')
+    return out
+
+
 def schema_of(text):
     """A Form's `stringSchema` (a JSON string) as a tree, or None when it is not JSON."""
     try:
@@ -171,6 +230,8 @@ def keyable(docs, allow):
 
 LETTERS = re.compile(r'[A-Za-z].*[A-Za-z]')
 KEY_IN_EXPRESSION = re.compile(r'"(app\.[^"\\]*)"')
+# Rule 7 reads whole programs, where "app.kubernetes.io/name" (a label key) is a string too: a message key has no slash or space.
+EMITTED_KEY = re.compile(r'"(app\.[^"\\/\s]*)"')
 
 
 def at(node, path):
@@ -193,6 +254,26 @@ def compare(found, expected):
             if a.get(path) != b.get(path):
                 out.append(f'{who} {path}: renders {a.get(path)!r}, the fixture pins {b.get(path)!r}')
     return out
+
+
+def compare_lists(found, expected):
+    """Rule 7's pin: the sorted key list of each resource's expression equals the fixture's, both ways."""
+    out = []
+    for label in sorted(set(found) | set(expected)):
+        if found.get(label) != expected.get(label):
+            out.append(f'{label}: the expression emits {found.get(label)!r}, the fixture pins {expected.get(label)!r}')
+    return out
+
+
+def load_catalog(directory):
+    """(en, it) from a directory holding en.json and it.json, or None."""
+    if not directory:
+        return None
+    out = []
+    for name in ('en.json', 'it.json'):
+        with open(os.path.join(directory, name), encoding='utf-8') as fh:
+            out.append(json.load(fh))
+    return tuple(out)
 
 
 def controls():
@@ -237,7 +318,24 @@ def controls():
     assert compare(keyed(doc({'label': 'L'}, pick('${ "app.x.y.z" }')), P)[0], computed[0]), 'a key dropped from the expression must be reported'
     assert keyed(doc({'label': 'L'}, pick('${ "none" }')), P)[1], 'an expression with no key must be reported'
     assert keyed(doc({'label': 'L'}, pick(two) + [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed key beside a computed literal must be reported'
-    assert renders_of({'fields': ok}) == [{'name': 'default', 'set': {}, 'fields': ok}], 'no renders: one default render'
+    item = lambda expr, kind='Listy', forpath='dataSource': [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': kind, 'metadata': {'name': 'l'},
+                                                              'spec': {'widgetDataTemplate': [{'forPath': forpath, 'expression': expr}]}}]
+    ra = lambda flt, step=None: [{'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction', 'metadata': {'name': 'r'},
+                                  'spec': {'filter': flt, **({'api': [{'name': 's', 'filter': step}]} if step else {})}}]
+    em = emitted(item('${ [{label: "All", labelKey: "app.x.y.z"}] }'), [P])
+    assert em == ({'Listy/l dataSource': ['app.x.y.z']}, []), em
+    assert emitted(item('${ [{label: "All"}] }'), [P]) == ({}, []), 'an expression with no key is not listed'
+    assert emitted(item('${ [{labelKey: "app.page.y.z"}] }'), [P])[1], 'an emitted key off the prefix must be reported'
+    assert emitted(item('${ [{labelKey: "app.page.y.z"}] }'), [P, 'app.page.'])[1] == [], 'an extra prefix is allowed'
+    assert emitted(item('${ [{labelKey: "app.x.yz"}] }'), [P])[1], 'an emitted key off the scheme must be reported'
+    assert emitted(item('${ select(.metadata.labels["app.kubernetes.io/name"] == "a") }'), [P]) == ({}, []), 'a label key is not a message key'
+    assert emitted(item('${ "app.x.y.z" }', forpath='labelKey'), [P]) == ({}, []), 'a computed <field>Key is rule 4, not rule 7'
+    assert emitted(ra('{a: "app.x.y.z"}', '{b: "app.x.y.w"}'), [P]) == ({'RESTAction/r': ['app.x.y.z'], 'RESTAction/r api[s]': ['app.x.y.w']}, []), 'a RESTAction filter and a step filter are read'
+    assert compare_lists(em[0], {}), 'an emitted key the fixture does not pin must be reported'
+    assert compare_lists(emitted(item('${ [{labelKey: "app.x.y.w"}] }'), [P])[0], em[0]), 'a changed emitted key must be reported'
+    assert catalog_findings(em[0], ({'app.x.y.z': 'All'}, {'app.x.y.z': 'Tutti'})) == [], 'a key in both catalogs passes'
+    assert len(catalog_findings(em[0], ({}, {'app.x.y.z': 'Tutti'}))) == 1 and len(catalog_findings(em[0], ({'app.x.y.z': 'All'}, {}))) == 1, 'a key missing from a catalog must be reported'
+    assert renders_of({'fields': ok}) == [{'name': 'default', 'set': {}, 'fields': ok, 'emitted': {}}], 'no renders: one default render'
     two = {'renders': [{'name': 'default', 'set': {}, 'fields': ok}, {'name': 'flag', 'set': {'a.b': True}, 'fields': {}}]}
     assert [r['name'] for r in renders_of(two)] == ['default', 'flag'], 'renders keep their names and order'
     assert sets_of({'a.b': True, 'c': 'x', 'd': False}) == ['a.b=true', 'c=x', 'd=false'], 'booleans are spelled as helm reads them'
@@ -256,7 +354,7 @@ def renders_of(pinned):
         names = [r['name'] for r in pinned['renders']]
         assert names and len(set(names)) == len(names), f'render names must be unique and not empty: {names}'
         return pinned['renders']
-    return [{'name': 'default', 'set': {}, 'fields': pinned['fields']}]
+    return [{'name': 'default', 'set': {}, 'fields': pinned['fields'], 'emitted': pinned.get('emitted', {})}]
 
 
 def sets_of(values):
@@ -264,7 +362,7 @@ def sets_of(values):
     return [f'{k}={json.dumps(v) if isinstance(v, bool) else v}' for k, v in sorted(values.items())]
 
 
-def lint(chart, write):
+def lint(chart, write, catalog=None):
     """Findings for one chart (printed with the chart's and the render's name)."""
     fixture = os.path.join(FIXTURES, f'{chart}.json')
     chart_dir = os.path.join(HERE, '..', 'helm', chart)
@@ -286,13 +384,18 @@ def lint(chart, write):
             continue
         found, problems = keyed(docs, pinned['keyPrefix'])
         problems += keyable(docs, pinned.get('allowUnkeyed'))
+        emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])))
+        problems += emit_problems
         if write:
-            out_renders.append({**render, 'fields': found})
-            print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets (prefix {pinned["keyPrefix"]})')
+            out_renders.append({**render, 'fields': found, **({'emitted': emits} if emits else {})})
+            print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {sum(len(v) for v in emits.values())} emitted keys in {len(emits)} expressions (prefix {pinned["keyPrefix"]})')
             continue
         if not found:
             problems.append('the render has no keyed field at all: the walk matched nothing')
         problems += compare(found, render['fields'])
+        problems += compare_lists(emits, render.get('emitted', {}))
+        if catalog:
+            problems += catalog_findings(emits, catalog)
         for p in problems:
             print(f'FAIL {who}: {p}')
         print(f'lint-chart-keys {who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {len(problems)} finding(s)')
@@ -301,10 +404,14 @@ def lint(chart, write):
         body = {'keyPrefix': pinned['keyPrefix']}
         if 'allowUnkeyed' in pinned:
             body['allowUnkeyed'] = pinned['allowUnkeyed']
+        if 'emittedPrefixes' in pinned:
+            body['emittedPrefixes'] = pinned['emittedPrefixes']
         if 'renders' in pinned:
             body['renders'] = out_renders
         else:
             body['fields'] = out_renders[0]['fields']
+            if out_renders[0].get('emitted'):
+                body['emitted'] = out_renders[0]['emitted']
         os.makedirs(FIXTURES, exist_ok=True)
         with open(fixture, 'w', encoding='utf-8') as f:
             json.dump(body, f, indent=2, sort_keys=True)
@@ -316,13 +423,14 @@ def lint(chart, write):
 def main():
     controls()
     write = '--write' in sys.argv
-    charts = [a for a in sys.argv[1:] if not a.startswith('-')]
+    charts = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('-') and sys.argv[i - 1] != '--catalog']
     if not charts:
         charts = sorted(f[:-5] for f in os.listdir(FIXTURES) if f.endswith('.json'))
         if write or not charts:
             print('lint-chart-keys: name the chart to --write, and there must be at least one fixture', file=sys.stderr)
             return 2 if write else 1
-    return min(sum(lint(c, write) for c in charts), 125)
+    catalog = load_catalog(sys.argv[sys.argv.index('--catalog') + 1] if '--catalog' in sys.argv else None)
+    return min(sum(lint(c, write, catalog) for c in charts), 125)
 
 
 if __name__ == '__main__':
