@@ -11,7 +11,9 @@ set and checks what the chart RENDERS:
      composition.krateo.io, whose kinds are runtime CRDs), no `*` group, no escalate/bind/impersonate;
   4. Secrets are `create` only, with no resourceNames, and exist because an action creates one;
   5. no unresolved write (a new action the derivation cannot place must be added to DATA_DRIVEN on purpose);
-  6. flag off renders nothing; the read role's flag renders nothing of this role.
+  6. flag off renders nothing; the read role's flag renders nothing of this role;
+  7. adminWriteBlueprintRecords stands alone: with adminGroupWriteAccess off it renders exactly the records Role and RoleBinding (no ClusterRole);
+     both flags render the write role plus those two; neither renders nothing.
 Then ten in-memory mutations of the rendered roles must each produce a finding.
 
 Usage: test-admins-write.py [--repo DIR]   (DIR = another checkout, e.g. main, to see the guard fail there)
@@ -156,9 +158,22 @@ def main():
     fails += rec_found
     if any(d['metadata']['name'] == NAME_R for d in on):
         fails.append('the records Role must not render unless adminWriteBlueprintRecords is on (its namespace belongs to another chart)')
-    rec_off = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminWriteBlueprintRecords=true', 'adminGroupReadAccess=true', 'enableAdminUser=false'])
-    if any(d['metadata']['name'] == NAME_R for d in rec_off):
-        fails.append('adminGroupWriteAccess=false must render none of the records Role either')
+    # The records grant stands ALONE (adminWriteBlueprintRecords, no adminGroupWriteAccess): exactly its Role and RoleBinding, nothing of
+    # the cluster-wide admins-write role. With both flags on, the render is the write role's plus those two, unchanged.
+    rec_alone = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminWriteBlueprintRecords=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
+    fails += check_records(rec_alone, nswrites)
+    mine = [(d['kind'], d['metadata']['name']) for d in rec_alone if d['metadata']['name'] in (NAME, NAME_R)]
+    if sorted(mine) != [('Role', NAME_R), ('RoleBinding', NAME_R)]:
+        fails.append(f'adminWriteBlueprintRecords=true alone must render exactly the records Role and RoleBinding, got {mine}')
+    fails += [f'adminWriteBlueprintRecords=true alone must not render {d["kind"]} {d["metadata"]["name"]}' for d in rec_alone
+              if d['kind'] in ('ClusterRole', 'ClusterRoleBinding') and d['metadata']['name'].startswith('x-admins-write')]
+    both_names = sorted((d['kind'], d['metadata']['name']) for d in rec_on if d['metadata']['name'].startswith('x-admins-write'))
+    want = sorted([(d['kind'], d['metadata']['name']) for d in on if d['metadata']['name'].startswith('x-admins-write')] + [('Role', NAME_R), ('RoleBinding', NAME_R)])
+    if both_names != want:
+        fails.append(f'both flags must render the write role plus the records Role and RoleBinding, got {both_names}')
+    neither = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminWriteBlueprintRecords=false', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
+    if any(d['metadata']['name'].startswith('x-admins-write') for d in neither):
+        fails.append('neither flag must render any admins-write object')
     off = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminGroupReadAccess=true', 'enableAdminUser=false'])
     if any(d['metadata']['name'] == NAME for d in off if d['kind'] in ('ClusterRole', 'Role', 'ClusterRoleBinding', 'RoleBinding')):
         fails.append('adminGroupWriteAccess=false must render none of this role')
