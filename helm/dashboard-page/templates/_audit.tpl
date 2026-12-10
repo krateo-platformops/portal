@@ -55,11 +55,33 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
 {{- . | urlquery | replace "+" "%20" -}}
 {{- end }}
 
-{{/* The audit population: the two scopes that write audit records into krateo_audit. The table
-     also holds the agent gateway's access log (ScopeName `request`) and test rows; neither is an
-     audit record and neither may appear. Ends where the window is spliced in. */}}
+{{/* The scope identity-lifecycle writes its audit records under (its internal/auditing Scope). Its
+     records are cluster-scoped identity events: `deactivate.user` and `session.logout` carry no
+     k8s.namespace.name (they are writes to the identity provider), `revoke.binding` has one. */}}
+{{- define "audit.scope.identity" -}}
+github.com/krateo-platformops/identity-lifecycle/audit
+{{- end }}
+
+{{/* rest-dynamic-controller's scope, in the two spellings found in krateo_audit: the bare
+     `rest-dynamic-controller/audit` (the older cluster) and `github.com/krateo-platformops/rest-dynamic-controller/audit`
+     (demo, 123 rows in 30 days, which the page did not match before). One list, so every rule that names it
+     (the population, `kept`, the user.name exception here and in `conforming`) reads both. */}}
+{{- define "audit.scopes.rdc" -}}
+'rest-dynamic-controller/audit', 'github.com/krateo-platformops/rest-dynamic-controller/audit'
+{{- end }}
+
+{{/* THE ALLOWLIST OF SCOPES THAT WRITE AUDIT RECORDS into krateo_audit, ONE definition used by the
+     population and by the `kept` subquery. The table also holds the agent gateway's access log
+     (ScopeName `request`) and test rows; neither is an audit record and neither may appear, which
+     is why this is a list of names and never "everything but". A scope joins it only when its
+     writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle). */}}
+{{- define "audit.scopes" -}}
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}'
+{{- end }}
+
+{{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
 {{- define "audit.sql.population" -}}
-{{- include "audit.enc" "ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit') AND Timestamp > now() - INTERVAL " -}}
+{{- include "audit.enc" (printf "ScopeName IN (%s) AND Timestamp > now() - INTERVAL " (include "audit.scopes" .)) -}}
 {{- end }}
 
 {{/* A preview (dry run): the key the shared audit library writes from v0.4.0, or the krateo.action
@@ -72,7 +94,7 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
      inner set is the audit trail's own trace ids for those 7 days, so the lookup is bounded by the
      trail, not by every trace. TraceId is a LogRecord field, not an attribute. */}}
 {{- define "audit.sql.kept" -}}
-(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit') AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))
+(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes" . }}) AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))
 {{- end }}
 
 {{/* A record this page cannot fully read: no user.name, no namespace, no target (a resource, a
@@ -81,9 +103,11 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
      (`conforming` in restaction.audit-records.yaml) is the same rule, and the note compares the two.
      A missing user.name is a gap only on a snowplow record, which always has a caller. A
      rest-dynamic-controller record has none — a controller writing to an external system acts for
-     no person — so its blank user is expected and not counted (installer#415, 2026-11-09). */}}
+     no person — so its blank user is expected and not counted (installer#415, 2026-11-09).
+     A missing NAMESPACE is expected on an identity-lifecycle record in the same way: `deactivate.user`
+     and `session.logout` are writes to the identity provider, cluster-scoped, so they carry none. */}}
 {{- define "audit.sql.unread" -}}
-((LogAttributes['user.name'] = '' AND ScopeName != 'rest-dynamic-controller/audit') OR LogAttributes['k8s.namespace.name'] = '' OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
+((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName != '{{ include "audit.scope.identity" . }}') OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
@@ -98,13 +122,18 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
      from the HTTP method and is never guessed: POST Create, PATCH/PUT Update, DELETE Delete, no
      method "—", any other method verbatim. An export (krateo.action `export`, snowplow
      internal/support/audit Event.Action) is a read sent as GET or POST, so it is named for what it
-     is before the method is read, or a POST export would show as Create.
+     is before the method is read, or a POST export would show as Create. An identity-lifecycle
+     record shows its krateo.action as written (`deactivate.user`, `session.logout`, `revoke.binding`):
+     the audit library says krateo.action is "not the verb", and the method of its identity-provider
+     writes (a POST for a logout, a PUT for a disable) would read "Create" and "Update" for what is an
+     offboarding step. Its target is the user the action was done to (krateo.audit.affected_user.name),
+     then the object it deleted, and a write to the identity provider names that host as `on <host>`.
      Resource is the plural (k8s.resource.resource), or the Kind where a producer writes only that
      (rest-dynamic-controller), then its API group — `core` for a plural with no group, as kubectl
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if .action == "rest.write" and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
+def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .scope == "{{ include "audit.scope.identity" . }}" and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction

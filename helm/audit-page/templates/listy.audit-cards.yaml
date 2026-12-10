@@ -47,6 +47,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if .name != "" then .name elif .resource != "" then .resource else .kind end | dash) as $obj | { title: (if $act == "—" then $obj else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" then .outcome else "other" end), user: (.user | dash), where: ((.namespace | dash) + " · " + (.tsMs | auditUtc) + " UTC"), resource: auditResource, href: (if .link != "" then "/observability/traces/" + .link else "" end) } ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if auditTarget != "" then auditTarget elif .resource != "" then .resource else .kind end | dash) as $obj | { title: (if $act == "—" then $obj else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" then .outcome else "other" end), user: (.user | dash), where: ((.namespace | dash) + " · " + (.tsMs | auditUtc) + " UTC"), resource: auditResource, href: (if .link != "" then "/observability/traces/" + .link else "" end) } ] }'
   resourcesRefs:
     items: []
