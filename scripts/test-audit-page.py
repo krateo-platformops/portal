@@ -1221,7 +1221,7 @@ def check_chart_conventions(c):
                 p.append(f'{ra["metadata"]["name"]}/{step["name"]}: an apiserver stage with no userAccessFilter')
     ann = c.get('Flex', 'page-audit')['metadata']['annotations']
     expect(p, 'nav', {k: v for k, v in ann.items() if k.startswith('krateo.io/nav-')},
-           {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-icon': 'fa-clipboard-list',
+           {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-label-key': 'app.audit.header.title', 'krateo.io/nav-icon': 'fa-clipboard-list',
             'krateo.io/nav-group': 'Observability', 'krateo.io/nav-order': '15'})
     expect(p, 'the page root names every param its widgets receive (krateo.io/filter-keys)',
            ann.get('krateo.io/filter-keys'), ','.join(KEY_EXTRAS))

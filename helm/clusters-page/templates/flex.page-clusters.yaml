@@ -33,6 +33,7 @@ metadata:
     "krateo.io/nav-group": "Administration"
     "krateo.io/nav-icon": "fa-server"
     "krateo.io/nav-label": "Clusters"
+    "krateo.io/nav-label-key": "app.clusters.header.title"
     "krateo.io/nav-order": "32"
     "krateo.io/nav-path": "/clusters"
     "krateo.io/filter-keys": "health,q,view"
