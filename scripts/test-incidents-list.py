@@ -186,6 +186,10 @@ def check_default_is_open():
            [(c['label'], c['count'], c['active']) for c in out['chips']],
            [('Open', 2, True), ('Analyzing', 1, False), ('Verifying', 1, False), ('Resolved', 1, False),
             ('Closed', 0, False), ('All', 5, False)])
+    expect(f, 'every chip names its catalog key beside its English label (the frontend shows the key in the viewer language)',
+           [(c['label'], c['labelKey']) for c in out['chips']],
+           [('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'), ('Verifying', 'app.incidents.state.verifying'),
+            ('Resolved', 'app.incidents.state.resolved'), ('Closed', 'app.incidents.state.closed'), ('All', 'app.incidents.state.all')])
     expect(f, 'the chips keep the scope', [c['route'] for c in out['chips']],
            ['/incidents?projects=team-a', '/incidents?projects=team-a&status=analyzing',
             '/incidents?projects=team-a&status=verifying', '/incidents?projects=team-a&status=resolved',
@@ -262,7 +266,7 @@ def check_empty_and_failed():
                'The incidents on this page could not be read (' + said + '). Explain what that error means and what to check.')
         expect(f, f'failed read ({label}): keeps the state', href, '/incidents?status=verifying')
         expect(f, f'failed read ({label}): every figure "could not be read", never 0',
-               {(s['value'], s['caption'], s['tone']) for s in out['stats']}, {('', 'could not be read', 'unread')})
+               {(s['value'], s['detail'], s['tone']) for s in out['stats']}, {('', 'could not be read', 'unread')})
         expect(f, f'failed read ({label}): every figure orange and highlighted',
                {(s['color'], s['highlight']) for s in out['stats']}, {('orange', True)})
         para = widget_data('Paragraph', 'incidents-empty', out)
@@ -307,16 +311,22 @@ def timed(extras=None):
 def check_figures_and_charts():
     f = []
     out = timed()
-    expect(f, '7d: the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
+    expect(f, '7d: the five figures', [(s['title'], s['value'], s['detail'], s['tone']) for s in out['stats']],
            [('Open', '3', '1 opened in the last 24 hours', 'open'), ('Analyzing', '1', 'root-cause analysis running', 'analyzing'),
             ('Verifying', '1', 'fix applied, checks running', 'verifying'), ('Resolved', '2', 'in the last 7 days', 'resolved'),
             ('Time to resolve', '1 h 20 min', 'median over the last 7 days', 'resolved')])
+    expect(f, '7d: a tile names its title key and, where the caption is a fixed phrase, its detail key; a composed caption has none',
+           [(s['title'], s['titleKey'], s.get('detailKey')) for s in out['stats']],
+           [('Open', 'app.incidents.state.open', None), ('Analyzing', 'app.incidents.state.analyzing', 'app.incidents.stats.detail-analyzing'),
+            ('Verifying', 'app.incidents.state.verifying', 'app.incidents.stats.detail-verifying'),
+            ('Resolved', 'app.incidents.state.resolved', 'app.incidents.stats.detail-resolved-7d'),
+            ('Time to resolve', 'app.incidents.stats.title-time-to-resolve', 'app.incidents.stats.detail-median-7d')])
     # Verifying is not always in progress: ChecksUnknown=True means the checks stopped with no verdict.
     gave_up = incident('v2', 'Verifying', ago(200), alert='a', cause='c9', fix={'apply': 'x'})
     gave_up['status']['conditions'] = [{'type': 'ChecksUnknown', 'status': 'True', 'reason': 'VerifyNoVerdict'}]
     cleared = incident('v3', 'Verifying', ago(6), alert='a', cause='c10', fix={'apply': 'x'})
     cleared['status']['conditions'] = [{'type': 'ChecksUnknown', 'status': 'False', 'reason': 'Verdict'}]
-    caption = lambda items: next(s['caption'] for s in resolve(responses(incidents={'items': items}, alerts={'items': [alert('a', 'A', 'OK')]}), {})['stats'] if s['title'] == 'Verifying')
+    caption = lambda items: next(s['detail'] for s in resolve(responses(incidents={'items': items}, alerts={'items': [alert('a', 'A', 'OK')]}), {})['stats'] if s['title'] == 'Verifying')
     expect(f, 'Verifying: what its checks are doing, never "running" once they gave up',
            [caption([gave_up]), caption([gave_up, TIMED[4]]), caption([cleared]), caption([TIMED[0]])],
            ['fix applied, checks gave no verdict', '1 with checks running, 1 with no verdict', 'fix applied, checks running', ''])
@@ -341,10 +351,10 @@ def check_figures_and_charts():
     out30 = timed({'range': '30d'})
     expect(f, '30d: Resolved and Time to resolve widen', [s['value'] for s in out30['stats'][3:]], ['3', '2 h'])
     out24 = timed({'range': '24h'})
-    expect(f, '24h', [(s['value'], s['caption']) for s in out24['stats'][3:]],
+    expect(f, '24h', [(s['value'], s['detail']) for s in out24['stats'][3:]],
            [('1', 'in the last 24 hours'), ('2 h', 'median over the last 24 hours')])
     expect(f, 'nothing resolved in the range: a dash, said',
-           [(s['value'], s['caption']) for s in resolve(responses(incidents={'items': TIMED[:5]}), {})['stats'][4:]],
+           [(s['value'], s['detail']) for s in resolve(responses(incidents={'items': TIMED[:5]}), {})['stats'][4:]],
            [('—', 'nothing resolved in the last 7 days')])
     for rng, unit, n in (('24h', 'hour', 24), ('7d', 'day', 7), ('30d', 'day', 30)):
         o = timed({'range': rng})
@@ -551,7 +561,7 @@ def check_awaiting():
               alert('older', 'Older provider')]  # no condition: an alert-provider before OpensIncidents
     out = resolve(responses(incidents={'items': []}, alerts={'items': alerts}), {})
     expect(f, 'why each has no incident, the not-yet ones first, paused left out',
-           [(a['name'], a['why']) for a in out['awaiting']],
+           [(a['name'], a['detail']) for a in out['awaiting']],
            [('Image pull failing', 'Incident not opened yet'), ('Older provider', ''),
             ('ClickHouse disk below 20% free', 'Metric · opens no incidents'), ('LLM spend over budget', 'Value · opens no incidents')])
     prompts = {a['name']: ask(a['askHref'])[1] for a in out['awaiting']}
@@ -563,8 +573,11 @@ def check_awaiting():
            'Run a root-cause analysis and give me the concrete next steps.')
     lst = widget_data('Listy', 'incidents-awaiting', out)
     expect(f, 'the list: alert, why, opens Agentiko on it',
-           ([(a['name'], a['why']) for a in lst['dataSource']], lst['itemTemplate']['navigateTo'], lst['header']),
-           ([(a['name'], a['why']) for a in out['awaiting']], '{askHref}', ''))
+           ([(a['name'], a['detail']) for a in lst['dataSource']], lst['itemTemplate']['navigateTo'], lst['header']),
+           ([(a['name'], a['detail']) for a in out['awaiting']], '{askHref}', ''))
+    expect(f, 'the list: the action reads the item label, which names its catalog key',
+           (lst['itemTemplate']['secondaryText'], [(a['label'], a['labelKey']) for a in out['awaiting']]),
+           ('{label}', [('Investigate →', 'app.incidents.awaiting.action-investigate')] * len(out['awaiting'])))
     return f
 
 
