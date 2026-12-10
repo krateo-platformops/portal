@@ -366,14 +366,14 @@ spec:
     # platform's). Colour marks an exception only: Warning and Critical are coloured and stand out
     # above 0; OK and Unknown (nothing to judge it by, not a fault) are neutral.
     | (if $projects != "" then "projects=" + ($projects | @uri) + "&" else "" end) as $hc
-    | ([ { key: "ok", title: "OK", icon: "fa-circle-check", classes: ["healthy"], statuses: "healthy", caption: "Ready", alarm: "" },
-         { key: "warning", title: "Warning", icon: "fa-triangle-exclamation", classes: ["pending", "drift", "degraded"],
-           statuses: "pending,drift,degraded", caption: "changing, drifting or with unhealthy workloads", alarm: "orange" },
-         { key: "critical", title: "Critical", icon: "fa-circle-xmark", classes: ["failed"], statuses: "failed", caption: "failed", alarm: "red" },
-         { key: "unknown", title: "Unknown", icon: "fa-circle-question", classes: ["unknown"],
-           statuses: "unknown", caption: "can’t be assessed", alarm: "" } ]
+    | ([ { key: "ok", title: "OK", titleKey: "app.dashboard.health.title-ok", icon: "fa-circle-check", classes: ["healthy"], statuses: "healthy", detail: "Ready", detailKey: "app.dashboard.health.detail-ok", alarm: "" },
+         { key: "warning", title: "Warning", titleKey: "app.dashboard.health.title-warning", icon: "fa-triangle-exclamation", classes: ["pending", "drift", "degraded"],
+           statuses: "pending,drift,degraded", detail: "changing, drifting or with unhealthy workloads", detailKey: "app.dashboard.health.detail-warning", alarm: "orange" },
+         { key: "critical", title: "Critical", titleKey: "app.dashboard.health.title-critical", icon: "fa-circle-xmark", classes: ["failed"], statuses: "failed", detail: "failed", detailKey: "app.dashboard.health.detail-critical", alarm: "red" },
+         { key: "unknown", title: "Unknown", titleKey: "app.dashboard.health.title-unknown", icon: "fa-circle-question", classes: ["unknown"],
+           statuses: "unknown", detail: "can’t be assessed", detailKey: "app.dashboard.health.detail-unknown", alarm: "" } ]
        | map(. as $h | ([ $comps[] | select(.class | IN($h.classes[])) ] | length) as $v
-             | { key, title, icon, caption, value: ($v | tostring),
+             | { key, title, titleKey, icon, detail, detailKey, value: ($v | tostring),
                  color: (if $v > 0 and .alarm != "" then .alarm else "" end), highlight: ($v > 0 and .alarm != ""),
                  route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })) as $healthTiles
     | ($comps | map(select(.class == "paused")) | length) as $pausedN
