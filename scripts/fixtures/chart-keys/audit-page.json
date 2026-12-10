@@ -1,5 +1,28 @@
 {
-  "keyPrefix": "app.audit.",
+  "emitted": {
+    "Listy/audit-outcome-chips dataSource": [
+      "app.audit.outcome.all",
+      "app.audit.outcome.denied",
+      "app.audit.outcome.failure",
+      "app.audit.outcome.success"
+    ],
+    "RESTAction/audit-records": [
+      "app.audit.outcome.denied",
+      "app.audit.outcome.failure",
+      "app.audit.outcome.success",
+      "app.audit.records.title",
+      "app.audit.stats.detail-not-read",
+      "app.audit.stats.detail-range-1h",
+      "app.audit.stats.detail-range-24h",
+      "app.audit.stats.detail-range-30d",
+      "app.audit.stats.detail-range-7d",
+      "app.audit.stats.detail-unread",
+      "app.audit.stats.detail-untraced",
+      "app.audit.stats.title-untraced",
+      "app.audit.top.no-namespace",
+      "app.audit.top.no-user"
+    ]
+  },
   "fields": {
     "Button/audit-ask-agentiko": {
       "label": "app.audit.header.ask-agentiko"
@@ -61,5 +84,6 @@
       "columns[6].title": "app.audit.table.column-outcome",
       "columns[7].title": "app.audit.table.column-trace"
     }
-  }
+  },
+  "keyPrefix": "app.audit."
 }

@@ -283,16 +283,17 @@ spec:
         failure: ([ $bdOc[] | select(.name == "failure") | .count ] | add // 0),
         denied: ([ $bdOc[] | select(.name == "denied") | .count ] | add // 0),
         other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied") | .count ] | add // 0) } as $oc
-    | def share($n): if $shown > 0 and $n > 0 then (($n * 100 / $shown) | if . < 1 then "under 1%" else (round | tostring) + "%" end) + " of records" else "" end;
-      ([ { title: "Records", value: $shown, caption: ("in " + ($range | rangeLabel)), tone: "records", src: "summary" },
-        { title: "Success", value: $oc.success, caption: share($oc.success), tone: "success", src: "breakdown", oc: "success" },
-        { title: "Failure", value: $oc.failure, caption: share($oc.failure), tone: "failure", src: "breakdown", oc: "failure" },
-        { title: "Denied", value: $oc.denied, caption: share($oc.denied), tone: "denied", src: "breakdown", oc: "denied" },
-        { title: "Untraced", value: $c.untraced, caption: (if $c.untraced > 0 then "written with no trace context" else "" end), tone: "untraced", src: "summary" } ]
-      | map(if ($queried | not) then { title, value: "", caption: "nothing was read", tone: "unread", route: "" }
-            elif (.src == "summary" and $failed) or (.src == "breakdown" and $bdFailed) then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
-            else { title, value: (.value | tostring), caption, tone,
-                   route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } end)
+    | def rangeDetailKey: if . == "1h" then "app.audit.stats.detail-range-1h" elif . == "7d" then "app.audit.stats.detail-range-7d" elif . == "30d" then "app.audit.stats.detail-range-30d" else "app.audit.stats.detail-range-24h" end;
+      def share($n): if $shown > 0 and $n > 0 then (($n * 100 / $shown) | if . < 1 then "under 1%" else (round | tostring) + "%" end) + " of records" else "" end;
+      ([ { title: "Records", titleKey: "app.audit.records.title", value: $shown, detail: ("in " + ($range | rangeLabel)), detailKey: ($range | rangeDetailKey), tone: "records", src: "summary" },
+        { title: "Success", titleKey: "app.audit.outcome.success", value: $oc.success, detail: share($oc.success), tone: "success", src: "breakdown", oc: "success" },
+        { title: "Failure", titleKey: "app.audit.outcome.failure", value: $oc.failure, detail: share($oc.failure), tone: "failure", src: "breakdown", oc: "failure" },
+        { title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, detail: share($oc.denied), tone: "denied", src: "breakdown", oc: "denied" },
+        { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: $c.untraced, detail: (if $c.untraced > 0 then "written with no trace context" else "" end), detailKey: (if $c.untraced > 0 then "app.audit.stats.detail-untraced" else null end), tone: "untraced", src: "summary" } ]
+      | map(if ($queried | not) then { title, titleKey, value: "", detail: "nothing was read", detailKey: "app.audit.stats.detail-not-read", tone: "unread", route: "" }
+            elif (.src == "summary" and $failed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
+            else ({ title, titleKey, value: (.value | tostring), detail, tone,
+                   route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } + (if .detailKey then { detailKey } else {} end)) end)
       {{- /* Colour marks an exception (portal.tileDefs): Failure and Denied in their colour and
            highlighted above 0 only; Records, Success and Untraced are neutral. */}}
       | map(tilePaint({ failure: "red", denied: "orange" }; {}))) as $stats
@@ -311,15 +312,17 @@ spec:
     | ([ $bd[] | select(.dim == "user") ] | .[0:6]) as $tu
     | (([ $tu[] | .count ] | max) // 0) as $tuMax
     | ([ $tu[] | (if .name == "" then "(none)" else .name end) as $u
-         | { name: (if $u == "(none)" then "— (no user name)" else $u end), count: (.count | tostring),
+         | ({ label: (if $u == "(none)" then "— (no user name)" else $u end), count: (.count | tostring),
              percent: (if $tuMax > 0 then ((.count * 100 / $tuMax) | round) else 0 end),
-             href: (if ($u | okUser) then ($x | auditHref({auditUser: $u})) else "" end) } ]) as $topUsers
+             href: (if ($u | okUser) then ($x | auditHref({auditUser: $u})) else "" end) }
+            + (if $u == "(none)" then { labelKey: "app.audit.top.no-user" } else {} end)) ]) as $topUsers
     | ([ $bd[] | select(.dim == "ns") ] | .[0:6]) as $tn
     | (([ $tn[] | .count ] | max) // 0) as $tnMax
     | ([ $tn[] | .name as $n
-         | { name: (if $n == "" then "— (no namespace)" else $n end), count: (.count | tostring),
+         | ({ label: (if $n == "" then "— (no namespace)" else $n end), count: (.count | tostring),
              percent: (if $tnMax > 0 then ((.count * 100 / $tnMax) | round) else 0 end),
-             href: (if $n != "" and ($n | okNs) then ($x | auditHref({auditNamespace: $n})) else "" end) } ]) as $topNamespaces
+             href: (if $n != "" and ($n | okNs) then ($x | auditHref({auditNamespace: $n})) else "" end) }
+            + (if $n == "" then { labelKey: "app.audit.top.no-namespace" } else {} end)) ]) as $topNamespaces
     | { rows: $rows,
         scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
         namespaces: (if $a.all then [] else $a.acc end),
