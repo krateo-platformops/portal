@@ -27,6 +27,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  # `projects` is the page's project scope; the RESTAction reads it (def href) for the back-link to /agents.
+  # snowplow drops a request extra a widget does not declare, so the link would lose its scope without it.
+  keyExtras: [projects]
   apiRef:
     name: agents-policies
     namespace: {{ $.Values.namespace }}

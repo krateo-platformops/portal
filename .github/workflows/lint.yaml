@@ -83,6 +83,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-keyextras.py
 
+      # snowplow drops a request extra a widget does not declare in keyExtras (snowplow #1793). The reader's own
+      # cases and mutations gate; the inventory of widgets that read an undeclared extra is printed, not gated,
+      # until each one has a verdict (declare it, or an allowUndeclared entry with a reason): then this step
+      # drops `--list` and gates.
+      - name: extras-read reader cases
+        run: python3 scripts/test-jqreads.py
+
+      - name: undeclared extras inventory
+        run: python3 scripts/lint-extras-read.py --list
+
   # The chart declares its configuration surface twice — `# @schema` blocks in values.yaml and the
   # checked-in values.schema.json the installer actually enforces (it applies the SCHEMA's
   # defaults, not values.yaml's). Nothing compared them, so they could drift silently; a drifted
