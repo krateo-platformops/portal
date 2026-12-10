@@ -234,6 +234,7 @@ NOW_MS = 1794218652000                    # 2026-11-09 10:04:12 UTC
 H = 3600 * 1000
 SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
+IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
 TRACE_KEPT_A = '4f1c9e2a7b3d4c5e8f9a0b1c2d3ea07e'
 TRACE_KEPT_SYS = '9b30aa55c1d24e6f8a7b6c5d4e3f11c2'
 TRACE_GONE = 'e7d24c1b9a8f4e3d2c1b0a9f8e7d5a19'      # sampled out: not in otel_traces
@@ -466,13 +467,14 @@ def sql_of(path):
 
 
 # The SQL this page sends, written out independently of the chart's defines.
-POP = "ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit')"
+POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+       "'github.com/krateo-platformops/identity-lifecycle/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName != 'rest-dynamic-controller/audit') OR "
-          "LogAttributes['k8s.namespace.name'] = '' OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit') OR "
           "(LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
@@ -481,6 +483,7 @@ ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sco
             "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, "
             "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
+            "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
@@ -738,6 +741,69 @@ def check_population_and_previews(c):
     expect(p, '7d does not reach 9 days', 'last-week' in [r['name'] for r in out7['rows']], False)
     expect(p, '30d reaches 9 days, not 40', ('last-week' in [r['name'] for r in out30['rows']],
                                              'ancient' in [r['name'] for r in out30['rows']]), (True, False))
+    return p
+
+
+# identity-lifecycle's offboarding records, as its source writes them (internal/controllers/userlifecycle/audit.go,
+# audit library schema v1): the actor is the controller's ServiceAccount (user.name), the person offboarded is
+# krateo.audit.affected_user.name, and an identity-provider write has the provider's host in server.address,
+# its HTTP method, and NO namespace and NO k8s.resource.* (deactivate.user is a PUT, session.logout a POST).
+# revoke.binding is a delete sent to the apiserver: the object's namespace, resource and name.
+CTRL = 'system:serviceaccount:krateo-system:identity-lifecycle'
+
+
+def ident(ago_ms, action, method, outcome, ns='', resource='', name='', group='', extra=None):
+    return rec(ago_ms, ns, CTRL, method, resource, name, outcome, 204 if outcome == 'success' else 500, group=group,
+               action=action, scope=IDENT, extra={'krateo.audit.affected_user.name': 'leaver', **(extra or {})})
+
+
+IDENT_ROWS = [
+    ident(30 * 60 * 1000, 'deactivate.user', 'PUT', 'success', extra={'server.address': 'keycloak.example.com'}),
+    ident(29 * 60 * 1000, 'session.logout', 'POST', 'success', extra={'server.address': 'keycloak.example.com'}),
+    ident(28 * 60 * 1000, 'revoke.binding', 'DELETE', 'success', ns='team-a', resource='rolebindings',
+          name='leaver-edit', group='rbac.authorization.k8s.io'),
+]
+
+
+def check_identity_lifecycle_scope(c):
+    """The offboarding trail (identity-lifecycle) is in the population; its cluster-scoped rows reach only a
+    caller who may read every namespace; a missing namespace there is expected, not unread; and the rows read as
+    what they are (the krateo.action as written, the person acted on, the identity provider's host)."""
+    p = []
+    ch = FakeClickHouse(rows=AUDIT + IDENT_ROWS)
+    _, out, _ = records(c, {}, ADMIN, ch)
+    got = {r['action']: r for r in out['rows'] if r['scope'] == IDENT}
+    expect(p, 'admin sees the three offboarding actions', sorted(got), ['deactivate.user', 'revoke.binding', 'session.logout'])
+    expect(p, 'the cluster-scoped identity events carry no namespace', (got['deactivate.user']['namespace'], got['session.logout']['namespace']), ('', ''))
+    # Not unread: the two namespace-less identity rows are conforming; the one namespace-less snowplow row
+    # (clusterroles) and the nameless one still are.
+    expect(p, 'identity rows conform without a namespace', [got[a]['conforming'] for a in sorted(got)], [True, True, True])
+    base = records(c, {}, ADMIN)[1]['counts']['unread']
+    expect(p, 'identity rows add nothing to the unread count', out['counts']['unread'], base)
+    expect(p, 'the shown count grows by exactly the three rows', out['counts']['shown'], records(c, {}, ADMIN)[1]['counts']['shown'] + 3)
+    rows = table(c, out, {}, 'audit-records (identity)')
+    by = {cells(r)['action']['stringValue']: cells(r) for r in rows if cells(r)['action']['stringValue'] in got}
+    expect(p, 'Action is the krateo.action, never "Update"/"Create" from the IdP method',
+           sorted(by), ['deactivate.user', 'revoke.binding', 'session.logout'])
+    expect(p, 'the actor is the controller, the target the person offboarded and the host',
+           (by['deactivate.user']['user']['stringValue'], by['deactivate.user']['name']['stringValue'],
+            by['deactivate.user']['resource']['stringValue'], by['deactivate.user']['namespace']['stringValue']),
+           (CTRL, 'leaver', 'on keycloak.example.com', '—'))
+    expect(p, 'session.logout names the person and the host', (by['session.logout']['name']['stringValue'], by['session.logout']['resource']['stringValue']),
+           ('leaver', 'on keycloak.example.com'))
+    expect(p, 'revoke.binding names the person and the binding it removed, in its namespace',
+           (by['revoke.binding']['name']['stringValue'], by['revoke.binding']['resource']['stringValue'], by['revoke.binding']['namespace']['stringValue']),
+           ('leaver · leaver-edit', 'rolebindings · rbac.authorization.k8s.io', 'team-a'))
+    # A caller who is not cluster-wide never sees the cluster-scoped events (their namespace-less rows fall
+    # outside `namespace IN (...)`), and sees a namespaced one only in a namespace they may read.
+    for who, ns_rows in ((TEAM_A, ['revoke.binding']), (TEAM_AB, ['revoke.binding'])):
+        _, o, _ = records(c, {}, who, FakeClickHouse(rows=AUDIT + IDENT_ROWS))
+        expect(p, f'{who.name}: identity rows seen', sorted(r['action'] for r in o['rows'] if r['scope'] == IDENT), ns_rows)
+    team_b_only = Caller('b.only', [('list', 'audit.krateo.io', 'auditrecords', 'team-b')])
+    _, o, _ = records(c, {}, team_b_only, FakeClickHouse(rows=AUDIT + IDENT_ROWS))
+    expect(p, 'a reader of another namespace sees no identity row', [r for r in o['rows'] if r['scope'] == IDENT], [])
+    # The kept subquery admits the same scopes, so an identity record's own trace can be linked.
+    expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 2)
     return p
 
 
@@ -1610,6 +1676,8 @@ def main():
         ('the portal chart grants devs list auditrecords in demo-system, and nothing broader',
          lambda: check_portal_grants_devs_the_demo_audit_trail(c)),
         ('only the two audit scopes, no previews, bounded windows', lambda: check_population_and_previews(c)),
+        ('identity-lifecycle: offboarding rows for cluster-wide readers only, not unread, readable',
+         lambda: check_identity_lifecycle_scope(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
         ('a trace links only when it is kept and openable', lambda: check_trace_link_only_when_kept(c)),
         ('the row-count check passes when it should and speaks when it does not', lambda: check_row_count_check(c)),
