@@ -186,7 +186,7 @@ def check_default_is_open():
            [(c['label'], c['count'], c['active']) for c in out['chips']],
            [('Open', 2, True), ('Analyzing', 1, False), ('Verifying', 1, False), ('Resolved', 1, False),
             ('Closed', 0, False), ('All', 5, False)])
-    expect(f, 'every chip names its catalog key beside its English label (the frontend shows the key in the viewer's language)',
+    expect(f, 'every chip names its catalog key beside its English label (the frontend shows the key in the viewer language)',
            [(c['label'], c['labelKey']) for c in out['chips']],
            [('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'), ('Verifying', 'app.incidents.state.verifying'),
             ('Resolved', 'app.incidents.state.resolved'), ('Closed', 'app.incidents.state.closed'), ('All', 'app.incidents.state.all')])
