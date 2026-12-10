@@ -158,10 +158,10 @@ spec:
         selectedOrigin: $sel,
         contractActive: $contractSel,
         cards: $cards,
-        contractChip: {label: "Has a blueprint contract", count: ($others | map(select(($sel == "all" or .origin == $sel) and .contract)) | length), active: $contractSel,
+        contractChip: {label: "Has a blueprint contract", labelKey: "app.blueprints.origin.contract", count: ($others | map(select(($sel == "all" or .origin == $sel) and .contract)) | length), active: $contractSel,
                        route: (qs([["origin", (if $sel == "all" then "" else $sel end)], ["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "" else "1" end)]]) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)},
-        origins: [ {key: "all", label: "All"}, {key: "platform", label: "Platform"}, {key: "added", label: "Added"} ]
-          | map(.key as $k | {label: .label,
+        origins: [ {key: "all", label: "All", labelKey: "app.blueprints.origin.all"}, {key: "platform", label: "Platform", labelKey: "app.blueprints.origin.platform"}, {key: "added", label: "Added", labelKey: "app.blueprints.origin.added"} ]
+          | map(.key as $k | {label: .label, labelKey: .labelKey,
                 count: ($scoped | map(select($k == "all" or .origin == $k)) | length),
                 active: ($k == $sel),
                 route: (qs([["origin", (if $k == "all" then "" else $k end)]] + $carry) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)}),
