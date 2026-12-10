@@ -24,8 +24,8 @@ annotations:
   # PLACEHOLDER, to be set to the frontend release that ships the app.blueprint-onboarding.* catalog entries (frontend PR
   # feat/i18n-batch-c-catalog): the `*Key` siblings name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag after the pilot's placeholder at the time of writing, not a confirmed one.
-  krateo.io/requires-frontend: ">= 1.8.191"
-  krateo.io/requires-frontend-reason: "the Italian text of the blueprint onboarding page's static labels comes with the app.blueprint-onboarding.* catalog entries; a frontend without them shows the English literals"
+  krateo.io/requires-frontend: ">= 1.8.193"
+  krateo.io/requires-frontend-reason: "the Italian text of the blueprint onboarding page's static labels comes with the app.blueprint-onboarding.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992)"
   # Resolving a chart's digest is the render service's: blueprint-render-service 0.6.0 is the first release whose POST /render returns `digest` for an OCI chart
   # (0.5.0 does not), and 0.7.0 the first to return `values` and `annotations` (the chart's declared usage and metering). Without it Register refuses to pin, and says so, and Validate cannot tell a moved tag from the pinned chart.
   krateo.io/requires-blueprint-render-service: ">= 0.7.0"

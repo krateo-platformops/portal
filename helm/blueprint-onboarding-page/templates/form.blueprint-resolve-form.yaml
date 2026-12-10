@@ -21,7 +21,7 @@ spec:
       primary:
         label: Register
         labelKey: app.blueprint-onboarding.register.submit
-    stringSchema: '{"type":"object","required":["url","version"],"properties":{"url":{"type":"string","title":"Chart URL","description":"An OCI reference, oci://registry/path/chart"},"version":{"type":"string","title":"Chart version"}}}'
+    stringSchema: '{"type":"object","required":["url","version"],"properties":{"url":{"type":"string","title":"Chart URL","titleKey":"app.blueprint-onboarding.resolve-fields.url-title","description":"An OCI reference, oci://registry/path/chart","descriptionKey":"app.blueprint-onboarding.resolve-fields.url-description"},"version":{"type":"string","title":"Chart version","titleKey":"app.blueprint-onboarding.resolve-fields.version-title"}}}'
     initialValues:
       url: ""
       version: ""

@@ -23,7 +23,7 @@ spec:
     buttonConfig:
       primary:
         label: Enable Stage 2
-    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","items":{"type":"string"}}}}'
+    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","titleKey":"app.blueprint-onboarding.expose-fields.tenants-title","items":{"type":"string"}}}}'
     autocomplete:
     - name: tenants
       resourceRefId: tenant-options
