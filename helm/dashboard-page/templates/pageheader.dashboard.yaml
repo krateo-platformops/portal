@@ -10,9 +10,10 @@
 {{/* There is no range any more: the inbox is "now", and Recent changes keeps a fixed 7 days, so the */}}
 {{/* subtitle is a literal and the header reads no RESTAction. */}}
 {{/* */}}
-{{/* The greeting keeps its frontend-resolved placeholders for the time of day and display name; */}}
-{{/* those are substituted by the frontend, not by jq, and a PageHeader title renders through the */}}
-{{/* same path a Paragraph did. */}}
+{{/* The greeting keeps its frontend-resolved placeholders, substituted by the frontend, not by jq: */}}
+{{/* {greeting} is the whole phrase for the viewer's time of day from the catalog (app.common.greeting.*, */}}
+{{/* so "Buongiorno" in Italian, where "Good {localTimeOfDay}" stayed English), {displayName} is the name. */}}
+{{/* A PageHeader title renders through the same path a Paragraph did. {greeting} is in frontend 1.8.193. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,7 +26,7 @@ spec:
   {{/* page-dashboard); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, source, state, view]
   widgetData:
-    title: "Good {localTimeOfDay}, {displayName}"
+    title: "{greeting}, {displayName}"
     subtitle: Here's what's happening across your platform
     subtitleKey: app.dashboard.header.subtitle
     allowedResources:
