@@ -28,6 +28,8 @@
          AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews',
                   'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews')
          AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit'
+       (the offboarding trail is on /audit. This strip has no affected-user column yet, so an identity-lifecycle
+       row would show the controller's service account as its target; showing the person here is a later decision.)
        ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON
      `matched` counts the whole window (a window function runs before LIMIT), so the panel can say
      how many changes the week holds while it shows five. Previews (dry runs) are not changes and are
