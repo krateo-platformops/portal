@@ -85,4 +85,6 @@ def main():
 
 
 if __name__ == '__main__':
+    import _args
+    _args.check()
     sys.exit(main())
