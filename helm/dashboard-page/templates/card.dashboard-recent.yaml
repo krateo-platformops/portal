@@ -29,8 +29,8 @@ spec:
     items:
     - resourceRefId: dashboard-recent-list
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ if .scope == "none" then "not shared with you" elif .failed then "could not be read" else "last 7 days" end }'
+  - forPath: extraKey
+    expression: '${ if .scope == "none" then "app.dashboard.recent.extra-not-shared" elif .failed then "app.dashboard.recent.extra-failed" else "app.dashboard.recent.extra-window" end }'
   - forPath: items
     expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-recent-note" } ] else [ { resourceRefId: "dashboard-recent-list" } ] end }'
   resourcesRefs:
@@ -100,11 +100,11 @@ spec:
     name: dashboard-recent-changes
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: No changes in the last 7 days.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if .scope == "none" then "The audit trail of your namespaces is not shared with you. An administrator grants it per namespace (list auditrecords.audit.krateo.io)." elif .failed then "The audit trail could not be read. The /audit page reads the same records." else "No changes in the last 7 days." end }'
+  - forPath: textKey
+    expression: '${ if .scope == "none" then "app.dashboard.recent.note-not-shared" elif .failed then "app.dashboard.recent.note-failed" else "app.dashboard.recent.note-empty" end }'
   - forPath: type
     expression: '${ if .failed and .scope != "none" then "warning" else "secondary" end }'
   resourcesRefs:
