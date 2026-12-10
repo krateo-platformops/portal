@@ -62,6 +62,22 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
 github.com/krateo-platformops/identity-lifecycle/audit
 {{- end }}
 
+{{/* The scope access-review writes its audit records under (its internal/auditing Scope; writer class
+     controller, the actor its ServiceAccount, written as user.name). It writes the revocations a review
+     campaign makes (`revoke.binding`: a RoleBinding or ClusterRoleBinding, the person losing access in
+     krateo.audit.affected_user.name, the campaign as its cause) and the snapshot / evidence ConfigMap
+     writes. A ClusterRoleBinding has no namespace, so `revoke.binding` on one carries no
+     k8s.namespace.name. */}}
+{{- define "audit.scope.accessreview" -}}
+github.com/krateo-platformops/access-review/audit
+{{- end }}
+
+{{/* The scopes whose records show their krateo.action as the Action, and may carry no namespace by
+     design (a cluster-scoped record): identity-lifecycle and access-review. */}}
+{{- define "audit.scopes.verbatim" -}}
+'{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}'
+{{- end }}
+
 {{/* rest-dynamic-controller's scope, in the two spellings found in krateo_audit: the bare
      `rest-dynamic-controller/audit` (the older cluster) and `github.com/krateo-platformops/rest-dynamic-controller/audit`
      (demo, 123 rows in 30 days, which the page did not match before). One list, so every rule that names it
@@ -74,9 +90,9 @@ github.com/krateo-platformops/identity-lifecycle/audit
      population and by the `kept` subquery. The table also holds the agent gateway's access log
      (ScopeName `request`) and test rows; neither is an audit record and neither may appear, which
      is why this is a list of names and never "everything but". A scope joins it only when its
-     writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle). */}}
+     writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle, access-review). */}}
 {{- define "audit.scopes" -}}
-'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}'
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}'
 {{- end }}
 
 {{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
@@ -105,9 +121,11 @@ github.com/krateo-platformops/identity-lifecycle/audit
      rest-dynamic-controller record has none — a controller writing to an external system acts for
      no person — so its blank user is expected and not counted (installer#415, 2026-11-09).
      A missing NAMESPACE is expected on an identity-lifecycle record in the same way: `deactivate.user`
-     and `session.logout` are writes to the identity provider, cluster-scoped, so they carry none. */}}
+     and `session.logout` are writes to the identity provider, cluster-scoped, so they carry none. The same
+     holds for an access-review `revoke.binding` of a ClusterRoleBinding (no namespace by design). Its
+     user.name is the controller's ServiceAccount, always written, so a blank one is still a gap. */}}
 {{- define "audit.sql.unread" -}}
-((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName != '{{ include "audit.scope.identity" . }}') OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
+((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.verbatim" . }})) OR (LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
@@ -123,7 +141,7 @@ github.com/krateo-platformops/identity-lifecycle/audit
      method "—", any other method verbatim. An export (krateo.action `export`, snowplow
      internal/support/audit Event.Action) is a read sent as GET or POST, so it is named for what it
      is before the method is read, or a POST export would show as Create. An identity-lifecycle
-     record shows its krateo.action as written (`deactivate.user`, `session.logout`, `revoke.binding`):
+     record, and an access-review one, shows its krateo.action as written (`deactivate.user`, `session.logout`, `revoke.binding`):
      the audit library says krateo.action is "not the verb", and the method of its identity-provider
      writes (a POST for a logout, a PUT for a disable) would read "Create" and "Update" for what is an
      offboarding step. Its target is the user the action was done to (krateo.audit.affected_user.name),
@@ -133,7 +151,7 @@ github.com/krateo-platformops/identity-lifecycle/audit
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .scope == "{{ include "audit.scope.identity" . }}" and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
+def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction
