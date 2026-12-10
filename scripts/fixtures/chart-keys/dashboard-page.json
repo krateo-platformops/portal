@@ -58,6 +58,11 @@
       "title": "app.dashboard.pinned.title"
     },
     "Card/dashboard-recent": {
+      "extra": [
+        "app.dashboard.recent.extra-failed",
+        "app.dashboard.recent.extra-not-shared",
+        "app.dashboard.recent.extra-window"
+      ],
       "title": "app.dashboard.recent.title"
     },
     "Card/dashboard-tenants-card": {
@@ -89,6 +94,13 @@
     },
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
+    },
+    "Paragraph/dashboard-recent-note": {
+      "text": [
+        "app.dashboard.recent.note-empty",
+        "app.dashboard.recent.note-failed",
+        "app.dashboard.recent.note-not-shared"
+      ]
     },
     "Segmented/dashboard-needs-view": {
       "ariaLabel": "app.dashboard.needs.view-aria",
