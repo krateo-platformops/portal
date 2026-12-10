@@ -98,6 +98,7 @@ spec:
             "type": "string",
             "title": "Country",
             "titleKey": "app.public.request-access-fields.country-title",
+            "format": "iso3166-alpha2",
             "enum": {{ $codes | toJson }},
             "oneOf": {{ $options | toJson }}
           },

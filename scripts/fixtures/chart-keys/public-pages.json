@@ -1,7 +1,7 @@
 {
   "allowUnkeyed": {
     "Form/request-access": {
-      "stringSchema.properties.country.oneOf[*].title": "the 249 country names are generated from files/iso-3166-1.yaml (ISO 3166-1, from pycountry) rather than typed, and the catalog carries no per-country strings; they stay English"
+      "stringSchema.properties.country.oneOf[*].title": "localized by the browser from the ISO code (Intl.DisplayNames); these English titles are the fallback"
     }
   },
   "fields": {
