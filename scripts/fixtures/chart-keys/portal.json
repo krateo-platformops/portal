@@ -5,6 +5,19 @@
       "app.blueprints.origin.all",
       "app.blueprints.origin.contract",
       "app.blueprints.origin.platform"
+    ],
+    "RESTAction/compositions-list": [
+      "app.compositions.state.all",
+      "app.compositions.state.attention",
+      "app.compositions.state.degraded",
+      "app.compositions.state.drift",
+      "app.compositions.state.failed",
+      "app.compositions.state.healthy",
+      "app.compositions.state.paused",
+      "app.compositions.state.pending",
+      "app.compositions.state.unknown",
+      "app.compositions.stats.detail-degraded",
+      "app.compositions.stats.detail-unread"
     ]
   },
   "emittedPrefixes": [

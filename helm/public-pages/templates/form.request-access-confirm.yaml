@@ -32,11 +32,15 @@ spec:
   widgetData:
     {{/* Goes with the form when a Result (filed, expired, out of tries) replaces it. */}}
     title: "Confirm your email"
+    titleKey: app.public.request-access-confirm.title
     {{/* The one line under the title saying what the button does (mockup 2.1). `notice` because
          it is the only text a Form draws above its fields, so it goes with the form when a Result
-         replaces it — a separate Paragraph would stay above "This link has expired". The Form
-         draws a notice as an info Alert, not as the mockup's muted line. */}}
+         replaces it — a separate Paragraph would stay above "This link has expired".
+         `noticeVariant: text` draws it as the mockup's muted line of secondary text, not as an
+         info Alert. */}}
     notice: "Choose the username you’ll sign in with. When you confirm, your request goes to an administrator."
+    noticeKey: app.public.request-access-confirm.notice
+    noticeVariant: text
     layout: vertical
     size: large
     {{/* One field, required: the mockup draws no mark at all (antd requiredMark={false}). */}}
@@ -44,6 +48,7 @@ spec:
     buttonConfig:
       primary:
         label: "Confirm and send request"
+        labelKey: app.public.request-access-confirm.button
         block: true
         size: large
       secondary:
@@ -51,10 +56,11 @@ spec:
     {{/* The approved copy for an empty username, in place of the generated "Username is
          required". */}}
     validationMessages:
-      - { name: username, requiredMessage: "Choose a username." }
+      - { name: username, requiredMessage: "Choose a username.", requiredMessageKey: app.public.request-access-confirm.username-required }
     fieldHelp:
       - name: username
         text: "Lowercase letters, digits and dashes, 3–56 characters. You’ll sign in with it."
+        textKey: app.public.request-access-confirm.username-help
     stringSchema: |-
       {
         "type": "object",
@@ -73,26 +79,31 @@ spec:
           - when: { status: [200], bodyField: status, equals: [available] }
             validateStatus: success
             message: "{value} is available."
+            messageKey: app.public.request-access-confirm.username-available
           {{/* The API never says why a name is taken, and neither does the page (F3). */}}
           - when: { status: [200], bodyField: status, equals: [unavailable] }
             validateStatus: error
             message: "That username is taken. Try another."
+            messageKey: app.public.request-access-confirm.username-taken
           {{/* This link's own 10 checks are spent. A warning: submitting still works (F8). */}}
           - when: { status: [200], bodyField: status, equals: [limit] }
             validateStatus: warning
             message: "You’ve used up this link’s availability checks. You can still submit; if the name is taken we’ll tell you."
+            messageKey: app.public.request-access-confirm.check-limit
           {{/* Expired, invalid or already used: one message for all three, so the page does not
                reveal which (2.5). The same Result as the submit's `expired` below. */}}
           - when: { status: [200], bodyField: status, equals: [expired] }
             result:
               status: warning
               title: "This link has expired or was already used."
+              titleKey: app.public.request-access-confirm.link-expired-title
               extra:
-                - { kind: button, label: "Request access again", href: /public/request-access }
+                - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
           {{/* 400 {rule}: the rules live only in the intake; the page maps each to its copy (F4–F7). */}}
           - when: { status: [400] }
             validateStatus: error
             message: "Check this username."
+            messageKey: app.public.request-access-confirm.username-invalid
             ruleFrom: rule
             ruleMessages:
               length: "Use 3 to 56 characters."
@@ -104,11 +115,13 @@ spec:
           - when: { status: [429] }
             validateStatus: warning
             message: "Too many requests right now. Wait a moment and try again."
+            messageKey: app.public.request-access-confirm.check-rate-limited
             retryAfterMessage: "Too many requests right now. Try again in {retryAfter}."
         {{/* `retry`, a 5xx, no answer: a warning, never available (F9). */}}
         otherwise:
           validateStatus: warning
           message: "We couldn’t check that name right now."
+          messageKey: app.public.request-access-confirm.check-failed
     submitPost:
       path: /request-access/api/v1/confirmations
       bodyExtras:
@@ -119,31 +132,38 @@ spec:
           result:
             status: success
             title: "Thanks — your request is with an administrator."
+            titleKey: app.public.request-access-confirm.filed-title
             subtitle: "Your username will be {body.username}. We’ll email you when it’s approved."
+            subtitleKey: app.public.request-access-confirm.filed-text
         {{/* Taken between the check and the submit: a field error, the link still works (2.3). */}}
         - when: { status: [200], bodyField: status, equals: [unavailable] }
           fieldErrors:
             names: [username]
             message: "That username is taken. Try another."
+            messageKey: app.public.request-access-confirm.username-taken
         - when: { status: [200], bodyField: status, equals: [expired] }
           result:
             status: warning
             title: "This link has expired or was already used."
+            titleKey: app.public.request-access-confirm.link-expired-title
             extra:
-              - { kind: button, label: "Request access again", href: /public/request-access }
+              - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
         {{/* Three taken names: the link is spent. No request-again button — the address can ask
              again only once this link has expired. */}}
         - when: { status: [200], bodyField: status, equals: [limit] }
           result:
             status: warning
             title: "This link has used up its tries"
+            titleKey: app.public.request-access-confirm.tries-title
             subtitle: "You tried 3 usernames that were already taken. You can request access again tomorrow, once this link has expired."
+            subtitleKey: app.public.request-access-confirm.tries-text
             extra:
-              - { kind: link, text: "Already have an account?", label: "Sign in", href: /login }
+              - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
         - when: { status: [400] }
           fieldErrors:
             namesFrom: fields
             message: "Check this username."
+            messageKey: app.public.request-access-confirm.username-invalid
             ruleFrom: rule
             ruleMessages:
               length: "Use 3 to 56 characters."
@@ -155,13 +175,17 @@ spec:
           alert:
             type: warning
             title: "Too many requests right now"
+            titleKey: app.public.request-access-confirm.send-rate-limited-title
             description: "Wait a moment and try again. Your username is still here."
+            descriptionKey: app.public.request-access-confirm.send-rate-limited-text
             retryAfterDescription: "Try again in {retryAfter}. Your username is still here."
       {{/* `retry` (its try is given back), a 5xx, no answer: about SENDING, not checking (2.8). */}}
       otherwise:
         alert:
           type: warning
           title: "We couldn’t send your request just now"
+          titleKey: app.public.request-access-confirm.send-failed-title
           description: "Your username is still here. Try again in a moment."
+          descriptionKey: app.public.request-access-confirm.send-failed-text
   resourcesRefs:
     items: []
