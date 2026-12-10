@@ -236,6 +236,7 @@ SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
 RDC_FULL = 'github.com/krateo-platformops/rest-dynamic-controller/audit'      # demo's spelling
 IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
+ACCESS_REVIEW = 'github.com/krateo-platformops/access-review/audit'
 TRACE_KEPT_A = '4f1c9e2a7b3d4c5e8f9a0b1c2d3ea07e'
 TRACE_KEPT_SYS = '9b30aa55c1d24e6f8a7b6c5d4e3f11c2'
 TRACE_GONE = 'e7d24c1b9a8f4e3d2c1b0a9f8e7d5a19'      # sampled out: not in otel_traces
@@ -470,14 +471,14 @@ def sql_of(path):
 # The SQL this page sends, written out independently of the chart's defines.
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit') OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')) OR "
           "(LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
@@ -511,7 +512,7 @@ def facets_sql(window='24 HOUR', access=''):
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
 # action is searched as the page names it, too (POST is "Create").
 SEARCHED = ["LogAttributes['user.name']",
-            "CASE WHEN ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit' AND LogAttributes['krateo.action'] != '' "
+            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
@@ -822,6 +823,54 @@ def check_identity_lifecycle_scope(c):
            [r for r in o['rows'] if r['scope'] == IDENT], [])
     # The kept subquery admits the same scopes, so an identity record's own trace can be linked.
     expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 2)
+    return p
+
+# access-review's records, as its source writes them (internal/controllers/campaign/audit.go, audit library schema
+# v1, writer class controller): the actor is the controller's ServiceAccount (user.name), the person losing access is
+# krateo.audit.affected_user.name, and revoke.binding is a delete on a RoleBinding (its namespace) or a
+# ClusterRoleBinding (NO k8s.namespace.name). A refused revocation (denied) has no HTTP method.
+AR_CTRL = 'system:serviceaccount:krateo-system:access-review'
+
+
+def access_review(ago_ms, action, method, outcome, ns='', resource='', name='', group='rbac.authorization.k8s.io'):
+    return rec(ago_ms, ns, AR_CTRL, method, resource, name, outcome, 204 if outcome == 'success' else 0, group=group,
+               action=action, scope=ACCESS_REVIEW, extra={'krateo.audit.affected_user.name': 'leaver'})
+
+
+AR_ROWS = [
+    access_review(30 * 60 * 1000, 'revoke.binding', 'DELETE', 'success', ns='team-a', resource='rolebindings', name='leaver-edit'),
+    access_review(29 * 60 * 1000, 'revoke.binding', 'DELETE', 'success', resource='clusterrolebindings', name='leaver-admin'),
+    access_review(28 * 60 * 1000, 'revoke.binding', '', 'denied', ns='team-a', resource='rolebindings', name='leaver-view'),
+]
+
+
+def check_access_review_scope(c):
+    """access-review's revocations are in the population; a ClusterRoleBinding revoke has no namespace by design
+    (conforming, not unread) and reaches only a cluster-wide reader; the row shows the krateo.action, the person
+    losing access and the binding; and the search finds what is shown."""
+    p = []
+    ch = FakeClickHouse(rows=AUDIT + AR_ROWS)
+    _, out, _ = records(c, {}, ADMIN, ch)
+    got = [r for r in out['rows'] if r['scope'] == ACCESS_REVIEW]
+    expect(p, 'admin sees the three revocations', sorted((r['namespace'], r['outcome']) for r in got),
+           [('', 'success'), ('team-a', 'denied'), ('team-a', 'success')])
+    expect(p, 'all three conform, the namespace-less one included', [r['conforming'] for r in got], [True] * 3)
+    base = records(c, {}, ADMIN)[1]['counts']['unread']
+    expect(p, 'access-review rows add nothing to the unread count', out['counts']['unread'], base)
+    rows = table(c, out, {}, 'audit-records (access-review)')
+    by = {cells(r)['name']['stringValue']: cells(r) for r in rows if cells(r)['action']['stringValue'] == 'revoke.binding'}
+    expect(p, 'Action is the krateo.action, never Delete, nor the dash of a denied one',
+           sorted(cells(r)['action']['stringValue'] for r in rows if cells(r)['user']['stringValue'] == AR_CTRL), ['revoke.binding'] * 3)
+    expect(p, 'the target is the person and the binding, the actor the controller',
+           (sorted(by), by['leaver · leaver-admin']['user']['stringValue'], by['leaver · leaver-admin']['namespace']['stringValue']),
+           (['leaver · leaver-admin', 'leaver · leaver-edit', 'leaver · leaver-view'], AR_CTRL, '—'))
+    for who, n in ((TEAM_A, 2), (TEAM_AB, 2)):
+        _, o, _ = records(c, {}, who, FakeClickHouse(rows=AUDIT + AR_ROWS))
+        expect(p, f'{who.name}: namespaced revocations only', sum(r['scope'] == ACCESS_REVIEW for r in o['rows']), n)
+    sch = FakeClickHouse(rows=AUDIT + AR_ROWS)
+    for q, n in (('revoke.binding', 3), ('leaver', 3), ('create', 0)):
+        _, o, _ = records_all(c, {'q': q}, ADMIN, sch)
+        expect(p, f'?q={q}: access-review rows by what they show', sum(r['scope'] == ACCESS_REVIEW for r in o['rows']), n)
     return p
 
 
@@ -1716,6 +1765,8 @@ def main():
         ('only the two audit scopes, no previews, bounded windows', lambda: check_population_and_previews(c)),
         ('identity-lifecycle: offboarding rows for cluster-wide readers only, not unread, readable',
          lambda: check_identity_lifecycle_scope(c)),
+        ('access-review: revocations, a cluster-scoped one has no namespace by design, readable',
+         lambda: check_access_review_scope(c)),
         ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),

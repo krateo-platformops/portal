@@ -1031,7 +1031,7 @@ def _():
 # The SQL, written out independently of _audit.tpl's defines (test-audit-page.py's POP and DRY).
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
@@ -1054,8 +1054,8 @@ NOT_REVIEWS = (" AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubject
 @case('Recent changes: the request snowplow dials')
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
-    # The offboarding trail (identity-lifecycle) is on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit' ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON"
+    # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
+    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
