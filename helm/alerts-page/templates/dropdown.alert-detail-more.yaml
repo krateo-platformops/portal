@@ -3,8 +3,8 @@
      Investigate and Edit in view. The items are the same Button widgets as before, with their own
      confirmations and permission behaviour (a denied one is left out; a menu left with nothing
      renders nothing). Pause or Resume by the alert's krateo.io/paused annotation (alert-detail's
-     .paused). No keepMounted: nothing presses these Buttons on the person's behalf, so they are
-     drawn only when the menu is first opened. */}}
+     .paused). keepMounted: Agentiko presses Pause, Resume and Delete on the person's behalf, and a
+     Button is a control it can press only while drawn. */}}
 kind: Dropdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,6 +24,7 @@ spec:
     ariaLabel: More actions
     ariaLabelKey: app.alerts.detail.more-aria
     placement: bottomRight
+    keepMounted: true
     items:
       - resourceRefId: alert-detail-pause
       - resourceRefId: alert-detail-delete

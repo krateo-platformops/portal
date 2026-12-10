@@ -2,8 +2,9 @@
      Delete never sits next to Edit and the header shows one primary action. Since 2026-12-04 it also holds
      View blueprint, View cluster (a remote composition only) and Refresh: the row keeps only Ask Agentiko
      and Edit values. The items are the same Button widgets as before, with their own confirmations and
-     permission behaviour (a denied one is left out; a menu left with nothing renders nothing). Needs
-     frontend-crds >= 1.8.54 (Dropdown). */}}
+     permission behaviour (a denied one is left out; a menu left with nothing renders nothing). keepMounted:
+     Agentiko presses Refresh, Pause and Delete on the person's behalf, and a Button is a control it can
+     press only while drawn. Needs frontend-crds >= 1.8.136 (Dropdown keepMounted). */}}
 kind: Dropdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -22,6 +23,7 @@ spec:
     ariaLabel: More actions
     ariaLabelKey: app.compositions.detail.more-aria
     placement: bottomRight
+    keepMounted: true
     items:
       - resourceRefId: composition-detail-blueprint
       - resourceRefId: composition-detail-sync
