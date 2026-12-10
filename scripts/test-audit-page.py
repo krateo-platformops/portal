@@ -1593,11 +1593,11 @@ def check_side_charts(c):
     expect(p, 'outcomes donut', wd(c, 'PieChart', 'audit-outcomes', out)['data'],
            [{'outcome': 'Success', 'count': 8}, {'outcome': 'Failure', 'count': 2}, {'outcome': 'Denied', 'count': 1}])
     expect(p, 'top users: bars against the first, a row filters to the user',
-           [(x['name'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
+           [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),
             ('— (no user name)', '2', 50, '/audit?range=24h&auditUser=%28none%29'), ('ci-bot', '1', 25, '/audit?range=24h&auditUser=ci-bot')])
     expect(p, 'top namespaces: six, a cluster-scoped row does not navigate',
-           [(x['name'], x['count'], x['href']) for x in wd(c, 'Listy', 'audit-top-namespaces', out)['dataSource']],
+           [(x['label'], x['count'], x['href']) for x in wd(c, 'Listy', 'audit-top-namespaces', out)['dataSource']],
            [('team-a', '5', '/audit?range=24h&auditNamespace=team-a'), ('team-b', '2', '/audit?range=24h&auditNamespace=team-b'),
             ('— (no namespace)', '1', ''), ('demo-system', '1', '/audit?range=24h&auditNamespace=demo-system'),
             ('krateo-system', '1', '/audit?range=24h&auditNamespace=krateo-system'),
@@ -1609,7 +1609,7 @@ def check_side_charts(c):
            ([('j.doe', '4'), ('— (no user name)', '1')], ['team-a'],
             [{'outcome': 'Success', 'count': 3}, {'outcome': 'Failure', 'count': 1}, {'outcome': 'Denied', 'count': 1}]))
     _, member, _ = records_all(c, {}, TEAM_A)
-    expect(p, 'a member\'s charts count their namespaces only', [x['name'] for x in member['topNamespaces']], ['team-a'])
+    expect(p, 'a member\'s charts count their namespaces only', [x['label'] for x in member['topNamespaces']], ['team-a'])
     odd = AUDIT + [rec(30 * 60 * 1000, 'team-a', 'j.doe', 'PATCH', 'githubrepos', 'odd', 'partial', 200, group='github.krateo.io')]
     _, o, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=odd))
     expect(p, 'an outcome the library does not write is Other (gray)', o['byOutcome'][-1], {'outcome': 'Other', 'count': 1})
@@ -1637,7 +1637,8 @@ def check_search(c):
            ('STOREFRONT', ['storefront-web'], 4))
     expect(p, 'the figures follow it', [x[1] for x in figures(out)], ['4', '2', '1', '1', '2'])
     expect(p, 'the lines follow it', sum(x['v'] for x in out['trend']), 4)
-    expect(p, 'the charts follow it', [(x['name'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
+    expect(p, 'the charts follow it', [(x['label'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
+    expect(p, 'only the placeholder row names a key', [x.get('labelKey') for x in out['topUsers']], [None, 'app.audit.top.no-user'])
     for q, want in (('ci-bot', ['release-tag']), ('create', ['audit-reader', 'storefront-web', 'storefront-web', 'storefront-web']),
                     ('Denied', ['storefront-web']), ('api.github', ['storefront-web']), ('RBAC.authorization', ['audit-reader']),
                     ('export', ['audit-records'])):
