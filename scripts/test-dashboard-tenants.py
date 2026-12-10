@@ -376,7 +376,7 @@ def _():
 @case('same states as the Health card')
 def _():
     inbox = named(DASH, 'RESTAction', 'dashboard-inbox')['spec']['filter']
-    tiles = re.findall(r'\{ key: "(\w+)", title: "\w+", icon: "[\w-]+", classes: \[([^\]]*)\]', inbox.replace('\n', ' '))
+    tiles = re.findall(r'\{ key: "(\w+)", title: "\w+", titleKey: "[\w.-]+", icon: "[\w-]+", classes: \[([^\]]*)\]', inbox.replace('\n', ' '))
     check('health: the inbox still defines four states', [t[0] for t in tiles], ['ok', 'warning', 'critical', 'unknown'])
     theirs = {}
     for key, classes in tiles:
