@@ -1,1 +1,20 @@
-{"allowUndeclared": {}}
+{
+  "allowUndeclared": {
+    "Descriptions/krateo-compositions/descriptions-composition-detail-architecture-where": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "FlowChart/krateo-compositions/flowchart-composition-detail-architecture": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Row/krateo-compositions/row-composition-detail-architecture-body": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Steps/krateo-compositions/steps-composition-detail-architecture": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    }
+  }
+}
