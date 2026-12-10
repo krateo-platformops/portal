@@ -391,8 +391,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          # The keys a computed item emits (rule 7) must be in the frontend catalog, which is the frontend's main:
+          # the catalog change merges first, which is also the roll order.
+          mkdir -p "$RUNNER_TEMP/catalog"
+          for f in en.json it.json; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/catalog/$f" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/$f"
+          done
           for fixture in scripts/fixtures/chart-keys/*.json; do
-            python3 scripts/lint-chart-keys.py "$(basename "$fixture" .json)"
+            python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
