@@ -99,7 +99,9 @@ import urllib.request
 # Then moved to the release tag 2.13.165, whose two JSON files are byte-identical to 2.13.164's (behaviour-only fixes since). 2.13.164 (core-provider#867, #869): adds the CompositionDefinition reasons Ready=False/ChartDigestNotEnforceable,
 # ManagementPolicyInvalid and DeletionPolicyInvalid (failed), Ready=Unknown/ReconcilePaused (healthy) and the ControllerActive=False/ChartDigestNotEnforceable
 # condition (no verdict, which no generated list reads). No existing reason changed class.
-CORE_PROVIDER_REF = '2.13.165'
+# Then moved to the release tag 2.13.169. 2.13.169 adds the ApiRefRBACComplete reasons Unknown/RolesPending (core-provider#895) and keeps
+# numbers as numbers (#894).
+CORE_PROVIDER_REF = '2.13.169'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
