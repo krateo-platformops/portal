@@ -236,6 +236,11 @@ spec:
     # forbidden on a Status whose code/reason say Forbidden (never on message text alone: a plain-string entry is a generic
     # error, not "not readable"); the message only says WHICH child it was refused, exactly as NotFound is told above. It is not
     # pending: the child is not converging, it is unknowable to this caller, and it stays out of the checked counts.
+    # INTERIM ATTRIBUTION. Snowplow's recorded Status carries no `details` (plumbing's response.Status has code, reason and
+    # message only), so the refused child is named by the object in the message, and a message that does not name it (a
+    # redacted one) leaves the child Pending: never a wrong "not readable". Once snowplow preserves the apiserver's
+    # `details: {name, group, kind}` on the Status it records, SWITCH to matching the entry on (group, plural, name) exactly
+    # as the join does, and drop the message match ($fbMsg / startswith below).
     | ( [ (.resErr // []) | (if type == "array" then .[] else . end)
           | if type == "object" then (select((.code // 0) == 403 or (.reason // "") == "Forbidden") | (.message // "") | tostring) else empty end ] ) as $forbiddenMsgs
     | ( [ .resources ] | flatten | map(select(type == "object" and (.rname // "") != "")) ) as $fetched
