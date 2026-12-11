@@ -70,7 +70,7 @@ spec:
       primaryText: '{kind}'
       subPrimaryText: '{sub}'
       {{/* Single-token label computed server-side (stateLabel); a filled Tag, not bare text. */}}
-      secondaryText: '{stateLabel}'
+      secondaryText: '{label}'
       secondaryTextAsTag: true
   widgetDataTemplate:
     - forPath: dataSource
@@ -78,6 +78,6 @@ spec:
            letter. Re-casing in the chart is what the status-pill rule forbids — a label describing
            a Kubernetes resource state is a single PascalCase token from the object, and
            `ReadyNotSetAfterObserve` cannot be produced by capitalising anything. */}}
-      expression: '${ (.resources // []) | map({ kind: .kind, name: .name, sub: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end), ns: .ns, state: .state, stateLabel: .stateLabel, navHref: .navHref, detail: (.detail // ""), action: (.action // "") }) }'
+      expression: '${ (.resources // []) | map({ kind: .kind, name: .name, sub: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end), ns: .ns, state: .state, stateLabel: .stateLabel, label: .stateLabel, navHref: .navHref, detail: (.detail // ""), action: (.action // "") } + (if (.labelKey // "") != "" then {labelKey: .labelKey} else {} end)) }'
   resourcesRefs:
     items: []
