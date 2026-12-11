@@ -233,10 +233,11 @@ spec:
           | if type == "object" then (select((.code // 0) == 404) | (.message // "") | tostring) elif type == "string" then . else empty end ] ) as $notFoundMsgs
     # A child the CALLER may not read: the apiserver's own 403 for it, among the resources stage's errors. Its
     # message names the object, `<plural>[.<group>] "<name>" is forbidden: User ... cannot get resource ...`, so a row is
-    # forbidden on that answer alone (the code, and the name it was refused), exactly as NotFound is told above. It is not
+    # forbidden on a Status whose code/reason say Forbidden (never on message text alone: a plain-string entry is a generic
+    # error, not "not readable"); the message only says WHICH child it was refused, exactly as NotFound is told above. It is not
     # pending: the child is not converging, it is unknowable to this caller, and it stays out of the checked counts.
     | ( [ (.resErr // []) | (if type == "array" then .[] else . end)
-          | if type == "object" then (select((.code // 0) == 403) | (.message // "") | tostring) else empty end ] ) as $forbiddenMsgs
+          | if type == "object" then (select((.code // 0) == 403 or (.reason // "") == "Forbidden") | (.message // "") | tostring) else empty end ] ) as $forbiddenMsgs
     | ( [ .resources ] | flatten | map(select(type == "object" and (.rname // "") != "")) ) as $fetched
     | ( $managed | map(
           . as $m

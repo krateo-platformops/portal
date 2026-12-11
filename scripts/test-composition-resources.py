@@ -849,6 +849,14 @@ check('the 403 arm is in the state chain once', prog.count(FORB_ARM), 1)
 # CONTROL: without the arm (main) a 403 child reads Pending, which counts as converging: the case must fail there.
 check('control: without the 403 arm the case fails (the child reads Pending)', bool(forbidden_failures(prog.replace(FORB_ARM, ''))), True)
 failures.extend(forbidden_failures(prog))
+# The state is decided by the Status's code/reason, never by message text: a reason-only Forbidden Status counts; a plain
+# string that merely says "forbidden" (an unparseable upstream reply) is a generic error, so the child stays Pending.
+for _lbl, _e, _want in (('a Status with reason Forbidden and no code', {'kind': 'Status', 'reason': 'Forbidden', 'message': FORBID}, 'unread'),
+                        ('a plain-string error that says forbidden', FORBID, 'pending'),
+                        ('a 500 Status whose message says forbidden', {'kind': 'Status', 'code': 500, 'reason': 'InternalError', 'message': FORBID}, 'pending')):
+    _o = jq(prog, {**forb_in, 'resErr': [_e]})
+    _r = [r for r in _o['resources'] if r['name'] == 'redi' and r['kind'] in ('Deployment', 'deployments')][0]
+    check(f'403 by code/reason only: {_lbl}', _r['state'], _want)
 check('a row carries a catalog key only where the label is this chart\'s own word (unread)',
       sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
 check('the relations list reads the pill from the item\'s label (so labelKey translates it)',
