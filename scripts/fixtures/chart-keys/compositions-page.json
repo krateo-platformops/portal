@@ -4,6 +4,9 @@
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
+    ],
+    "RESTAction/composition-resources": [
+      "app.compositions.resources.state-unread"
     ]
   },
   "fields": {

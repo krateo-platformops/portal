@@ -119,7 +119,7 @@ spec:
             # The parent's own Ready and Synced ride along too (_conds): the final filter reads the
             # composition's state from them (portal.compositionStateDefs), so the verdict says
             # Paused or Unknown of a paused or unassessable composition, never "converging".
-            | { _cn: $cn, _cns: $cns, _rns: $rns, _kind: $res, _name: $nm,
+            | { _cn: $cn, _cns: $cns, _capi: ($comp.apiVersion // ""), _ckind: ($comp.kind // ""), _rns: $rns, _kind: $res, _name: $nm,
                 _wh: $comp.status.workloadHealthy, _whMsg: ($comp.status.healthMessage // ""),
                 # Whether the composition ITSELF is being deleted (core-provider#678's exception).
                 _cdel: (($comp.metadata.deletionTimestamp // null) != null),
@@ -147,7 +147,8 @@ spec:
              version, so the path is portal.targetPath over it like every data-driven path here. */}}
         iterator: |
           {{- include "portal.fetchableDefs" . | nindent 10 }}
-          .name as $n | .namespace as $ns | [ .found[] | select(._cn == $n and ._cns == $ns and (._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
+          {{- include "compositions.pickComposition" . | nindent 10 }}
+          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns)[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
@@ -163,7 +164,8 @@ spec:
         {{/* but never GET, since snowplow would serve that from a cluster-wide Secrets informer. */}}
         iterator: |
           {{- include "portal.fetchableDefs" . | nindent 10 }}
-          .name as $n | .namespace as $ns | [ .found[] | select(._cn == $n and ._cns == $ns) | (._getpath | fetchableTarget) ]
+          {{- include "compositions.pickComposition" . | nindent 10 }}
+          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns)[] | (._getpath | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
@@ -179,7 +181,7 @@ spec:
       filter: >
         [ (.resources // .)
           | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")
-          | { rkind: (.kind // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
+          | { rkind: (.kind // ""), rapi: (.apiVersion // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
               gen: (.metadata.generation? // 0), ogen: (.status.observedGeneration? // null),
               deletionTimestamp: (.metadata.deletionTimestamp? // null),
               counts: { replicas: (.spec.replicas? // null), readyReplicas: (.status.readyReplicas? // null),
@@ -214,33 +216,49 @@ spec:
         elif (.ogen | type) == "number" then .ogen != $gen
         else false end;
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "compositions.pickComposition" . | nindent 4 }}
+    {{/* The group of an apiVersion: "v1" is the core group. */}}
+    def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
     (.name) as $n | (.namespace) as $ns
     | ({"serviceaccounts":"ServiceAccount","configmaps":"ConfigMap","secrets":"Secret","services":"Service","endpoints":"Endpoints","persistentvolumeclaims":"PersistentVolumeClaim","deployments":"Deployment","replicasets":"ReplicaSet","statefulsets":"StatefulSet","daemonsets":"DaemonSet","pods":"Pod","jobs":"Job","cronjobs":"CronJob","clusterroles":"ClusterRole","clusterrolebindings":"ClusterRoleBinding","roles":"Role","rolebindings":"RoleBinding","ingresses":"Ingress","networkpolicies":"NetworkPolicy","namespaces":"Namespace"}) as $kindMap
-    | ( [ .found[]? | select(._cn == $n and ._cns == $ns) ] ) as $managed
+    | ( mineOf(.found; $n; $ns) ) as $managed
     # The kind each group's plural is served as (the apiresources stage): "group|plural" -> Kind.
     | ( [ (.apiresources // empty) | .. | objects | select(has("group") and has("kind") and has("plural")) | { key: (.group + "|" + .plural), value: .kind } ] | from_entries ) as $served
     # A child that is NOT THERE: the apiserver's own NotFound for it, among the resources stage's
     # errors (resErr, a list: snowplow records a definite NotFound as a Status with code 404 and the
     # apiserver's message, any other failure as its text). The message names the object exactly,
     # `<plural>[.<group>] "<name>" not found`, so a row is NotFound only on that answer; a fetch
-    # that failed any other way (refused, not served) stays Pending, as before.
+    # that failed any other way (not served, a timeout) stays Pending, as before. A 403 is read below ($forbiddenMsgs).
     | ( [ (.resErr // []) | (if type == "array" then .[] else . end)
           | if type == "object" then (select((.code // 0) == 404) | (.message // "") | tostring) elif type == "string" then . else empty end ] ) as $notFoundMsgs
+    # A child the CALLER may not read: the apiserver's own 403 for it, among the resources stage's errors. Its
+    # message names the object, `<plural>[.<group>] "<name>" is forbidden: User ... cannot get resource ...`, so a row is
+    # forbidden on that answer alone (the code, and the name it was refused), exactly as NotFound is told above. It is not
+    # pending: the child is not converging, it is unknowable to this caller, and it stays out of the checked counts.
+    | ( [ (.resErr // []) | (if type == "array" then .[] else . end)
+          | if type == "object" then (select((.code // 0) == 403) | (.message // "") | tostring) else empty end ] ) as $forbiddenMsgs
     | ( [ .resources ] | flatten | map(select(type == "object" and (.rname // "") != "")) ) as $fetched
     | ( $managed | map(
           . as $m
-          {{/* A fetched object is this row's when its name and the CHILD's namespace match. The join used
-               to take the COMPOSITION's namespace, or any cluster-scoped object of the same name: a child
-               in another namespace never matched (read "Pending" though fetched), and a ClusterRole could
-               stand in for a Role of the same name.
-               Not joined on group or kind: an object snowplow serves from an informer carries no
-               apiVersion or kind (dispatchViaInformer marshals obj.Object without TypeMeta), so either
-               would drop exactly those rows. Two children with one name in one namespace and different
-               kinds (a Role and its RoleBinding) therefore still share the first fetched object. */}}
-          | ( [ $fetched[] | select(.rname == $m._name and .rns == $m._rns) ][0] ) as $obj
+          {{/* A fetched object is this row's when its name, the CHILD's namespace AND its kind match.
+               The join once took the COMPOSITION's namespace, then (still) name and namespace alone: a
+               child in another namespace never matched, and two children with one name in one namespace and
+               different kinds (a ServiceAccount, a RoleBinding and a CronJob named alike; a StatefulSet and
+               its Service) took the first fetched object's kind AND state. The kind is the one the row is
+               served as (discovery's, else the core map) and the fetched object carries its own kind and
+               apiVersion, whose group must be the row's. An object that carries none (an informer-served one
+               may not: dispatchViaInformer marshals the object without TypeMeta) cannot be told apart by kind:
+               it is this row's only when it is the ONLY object of that name in that namespace, else the row
+               reads Pending rather than another kind's state. */}}
+          | ($served[$m._grp + "|" + $m._kind] // $kindMap[$m._kind] // "") as $ek
+          | ( [ $fetched[] | select(.rname == $m._name and .rns == $m._rns) ] ) as $cands
+          | ( ( [ $cands[] | select((.rkind // "") != "" and ($ek == "" or .rkind == $ek) and ((.rapi // "") == "" or groupOf(.rapi) == $m._grp)) ][0] )
+              // ( if ($cands | length) == 1 and (($cands[0].rkind // "") == "") then $cands[0] else null end ) ) as $obj
           | ($obj != null) as $found
           | ($m._kind + (if $m._grp == "core" then "" else "." + $m._grp end) + " \"" + $m._name + "\" not found") as $nfMsg
           | (($found | not) and any($notFoundMsgs[]; . == $nfMsg or endswith(" " + $nfMsg))) as $missing
+          | ($m._kind + (if $m._grp == "core" then "" else "." + $m._grp end) + " \"" + $m._name + "\" is forbidden") as $fbMsg
+          | (($found | not) and any($forbiddenMsgs[]; startswith($fbMsg))) as $forbidden
           | (($obj.conditions) // []) as $c
           | (($obj.phase) // "") as $phase
           | (($obj.counts) // {}) as $n
@@ -304,6 +322,7 @@ spec:
               # A managed child we could NOT fetch is not healthy. The apiserver's own NotFound for it
               # (resErr) is "notFound": it is not there, a problem. Any other miss (refused, not served)
               # is "pending" (issue #152): neither a green tag nor counted toward convergence.
+              elif $forbidden then {s: "unread", l: "Unread"}
               elif $missing then {s: "notFound", l: "NotFound"}
               elif ($found | not) then {s: "pending", l: "Pending"}
               {{/* A CHILD BEING DELETED IS CONVERGING, for every class, labelled with Kubernetes' own
@@ -455,6 +474,7 @@ spec:
                    pill rule is a single PascalCase K8s-native token, taken from the object where
                    possible. */}}
               stateLabel: $v.l,
+              label: $v.l,
               {{/* A requires-action row's own words: the condition's message verbatim, and what to do. "" otherwise. */}}
               detail: ($v.d // ""),
               action: ($v.a // ""),
@@ -468,11 +488,15 @@ spec:
               # /compositions detail; EVERY other kind drills into the generic /resources view
               # (namespaced → its ns; cluster-scoped → the "cluster" filler; core group → "core").
               # The last-mile is now closed for every managed child, whatever its kind.
-              navHref: (if ($readable | not) then ""
+              navHref: (if ($readable | not) or $forbidden then ""
                         elif ($m._grp == "composition.krateo.io")
                         then ("/compositions/" + $m._cns + "/" + $m._name)
                         else ("/resources/" + (if $m._rns == "" then "cluster" else $m._rns end) + "/" + $m._grp + "/" + $m._ver + "/" + $m._kind + "/" + $m._name) end)
-            } )
+            }
+            {{/* "Unread" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key
+                 beside the literal, which the frontend resolves in the person's language. Every other label is a Kubernetes
+                 token taken from the object, verbatim, and carries no key. */}}
+            + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} else {} end) )
       ) as $rows
     | ($rows | map(select(.state != "unread"))) as $checked
     | ($checked | length) as $total
