@@ -211,10 +211,12 @@ jobs:
   # cluster-wide grant. The two ClusterRoles this chart used to ship existed for exactly that and
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
-  # adminGroupReadAccess: the `admins` read-only ClusterRole must cover every read an admin page makes and grant
-  # nothing else (scripts/test-admins-read.py re-derives the read set from the rendered charts, then proves its own
-  # checks fail on eight mutations). The rules in rbac.admins-read.yaml are generated, so a page that reads a new kind
-  # fails here until `scripts/derive-admin-reads.py --write` is run.
+  # adminGroupReadAccess: the platform owner decided 2026-12-11 that admins read everything, Secrets included (members of `admins`
+  # can read every Secret in the cluster). The `admins` ClusterRole must therefore be EXACTLY get/list/watch on every
+  # resource of every API group, no write verb may ever appear in it, and its binding may target only the group
+  # `admins` (scripts/test-admins-read.py, which then proves its own checks fail on thirteen mutations: a write verb,
+  # narrowed resources or groups, a dropped verb, an extra rule, nonResourceURLs, a changed or added subject, a
+  # redirected roleRef). The WRITE role stays least-privilege and generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
     steps:
@@ -231,7 +233,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins read and write roles cover every admin read and write and grant nothing else
+      - name: The admins read role is exactly get/list/watch on everything; the write role covers every admin write and grants nothing else
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml

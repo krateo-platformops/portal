@@ -989,8 +989,7 @@ def check_agent_read_is_the_callers_and_not_continued():
     expect(f, 'the People RESTAction does not read the new kind (a 404 here cannot break People)',
            'agentclientrequests' in json.dumps(CHART_ON.get('RESTAction', RA)['spec']), False)
     ann = CHART_ON.get('RESTAction', ARA)['metadata']['annotations']
-    expect(f, 'the read exemption is declared, with its reason', (ann.get('krateo.io/admin-read-exempt'), bool(ann.get('krateo.io/admin-read-exempt-reason'))),
-           ('identity.krateo.io/agentclientrequests', True))
+    expect(f, 'no read exemption is declared: admins read everything, so there is nothing to exempt', [k for k in ann if k.startswith('krateo.io/admin-read-exempt')], [])
     wann = CHART_ON.get('Table', 'agent-clients-waiting')['metadata']['annotations']
     expect(f, 'the write exemption is declared, with its reason', (wann.get('krateo.io/admin-write-exempt'), bool(wann.get('krateo.io/admin-write-exempt-reason'))),
            ('decide-agent-client-request', True))

@@ -183,7 +183,7 @@ def main():
     check('resolve keeps going past a failure', STAGES['resolve'].get('continueOnError'), True)
     check('the payload names the chart', json.loads(jq(expr(STAGES['resolve']['payload']), {'url': URL, 'version': '0.3.1'})), {'chart': {'url': URL, 'version': '0.3.1'}})
     rit = STAGES['record']['dependsOn']['iterator']
-    check('the record is read by a LITERAL core path, so the admin read role is derived from it (configmaps, already granted by adminGroupReadAccess)', (STAGES['record']['path'], 'fetchable' in json.dumps(STAGES['record'])),
+    check('the record is read by a LITERAL core path, a core read the `admins` read role covers (adminGroupReadAccess)', (STAGES['record']['path'], 'fetchable' in json.dumps(STAGES['record'])),
           ('${ "/api/v1/namespaces/krateo-blueprint-records/configmaps/blueprint-record-" + .name }', False))
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     portal_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'portal', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1').replace('SOURCE_REF', 'x').replace('APP_VERSION', '0'))['annotations']

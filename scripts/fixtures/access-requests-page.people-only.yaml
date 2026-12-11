@@ -205,9 +205,6 @@ metadata:
   namespace: krateo-access-requests
   annotations:
     "krateo.io/verbose": "true"
-    
-    "krateo.io/admin-read-exempt": "identity.krateo.io/accessrequests"
-    "krateo.io/admin-read-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin: the requests hold personal data"
 spec:
   api:
   - name: requests
