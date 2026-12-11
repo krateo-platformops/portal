@@ -11,7 +11,7 @@ spec:
   keyExtras: [projects, q]
   widgetData:
     label: Cancel
-    type: default
+    intent: dismiss
     size: middle
     clickActionId: cancel
     actions:

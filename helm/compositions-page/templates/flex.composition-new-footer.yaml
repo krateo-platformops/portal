@@ -12,7 +12,7 @@ spec:
   widgetData:
     allowedResources:
     - paragraphs
-    - buttons
+    - flexes
     justify: space-between
     align: center
     wrap: true
