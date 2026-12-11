@@ -2,7 +2,7 @@
 
      INPUT: the page's extra `name`. READS, as the caller (an admin: the page is admin-only by RBAC): the onboarding record `blueprint-record-<name>`, the
      ConfigMap `blueprint-rollout` in krateo-system (acmp's guard chart creates and guards it) and the tenants (see blueprint.tenantStages). Both ConfigMaps are
-     read by LITERAL core paths, so the admin read role is derived from them (scripts/derive-admin-reads.py).
+     read by LITERAL core paths, which the `admins` read role (every resource, read-only) covers.
 
      WHAT IT SAYS
        stage          1 platform | 2 selected | 3 all (no entry is 1)
