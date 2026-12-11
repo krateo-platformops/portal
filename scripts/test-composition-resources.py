@@ -833,7 +833,7 @@ def forbidden_failures(program):
     rows = {(r['kind'], r['name']): r for r in out['resources']}
     dep = rows.get(('Deployment', 'redi'), rows.get(('deployments', 'redi'), {}))
     got = (dep.get('state'), dep.get('stateLabel'), dep.get('labelKey'), dep.get('navHref'), dep.get('healthPercent'))
-    f = [] if got == ('unread', 'Unread', 'app.compositions.resources.state-unread', '', 0) else [f'a 403 child: {got!r}']
+    f = [] if got == ('unread', 'Not readable', 'app.compositions.resources.state-unread', '', 0) else [f'a 403 child: {got!r}']
     counts = (out['total'], out['healthyCount'], out['unreadCount'], out['pendingCount'], out['notFoundCount'], out['convergingCount'])
     if counts != (3, 1, 1, 1, 1, 0) or out['converged']:
         f.append(f'a 403 child: total/healthy/unread/pending/notFound/converging/converged {counts!r}, converged {out["converged"]!r}')
@@ -844,7 +844,7 @@ def forbidden_failures(program):
     return f
 
 
-FORB_ARM = 'elif $forbidden then {s: "unread", l: "Unread"}\n'
+FORB_ARM = 'elif $forbidden then {s: "unread", l: "Not readable"}\n'
 check('the 403 arm is in the state chain once', prog.count(FORB_ARM), 1)
 # CONTROL: without the arm (main) a 403 child reads Pending, which counts as converging: the case must fail there.
 check('control: without the 403 arm the case fails (the child reads Pending)', bool(forbidden_failures(prog.replace(FORB_ARM, ''))), True)

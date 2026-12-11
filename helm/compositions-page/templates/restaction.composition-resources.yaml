@@ -319,11 +319,11 @@ spec:
           | ([ $c[]? | select(.type == "Established") ][0]) as $established
           | ([ $c[]? | select(.type == "NamesAccepted") ][0]) as $namesAccepted
           | ([ $c[]? | select(.type == "Terminating") ][0]) as $terminating
-          | ( if ($readable | not) then {s: "unread", l: "Unread"}
+          | ( if ($readable | not) then {s: "unread", l: "Not readable"}
               # A managed child we could NOT fetch is not healthy. The apiserver's own NotFound for it
               # (resErr) is "notFound": it is not there, a problem. Any other miss (refused, not served)
               # is "pending" (issue #152): neither a green tag nor counted toward convergence.
-              elif $forbidden then {s: "unread", l: "Unread"}
+              elif $forbidden then {s: "unread", l: "Not readable"}
               elif $missing then {s: "notFound", l: "NotFound"}
               elif ($found | not) then {s: "pending", l: "Pending"}
               {{/* A CHILD BEING DELETED IS CONVERGING, for every class, labelled with Kubernetes' own
@@ -494,7 +494,7 @@ spec:
                         then ("/compositions/" + $m._cns + "/" + $m._name)
                         else ("/resources/" + (if $m._rns == "" then "cluster" else $m._rns end) + "/" + $m._grp + "/" + $m._ver + "/" + $m._kind + "/" + $m._name) end)
             }
-            {{/* "Unread" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key
+            {{/* "Not readable" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key
                  beside the literal, which the frontend resolves in the person's language. Every other label is a Kubernetes
                  token taken from the object, verbatim, and carries no key. */}}
             + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} else {} end) )
