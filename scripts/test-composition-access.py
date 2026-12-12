@@ -314,6 +314,19 @@ def main():
     for label, kw, want in state_cases:
         got = alert(**kw)
         check(f'state: {label}', (got['state'], got['params']), (want[0], want[2]))
+    # `status.health` (SelfserviceKrateo: the children's readiness, `{}` or absent when they are ready, `{ready:false, reason, message}` when not) is NOT read by this
+    # card: the card's states come from the Ready condition core-provider writes, so the field changes nothing here, whatever it holds. (Adopting it would be a
+    # separate decision.) Absent, `{}` and populated all leave the card as the conditions say.
+    HEALTH = {'ready': False, 'reason': 'Creating', 'message': 'child portal not ready: snowplow is not Ready'}
+    for label, extra in (('absent', {}), ('an empty object', {'health': {}}), ('populated ready:false', {'health': HEALTH})):
+        got = alert(url=URL, plan='trial', **extra)
+        check(f'status.health {label}, Ready=True: no alert, the address opens (the card does not read it)', (got['state'], access(program, url=URL, plan='trial', **extra)['access']['open']), ('', True))
+    check('status.health populated, Ready=False/Creating: the card says Setting up, from the condition (not from the health message)',
+          (alert(ready=('False', 'Creating'), plan='trial', health=HEALTH)['state'], access(program, ready=('False', 'Creating'), plan='trial', health=HEALTH)['access']['message']),
+          ('creating', 'Setting up. The link appears here when it’s ready.'))
+    check('status.health {} with Ready=False/Creating: the same, empty health does not hide it', alert(ready=('False', 'Creating'), plan='trial', health={})['state'], 'creating')
+    check('Degraded: the Alert\'s details are the Ready condition\'s message, never status.health\'s',
+          access(program, ready=DEGRADED_STATE, ready_message='cache: 0 of 2 replicas ready', url=URL, health=HEALTH)['access']['note'], 'cache: 0 of 2 replicas ready')
     check('state: the English message still says the same words as the key (the fallback)', access(program, ready=('False', 'Unavailable'), url=URL)['access']['message'], 'Unavailable. This address won’t work until it’s back.')
     alert_doc = named(docs, 'composition-detail-access-alert')
     key_expr = unwrap(next(t['expression'] for t in alert_doc['spec']['widgetDataTemplate'] if t['forPath'] == 'titleKey'))
