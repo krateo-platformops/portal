@@ -23,7 +23,7 @@ decision is one PATCH. Each defect below is a thing a person would see or a reco
  10. Every widget resolved above validates against its CRD (--crds).
  11. DRIFT GUARD: identity-lifecycle's deciders Role grants exactly the kinds this chart installs (see the comment above IDENTITY_LIFECYCLE_FLOOR).
 
-THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0.7.1). A second part of the page, resolved on fixtures the same way:
+THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0.7.1; the drift guard runs at 0.8.0, the release with the prior-trial choice). A second part of the page, resolved on fixtures the same way:
  12. THE FLAG: absent, false and default render the People page BYTE FOR BYTE as before (a golden under scripts/fixtures); true adds the tabs and
      nothing else changes for People. No object of the tab exists with the flag off.
  13. WAITING is decision Pending AND phase Pending, oldest registration first; a request still Observing is counted, never listed; DECIDED is every
@@ -32,7 +32,7 @@ THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0
  15. SEARCH is a case-insensitive prefix of the client ID, on the server, applied to both tables and the count.
  16. THE WHITELIST: conditions and every other field are on no output; the name is cut to 200 characters and is only ever a string.
  17. THE DECISION is one merge PATCH of {spec:{decision}} on the row's request, with the mockup's words; the refusal is the guard's sentence.
- 18. Every widget reachable from the page declares the search extra (F6), and the drift guard holds at identity-lifecycle 0.7.1 with the flag on.
+ 18. Every widget reachable from the page declares the search extra (F6), and the drift guard holds at identity-lifecycle 0.8.0 with the flag on.
 
 Usage: test-access-requests-page.py [chart-dir] [--crds DIR] [--identity-lifecycle-version V]   (default helm/access-requests-page). Exit code = failed checks.
 """
@@ -458,6 +458,29 @@ def check_prior_trial_choice():
     # the whitelist stays: only these three new facts leave the server, and no personal field with them
     blob = json.dumps(out)
     expect(f, 'no personal field rides along', [m for m in LEAKS if m in blob], [])
+    # THE STEP-UP PATH IS APPROVE'S. A decision is gated by the platform (the installer's gated-actions policy; identity-lifecycle >= 0.8.0 includes a
+    # change of spec.priorTrialChoice): the frontend decides from the write's verb and path BEFORE it sends, and reopens the action when the cluster
+    # answers 403 `krateo:step-up-required`. Neither reads the action's id or its payload, so a choice goes through it exactly as Approve does when
+    # it is the same write to the same target: same ref (verb PATCH), same headers, same overrides, same refusal text.
+    approve = actions['approve']
+    same = ('resourceRefId', 'headers', 'payloadToOverride', 'errorMessage', 'loading')
+    for aid in ('approveNewTrial', 'approveStandard', 'reject'):
+        expect(f, f'{aid}: the write is Approve\'s as far as the step-up path reads it (target ref, headers, overrides, refusal, loading)',
+               {k: actions[aid].get(k) for k in same}, {k: approve.get(k) for k in same})
+        expect(f, f'{aid}: the only difference from Approve in what is sent is the payload (and its confirmation words)',
+               sorted(k for k in set(actions[aid]) | set(approve) if actions[aid].get(k) != approve.get(k)),
+               sorted(k for k in ('id', 'payload', 'confirmation', 'successMessage', 'successMessageKey') if actions[aid].get(k) != approve.get(k)))
+    expect(f, 'every action writes to the one PATCH ref, so the gate sees one verb and one path shape', {a['resourceRefId'] for a in actions.values()} | {r['verb'] for r in refs}, {'decide-access-request', 'PATCH'})
+    # The cluster's step-up refusal, as the gated-actions policy words it (a 403 the frontend turns into the Verify dialog; shown as it came where it cannot).
+    STEP_UP = ('The accessrequests "ar-21" is invalid: : ValidatingAdmissionPolicy \'krateo-gated-actions\' with binding \'krateo-gated-actions\' denied request: '
+               'krateo:step-up-required acr=gold capability=identity-lifecycle.access-request.decide; Approving or rejecting an access request')
+    body = {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'reason': 'Forbidden', 'code': 403, 'message': STEP_UP}
+
+    def shown(aid):
+        return tbi.jq(actions[aid]['errorMessage'].strip()[2:-1], {'response': body})
+    expect(f, 'a step-up-required 403 on a choice is handled exactly like one on Approve (same text, nothing cut from it, the token intact for the frontend)',
+           [shown(a) for a in ('approveNewTrial', 'approveStandard')], [shown('approve')] * 2)
+    expect(f, 'the refusal keeps the step-up token whole (the CRD-rule wrapper cut does not touch it)', 'krateo:step-up-required acr=gold' in shown('approveNewTrial'), True)
     # a request whose phase is AwaitingPriorTrialChoice with no Ready message still tags, with no tooltip
     bare = out_of([with_prior(req('ar-30', 'gus', '2026-12-01T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-02T00:00:00Z'), expired='2026-12-01T10:00:00Z')])
     gus = by_key(cells('access-requests-waiting', bare)[0])
@@ -1160,11 +1183,12 @@ def render_text(chart_dir, sets=()):
         return proc.stdout
 
 
-AGENT_IL_FLOOR = '0.7.1'
+AGENT_IL_FLOOR = '0.8.0'
 AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
   enabled: true
   kog:
     configurationRef: {name: kc-config, namespace: krateo-system}
+    crdVerified: true
 """
 
 
