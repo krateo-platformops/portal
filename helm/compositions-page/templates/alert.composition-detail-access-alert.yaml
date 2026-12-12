@@ -2,7 +2,8 @@
      not https, unconfirmed) the card says so in an Alert, with the reason, never as muted grey text; a healthy card has no
      Alert, no pill and no label (the exception-only rule). The words are a catalog message chosen by composition-detail's
      `access.state` (app.compositions.access-message.<state>, `reason` the one parameter): the key is computed, so the
-     English beside it is the fallback and is not itself computed. The chart's own message of a Degraded composition
+     English beside it is the fallback and is not itself computed. `health` and `health-creating` come from the composition's optional
+     status.health (see composition-detail): its message, verbatim, is the Details. The chart's own message of a Degraded composition
      (`access.note`) is data, verbatim, under the Alert's Details. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -25,6 +26,8 @@ spec:
       expression: >-
         ${ { "creating": "app.compositions.access-message.creating",
              "degraded": "app.compositions.access-message.degraded",
+             "health": "app.compositions.access-message.health",
+             "health-creating": "app.compositions.access-message.health-creating",
              "not-https": "app.compositions.access-message.not-https",
              "not-ready": "app.compositions.access-message.not-ready",
              "paused": "app.compositions.access-message.paused",
@@ -34,7 +37,7 @@ spec:
     - forPath: titleParams
       expression: '${ .access.messageParams // {} }'
     - forPath: type
-      expression: '${ if .access.state == "creating" then "info" else "warning" end }'
+      expression: '${ if (.access.state == "creating" or .access.state == "health-creating") then "info" else "warning" end }'
     - forPath: details
       expression: '${ .access.note // "" }'
   resourcesRefs:

@@ -14,6 +14,8 @@
       "title": [
         "app.compositions.access-message.creating",
         "app.compositions.access-message.degraded",
+        "app.compositions.access-message.health",
+        "app.compositions.access-message.health-creating",
         "app.compositions.access-message.not-https",
         "app.compositions.access-message.not-ready",
         "app.compositions.access-message.paused",

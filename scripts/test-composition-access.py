@@ -217,6 +217,10 @@ def main():
     items = unwrap(next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items'))
     declared = {r['id'] for r in card['spec']['resourcesRefs']['items']}
 
+    def mounted_with(data):
+        sent = jq(items, data)
+        return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, CLOCK['now'])]
+
     def mounted(**kw):
         sent = jq(items, access(program, **kw))
         return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, CLOCK['now'])]
@@ -314,19 +318,45 @@ def main():
     for label, kw, want in state_cases:
         got = alert(**kw)
         check(f'state: {label}', (got['state'], got['params']), (want[0], want[2]))
-    # `status.health` (SelfserviceKrateo: the children's readiness, `{}` or absent when they are ready, `{ready:false, reason, message}` when not) is NOT read by this
-    # card: the card's states come from the Ready condition core-provider writes, so the field changes nothing here, whatever it holds. (Adopting it would be a
-    # separate decision.) Absent, `{}` and populated all leave the card as the conditions say.
-    HEALTH = {'ready': False, 'reason': 'Creating', 'message': 'child portal not ready: snowplow is not Ready'}
-    for label, extra in (('absent', {}), ('an empty object', {'health': {}}), ('populated ready:false', {'health': HEALTH})):
-        got = alert(url=URL, plan='trial', **extra)
-        check(f'status.health {label}, Ready=True: no alert, the address opens (the card does not read it)', (got['state'], access(program, url=URL, plan='trial', **extra)['access']['open']), ('', True))
-    check('status.health populated, Ready=False/Creating: the card says Setting up, from the condition (not from the health message)',
-          (alert(ready=('False', 'Creating'), plan='trial', health=HEALTH)['state'], access(program, ready=('False', 'Creating'), plan='trial', health=HEALTH)['access']['message']),
-          ('creating', 'Setting up. The link appears here when it’s ready.'))
-    check('status.health {} with Ready=False/Creating: the same, empty health does not hide it', alert(ready=('False', 'Creating'), plan='trial', health={})['state'], 'creating')
-    check('Degraded: the Alert\'s details are the Ready condition\'s message, never status.health\'s',
-          access(program, ready=DEGRADED_STATE, ready_message='cache: 0 of 2 replicas ready', url=URL, health=HEALTH)['access']['note'], 'cache: 0 of 2 replicas ready')
+    # `status.health`: an optional status convention for ANY composition (generic, nothing selfservice-specific). Absent or `{}` = healthy; `{ready:false, reason, message}`
+    # = the child is not ready; it never carries ready:true, so it is read with `== false`. It is not the Ready condition: a composition can be Ready while its child is
+    # down. The Ready cascade's own states win; health only speaks where the card would say nothing. The address and Open are unchanged.
+    H_CREATING = {'ready': False, 'reason': 'Creating', 'message': 'child portal not ready: snowplow is not Ready'}
+    H_OTHER = {'ready': False, 'reason': 'ChildDown', 'message': 'child portal not ready: authn is not Ready'}
+
+    def acc(**kw):
+        return access(program, **kw)['access']
+    for label, extra in (('absent', {}), ('an empty object', {'health': {}}), ('ready:true (never sent, but never an alert)', {'health': {'ready': True}}),
+                         ('ready as the string "false"', {'health': {'ready': 'false'}}), ('a reason with no ready', {'health': {'reason': 'Creating'}}),
+                         ('not an object', {'health': 'down'}), ('null', {'health': None})):
+        a = acc(url=URL, plan='trial', **extra)
+        check(f'health {label}, Ready=True: no alert, nothing changes', (a['state'], a['message'], a['note'], a['open']), ('', '', '', True))
+    a = acc(url=URL, plan='trial', health=H_CREATING)
+    check('health Creating on a Ready composition: the "Still setting up" state, the child\'s message as the details, the address still opens',
+          (a['state'], a['message'], a['note'], a['open'], a['url']), ('health-creating', 'Still setting up. Some parts may not respond yet.', H_CREATING['message'], True, URL))
+    a = acc(url=URL, plan='trial', health=H_OTHER)
+    check('health with another reason: the generic not-ready state, the child\'s message as the details, the address still opens',
+          (a['state'], a['message'], a['note'], a['open']), ('health', 'Its platform reports it isn’t ready, so parts of it may not respond.', H_OTHER['message'], True))
+    check('health with no message: the state, no details', (acc(url=URL, health={'ready': False})['state'], acc(url=URL, health={'ready': False})['note']), ('health', ''))
+    # ONE ALERT: where the Ready condition (or the address) already says something, that is the card's state and health adds nothing.
+    for label, kw, want in (('Ready=False/Creating', {'ready': ('False', 'Creating')}, 'creating'), ('Ready=False/Unavailable', {'ready': ('False', 'Unavailable')}, 'not-ready'),
+                            ('paused', {'ready': ('True', 'ReconcilePaused')}, 'paused'), ('a stale address', {'api': 'False'}, 'stale'),
+                            ('Degraded', {'ready': DEGRADED_STATE, 'ready_message': 'cache: 0 of 2 replicas ready'}, 'degraded')):
+        a = acc(url=URL, plan='trial', health=H_OTHER, **kw)
+        check(f'{label} with health down: the Ready cascade wins, one state', a['state'], want)
+        check(f'{label} with health down: the card mounts ONE alert', mounted_with(access(program, url=URL, plan='trial', health=H_OTHER, **kw)).count('alert'), 1)
+    check('Degraded with health down: the details are the Ready condition\'s message, not health\'s',
+          acc(url=URL, ready=DEGRADED_STATE, ready_message='cache: 0 of 2 replicas ready', health=H_OTHER)['note'], 'cache: 0 of 2 replicas ready')
+    check('health down with no address: the alert still shows (the card exists for the plan)', mounted_with(access(program, plan='trial', health=H_CREATING)), ['alert', 'meta'])
+    check('health down on a ready address: the address row, the alert, the plan', mounted_with(access(program, url=URL, plan='trial', health=H_CREATING)), ['address', 'alert', 'meta'])
+    # The Alert widget: its key per state and its kind.
+    alert_w = named(docs, 'composition-detail-access-alert')
+    k_expr = unwrap(next(t['expression'] for t in alert_w['spec']['widgetDataTemplate'] if t['forPath'] == 'titleKey'))
+    t_expr = unwrap(next(t['expression'] for t in alert_w['spec']['widgetDataTemplate'] if t['forPath'] == 'type'))
+    d_expr = unwrap(next(t['expression'] for t in alert_w['spec']['widgetDataTemplate'] if t['forPath'] == 'details'))
+    for health, key, kind in ((H_CREATING, 'app.compositions.access-message.health-creating', 'info'), (H_OTHER, 'app.compositions.access-message.health', 'warning')):
+        data = {'access': acc(url=URL, plan='trial', health=health)}
+        check(f'the Alert for health {health["reason"]}: key, type, details', (jq(k_expr, data), jq(t_expr, data), jq(d_expr, data)), (key, kind, health['message']))
     check('state: the English message still says the same words as the key (the fallback)', access(program, ready=('False', 'Unavailable'), url=URL)['access']['message'], 'Unavailable. This address won’t work until it’s back.')
     alert_doc = named(docs, 'composition-detail-access-alert')
     key_expr = unwrap(next(t['expression'] for t in alert_doc['spec']['widgetDataTemplate'] if t['forPath'] == 'titleKey'))

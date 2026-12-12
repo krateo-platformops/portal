@@ -5,6 +5,10 @@
 {{/* gate is in one tested place (scripts/test-composition-access.py). An item is left out rather */}}
 {{/* than hidden, so the Button doesn't exist until the gate passes. */}}
 {{/* */}}
+{{/* STATUS.HEALTH, an optional status convention for any composition: absent or `{}` is healthy; `{ready: false, reason, message}` says what the composition
+     runs is not ready (it never carries ready:true; read with `== false`). composition-detail turns it into the card's `access.state` ONLY where the Ready
+     cascade has nothing to say (reason Creating: "health-creating", an info Alert; any other reason: "health", a warning), with its message as the Alert's
+     Details. The address, its copy button and Open are not affected: the Alert explains. */}}
 {{/* A DEADLINE IS THE BROWSER'S. The card is cached, so "has it ended" cannot be answered here. The RESTAction sends */}}
 {{/* access.endsAt (the ISO time) and the items the ended state replaces carry showUntil (the Button, the link, the */}}
 {{/* address, the live message), the one that replaces them showFrom (frontend 1.8.176). The browser takes each away */}}
