@@ -55,3 +55,36 @@ def pickItem($rows; $av; $k):
                                  and (($s | contains("/namespaces/") | not) or $p[-3] == $h.ns)) ] | length) == 0) ]) as $outer
          | (if ($outer | length) > 0 then $outer else $mine end) | sort_by(.av + "/" + .k) | .[0:1] end;
 {{- end -}}
+
+{{/*
+  compositions.namedKindStage — the step that learns the plural of the kind a link names, for a caller who cannot read its CompositionDefinition.
+
+  The kinds a page can search come from the CompositionDefinitions the CALLER may list (`crds`). A tenant may read a composition of a
+  kind whose definition lives in a namespace it cannot list (the Vcluster definition is in krateo-system; the tenant's Vcluster is in
+  its own namespace), so that kind was never searched and the link's page said "Not found". Here the plural of exactly the kind the
+  link names is read from the API's own discovery document (/apis/composition.krateo.io/<version>, which every authenticated caller may
+  read), never from the URL: the version must be a composition.krateo.io one, the kind must be a Kind-shaped word, and only a plural
+  discovery serves for that Kind is used. The composition itself is still read as before: a cluster list under the caller's own access
+  filter, so the apiserver's RBAC decides what is visible. Nothing about the definition (name, namespace, blueprint, target) is learned
+  here: the rows carry empty cdName/cdNamespace/target.
+
+  Gated on ?extras name, namespace, apiVersion and kind: without them the step makes no call.
+*/}}
+{{- define "compositions.namedKindStage" -}}
+- name: namedkind
+  dependsOn:
+    name: crds
+    iterator: '(.apiVersion // "") as $av | (.kind // "") as $k | if (.name // "") == "" or (.namespace // "") == "" or ($k | test("^[A-Za-z][A-Za-z0-9]*$") | not) or ($av | test("^composition\\.krateo\\.io/[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then [] else [ { version: ($av | split("/")[1]) } ] end'
+  path: ${ "/apis/composition.krateo.io/" + .version }
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: namedkindError
+  filter: '(.extras.kind // "") as $k | (.extras.apiVersion // "") as $av | [ .namedkind.resources[]? | select((.kind // "") == $k and ((.name // "") | test("/") | not)) | {plural: .name, version: ($av | split("/")[1]), kind: .kind, group: "composition.krateo.io", cdName: "", cdNamespace: "", target: ""} ]'
+{{- end -}}
+
+{{/* The kinds a stage may search: the definitions the caller may list, plus the one kind the link names. */}}
+{{- define "compositions.searchKinds" -}}
+[ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ]
+{{- end -}}
