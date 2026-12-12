@@ -208,6 +208,18 @@ spec:
     | (($st.unrefreshedFields // []) | if type == "array" then any(.[]; . == "url") else false end) as $urlUnrefreshed
     | ($resolveFailed or $urlUnrefreshed) as $stale
     | ($serving and ($stale | not) and ($url | startswith("https://"))) as $open
+    {{/* status.health, AN OPTIONAL STATUS CONVENTION for any composition (nothing here is specific to one blueprint): the readiness of what the
+         composition runs, as its chart reports it. Absent or `{}` means healthy: a chart emits nothing when its parts are ready. A populated
+         `{ready: false, reason, message}` says they are not. It never carries `ready: true`, so it is tested with `== false`, never by truthiness
+         (a string "false", a missing `ready` or a non-object changes nothing). It is NOT the Ready condition: Ready is the parent-side release being
+         current, health is the child's own state, so a composition can be Ready while its child is down. */}}
+    | (($st.health // {}) | if type == "object" then . else {} end) as $health
+    | ($health.ready == false) as $healthDown
+    | (($health.reason // "") | if type == "string" then . else "" end) as $healthReason
+    | (($health.message // "") | if type == "string" then . else "" end) as $healthMsg
+    {{/* THE ADDRESS'S OWN STATES come first and win: where the Ready condition, the stale address, a pause or a non-https address already say something, the card
+         says that, once. Only a card with nothing to say (the "" of the cascade below) takes the health: reason Creating is "health-creating" (an info
+         Alert), any other reason "health" (a warning). The address, its copy button and Open stay as they were: the Alert explains. */}}
     | (if $creating then "creating"
        elif $url == "" then ""
        elif $paused then "paused"
@@ -217,7 +229,10 @@ spec:
        elif $open and $st.workloadHealthy == false then "workloads"
        elif $open then ""
        elif $serving then "not-https"
-       else "unconfirmed" end) as $mstate
+       else "unconfirmed" end) as $base
+    | (if $base != "" then $base
+       elif $healthDown then (if $healthReason == "Creating" then "health-creating" else "health" end)
+       else "" end) as $mstate
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -233,7 +248,8 @@ spec:
           planTitle: (($plan[0:1] | ascii_upcase) + $plan[1:]),
           whenToken: (if $endsAt == "" then "" else ("{moment:" + $endsAt + "}") end),
           hasLabel: ($urlLabel != ""),
-          note: (if $degraded and $open then (($ready.message // "") | tostring) else "" end),
+          note: (if ($mstate == "health" or $mstate == "health-creating") then $healthMsg
+                 elif $degraded and $open then (($ready.message // "") | tostring) else "" end),
           {{/* THE STATE: which of the words below the card says, as a CODE (so the page can say it in the person's language:
                the page maps it to the catalog key app.compositions.access-message.<state>, with `reason` as its one parameter). "" is a card with
                nothing to say, a healthy one: no label, no pill, no line. `message` is the same words in English, the fallback. */}}
@@ -246,6 +262,8 @@ spec:
             elif . == "degraded" then "Some parts aren’t ready, so parts of it may not respond."
             elif . == "not-ready" then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
             elif . == "workloads" then "Some workloads are unhealthy, so parts of it may not respond."
+            elif . == "health-creating" then "Still setting up. Some parts may not respond yet."
+            elif . == "health" then "Its platform reports it isn’t ready, so parts of it may not respond."
             elif . == "not-https" then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
