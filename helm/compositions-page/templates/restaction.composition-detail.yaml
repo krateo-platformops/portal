@@ -88,10 +88,11 @@ spec:
       filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
       continueOnError: true
       errorKey: cdsError
+    {{- include "compositions.namedKindStage" . | nindent 4 }}
     - name: found
       dependsOn:
-        name: crds
-        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ .crds | arrays | .[] | objects ] | unique_by([.version, .plural]) end'
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       {{/* One CLUSTER-SCOPE list per composition kind, as compositions-list reads them, under a */}}
       {{/* userAccessFilter: snowplow lists as its SA and keeps the items in namespaces where the CALLER */}}
       {{/* may list that kind, so a namespace-scoped tenant still resolves its own compositions (#72). */}}
@@ -113,7 +114,7 @@ spec:
       userAccessFilter:
         verb: list
         group: composition.krateo.io
-        resourcesFrom: "[ (.crds // [])[] | .plural ]"
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
   filter: >
@@ -259,7 +260,7 @@ spec:
         healthMessage: ($d.status.healthMessage // ""),
         gvr: {
           apiVersion: $av,
-          resource: ([ .crds[]? | select(.group == ($av | split("/")[0]) and .kind == $d.kind) ][0].plural // ""),
+          resource: ([ ((.crds // []) + (.namedkind // []))[]? | select(.group == ($av | split("/")[0]) and .kind == $d.kind) ][0].plural // ""),
           name: $cn,
           namespace: $cns
         },

@@ -1379,6 +1379,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-link-kind.py
 
+      # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
+      - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-nested-kind-discovery.py
+
       # The clusters pages' Ask Agentiko links. Same shape as the step above and in the same job for the
       # same reason: it needs helm and jq, and it runs the chart's OWN jq rather than a copy, so it is only a
       # gate if CI actually runs it. (It was test-cluster-compositions.py, which also pinned the readiness
