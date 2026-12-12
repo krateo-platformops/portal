@@ -160,6 +160,7 @@ spec:
           | { name: (.metadata.name // ""),
               ns: (.metadata.namespace // ""),
               kind: (.kind // ""),
+              av: (.apiVersion // ""),
               created: (.metadata.creationTimestamp // ""),
               cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""),
               cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""),
@@ -397,7 +398,9 @@ spec:
             elif ($c.ready == "False" and ($c.reason | isConvergingFalse)) then { readyLabel: readyFalseConverging[$c.reason], readyColor: "blue" }
             elif $c.ready == "False" then { readyLabel: "NotReady", readyColor: "red" }
             else { readyLabel: "Unknown", readyColor: "gray" } end) as $s
-         | { name: $c.name, namespace: $c.ns, kind: $c.kind, created: $c.created, readyLabel: $s.readyLabel, readyColor: $s.readyColor } ]
+         | { name: $c.name, namespace: $c.ns, kind: $c.kind,
+             route: ("/compositions/" + $c.ns + "/" + $c.name + (if ($c.av != "" and $c.kind != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)),
+             created: $c.created, readyLabel: $s.readyLabel, readyColor: $s.readyColor } ]
        | sort_by(.created) | reverse) as $cmRows
     | ($refs | map(.name + " (" + .namespace + ")")) as $bpNames
     | ([ $cmRows[] | .name ] | sample) as $cmSample

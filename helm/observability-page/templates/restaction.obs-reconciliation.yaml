@@ -100,7 +100,7 @@ spec:
       group: composition.krateo.io
       resourcesFrom: "[ (.crds // [])[] | .plural ]"
       namespaceFrom: .metadata.namespace
-    filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
+    filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, av: (.apiVersion // \"\"), conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
     continueOnError: true
     errorKey: compsError
   {{- if (.Values.observability | default dict).reconcileTracing }}
@@ -134,6 +134,9 @@ spec:
     {{ include "portal.readyReasonDefs" . }}
     {{ include "duration.label" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
+    {{/* A composition's page route, naming the kind: two compositions of different kinds may share a namespace and name, and the
+         page loads the one the link names (?apiVersion=<group/version>&kind=<Kind>, URL-encoded). */}}
+    def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def pad2: tostring | if length < 2 then "0" + . else . end;
@@ -197,7 +200,7 @@ spec:
         | (($ts | .[0:19] + "Z") | fromdateiso8601? // null) as $created
         | ($telemetry == "ok" and $l == null) as $never
         | (if $l != null then ([$now - $l, 0] | max) else null end) as $age
-        | { name, ns: (.ns // ""), kind: (.kind // ""), state: $st, stateLabel: $names[$st],
+        | { name, ns: (.ns // ""), kind: (.kind // ""), av: (.av // ""), state: $st, stateLabel: $names[$st],
             attention: ($st | compositionNeedsAttention),
             never: $never, last: $l, ageSec: $age,
             overdue: ($st != "paused" and ($never or (($age // 0) > $overdueAfter))),
@@ -267,13 +270,13 @@ spec:
         viewChips: [ { label: "Summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
                      { label: "Full list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
         rows: [ $sorted[0:$cardCap][]
-                | { name, ns, kind, tone: .state, stateLabel,
+                | { name, ns, kind, route: compRoute, tone: .state, stateLabel,
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
                     foot: (.ns + " · " + reconciled),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
                     statusColor: (if .overdue then "orange" else "" end),
                     statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Overdue: no reconcile in the last 5 min" end) } ],
-        table: [ $sorted[] | { name, ns, kind, state: .stateLabel, tone: .state, never, overdue,
+        table: [ $sorted[] | { name, ns, kind, route: compRoute, state: .stateLabel, tone: .state, never, overdue,
                                lastIso: (if .last != null then (.last | todate) else "" end),
                                p95: (if .p95 != null and .n > 0 then (.p95 | durationLabel) else "—" end),
                                created } ],

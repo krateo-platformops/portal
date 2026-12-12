@@ -48,7 +48,7 @@ metadata:
 spec:
   {{/* All six absorbed CRs declared exactly [name, namespace] — no union to take, but carried */}}
   {{/* explicitly: without it one composition's header is served from another's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}

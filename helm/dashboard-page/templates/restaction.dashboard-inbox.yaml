@@ -199,7 +199,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [.allCompositions.items[]?
-         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "")}]
+         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "")}]
     {{/* Registered clusters (KubernetesTargets), for the remote-deploy items: a cluster that is Down or not
          Ready, and the compositions placed on one. A plain LIST narrowed per item to the caller's grant (the
          clusters page's own read), projected to the fields portal.targetHealthDefs' targetRow outputs plus
@@ -481,7 +481,7 @@ spec:
                  meta: ([ head3([ $g[] | .name ]), (if $copied != "" then "last copied {ago:" + $copied + "}" else empty end) ] | join(" · ")),
                  body: (if ($states | length) == 1 then ($g[0].pn.text | cut(220)) else ("States: " + ($states | join(", ")) + ".") end),
                  cta: (if ($g | length) == 1 then "Open composition" elif $g[0].tk != "" then "Open cluster" else "Open compositions" end),
-                 href: (if ($g | length) == 1 then "/compositions/" + $g[0].ns + "/" + $g[0].name
+                 href: (if ($g | length) == 1 then "/compositions/" + $g[0].ns + "/" + $g[0].name + (if (($g[0].av // "") != "" and ($g[0].kind // "") != "") then "?apiVersion=" + ($g[0].av | @uri) + "&kind=" + ($g[0].kind | @uri) else "" end)
                         elif $g[0].tk != "" then "/clusters/" + $g[0].tk
                         else page("/compositions"; "cluster=" + ($cn | @uri)) end) })) as $groupRows
     | { total: ($tg | length),

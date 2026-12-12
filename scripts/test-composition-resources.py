@@ -791,7 +791,7 @@ def two_failures(program):
            ([f'two compositions: total {out["total"]}, want 2'] if out['total'] != 2 else [])
 
 
-TWO_SEL = 'mineOf(.found; $n; $ns) ) as $managed'
+TWO_SEL = 'mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed'
 check('the composition choice is in the final filter once', prog.count(TWO_SEL), 1)
 # CONTROL: the selection by name and namespace alone (what main did) merges both compositions' rows.
 by_name = prog.replace(TWO_SEL, '[ .found[]? | select(._cn == $n and ._cns == $ns) ] ) as $managed')

@@ -161,7 +161,7 @@ def comp(name, kind, blueprint, ns='krateo-system', bp_ns=None, ready='True', re
     if api:
         conds.append({'type': 'ApiResolved', 'status': 'False', 'reason': api})
     labels = {'krateo.io/composition-definition-name': blueprint, 'krateo.io/composition-definition-namespace': bp_ns or ns} if label else {}
-    return {'kind': kind, 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(created_ago), 'labels': labels},
+    return {'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': kind, 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(created_ago), 'labels': labels},
             'status': {'conditions': conds}}
 
 
@@ -615,7 +615,9 @@ def check_compositions_come_from_the_hub(chart):
     expect(f, 'table: a row', (first['name']['stringValue'], first['namespace']['stringValue'], first['kind']['stringValue'],
                                first['status']['stringValue'], first['status']['color'], first['created']['format']),
            ('fireworks-eu', 'krateo-system', 'Cache', 'Unknown', 'gray', 'relative'))
-    expect(f, 'table: a row opens the composition by namespace and name', tbl['rowNavigateTo'], '/compositions/{namespace}/{name}')
+    expect(f, 'table: a row opens the composition by the route the RA built (verbatim)', tbl['rowNavigateTo'], '{route}')
+    expect(f, 'the route is /compositions/<ns>/<name>?apiVersion=<group/version>&kind=<Kind>, URL-encoded',
+           out['compositions'][0]['route'].startswith('/compositions/krateo-system/') and '?apiVersion=composition.krateo.io%2Fv1-0-0&kind=' in out['compositions'][0]['route'], True)
     # THE READ: the hub, the caller's own, one LIST per Kind of THIS cluster's blueprints.
     expect(f, 'it lists the hub, one LIST per generated Kind of this cluster\'s blueprints',
            sorted(p for n, p in dialled if n == 'compositions'), sorted([PATHS['apis'], PATHS['caches']]))

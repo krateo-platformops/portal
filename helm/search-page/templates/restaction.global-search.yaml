@@ -50,7 +50,7 @@ spec:
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: >
-        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace}]
+        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, kind: (.kind // ""), av: (.apiVersion // "")}]
     {{/* blueprints — the INSTALLABLE catalog from the helm index (mirrors */}}
     {{/* blueprints-catalog), so search finds installable blueprints, not just installed ones. */}}
     {{/* Requires snowplow >= 1.4.0 (external YAML fetch). Each entry's version list is newest */}}
@@ -111,7 +111,7 @@ spec:
               title: (.name // ""),
               subtitle: ("Composition · " + (.ns // "")),
               type: "composition",
-              link: ("/compositions/" + (.ns // "") + "/" + (.name // ""))
+              link: ("/compositions/" + (.ns // "") + "/" + (.name // "") + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end))
             } ]
           + [ (.compdefs // [])[] | {
               title: (.name // ""),

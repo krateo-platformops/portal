@@ -333,7 +333,7 @@ def check_recon_cards_and_table(c, on):
     expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
            ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', '', 'Ready and in sync.'))
     tpl = wd(on, 'Listy', 'obs-recon-cards', out)['itemTemplate']
-    expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '/compositions/{ns}/{name}'))
+    expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '{route}'))
     _, _, off = recon_out(c, spans=None)
     expect(f, 'without tracing: when it was created', {r['name']: r['foot'] for r in off['rows']}['ok-1'], 'team-a · created 2026-11-01')
     t = wd(on, 'Table', 'obs-recon-table', out, {'view': 'table'})
@@ -344,12 +344,13 @@ def check_recon_cards_and_table(c, on):
                                 first['last']['stringValue'], first['p95']['stringValue']),
            ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
     for row in t['dataSource']:
-        if len(row) - 2 != len(t['columns']):
-            f.append(f'a row has {len(row) - 2} visible cells for {len(t["columns"])} columns')
+        # Two cells are not columns: the namespace and name (hidden) and, since the link names the kind, the row's whole route.
+        if len(row) - 3 != len(t['columns']):
+            f.append(f'a row has {len(row) - 3} visible cells for {len(t["columns"])} columns')
     t0 = wd(c, 'Table', 'obs-recon-table', off, {'view': 'table'})
     expect(f, 'the full list, without tracing: no column of dashes', [c_['title'] for c_ in t0['columns']],
            ['Composition', 'Kind', 'State', 'Created'])
-    expect(f, 'a row opens the composition', traces.rownav.build_row_path(t['rowNavigateTo'], t['dataSource'][0]), '/compositions/team-a/broken')
+    expect(f, 'a row opens the composition', traces.rownav.build_row_path(t['rowNavigateTo'], t['dataSource'][0]), '/compositions/team-a/broken?apiVersion=composition.krateo.io%2Fv0-3-0&kind=FireworksApp')
     expect(f, 'trace-only rows are dropped', 'deleted' in [r['name'] for r in out['table']], False)
     return f
 

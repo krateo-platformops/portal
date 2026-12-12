@@ -230,6 +230,9 @@ def check_cards():
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
     expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
+    expect(f, 'a card opens the composition of ITS kind (apiVersion and kind in the link, URL-encoded)', by['acme']['route'],
+           '/compositions/team-a/acme?apiVersion=composition.krateo.io%2Fv1-0-0&kind=AcmeFeedback')
+    expect(f, 'the card navigates to that route verbatim', w('Listy', 'compositions-cards', out)['itemTemplate']['navigateTo'], '{route}')
     many = WORK + [comp(f'down-{i:02d}', 'WebApp', ready='False', reason='Unavailable') for i in range(50)]
     out = resolve({}, many)
     expect(f, 'past 48: the first 48, and a line for the rest',
@@ -252,7 +255,8 @@ def check_charts():
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
     expect(f, 'needing attention longest: oldest first, Degraded, undated and paused left out',
            [(r['name'], r['why'], r['href']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
-           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache'), ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders')])
+           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
+            ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
            [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])

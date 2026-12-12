@@ -75,7 +75,14 @@ spec:
     - name: jsonschema
       dependsOn:
         name: found
-        iterator: '.name as $n | .namespace as $ns | ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ][0].kind // "") as $k | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]'
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          .name as $n | .namespace as $ns
+          | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                        | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                           paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                      (.apiVersion // ""); (.kind // "")) | map(.v)[0].kind // "") as $k
+          | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]
       path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
       verb: GET
       headers:
@@ -88,13 +95,19 @@ spec:
   filter: |
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- include "portal.migratedValuesDefs" . | nindent 4 }}
+    {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
     # The matched composition ($d). `.found[]?` swallows a non-array `.found`; the inner `try`
     # guards a `found` item whose `.metadata` is a scalar (error body / odd shape) so a malformed
     # item is skipped rather than crashing the whole filter. `[0] // {}` → composition-not-found
     # still yields an object.
-    | ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ][0] // {}) as $d
+    # When two kinds share this name and namespace: the one the link names (?apiVersion, ?kind), else the
+    # outermost (_composition-pick.tpl); a kind that matches none is not found, an empty form.
+    | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                  | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                     paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
     | ($d.apiVersion // "") as $av
     | ([ .crds[]? | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
     # Form fields from the blueprint's values.schema.json (in the jsonschema CM), parsed to an object
