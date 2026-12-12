@@ -554,7 +554,13 @@ def check_cell_contract():
 # pairs derived from THIS chart's render. Widgets: exactly get, list, watch. restactions: exactly get. accessrequests: at least get, list, watch, patch
 # (identity-lifecycle owns that rule). The version is read from the constant; `--identity-lifecycle-version` overrides it for a local run. When the
 # version cannot be pulled (not tagged yet) the guard is SKIPPED, loudly, and is not counted as a pass.
-IDENTITY_LIFECYCLE_FLOOR = '0.6.5'
+IDENTITY_LIFECYCLE_FLOOR = '0.8.0'
+# KNOWN OVER-GRANT, identity-lifecycle >= 0.7.1: its deciders Role lists `tabs` and `inputs` (the Agent clients tab's widget kinds) in the widgets rule
+# UNCONDITIONALLY (templates/accessrequest.yaml, the `widgets.templates.krateo.io` rule), while `agentclientrequests` in the rule above it is gated by
+# agentClientRequests.enabled. With the tab off the page uses neither, so the guard names them here, with the reason, rather than pinning an old version.
+# It is read-only on page-layout objects in the one namespace, for deciders only. WHEN identity-lifecycle gates them with the same flag this entry is
+# refused (drift() fails on a tolerated grant that is no longer there): delete it then.
+TOLERATED_OVERGRANTS = {('widgets.templates.krateo.io', 'tabs'), ('widgets.templates.krateo.io', 'inputs')}
 IL_VALUES = """accessRequest:
   enabled: true
   keycloak: {url: "https://kc.example.com", realm: krateo, issuer: "https://kc.example.com/realms/krateo", clientId: il, clientSecretRef: {name: kc, key: secret}}
@@ -604,11 +610,17 @@ def role_pairs(role):
     return pairs
 
 
-def drift(role, needed):
-    """What is wrong between a deciders Role and the kinds the page needs (strings; empty = they agree)."""
+def drift(role, needed, tolerated=()):
+    """What is wrong between a deciders Role and the kinds the page needs (strings; empty = they agree). `tolerated` are grants the page does not use that are
+    allowed, each with its reason where it is declared; one the Role no longer makes is itself a problem (the entry is stale)."""
     want = {(g, r) for g, rs in needed.items() for r in rs}
     have = role_pairs(role)
     problems = []
+    tolerated = set(tolerated) - want  # a kind the page uses is never an "over-grant"
+    for pair in sorted(tolerated - set(have)):
+        problems.append(f'{pair[0]}/{pair[1]} is tolerated as an over-grant, but the Role no longer grants it: remove it from TOLERATED_OVERGRANTS')
+    have_checked = {k: v for k, v in have.items() if k not in tolerated}
+    have = have_checked
     for pair in sorted(want - set(have)):
         problems.append(f'the Role does not grant {pair[0]}/{pair[1]}, which the page uses')
     for pair in sorted(set(have) - want):
@@ -630,12 +642,27 @@ def check_deciders_role_matches_the_page():
     role, why = render_deciders_role(IL_VERSION)
     if role == SKIP:
         return [], f'identity-lifecycle {IL_VERSION} cannot be pulled yet ({why}); the guard did NOT run'
-    return drift(role, needed_kinds()), None
+    return drift(role, needed_kinds(), TOLERATED_OVERGRANTS), None
 
 
 def check_drift_guard_has_teeth():
     """The comparison itself: it passes on a Role that matches, and fails on a Role short of a kind, over a kind, or loose on a verb."""
     f = []
+    # The tolerance of a known over-grant: a tolerated kind is let through, one that is not named still fails, and a tolerated kind the Role stopped granting is refused.
+    base = {'rules': [{'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch']},
+                      {'apiGroups': ['widgets.templates.krateo.io'], 'resources': ['flexes', 'tabs'], 'verbs': ['get', 'list', 'watch']},
+                      {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']}]}
+    need = {'widgets.templates.krateo.io': ['flexes'], 'templates.krateo.io': ['restactions'], 'identity.krateo.io': ['accessrequests']}
+    tol = {('widgets.templates.krateo.io', 'tabs')}
+    expect(f, 'a tolerated over-grant passes', drift(base, need, tol), [])
+    expect(f, 'the same grant, not tolerated, is flagged', drift(base, need), ['the Role grants widgets.templates.krateo.io/tabs, which the page does not use'])
+    expect(f, 'an over-grant that is not the tolerated one still fails', drift(base, need, {('widgets.templates.krateo.io', 'inputs')}),
+           ['widgets.templates.krateo.io/inputs is tolerated as an over-grant, but the Role no longer grants it: remove it from TOLERATED_OVERGRANTS',
+            'the Role grants widgets.templates.krateo.io/tabs, which the page does not use'])
+    gated = {'rules': [base['rules'][0], {**base['rules'][1], 'resources': ['flexes']}, base['rules'][2]]}
+    expect(f, 'a tolerated grant the Role no longer makes is refused (the entry is stale)', drift(gated, need, tol),
+           ['widgets.templates.krateo.io/tabs is tolerated as an over-grant, but the Role no longer grants it: remove it from TOLERATED_OVERGRANTS'])
+    expect(f, 'a kind the page uses is never tolerated away', drift(base, {**need, 'widgets.templates.krateo.io': ['flexes', 'tabs']}, tol), [])
     needed = needed_kinds()
     good = {'rules': [
         {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
