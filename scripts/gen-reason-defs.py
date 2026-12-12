@@ -101,7 +101,10 @@ import urllib.request
 # condition (no verdict, which no generated list reads). No existing reason changed class.
 # Then moved to the release tag 2.13.169. 2.13.169 adds the ApiRefRBACComplete reasons Unknown/RolesPending (core-provider#895) and keeps
 # numbers as numbers (#894).
-CORE_PROVIDER_REF = '2.13.169'
+# Then moved to the release tag 2.13.171. 2.13.171 adds the CompositionDefinition condition ControllerProfileResolved: Resolved (True) and NotFound, Invalid,
+# NotApplicableInPool (False), no verdict (it does not feed Ready). Nothing else changed: diffed against 2.13.169, ready-reasons.json is identical and
+# cd-ready-reasons.json only gains those four rows.
+CORE_PROVIDER_REF = '2.13.171'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
