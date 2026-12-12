@@ -104,7 +104,9 @@ import urllib.request
 # Then moved to the release tag 2.13.171. 2.13.171 adds the CompositionDefinition condition ControllerProfileResolved: Resolved (True) and NotFound, Invalid,
 # NotApplicableInPool (False), no verdict (it does not feed Ready). Nothing else changed: diffed against 2.13.169, ready-reasons.json is identical and
 # cd-ready-reasons.json only gains those four rows.
-CORE_PROVIDER_REF = '2.13.171'
+# Then moved to the release tag 2.13.172. 2.13.172 rewords the CompositionDefinition ChartImagesRecorded rows (Recorded, TooManyImages, NotRendered) to mention render values, and
+# the NotRendered action and clearance detail. Text only: diffed against 2.13.171, ready-reasons.json is identical and no row, verdict, class or sinceVersion changed.
+CORE_PROVIDER_REF = '2.13.172'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
