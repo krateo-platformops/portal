@@ -537,7 +537,7 @@ check('stateLabel is passed through, not re-cased', 'ascii_upcase' in expr, Fals
 # from an unjoined one ("pending").
 #
 # _rns comes from the found step, so that step's own jq is run over status.managed paths first.
-found_prog = named(docs, 'composition-resources')['spec']['api'][1]['filter']
+found_prog = next(st for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found')['filter']
 managed = [
     {'path': '/apis/rbac.authorization.k8s.io/v1/namespaces/krateo-alerts/roles/admins-read'},   # another namespace
     {'path': '/api/v1/namespaces/krateo-alerts'},                                                 # cluster-scoped Namespace
@@ -889,7 +889,7 @@ _found_del = {'found': {'items': [{'metadata': {'name': 'p', 'namespace': 'ns', 
                                   {'metadata': {'name': 'q', 'namespace': 'ns'},
                                    'status': {'managed': [{'path': '/api/v1/namespaces/ns/configmaps/c'}]}}]}}
 check('found step: the composition being deleted is carried as _cdel',
-      [r.get('_cdel') for n in ('p', 'q') for r in jq(named(docs, 'composition-resources')['spec']['api'][1]['filter'], {**_found_del, 'extras': {'name': n, 'namespace': 'ns'}})],
+      [r.get('_cdel') for n in ('p', 'q') for r in jq(next(st for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found')['filter'], {**_found_del, 'extras': {'name': n, 'namespace': 'ns'}})],
       [True, False])
 with open(os.path.join(CHART, 'templates', 'restaction.composition-resources.yaml'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
