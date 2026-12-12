@@ -41,6 +41,9 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.access-requests.table.column-status
+    - valueKey: priorTrial
+      title: Previous trial
+      titleKey: app.access-requests.table.column-prior-trial
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -53,6 +56,9 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
+         def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
+                         elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
+                         else null end;
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
@@ -60,6 +66,8 @@ spec:
             cell("source"; .source | dash),
             cell("decision"; .decision),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
+                                else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
          ] ] }

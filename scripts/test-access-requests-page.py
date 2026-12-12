@@ -64,7 +64,10 @@ CHART_DIR = os.path.join(HERE, '..', 'helm', 'access-requests-page')
 NS = 'krateo-access-requests'
 RA = 'access-requests'
 PREFIX = 'Policy identity-lifecycle-access-request-decided-by failed:'
-GUARD = 'only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount'
+GUARD = 'only a member of the decider groups or a listed decider changes spec.decision or spec.priorTrialChoice, never a ServiceAccount'
+# identity-lifecycle #82's CRD rules (apiextensions CEL), whose refusals the apiserver words as <Kind>.<group> "<name>" is invalid: <field>: Invalid value: "<type>": <message>
+CEL_NEEDS_DECISION = 'spec.priorTrialChoice is part of an approval: it needs a decision'
+CEL_SET_ONCE = 'spec.priorTrialChoice cannot be changed or removed once set'
 
 # The personal fields the page must never carry, as VALUES planted in the fixtures: finding one anywhere in an output is the leak.
 PHONE, NEWS, HUBSPOT, KCID, HUBSPOT_STATE = '+441234567890', 'consent-news-marker', 'hs-contact-12345', 'kc-user-id-9f8e7d', 'hubspot-sync-marker'
@@ -135,13 +138,14 @@ def check_waiting_is_pending_oldest_first():
     first = by_key(rows[1])
     expect(f, 'columns of a row', {k: v['stringValue'] for k, v in first.items()},
            {'username': 'jdoe', 'person': 'Jordan Doe', 'email': 'jdoe@example.com', 'company': 'Example Logistics', 'country': 'DE',
-            'useCase': ITEMS[2]['spec']['useCase'], 'source': 'agentiko.eu', 'asked': '2026-12-02T09:14:00Z', 'requestName': 'ar-01'})
+            'useCase': ITEMS[2]['spec']['useCase'], 'source': 'agentiko.eu', 'asked': '2026-12-02T09:14:00Z', 'requestName': 'ar-01',
+            'priorExpired': '—', 'status': '—', 'actPlain': 'true', 'actChoice': 'false'})
     expect(f, 'the use case carries its full text as the tooltip', first['useCase'].get('tooltip'), ITEMS[2]['spec']['useCase'])
     expect(f, 'Asked is a time formatted as ago', first['asked'].get('format'), 'ago')
     sam = by_key(rows[3])
     expect(f, 'an empty company is a dash', sam['company']['stringValue'], '—')
     shown = [c['valueKey'] for c in tbi.Chart.get(CHART, 'Table', 'access-requests-waiting')['spec']['widgetData']['columns']]
-    expect(f, 'the columns, in the mockup order', shown, ['username', 'person', 'email', 'company', 'country', 'useCase', 'source', 'asked'])
+    expect(f, 'the columns, in the mockup order', shown, ['username', 'priorExpired', 'status', 'person', 'email', 'company', 'country', 'useCase', 'source', 'asked'])
     expect(f, 'the request name is a cell with no column (a row action fires with every cell)', 'requestName' in shown, False)
     return f
 
@@ -158,14 +162,14 @@ def check_decided_newest_first_and_no_actions():
     row = by_key(rows[2])
     expect(f, 'a decided row', {k: v['stringValue'] for k, v in row.items()},
            {'username': 't.ng', 'person': 'Taylor Ng', 'email': 't.ng@example.com', 'source': 'agentiko.eu', 'decision': 'Approved',
-            'status': 'Onboarded', 'decidedBy': 'admin', 'decided': '2026-12-03T15:02:00Z'})
+            'status': 'Onboarded', 'priorTrial': '—', 'decidedBy': 'admin', 'decided': '2026-12-03T15:02:00Z'})
     expect(f, 'the decision time is a moment', row['decided'].get('format'), 'moment')
     expect(f, 'an unnamed person is a dash', by_key(rows[4])['person']['stringValue'], '—')
     expect(f, 'a decision with no time yet is a dash', by_key(rows[6])['decided']['stringValue'], '—')
     wd = CHART.get('Table', 'access-requests-decided')['spec']['widgetData']
     expect(f, 'no row actions, no actions on the decided table', [k for k in ('rowActions', 'rowActionsDisplay', 'actions') if k in wd], [])
     expect(f, 'the decided columns', [c['valueKey'] for c in wd['columns']],
-           ['username', 'person', 'email', 'source', 'decision', 'status', 'decidedBy', 'decided'])
+           ['username', 'person', 'email', 'source', 'decision', 'status', 'priorTrial', 'decidedBy', 'decided'])
     return f
 
 
@@ -176,7 +180,7 @@ def check_personal_fields_never_leave_the_server():
     expect(f, 'the RESTAction output carries none of the personal fields', [m for m in LEAKS if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
            [tuple(sorted(['name', 'username', 'firstName', 'lastName', 'email', 'company', 'country', 'useCase', 'source', 'createdAt',
-                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt']))])
+                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt', 'awaitingChoice', 'priorExpiredAt', 'priorResolution']))])
     shown = json.dumps(cells('access-requests-waiting', out)) + json.dumps(cells('access-requests-decided', out))
     expect(f, 'no cell carries one either', [m for m in LEAKS if m in shown], [])
     expect(f, 'nor does any annotation', 'access.krateo.io' in blob or 'someone' in blob, False)
@@ -267,15 +271,15 @@ def check_decision_is_one_merge_patch():
     table = CHART.get('Table', 'access-requests-waiting')
     wd, refs = table['spec']['widgetData'], table['spec']['resourcesRefs']['items']
     expect(f, 'row actions show as buttons, Approve first', (wd['rowActionsDisplay'], [(a['actionId'], a['label']) for a in wd['rowActions']]),
-           ('buttons', [('approve', 'Approve'), ('reject', 'Reject')]))
-    expect(f, 'Reject is the danger button, Approve is not', [(a['actionId'], a.get('danger', False)) for a in wd['rowActions']],
-           [('approve', False), ('reject', True)])
+           ('buttons', [('approve', 'Approve'), ('approveNewTrial', 'New trial'), ('approveStandard', 'Standard plan'), ('reject', 'Reject')]))
+    expect(f, 'Reject is the danger button, the approvals are not', [(a['actionId'], a.get('danger', False)) for a in wd['rowActions']],
+           [('approve', False), ('approveNewTrial', False), ('approveStandard', False), ('reject', True)])
     expect(f, 'one static target ref: PATCH on a sentinel that is never a request', [{k: r[k] for k in ('id', 'apiVersion', 'resource', 'name', 'namespace', 'verb')} for r in refs],
            [{'id': 'decide-access-request', 'apiVersion': 'identity.krateo.io/v1alpha1', 'resource': 'accessrequests', 'name': 'select-a-request',
              'namespace': NS, 'verb': 'PATCH'}])
     expect(f, 'the sentinel is not a name an AccessRequest takes (they are ar-<hash>)', bool(re.match(r'^ar-[0-9a-f]{32}$', refs[0]['name'])), False)
     actions = {a['id']: a for a in wd['actions']['rest']}
-    expect(f, 'two rest actions, the ones the row actions name', sorted(actions), ['approve', 'reject'])
+    expect(f, 'four rest actions, the ones the row actions name', sorted(actions), ['approve', 'approveNewTrial', 'approveStandard', 'reject'])
     row = by_key(cells('access-requests-waiting', out_of(ITEMS))[0])
     values = {k: c['stringValue'] for k, c in row.items()}
     for aid, decision in (('approve', 'Approved'), ('reject', 'Rejected')):
@@ -314,8 +318,8 @@ def check_words_are_the_mockups():
            [('Waiting for a decision', 'Oldest first.'),
             ('Decided', 'Newest decision first. The status follows the account through to its first sign-in.')])
     expect(f, 'column titles', ([c['title'] for c in wd['columns']], [c['title'] for c in CHART.get('Table', 'access-requests-decided')['spec']['widgetData']['columns']]),
-           (['Username', 'Name', 'Email', 'Company', 'Country', 'Use case', 'From', 'Asked'],
-            ['Username', 'Name', 'Email', 'From', 'Decision', 'Status', 'Decided by', 'Decided']))
+           (['Username', 'Previous trial expired', 'Status', 'Name', 'Email', 'Company', 'Country', 'Use case', 'From', 'Asked'],
+            ['Username', 'Name', 'Email', 'From', 'Decision', 'Status', 'Previous trial', 'Decided by', 'Decided']))
     root = CHART.get('Flex', 'page-access-requests')
     ann = root['metadata']['annotations']
     expect(f, 'the sidebar entry, in Administration',
@@ -353,6 +357,14 @@ def check_refusal_is_the_guards_sentence():
     expect(f, 'the captured Kyverno refusal (400, no reason): exactly the guard\'s sentence', refusal_of(KYVERNO_BODY), GUARD)
     expect(f, 'the captured RBAC refusal (403 Forbidden): as it came, nothing stripped', refusal_of(RBAC_BODY), RBAC_BODY['message'])
     expect(f, 'a bare prefix at the start', refusal(f'{PREFIX} {GUARD}'), GUARD)
+    # identity-lifecycle #82's CRD rules: the apiserver's own wrapper is cut and the CRD's sentence stays. (Built from the apiserver's
+    # documented format <Kind>.<group> "<name>" is invalid: <field>: Invalid value: "<type>": <message>, not captured live.)
+    for sentence in (CEL_NEEDS_DECISION, CEL_SET_ONCE):
+        expect(f, 'a CRD rule refusal: the wrapper is cut, the sentence stays',
+               refusal(f'AccessRequest.identity.krateo.io "ar-0123456789abcdef0123456789abcdef" is invalid: spec: Invalid value: "object": {sentence}'), sentence)
+        expect(f, 'the same refusal, as a 422 Status body', refusal_of({'kind': 'Status', 'code': 422, 'reason': 'Invalid',
+               'message': f'AccessRequest.identity.krateo.io "ar-x" is invalid: spec: Invalid value: "object": {sentence}'}), sentence)
+    expect(f, 'a message that merely says "is invalid" is not cut', refusal('the form is invalid: fix it'), 'the form is invalid: fix it')
     expect(f, 'a message with no wrapper is shown as it came', refusal('the server is on fire'), 'the server is on fire')
     expect(f, 'another policy\'s failure is not cut', refusal('Policy other-policy failed: nope'), 'Policy other-policy failed: nope')
     expect(f, 'no message at all is empty, not an error', tbi.jq(CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']['actions']['rest'][0]['errorMessage'].strip()[2:-1], {'response': {}}), '')
@@ -366,6 +378,90 @@ def check_refusal_is_the_guards_sentence():
     expect(f, 'the Kyverno prefix is written in one file, once', where, [('_access-requests.tpl', 1)])
     both = {a['errorMessage'] for a in CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']['actions']['rest']}
     expect(f, 'both actions use the same refusal', len(both), 1)
+    return f
+
+
+# identity-lifecycle #82: a username whose trial expired (status.priorTrial.expiredAt) is approved WITH a choice (spec.priorTrialChoice).
+# Without one the request is Approved but waits (phase AwaitingPriorTrialChoice, Ready=False/PriorTrialChoiceRequired): it is back in Waiting.
+READY_MSG = 'the trial of "dana" expired on 2026-12-01T10:00:00Z; set spec.priorTrialChoice to newTrial or standard to create the user (nothing was created)'
+
+
+def with_prior(item, expired=None, resolution=None, resolved_at=None, ready_msg=None):
+    item = copy.deepcopy(item)
+    if expired or resolution:
+        item['status']['priorTrial'] = {k: v for k, v in (('expiredAt', expired), ('resolution', resolution), ('resolvedAt', resolved_at)) if v}
+    if ready_msg:
+        item['status']['conditions'] = [{'type': 'Ready', 'status': 'False', 'reason': 'PriorTrialChoiceRequired', 'message': ready_msg}]
+    return item
+
+
+PRIOR = [
+    req('ar-20', 'plain', '2026-12-06T08:00:00Z'),
+    with_prior(req('ar-21', 'bob', '2026-12-05T08:00:00Z'), expired='2026-12-01T10:00:00Z'),
+    with_prior(req('ar-22', 'dana', '2026-12-04T08:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-07T08:00:00Z'), expired='2026-12-01T10:00:00Z', ready_msg=READY_MSG),
+    with_prior(req('ar-23', 'erin', '2026-12-03T08:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-12-06T08:00:00Z'), expired='2026-11-20T10:00:00Z', resolution='newTrial', resolved_at='2026-12-06T08:00:01Z'),
+    with_prior(req('ar-24', 'frank', '2026-12-02T08:00:00Z', 'Approved', 'EmailQueued', 'admin', '2026-12-05T08:00:00Z'), expired='2026-11-21T10:00:00Z', resolution='standard', resolved_at='2026-12-05T08:00:01Z'),
+]
+
+
+def check_prior_trial_choice():
+    f = []
+    out = out_of(PRIOR)
+    expect(f, 'waiting: Pending requests AND the Approved one awaiting its choice, oldest first', [r['name'] for r in out['waiting']], ['ar-22', 'ar-21', 'ar-20'])
+    expect(f, 'decided holds neither of them', [r['name'] for r in out['decided']], ['ar-23', 'ar-24'])
+    expect(f, 'the counts follow', (out['waitingCount'], out['decidedCount']), (3, 2))
+    rows = {by_key(r)['username']['stringValue']: by_key(r) for r in cells('access-requests-waiting', out)}
+    dana, bob, plain = rows['dana'], rows['bob'], rows['plain']
+    expect(f, 'a request with an expired trial shows its date, formatted as a date by the browser', (bob['priorExpired']['stringValue'], bob['priorExpired'].get('format')), ('2026-12-01T10:00:00Z', 'date'))
+    expect(f, 'a plain request has a dash there, quiet', (plain['priorExpired']['stringValue'], plain['priorExpired'].get('color')), ('—', 'faint'))
+    expect(f, 'the awaiting request keeps its expiry date in the date column, not in a tag', (dana['priorExpired']['stringValue'], dana['priorExpired'].get('format')), ('2026-12-01T10:00:00Z', 'date'))
+    expect(f, 'the phase is its own Status column: the awaiting one is an orange tag with the phase verbatim and the controller\'s message on hover',
+           (dana['status']['kind'], dana['status']['stringValue'], dana['status'].get('color'), dana['status'].get('tooltip')), ('tag', 'AwaitingPriorTrialChoice', 'orange', READY_MSG))
+    expect(f, 'a request that only waits for a decision has no status tag', (bob['status']['kind'], bob['status']['stringValue']), ('jsonSchemaType', '—'))
+    expect(f, 'which actions a row gets: plain Approve on a request with no expired trial; the two choices on one with an expired trial or one awaiting',
+           {n: (r['actPlain']['stringValue'], r['actChoice']['stringValue']) for n, r in rows.items()},
+           {'plain': ('true', 'false'), 'bob': ('false', 'true'), 'dana': ('false', 'true')})
+    table = CHART.get('Table', 'access-requests-waiting')
+    wd = table['spec']['widgetData']
+    expect(f, 'each action is shown by its own cell; Reject by none, so it is on every row (the awaiting ones too)',
+           [(a['actionId'], a.get('visibleWhenKey')) for a in wd['rowActions']],
+           [('approve', 'actPlain'), ('approveNewTrial', 'actChoice'), ('approveStandard', 'actChoice'), ('reject', None)])
+    expect(f, 'the cells that decide are on no column (a row action fires with every cell)', [c['valueKey'] for c in wd['columns'] if c['valueKey'] in ('actPlain', 'actChoice')], [])
+    refs = table['spec']['resourcesRefs']['items']
+    actions = {a['id']: a for a in wd['actions']['rest']}
+    values = {k: c['stringValue'] for k, c in bob.items()}
+    for aid, choice in (('approveNewTrial', 'newTrial'), ('approveStandard', 'standard')):
+        a = actions[aid]
+        expect(f, f'{aid}: one merge patch of the decision AND the choice, together', a['payload'], {'spec': {'decision': 'Approved', 'priorTrialChoice': choice}})
+        expect(f, f'{aid}: the target and the content type are the decision\'s', (a['resourceRefId'], [h for h in a['headers'] if h.lower().startswith('content-type')]),
+               ('decide-access-request', ['Content-Type: application/merge-patch+json']))
+        expect(f, f'{aid}: the body the frontend sends',
+               wire_body(a, refs[0].get('payload'), values), {'metadata': {'name': 'ar-21', 'namespace': NS}, 'spec': {'decision': 'Approved', 'priorTrialChoice': choice}})
+        expect(f, f'{aid}: no annotation anywhere in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'decided-value', 'annotations') if m in json.dumps({k: v for k, v in a.items() if k != 'errorMessage'})], [])
+        expect(f, f'{aid}: the refusal is the same as the decision\'s', a['errorMessage'], actions['approve']['errorMessage'])
+        c = a['confirmation']
+        expect(f, f'{aid}: its confirmation, success and button words are catalog messages with the English beside', (all(c.get(k) and c.get(k + 'Key') for k in ('title', 'message', 'okLabel')), bool(a['successMessage'] and a['successMessageKey'])), (True, True))
+    expect(f, 'the New trial confirmation says what happens', actions['approveNewTrial']['confirmation']['message'],
+           'Krateo creates the account. The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider.')
+    expect(f, 'the Standard plan confirmation says what happens', actions['approveStandard']['confirmation']['message'],
+           'Krateo creates the account and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider.')
+    expect(f, 'the action labels', [(a['label'], a['labelKey']) for a in wd['rowActions'] if a['actionId'] in ('approveNewTrial', 'approveStandard')],
+           [('New trial', 'app.access-requests.actions.new-trial'), ('Standard plan', 'app.access-requests.actions.standard-plan')])
+    expect(f, 'Reject on an awaiting row is the same write as everywhere: only the decision', actions['reject']['payload'], {'spec': {'decision': 'Rejected'}})
+    # what was chosen, in Decided
+    drows = {by_key(r)['username']['stringValue']: by_key(r) for r in cells('access-requests-decided', out)}
+    expect(f, 'Decided shows what was chosen, as a catalog label with the English beside it',
+           [(drows[n]['priorTrial']['kind'], drows[n]['priorTrial']['stringValue'], drows[n]['priorTrial'].get('stringValueKey')) for n in ('erin', 'frank')],
+           [('tag', 'New trial', 'app.access-requests.prior-trial.resolution-new-trial'), ('tag', 'Standard plan', 'app.access-requests.prior-trial.resolution-standard')])
+    plain_d = by_key(cells('access-requests-decided', out_of(ITEMS))[0])
+    expect(f, 'a decided request with no prior trial has a dash', plain_d['priorTrial']['stringValue'], '—')
+    # the whitelist stays: only these three new facts leave the server, and no personal field with them
+    blob = json.dumps(out)
+    expect(f, 'no personal field rides along', [m for m in LEAKS if m in blob], [])
+    # a request whose phase is AwaitingPriorTrialChoice with no Ready message still tags, with no tooltip
+    bare = out_of([with_prior(req('ar-30', 'gus', '2026-12-01T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-02T00:00:00Z'), expired='2026-12-01T10:00:00Z')])
+    gus = by_key(cells('access-requests-waiting', bare)[0])
+    expect(f, 'no Ready message, no tooltip', ('tooltip' in gus['status'], gus['status']['stringValue']), (False, 'AwaitingPriorTrialChoice'))
     return f
 
 
@@ -1073,7 +1169,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
-          check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups,
+          check_status_tag_colours, check_empty_and_denied, check_decision_is_one_merge_patch, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
@@ -1136,6 +1232,11 @@ def main():
         for kind, name in (('Card', 'access-requests-waiting-card'), ('Card', 'access-requests-decided-card'),
                            ('Table', 'access-requests-waiting'), ('Table', 'access-requests-decided')):
             tbi.resolved_widget(CHART, kind, name, out, {}, f'{kind} {name} (rows)')
+        # …and with the prior-trial rows (an expired trial, one awaiting its choice, a resolved one): the cells and tags they add must validate too.
+        out_prior = out_of(PRIOR)
+        for kind, name in (('Card', 'access-requests-waiting-card'), ('Card', 'access-requests-decided-card'),
+                           ('Table', 'access-requests-waiting'), ('Table', 'access-requests-decided')):
+            tbi.resolved_widget(CHART, kind, name, out_prior, {}, f'{kind} {name} (prior-trial rows)')
         # The Agent clients tab, flag on: every static widget, then the data widgets with rows, with no row, and under a search.
         for d in CHART_ON.docs:
             if d['apiVersion'].startswith('widgets.templates.krateo.io/') and not d['spec'].get('widgetDataTemplate'):
