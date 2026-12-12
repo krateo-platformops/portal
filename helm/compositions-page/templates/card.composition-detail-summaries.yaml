@@ -11,7 +11,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     title: Resources
     titleKey: app.compositions.tabs.resources
@@ -39,7 +39,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     title: Reconcile
     titleKey: app.compositions.reconcile.title
@@ -75,7 +75,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
@@ -123,7 +123,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-reconcile-perf
     namespace: {{ $.Values.namespace }}

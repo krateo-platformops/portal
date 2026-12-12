@@ -13,18 +13,45 @@
   no rows. mineOf returns that composition's rows. A row with no _capi/_ckind (nothing else to tell them apart by) belongs to
   one anonymous composition, so a single composition reads as it always did.
 
+  THE KIND THE LINK NAMES. A link into the page may carry `?apiVersion=<group/version>&kind=<Kind>` (they reach the
+  RESTActions as extras, like every query param): the page then shows exactly that composition, whichever of the same
+  name is outermost. Both must be present to count; with either missing the rule above applies, so a link or bookmark
+  that carries no kind reads as it always did. A kind that matches no composition picks none: the page's not-found state,
+  never another composition of that name.
+
   Every stage that reads the rows (the apiresources and resources iterators, the final filter) begins with these defs, so
   they pick the same composition.
 */}}
 {{- define "compositions.pickComposition" -}}
-def pickComp($rows; $n; $ns):
+def pickComp($rows; $n; $ns; $av; $k):
   [ ($rows // [])[] | select(._cn == $n and ._cns == $ns) ] as $mine
-  | ([ $mine[] | {capi: (._capi // ""), ckind: (._ckind // "")} ] | unique) as $comps
+  | ([ $mine[] | {capi: (._capi // ""), ckind: (._ckind // "")} ] | unique) as $comps0
+  | (if ($av // "") != "" and ($k // "") != "" then [ $comps0[] | select(.capi == $av and .ckind == $k) ] else $comps0 end) as $comps
   | ([ $comps[] | . as $c
        | select(([ $mine[] | select(((._capi // "") != $c.capi or (._ckind // "") != $c.ckind)
                                     and ((._grp // "") + "/" + (._ver // "")) == $c.capi and ._name == $n and ._rns == $ns) ] | length) == 0) ]) as $outer
-  | (if ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
-def mineOf($rows; $n; $ns):
-  pickComp($rows; $n; $ns) as $c
-  | [ ($rows // [])[] | select(._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind) ];
+  | (if ($av // "") != "" and ($k // "") != "" then $comps elif ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
+def mineOf($rows; $n; $ns; $av; $k):
+  pickComp($rows; $n; $ns; $av; $k) as $c
+  | if $c == null then [] else [ ($rows // [])[] | select(._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind) ] end;
+{{- end -}}
+
+{{/*
+  compositions.pickItem — the same choice over the composition OBJECTS themselves, for the RESTActions that read the
+  composition and not its managed rows (detail, edit definition, events). pickItem($rows; $av; $k) takes rows already
+  normalised to {av, k, n, ns, paths, v}: the composition's apiVersion, kind, name, namespace, the paths of its
+  status.managed entries, and the value to return. $rows are the compositions of ONE name and namespace.
+
+  With both $av and $k: the rows of exactly that apiVersion and kind (none when there is no such composition).
+  Without: the outermost one, then the first by apiVersion and kind, as pickComp. Always a list of at most one row.
+*/}}
+{{- define "compositions.pickItem" -}}
+def pickItem($rows; $av; $k):
+  ($rows // []) as $mine
+  | if ($av // "") != "" and ($k // "") != "" then [ $mine[] | select(.av == $av and .k == $k) ]
+    else ([ $mine[] | . as $h
+            | select(([ $mine[] | select(.av != $h.av or .k != $h.k) | (.paths // [])[] | tostring | . as $s | split("/") as $p
+                        | select(($p | length) >= 5 and $p[1] == "apis" and ($p[2] + "/" + $p[3]) == $h.av and $p[-1] == $h.n
+                                 and (($s | contains("/namespaces/") | not) or $p[-3] == $h.ns)) ] | length) == 0) ]) as $outer
+         | (if ($outer | length) > 0 then $outer else $mine end) | sort_by(.av + "/" + .k) | .[0:1] end;
 {{- end -}}

@@ -143,6 +143,8 @@
           cdNs: ((.metadata.labels["krateo.io/composition-definition-namespace"]) // ""),
           name: (.metadata.name // ""),
           namespace: (.metadata.namespace // ""),
+          av: (.apiVersion // ""),
+          kind: (.kind // ""),
           ready: ([ (.status.conditions // [])[] | select((.type // "") == "Ready") ] | first // {} | (.status // "")),
           # FAILED IS Synced=False ReconcileError, never Ready=False alone: core-provider and
           # oasgen both write Ready=False reason Creating (and Unavailable while the generated
@@ -288,7 +290,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
      | ( if ([ $mine[] | select(.failed) ] | length) > 0 then ([ $mine[] | select(.failed) ][0]
              | { msg, href: ("/resources/" + .namespace + "/ogen.krateo.io/v1alpha1/restdefinitions/" + .name) })
          elif ([ $ins[] | select(.failed) ] | length) > 0 then ([ $ins[] | select(.failed) ][0]
-             | { msg, href: ("/compositions/" + .namespace + "/" + .name) })
+             | { msg, href: ("/compositions/" + .namespace + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)) })
          elif ($cd != null and $cd.failed) then
              { msg: $cd.msg, href: ("/resources/" + $cd.namespace + "/core.krateo.io/v1alpha1/compositiondefinitions/" + $cd.name) }
          elif ($failed and $pr == null) then ([ .[] | select(.syncReason == "ReconcileError") ][0]
@@ -366,7 +368,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
                    elif registerable($cd; $end; $hasReg) then ("/marketplace/" + $chart + "/install")
                    elif $installable then ("/blueprints/" + $cd.namespace + "/" + $chart + "/new")
                    elif ($allReady and $needsCreds) then ("/controller-builder/configure/" + $unconfigured[0].namespace + "/" + $unconfigured[0].name)
-                   elif ($ins | length) > 0 then ("/compositions/" + $ins[0].namespace + "/" + $ins[0].name)
+                   elif ($ins | length) > 0 then ("/compositions/" + $ins[0].namespace + "/" + $ins[0].name + (if (($ins[0].av // "") != "" and ($ins[0].kind // "") != "") then "?apiVersion=" + ($ins[0].av | @uri) + "&kind=" + ($ins[0].kind | @uri) else "" end))
                    elif $cd != null then ("/blueprints/" + $cd.namespace + "/" + $chart)
                    else (($pr.url) // "") end),
          # What the failing object's Synced condition says, as its provider wrote it

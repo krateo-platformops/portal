@@ -1288,7 +1288,7 @@ def _():
 def _():
     one = remote([target('prod-eu')], [placed('ledger', 'prod-eu', 'MirrorFailing', message='forbidden')])
     check('one composition: a row that opens it', [(r['title'], r['tag'], r['href'], r['cta']) for r in one['clusters']['rows']],
-          [('1 composition on prod-eu: copy to cluster failing', 'Copy to cluster failing', f'/compositions/{NS}/ledger', 'Open composition')])
+          [('1 composition on prod-eu: copy to cluster failing', 'Copy to cluster failing', f'/compositions/{NS}/ledger?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic', 'Open composition')])
     check('one composition: the sentence and the message, the last good copy as a token',
           [(r['body'], r['meta']) for r in one['clusters']['rows']],
           [('This platform cannot copy the composition to prod-eu, so this status may be out of date. forbidden', 'ledger · last copied {ago:2026-11-30T09:00:00Z}')])
@@ -1297,7 +1297,7 @@ def _():
                    placed('d', 'prod-eu', 'TargetNotSeeded'), placed('e', 'prod-us', 'MirrorFailing')])
     check('several on one cluster: ONE row for it, one for the other', [(r['title'], r['tone'], r['href']) for r in many['clusters']['rows']],
           [('4 compositions on prod-eu: blueprint not on cluster', 'warn', f'/clusters/{NS}/prod-eu'),
-           ('1 composition on prod-us: copy to cluster failing', 'bad', f'/compositions/{NS}/e')])
+           ('1 composition on prod-us: copy to cluster failing', 'bad', f'/compositions/{NS}/e?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic')])
     check('several on one cluster: the names are capped', many['clusters']['rows'][0]['meta'].startswith('a, b, c and 1 more'), True)
     mixed = remote([target('prod-eu')], [placed('a', 'prod-eu', 'TargetNotSeeded'), placed('b', 'prod-eu', 'MirrorFailing')])
     check('mixed states on one cluster: one row naming that they differ', [(r['title'], r['tag'], r['body']) for r in mixed['clusters']['rows']],
@@ -1309,7 +1309,7 @@ def _():
     check('a cluster that is not registered: the source is on though no cluster is', [s['key'] for s in gone['sources']].count('clusters'), 1)
     scoped = remote([target('prod-eu')], [placed('a', 'prod-eu', 'MirrorFailing', ns='team-a'), placed('b', 'prod-eu', 'MirrorFailing', ns='team-b')],
                     extras={'projects': 'team-a'})
-    check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a'])
+    check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic'])
     check('the scope is carried to the cluster tile\'s page', [s['href'] for s in scoped['sources'] if s['key'] == 'clusters'], ['/clusters?projects=team-a'])
 
 

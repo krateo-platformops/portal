@@ -1371,6 +1371,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-gone.py
 
+      # A link into a composition's page names its kind (?apiVersion=&kind=), and the page loads exactly that
+      # composition: two kinds may share a namespace and name. Over the chart's own jq.
+      - name: Composition links carry the kind, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-link-kind.py
+
       # The clusters pages' Ask Agentiko links. Same shape as the step above and in the same job for the
       # same reason: it needs helm and jq, and it runs the chart's OWN jq rather than a copy, so it is only a
       # gate if CI actually runs it. (It was test-cluster-compositions.py, which also pinned the readiness

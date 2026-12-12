@@ -77,7 +77,7 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.namespace
-      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace, uid: .metadata.uid, compositionId: (.metadata.labels[\"krateo.io/composition-id\"] // .metadata.uid)}]"
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace, uid: .metadata.uid, compositionId: (.metadata.labels[\"krateo.io/composition-id\"] // .metadata.uid), apiVersion: (.apiVersion // \"\"), kind: (.kind // \"\"), managed: [(.status.managed // [])[]? | .path? | strings]}]"
     - name: getEvents
       endpointRef:
         name: sse-proxy-internal-endpoint
@@ -94,7 +94,9 @@ spec:
              events as its own. Emitting no element means the stage simply does not run and the
              card shows its honest empty state. The UUID shape test was already here and is what
              makes the spliced value safe; it now also decides whether to dial at all. */}}
-        iterator: '[ select((.name // "") != "" and (.namespace // "") != "") | (.name as $n | .namespace as $ns | ([(.found // empty) | .. | objects | select(.name? == $n and .namespace? == $ns)] | first | (.uid? // "") | tostring)) as $uid | select($uid | test("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) | { uid: $uid } ]'
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          [ select((.name // "") != "" and (.namespace // "") != "") | (.name as $n | .namespace as $ns | (.apiVersion // "") as $eav | (.kind // "") as $ek | ([(.found // empty) | .. | objects | select(.name? == $n and .namespace? == $ns)] | map({av: (.apiVersion? // ""), k: (.kind? // ""), n: .name, ns: .namespace, paths: ((.managed? // []) | if type == "array" then . else [] end), v: .}) | pickItem(.; $eav; $ek) | first | (.v.uid? // "") | tostring)) as $uid | select($uid | test("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) | { uid: $uid } ]
       {{/* SERVER-SIDE scoping by this composition's own uid (#231). */}}
       {{/* */}}
       {{/* WAS: a static /events?limit=200 scoped CLIENT-SIDE in the final filter. That cannot */}}
@@ -201,9 +203,11 @@ spec:
       {{/* would overwrite the real plural in from_entries. */}}
       filter: '[ .apiresources as $r | $r.resources[]? | select(((.name // "") | test("/")) | not) | {group: (($r.groupVersion // "") | split("/")[0]), kind: (.kind // ""), plural: (.name // "")} | select(.group != "" and .kind != "" and .plural != "") ]'
   filter: |
+    {{- include "compositions.pickItem" . | nindent 4 }}
     (.name) as $n
     | (.namespace) as $ns
-    | ([ .found[]? | select(.name == $n and .namespace == $ns) ][0].compositionId // "") as $cid
+    | (pickItem([ .found[]? | select(.name == $n and .namespace == $ns) | {av: (.apiVersion // ""), k: (.kind // ""), n: .name, ns: .namespace, paths: (.managed // []), v: .} ];
+                (.apiVersion // ""); (.kind // "")) | first | (.v.compositionId // "")) as $cid
     | ( .getEvents | if type == "array" then . elif type == "object" then (.resources // .items // []) else [] end ) as $all
     # IA F7: (group,kind)->plural resolver. Built-in kinds (no CRD) from a small static
     # k8s-scoping map ($builtin); every other kind from per-group discovery (.apiresources).
@@ -229,7 +233,8 @@ spec:
                         # the first-class /compositions detail (mirrors composition-resources'
                         # navHref rule); every other kind → the generic /resources view.
                         | (if ($grp == "composition.krateo.io" and $inm != "" and $ins != "")
-                           then ("/compositions/" + $ins + "/" + $inm)
+                           then ("/compositions/" + $ins + "/" + $inm
+                                 + (if ((.involvedObject.apiVersion // "") != "" and $ik != "") then "?apiVersion=" + (.involvedObject.apiVersion | @uri) + "&kind=" + ($ik | @uri) else "" end))
                            elif ($plural != "" and $inm != "")
                            then ("/resources/" + (if $ins == "" then "cluster" else $ins end) + "/" + $grp + "/" + $ver + "/" + $plural + "/" + $inm)
                            else "" end) as $route

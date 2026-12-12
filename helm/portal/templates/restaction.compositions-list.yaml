@@ -136,6 +136,10 @@ spec:
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{/* A composition's page route. The route carries only {namespace}/{name}, and two compositions of different kinds may share
+         both, so the link names the one it means: ?apiVersion=<group/version>&kind=<Kind>, URL-encoded. A row with no kind
+         links as it always did. */}}
+    def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def why: if .state == "failed" then "failed" elif .state == "degraded" then "degraded" else "drifted" end;
     def unhealthy($order): [ .[] | select(.railState | compositionNeedsAttention) ] | sort_by((.railState as $r | $order | index($r)), .kind, .name) | .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | (.kind // "") + "/" + (.name // "") + " · " + (.ns // "") + " — " + why)) | join(" ");
     (first([.crdsError, .allCompositionsError][] | select(. != null and . != [] and . != "") | errmsg) // "" | cap(300)) as $readError
@@ -351,11 +355,11 @@ spec:
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
-                  routeNs: .ns, routeName: .name } ],
+                  routeNs: .ns, routeName: .name, route: compRoute } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
-                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: ("/compositions/" + .ns + "/" + .name) })),
+                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: compRoute })),
         q: ((.q // "") | tostring),
         projects: ((.projects // "") | tostring)
       }

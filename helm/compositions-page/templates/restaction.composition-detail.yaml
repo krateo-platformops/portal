@@ -130,9 +130,15 @@ spec:
          A match wins over a failed read (another kind's list failing does not unfind it). With no name
          or namespace (snowplow's Phase-1 walk resolves the card with no extras) neither is true. */}}
     def failed: . != null and . != [] and . != "";
+    {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
-    | ([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns) ]) as $hits
+    {{/* WHICH COMPOSITION when two kinds share this name and namespace: the one the link names (?apiVersion and ?kind),
+         else the outermost (_composition-pick.tpl). `found` keeps every one of that name; this picks. */}}
+    | (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+                  | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                     paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits
     | ($hits[0] // {}) as $d
     | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
     | ((.crdsError | failed) or (.foundError | failed) or (((.crds // []) | length) == 0)) as $readFailed
@@ -250,7 +256,9 @@ spec:
         blueprintName: ($cd.name // ""),
         blueprintNamespace: ($cd.ns // ""),
         blueprintHref: (if $cd != null then ("/blueprints/" + $cd.ns + "/" + $cd.name) else "/blueprints" end),
-        diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?ask="
+        {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
+        diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"
+          + (if (($d.apiVersion // "") != "" and ($d.kind // "") != "") then "apiVersion=" + ($d.apiVersion | @uri) + "&kind=" + ($d.kind | @uri) + "&" else "" end) + "ask="
           + (("Diagnose composition \"" + $cn + "\" in namespace \"" + $cns
              + "\": is it healthy? If not, explain what is wrong from its conditions and managed"
              + " resources, and how to fix it.") | @uri))

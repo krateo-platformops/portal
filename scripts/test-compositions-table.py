@@ -134,15 +134,20 @@ row = {
     'railState': 'healthy', 'state': 'healthy', 'ts': '2026-11-04T10:00:00Z', 'uid': 'u1',
 }
 rows = jq(source, {'filtered': [row], 'list': [row]})
-cells = [c['valueKey'] for c in rows[0]]
+# `route` is the one cell that is not a column: the row's complete page route, which rowNavigateTo uses verbatim.
+cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route']
 check('cells match columns in order', cells, columns)
+routes = lambda rs: [c['stringValue'] for c in rs[0] if c['valueKey'] == 'route']
+check('the row route names the composition kind (URL-encoded)', routes(jq(source, {'filtered': [dict(row, av='composition.krateo.io/v1-0-0')], 'list': []})),
+      ['/compositions/krateo-system/portal-agents?apiVersion=composition.krateo.io%2Fv1-0-0&kind=PortalAgents'])
+check('a row with no apiVersion links without a kind', routes(jq(source, {'filtered': [{k: v for k, v in row.items() if k != 'av'}], 'list': []})), ['/compositions/krateo-system/portal-agents'])
 check('coverage cell carries the number', [c['stringValue'] for c in rows[0] if c['valueKey'] == 'coverage'], ['3/121'])
 
 blank = dict(row, coverage='')
 blank_rows = jq(source, {'filtered': [blank], 'list': [blank]})
 check('coverage cell is empty when the RA says blank',
       [c['stringValue'] for c in blank_rows[0] if c['valueKey'] == 'coverage'], [''])
-check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns))
+check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1)
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
 # the values core-provider emits, and the paused pair is the shape seen live on krateo-057.

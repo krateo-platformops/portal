@@ -273,7 +273,8 @@ spec:
              ready: ([ .status.conditions[]? | select(.type == "Ready") ][0].status // "Unknown"),
              synced: ([ .status.conditions[]? | select(.type == "Synced") ][0].status // "Unknown"),
              created: (.metadata.creationTimestamp // ""),
-             navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")),
+             navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
+                       + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
              readyColor: $state }
        ] | sort_by(.created) | reverse) as $comps

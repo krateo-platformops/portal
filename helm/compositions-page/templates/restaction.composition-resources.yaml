@@ -148,7 +148,7 @@ spec:
         iterator: |
           {{- include "portal.fetchableDefs" . | nindent 10 }}
           {{- include "compositions.pickComposition" . | nindent 10 }}
-          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns)[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
+          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
@@ -165,7 +165,7 @@ spec:
         iterator: |
           {{- include "portal.fetchableDefs" . | nindent 10 }}
           {{- include "compositions.pickComposition" . | nindent 10 }}
-          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns)[] | (._getpath | fetchableTarget) ]
+          .name as $n | .namespace as $ns | [ mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))[] | (._getpath | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
@@ -221,7 +221,7 @@ spec:
     def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
     (.name) as $n | (.namespace) as $ns
     | ({"serviceaccounts":"ServiceAccount","configmaps":"ConfigMap","secrets":"Secret","services":"Service","endpoints":"Endpoints","persistentvolumeclaims":"PersistentVolumeClaim","deployments":"Deployment","replicasets":"ReplicaSet","statefulsets":"StatefulSet","daemonsets":"DaemonSet","pods":"Pod","jobs":"Job","cronjobs":"CronJob","clusterroles":"ClusterRole","clusterrolebindings":"ClusterRoleBinding","roles":"Role","rolebindings":"RoleBinding","ingresses":"Ingress","networkpolicies":"NetworkPolicy","namespaces":"Namespace"}) as $kindMap
-    | ( mineOf(.found; $n; $ns) ) as $managed
+    | ( mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed
     # The kind each group's plural is served as (the apiresources stage): "group|plural" -> Kind.
     | ( [ (.apiresources // empty) | .. | objects | select(has("group") and has("kind") and has("plural")) | { key: (.group + "|" + .plural), value: .kind } ] | from_entries ) as $served
     # A child that is NOT THERE: the apiserver's own NotFound for it, among the resources stage's
@@ -496,7 +496,14 @@ spec:
               # The last-mile is now closed for every managed child, whatever its kind.
               navHref: (if ($readable | not) or $forbidden then ""
                         elif ($m._grp == "composition.krateo.io")
-                        then ("/compositions/" + $m._cns + "/" + $m._name)
+                        then ("/compositions/" + $m._cns + "/" + $m._name
+                              {{/* THE LINK NAMES THE KIND. A child composition may share its parent's name and namespace
+                                   (the Vcluster `redi` a SelfserviceKrateo `redi` creates), and the route carries neither
+                                   group nor kind, so the link carries them as ?apiVersion and ?kind: the page then loads
+                                   exactly this composition. The kind is the object's own, else the one discovery serves
+                                   the plural as; with neither, no query, and the page picks the outermost as before. */}}
+                              + (((($obj.rkind // "") | if . == "" then $ek else . end)) as $ck
+                                 | if $ck == "" then "" else ("?apiVersion=" + (($m._grp + "/" + $m._ver) | @uri) + "&kind=" + ($ck | @uri)) end))
                         else ("/resources/" + (if $m._rns == "" then "cluster" else $m._rns end) + "/" + $m._grp + "/" + $m._ver + "/" + $m._kind + "/" + $m._name) end)
             }
             {{/* "Not readable" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key

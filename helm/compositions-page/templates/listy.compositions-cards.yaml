@@ -32,7 +32,7 @@ spec:
       description: '{description}'
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
-      navigateTo: '/compositions/{routeNs}/{routeName}'
+      navigateTo: '{route}'
       color:
         value: '{tone}'
         map:
