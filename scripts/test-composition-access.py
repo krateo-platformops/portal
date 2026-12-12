@@ -43,6 +43,7 @@ URL = 'https://acme.example'
 FUTURE = '2099-11-08T14:00:00Z'
 PAST = '2001-11-08T14:00:00Z'
 AVAILABLE = ('True', 'Available')
+DEGRADED_STATE = ('False', 'Degraded')
 
 
 def render():
@@ -220,17 +221,17 @@ def main():
         sent = jq(items, access(program, **kw))
         return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, CLOCK['now'])]
 
-    check('ready: meta, button, link', mounted(url=URL, plan='trial'), ['meta', 'open', 'url'])
-    check('stale: no button and no link', mounted(api='False', url=URL, plan='trial'), ['meta', 'plain-url', 'message'])
-    check('url unrefreshed: no button and no link', mounted(api='True', url=URL, plan='trial', unrefreshedFields=['url']),
-          ['meta', 'plain-url', 'message'])
-    check('partial, address fresh: meta, button, link',
+    check('ready: the address row (the address once, the button beside it), then the plan; no alert on a healthy card', mounted(url=URL, plan='trial'), ['address', 'meta'])
+    check('stale: the address row (no button) and the alert', mounted(api='False', url=URL, plan='trial'), ['address', 'alert', 'meta'])
+    check('url unrefreshed: the address row (no button) and the alert', mounted(api='True', url=URL, plan='trial', unrefreshedFields=['url']),
+          ['address', 'alert', 'meta'])
+    check('partial, address fresh: the address row and the plan, no alert',
           mounted(api='False', api_reason='ApiPartiallyResolved', url=URL, plan='trial', unrefreshedFields=['plan']),
-          ['meta', 'open', 'url'])
+          ['address', 'meta'])
     check('ended: nothing to open, and it says so', mounted(url=URL, plan='trial', expiresAt=PAST), ['meta', 'ended'])
-    check('before the deadline: the Button and the link, not the ended message', mounted(url=URL, plan='trial', expiresAt=FUTURE), ['meta', 'open', 'url'])
+    check('before the deadline: the address row, not the ended message', mounted(url=URL, plan='trial', expiresAt=FUTURE), ['address', 'meta'])
     check('no deadline: nothing is ever timed', [i for i in jq(items, access(program, url=URL, plan='team', expiresAt='')) if 'showUntil' in i or 'showFrom' in i], [])
-    check('setting up: no address', mounted(ready=('False', 'Creating'), plan='trial'), ['meta', 'message'])
+    check('setting up: no address, the alert says so', mounted(ready=('False', 'Creating'), plan='trial'), ['alert', 'meta'])
     for kw in ({'url': URL, 'plan': 'trial'}, {'api': 'False', 'url': URL}, {'url': URL, 'expiresAt': PAST, 'plan': 'p'}):
         for item in jq(items, access(program, **kw)):  # as sent: every item, before the browser takes any away
             check('every item is declared', item['resourceRefId'] in declared, True)
@@ -239,7 +240,7 @@ def main():
     sent = jq(items, access(program, url=URL, plan='trial', expiresAt='2026-12-02T12:00:00Z'))
     data = access(program, url=URL, plan='trial', expiresAt='2026-12-02T12:00:00Z')['access']
     for label, at, want_items, want_plan, want_color, want_when in [
-            ('1 ms before', '2026-12-02T11:59:59.999+00:00', ['meta', 'open', 'url'], 'plan: trial', 'blue', 'ends 2 Dec, 12:00 UTC'),
+            ('1 ms before', '2026-12-02T11:59:59.999+00:00', ['address', 'meta'], 'plan: trial', 'blue', 'ends 2 Dec, 12:00 UTC'),
             ('at the instant', '2026-12-02T12:00:00+00:00', ['meta', 'ended'], 'Trial ended', 'gray', 'ended 2 Dec, 12:00 UTC'),
             ('1 ms after', '2026-12-02T12:00:00.001+00:00', ['meta', 'ended'], 'Trial ended', 'gray', 'ended 2 Dec, 12:00 UTC')]:
         now = datetime.fromisoformat(at)
@@ -261,9 +262,47 @@ def main():
     ended = next((d for d in docs if d.get('metadata', {}).get('name') == 'composition-detail-access-ended'), None)
     check('the ended message is a widget, in the old words', ended and ended['spec']['widgetData']['text'], 'This has ended, so there’s nothing to open.')
 
-    # The plain address must not be a widget that links it.
-    plain = named(docs, 'composition-detail-access-plain-url')
-    check('the plain address is not a Paragraph', plain['kind'], 'Descriptions')
+    # THE ADDRESS IS ONE COPYABLE LINE (it was the button and a bare link, the same address twice). It is a Paragraph with
+    # `copyable`, never a widget that links it, and the Button is beside it only when the gate passed.
+    address = named(docs, 'composition-detail-access-address')
+    ids = unwrap(next(t['expression'] for t in address['spec']['widgetDataTemplate'] if t['forPath'] == 'items'))
+    row = lambda **kw: [i['resourceRefId'].removeprefix('composition-detail-access-') for i in jq(ids, access(program, **kw))]  # noqa: E731
+    check('the address row: the address, and the Button only on an open address', (row(url=URL), row(api='False', url=URL), row(url='http://x.example')), (['url', 'open'], ['url'], ['url']))
+    link = named(docs, 'composition-detail-access-url')
+    check('the address is a copyable Paragraph', (link['kind'], link['spec']['widgetData'].get('copyable')), ('Paragraph', True))
+    text = unwrap(next(t['expression'] for t in link['spec']['widgetDataTemplate'] if t['forPath'] == 'text'))
+    check('the address line reads the gated url, else the plain one (a stale address can be copied, not opened)',
+          (jq(text, {'access': {'url': URL, 'plainUrl': ''}}), jq(text, {'access': {'url': '', 'plainUrl': 'http://x.example'}})), (URL, 'http://x.example'))
+    check('the bare-link, message, note and plain-address widgets are gone', [n for n in ('plain-url', 'message', 'note') if any(d.get('metadata', {}).get('name') == f'composition-detail-access-{n}' for d in docs)], [])
+
+    # THE STATE, as a code: the Alert says the reason in the person's language, and a healthy card says nothing.
+    def alert(**kw):
+        a = timeswitch.resolve_tree(access(program, **kw)['access'], CLOCK['now'])
+        return {'state': a['state'], 'params': a['messageParams']}
+    state_cases = [
+        ('healthy: no state, no key', {'url': URL, 'plan': 'trial'}, ('', '', {})),
+        ('setting up', {'ready': ('False', 'Creating'), 'plan': 'trial'}, ('creating', 'app.compositions.access-message.creating', {})),
+        ('paused', {'ready': ('True', 'ReconcilePaused'), 'url': URL}, ('paused', 'app.compositions.access-message.paused', {})),
+        ('stale', {'api': 'False', 'url': URL}, ('stale', 'app.compositions.access-message.stale', {})),
+        ('degraded and serving', {'ready': ('False', 'Degraded'), 'url': URL}, ('degraded', 'app.compositions.access-message.degraded', {})),
+        ('unhealthy workloads', {'url': URL, 'workloadHealthy': False}, ('workloads', 'app.compositions.access-message.workloads', {})),
+        ('not ready carries its reason, verbatim, as the parameter', {'ready': ('False', 'Unavailable'), 'url': URL}, ('not-ready', 'app.compositions.access-message.not-ready', {'reason': 'Unavailable'})),
+        ('not https', {'url': 'http://acme.example'}, ('not-https', 'app.compositions.access-message.not-https', {})),
+        ('unconfirmed', {'ready': ('Unknown', 'ZeroEvidence'), 'url': URL}, ('unconfirmed', 'app.compositions.access-message.unconfirmed', {})),
+    ]
+    for label, kw, want in state_cases:
+        got = alert(**kw)
+        check(f'state: {label}', (got['state'], got['params']), (want[0], want[2]))
+    check('state: the English message still says the same words as the key (the fallback)', access(program, ready=('False', 'Unavailable'), url=URL)['access']['message'], 'Unavailable. This address won’t work until it’s back.')
+    alert_doc = named(docs, 'composition-detail-access-alert')
+    key_expr = unwrap(next(t['expression'] for t in alert_doc['spec']['widgetDataTemplate'] if t['forPath'] == 'titleKey'))
+    for label, kw, want in state_cases[1:]:
+        shown = {'access': access(program, **kw)['access']}
+        check(f'the Alert names the catalog key of its state: {label}', jq(key_expr, shown), want[1])
+    type_expr = unwrap(next(t['expression'] for t in alert_doc['spec']['widgetDataTemplate'] if t['forPath'] == 'type'))
+    check('the Alert is info while setting up and a warning otherwise', (jq(type_expr, {'access': {'state': 'creating'}}), jq(type_expr, {'access': {'state': 'stale'}})), ('info', 'warning'))
+    note = unwrap(next(t['expression'] for t in alert_doc['spec']['widgetDataTemplate'] if t['forPath'] == 'details'))
+    check('the chart\'s own message of a degraded composition is the Alert\'s details, verbatim', jq(note, access(program, ready=DEGRADED_STATE, ready_message='cache: 0 of 2 replicas ready', url=URL)), 'cache: 0 of 2 replicas ready')
 
     # The Button reads the gated url, never status.url.
     button = named(docs, 'composition-detail-access-open')

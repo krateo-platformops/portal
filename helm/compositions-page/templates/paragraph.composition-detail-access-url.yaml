@@ -13,8 +13,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    code: true
+    copyable: true
   widgetDataTemplate:
     - forPath: text
-      expression: '${ .access.url // "" }'
+      expression: '${ if (.access.url // "") != "" then .access.url else (.access.plainUrl // "") end }'
   resourcesRefs:
     items: []

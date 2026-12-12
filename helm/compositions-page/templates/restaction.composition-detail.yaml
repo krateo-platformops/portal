@@ -212,6 +212,16 @@ spec:
     | ($serving and ($stale | not) and ($url | startswith("https://"))) as $open
     | (if $end == null then "" else
          (($end | strftime("%d") | ltrimstr("0")) + " " + ($end | strftime("%b, %H:%M")) + " UTC") end) as $when
+    | (if $creating then "creating"
+       elif $url == "" then ""
+       elif $paused then "paused"
+       elif $stale then "stale"
+       elif $degraded and $open then "degraded"
+       elif ($ready.status // "") == "False" and ($degraded | not) then "not-ready"
+       elif $open and $st.workloadHealthy == false then "workloads"
+       elif $open then ""
+       elif $serving then "not-https"
+       else "unconfirmed" end) as $mstate
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -226,16 +236,19 @@ spec:
           planColor: (if $endsAt == "" then "blue" else ("{until:" + $endsAt + "|blue}{from:" + $endsAt + "|gray}") end),
           when: (if $when == "" then "" else ("{until:" + $endsAt + "|ends}{from:" + $endsAt + "|ended} " + $when) end),
           note: (if $degraded and $open then (($ready.message // "") | tostring) else "" end),
-          message: (
-            if $creating then "Setting up. The link appears here when it’s ready."
-            elif $url == "" then ""
-            elif $paused then "Reconciliation is paused, so this address can’t be confirmed."
-            elif $stale then "The address couldn’t be refreshed, so this one may be out of date."
-            elif $degraded and $open then "Some parts aren’t ready, so parts of it may not respond."
-            elif ($ready.status // "") == "False" and ($degraded | not) then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
-            elif $open and $st.workloadHealthy == false then "Some workloads are unhealthy, so parts of it may not respond."
-            elif $open then ""
-            elif $serving then "This address isn’t https, so it can’t be opened from here."
+          {{/* THE STATE: which of the words below the card says, as a CODE (so the page can say it in the person's language:
+               the page maps it to the catalog key app.compositions.access-message.<state>, with `reason` as its one parameter). "" is a card with
+               nothing to say, a healthy one: no label, no pill, no line. `message` is the same words in English, the fallback. */}}
+          state: $mstate,
+          messageParams: (if $mstate == "not-ready" then {reason: (if $reason == "" then "Not ready" else $reason end)} else {} end),
+          message: ($mstate | if . == "" then ""
+            elif . == "creating" then "Setting up. The link appears here when it’s ready."
+            elif . == "paused" then "Reconciliation is paused, so this address can’t be confirmed."
+            elif . == "stale" then "The address couldn’t be refreshed, so this one may be out of date."
+            elif . == "degraded" then "Some parts aren’t ready, so parts of it may not respond."
+            elif . == "not-ready" then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
+            elif . == "workloads" then "Some workloads are unhealthy, so parts of it may not respond."
+            elif . == "not-https" then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
         cluster: $cluster,

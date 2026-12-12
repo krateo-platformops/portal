@@ -99,6 +99,12 @@ MUTATIONS = [
     ('the section is after the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
      '(if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ]',
      '[ { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ]', ['placement']),
+    ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
+    ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag']),
+    ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
+    ('the quota widths removed', 'card.dashboard-tenants.yaml', '      width: 176\n    - valueKey: memory', '    - valueKey: memory', ['click']),
+    ('the namespace is no chip', 'card.dashboard-tenants.yaml', 'secondaryVariant: "chip" }', 'secondaryVariant: "line" }', ['tenant naming']),
+    ('warnings are plain numbers', 'card.dashboard-tenants.yaml', 'pill("warning"; .warning; "orange")', 'num("warning"; .warning; "orange")', ['counts']),
     ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
     ('a part of a tenant selects it', 'restaction.dashboard-tenants.yaml', '$picked == ($nss | sort)),', '($picked | length) > 0 and all($picked[]; . as $p | $nss | index($p) != null)),', ['selected']),
     ('the link goes to the first ten, not the rest', 'restaction.dashboard-tenants.yaml', '$all[cap:][].namespaces[]', '$all[0:cap][].namespaces[]', ['cap']),
@@ -336,9 +342,15 @@ def _():
     check('admin: shown, with rows', (out['admin'], out['show'], out['state']), (True, True, 'rows'))
     check('admin: the section places its card', placed_card(out), ['dashboard-tenants-card'])
     card = resolved('dashboard-tenants-card', 'Card', out)
-    check('admin: the card is titled and says how many tenants', (card['title'], card['extra'], [i['resourceRefId'] for i in card['items']]),
-          ('Tenants', '2 tenants · quota now, not over time', ['dashboard-tenants-body']))
-    check('admin: the body is the table and its footnote', body_ids(out), ['dashboard-tenants-table', 'dashboard-tenants-footnote'])
+    check('admin: the card is titled', (card['title'], [i['resourceRefId'] for i in card['items']]), ('Tenants', ['dashboard-tenants-body']))
+    check('admin: the summary is a catalog message and the count is its parameter (a keyed field is never computed, so the literal beside it is the fallback)',
+          (card['extraKey'], card['extraParams'], card['extra']), ('app.dashboard.tenants.summary', {'count': 2}, 'Tenants · quota now, not over time'))
+    check('admin: the body is the table alone: the footnote is no paragraph under it', body_ids(out), ['dashboard-tenants-table'])
+    check('admin: the footnote is the card\'s tooltip, a catalog message, with its English fallback beginning as it did',
+          (card['tooltipKey'], card['tooltip'].startswith('Sorted by Critical, then Warning.')), ('app.dashboard.tenants.footnote', True))
+    check('admin: no footnote Paragraph is left in the chart', [d['metadata']['name'] for d in DASH if d.get('kind') == 'Paragraph' and 'footnote' in d['metadata']['name']], [])
+    empty = resolved('dashboard-tenants-card', 'Card', tenants([ns_obj('plain')], []))
+    check('admin: with no tenants the summary says 0', empty['extraParams'], {'count': 0})
 
 
 @case('not an admin')
@@ -366,11 +378,11 @@ def _():
     check('counts: one tenant\'s compositions are not another\'s', [r['ok'] for r in out['rows'] if r['name'] == 'globex'], [1])
     c = cells(out)
     acme = next(r for r in c if r['tenant']['stringValue'] == 'acme')
-    check('counts: Warning above 0 is orange, Critical red, Unknown and Paused neutral, OK neutral',
-          [(k, acme[k]['stringValue'], acme[k].get('color')) for k in ('ok', 'warning', 'critical', 'unknown', 'paused')],
-          [('ok', '2', None), ('warning', '6', 'orange'), ('critical', '4', 'red'), ('unknown', '2', None), ('paused', '2', None)])
+    check('counts: Warning above 0 is an orange tag, Critical a red tag, Unknown, Paused and OK plain numbers',
+          [(k, acme[k]['kind'], acme[k]['stringValue'], acme[k].get('color')) for k in ('ok', 'warning', 'critical', 'unknown', 'paused')],
+          [('ok', 'jsonSchemaType', '2', None), ('warning', 'tag', '6', 'orange'), ('critical', 'tag', '4', 'red'), ('unknown', 'jsonSchemaType', '2', None), ('paused', 'jsonSchemaType', '2', None)])
     globex = next(r for r in c if r['tenant']['stringValue'] == 'globex')
-    check('counts: a zero is quiet (faint), never red or orange', [(k, globex[k].get('color')) for k in ('warning', 'critical', 'unknown', 'paused')], [(k, 'faint') for k in ('warning', 'critical', 'unknown', 'paused')])
+    check('counts: a zero is quiet (a plain faint 0), never a tag, red or orange', [(k, globex[k]['kind'], globex[k].get('color')) for k in ('warning', 'critical', 'unknown', 'paused')], [(k, 'jsonSchemaType', 'faint') for k in ('warning', 'critical', 'unknown', 'paused')])
 
 
 @case('same states as the Health card')
@@ -403,7 +415,10 @@ def _():
           [(r['name'], r['namespaces'], r['ok'], r['critical']) for r in out['rows']],
           [('acme', ['tenant-a1', 'tenant-a2'], 5, 1), ('tenant-bare', ['tenant-bare'], 1, 0)])
     first = cells(out)[0]
-    check('naming: the tenant cell carries its Namespaces beneath', (first['tenant']['stringValue'], first['tenant']['secondaryText']), ('acme', 'tenant-a1, tenant-a2'))
+    check('naming: the tenant cell is the name with its first Namespace as a chip beside it, +N for the rest, the full list on hover',
+          (first['tenant']['stringValue'], first['tenant']['secondaryText'], first['tenant']['secondaryVariant'], first['tenant']['tooltip']), ('acme', 'tenant-a1 +1', 'chip', 'tenant-a1, tenant-a2'))
+    single = cells(out)[1]
+    check('naming: one Namespace is the chip alone, with no +N and no tooltip', (single['tenant']['secondaryText'], 'tooltip' in single['tenant']), ('tenant-bare', False))
 
 
 @case('sort')
@@ -425,17 +440,18 @@ def _():
     out = tenants(ns, cs)
     check('cap: ten rows of twelve, and the count of the rest', (len(out['rows']), out['total'], out['more']), (10, 12, 2))
     check('cap: the table has ten rows', len(cells(out)), 10)
-    check('cap: the body places the link to the rest between the table and the footnote', body_ids(out), ['dashboard-tenants-table', 'dashboard-tenants-more', 'dashboard-tenants-footnote'])
+    check('cap: the body places the link to the rest after the table', body_ids(out), ['dashboard-tenants-table', 'dashboard-tenants-more'])
     more = resolved('dashboard-tenants-more', 'Button', out)
     rest = sorted(r for r in names if f't{names.index(r):02d}' not in [row['name'] for row in out['rows']])
     check('cap: the link says how many are left and goes to the dashboard scoped to their Namespaces, comma-joined',
           (more['label'], more['actions']['navigate'][0]['path'], more['type']),
-          ('and 2 more tenants →', '/dashboard?projects=' + ','.join(f'tenant-{n}' for n in rest).replace(',', '%2C'), 'link'))
-    check('cap: the summary counts all twelve', resolved('dashboard-tenants-card', 'Card', out)['extra'], '12 tenants · quota now, not over time')
+          ('and more tenants →', '/dashboard?projects=' + ','.join(f'tenant-{n}' for n in rest).replace(',', '%2C'), 'link'))
+    check('cap: the link\'s words are a catalog message with the count (the literal beside it is the fallback)', (more['labelKey'], more['labelParams'], more['label']), ('app.dashboard.tenants.more', {'count': 2}, 'and more tenants →'))
+    check('cap: the summary counts all twelve', resolved('dashboard-tenants-card', 'Card', out)['extraParams'], {'count': 12})
     out = tenants(ns[:10], cs[:10])
-    check('cap: exactly ten is ten rows, no link, and no route to the rest', (len(out['rows']), out['more'], out['moreRoute'], body_ids(out)), (10, 0, '', ['dashboard-tenants-table', 'dashboard-tenants-footnote']))
+    check('cap: exactly ten is ten rows, no link, and no route to the rest', (len(out['rows']), out['more'], out['moreRoute'], body_ids(out)), (10, 0, '', ['dashboard-tenants-table']))
     out = tenants(ns[:11], cs[:11])
-    check('cap: eleven leaves one, singular', resolved('dashboard-tenants-more', 'Button', out)['label'], 'and 1 more tenant →')
+    check('cap: eleven leaves one', resolved('dashboard-tenants-more', 'Button', out)['labelParams'], {'count': 1})
 
 
 @case('quota sum')
@@ -446,19 +462,32 @@ def _():
           quota('tenant-b', {'pods': '5'}, {'pods': '1'})]
     out = tenants(ns, comps('tenant-a1', healthy=1) + comps('tenant-b', healthy=1), qs)
     acme = next(r for r in out['rows'] if r['name'] == 'acme')
-    check('quota sum: used and limit are summed over the tenant\'s Namespaces', (acme['cpu']['text'], acme['memory']['text']), ('3.5 of 8 cores', '7 of 16 GiB'))
-    check('quota sum: no namespace past 90% is not flagged', (acme['cpu']['hi'], acme['memory']['hi']), (False, False))
+    check('quota sum: used and limit are summed over the tenant\'s Namespaces, as numbers (cores, bytes)',
+          (acme['cpu']['used'], acme['cpu']['hard'], acme['memory']['used'], acme['memory']['hard']), (3.5, 8, 7 * 1024 ** 3, 16 * 1024 ** 3))
+    check('quota sum: the reading is words-free, in the unit the column header names (cores, GiB)', (acme['cpu']['reading'], acme['memory']['reading']), ('3.5 / 8', '7 / 16'))
+    check('quota sum: no namespace past 90% is neither high nor full', (acme['cpu']['hi'], acme['cpu']['full'], acme['memory']['hi'], acme['memory']['full']), (False, False, False, False))
     bare = next(r for r in out['rows'] if r['name'] == 'bare')
-    check('quota sum: a tenant whose quotas limit neither says "No quota"', (bare['cpu']['text'], bare['memory']['text'], bare['cpu']['state']), ('No quota', 'No quota', 'none'))
+    check('quota sum: a tenant whose quotas limit neither is `none`, with no reading and no numbers',
+          (bare['cpu']['state'], bare['cpu']['reading'], bare['cpu']['used'], bare['cpu']['hard'], bare['memory']['state']), ('none', '', None, None, 'none'))
     # The tightest quota of a Namespace is the one counted, never both.
     qs2 = [quota('tenant-a1', {'requests.cpu': '8'}, {'requests.cpu': '1'}, 'wide'), quota('tenant-a1', {'requests.cpu': '2'}, {'requests.cpu': '1'}, 'tight')]
     out = tenants(ns[:1], comps('tenant-a1', healthy=1), qs2)
-    check('quota sum: the tightest quota of a Namespace stands for it', out['rows'][0]['cpu']['text'], '1 of 2 cores')
+    check('quota sum: the tightest quota of a Namespace stands for it', out['rows'][0]['cpu']['reading'], '1 / 2')
     out = tenants(ns[:1], comps('tenant-a1', healthy=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
-    check('quota sum: a core is singular; none used is 0', (out['rows'][0]['cpu']['text'], out['rows'][0]['memory']['text']), ('0.5 of 1 core', '0 of 16 GiB'))
+    row = out['rows'][0]
+    check('quota sum: a quota with something used is `used`, one with nothing used is `zero` and reads 0 / 16', (row['cpu']['state'], row['cpu']['reading'], row['memory']['state'], row['memory']['reading']), ('used', '0.5 / 1', 'zero', '0 / 16'))
     out = tenants(ns[:1], comps('tenant-a1', healthy=1), [], errors={'quotasError': ERR403})
-    check('quota sum: a failed quota read is said on the cell and the row stays',
-          (len(out['rows']), out['rows'][0]['cpu']['text'], out['rows'][0]['memory']['state']), (1, 'Quota could not be read', 'unreadable'))
+    check('quota sum: a failed quota read is `unreadable` on both cells and the row stays',
+          (len(out['rows']), out['rows'][0]['cpu']['state'], out['rows'][0]['memory']['state']), (1, 'unreadable', 'unreadable'))
+    # THE BRAGHETTOS CASE (demo, 12-12): no quota on CPU, a memory quota with nothing used. They are two different things and
+    # read as two: a dash, and 0 / 16 with an empty bar. Never a blank beside a bare "0".
+    out = tenants([ns_obj('tenant-braghettos', 'true', 'braghettos')], [], [quota('tenant-braghettos', {'requests.memory': '16Gi'}, {'requests.memory': '0'})])
+    row = out['rows'][0]
+    check('quota sum (braghettos): CPU has no quota, Memory has one with nothing used', (row['cpu']['state'], row['memory']['state'], row['memory']['used'], row['memory']['reading']), ('none', 'zero', 0, '0 / 16'))
+    c = cells(out)[0]
+    check('quota sum (braghettos): CPU is a quiet dash, Memory an empty meter reading 0 / 16 (the same words as every quota)',
+          [(c['cpu']['kind'], c['cpu']['stringValue'], c['cpu'].get('color')), (c['memory']['kind'], c['memory']['stringValue'], c['memory']['label'], c['memory'].get('color'))],
+          [('jsonSchemaType', '—', 'faint'), ('meter', '0', '0 / 16', None)])
 
 
 @case('quota flag')
@@ -468,20 +497,29 @@ def _():
           quota('tenant-z', {'requests.cpu': '10', 'requests.memory': '10Gi'}, {'requests.cpu': '9', 'requests.memory': '9500Mi'})]
     out = tenants(ns, comps('tenant-a1', healthy=1), qs)
     acme = next(r for r in out['rows'] if r['name'] == 'acme')
-    check('quota flag: ONE Namespace past 90% flags the tenant though the sum is at 11%', (acme['cpu']['hi'], acme['cpu']['text']), (True, '4.8 of 44 cores'))
+    check('quota flag: ONE Namespace past 90% flags the tenant though the sum is at 11%', (acme['cpu']['hi'], acme['cpu']['reading']), (True, '4.8 / 44'))
     zed = next(r for r in out['rows'] if r['name'] == 'zed')
     check('quota flag: exactly 90% is not past it; 95% is', (zed['cpu']['hi'], zed['memory']['hi']), (False, True))
     c = {r['tenant']['stringValue']: r for r in cells(out)}
     check('quota flag: a quota cell is a meter, orange when flagged and neutral when not',
           [(c['acme']['cpu']['kind'], c['acme']['cpu'].get('color')), (c['zed']['cpu']['kind'], c['zed']['cpu'].get('color'))],
           [('meter', 'orange'), ('meter', None)])
-    check('quota flag: the bar is filled to used/limit, summed (11%, 90%), the reading above it, the tooltip saying why it is orange',
+    check('quota flag: the bar is filled to used/limit, summed (11%, 90%), the reading above it with no words, the tooltip the percent alone',
           [(c[t]['cpu']['stringValue'], c[t]['cpu']['label'], c[t]['cpu']['tooltip']) for t in ('acme', 'zed')],
-          [('11', '4.8 of 44 cores', '11% of the limit; one of its Namespaces has passed 90%'), ('90', '9 of 10 cores', '90% of the limit')])
-    out = tenants(ns[:1], comps('tenant-a1', healthy=1), [quota('tenant-a1', {'requests.cpu': '1'}, {'requests.cpu': '3'})])
-    check('quota flag: a bar never fills past 100%', cells(out)[0]['cpu']['stringValue'], '100')
+          [('11', '4.8 / 44', '11%'), ('90', '9 / 10', '90%')])
+    # FULL: a namespace at its limit is red, ahead of orange, and a roomy namespace beside it does not hide it.
+    qs = [quota('tenant-a1', {'requests.cpu': '4'}, {'requests.cpu': '4'}), quota('tenant-a2', {'requests.cpu': '40'}, {'requests.cpu': '1'}), quota('tenant-z', {'requests.cpu': '1'}, {'requests.cpu': '3'})]
+    out = tenants(ns, comps('tenant-a1', healthy=1), qs)
+    acme = next(r for r in out['rows'] if r['name'] == 'acme')
+    zed = next(r for r in out['rows'] if r['name'] == 'zed')
+    check('quota flag: a Namespace at its limit makes the tenant full (and high), though the sum is at 11%; over the limit is full', (acme['cpu']['full'], acme['cpu']['hi'], zed['cpu']['full']), (True, True, True))
+    c = {r['tenant']['stringValue']: r for r in cells(out)}
+    check('quota flag: full is red, not orange, and the bar never fills past 100%', [(c['acme']['cpu'].get('color'), c['zed']['cpu'].get('color'), c['zed']['cpu']['stringValue'])], [('red', 'red', '100')])
     out = tenants(ns[:1], comps('tenant-a1', healthy=1), [])
-    check('quota flag: no quota is muted text, not an empty bar', (cells(out)[0]['cpu']['kind'], cells(out)[0]['cpu']['stringValue'], cells(out)[0]['cpu'].get('color')), ('jsonSchemaType', 'No quota', 'faint'))
+    check('quota flag: no quota is a quiet dash, not an empty bar and not words', (cells(out)[0]['cpu']['kind'], cells(out)[0]['cpu']['stringValue'], cells(out)[0]['cpu'].get('color')), ('jsonSchemaType', '—', 'faint'))
+    out = tenants(ns[:1], comps('tenant-a1', healthy=1), [], errors={'quotasError': ERR403})
+    cell = cells(out)[0]['cpu']
+    check('quota flag: an unreadable quota says so, as a catalog message with its English fallback', (cell['stringValue'], cell['stringValueKey']), ('Quota could not be read', 'app.dashboard.tenants.quota-unreadable'))
 
 
 @case('empty')
@@ -515,6 +553,9 @@ def _():
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
     check('click: the columns, in the order of the mockup', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
+    cols = {c['valueKey']: c for c in table['columns']}
+    check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (176, 176))
+    check('columns: the unit is in the header, the readings carry none', (cols['cpu']['title'], cols['memory']['title']), ('CPU (cores)', 'Memory (GiB)'))
 
 
 def strict(schema):
