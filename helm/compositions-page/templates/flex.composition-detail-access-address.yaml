@@ -26,7 +26,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-access-url" } ] + (if .access.open then [ { resourceRefId: "composition-detail-access-open" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-access-url" } ] + (if .access.open then [ { resourceRefId: (if .access.hasLabel then "composition-detail-access-open" else "composition-detail-access-open-default" end) } ] else [] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-access-url
@@ -38,6 +38,12 @@ spec:
       - id: composition-detail-access-open
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-access-open-default
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-open-default
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

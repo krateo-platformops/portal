@@ -1,0 +1,22 @@
+{{/* The plan after its deadline ("Trial ended"), shown from the deadline on (showFrom on the item). */}}
+kind: Tag
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-plan-ended
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: ended
+    labelKey: app.compositions.access-plan.ended
+    color: gray
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { plan: (.access.planTitle // "") } }'
+  resourcesRefs:
+    items: []

@@ -1,4 +1,5 @@
-{{/* Mounted only when composition-detail's access.open is true. navigate opens an http(s) address */}}
+{{/* The button with the BLUEPRINT'S OWN label (status.urlLabel, e.g. "Open your Krateo"): that text is the blueprint's, so it is shown as written, never keyed. A blueprint that
+     names none gets composition-detail-access-open-default, whose word is a catalog message. Mounted only when composition-detail's access.open is true. navigate opens an http(s) address */}}
 {{/* in a new tab (navigateOrExternal), and the gate has already required https://. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1

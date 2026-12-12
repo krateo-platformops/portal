@@ -23,8 +23,11 @@ spec:
     - forPath: items
       expression: >-
         ${ .access as $a
-        | (if $a.plan != "" then [ { resourceRefId: "composition-detail-access-plan" } ] else [] end)
-        + (if $a.when != "" then [ { resourceRefId: "composition-detail-access-when" } ] else [] end) }
+        | ($a.endsAt // "") as $e
+        | (if $e == "" then {} else { showUntil: $e } end) as $until
+        | (if $e == "" then null else { showFrom: $e } end) as $from
+        | (if ($a.planName // "") != "" then [ ({ resourceRefId: "composition-detail-access-plan" } + $until) ] + (if $from == null then [] else [ ({ resourceRefId: "composition-detail-access-plan-ended" } + $from) ] end) else [] end)
+        + (if $e != "" then [ ({ resourceRefId: "composition-detail-access-when" } + $until), ({ resourceRefId: "composition-detail-access-when-ended" } + $from) ] else [] end) }
   resourcesRefs:
     items:
       - id: composition-detail-access-plan
@@ -33,9 +36,21 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: tags
         verb: GET
+      - id: composition-detail-access-plan-ended
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-plan-ended
+        namespace: {{ $.Values.namespace }}
+        resource: tags
+        verb: GET
       - id: composition-detail-access-when
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access-when
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-access-when-ended
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-when-ended
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

@@ -40,7 +40,7 @@ spec:
         | (if $e == "" then {} else { showUntil: $e } end) as $live
         | (if ($a.url // "") != "" or ($a.plainUrl // "") != "" then [ ({ resourceRefId: "composition-detail-access-address" } + $live) ] else [] end)
         + (if ($a.message // "") != "" then [ ({ resourceRefId: "composition-detail-access-alert" } + $live) ] else [] end)
-        + (if $a.plan != "" or $a.when != "" then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
+        + (if ($a.planName // "") != "" or $e != "" then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
         + (if $e != "" then [ { resourceRefId: "composition-detail-access-ended", showFrom: $e } ] else [] end) }
   resourcesRefs:
     items:
