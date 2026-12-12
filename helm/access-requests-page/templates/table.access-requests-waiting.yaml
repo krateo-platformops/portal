@@ -1,4 +1,14 @@
-{{/* The Pending requests, oldest first, each row with Approve and Reject.
+{{/* The requests waiting for a decision, oldest first: the Pending ones, and the Approved ones that wait for the prior-trial choice
+     (phase AwaitingPriorTrialChoice, identity-lifecycle #82: nothing is created until it is made). Each row has the actions that fit it, by
+     `visibleWhenKey` (frontend-crds >= 1.8.187): a cell no column shows says "true" or "false".
+       - no expired trial of the username (`actPlain`):    Approve, Reject
+       - an expired trial (status.priorTrial.expiredAt)
+         or already awaiting the choice (`actChoice`):     New trial, Standard plan, Reject
+     A choice is part of the approval: ONE merge PATCH of {spec:{decision:Approved, priorTrialChoice:newTrial|standard}}, like a decision, with
+     the same confirmation and refusal. On an awaiting row the decision is already Approved, so the patch changes only the choice. Reject stays on every
+     row. The "Previous trial expired" column is the date of status.priorTrial.expiredAt (a time the browser writes, format date), and the
+     phase tag has a Status column of its own, so a date column never holds a state.
+
 
      A DECISION IS ONE WRITE: a merge PATCH of {"spec":{"decision":"Approved"|"Rejected"}} on that row's AccessRequest, sent with the signed-in
      person's own credential (never a service account), with Content-Type application/merge-patch+json. The access.krateo.io/decided-by and
@@ -48,6 +58,15 @@ spec:
     - actionId: approve
       label: Approve
       labelKey: app.access-requests.actions.approve
+      visibleWhenKey: actPlain
+    - actionId: approveNewTrial
+      label: New trial
+      labelKey: app.access-requests.actions.new-trial
+      visibleWhenKey: actChoice
+    - actionId: approveStandard
+      label: Standard plan
+      labelKey: app.access-requests.actions.standard-plan
+      visibleWhenKey: actChoice
     - actionId: reject
       label: Reject
       labelKey: app.access-requests.actions.reject
@@ -56,12 +75,22 @@ spec:
     - valueKey: username
       title: Username
       titleKey: app.access-requests.table.column-username
+    - valueKey: priorExpired
+      title: Previous trial expired
+      titleKey: app.access-requests.table.column-prior-expired
+      width: 190
+    - valueKey: status
+      title: Status
+      titleKey: app.access-requests.table.column-status
+      width: 210
     - valueKey: person
       title: Name
       titleKey: app.access-requests.table.column-name
+      minWidth: 120
     - valueKey: email
       title: Email
       titleKey: app.access-requests.table.column-email
+      minWidth: 190
     - valueKey: company
       title: Company
       titleKey: app.access-requests.table.column-company
@@ -106,6 +135,58 @@ spec:
         errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
         loading:
           display: true
+      - id: approveNewTrial
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+            priorTrialChoice: newTrial
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Approve with a new trial?
+          titleKey: app.access-requests.prior-trial.new-trial-title
+          message: Krateo creates the account. The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider.
+          messageKey: app.access-requests.prior-trial.new-trial-message
+          okLabel: Approve with a new trial
+          okLabelKey: app.access-requests.prior-trial.new-trial-ok
+        successMessage: Request approved with a new trial
+        successMessageKey: app.access-requests.prior-trial.new-trial-done
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
+      - id: approveStandard
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+            priorTrialChoice: standard
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Approve on the standard plan?
+          titleKey: app.access-requests.prior-trial.standard-title
+          message: Krateo creates the account and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider.
+          messageKey: app.access-requests.prior-trial.standard-message
+          okLabel: Approve on the standard plan
+          okLabelKey: app.access-requests.prior-trial.standard-ok
+        successMessage: Request approved on the standard plan
+        successMessageKey: app.access-requests.prior-trial.standard-done
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
       - id: reject
         type: rest
         resourceRefId: decide-access-request
@@ -136,8 +217,14 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
-         [ (.waiting // [])[] | [
+         [ (.waiting // [])[]
+           | ((.priorExpiredAt != "") or .awaitingChoice) as $choice
+           | [
             cell("username"; .username),
+            (if .priorExpiredAt == "" then (cell("priorExpired"; "—") + { color: "faint" }) else (cell("priorExpired"; .priorExpiredAt) + { format: "date" }) end),
+            (if .awaitingChoice
+             then ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end))
+             else (cell("status"; "—") + { color: "faint" } ) end),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("company"; .company | dash),
@@ -145,7 +232,9 @@ spec:
             (cell("useCase"; .useCase | dash) + { tooltip: .useCase }),
             cell("source"; .source | dash),
             (cell("asked"; .createdAt) + { format: "ago" }),
-            cell("requestName"; .name)
+            cell("requestName"; .name),
+            cell("actPlain"; (if $choice then "false" else "true" end)),
+            cell("actChoice"; (if $choice then "true" else "false" end))
          ] ] }
   resourcesRefs:
     items:

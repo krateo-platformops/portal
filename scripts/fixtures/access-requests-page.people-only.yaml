@@ -220,10 +220,12 @@ spec:
         UserCreated: { color: "blue",   tooltip: "" },
         EmailQueued: { color: "blue",   tooltip: "" },
         Conflict:    { color: "orange", tooltip: "The username is already taken. The person has to ask again with another username." },
+        AwaitingPriorTrialChoice: { color: "orange", tooltip: "" },
         Rejected:    { color: "gray",   tooltip: "" } };
     def row:
       ((.spec.decision | s) | if . == "" then "Pending" else . end) as $decision
       | ((.status.phase | s) | if . == "" or . == "Pending" then $decision else . end) as $phase
+      | ([ (.status.conditions // [])[] | select(.type == "Ready") | (.message | s) ][0] // "") as $readyMsg
       | { name: (.metadata.name | s),
           username: (.spec.username | s),
           firstName: (.spec.firstName | s),
@@ -237,12 +239,15 @@ spec:
           decision: $decision,
           phase: $phase,
           phaseColor: (phaseTag[$phase].color // "gray"),
-          phaseTooltip: (phaseTag[$phase].tooltip // ""),
+          phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+          awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
+          priorExpiredAt: (.status.priorTrial.expiredAt | s),
+          priorResolution: (.status.priorTrial.resolution | s),
           decidedBy: (.status.decidedBy | s),
           decidedAt: (.status.decidedAt | s) };
     [ (.requests.items // [])[] | row ] as $all
-    | ($all | map(select(.decision == "Pending")) | sort_by([.createdAt, .name])) as $waiting
-    | ($all | map(select(.decision != "Pending")) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
+    | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
+    | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
     | ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
     | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
         askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
@@ -285,6 +290,9 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.access-requests.table.column-status
+    - valueKey: priorTrial
+      title: Previous trial
+      titleKey: app.access-requests.table.column-prior-trial
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -297,6 +305,9 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
+         def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
+                         elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
+                         else null end;
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
@@ -304,6 +315,8 @@ spec:
             cell("source"; .source | dash),
             cell("decision"; .decision),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
+                                else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
          ] ] }
@@ -337,6 +350,15 @@ spec:
     - actionId: approve
       label: Approve
       labelKey: app.access-requests.actions.approve
+      visibleWhenKey: actPlain
+    - actionId: approveNewTrial
+      label: New trial
+      labelKey: app.access-requests.actions.new-trial
+      visibleWhenKey: actChoice
+    - actionId: approveStandard
+      label: Standard plan
+      labelKey: app.access-requests.actions.standard-plan
+      visibleWhenKey: actChoice
     - actionId: reject
       label: Reject
       labelKey: app.access-requests.actions.reject
@@ -345,12 +367,22 @@ spec:
     - valueKey: username
       title: Username
       titleKey: app.access-requests.table.column-username
+    - valueKey: priorExpired
+      title: Previous trial expired
+      titleKey: app.access-requests.table.column-prior-expired
+      width: 190
+    - valueKey: status
+      title: Status
+      titleKey: app.access-requests.table.column-status
+      width: 210
     - valueKey: person
       title: Name
       titleKey: app.access-requests.table.column-name
+      minWidth: 120
     - valueKey: email
       title: Email
       titleKey: app.access-requests.table.column-email
+      minWidth: 190
     - valueKey: company
       title: Company
       titleKey: app.access-requests.table.column-company
@@ -392,7 +424,59 @@ spec:
           okLabelKey: app.access-requests.actions.approve
         successMessage: Request approved
         successMessageKey: app.access-requests.people.approved
-        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
+        loading:
+          display: true
+      - id: approveNewTrial
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+            priorTrialChoice: newTrial
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: "krateo-access-requests"
+        confirmation:
+          title: Approve with a new trial?
+          titleKey: app.access-requests.prior-trial.new-trial-title
+          message: Krateo creates the account. The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider.
+          messageKey: app.access-requests.prior-trial.new-trial-message
+          okLabel: Approve with a new trial
+          okLabelKey: app.access-requests.prior-trial.new-trial-ok
+        successMessage: Request approved with a new trial
+        successMessageKey: app.access-requests.prior-trial.new-trial-done
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
+        loading:
+          display: true
+      - id: approveStandard
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Approved
+            priorTrialChoice: standard
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: "krateo-access-requests"
+        confirmation:
+          title: Approve on the standard plan?
+          titleKey: app.access-requests.prior-trial.standard-title
+          message: Krateo creates the account and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider.
+          messageKey: app.access-requests.prior-trial.standard-message
+          okLabel: Approve on the standard plan
+          okLabelKey: app.access-requests.prior-trial.standard-ok
+        successMessage: Request approved on the standard plan
+        successMessageKey: app.access-requests.prior-trial.standard-done
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true
       - id: reject
@@ -417,7 +501,7 @@ spec:
           okLabelKey: app.access-requests.actions.reject
         successMessage: Request rejected
         successMessageKey: app.access-requests.people.rejected
-        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end }'
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true
   widgetDataTemplate:
@@ -425,8 +509,14 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
-         [ (.waiting // [])[] | [
+         [ (.waiting // [])[]
+           | ((.priorExpiredAt != "") or .awaitingChoice) as $choice
+           | [
             cell("username"; .username),
+            (if .priorExpiredAt == "" then (cell("priorExpired"; "—") + { color: "faint" }) else (cell("priorExpired"; .priorExpiredAt) + { format: "date" }) end),
+            (if .awaitingChoice
+             then ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end))
+             else (cell("status"; "—") + { color: "faint" } ) end),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("company"; .company | dash),
@@ -434,7 +524,9 @@ spec:
             (cell("useCase"; .useCase | dash) + { tooltip: .useCase }),
             cell("source"; .source | dash),
             (cell("asked"; .createdAt) + { format: "ago" }),
-            cell("requestName"; .name)
+            cell("requestName"; .name),
+            cell("actPlain"; (if $choice then "false" else "true" end)),
+            cell("actChoice"; (if $choice then "true" else "false" end))
          ] ] }
   resourcesRefs:
     items:
