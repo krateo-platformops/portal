@@ -1,0 +1,49 @@
+{{/* THE ADDRESS, ONCE. The address a person can open, as one copyable line, with the button that opens it beside it (it was
+     the button AND a bare link below it, the same address twice). When the address is not to be opened (stale, paused, not
+     https, not ready) it is the same line without the button, so it can still be copied. The deadline is the card's: this row
+     carries showUntil (composition-detail-access). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: false
+    gap: middle
+    align: center
+    justify: space-between
+    wrap: true
+    allowedResources:
+      - paragraphs
+      - buttons
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-access-url" } ] + (if .access.open then [ { resourceRefId: (if .access.hasLabel then "composition-detail-access-open" else "composition-detail-access-open-default" end) } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-access-url
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-url
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-access-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-access-open-default
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-open-default
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

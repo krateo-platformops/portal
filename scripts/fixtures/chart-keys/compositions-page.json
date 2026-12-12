@@ -10,8 +10,23 @@
     ]
   },
   "fields": {
+    "Alert/composition-detail-access-alert": {
+      "title": [
+        "app.compositions.access-message.creating",
+        "app.compositions.access-message.degraded",
+        "app.compositions.access-message.not-https",
+        "app.compositions.access-message.not-ready",
+        "app.compositions.access-message.paused",
+        "app.compositions.access-message.stale",
+        "app.compositions.access-message.unconfirmed",
+        "app.compositions.access-message.workloads"
+      ]
+    },
     "Alert/composition-detail-remote-resources": {
       "description": "app.compositions.detail.remote-note"
+    },
+    "Button/composition-detail-access-open-default": {
+      "label": "app.compositions.access-open.label"
     },
     "Button/composition-detail-blueprint": {
       "label": "app.compositions.detail.view-blueprint"
@@ -119,6 +134,12 @@
     "Paragraph/composition-detail-access-ended": {
       "text": "app.compositions.access.ended"
     },
+    "Paragraph/composition-detail-access-when": {
+      "text": "app.compositions.access-when.ends"
+    },
+    "Paragraph/composition-detail-access-when-ended": {
+      "text": "app.compositions.access-when.ended"
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
@@ -166,6 +187,12 @@
       "items[1].label": "app.compositions.tabs.values",
       "items[2].label": "app.compositions.tabs.activity",
       "items[3].label": "app.compositions.tabs.conditions-metadata"
+    },
+    "Tag/composition-detail-access-plan": {
+      "label": "app.compositions.access-plan.active"
+    },
+    "Tag/composition-detail-access-plan-ended": {
+      "label": "app.compositions.access-plan.ended"
     }
   },
   "keyPrefix": "app.compositions."

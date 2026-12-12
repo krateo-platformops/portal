@@ -1,3 +1,4 @@
+{{/* The plan, while it runs ("plan: trial"): a catalog message with the plan as its parameter. The card shows it until the deadline (showUntil on the item). */}}
 kind: Tag
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,11 +13,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: plan
+    labelKey: app.compositions.access-plan.active
     color: blue
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ .access.plan // "" }'
-    - forPath: color
-      expression: '${ .access.planColor // "blue" }'
+    - forPath: labelParams
+      expression: '${ { plan: (.access.planName // "") } }'
   resourcesRefs:
     items: []

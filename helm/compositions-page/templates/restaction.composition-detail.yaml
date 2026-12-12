@@ -184,10 +184,7 @@ spec:
     | (($st.urlLabel // "") | tostring) as $urlLabel
     | ((($st.expiresAt // "") | tostring | fromdateiso8601?) // null) as $end
     | (if $end == null then "" else ($st.expiresAt | tostring) end) as $endsAt
-    {{/* A plan is a person's word and goes inside a browser token ({until:<ISO>|text}), where a brace or a backslash
-         would end the text early: written with a backslash before it, as the frontend reads it. */}}
-    | def tesc: gsub("(?<c>[\\\\{}])"; "\\" + .c);
-      ($reason == "Creating") as $creating
+    | ($reason == "Creating") as $creating
     | ($reason == "ReconcilePaused" or $reason == "ReconcileGracefullyPaused") as $paused
     | ($ready.status == "True" and ($reason == "Available" or $reason == "AvailablePartialCoverage")) as $available
     {{/* DEGRADED (core-provider#828): Ready=False with reason Degraded is the chart saying some of its parts are not ready
@@ -211,8 +208,16 @@ spec:
     | (($st.unrefreshedFields // []) | if type == "array" then any(.[]; . == "url") else false end) as $urlUnrefreshed
     | ($resolveFailed or $urlUnrefreshed) as $stale
     | ($serving and ($stale | not) and ($url | startswith("https://"))) as $open
-    | (if $end == null then "" else
-         (($end | strftime("%d") | ltrimstr("0")) + " " + ($end | strftime("%b, %H:%M")) + " UTC") end) as $when
+    | (if $creating then "creating"
+       elif $url == "" then ""
+       elif $paused then "paused"
+       elif $stale then "stale"
+       elif $degraded and $open then "degraded"
+       elif ($ready.status // "") == "False" and ($degraded | not) then "not-ready"
+       elif $open and $st.workloadHealthy == false then "workloads"
+       elif $open then ""
+       elif $serving then "not-https"
+       else "unconfirmed" end) as $mstate
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -221,22 +226,27 @@ spec:
           label: (if $urlLabel != "" then $urlLabel else "Open" end),
           url: (if $open then $url else "" end),
           plainUrl: (if $url == "" or $open or $creating then "" else $url end),
-          plan: (if $plan == "" then ""
-                 elif $endsAt == "" then ("plan: " + $plan)
-                 else ("{until:" + $endsAt + "|plan: " + ($plan | tesc) + "}{from:" + $endsAt + "|" + ((($plan[0:1] | ascii_upcase) + $plan[1:]) | tesc) + " ended}") end),
-          planColor: (if $endsAt == "" then "blue" else ("{until:" + $endsAt + "|blue}{from:" + $endsAt + "|gray}") end),
-          when: (if $when == "" then "" else ("{until:" + $endsAt + "|ends}{from:" + $endsAt + "|ended} " + $when) end),
+          {{/* THE PLAN AND ITS END, as data: the card says them through catalog messages (app.compositions.access-plan.*, access-when.*), in
+               the person's language, and the browser writes the date in theirs (a {moment:<ISO>} token, which a message takes as a parameter).
+               Which side of the deadline it is the browser's (the widgets carry showUntil / showFrom), so a cached card never reads "ends" after it ended. */}}
+          planName: $plan,
+          planTitle: (($plan[0:1] | ascii_upcase) + $plan[1:]),
+          whenToken: (if $endsAt == "" then "" else ("{moment:" + $endsAt + "}") end),
+          hasLabel: ($urlLabel != ""),
           note: (if $degraded and $open then (($ready.message // "") | tostring) else "" end),
-          message: (
-            if $creating then "Setting up. The link appears here when it’s ready."
-            elif $url == "" then ""
-            elif $paused then "Reconciliation is paused, so this address can’t be confirmed."
-            elif $stale then "The address couldn’t be refreshed, so this one may be out of date."
-            elif $degraded and $open then "Some parts aren’t ready, so parts of it may not respond."
-            elif ($ready.status // "") == "False" and ($degraded | not) then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
-            elif $open and $st.workloadHealthy == false then "Some workloads are unhealthy, so parts of it may not respond."
-            elif $open then ""
-            elif $serving then "This address isn’t https, so it can’t be opened from here."
+          {{/* THE STATE: which of the words below the card says, as a CODE (so the page can say it in the person's language:
+               the page maps it to the catalog key app.compositions.access-message.<state>, with `reason` as its one parameter). "" is a card with
+               nothing to say, a healthy one: no label, no pill, no line. `message` is the same words in English, the fallback. */}}
+          state: $mstate,
+          messageParams: (if $mstate == "not-ready" then {reason: (if $reason == "" then "Not ready" else $reason end)} else {} end),
+          message: ($mstate | if . == "" then ""
+            elif . == "creating" then "Setting up. The link appears here when it’s ready."
+            elif . == "paused" then "Reconciliation is paused, so this address can’t be confirmed."
+            elif . == "stale" then "The address couldn’t be refreshed, so this one may be out of date."
+            elif . == "degraded" then "Some parts aren’t ready, so parts of it may not respond."
+            elif . == "not-ready" then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
+            elif . == "workloads" then "Some workloads are unhealthy, so parts of it may not respond."
+            elif . == "not-https" then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
         cluster: $cluster,

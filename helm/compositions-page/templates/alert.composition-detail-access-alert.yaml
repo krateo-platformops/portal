@@ -1,0 +1,41 @@
+{{/* THE ACCESS CARD'S ONE LINE OF TROUBLE. When the address is not simply good (setting up, paused, stale, degraded, not ready,
+     not https, unconfirmed) the card says so in an Alert, with the reason, never as muted grey text; a healthy card has no
+     Alert, no pill and no label (the exception-only rule). The words are a catalog message chosen by composition-detail's
+     `access.state` (app.compositions.access-message.<state>, `reason` the one parameter): the key is computed, so the
+     English beside it is the fallback and is not itself computed. The chart's own message of a Degraded composition
+     (`access.note`) is data, verbatim, under the Alert's Details. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: This address may not work right now.
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: titleKey
+      expression: >-
+        ${ { "creating": "app.compositions.access-message.creating",
+             "degraded": "app.compositions.access-message.degraded",
+             "not-https": "app.compositions.access-message.not-https",
+             "not-ready": "app.compositions.access-message.not-ready",
+             "paused": "app.compositions.access-message.paused",
+             "stale": "app.compositions.access-message.stale",
+             "unconfirmed": "app.compositions.access-message.unconfirmed",
+             "workloads": "app.compositions.access-message.workloads" }[.access.state // ""] // "" }
+    - forPath: titleParams
+      expression: '${ .access.messageParams // {} }'
+    - forPath: type
+      expression: '${ if .access.state == "creating" then "info" else "warning" end }'
+    - forPath: details
+      expression: '${ .access.note // "" }'
+  resourcesRefs:
+    items: []
