@@ -1,3 +1,9 @@
+{{/* The language card's intro. It says whether people can pick their own language, and that must be what the account
+     menu says: the menu's language switcher is on when the shell's own read of the person's settings store
+     (RESTAction user-locale, `available`) is true, and shows "Personal settings aren't enabled on this platform" when
+     it is not (no per-person store, as on a portal-only install). So this paragraph reads the SAME RESTAction as the
+     caller and chooses between two sentences by the same `available`: one signal, no way for the two to disagree.
+     The literal beside the key is the available sentence; the key is computed. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -6,9 +12,16 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  identityContext: [username]
+  apiRef:
+    name: user-locale
+    namespace: {{ $.Release.Namespace }}
   widgetData:
     text: The language everyone on this Platform sees until they choose their own. People change theirs from the account menu. Changes are recorded in the audit trail.
     textKey: app.settings.language.intro
     type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.available // false) then "app.settings.language.intro" else "app.settings.language.intro-shared" end }'
   resourcesRefs:
     items: []
