@@ -371,7 +371,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     column: 1
-    bordered: true
+    {{/* The detail pages' one description-list look (audit #90): form-style, no cell borders, as the
+         composition, cluster, observability and incident pages draw theirs. */}}
+    variant: form
+    bordered: false
     size: small
     items: []
   widgetDataTemplate:

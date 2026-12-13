@@ -55,6 +55,12 @@ spec:
     {{/* "namespace X · created <ts>", "cluster-scoped", or "Not found in namespace X". */}}
     - forPath: subtitle
       expression: '${ .subtitle // "" }'
+    {{/* Exception-only health tag (audit #79): a condition that says the object is not serving (Available,
+         Ready, Healthy or Established is False) is a red NotAvailable / NotReady / ... tag by the title; an
+         object whose conditions are fine, or that has none, carries no tag. Only those four types: for the
+         rest a False is not a fault (Progressing=False after a rollout, ReplicaFailure=False). */}}
+    - forPath: tags
+      expression: '${ [ (.conditions // [])[] | select((.status // "") == "False" and ((.type // "") | IN("Available", "Ready", "Healthy", "Established"))) | { label: ("Not" + .type), color: "red" } ] | unique_by(.label) }'
   resourcesRefs:
     items:
     - id: resource-detail-ask-agentiko
