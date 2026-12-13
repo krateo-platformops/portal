@@ -1,6 +1,11 @@
 {{/* Every request by its status as the queue words it: Zendesk's six, and the portal's own before a
      request is in Zendesk (Filing…, Refused by Zendesk, Held, Not filed). A status outside these
-     takes the chart's own palette. */}}
+     takes the chart's own palette.
+
+     THE LEGEND LISTS THE COLOURS IT IS GIVEN (PieChart keeps every colorMap key in the legend, a slice or
+     not), so the map is filtered to the statuses that have a request: ten entries beside a one-slice donut
+     said nothing but the vocabulary. The full map is the one in the expression; widgetData's is the empty
+     default, which is never drawn (no data is the widget's empty state). */}}
 kind: PieChart
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,17 +23,7 @@ spec:
   widgetData:
     angleField: count
     colorField: status
-    colorMap:
-      New: blue
-      Open: cyan
-      Pending: orange
-      On-hold: olive
-      Solved: faint
-      Closed: gray
-      Filing…: violet
-      Refused by Zendesk: red
-      Held: magenta
-      Not filed: slate
+    colorMap: {}
     innerRadius: 60
     legend: true
     legendPosition: right
@@ -37,5 +32,11 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byStatus // [] }'
+  - forPath: colorMap
+    expression: >
+      ${ ((.byStatus // []) | map(.status)) as $present
+         | { "New": "blue", "Open": "cyan", "Pending": "orange", "On-hold": "olive", "Solved": "faint", "Closed": "gray",
+             "Filing…": "violet", "Refused by Zendesk": "red", "Held": "magenta", "Not filed": "slate" }
+         | with_entries(select(.key as $k | $present | index($k) != null)) }
   resourcesRefs:
     items: []
