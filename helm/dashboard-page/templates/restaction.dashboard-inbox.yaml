@@ -65,6 +65,12 @@
 {{- end -}}
 /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ $ns }}/flexes/{{ $root }}
 {{- end -}}
+{{/* The stages the Compositions and Clusters sources share (the compositions' kinds and definitions, the registered clusters) are
+     read when EITHER page is the caller's: one item, from either gate. gateClusters is ordered after gateCompositions, so both are in
+     the dict when a stage that depends on gateClusters plans. */}}
+{{- define "dashboard.gateSharedIterator" -}}
+[ ((.gateCompositions // []), (.gateClusters // [])) | .[] ] | .[0:1]
+{{- end }}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -76,17 +82,30 @@ spec:
   api:
     {{- range $key := list "incidents" "alerts" "agents" "reviews" "compositions" "clusters" }}
     - name: gate{{ title $key }}
+      {{- if eq $key "clusters" }}
+      {{/* Ordering only: the stages the Compositions and Clusters sources share read both gates (gateSharedIterator). */}}
+      dependsOn:
+        name: gateCompositions
+      {{- end }}
       path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" $key) }}
       verb: GET
       headers:
         - 'Accept: application/json'
-      filter: '((.gate{{ title $key }} // {}) | (.metadata.name // "")) != ""'
+      {{/* An ARRAY, not a boolean: `[true]` when the page is the caller's, `[]` when it is not. A data stage iterates over its
+           gate (dependsOn.iterator), and snowplow never calls a stage whose iterator has no item: no request, no token read.
+           A group the cluster does not serve (kagent, review, agentgateway, the gateway API) is then not dialled at all
+           for a caller whose page for it is not installed, where it used to be dialled and answered 404. With one item the
+           stage's value has the shape it always had (the first value of a stage is stored as it is). */}}
+      filter: 'if ((.gate{{ title $key }} // {}) | (.metadata.name // "")) != "" then [true] else [] end'
       continueOnError: true
       errorKey: gate{{ title $key }}Error
     {{- end }}
     {{/* Incidents and Alerts: plain reads as the caller, the same two incidents-list makes. The
          stage filters keep only what the inbox reads: an Incident is about 26 KB on krateo-057. */}}
     - name: incidents
+      dependsOn:
+        name: gateIncidents
+        iterator: '.gateIncidents // []'
       path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
       verb: GET
       headers:
@@ -95,6 +114,9 @@ spec:
       continueOnError: true
       errorKey: incidentsError
     - name: alerts
+      dependsOn:
+        name: gateAlerts
+        iterator: '.gateAlerts // []'
       path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/alerts
       verb: GET
       headers:
@@ -106,6 +128,9 @@ spec:
          decision recorded on the spec wins over a status the controller has not caught up with, and
          Merged is final. Refused is historical and is left out, as the page leaves it out. */}}
     - name: proposals
+      dependsOn:
+        name: gateReviews
+        iterator: '.gateReviews // []'
       path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
       verb: GET
       headers:
@@ -120,6 +145,9 @@ spec:
       errorKey: proposalsError
     {{/* Agents, tool servers and the gateway's routes and policies, as agents-list reads them. */}}
     - name: agents
+      dependsOn:
+        name: gateAgents
+        iterator: '.gateAgents // []'
       path: /apis/kagent.dev/v1alpha2/agents
       verb: GET
       userAccessFilter:
@@ -130,6 +158,9 @@ spec:
       continueOnError: true
       errorKey: agentsError
     - name: servers
+      dependsOn:
+        name: gateAgents
+        iterator: '.gateAgents // []'
       path: /apis/kagent.dev/v1alpha2/remotemcpservers
       verb: GET
       userAccessFilter:
@@ -140,6 +171,9 @@ spec:
       continueOnError: true
       errorKey: serversError
     - name: routes
+      dependsOn:
+        name: gateAgents
+        iterator: '.gateAgents // []'
       path: /apis/gateway.networking.k8s.io/v1/httproutes
       verb: GET
       userAccessFilter:
@@ -150,6 +184,9 @@ spec:
       continueOnError: true
       errorKey: routesError
     - name: policies
+      dependsOn:
+        name: gateAgents
+        iterator: '.gateAgents // []'
       path: /apis/agentgateway.dev/v1alpha1/agentgatewaypolicies
       verb: GET
       userAccessFilter:
@@ -163,6 +200,9 @@ spec:
          narrowed per item (compositions-list's stages). `definitions` is the same list read again
          for the blueprints' own Ready condition, which the `crds` projection drops. */}}
     - name: crds
+      dependsOn:
+        name: gateClusters
+        iterator: '{{ include "dashboard.gateSharedIterator" . }}'
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       userAccessFilter:
@@ -174,6 +214,9 @@ spec:
       continueOnError: true
       errorKey: crdsError
     - name: definitions
+      dependsOn:
+        name: gateClusters
+        iterator: '{{ include "dashboard.gateSharedIterator" . }}'
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       userAccessFilter:
@@ -187,7 +230,7 @@ spec:
     - name: allCompositions
       dependsOn:
         name: crds
-        iterator: ".crds"
+        iterator: "(.crds // [])"
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
       verb: GET
       continueOnError: true
@@ -206,6 +249,9 @@ spec:
          `since` (the Ready condition's lastTransitionTime, a time the BROWSER writes as a token). An
          older core-provider that does not serve the kind answers 404, which is "not installed", not a failure. */}}
     - name: targets
+      dependsOn:
+        name: gateClusters
+        iterator: '{{ include "dashboard.gateSharedIterator" . }}'
       path: /apis/core.krateo.io/v1alpha1/kubernetestargets
       verb: GET
       headers:
@@ -493,18 +539,18 @@ spec:
         names: [ $badT[] | .name ],
         tone: (if any(($clusterRows + $bpRows + $groupRows)[]; .tone == "bad") then "bad" elif (($clusterRows + $bpRows + $groupRows) | length) > 0 then "warn" else "" end),
         rows: ($clusterRows + $bpRows + $groupRows) } as $cls
-    | [ { key: "incidents", label: "Incidents", on: ((.gateIncidents == true) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
+    | [ { key: "incidents", label: "Incidents", on: ((((.gateIncidents // []) | length) > 0) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
           items: $inc.open, href: page("/incidents"; "status=open") },
-        { key: "alerts", label: "Alerts", on: ((.gateAlerts == true) and (notServed(.alertsError) | not)), err: errText(.alertsError),
+        { key: "alerts", label: "Alerts", on: ((((.gateAlerts // []) | length) > 0) and (notServed(.alertsError) | not)), err: errText(.alertsError),
           items: $alt.firing, href: page("/alerts"; "status=alert") },
-        { key: "agents", label: "Agents", on: ((.gateAgents == true) and (notServed(.agentsError) | not)), err: errText(.agentsError),
+        { key: "agents", label: "Agents", on: ((((.gateAgents // []) | length) > 0) and (notServed(.agentsError) | not)), err: errText(.agentsError),
           items: (($agt.gaps | length) + ($agt.notAccepted | length) + (if $agtCaveat then 1 else 0 end)), href: page("/agents"; "") },
-        { key: "reviews", label: "Platform review", on: ((.gateReviews == true) and (notServed(.proposalsError) | not)), err: errText(.proposalsError),
+        { key: "reviews", label: "Platform review", on: ((((.gateReviews // []) | length) > 0) and (notServed(.proposalsError) | not)), err: errText(.proposalsError),
           items: $rev.waiting, href: page("/reviews"; "") },
-        { key: "compositions", label: "Compositions", on: ((.gateCompositions == true) and (notServed(.crdsError) | not)),
+        { key: "compositions", label: "Compositions", on: ((((.gateCompositions // []) | length) > 0) and (notServed(.crdsError) | not)),
           err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | join("; ")),
           items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") },
-        { key: "clusters", label: "Clusters", on: ((.gateClusters == true) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errText(.targetsError),
+        { key: "clusters", label: "Clusters", on: ((((.gateClusters // []) | length) > 0) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errText(.targetsError),
           items: ($cls.rows | length), href: page("/clusters"; "") } ] as $all
     | [ $all[] | select(.on) | . + {failed: (.err != "")} ] as $src
     # ── the facet ──────────────────────────────────────────────────────────────────────────────
