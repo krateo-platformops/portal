@@ -468,16 +468,12 @@ spec:
             ( "This diagram cannot be drawn — " + ($failed | join("; "))
               + ". Nothing is shown rather than a partial graph that would read as the whole topology." )
           elif ($hubs | length) == 0 then
-            ( "No agent gateway is visible from here: no HTTPRoute you can read selects a backend by an x-kagent-host header, "
-              + "so there is no hub to draw. That is not a claim that the cluster has none." )
+            "No agent gateway is visible to you, so there is nothing to draw. That does not mean the cluster has none."
           else
             ( "One gateway carries a route for every agent and every tool server the agents dial. "
               + $hubName + " has "
               + ( [ $hubs[] | . as $k | [ $routes[] | select((.gws | index($k)) != null) ] | length ] | add | tostring )
-              + " routes attached, "
-              + ( [ $hubs[] | . as $k | [ $routes[] | select((.gws | index($k)) != null) | select((.hosts | length) > 0) ] | length ] | add | tostring )
-              + " of them selected by an x-kagent-host header naming the in-cluster host the CALLING agent dialled — that header is set by the caller, which is what makes this one gateway the place every hop passes through. "
-              + "Read live from Agent, Gateway, HTTPRoute, AgentgatewayBackend and RemoteMCPServer objects."
+              + " routes attached."
               # WHICH NODES ARE GROUPS HAS TO BE SAID IN WORDS. The graph draws 12 sources for 15
               # agents; a reader who is not told that counts the picture and gets the topology wrong.
               # The `kind` on each group node says it too, but only to someone who opens the node.
@@ -494,8 +490,9 @@ spec:
           end ),
         # Paragraph.type is a hard CRD enum (secondary|success|warning|danger) — never "". Exception-
         # only: `secondary` is the healthy default, `danger` for a failed read, an unrouted agent, or
-        # a reachability answer this page had to withhold.
-        subtitleType: ( if (($failed | length) > 0) or (($hubs | length) == 0)
+        # a reachability answer this page had to withhold. NOT for "no gateway is visible to you": that
+        # is an absence the reader's grants can cause, informational, and was painted as an error.
+        subtitleType: ( if (($failed | length) > 0)
                           or (($agentEntries | map(select(.n.statusIcon.color == "orange")) | length) > 0)
                           or (($routesComplete | not) and (($hubs | length) > 0))
                         then "danger" else "secondary" end ) }

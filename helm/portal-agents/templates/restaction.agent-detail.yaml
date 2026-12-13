@@ -484,14 +484,17 @@ spec:
           created: ($md.creationTimestamp // ""),
           conditions: ( [ $conds[] | condLabel ] | join(" · ") ),
           advisories: ( [ $exc[] | select((.message // "") != "") | (.type + " — " + .message) ] | join("  ") ),
-          inboundRoute: ( ( if ($routesReadable | not) then ("x-kagent-host: " + $aHost + " — the HTTPRoute read failed (" + errOf($routesErr) + "), so reachability is unknown")
+          # Empty (so the Identity card omits the row) while the registration alert states the same fact:
+          # a broken registration was said here, in the alert and in its technical panel (audit: three
+          # statements of one failure). The unknown and routed outcomes stay, because no alert says them.
+          inboundRoute: ( if $regBroken then "" else ( ( if ($routesReadable | not) then ("x-kagent-host: " + $aHost + " — the HTTPRoute read failed (" + errOf($routesErr) + "), so reachability is unknown")
                             elif $aSel != null then (selArrow($aSel) + "  (x-kagent-host: " + $aHost + ")")
                             elif $routesNone then ("no HTTPRoute is visible to you — either this cluster routes nothing through a gateway, or your permissions do not cover HTTPRoutes (x-kagent-host: " + $aHost + ")")
                             else ("no HTTPRoute matches x-kagent-host: " + $aHost + " — this agent cannot be reached through the gateway") end )
                           # The route alone never earned the word "Reachable". This appends the
                           # authorization half in one clause, so the row states both conditions the
                           # gateway applies rather than the one that was easy to resolve.
-                          + $authzNote )
+                          + $authzNote ) end )
         },
         # Consumed by alert.agent-detail-registration, which the page renders ONLY when this is
         # broken (sections.registration). Deliberately NOT rendered for the unknown case: on a
@@ -507,22 +510,30 @@ spec:
                      then "The gateway's Allow rules do not name this agent"
                    elif ($allow.call | not) then "The gateway refuses calls to this agent"
                    else "The gateway refuses A2A discovery of this agent" end ),
+          # PLAIN, for the person reading the page: what is wrong in one sentence, that the agent's own
+          # Ready is not the gateway's verdict, and who acts. Nothing here names a header, a route
+          # object or an Installer key — those are `technical` below, folded into a collapsed
+          # "Technical details" panel for the admin who has to fix it (audit finding on P17).
           detail: ( ( if ($aSel == null) and (($allow.card or $allow.call) | not)
-                        then ("Nothing on the gateway names x-kagent-host " + $aHost
-                              + ": no HTTPRoute matches it and the authorization policy carries no Allow clause for it. Every call is refused, whatever this page's other sections say.")
+                        then "The gateway has no route to this agent and no rule allowing it, so every call to it is refused."
                       elif $aSel == null
-                        then ("The gateway's Allow rules name x-kagent-host " + $aHost
-                              + ", but no HTTPRoute matches it, so the gateway has no backend to forward to.")
+                        then "The gateway allows calls to this agent but has no route to send them to, so they cannot be delivered."
                       elif (($allow.card or $allow.call) | not)
-                        then ("HTTPRoute " + selName($aSel) + " matches x-kagent-host " + $aHost
-                              + ", but the gateway's authorization policy carries no Allow clause for it at all — both the anonymous agent-card GET and every authenticated call are refused.")
+                        then "The gateway has a route to this agent but no rule allowing it, so every call to it is refused."
                       elif ($allow.call | not)
-                        then ("HTTPRoute " + selName($aSel) + " matches x-kagent-host " + $aHost
-                              + ", but the gateway's authorization policy carries no Allow clause for calls to it — only the anonymous agent-card GET is permitted.")
-                      else ("HTTPRoute " + selName($aSel) + " matches x-kagent-host " + $aHost
-                            + " and calls are allowed, but there is no Allow clause for its /.well-known/agent-card.json. A2A discovery 403s before the first call, so an orchestrator that delegates here never gets as far as calling.") end )
-                    + " The Agent's own conditions are unaffected — it stays Ready and Accepted, which is why this is invisible everywhere else."
-                    + " Registration is rendered by the agentgateway-policies chart from its subAgents list, which the Installer derives from the deployed component fleet; an agent that is not a component is registered by adding it to componentValues.agentgateway-policies.extraSubAgents on the Installer." ) },
+                        then "The gateway only lets callers read this agent's card. Calls to it are refused."
+                      else "The gateway allows calls to this agent but not the discovery step that comes before them, so an orchestrator that delegates here is refused before its first call." end )
+                    + " The agent itself still shows Ready, because that status does not cover the gateway. Ask a platform admin to register it." ),
+          # The operator's view of the same finding, rendered as Markdown inside a collapsed panel.
+          # The vocabulary that used to lead the alert lives here: the header the gateway routes on, the
+          # matching route, and where registration is set. The route name and the header are repeated
+          # from nowhere else on the page (the identity card drops its "Reachable at" row while this
+          # finding stands), so each fact is stated once.
+          technical: ( "The gateway selects a backend by the `x-kagent-host` header. For this agent it is `" + $aHost + "`.\n\n"
+                       + ( if $aSel != null then ("- Route: `" + selName($aSel) + "` matches it.\n") else "- Route: none matches it.\n" end )
+                       + "- Allow rule for calls: " + ( if $allow.call then "present" else "missing" end ) + ".\n"
+                       + "- Allow rule for the agent card (`/.well-known/agent-card.json`): " + ( if $allow.card then "present" else "missing" end ) + ".\n\n"
+                       + "Registration is rendered by the `agentgateway-policies` chart from its `subAgents` list, which the Installer derives from the deployed component fleet. An agent that is not a component is registered by adding it to `componentValues.agentgateway-policies.extraSubAgents` on the Installer." ) },
         model: {
           configName: $mcName,
           configFound: ( $mc != null ),

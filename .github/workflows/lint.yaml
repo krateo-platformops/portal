@@ -1420,6 +1420,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-page.py
 
+      # The agent pages' words and order (portal design-system audit): /agents/new puts the form first and
+      # folds the registration procedure under it, /agents says each fact once, the agent page states a broken
+      # registration once in plain words, and the Topology tab does not paint an absence as an error.
+      - name: Agent pages audit copy, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-audit-copy.py
+
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
   # papers over a missing route param with a `//` default dials a half-built path anyway: krateo-057

@@ -20,6 +20,11 @@
 {{/* gateway.networking.k8s.io or agentgateway.dev grant would otherwise meet this alarm on every agent */}}
 {{/* in the fleet, and an alarm that always fires is one nobody reads. That case is stated once, in the */}}
 {{/* identity card's "Reachable at" row, which is where the rest of the reachability facts already are. */}}
+{{/* */}}
+{{/* A PROVEN break is said ONCE, here: the identity card drops its "Reachable at" row while this alert */}}
+{{/* stands, the alert body is plain words (what is wrong, that Ready does not cover the gateway, who */}}
+{{/* acts), and the route/header/Installer-key detail is the collapsed "Technical details" panel under it */}}
+{{/* (collapse.agent-detail-registration-technical). */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

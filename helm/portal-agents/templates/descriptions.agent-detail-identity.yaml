@@ -5,7 +5,8 @@
 {{/* message. `Conditions` lists EVERY condition in Kubernetes vocabulary (Accepted · Ready · */}}
 {{/* UnsupportedFeatures, NotReady for a False one) — the full posture, while the title-line chip */}}
 {{/* stays exception-only. Booleans never leak as bare true/false (streaming reads enabled/disabled). */}}
-{{/* `Reachable at` is derived from the live HTTPRoute set and has FOUR outcomes, because "no route */}}
+{{/* `Reachable at` is OMITTED while the registration alert states a broken registration (the RA emits */}}
+{{/* it empty): the same failure was said here, in the alert and in the tools table. It is derived from the live HTTPRoute set and has FOUR outcomes, because "no route */}}
 {{/* visible" is not the same claim as "no route exists": routed (name → the matching rule's */}}
 {{/* backends); no HTTPRoute matches this agent's x-kagent-host, so it cannot be reached; the read */}}
 {{/* succeeded but returned nothing at all, which is a cluster that routes nothing OR a grant that */}}
@@ -40,8 +41,8 @@ spec:
         + (if (($i.stream // "") != "") then [ { label: "Streaming", value: $i.stream } ] else [] end)
         + [ { label: "Owner", value: ($i.owner // "") },
             { label: "Created", value: ($i.created // ""), format: "ago" },
-            { label: "Conditions", value: ($i.conditions // ""), span: 2 },
-            { label: "Reachable at", value: ($i.inboundRoute // ""), span: 2 } ]
+            { label: "Conditions", value: ($i.conditions // ""), span: 2 } ]
+        + (if (($i.inboundRoute // "") != "") then [ { label: "Reachable at", value: $i.inboundRoute, span: 2 } ] else [] end)
         + (if (($i.advisories // "") != "") then [ { label: "Advisory", value: $i.advisories, span: 2 } ] else [] end) }
   resourcesRefs:
     items: []

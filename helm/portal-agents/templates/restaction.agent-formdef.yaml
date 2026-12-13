@@ -343,7 +343,10 @@ spec:
             enum: $mcOpts
           } + (if $mcDefault == "" then {} else { default: $mcDefault } end)) },
         { k: "runtime",
-          v: ($pRuntime + { title: "Runtime" }) },
+          # The CRD's own default is python (a Declarative agent with no runtime is admitted and runs
+          # python — the dry-run noted at the top of this file), so the picker opens on it instead of
+          # blank. Read off the CRD node when it carries one; python only when the node has none.
+          v: ($pRuntime + { title: "Runtime", default: ($pRuntime.default // "python") }) },
         # The CRD description for systemMessage is about promptTemplate/Go-template machinery this
         # form does not expose, so it would describe behaviour the user cannot reach. Type comes
         # from the CRD; the prose is written for what this form actually does.
