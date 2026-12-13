@@ -143,6 +143,9 @@ def main():
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
     check('the Status card is the whole row: the resource ratio is said once, the reconcile figures on the Activity tab', row, ['card-composition-detail-status'])
+    relations = program(docs, 'Listy', 'list-composition-detail-relations', 'dataSource')
+    rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
+    check('a healthy relation has a dot and no label; a failed one keeps its label (audit #73)', [(r['kind'], r['label']) for r in rows], [('Deployment', ''), ('Job', 'Failed')])
     gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
     check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
     check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))

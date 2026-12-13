@@ -69,12 +69,15 @@ def check(what, got, want):
 
 
 def main():
-    bp, comp, search, res, mkt, onb, dash = (render(c) for c in ('blueprints-page', 'compositions-page', 'search-page', 'resources-page',
-                                                              'marketplace-page', 'blueprint-onboarding-page', 'dashboard-page'))
+    bp, comp, search, res, mkt, onb, dash, obs = (render(c) for c in ('blueprints-page', 'compositions-page', 'search-page', 'resources-page',
+                                                                      'marketplace-page', 'blueprint-onboarding-page', 'dashboard-page', 'observability-page'))
 
     # G10/T6: the blueprint detail's two columns stack on a phone
     cols = get(bp, 'Row', 'blueprint-detail-grid')['spec']['widgetData']['items']
     check('G10 blueprint detail columns are two from lg and one full-width column below', [(c['size'], c.get('xs'), c.get('lg')) for c in cols], [(15, 24, 15), (9, 24, 9)])
+
+    ocols = get(obs, 'Row', 'component-detail-grid')['spec']['widgetData']['items']
+    check('G10 component detail columns are two from lg and one full-width column below', [(c['size'], c.get('xs'), c.get('lg')) for c in ocols], [(15, 24, 15), (9, 24, 9)])
 
     # #71
     check('#71 the create card has no "Fields come from..." caption', [k for k in ('extra', 'extraKey') if k in get(bp, 'Card', 'create-form-card')['spec']['widgetData']], [])
