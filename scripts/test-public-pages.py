@@ -460,12 +460,23 @@ def check_country_carries_the_localization_marker(chart):
     return f
 
 
+def check_both_pages_open_on_the_brand_frame(chart):
+    """A public page has no PageHeader (the shell's header is not drawn outside the shell), so its heading and its
+    brand mark come from the Card's `brand` frame, as the sign-in card's do: the Form's title becomes the page's one
+    h1 in the display face, under the logo band. Without it both pages had no h1 and no brand (visual audit P25/C5)."""
+    f = []
+    for card in ('request-access-card', 'request-access-confirm-card'):
+        if chart.get('Card', card)['spec']['widgetData'].get('brand') is not True:
+            f.append(f'{card} is not a brand frame (brand: true): its page has no h1 and no brand mark')
+    return f
+
+
 CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails_on_a_mutation,
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
           check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
-          check_country_carries_the_localization_marker]
+          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame]
 
 
 def crd_schemas(crds_dir):

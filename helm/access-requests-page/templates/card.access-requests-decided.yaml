@@ -18,15 +18,14 @@ spec:
     titleKey: app.access-requests.people.decided-title
     headerLeft: Newest decision first. The status follows the account through to its first sign-in.
     headerLeftKey: app.access-requests.people.decided-help
-    extra: ""
     variant: outlined
     allowedResources:
     - tables
     items:
     - resourceRefId: access-requests-decided
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.decidedCount // 0) | tostring }'
+  - forPath: titleParams
+    expression: '${ { count: (.decidedCount // 0) } }'
   resourcesRefs:
     items:
     - id: access-requests-decided

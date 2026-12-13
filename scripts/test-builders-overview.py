@@ -345,6 +345,16 @@ def check_search_and_charts():
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
+    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card.
+    side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
+    expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
+           ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
+    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card'), ('blueprint', None)):
+        none = overview(key, {'q': 'zzz-no-match'})
+        expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
+    expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
+           CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
+    expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)
     narrowed = overview('portal', {'q': 'calendar'})
     expect(f, 'the search narrows the trend and time to merge',
            (sum(p['v'] for p in narrowed['trend']), narrowed['ttm'], narrowed['ttmText']), (1, [], 'no merge in the last 30 days'))

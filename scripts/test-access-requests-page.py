@@ -221,14 +221,14 @@ def check_empty_and_denied():
     expect(f, 'an empty list is two empty lists and two zeros', {k: v for k, v in out.items() if k != 'askHref'}, {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0})
     expect(f, 'no rows in either table', (cells('access-requests-waiting', out), cells('access-requests-decided', out)), ([], []))
     card = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out, {}, 'waiting card, empty')['spec']['widgetData']
-    expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['extra']),
-           (['access-requests-none-waiting'], '0'))
+    expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count'], card.get('extra')),
+           (['access-requests-none-waiting'], 0, None))
     expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision.')
     busy = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out_of(ITEMS), {}, 'waiting card')['spec']['widgetData']
-    expect(f, 'with Pending requests the card shows the table and the count', ([i['resourceRefId'] for i in busy['items']], busy['extra']),
-           (['access-requests-waiting'], '3'))
+    expect(f, 'with Pending requests the card shows the table and the count', ([i['resourceRefId'] for i in busy['items']], busy['titleParams']['count'], busy.get('extra')),
+           (['access-requests-waiting'], 3, None))
     decided = tbi.resolved_widget(CHART, 'Card', 'access-requests-decided-card', out_of(ITEMS), {}, 'decided card')['spec']['widgetData']
-    expect(f, 'the Decided card counts the decided', decided['extra'], '7')
+    expect(f, 'the Decided card counts the decided, in its title (beside it, in brackets: P4), not at the far right', (decided['titleParams']['count'], decided.get('extra')), (7, None))
     # prewarm: snowplow resolves widgets with nothing served
     expect(f, 'a prewarm with no step output is empty, not a jq error', tbi.resolve(CHART, RA, {}, {})['waitingCount'], 0)
     # 403 / 404
@@ -827,8 +827,8 @@ def check_agent_waiting_decided_observing():
     none = a_out([ACR_ITEMS[0]])
     expect(f, 'zero omits the line', (none['observingCount'], none['observingText']), (0, ''))
     card = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', out, {}, 'agents waiting card')['spec']['widgetData']
-    expect(f, 'with some Observing, the card holds the table and then the line', ([i['resourceRefId'] for i in card['items']], card['extra']),
-           (['agent-clients-waiting', 'agent-clients-observing'], '3'))
+    expect(f, 'with some Observing, the card holds the table and then the line', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count']),
+           (['agent-clients-waiting', 'agent-clients-observing'], 3))
     card0 = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', none, {}, 'agents waiting card, none observing')['spec']['widgetData']
     expect(f, 'with none Observing the card has no line', [i['resourceRefId'] for i in card0['items']], ['agent-clients-waiting'])
     para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-observing', out, {}, 'observing line')['spec']['widgetData']['text']

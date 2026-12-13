@@ -46,7 +46,7 @@ spec:
           type: string
           title: Cluster name
           titleKey: app.clusters.register-fields.name-title
-          description: 'The KubernetesTarget’s name: lowercase letters, digits and dashes. “hub” is reserved.'
+          description: 'Lowercase letters, digits and dashes. “hub” is reserved: it stands for this platform when deploying to several clusters.'
           descriptionKey: app.clusters.register-fields.name-description
           pattern: '^(?!hub$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
         namespace:

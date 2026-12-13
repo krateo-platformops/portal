@@ -1,6 +1,7 @@
 {{/* Access persona capability-preview table (W3-2) — renders access-preview's SAR */}}
-{{/* verdicts: capability / scope / allowed. `allowed` is a colored Tag computed */}}
-{{/* server-side (green Allowed / red No access) — apiserver-authorizer truth, run */}}
+{{/* verdicts: capability / scope / allowed. `allowed` is computed server-side: plain */}}
+{{/* text for Allowed and a red Tag only for No access (exception-only: ten green tags */}}
+{{/* drew the eye to nothing) — apiserver-authorizer truth, run */}}
 {{/* as the calling admin (the honesty header above the table says so). When the */}}
 {{/* caller cannot create SubjectAccessReviews (non-admin → per-stage 403) the RA */}}
 {{/* flags available:false and ONE honest "preview unavailable" row renders instead */}}
@@ -42,11 +43,12 @@ spec:
           [ (.rows // [])[] | [
             {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:(.capability // "")},
             {valueKey:"scope",kind:"jsonSchemaType",type:"string",stringValue:(.scope // "")},
-            {valueKey:"allowed",kind:"tag",stringValue:(if (.allowed // false) then "Allowed" else "No access" end),color:(if (.allowed // false) then "green" else "red" end)}
+            (if (.allowed // false) then {valueKey:"allowed",kind:"jsonSchemaType",type:"string",stringValue:"Allowed"}
+             else {valueKey:"allowed",kind:"tag",stringValue:"No access",color:"red"} end)
           ] ]
         else
           [ [
-            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:"Preview unavailable — creating SubjectAccessReviews needs cluster-wide permission your account lacks"},
+            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:"Preview unavailable — checking another account’s access needs a cluster-wide permission your account lacks"},
             {valueKey:"scope",kind:"jsonSchemaType",type:"string",stringValue:"—"},
             {valueKey:"allowed",kind:"tag",stringValue:"Unavailable",color:"default"}
           ] ]
