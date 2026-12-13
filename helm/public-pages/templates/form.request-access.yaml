@@ -35,16 +35,35 @@
      The legal copy names the OPERATOR of the installation, so the chart's default is neutral: a sentence with
      `operator` and `service` (values requestAccess.*) filled in, keyed in the catalog with those two as params, so
      a visitor reads it in their language. The English literal beside the key is the same sentence built here, the
-     fallback. An operator whose legal text must be verbatim sets `processingConsent` / `newsletterConsent`: a
-     value that is set is the literal alone, WITH NO KEY, because a key would replace it with the catalog's
-     sentence (the key always wins over the literal beside it). */}}
+     fallback. An operator whose legal text must be verbatim sets `processingConsent` / `newsletterConsent`, as one
+     string (every language) or as a map of locale to text (`titleLocales`, resolved by the frontend: the visitor's
+     locale, else en, else the literal). A set value carries NO KEY, because a key always replaces the literal
+     beside it with the catalog's sentence. */}}
 {{- $copy := .Values.requestAccess }}
-{{- $processing := $copy.processingConsent }}
-{{- if not $processing }}
+{{- $processingSet := $copy.processingConsent }}
+{{- $processing := "" }}
+{{- $processingLocales := dict }}
+{{- if kindIs "map" $processingSet }}
+{{- $processingLocales = $processingSet }}
+{{- $processing = or (index $processingSet "en") "" }}
+{{- else }}
+{{- $processing = $processingSet }}
+{{- end }}
+{{- $processingGeneric := and (not $processing) (not $processingLocales) }}
+{{- if $processingGeneric }}
 {{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." $copy.operator $copy.service }}
 {{- end }}
-{{- $newsletter := $copy.newsletterConsent }}
-{{- if not $newsletter }}
+{{- $newsletterSet := $copy.newsletterConsent }}
+{{- $newsletter := "" }}
+{{- $newsletterLocales := dict }}
+{{- if kindIs "map" $newsletterSet }}
+{{- $newsletterLocales = $newsletterSet }}
+{{- $newsletter = or (index $newsletterSet "en") "" }}
+{{- else }}
+{{- $newsletter = $newsletterSet }}
+{{- end }}
+{{- $newsletterGeneric := and (not $newsletter) (not $newsletterLocales) }}
+{{- if $newsletterGeneric }}
 {{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." $copy.operator }}
 {{- end }}
 kind: Form
@@ -94,8 +113,11 @@ spec:
       - name: consentProcessing
         link:
           text: {{ $copy.privacyPolicy.text | quote }}
-          {{/* The catalog's phrase only while the phrase is the default: an operator's own wording stays theirs. */}}
-          {{- if eq $copy.privacyPolicy.text "privacy policy" }}
+          {{/* The catalog's phrase only while the label is the generic sentence and the phrase is the default: an
+               operator's own wording stays theirs. A per-locale label with one phrase links where the phrase occurs;
+               in a locale whose label lacks it the link follows the label (a Form checkbox link has no per-locale
+               literal: that would be a field of the Form CRD). */}}
+          {{- if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
           textKey: app.public.request-access.privacy-link
           {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
@@ -135,8 +157,8 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if not $copy.processingConsent }}, "titleKey": "app.public.request-access-fields.consent-processing-title", "titleParams": {{ dict "operator" $copy.operator "service" $copy.service | toJson }}{{ end }} },
-          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if not $copy.newsletterConsent }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title", "titleParams": {{ dict "operator" $copy.operator | toJson }}{{ end }} }
+          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": "app.public.request-access-fields.consent-processing-title", "titleParams": {{ dict "operator" $copy.operator "service" $copy.service | toJson }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
+          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if $newsletterGeneric }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title", "titleParams": {{ dict "operator" $copy.operator | toJson }}{{ else if $newsletterLocales }}, "titleLocales": {{ $newsletterLocales | toJson }}{{ end }} }
         }
       }
     submitPost:

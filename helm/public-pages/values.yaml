@@ -20,8 +20,8 @@ requestAccess:
   # @schema
   service: this platform
   # @schema
-  # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link.
-  # type: string
+  # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written. It may be a string (every language) or an object of locale to text, for example `en` and `it`: the visitor's locale picks the entry, else `en`. When it contains `privacyPolicy.text`, that phrase becomes the link.
+  # type: [string, object]
   # @schema
   processingConsent: ""
   # @schema
@@ -30,7 +30,7 @@ requestAccess:
   # @schema
   privacyPolicy:
     # @schema
-    # description: The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.
+    # description: The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label. With a per-locale consent label, one phrase links where it occurs; in a locale whose label lacks it the link follows the label.
     # type: string
     # @schema
     text: privacy policy
@@ -40,7 +40,7 @@ requestAccess:
     # @schema
     url: https://agentiko.eu/privacy-policy/
   # @schema
-  # description: The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated.
-  # type: string
+  # description: The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written: a string, or an object of locale to text (`en`, `it`; the visitor's locale picks, else `en`).
+  # type: [string, object]
   # @schema
   newsletterConsent: ""

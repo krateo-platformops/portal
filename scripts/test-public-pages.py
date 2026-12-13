@@ -489,6 +489,19 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
         if own[name] != {'type': 'boolean', 'title': want}:
             f.append(f'{name} set by the operator must be the literal alone, with no key and no params (a key would replace it): {own[name]}')
+    # Per locale: a map of locale to text. The chart sends the English as the literal and the map beside it (the
+    # frontend picks the visitor's locale, else en, else the literal); still no key.
+    loc = schema(render('requestAccess.processingConsent.en=Acme EN text. privacy policy', 'requestAccess.processingConsent.it=Testo Acme. informativa',
+                        'requestAccess.newsletterConsent.it=Solo italiano'))
+    if loc['consentProcessing'] != {'type': 'boolean', 'title': 'Acme EN text. privacy policy',
+                                    'titleLocales': {'en': 'Acme EN text. privacy policy', 'it': 'Testo Acme. informativa'}}:
+        f.append(f'a locale map must be the English literal plus titleLocales, no key: {loc["consentProcessing"]}')
+    if loc['consentNewsletter'].get('titleLocales') != {'it': 'Solo italiano'} or 'titleKey' in loc['consentNewsletter']:
+        f.append(f'a map with no en still carries the map and no key: {loc["consentNewsletter"]}')
+    # Empty means generic, for either shape of "nothing".
+    for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',)):
+        if 'titleKey' not in schema(render(*sets))['consentProcessing']:
+            f.append(f'{sets[0]} must mean the generic keyed sentence')
     return f
 
 
