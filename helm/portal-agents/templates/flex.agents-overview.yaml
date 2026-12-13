@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
+    - alerts
     - paragraphs
     - rows
     - listies

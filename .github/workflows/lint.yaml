@@ -1740,6 +1740,14 @@ jobs:
           set -euo pipefail
           python3 scripts/test-observability-a4.py
 
+      # A failed read says its class, never the backend's own text (audit #29, #50): every RESTAction that
+      # names an errorKey is run against a failing read carrying sentinel text, and none may print it.
+      - name: Failed reads say their class, never the backend text
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-no-raw-error-text.py
+
       - name: Observability page widgets validate against frontend-crds at the chart's declared floor
         run: |
           set -euo pipefail

@@ -958,11 +958,11 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                prompt.endswith('). Explain what that means and what to check.'), True)
         expect(p, f'failed ({label}): the figures do not count zero',
                [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:3], ['could not be read'] * 3)
-    # The error text, as snowplow puts it under the errorKey, is named in the prompt (cut at 300).
+    # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                        {'range': '24h', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
     expect(p, 'failed: the error is named', ask_of(timed_out['askHref']),
-           ('/observability?range=24h', 'The telemetry for this page could not be read (context deadline exceeded). '
+           ('/observability?range=24h', 'The telemetry for this page could not be read (the read timed out). '
             'Explain what that means and what to check.'))
     # And as snowplow ACTUALLY stores it: a list, one item per failure, each a message or a
     # Status-shaped object (resolve.go accumulateErrorKey). The message is quoted, not the list.
@@ -970,7 +970,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                          ('[Status]', [{'kind': 'Status', 'code': 500, 'message': 'context deadline exceeded'}])):
         listed = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                         {'range': '24h', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
-        expect(p, f'failed: errorKey {shape} -> the message, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
+        expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
     expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['1495', '10'])
 
