@@ -386,6 +386,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
+      # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
+      - name: Every defaulted namespace has exactly one owner
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-namespace-owner.py
+
       # A chart that names its static text by `<field>Key` beside the English literal (X2 step 3) has a fixture in
       # scripts/fixtures/chart-keys/<chart>.json. Losing a key is silent (the widget renders English for everyone),
       # so the keyed fields are pinned. A chart joins by adding its fixture; this runs once for every fixture.
