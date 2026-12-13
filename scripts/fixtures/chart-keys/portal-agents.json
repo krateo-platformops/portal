@@ -120,7 +120,8 @@
       "buttonConfig.secondary.label": "app.agents.create.cancel",
       "fieldInputs[0].placeholder": "app.agents.create.name-placeholder",
       "fieldInputs[1].placeholder": "app.agents.create.description-placeholder",
-      "fieldInputs[2].placeholder": "app.agents.create.system-message-placeholder"
+      "fieldInputs[2].placeholder": "app.agents.create.system-message-placeholder",
+      "notice": "app.agents.create.form-card-hint"
     },
     "Form/agents-policy-create": {
       "actions.rest[0].errorMessage": "app.agents.policy-create.error",
@@ -148,9 +149,6 @@
     "PageHeader/agents-policy-create-page-header": {
       "subtitle": "app.agents.policy-create.subtitle",
       "title": "app.agents.policy-create.title"
-    },
-    "Paragraph/agent-create-form-hint": {
-      "text": "app.agents.create.form-card-hint"
     },
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"

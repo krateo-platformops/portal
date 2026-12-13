@@ -2,10 +2,10 @@
 {{/* instead of an edge-to-edge band (mirrors alert-create-form-card). Card imposes no */}}
 {{/* allowedResources enum, so a `forms` child is accepted with no image release. */}}
 {{/* */}}
-{{/* The hint paragraph (agent-create-form-hint) says where the optional pickers went. It is a line BELOW the */}}
-{{/* title, not the card's `extra`: `extra` shares the title's row and squeezed it to "CONFIG…" at 390px. */}}
-{{/* (The old text started "Fields come from the live Agent CRD", which is how the form is built, not what the */}}
-{{/* person filling it in needs.) The Form's schema */}}
+{{/* The hint under the title ("Tools and delegation are under Advanced") is the FORM's `notice`, drawn as muted */}}
+{{/* text and aligned with the fields (form.agent-create). It is not this card's `extra`, which shares the */}}
+{{/* title's row and squeezed it to "CONFIG…" at 390px, nor a Paragraph item, which sat off the fields' */}}
+{{/* edge in body-weight text. The Form's schema */}}
 {{/* renderer partitions properties by `required`, so the three optional multi-selects (Tools, Require */}}
 {{/* human approval, Delegate to) live inside its "Advanced · 3 settings" collapse. They are */}}
 {{/* force-mounted there and submit identically — but nobody finds them without being told. */}}
@@ -23,16 +23,9 @@ spec:
     titleVariant: eyebrow
     variant: outlined
     items:
-      - resourceRefId: agent-create-form-hint
       - resourceRefId: agent-create-form
   resourcesRefs:
     items:
-      - id: agent-create-form-hint
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: agent-create-form-hint
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
-        verb: GET
       - id: agent-create-form
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: agent-create

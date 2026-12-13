@@ -51,6 +51,10 @@ spec:
     - username
   widgetData:
     layout: vertical
+    {{/* Where the optional pickers went: muted text above the fields, in their column. */}}
+    notice: Tools and delegation are under Advanced
+    noticeKey: app.agents.create.form-card-hint
+    noticeVariant: text
     {{/* Configure → Review. A system message is long-form and an Agent create is not undoable from */}}
     {{/* this page, so the primary button first reveals a read-only summary of everything entered; */}}
     {{/* only the Review step's button creates. */}}
