@@ -13,8 +13,12 @@ spec:
     items:
     - resourceRefId: obs-slo-avail-api
       size: 12
+      xs: 24
+      lg: 12
     - resourceRefId: obs-slo-avail-ui
       size: 12
+      xs: 24
+      lg: 12
   resourcesRefs:
     items:
     - id: obs-slo-avail-api

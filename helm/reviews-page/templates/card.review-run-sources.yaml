@@ -18,10 +18,23 @@ spec:
     size: small
     extra: "counts only; no telemetry is stored on the run"
     extraKey: app.reviews.run-sources.extra
+    allowedResources:
+    - tables
+    - paragraphs
     items:
     - resourceRefId: review-run-sources-table
+  widgetDataTemplate:
+    {{/* A run that recorded no evidence has no rows to draw: the table's own "No rows" says nothing, so a sentence stands in. */}}
+    - forPath: items
+      expression: '${ if ((.sourceRows // []) | length) == 0 then [ { resourceRefId: "review-run-sources-empty" } ] else [ { resourceRefId: "review-run-sources-table" } ] end }'
   resourcesRefs:
     items:
+    - id: review-run-sources-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-run-sources-empty
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: review-run-sources-table
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: review-run-sources-table

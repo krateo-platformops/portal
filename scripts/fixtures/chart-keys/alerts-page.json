@@ -33,7 +33,6 @@
       "label": "app.alerts.header.new"
     },
     "Card/alert-create-form-card": {
-      "extra": "app.alerts.create.configuration-extra",
       "title": "app.alerts.create.configuration-title"
     },
     "Card/alert-detail-details-card": {
@@ -77,7 +76,7 @@
       "itemTemplate.cardCta": "app.alerts.cards.open"
     },
     "PageHeader/alert-create-page-header": {
-      "subtitle": "app.alerts.create.subtitle",
+      "subtitle": "app.alerts.create.intro",
       "title": "app.alerts.header.new"
     },
     "PageHeader/alerts-page-header": {

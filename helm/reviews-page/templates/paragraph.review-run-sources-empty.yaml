@@ -1,0 +1,17 @@
+{{/* What the Evidence sources card says when the run recorded none: the run left no per-source
+     counts (nothing was gathered, or it stopped before it did). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-run-sources-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: 'This run recorded no evidence sources. It either gathered nothing or stopped before it did.'
+    textKey: app.reviews.run-sources.empty
+    type: secondary
+  resourcesRefs:
+    items: []

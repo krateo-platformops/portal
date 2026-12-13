@@ -37,6 +37,13 @@ spec:
     {{/* into initialValues, never rendered/validated). draftActionId only ENABLES the button. */}}
     draftActionId: save-draft
     schema: {}
+    {{/* The rows: the name beside its namespace, the display name alone, and the interval beside the
+         threshold, so a number is not drawn the width of the card. A name that is no field of the
+         schema is ignored, so a CRD without one of them only loses that pairing. */}}
+    fieldLayout:
+      - fields: [__alert_name__, __alert_namespace__]
+      - fields: [displayName]
+      - fields: [interval, threshold]
     buttonConfig:
       primary:
         label: Create alert

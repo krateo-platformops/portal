@@ -1,0 +1,29 @@
+{{/* The observability time range: 1h, 6h, 24h, 7d, on ?range=, the same Segmented control /alerts,
+     /incidents, /audit and /reviews draw for their range (it was a Listy of chips here, a second
+     look for one control). 24h is the default, the window every range-scoped panel reads when ?range
+     is absent, so picking it removes the param; every other param the address holds (the open tab,
+     the log and trace filters, the latency view, the state chips, the search, Summary | Full list and
+     ?projects) stays, because the Segmented writes only its own. Each range-scoped RESTAction
+     interpolates the window into its ClickHouse INTERVAL from the `range` extra. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-range
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    queryParam: range
+    ariaLabel: Time range
+    ariaLabelKey: app.observability.range.label
+    defaultValue: 24h
+    size: small
+    options:
+    - value: 1h
+    - value: 6h
+    - value: 24h
+    - value: 7d
+  resourcesRefs:
+    items: []

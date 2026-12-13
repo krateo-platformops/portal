@@ -267,8 +267,17 @@ spec:
                "Row-count check: the window holds " + ($shown | tostring) + " records, the table query matched " + ($matched | tostring)
                + " and classified " + ($classifiedUnread | tostring) + " of its rows as incomplete against " + ($c.unread | tostring)
                + " counted. A record may follow a convention this page does not read." end)
-          ] | join(" "))
-       end) as $note
+          ])
+       end) as $noteParts
+    {{- /* ONE sentence under the records, the rest folded: how many records the window holds, and, when the
+         page cannot vouch for every one (a record lacks a field it reads, or the two counts disagree), that
+         it cannot. Everything else about the records (previews, trace links and why the rest have none, the
+         untraced and the incomplete ones, the row-count arithmetic) is `noteDetail`, behind a disclosure.
+         A read that did not happen is one sentence already and has no detail. */}}
+    | (if ($noteParts | type) == "string" then $noteParts
+       else $noteParts[0] + (if ($checkOk | not) then " The counts disagree; the details say how."
+                             elif $c.unread > 0 then " Some records are incomplete; the details say which fields." else "" end) end) as $note
+    | (if ($noteParts | type) == "string" then "" else ($noteParts[1:] | join(" ")) end) as $noteDetail
     | (if ($rejected | length) > 0 or ($queried | not) or $failed then $note
        elif $f.q != "" then "No record matches \"" + $f.q + "\"."
        elif $filtered then "No record in " + ($range | rangeLabel) + " matches these filters."
@@ -332,6 +341,7 @@ spec:
         rejected: $rejected,
         failed: $failed,
         note: $note,
+        noteDetail: $noteDetail,
         q: $f.q,
         view: (if $tableView then "table" else "" end),
         range: $range,

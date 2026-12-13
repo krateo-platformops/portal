@@ -188,9 +188,14 @@ def check_page(c, on):
     tabs = [i['label'] for i in on.get('Tabs', 'obs-main')['spec']['widgetData']['items']]
     expect(f, 'the tabs', tabs, ['Reconciliation', 'Telemetry', 'Components', 'Traces', 'SLOs',
                                  'SP · Cache', 'SP · Invalidation', 'SP · Informers', 'SP · HTTP & logs'])
-    rng = wd(c, 'Listy', 'obs-range-chips', {}, {'q': 'fire', 'view': 'table', 'status': 'attention', 'projects': 'a'})['dataSource']
-    expect(f, 'a range chip keeps the search, the view and the state', rng[0]['route'],
-           '/observability?range=1h&projects=a&status=attention&q=fire&view=table')
+    # The range is the same Segmented /alerts, /incidents, /audit and /reviews draw, not a Listy of chips: it writes
+    # only ?range= (so the search, the view, the state and the scope stay on the address), 24h is the default and
+    # picking it removes the param, and it is keyed on every param the page's address holds.
+    rng = c.get('Segmented', 'obs-range')['spec']
+    expect(f, 'the range is a Segmented on ?range=', (rng['widgetData']['queryParam'], rng['widgetData']['defaultValue']), ('range', '24h'))
+    expect(f, 'the range offers 1h, 6h, 24h, 7d', [o['value'] for o in rng['widgetData']['options']], ['1h', '6h', '24h', '7d'])
+    expect(f, 'the range is keyed on the search, the view, the state and the scope',
+           [k in rng['keyExtras'] for k in ('q', 'view', 'status', 'projects')], [True] * 4)
     return f
 
 

@@ -20,7 +20,7 @@ spec:
     - resourceRefId: review-proposal-evidence-table
   widgetDataTemplate:
     - forPath: extra
-      expression: '${ ((.evidenceCount // 0) | tostring) + " items, as the model reported them" }'
+      expression: '${ ((.evidenceCount // 0) | tostring) + (if (.evidenceCount // 0) == 1 then " item" else " items" end) + ", as the model reported them" }'
   resourcesRefs:
     items:
     - id: review-proposal-evidence-table

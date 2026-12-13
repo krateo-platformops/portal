@@ -14,8 +14,12 @@ spec:
     items:
     - resourceRefId: obs-slo-abandoned-card
       size: 12
+      xs: 24
+      lg: 12
     - resourceRefId: obs-slo-spans-card
       size: 12
+      xs: 24
+      lg: 12
   resourcesRefs:
     items:
     - id: obs-slo-abandoned-card
