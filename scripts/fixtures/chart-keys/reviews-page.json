@@ -121,6 +121,9 @@
     "Paragraph/review-reject-intro": {
       "text": "app.reviews.reject.intro"
     },
+    "Paragraph/review-run-sources-empty": {
+      "text": "app.reviews.run-sources.empty"
+    },
     "Paragraph/reviews-range-label": {
       "text": "app.reviews.range.label"
     },

@@ -1,8 +1,8 @@
 {{/* Log-stream row-limit chips — the "extend the base set" affordance for the live log tail. */}}
 {{/* Loading Telemetry is slow when the ClickHouse history is large, so the log stream loads a */}}
 {{/* BASE set (40 rows) by default; this chip group lets the user extend it on demand without */}}
-{{/* paying that cost on every page load. Mirrors obs-range-chips EXACTLY (data-driven Listy(chip), */}}
-{{/* no apiRef): the selected limit is URL state (?limit=40|100|200|500) — each chip navigates to */}}
+{{/* paying that cost on every page load. A data-driven Listy(chip), */}}
+{{/* no apiRef: the selected limit is URL state (?limit=40|100|200|500) — each chip navigates to */}}
 {{/* /observability?limit=<n>, which the frontend forwards into the request `extras`, so the */}}
 {{/* log-stream RESTAction interpolates the value into its ClickHouse LIMIT (bounded server-side: */}}
 {{/* default 40, hard cap 1000) and this widget's own active flag reads `.limit` SYNCHRONOUSLY per */}}

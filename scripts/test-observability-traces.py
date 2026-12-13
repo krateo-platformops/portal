@@ -674,14 +674,15 @@ def check_filter_chips_keep_the_tab_and_the_other_filters(c):
     expect(p, 'an active value outside the top 12 keeps its chip', (rare[-1]['label'], rare[-1]['active']), ('krateo-bff', True))
     bad = tbi.widget(c, 'Listy', 'obs-traces-service-chips', 'dataSource', facets, {'traceService': "x' OR 1=1"})
     expect(p, 'a refused value gets no chip', [x['label'] for x in bad], ['All', 'agentgateway', 'snowplow', 'composition-dynamic-controller'])
-    # The time range is the page's (obs-range-chips, above the tabs): it keeps the Traces filters.
-    rng = tbi.resolved_widget(c, 'Listy', 'obs-range-chips', {}, ex, 'range chips')['spec']['widgetData']['dataSource']
-    expect(p, 'range chips', [(x['label'], x['active']) for x in rng], [('1h', False), ('6h', True), ('24h', False), ('7d', False)])
-    expect(p, 'a range chip route keeps the Traces filters', rng[3]['route'], '/observability?range=7d&projects=team-a&traceUser=admin')
+    # The time range is the page's (obs-range, a Segmented above the tabs): it writes only ?range=, so the Traces
+    # filters stay on the address, and the Traces widgets are keyed on `range` to be re-read when it changes.
+    rng = c.get('Segmented', 'obs-range')['spec']['widgetData']
+    expect(p, 'range options', [o['value'] for o in rng['options']], ['1h', '6h', '24h', '7d'])
+    expect(p, 'the range writes ?range=', (rng['queryParam'], rng['defaultValue']), ('range', '24h'))
     st = tbi.resolved_widget(c, 'Listy', 'obs-traces-status-chips', {}, {'traceStatus': 'Error'}, 'status chips')['spec']['widgetData']['dataSource']
     expect(p, 'status chips', [(x['label'], x['active']) for x in st], [('All', False), ('Error', True), ('OK', False), ('Unset', False)])
     expect(p, 'a status chip route', st[2]['route'], '/observability?range=24h&traceStatus=Ok&tab=Traces')
-    for kind, name in [('Listy', 'obs-range-chips'), ('Listy', 'obs-traces-status-chips')]:
+    for kind, name in [('Listy', 'obs-traces-status-chips')]:
         tbi.resolved_widget(c, kind, name, {}, {}, f'{name} (no extras)')
     _, _, empty = resolve(c, 'obs-trace-facets', {}, {})
     tbi.resolved_widget(c, 'Listy', 'obs-traces-service-chips', empty, {}, 'service chips (ClickHouse down)')

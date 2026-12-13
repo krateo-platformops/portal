@@ -422,8 +422,11 @@ spec:
         # A step's evidenceRefs as the numbers the Evidence tab shows; an index outside status.sources is dropped.
         traceItems: ($trace | to_entries | map(
           ([ (.value.evidenceRefs // [])[] | select(isnum and . >= 0 and . < ($sources | length)) | $num[tostring] ] | unique | map(tostring)) as $cited
+          | (.value.statement // "") as $said
           | { title: ("step " + ((.value.step // (.key + 1)) | tostring)),
-              content: ((.value.statement // "") + (if ($cited | length) > 0 then (" · Evidence " + ($cited | join(", "))) else "" end)) })),
+              content: (if $said != "" then ($said + (if ($cited | length) > 0 then (" · Evidence " + ($cited | join(", "))) else "" end))
+                        elif ($cited | length) > 0 then ("No statement was recorded for this step. It cites Evidence " + ($cited | join(", ")) + ".")
+                        else "No statement was recorded for this step." end) })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
         fixStepsForWidget: ($fixSteps | map({ eyebrow, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),

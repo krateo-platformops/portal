@@ -224,6 +224,9 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Segmented/obs-range": {
+          "ariaLabel": "app.observability.range.label"
+        },
         "Table/component-detail-pods": {
           "columns[0].title": "app.observability.columns.pod",
           "columns[1].title": "app.observability.columns.ready",
@@ -634,6 +637,9 @@
         },
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
+        },
+        "Segmented/obs-range": {
+          "ariaLabel": "app.observability.range.label"
         },
         "Statistic/obs-perf-p50": {
           "title": "app.observability.perf.p50"

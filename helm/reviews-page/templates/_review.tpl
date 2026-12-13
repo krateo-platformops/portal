@@ -40,7 +40,7 @@ def rv_dur($a; $b):
     else ($e - $s) as $d
     | if $d < 1 then "under 1 s"
       elif $d < 60 then (($d | floor | tostring) + " s")
-      else ((($d / 60) | floor | tostring) + " m " + ((($d | floor) % 60) | tostring) + " s") end
+      else ((($d / 60) | floor | tostring) + " min" + (if (($d | floor) % 60) == 0 then "" else " " + ((($d | floor) % 60) | tostring) + " s" end)) end
     end;
 def rv_num: tostring as $s
   | if ($s | test("^[0-9]{4,}$")) then ([ range(($s | length); 0; -3) | $s[([. - 3, 0] | max):.] ] | reverse | join(",")) else $s end;

@@ -208,6 +208,14 @@ def check_reasoning(chart):
     expect(f, 'trace: one node per step, "step N" beside the rail, no state',
            ([i['title'] for i in trace['items']], [sorted(i) for i in trace['items']], trace['mode']),
            (['step 1', 'step 2', 'step 3', 'step 4'], [['content', 'title']] * 4, 'start'))
+    # A step the model wrote no statement for is not a bare "step N" (audit finding 61): the node says so, and
+    # names the evidence it cites when it cites any.
+    _, bare = page(incident(reasoningTrace=[{'step': 1, 'statement': '', 'evidenceRefs': [0]}, {'step': 2}]),
+                   'steps without a statement', alert_obj=alert(), chart=chart)
+    expect(f, 'a step with no statement says so, and its evidence',
+           [(i['title'], i['content']) for i in bare['incident-trace']['items']],
+           [('step 1', 'No statement was recorded for this step. It cites Evidence 5.'),
+            ('step 2', 'No statement was recorded for this step.')])
     expect(f, 'gaps as two lists', w['incident-gaps']['markdown'],
            '**Could not see**\n\n- Logs between 11:05Z and 13:00Z are absent.\n\n'
            '**Assumed**\n\n- The composition controller may recreate the Alert.')

@@ -379,12 +379,12 @@ def check_recent_runs(chart):
            ['rr-20260929-1933', 'rr-20260928-0849', 'rr-20260926-0200'])
     expect(f, 'a Failed run shows status.error', rows['rr-20260926-0200']['result'], RUNS[2]['status']['error'])
     expect(f, 'a Completed run shows its count', rows['rr-20260929-1933']['result'], '2 proposed')
-    expect(f, 'took', rows['rr-20260929-1933']['took'], '1 m 19 s')
+    expect(f, 'took', rows['rr-20260929-1933']['took'], '1 min 19 s')
     expect(f, 'sources not read', rows['rr-20260928-0849']['notRead'],
            'clickhouse: errorPatternsByService: Read timed out. (read timeout=120) · kagent-sessions: kagent returned an empty session list')
     expect(f, 'no ValidationNotes on the list', any('otes' in k for k in out['recentRuns'][0]), False)
     expect(f, 'a row\'s caption: when, how long, what it wrote', rows['rr-20260929-1933']['caption'],
-           '2026-09-29 19:33 UTC · 1 m 19 s · 2 proposed')
+           '2026-09-29 19:33 UTC · 1 min 19 s · 2 proposed')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
@@ -1249,9 +1249,11 @@ def check_overview_trend_and_charts(chart):
     pie = w['reviews-by-state']
     expect(f, 'by state: a slice per state with proposals', pie['data'],
            [{'state': 'Proposed', 'count': 6}, {'state': 'Change request open', 'count': 1}, {'state': 'Merged', 'count': 1}, {'state': 'Rejected', 'count': 1}])
-    # The cards' colours, but Merged is slate beside Proposed's gray: two slices of one gray read as one.
-    expect(f, 'by state: the cards\' colours', pie['colorMap'],
-           dict({('Change request open' if k == 'PrOpen' else k): v for k, v in CARD_COLOURS.items()}, Merged='slate'))
+    # A donut is read by telling its slices apart (audit finding 55): the cards and the table paint Proposed, Merged and
+    # Rejected one gray, so each state has a hue of its own here, and no two states share one.
+    expect(f, 'by state: a hue of its own per state', pie['colorMap'],
+           {'Proposed': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
+    expect(f, 'by state: no two states share a colour', len(set(pie['colorMap'].values())), len(pie['colorMap']))
     out, w = ov(chart, {'projects': 'team-a', 'kind': 'Alert', 'state': 'merged'})
     expect(f, 'open by kind: every filter but kind, a bar against the largest, a row opens that kind\'s open ones',
            [(k['name'], k['count'], k['percent'], k['href']) for k in w['reviews-by-kind']['dataSource']],

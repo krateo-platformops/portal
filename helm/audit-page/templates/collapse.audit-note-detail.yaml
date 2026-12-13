@@ -1,0 +1,30 @@
+{{/* "About these records": the disclosure under the records that holds what the one-sentence note
+     leaves out (paragraph.audit-note-detail). Closed by default; drawn only when there is a list and
+     there is detail to give (card.audit-list-card). */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-note-detail-collapse
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  widgetData:
+    defaultActiveKey: []
+    allowedResources:
+    - paragraphs
+    items:
+    - key: about
+      label: About these records
+      labelKey: app.audit.records.about
+      resourceRefId: audit-note-detail
+  resourcesRefs:
+    items:
+    - id: audit-note-detail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-note-detail
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

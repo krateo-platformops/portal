@@ -1,4 +1,5 @@
-{{/* Evidence sources beside the proposals the run wrote, stacking below lg. */}}
+{{/* The proposals the run wrote, then the evidence sources it read, each the full width: side by side
+     the proposals table (four columns, a status tag and a checks column) was cut off at the card's edge. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,12 +14,12 @@ spec:
     allowedResources:
     - cards
     items:
-    - resourceRefId: review-run-sources
-      xs: 24
-      lg: 13
     - resourceRefId: review-run-proposals
       xs: 24
-      lg: 11
+      lg: 24
+    - resourceRefId: review-run-sources
+      xs: 24
+      lg: 24
   resourcesRefs:
     items:
     - id: review-run-sources
