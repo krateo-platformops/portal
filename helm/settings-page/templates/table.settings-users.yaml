@@ -43,23 +43,27 @@ spec:
          capped, Groups and Managed grants are wide enough for their titles on one line, and Source
          takes what is left, so the spare width falls at the end instead of inside the name column.
          fitContent stays (no sideways scroll inside the card, P19); a longer cell still ellipsizes
-         with the full value on hover. */}}
+         with the full value on hover.
+
+         FLOORS, NOT FIXED WIDTHS (audit #2). The fixed 320/180/190 summed to 690px, so on a 390px phone the
+         table kept the User column and pushed the rest out of sight. A floor keeps each column readable and
+         lets the others flex, so a phone shows the User column and at least one more, and the rest scroll in. */}}
     - valueKey: user
       title: User
       titleKey: app.settings.users-columns.user
-      width: 320
+      minWidth: 140
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      width: 180
+      minWidth: 120
     - valueKey: grants
       title: Managed grants
       titleKey: app.settings.users-columns.managed-grants
-      width: 190
+      minWidth: 150
     - valueKey: source
       title: Source
       titleKey: app.settings.users-columns.source
-      minWidth: 120
+      minWidth: 100
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
