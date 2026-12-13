@@ -137,6 +137,9 @@ def main():
           ['0 reconciles', 'p95 —', 'last —'])
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
+    relations = program(docs, 'Listy', 'list-composition-detail-relations', 'dataSource')
+    rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
+    check('a healthy relation has a dot and no label; a failed one keeps its label (audit #73)', [(r['kind'], r['label']) for r in rows], [('Deployment', ''), ('Job', 'Failed')])
     gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
     check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
     check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))

@@ -861,7 +861,7 @@ check('a row carries a catalog key only where the label is this chart\'s own wor
       sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
 check('the relations list reads the pill from the item\'s label (so labelKey translates it)',
       relations['spec']['widgetData']['itemTemplate']['secondaryText'], '{label}')
-check('and carries label and labelKey from the RA row', 'label: .stateLabel' in expr and 'labelKey: .labelKey' in expr, True)
+check('and carries label and labelKey from the RA row', 'stateLabel end), navHref' in expr and 'labelKey: .labelKey' in expr, True)
 
 # --floor: the relations widget must validate against the frontend-crds compositions-page declares as
 # its floor. The `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is
