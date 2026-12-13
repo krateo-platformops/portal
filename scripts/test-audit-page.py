@@ -740,8 +740,8 @@ def check_population_and_previews(c):
         p.append('the gateway access log (ScopeName request) is in the table')
     expect(p, 'rows: the two audit scopes', len(out['rows']), 11)
     expect(p, 'previews counted', out['counts']['previews'], 2)
-    if '2 previews (dry runs) are not shown.' not in out['note']:
-        p.append(f'the note does not count the previews: {out["note"]!r}')
+    if '2 previews (dry runs) are not shown.' not in out['noteDetail']:
+        p.append(f'the note detail does not count the previews: {out["noteDetail"]!r}')
     _, out7, _ = records(c, {'range': '7d'}, ADMIN)
     _, out30, _ = records(c, {'range': '30d'}, ADMIN)
     expect(p, '7d does not reach 9 days', 'last-week' in [r['name'] for r in out7['rows']], False)
@@ -946,16 +946,16 @@ def check_trace_link_only_when_kept(c):
     for sentence in ['"open ↗" appears only when the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
                      'Traces are kept for 7 days, so older records have no link.',
                      'External-system writes (rest-dynamic-controller) usually have no trace yet.']:
-        if sentence not in out['note']:
-            p.append(f'the note lacks {sentence!r}: {out["note"]!r}')
+        if sentence not in out['noteDetail']:
+            p.append(f'the note detail lacks {sentence!r}: {out["noteDetail"]!r}')
     # A reader who cannot open the trace page gets no link that would answer 403.
     _, out, _ = records(c, {}, TEAM_AB)
     rows = table(c, out, {}, 'audit-records (no trace page)')
     got = {cells(r)['name']['stringValue']: (cells(r)['trace']['stringValue'], rownav.build_row_path(tbl['rowNavigateTo'], r))
            for r in rows if cells(r)['outcome']['stringValue'] == 'success · 201' and cells(r)['user']['stringValue'] == 'j.doe'}
     expect(p, 'kept, but the trace page is not theirs', got.get('storefront-web'), ('kept', None))
-    if 'It opens on the trace page, which your groups cannot read.' not in out['note']:
-        p.append(f'no-trace-page note: {out["note"]!r}')
+    if 'It opens on the trace page, which your groups cannot read.' not in out['noteDetail']:
+        p.append(f'no-trace-page note: {out["noteDetail"]!r}')
     # A trace kept 9 days ago is past otel_traces' 7 days: the 30d view does not link it.
     _, out, _ = records(c, {'range': '30d'}, ADMIN)
     old = [r for r in out['rows'] if r['name'] == 'last-week'][0]
@@ -969,10 +969,16 @@ def check_row_count_check(c):
     expect(p, 'consistent: the check passes', out['check'], True)
     expect(p, 'incomplete records (no namespace; a snowplow record with no user), classified and counted alike',
            (out['counts']['unread'], out['counts']['classifiedUnread']), (2, 2))
-    if 'Row-count check' in out['note']:
-        p.append(f'a passing check is in the note: {out["note"]!r}')
-    if '2 records lack a field this page reads' not in out['note']:
-        p.append(f'the incomplete records are not named: {out["note"]!r}')
+    if 'Row-count check' in out['note'] + out['noteDetail']:
+        p.append(f'a passing check is in the note: {out["note"]!r} {out["noteDetail"]!r}')
+    if '2 records lack a field this page reads' not in out['noteDetail']:
+        p.append(f'the incomplete records are not named: {out["noteDetail"]!r}')
+    # What stands under the records is ONE sentence (audit finding 62: a ten-line paragraph of arithmetic):
+    # the count, and that some records are incomplete when so. The rest is the detail, behind a disclosure.
+    expect(p, 'the note is one sentence: the count, and that some records are incomplete', out['note'],
+           '11 records in the last 24 hours. Some records are incomplete; the details say which fields.')
+    if len(out['note']) > 140:
+        p.append(f'the note is not one short sentence: {out["note"]!r}')
     # The two queries disagree: a record the table query did not match. Surface it, never hide it.
     responses, ch = served()
     real = responses['summary']
@@ -985,8 +991,10 @@ def check_row_count_check(c):
     responses['summary'] = summary_plus_one
     _, _, out = resolve(c.get('RESTAction', 'audit-records'), {}, responses, ADMIN)
     expect(p, 'a discrepancy fails the check', out['check'], False)
-    if 'Row-count check: the window holds 12 records, the table query matched 11' not in out['note']:
-        p.append(f'the discrepancy is not in the note: {out["note"]!r}')
+    if 'Row-count check: the window holds 12 records, the table query matched 11' not in out['noteDetail']:
+        p.append(f'the discrepancy is not in the note detail: {out["noteDetail"]!r}')
+    expect(p, 'a discrepancy is still said in the note, in one sentence', out['note'],
+           '12 records in the last 24 hours. The counts disagree; the details say how.')
     # ClickHouse unreachable: said, not shown as an empty trail.
     responses, _ = served()
     responses['rows'] = responses['summary'] = lambda path: None
@@ -1150,8 +1158,8 @@ def check_records_with_no_user(c):
     _, out057, _ = records(c, {}, ADMIN, FakeClickHouse(rows=shape057))
     expect(p, "057's shape: nothing counted incomplete", (out057['counts']['unread'], out057['counts']['classifiedUnread'],
                                                          out057['check']), (0, 0, True))
-    if 'lack' in out057['note'] or 'Row-count check' in out057['note']:
-        p.append(f"057's shape: the note speaks of the rest-dynamic-controller rows: {out057['note']!r}")
+    if 'lack' in out057['noteDetail'] or 'Row-count check' in out057['noteDetail'] or 'incomplete' in out057['note']:
+        p.append(f"057's shape: the note speaks of the rest-dynamic-controller rows: {out057['note']!r} {out057['noteDetail']!r}")
     expect(p, "057's shape: their User cells", col(table(c, out057, {}, 'audit-records (057 shape)'), 'user'),
            ['admin', 'admin', '—', '—'])
     # A blank user on a SNOWPLOW record is a real gap: a caller always exists there.
@@ -1160,8 +1168,8 @@ def check_records_with_no_user(c):
     _, outgap, _ = records(c, {}, ADMIN, FakeClickHouse(rows=gap))
     expect(p, 'a snowplow record with no user: counted', (outgap['counts']['unread'], outgap['counts']['classifiedUnread'],
                                                           outgap['check']), (1, 1, True))
-    if '1 record lacks a field this page reads' not in outgap['note']:
-        p.append(f'a snowplow record with no user is not named in the note: {outgap["note"]!r}')
+    if '1 record lacks a field this page reads' not in outgap['noteDetail']:
+        p.append(f'a snowplow record with no user is not named in the note detail: {outgap["noteDetail"]!r}')
     act = tbi.widget(c, 'Listy', 'audit-user-chips', 'dataSource', fac, {'auditUser': '(none)'})
     expect(p, 'the "—" chip is active while it filters', [x['label'] for x in act if x['active']], ['—'])
     reqs, out, _ = records(c, {'auditUser': '(none)'}, TEAM_A)
@@ -1387,11 +1395,11 @@ def check_dashboard_layout(c):
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-scope', 'audit-completeness']))
+            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-scope', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -1443,12 +1451,15 @@ def check_figures(c):
     expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange'})
     expect(p, 'above 0, Failure and Denied wear their card colour, highlighted; Records, Success and Untraced neutral',
            looks(out), [('', False), ('', False), (cmap['map']['failure'], True), (cmap['map']['denied'], True), ('', False)])
-    # Other is slate beside Success's gray: two slices of one gray read as one.
+    # A chart is read by telling its series apart (audit finding 55): Success is green in the donut and the bars (the tag and
+    # the figures leave it uncoloured), Failure and Denied keep the tag's colours, and Other is a gray of its own.
+    charts = dict(cmap['map'], success='green')
     expect(p, 'the donut and the activity bars use the same colours',
            ({k.lower(): v for k, v in wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].items() if k != 'Other'},
             {k.lower(): v for k, v in wd(c, 'BarChart', 'audit-activity', out)['colorMap'].items()},
             wd(c, 'PieChart', 'audit-outcomes', out)['colorMap']['Other']),
-           (cmap['map'], cmap['map'], 'slate'))
+           (charts, charts, 'gray'))
+    expect(p, 'no two slices share a colour', len(set(wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].values())), 4)
     _, fo, _ = records_all(c, {'auditOutcome': 'failure'}, ADMIN)
     expect(p, 'the figures follow the chips', [x[1] for x in figures(fo)], ['2', '0', '2', '0', '1'])
     expect(p, 'a zero figure keeps its tone', [x[3] for x in figures(fo)], ['records', 'success', 'failure', 'denied', 'untraced'])
@@ -1570,7 +1581,7 @@ def check_trend(c):
         lc = wd(c, 'BarChart', chart, out, {'range': rng}, f'{chart} ({rng})')
         expect(p, f'{rng}: the chart\'s data and time unit', (len(lc['data']), lc.get('xTimeUnit')),
                (3 * n, None if unit == 'minute' else unit))
-        p += counts.problems(f'{rng}: Activity', lc, title='records', colors={'Success': 'gray', 'Failure': 'red', 'Denied': 'orange'},
+        p += counts.problems(f'{rng}: Activity', lc, title='records', colors={'Success': 'green', 'Failure': 'red', 'Denied': 'orange'},
                              resolve_rows=lambda rows, out=out, chart=chart, rng=rng: wd(c, 'BarChart', chart, dict(out, trend=rows), {'range': rng}, f'{chart} ({rng}, counts)'))
         other = wd(c, 'BarChart', 'audit-activity' if unit == 'minute' else 'audit-activity-minutes', out, {'range': rng}, f'other chart ({rng})')
         expect(p, f'{rng}: the other chart is empty', other['data'], [])

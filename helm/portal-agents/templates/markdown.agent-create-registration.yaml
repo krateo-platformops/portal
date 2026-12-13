@@ -1,4 +1,8 @@
-{{/* The exact values change the warning above refers to, copyable in one click (allowCopy). */}}
+{{/* The registration procedure for an agent created on this page, copyable in one click (allowCopy). */}}
+{{/* It is the body of collapse.agent-create-registration — folded UNDER the form, because it is operator */}}
+{{/* documentation for a platform admin and the form is the page. (It used to be a 700px card above the */}}
+{{/* first field, with a warning Alert restating the first paragraph; see the audit finding on /agents/new.) */}}
+{{/* */}}
 {{/* */}}
 {{/* Both keys were read off the live cluster, not invented: */}}
 {{/* - agentgateway-policies spec.extraSubAgents  → one HTTPRoute */}}
@@ -47,7 +51,7 @@
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: agent-create-gateway-steps
+  name: agent-create-registration
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -55,7 +59,12 @@ spec:
   widgetData:
     allowCopy: true
     markdown: |
-      Add one entry, replacing `<agent-name>` with the Name you enter below, then let the Installer
+      A new agent can be created here, but nothing can call it until it is registered at the agent
+      gateway. The agent shows Ready in the meantime, and the gateway refuses every call to it.
+      /agents flags an unregistered agent in its Gateway column, and the agent's own page says what
+      is missing.
+
+      Add one entry, replacing `<agent-name>` with the Name you gave the agent, then let the Installer
       reconcile. Until then, treat the agent as created but out of service.
 
       `extraSubAgents` is a declared Installer property, so you can set it from the portal —
@@ -87,9 +96,7 @@ spec:
       here is not a component. There is no supported way to add a non-component agent to autopilot's
       delegate list on an installer-managed cluster today; call the agent directly instead.
 
-      Registration is observable, so you can check rather than trust — and you no longer have to
-      check by hand: **/agents flags an unregistered agent in its Gateway column**, and the agent's
-      own page leads with what is missing. The underlying facts are that
+      Registration is observable. The underlying facts are that
       `httproutes.gateway.networking.k8s.io/agentgateway-policies-subagent-<agent-name>` exists in
       `{{ .Release.Namespace }}` and that the gateway's Allow policy names
       `<agent-name>.{{ .Release.Namespace }}` twice — once for `/.well-known/agent-card.json` and

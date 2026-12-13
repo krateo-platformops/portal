@@ -19,10 +19,16 @@ spec:
     items:
     - resourceRefId: obs-perf-p50
       size: 8
+      xs: 12
+      lg: 8
     - resourceRefId: obs-perf-p95
       size: 8
+      xs: 12
+      lg: 8
     - resourceRefId: obs-perf-p99
       size: 8
+      xs: 24
+      lg: 8
   resourcesRefs:
     items:
     - id: obs-perf-p50

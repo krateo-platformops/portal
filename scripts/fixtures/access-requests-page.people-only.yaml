@@ -45,15 +45,14 @@ spec:
     titleKey: app.access-requests.people.decided-title
     headerLeft: Newest decision first. The status follows the account through to its first sign-in.
     headerLeftKey: app.access-requests.people.decided-help
-    extra: ""
     variant: outlined
     allowedResources:
     - tables
     items:
     - resourceRefId: access-requests-decided
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.decidedCount // 0) | tostring }'
+  - forPath: titleParams
+    expression: '${ { count: (.decidedCount // 0) } }'
   resourcesRefs:
     items:
     - id: access-requests-decided
@@ -80,7 +79,6 @@ spec:
     titleKey: app.access-requests.people.waiting-title
     headerLeft: Oldest first.
     headerLeftKey: app.access-requests.people.waiting-help
-    extra: ""
     variant: outlined
     allowedResources:
     - tables
@@ -88,8 +86,8 @@ spec:
     items:
     - resourceRefId: access-requests-waiting
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.waitingCount // 0) | tostring }'
+  - forPath: titleParams
+    expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
     expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
   resourcesRefs:

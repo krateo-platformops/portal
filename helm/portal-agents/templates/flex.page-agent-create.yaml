@@ -2,10 +2,9 @@
 {{/* `page-<slug>`). Sibling of page-alert-create; no route params/extras, since the Agent GVR is */}}
 {{/* static and agent-formdef needs no route identity. */}}
 {{/* */}}
-{{/* ORDER IS THE DESIGN. The gateway card sits BETWEEN the pagehead and the configuration card, so the */}}
-{{/* sentence "this form cannot make the agent reachable" is read before a single field is typed — not */}}
-{{/* discovered in a toast after the POST has already landed. That ordering is the whole reason this */}}
-{{/* page has three sections instead of two; do not move the card below the form to "tidy up". */}}
+{{/* ORDER IS THE DESIGN: the form is first, because the form is what this page is for. The registration */}}
+{{/* story is one plain sentence in the page header and a folded panel UNDER the form — it used to be a */}}
+{{/* 700px card between the header and the first field. Do not move it back above the form. */}}
 {{/* */}}
 {{/* NAMESPACE: the release namespace, and that is load-bearing rather than tidy. The `page:` */}}
 {{/* convention resolves flexes/page-<slug> in the namespace the FRONTEND is configured with — */}}
@@ -34,14 +33,15 @@ spec:
     allowedResources:
       - pageheaders
       - cards
+      - collapses
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     {{/* This root previously declared its own value; see design/03-composition.md P9. */}}
     gap: middle
     items:
       - resourceRefId: agent-create-page-header
-      - resourceRefId: agent-create-gateway-card
       - resourceRefId: agent-create-form-card
+      - resourceRefId: agent-create-registration
   resourcesRefs:
     items:
       - id: agent-create-page-header
@@ -50,15 +50,15 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
-      - id: agent-create-gateway-card
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: agent-create-gateway-card
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
       - id: agent-create-form-card
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: agent-create-form-card
         namespace: {{ $.Values.namespace }}
         resource: cards
+        verb: GET
+      - id: agent-create-registration
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-create-registration
+        namespace: {{ $.Values.namespace }}
+        resource: collapses
         verb: GET

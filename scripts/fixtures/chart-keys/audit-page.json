@@ -42,6 +42,9 @@
     "Card/audit-users-card": {
       "title": "app.audit.cards.top-users"
     },
+    "Collapse/audit-note-detail-collapse": {
+      "items[0].label": "app.audit.records.about"
+    },
     "Input/audit-search": {
       "placeholder": "app.audit.toolbar.search-placeholder"
     },

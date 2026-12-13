@@ -1,0 +1,25 @@
+{{/* The detail behind the one sentence under the records (audit-records' `noteDetail`): previews left
+     out, how many records link to a trace and why the rest do not, the untraced ones, the records
+     missing a field this page reads, and the row-count check when it disagrees. Drawn inside the
+     "About these records" disclosure (collapse.audit-note-detail), so the list is not followed by a wall of text. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-note-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ''
+    type: secondary
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ (.noteDetail // "") }'
+  resourcesRefs:
+    items: []

@@ -80,16 +80,9 @@
       "extra": "app.compositions.reconcile.activity-extra",
       "title": "app.compositions.reconcile.activity-title"
     },
-    "Card/card-composition-detail-reconcile-summary": {
-      "extra": "app.compositions.reconcile.last-6h",
-      "title": "app.compositions.reconcile.title"
-    },
     "Card/card-composition-detail-relations": {
       "title": "app.compositions.relations.title",
       "tooltip": "app.compositions.relations.tooltip"
-    },
-    "Card/card-composition-detail-resource-summary": {
-      "title": "app.compositions.tabs.resources"
     },
     "Card/card-composition-detail-spec": {
       "collapseLabel": "app.compositions.spec.collapse",
@@ -159,6 +152,10 @@
     },
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
+    },
+    "Result/compositions-empty-state": {
+      "subTitle": "app.compositions.empty.subtitle",
+      "title": "app.compositions.empty.title"
     },
     "Segmented/compositions-view": {
       "ariaLabel": "app.compositions.view.aria",

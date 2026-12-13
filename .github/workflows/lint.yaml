@@ -386,6 +386,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
+      # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
+      - name: Every defaulted namespace has exactly one owner
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-namespace-owner.py
+
       # A chart that names its static text by `<field>Key` beside the English literal (X2 step 3) has a fixture in
       # scripts/fixtures/chart-keys/<chart>.json. Losing a key is silent (the widget renders English for everyone),
       # so the keyed fields are pinned. A chart joins by adding its fixture; this runs once for every fixture.
@@ -1138,6 +1146,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-status-card.py
 
+      # The operations pages' design-system audit findings (update form layout, search dots, resource
+      # Conditions card, install form words, onboarding step titles, one Descriptions look, trial frame).
+      - name: Operations pages audit findings
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-operations-pages-audit.py
+
       # The composition detail page's tabs (approved redesign): the page order, the four tabs, and no
       # card lost when the grid became tabs.
       - name: Composition detail tabs
@@ -1411,6 +1427,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-page.py
+
+      # The agent pages' words and order (portal design-system audit): /agents/new puts the form first and
+      # folds the registration procedure under it, /agents says each fact once, the agent page states a broken
+      # registration once in plain words, and the Topology tab does not paint an absence as an error.
+      - name: Agent pages audit copy, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-audit-copy.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that

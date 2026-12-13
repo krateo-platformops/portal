@@ -115,10 +115,12 @@ def check_chips(c):
            [(True, '/observability?tab=Reconciliation&range=24h'), (False, '/observability?tab=Reconciliation&range=24h&latencyBy=controller')])
     bad = chips(c, 'Listy', 'obs-latency-chips', {'serviceName': "x' OR 1=1", 'limit': '5;0'}, 'latency chips (hostile)')
     expect(f, 'hostile inputs are stripped', bad[0]['route'], '/observability?tab=Reconciliation&range=24h&limit=50&serviceName=xOR11')
-    rng = chips(c, 'Listy', 'obs-range-chips', {'latencyBy': 'controller'}, 'range chips (controller)')
-    expect(f, 'range chips keep latencyBy', rng[0]['route'], '/observability?range=1h&latencyBy=controller')
-    rng = chips(c, 'Listy', 'obs-range-chips', {}, 'range chips (default)')
-    expect(f, 'range chips add nothing by default', rng[0]['route'], '/observability?range=1h')
+    # The range is the page's Segmented, which writes only ?range= and leaves every other param (latencyBy
+    # among them) on the address, so there is no route here to carry it: the control must name `range`
+    # and be keyed on `latencyBy`, or snowplow would not cache a widget that receives it.
+    rng = c.get('Segmented', 'obs-range')['spec']
+    expect(f, 'the range writes ?range=', rng['widgetData']['queryParam'], 'range')
+    expect(f, 'the range is keyed on latencyBy', 'latencyBy' in rng['keyExtras'], True)
     lim = chips(c, 'Listy', 'obs-limit-chips', {'latencyBy': 'controller'}, 'limit chips (controller)')
     expect(f, 'limit chips keep latencyBy', lim[0]['route'], '/observability?range=24h&limit=40&latencyBy=controller&tab=Telemetry')
     got = chips(c, 'Listy', 'obs-latency-chips', {'q': 'fire', 'view': 'table', 'status': 'attention'}, 'latency chips (searched)')
@@ -222,7 +224,7 @@ def check_table(c):
 def check_authored(c):
     for kind, name in [('Card', 'obs-latency-card'), ('Listy', 'obs-latency-chips'), ('Flex', 'obs-latency-by-controller'),
                        ('Alert', 'obs-latency-controller-coverage'), ('Result', 'obs-latency-controller-message'),
-                       ('Table', 'obs-reconcile-by-controller'), ('Listy', 'obs-range-chips'), ('Listy', 'obs-limit-chips')]:
+                       ('Table', 'obs-reconcile-by-controller'), ('Segmented', 'obs-range'), ('Listy', 'obs-limit-chips')]:
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     return []
 

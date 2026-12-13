@@ -27,7 +27,7 @@
 {{/* `spec.type` is pinned to Declarative and never rendered: BYO needs spec.byo.deployment.image and */}}
 {{/* the two are a union the schema renderer cannot branch on (see restaction.agent-formdef §2). */}}
 {{/* */}}
-{{/* WHAT THIS FORM DOES NOT DO — read card.agent-create-gateway-card. A created Agent is NOT reachable */}}
+{{/* WHAT THIS FORM DOES NOT DO — read collapse.agent-create-registration. A created Agent is NOT reachable */}}
 {{/* until it is registered at the agentgateway, and that registration lives in a chart this portal */}}
 {{/* cannot write. There is no second op here on purpose: a PATCH of the AgentgatewayPolicies CR would */}}
 {{/* apply and then be reverted by the next Installer reconcile, which is a worse failure than not */}}
@@ -51,6 +51,10 @@ spec:
     - username
   widgetData:
     layout: vertical
+    {{/* Where the optional pickers went: muted text above the fields, in their column. */}}
+    notice: Tools and delegation are under Advanced
+    noticeKey: app.agents.create.form-card-hint
+    noticeVariant: text
     {{/* Configure → Review. A system message is long-form and an Agent create is not undoable from */}}
     {{/* this page, so the primary button first reveals a read-only summary of everything entered; */}}
     {{/* only the Review step's button creates. */}}
@@ -61,6 +65,21 @@ spec:
     {{/* (seeded into initialValues, never rendered/validated); draftActionId only ENABLES the button. */}}
     draftActionId: save-draft
     schema: {}
+    {{/* The three free-text fields have no default to show, so each says what goes in it (a required */}}
+    {{/* field that renders blank with no example is the audit's P21 finding). Runtime is not here: it */}}
+    {{/* is a picker and carries its default from restaction.agent-formdef. */}}
+    fieldInputs:
+      - name: __agent_name__
+        placeholder: my-agent
+        placeholderKey: app.agents.create.name-placeholder
+        autoCapitalize: none
+        spellCheck: false
+      - name: description
+        placeholder: What this agent does, in one line
+        placeholderKey: app.agents.create.description-placeholder
+      - name: systemMessage
+        placeholder: What the agent may do, what it must refuse, and what it hands back
+        placeholderKey: app.agents.create.system-message-placeholder
     buttonConfig:
       primary:
         label: Create agent
@@ -89,8 +108,8 @@ spec:
           {{/* redirect to a route the Menu does not serve is a dead end. Swap this for the detail */}}
           {{/* path when that slice lands. */}}
           onSuccessNavigateTo: /agents
-          successMessage: Agent created — it is NOT reachable yet. Register it at the gateway (Installer componentValues) before anyone tries to use it.
-          successMessageKey: app.agents.create.success
+          successMessage: Agent created. Nobody can call it until a platform admin registers it at the gateway.
+          successMessageKey: app.agents.create.created
           errorMessage: Agent not created — an agent with that name may already exist in that namespace (409), or you may not hold create on agents.kagent.dev there.
           errorMessageKey: app.agents.create.error
           loading:

@@ -1,0 +1,32 @@
+{{/* The technical half of the gateway-registration finding, FOLDED under the alert. The alert says what is */}}
+{{/* wrong and who acts in plain words; the header the gateway routes on, the matching route and the */}}
+{{/* Installer value that registers a non-component agent are for the admin who fixes it, so they sit */}}
+{{/* here, closed, rather than leading the page (audit finding on P17). Only ever fetched when the alert is */}}
+{{/* (card.agent-detail-registration is in page-agent-detail's items only for a proven break). */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-registration-technical
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): the route params this widget's resolution varies by. */}}
+  keyExtras: [name, namespace]
+  widgetData:
+    defaultActiveKey: []
+    allowedResources:
+    - markdowns
+    items:
+    - key: technical
+      label: Technical details
+      labelKey: app.agents.detail.technical-details
+      resourceRefId: agent-detail-registration-technical-body
+  resourcesRefs:
+    items:
+    - id: agent-detail-registration-technical-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-registration-technical-body
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET

@@ -5,7 +5,7 @@ The card answers "is it OK, and if not, what" in one place. Its three computed l
 composition-resources, so they must agree with each other and with the bar beside them:
 
   verdict   one sentence: nothing readable yet / N of M need attention / all M match / K of M ready
-  tiles     the counts behind it, each named (never colour alone), in the Resources panel beside the card
+  reason    why it is not Ready, the Ready condition's own message (audit #75)
   problems  ONLY failed, then drifted, resources, each with its kind, name, state and link
 
 Renders helm/compositions-page, takes each widget's widgetDataTemplate expression exactly as it ships,
@@ -92,10 +92,6 @@ MISSING = dict(PAUSED_MISSING, composition={'state': 'failed'})
 def main():
     docs = render()
     verdict = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'text')
-    # The counts the Status card said in a sentence are the Resources panel beside it (card.composition-detail-summaries.yaml).
-    stats = program(docs, 'Listy', 'composition-detail-resource-stats', 'dataSource')
-    lines = lambda d: [(t['line'], t['caption']) for t in run(stats, d)]
-    red = lambda d: [t['line'] for t in run(stats, d) if t['color'] == 'red']
     problems = program(docs, 'Listy', 'list-composition-detail-problems', 'dataSource')
     rail = program(docs, 'Listy', 'list-composition-detail-rail', 'dataSource')
     rail_map = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'list-composition-detail-rail')['spec']['widgetData']['itemTemplate']['bar']['color']['map']
@@ -111,32 +107,42 @@ def main():
     check('verdict broken', run(verdict, BROKEN), '2 of 9 resources need attention')
     check('verdict converging', run(verdict, CONVERGING), '2 of 4 resources ready, the rest still converging')
     check('verdict empty', run(verdict, EMPTY), 'This composition manages no resources it can read yet')
-    check('panel broken', lines(BROKEN), [('7 of 9 healthy', ''), ('2 need attention', '1 failed · 1 drifted from the values'), ('0 converging', '')])
-    check('panel broken: the attention icon alone is red', red(BROKEN), ['2 need attention'])
-    check('panel healthy: nothing red', (lines(HEALTHY)[1], red(HEALTHY)), (('0 need attention', ''), []))
-    check('panel converging: the unreadable named, never counted healthy', lines(CONVERGING),
-          [('2 of 4 healthy', '1 not readable with your access'), ('0 need attention', ''), ('2 converging', '')])
     check('problems healthy (none)', run(problems, HEALTHY), [])
 
     check('verdict paused, its children missing (CMP-2)', run(verdict, PAUSED_MISSING), 'Paused since 4 Nov 10:10 UTC; 2 of 2 resources are missing')
-    check('panel paused, missing: missing, never converging', lines(PAUSED_MISSING), [('0 of 2 healthy', ''), ('2 need attention', '2 missing'), ('0 pending', 'paused')])
     check('verdict paused, all there', run(verdict, PAUSED_OK), 'Paused; all 3 resources match the desired state')
     check('verdict paused, some unread: nothing is "still converging"', run(verdict, PAUSED_PENDING), 'Paused since 4 Nov 10:10 UTC; 2 of 4 resources ready')
-    check('panel paused: pending, not converging', lines(PAUSED_PENDING)[2], ('2 pending', 'paused'))
     check('verdict missing, not paused', run(verdict, MISSING), '2 of 2 resources are missing')
     check('verdict unknown health (CMP-7)', run(verdict, UNKNOWN), 'Health Unknown (ZeroEvidence); 0 of 1 resources healthy; 1 has no readiness to check')
     check('verdict: no readiness is neither healthy nor converging (CMP-6)', run(verdict, UNJUDGED), '5 of 59 resources healthy; 54 have no readiness to check')
-    check('panel: no readiness named, never healthy', (lines(UNJUDGED)[0], lines(UNJUDGED)[2]), (('5 of 59 healthy', ''), ('0 converging', '54 with no readiness to check')))
-    check('panel: one needs attention', lines(dict(BROKEN, driftCount=0))[1][0], '1 needs attention')
-    recon = program(docs, 'Listy', 'composition-detail-reconcile-stats', 'dataSource')
-    rlines = lambda d: [r['line'] for r in run(recon, d)]
-    check('reconcile panel', rlines({'n': 364, 'p95': 3456, 'last': '2026-12-03T10:00:00Z'}),
-          ['364 reconciles', 'p95 3.5 s', 'last {ago:2026-12-03T10:00:00Z}'])
-    check('reconcile panel: fast and once', rlines({'n': 1, 'p95': 850, 'last': '2026-12-03T10:00:00Z'})[:2], ['1 reconcile', 'p95 850 ms'])
-    check('reconcile panel: none in the window is a dash, never a zero time', rlines({'n': 0, 'p95': None, 'last': ''}),
-          ['0 reconciles', 'p95 —', 'last —'])
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
+    # Audit #75: a failed composition's detail page says why, in the Ready condition's own words (the list card already did).
+    why = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'text')
+    tone = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'type')
+    items = program(docs, 'Card', 'card-composition-detail-status', 'items')
+    ready = lambda status, reason, message='': {'type': 'Ready', 'status': status, 'reason': reason, 'message': message}
+    comp = lambda *conds, **status: {'detail': {'status': dict(conditions=list(conds), **status)}}
+    SCHEMA = 'Helm install failed: values do not match the schema (replicas must be at least 1).'
+    check('not Ready: the condition message, verbatim', run(why, comp(ready('False', 'InstallFailing', SCHEMA))), SCHEMA)
+    check('not Ready: drawn as an error', run(tone, comp(ready('False', 'InstallFailing', SCHEMA))), 'danger')
+    check('Ready Unknown: the message without the prefix the verdict already leads with',
+          (run(why, comp(ready('Unknown', 'ZeroEvidence', 'Composition health is unknown: nothing to judge'))), run(tone, comp(ready('Unknown', 'ZeroEvidence', 'x')))),
+          ('nothing to judge', 'secondary'))
+    check('Ready: nothing to say', run(why, comp(ready('True', 'Available', 'all good'))), '')
+    check('no Ready condition: nothing to say', run(why, comp()), '')
+    check('no message: a bare reason code is not an explanation', run(why, comp(ready('False', 'InstallFailing'))), '')
+    check('the chart error already printed by the install-recovery line is not said twice',
+          run(why, comp(ready('False', 'InstallFailing', SCHEMA), installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'boom'})), '')
+    listed = lambda d: [i['resourceRefId'] for i in run(items, d)]
+    local = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': ''})
+    remote = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': 'prod-eu', 'hub': False})
+    check('a failed local composition lists the reason under the verdict', listed(local)[:2], ['composition-detail-status-verdict', 'composition-detail-ready-failure'])
+    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[0], 'composition-detail-ready-failure')
+    check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
+    # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
+    row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
+    check('the Status card is the whole row: the resource ratio is said once, the reconcile figures on the Activity tab', row, ['card-composition-detail-status'])
     gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
     check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
     check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))

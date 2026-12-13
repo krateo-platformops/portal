@@ -1,6 +1,8 @@
-{{/* The records by outcome, a slice per outcome that has any, coloured as the outcome tag, the cards
-     and the figures colour it (Success gray: colour marks the exceptions); Other (slate, apart from
-     Success's gray) holds the records with no outcome the library writes. */}}
+{{/* The records by outcome, a slice per outcome that has any. A donut is read by telling its slices
+     apart, so each outcome has a hue of its own: Success green (as an OK span is), Failure red,
+     Denied orange, and Other, the records with no outcome the library writes, the neutral gray
+     (it used to be slate, which sat beside Success's gray as one colour). The tag, the cards and
+     the figures still leave Success uncoloured: there colour marks the exceptions. */}}
 kind: PieChart
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,10 +20,10 @@ spec:
     angleField: count
     colorField: outcome
     colorMap:
-      Success: gray
+      Success: green
       Failure: red
       Denied: orange
-      Other: slate
+      Other: gray
     innerRadius: 60
     legend: true
     legendPosition: right

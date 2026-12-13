@@ -201,7 +201,24 @@ def check_audit_trail_is_on_audit_page():
     return f
 
 
-CHECKS = [check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
+def check_columns_have_floors_not_fixed_widths():
+    """Fixed pixel widths (320/180/190, 690px together) pushed every column but User out of sight on a phone. A floor
+    (`minWidth`) keeps a column readable and lets the others flex."""
+    f = []
+    cols = CHART.get('Table', 'settings-users')['spec']['widgetData']['columns']
+    fixed = [c['valueKey'] for c in cols if 'width' in c]
+    if fixed:
+        f.append(f'columns with a fixed width, which does not shrink on a phone: {fixed}')
+    low = [c['valueKey'] for c in cols if 'minWidth' not in c]
+    if low:
+        f.append(f'columns with no floor: {low}')
+    total = sum(c.get('minWidth', 0) for c in cols)
+    if total > 520:
+        f.append(f'the floors add up to {total}px: more than a 390px phone can show beside the first column')
+    return f
+
+
+CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page]
 
 

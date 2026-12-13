@@ -232,7 +232,7 @@ spec:
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
         byState: (if $failed then [] else [ $keys[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ] end),
-        bySignal: (if $failed then [] else [ $rows | group_by(.type)[] | { signal: (if .[0].type == "" then "Unknown" else .[0].type end), count: length } ] | sort_by(-.count, .signal) end),
+        bySignal: (if $failed then [] else def signalName: if . == "" then "Unknown" else ({ logs: "Logs", metric: "Metric", traces: "Traces", logvalue: "LogValue", tracevalue: "TraceValue" }[ascii_downcase] // .) end; [ $rows | map(. + { signal: (.type | signalName) }) | group_by(.signal)[] | { signal: .[0].signal, count: length } ] | sort_by(-.count, .signal) end),
         incidentTrend: (if $incidentsFailed then [] else $incidentTrend end),
         trendUnit: $b.unit,
         rangeText: $rangeText,

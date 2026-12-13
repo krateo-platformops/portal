@@ -66,23 +66,17 @@ spec:
         default: $default,
         # Cannot submit: nowhere to register, or no way to know where.
         blocked: ($unread or $none),
-        # A warning first (it stops the person), then what is true of every cluster: the Secret, the
-        # prerequisites, the reserved name.
+        # A warning first (it stops the person), then what is true of every cluster.
         notices: (
           (if $unread then [ { type: "warning", title: "The namespaces you may register clusters in could not be read",
                                description: [ "So no namespace is offered, and nothing is guessed. Reload in a minute; if it persists, tell an administrator.", ("The error was: " + ($nsErr | cap(300))) ] } ]
            elif $none then [ { type: "warning", title: "You may not register a cluster in any namespace",
                                description: [ "Registering a cluster is creating a KubernetesTarget, and your role may not create one in any namespace. Ask an administrator." ] } ]
            else [] end)
-          + [ { title: "The Secret must already exist",
-                description: [ "It holds the cluster’s credential: a full kubeconfig, or a token and a server (and optionally ca.crt). Keep it in sync with External Secrets so it rotates.",
-                               "You type its name, namespace and key. This page never reads or shows the Secret, so it cannot tell you whether it exists; the first probe does, and says so on the cluster’s page.",
-                               "How to wire it: https://github.com/krateo-platformops/core-provider/blob/main/docs/how-to/remote-target-credentials.md" ] },
-              { title: "Before you register: what the cluster needs",
-                description: [ "Kubernetes 1.36 or later. It is needed for the admission policy that stamps the composition version.",
-                               "The cluster’s API server is reachable from this platform: its authorized networks allow this platform’s egress address.",
-                               "The identity in the kubeconfig can install CRDs, RBAC, Deployments and the admission policy. It needs bind and escalate on RBAC; a reference ClusterRole is docs/how-to/remote-target-rbac.yaml in core-provider.",
-                               "Blueprint charts are published to a registry the cluster can reach. A chart served from inside this platform cannot be pulled by another cluster." ] },
-              { title: "Names and namespaces",
-                description: [ "The name “hub” is reserved: it stands for this platform when deploying to several clusters, so a cluster cannot be registered under it.",
-                               "Blueprints in the namespace you choose can use the cluster. A blueprint in another namespace cannot see it." ] } ]) }
+          # ONE notice for what is true of every cluster, not three stacked above the first field: the reader gets
+          # the two things they must have (the credential, the cluster's side), and the detail behind a fold. The
+          # reserved name and the namespace rule are the fields' own help, so they are not said twice here.
+          + [ { title: "Before you register",
+                description: [ "The cluster’s credential must already exist as a Secret: a full kubeconfig, or a token and a server. You type its name, namespace and key below. This page never reads it, so the first check on the cluster’s page tells you if it is missing.",
+                               "The cluster needs Kubernetes 1.36 or later, an API server this platform can reach, and an identity that may install CRDs, RBAC and Deployments. Blueprint charts must come from a registry the cluster can reach." ],
+                details: "Credential: a full kubeconfig, or a token and a server (and optionally ca.crt). Keep it in sync with External Secrets so it rotates.\nHow to wire it: https://github.com/krateo-platformops/core-provider/blob/main/docs/how-to/remote-target-credentials.md\nThe identity needs bind and escalate on RBAC; a reference ClusterRole is docs/how-to/remote-target-rbac.yaml in core-provider.\nThe API server’s authorized networks must allow this platform’s egress address.\nBlueprint charts served from inside this platform cannot be pulled by another cluster." } ]) }

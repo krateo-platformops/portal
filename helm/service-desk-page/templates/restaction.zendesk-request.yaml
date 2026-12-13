@@ -79,8 +79,8 @@ spec:
     # The alert: one per page at most, and none on a filed request.
     | (if ($found | not) then { show: false }
        elif $state == "filing" then
-         { show: true, type: "info", title: "Filing with Zendesk…",
-           description: "Your request is saved, and the Zendesk provider hasn’t filed it yet. When it has, its Zendesk number and status appear here. Reload in a moment." }
+         { show: true, type: "info", title: "Reload in a moment to see its Zendesk number",
+           description: "Your request is saved, and the Zendesk provider hasn’t filed it yet. When it has, its Zendesk number and status appear here." }
        elif $state == "unreachable" then
          { show: true, type: "warning", title: "Can’t reach Zendesk for this request",
            description: ("Your organisation’s Zendesk token may have expired. Ask an administrator."
@@ -113,17 +113,19 @@ spec:
             "Raised " + ($v.portalCreated | stamp) + ". No Zendesk number yet."
           end)
        else "" end) as $subtitle
+    # The facts. The status is NOT one of them: the pill under the header says it (with "Last known" beside it
+    # when Zendesk cannot be reached), and a row would say it a third time. A fact with no value is left out
+    # rather than drawn as a dash, so a request that is not in Zendesk yet shows what it has, not what it lacks.
     | (if $found then [
-         { label: "Status", value: (if ($v.zendeskStatus // "") != "" or $state == "filed" then $v.label + (if $lk then " (last known)" else "" end) elif $state == "filing" or $state == "unreachable" then "Not filed yet" else $v.label end) },
          { label: "Priority", value: $v.priorityText },
          { label: "Kind", value: $v.kindText },
-         { label: "Zendesk #", value: (if $hasId then "#" + $v.id else "—" end) },
+         { label: "Zendesk #", value: (if $hasId then "#" + $v.id else "" end) },
          { label: "Created", value: (if ($v.created // "") != "" then ($v.created | stamp) else ($v.portalCreated | stamp) end) },
-         { label: "Updated", value: (if ($v.updated // "") != "" then ($v.updated | stamp) + (if $lk then " (last known)" else "" end) else "—" end) },
-         { label: "Organisation", value: (if ($v.org.namespace // "") != "" then $v.org.namespace else "—" end) },
-         { label: "Raised by", value: (if ($v.raisedBy // "") != "" then $v.raisedBy else "—" end) },
+         { label: "Updated", value: (if ($v.updated // "") != "" then ($v.updated | stamp) + (if $lk then " (last known)" else "" end) else "" end) },
+         { label: "Organisation", value: (if ($v.org.namespace // "") != "" then $v.org.namespace else "" end) },
+         { label: "Raised by", value: (if ($v.raisedBy // "") != "" then $v.raisedBy else "" end) },
          { label: "Portal reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) }
-       ] else [] end) as $items
+       ] | map(select(.value != "" and .value != "—")) else [] end) as $items
     | (if ($found | not) then
          (if $err != "" then "My Zendesk request " + $n + " in " + $ns + " could not be read (" + $cause + "). Explain what that error means and what to check."
           else "Explain how I raise a request with the service desk on this platform." end)

@@ -17,7 +17,6 @@ spec:
     titleKey: app.access-requests.clients.decided-title
     headerLeft: Newest decision first. Enabled means Keycloak has recorded the change, not just that it was asked.
     headerLeftKey: app.access-requests.clients.decided-help
-    extra: ""
     variant: outlined
     allowedResources:
     - tables
@@ -25,8 +24,8 @@ spec:
     items:
     - resourceRefId: agent-clients-decided
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.decidedCount // 0) | tostring }'
+  - forPath: titleParams
+    expression: '${ { count: (.decidedCount // 0) } }'
   - forPath: items
     expression: '${ [ (if (.decidedCount // 0) == 0 then { resourceRefId: "agent-clients-none-decided" } else { resourceRefId: "agent-clients-decided" } end) ] }'
   resourcesRefs:

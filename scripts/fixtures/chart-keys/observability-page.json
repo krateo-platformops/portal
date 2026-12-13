@@ -261,6 +261,9 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Segmented/obs-range": {
+          "ariaLabel": "app.observability.range.label"
+        },
         "Table/component-detail-pods": {
           "columns[0].title": "app.observability.columns.pod",
           "columns[1].title": "app.observability.columns.ready",
@@ -722,6 +725,9 @@
             "app.observability.latency-controller.title-unavailable",
             "app.observability.latency-controller.title-untagged"
           ]
+        },
+        "Segmented/obs-range": {
+          "ariaLabel": "app.observability.range.label"
         },
         "Statistic/obs-perf-p50": {
           "title": "app.observability.perf.p50"

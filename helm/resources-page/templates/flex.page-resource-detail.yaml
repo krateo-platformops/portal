@@ -37,7 +37,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "resource-detail-page-header" } ]
         + (if (.createPending // false) then [ { resourceRefId: "resource-detail-create-pending-block" } ] else [] end)
-        + (if ((.conditionsCount // 0) > 0) then [ { resourceRefId: "resource-detail-conditions" } ] else [] end)
+        + (if ((.conditionsCount // 0) > 0) then [ { resourceRefId: "card-resource-detail-conditions" } ] else [] end)
         + [ { resourceRefId: "card-resource-detail-manifest" } ] }
   resourcesRefs:
     items:
@@ -47,11 +47,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
-    - id: resource-detail-conditions
+    - id: card-resource-detail-conditions
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: resource-detail-conditions
+      name: card-resource-detail-conditions
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: cards
       verb: GET
     - id: resource-detail-create-pending-block
       apiVersion: widgets.templates.krateo.io/v1beta1

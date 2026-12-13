@@ -22,6 +22,10 @@ spec:
     layout: vertical
     submitActionId: submit
     schema: {}
+    {{/* The display name alone, the interval beside the threshold: a number is not drawn the width of the drawer. */}}
+    fieldLayout:
+      - fields: [displayName]
+      - fields: [interval, threshold]
     buttonConfig:
       primary:
         label: Save changes

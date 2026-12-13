@@ -1,0 +1,27 @@
+{{/* "Conditions" card wrapping the object's status conditions: the same eyebrow-titled outlined card as the
+     Manifest below it (audit #79: the list used to draw its own bare heading outside any card). The page
+     includes it only when the object has conditions. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-resource-detail-conditions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  widgetData:
+    title: Conditions
+    titleKey: app.resources.conditions.header
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+    - resourceRefId: resource-detail-conditions
+  resourcesRefs:
+    items:
+    - id: resource-detail-conditions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-conditions
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

@@ -27,6 +27,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     dataSource: []
+    {{/* Nothing left: the card keeps its title and "none left", and no "No data" body under them. */}}
+    hideWhenEmpty: true
     pagination:
       pageSize: 10
     itemTemplate:

@@ -359,30 +359,15 @@ spec:
                   ( "Some of this page's reads FAILED — " + ($failed | join("; "))
                     + ". What is missing from the table below is missing because a read failed, not because it is not there." )
                 else
-                  ( "Every agent you can read on this cluster, the model it resolves to, the tools and tool servers it may call, and who it delegates to — read from the Agent, ModelConfig and RemoteMCPServer resources. "
-                    + (.rows | length | tostring) + " readable; "
-                    + ($toolsDiscovered | tostring) + " tools discovered across "
-                    + ($serverCount | tostring) + " tool servers."
-                    # The fan-out shape is the first thing worth knowing about a fleet, so it is
-                    # stated here rather than left to be inferred from the Delegates column. Names
-                    # the orchestrators explicitly: "one orchestrator" and "three" are different
-                    # clusters, and so is a cluster where nothing delegates at all.
-                    + ( if ($orch | length) == 0
-                        then " No agent you can read delegates to another — each one works alone."
-                        else ( " " + ($orch | length | tostring)
-                               + ( if ($orch | length) == 1 then " agent hands work to others: " else " agents hand work to others: " end )
-                               + ( [ $orch[] | (.name + " → " + (.delegates | tostring)) ] | join(", ") ) + "." ) end ) )
+                  # ONE sentence of purpose. The counts (readable, tools, servers, orchestrators) are the
+                  # stat tiles directly below, and each unregistered agent is its own row's exception;
+                  # restating them here said every figure twice (audit finding on P3).
+                  "Every agent you can read on this cluster, with the model it uses, the tools it may call and who it hands work to."
                 end )
-              # Appended, never substituted: a gateway finding does not replace a failed read, and a
-              # withheld verdict has to be SAID. Silence here would let an unchecked fleet read as a
-              # clean one — the whole failure mode this check exists for.
-              + ( if ($unreg | length) > 0 then
-                    ( "  " + ($unreg | length | tostring)
-                      + ( if ($unreg | length) == 1 then " of them is Ready but not fully registered at the agent gateway"
-                          else " of them are Ready but not fully registered at the agent gateway" end )
-                      + " — " + ( [ $unreg[] | .name ] | join(", ") )
-                      + ". The Gateway column says what each one is missing; until it is fixed the gateway refuses the traffic." )
-                  else "" end ) ),
+              # The gateway finding is NOT repeated here: the Gateway gaps tile counts it and the row names
+              # what each agent is missing. A failed read is still stated first, above, because the table is
+              # what it would otherwise mislead about.
+              ),
               # No "could not be checked" sentence here: the gateway notice above the toolbar already
               # says it, and the same words in the page description read as one fault reported twice.
             # Paragraph.type is a hard CRD enum (secondary|success|warning|danger) — never "".

@@ -17,8 +17,12 @@ spec:
     items:
       - resourceRefId: component-detail-col-left
         size: 15
+        xs: 24
+        lg: 15
       - resourceRefId: component-detail-col-right
         size: 9
+        xs: 24
+        lg: 9
   resourcesRefs:
     items:
       - id: component-detail-col-left

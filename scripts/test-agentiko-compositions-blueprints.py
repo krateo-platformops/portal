@@ -336,14 +336,14 @@ check('origin chips: read blueprints-cards', (chipw['spec'].get('apiRef', {}).ge
 check('origin chips: keyExtras = the grid\'s', chipw['spec']['keyExtras'], grid['spec']['keyExtras'])
 check('grid: keyExtras carry origin, not the retired category', ('origin' in grid['spec']['keyExtras'], 'category' in grid['spec']['keyExtras']), (True, False))
 tmpl = grid['spec']['widgetData']['itemTemplate']
-check('grid: the tile is tinted by tier', tmpl['color'],
-      {'value': '{tier}', 'map': {'platform': 'orange', 'observability': 'cyan', 'blueprint': 'magenta'}, 'default': 'gray'})
+check('grid: the tile is tinted by tier; an ordinary blueprint is neutral (audit #81)', tmpl['color'],
+      {'value': '{tier}', 'map': {'platform': 'orange', 'observability': 'cyan', 'blueprint': 'gray'}, 'default': 'gray'})
 check('grid: the tag is the tier (or the stage)', tmpl['secondaryText'], '{tag}')
 row = jq(expr_of(grid, 'dataSource'), {'cards': [dict(staged['acme-feedback'], tier='blueprint'), dict(staged['frontend'], tier='platform')]})
 check('grid: the row carries the tier, its tag and the mark', [(r.get('name'), r.get('tier'), r.get('tag'), r.get('readyIcon')) for r in row],
-      [('acme-feedback', 'blueprint', 'blueprint', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])
+      [('acme-feedback', 'blueprint', '', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])
 check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
-      [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', 'blueprint')])
+      [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', '')])
 # 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
 check('blueprints grid: Create is a primary button',
       [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')])
