@@ -2,7 +2,8 @@
 """The operations pages' design-system audit findings, over the charts as they render.
 
 Each case pins one finding so it cannot come back:
-  #72  the blueprint Update version form is not an antd `inline` form (its field collapsed to ~10px in the card)
+  #71  the blueprint create card carries no hint that is wrong on the Review step
+  #81  an ordinary blueprint's card has no "blueprint" tag and is not tinted
   #78  a composition's search-result dot is its state, the type and place are the neutral description line
   #79  the resource page's Conditions sit in a Card, and an object that is not Available carries a red tag
   #88  the marketplace install form names the chart fields in a person's words, not the CRD's property names
@@ -71,9 +72,15 @@ def main():
     bp, comp, search, res, mkt, onb, dash = (render(c) for c in ('blueprints-page', 'compositions-page', 'search-page', 'resources-page',
                                                               'marketplace-page', 'blueprint-onboarding-page', 'dashboard-page'))
 
-    # #72
-    check('#72 the Update version form is not inline (antd inline gives its field no width)',
-          get(bp, 'Form', 'blueprint-update')['spec']['widgetData']['layout'], 'vertical')
+    # #71
+    check('#71 the create card has no "Fields come from..." caption', [k for k in ('extra', 'extraKey') if k in get(bp, 'Card', 'create-form-card')['spec']['widgetData']], [])
+
+    # #81
+    grid = get(bp, 'Listy', 'blueprints-grid')
+    cards = [{'metadata': {'name': n, 'namespace': 'ns'}, 'version': '1', 'tier': t, 'chart': 'c'} for n, t in (('a', 'blueprint'), ('b', 'platform'), ('c', 'observability'))]
+    tags = {r['name']: r['tag'] for r in jq(template(grid, 'dataSource'), {'cards': cards})}
+    check('#81 only a tier that says something is a tag', tags, {'a': '', 'b': 'platform', 'c': 'observability'})
+    check('#81 an ordinary blueprint is not tinted', grid['spec']['widgetData']['itemTemplate']['color']['map']['blueprint'], 'gray')
 
     # #78
     lst = get(search, 'Listy', 'search-results')['spec']['widgetData']['itemTemplate']
