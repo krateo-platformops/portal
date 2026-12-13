@@ -31,6 +31,10 @@
 {{- $codes = append $codes .code }}
 {{- $options = append $options (dict "const" .code "title" .name) }}
 {{- end }}
+{{/* THE TWO CONSENT LABELS CARRY NO titleKey, on purpose. They are the installation operator's own legal copy (values
+     requestAccess.*), and a catalog entry would replace the value: the catalog's sentence names one operator and one
+     service, so every installation showed it whatever its values said. A translation of legal text is the operator's
+     to write (set the value in the language of the installation), not the product's to guess. */}}
 {{- $copy := .Values.requestAccess }}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -120,8 +124,8 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-processing-title" },
-          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title" }
+          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }} },
+          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }} }
         }
       }
     submitPost:

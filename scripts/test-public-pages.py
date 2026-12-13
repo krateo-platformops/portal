@@ -460,6 +460,18 @@ def check_country_carries_the_localization_marker(chart):
     return f
 
 
+def check_consent_labels_come_from_values_not_the_catalog(chart):
+    """The consent labels are the installation operator's legal copy (values requestAccess.*). A titleKey beside them
+    made the frontend catalog's sentence replace the value, so every installation showed one operator and one service.
+    Rendered with other values, the schema must carry exactly those values and no key."""
+    f = []
+    props = json.loads(chart.get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
+    for name in ('consentProcessing', 'consentNewsletter'):
+        if 'titleKey' in props[name]:
+            f.append(f'{name} has titleKey {props[name]["titleKey"]!r}: the catalog would replace the operator\'s value')
+    return f
+
+
 def check_both_pages_open_on_the_brand_frame(chart):
     """A public page has no PageHeader (the shell's header is not drawn outside the shell), so its heading and its
     brand mark come from the Card's `brand` frame, as the sign-in card's do: the Form's title becomes the page's one
@@ -476,7 +488,7 @@ CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
           check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
-          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame]
+          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_come_from_values_not_the_catalog]
 
 
 def crd_schemas(crds_dir):
