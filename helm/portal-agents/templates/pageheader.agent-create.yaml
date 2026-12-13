@@ -6,9 +6,10 @@
 {{/* returns null for `variant: eyebrow`, so "Agent control plane · tenant …" has been rendering as */}}
 {{/* nothing. */}}
 {{/* */}}
-{{/* No actions. Submit belongs to the Form below; the page's other real step — registering the Agent */}}
-{{/* at the gateway, without which it stays unreachable — is called out in the subtitle and handled by */}}
-{{/* agent-create-gateway-card, which is where it can explain itself. */}}
+{{/* No actions. Submit belongs to the Form below. The page's other real step — registering the Agent */}}
+{{/* at the gateway, without which it stays unreachable — is one plain sentence here, in the words of */}}
+{{/* the person creating it; the operator procedure is the collapsed panel UNDER the form */}}
+{{/* (collapse.agent-create-registration), because the form is what this page is for. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,12 +21,7 @@ spec:
   widgetData:
     title: New agent
     titleKey: app.agents.create.title
-    subtitle: >-
-      Define a declarative kagent Agent — its purpose, model, runtime, standing instructions, the
-      tools it may call and the agents it may delegate to. Fields come from the live Agent CRD; the
-      tool and delegation pickers are built from the RemoteMCPServers and Agents on this cluster.
-      Creating the Agent is only half the job — it stays unreachable until it is registered at the
-      gateway.
-    subtitleKey: app.agents.create.subtitle
+    subtitle: Describe what the agent is for, the model it runs on and its instructions. Once it is created, a platform admin has to register it before anyone can call it.
+    subtitleKey: app.agents.create.intro
   resourcesRefs:
     items: []

@@ -1,0 +1,30 @@
+{{/* Registering the agent at the gateway — the operator procedure behind the one plain sentence in */}}
+{{/* the page header, FOLDED and placed UNDER the form. It was a 700px card above the first field (audit */}}
+{{/* finding on /agents/new): installer values, an HTTPRoute and kubectl are what a platform admin does */}}
+{{/* AFTER the form, not what the person filling it in needs to read first. Closed by default, and not */}}
+{{/* exception-only chrome: it is reference material, so it carries no status tint. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-create-registration
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    defaultActiveKey: []
+    allowedResources:
+    - markdowns
+    items:
+    - key: registration
+      label: Registering the agent (platform admins)
+      labelKey: app.agents.create.registration-label
+      resourceRefId: agent-create-registration
+  resourcesRefs:
+    items:
+    - id: agent-create-registration
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-create-registration
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET

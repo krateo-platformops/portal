@@ -2,7 +2,8 @@
 {{/* instead of an edge-to-edge band (mirrors alert-create-form-card). Card imposes no */}}
 {{/* allowedResources enum, so a `forms` child is accepted with no image release. */}}
 {{/* */}}
-{{/* The `extra` names where the fields come from AND where the tool pickers went: the Form's schema */}}
+{{/* The `extra` names where the tool pickers went (it used to start "Fields come from the live Agent CRD", */}}
+{{/* which is how the form is built, not something the person filling it in needs):  the Form's schema */}}
 {{/* renderer partitions properties by `required`, so the three optional multi-selects (Tools, Require */}}
 {{/* human approval, Delegate to) live inside its "Advanced · 3 settings" collapse. They are */}}
 {{/* force-mounted there and submit identically — but nobody finds them without being told. */}}
@@ -19,8 +20,8 @@ spec:
     titleKey: app.agents.create.form-card-title
     titleVariant: eyebrow
     variant: outlined
-    extra: 'Fields come from the live Agent CRD · tools and delegation are under Advanced'
-    extraKey: app.agents.create.form-card-extra
+    extra: 'Tools and delegation are under Advanced'
+    extraKey: app.agents.create.form-card-hint
     items:
       - resourceRefId: agent-create-form
   resourcesRefs:
