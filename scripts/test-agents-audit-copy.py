@@ -157,7 +157,9 @@ check('create: name, description and system message carry an example',
       sorted(f['name'] for f in form.get('fieldInputs', []) if f.get('placeholder')), ['__agent_name__', 'description', 'systemMessage'])
 check('create: the success toast is plain', bool(JARGON.search(form['actions']['rest'][0]['successMessage'])), False)
 card = named(docs, 'Card', 'agent-create-form-card')['spec']['widgetData']
-check('create: the form card hint is not about the CRD', 'CRD' in card['extra'], False)
+check('create: the hint is a line under the title, not the card header extra (it squeezed the title to CONFIG... at 390px)',
+      ('extra' in card, [i['resourceRefId'] for i in card['items']]), (False, ['agent-create-form-hint', 'agent-create-form']))
+check('create: the hint is not about the CRD', 'CRD' in named(docs, 'Paragraph', 'agent-create-form-hint')['spec']['widgetData']['text'], False)
 
 formdef = named(docs, 'RESTAction', 'agent-formdef')['spec']['filter']
 crd = lambda runtime: {'spec': {'versions': [{'name': 'v1alpha2', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'properties': {

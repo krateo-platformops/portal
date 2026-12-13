@@ -20,7 +20,6 @@
       "label": "app.agents.action.add-policy"
     },
     "Card/agent-create-form-card": {
-      "extra": "app.agents.create.form-card-hint",
       "title": "app.agents.create.form-card-title"
     },
     "Card/agents-cost-agents": {
@@ -149,6 +148,9 @@
     "PageHeader/agents-policy-create-page-header": {
       "subtitle": "app.agents.policy-create.subtitle",
       "title": "app.agents.policy-create.title"
+    },
+    "Paragraph/agent-create-form-hint": {
+      "text": "app.agents.create.form-card-hint"
     },
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"
