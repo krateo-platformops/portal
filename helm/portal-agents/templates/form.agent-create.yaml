@@ -70,15 +70,15 @@ spec:
     {{/* is a picker and carries its default from restaction.agent-formdef. */}}
     fieldInputs:
       - name: __agent_name__
-        placeholder: orders-triage
+        placeholder: my-agent
         placeholderKey: app.agents.create.name-placeholder
         autoCapitalize: none
         spellCheck: false
       - name: description
-        placeholder: Reads failed deployments and says which change broke them
+        placeholder: What this agent does, in one line
         placeholderKey: app.agents.create.description-placeholder
       - name: systemMessage
-        placeholder: You help the platform team triage failed deployments. You may read pods and events. You never change anything; hand fixes back to the orchestrator.
+        placeholder: What the agent may do, what it must refuse, and what it hands back
         placeholderKey: app.agents.create.system-message-placeholder
     buttonConfig:
       primary:
