@@ -204,6 +204,15 @@ def check_stats_and_empty():
     expect(f, 'quiet: the sentence in place of the cards', (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)['text']),
            (['compositions-state-chips', 'compositions-empty'],
             'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting.'))
+    # Audit #77: with no composition in the scope there is nothing to count or chart, so the page draws one explained empty
+    # state in place of the five zero figures and the two empty panels. It is never drawn for a quiet scope that HAS compositions.
+    none = resolve({}, [])
+    expect(f, 'none in the scope: header, scope, then one empty state; no figures, no list, no charts', items(w('Flex', 'page-compositions', none)),
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state'])
+    expect(f, 'some in the scope, all quiet: the figures and the row stay', items(w('Flex', 'page-compositions', resolve({}, quiet)))[2:],
+           ['compositions-stats', 'compositions-main'])
+    expect(f, 'a failed read is not "no compositions": the warning in the list card stays', items(w('Flex', 'page-compositions', resolve({}, [], err={'message': 'forbidden'})))[2:],
+           ['compositions-stats', 'compositions-main'])
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),

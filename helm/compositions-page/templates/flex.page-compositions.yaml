@@ -4,6 +4,8 @@
          says where this is);
        - the scope (My workloads, Platform, Everything) and, on the same row, the search; the kind
          or search the page is narrowed to, as removable chips;
+       - with no composition in the scope, one explained empty state (result.compositions-empty-state)
+         in place of everything below the scope: five zero figures and two empty charts say nothing;
        - the five figures: NotReady, Degraded, Drift, Paused, Ready;
        - a warning under them, only while the cluster filter names a cluster that is Down;
        - one row: the compositions on the left two thirds (the state chips, Needs attention by
@@ -44,6 +46,7 @@ spec:
     - pageheaders
     - flexes
     - listies
+    - results
     - rows
     vertical: true
     gap: middle
@@ -56,7 +59,7 @@ spec:
        By kind chart) gets its removable chips under the scope; nothing else does. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + [ { resourceRefId: "compositions-stats" } ] + (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] }'
+    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" } ] else [ { resourceRefId: "compositions-stats" } ] + (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
   resourcesRefs:
     items:
     - id: compositions-page-header
@@ -82,6 +85,12 @@ spec:
       name: compositions-cluster-down
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: compositions-empty-state
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-empty-state
+      namespace: {{ $.Values.namespace }}
+      resource: results
       verb: GET
     - id: compositions-stats
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -695,12 +695,12 @@ def check_a_controller_is_registered(chart):
         resp[key] = {'items': resp[key]['items'] + [pull_request('publish-petstore', 9, 'closed', True)]}
     controller = {'noun': 'controller', 'title': 'Register petstore', 'button': 'Register controller',
                   'success': 'Controller registered',
-                  'name': 'Name for the registered controller (the CompositionDefinition)',
+                  'name': 'Name for the registered controller',
                   'namespace': 'Namespace to register the controller in',
                   'note': 'Published by ' + pr_url('petstore', 9) + ', which merged. Register it once its release is green.'}
     def blueprint(name, note):
         return {'noun': 'blueprint', 'title': 'Install ' + name, 'button': 'Install blueprint', 'success': 'Blueprint installed',
-                'name': 'Name for the installed blueprint (the CompositionDefinition)',
+                'name': 'Name for the installed blueprint',
                 'namespace': 'Namespace to install the blueprint into', 'note': note}
     cases = [('petstore', controller),
              ('my-bp', blueprint('my-bp', 'Published by ' + pr_url('my-bp', 1) + ', which merged. Install it once its release is green.')),

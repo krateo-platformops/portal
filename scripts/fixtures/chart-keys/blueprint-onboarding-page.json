@@ -100,18 +100,6 @@
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
     },
-    "Card/blueprint-onboard-expose": {
-      "title": "app.blueprint-onboarding.expose.card-title"
-    },
-    "Card/blueprint-onboard-register": {
-      "title": "app.blueprint-onboarding.register.card-title"
-    },
-    "Card/blueprint-onboard-sandbox": {
-      "title": "app.blueprint-onboarding.sandbox.card-title"
-    },
-    "Card/blueprint-onboard-validate": {
-      "title": "app.blueprint-onboarding.validate.card-title"
-    },
     "Descriptions/blueprint-approve-checks": {
       "title": "app.blueprint-onboarding.approve.checks-title"
     },

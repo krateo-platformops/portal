@@ -122,7 +122,8 @@ def rail_programs():
 def rail_failures():
     programs = rail_programs()
     cases = [
-        (('True', 'ReconcileSuccess'), None, 'Synced', 'success'),
+        # Exception-only (audit #73): a composition that is Synced says nothing, the Ready tag in the title already said it is fine.
+        (('True', 'ReconcileSuccess'), None, '', 'success'),
         (('False', 'ReconcileError'), None, 'NotSynced', 'error'),
         # core-provider's Synced spec errors (unstructured-runtime v1.31.0): an invalid management or
         # deletion policy is a spec error, so the badge says NotSynced, as for ReconcileError. Ready is
