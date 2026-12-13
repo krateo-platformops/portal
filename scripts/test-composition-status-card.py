@@ -146,6 +146,21 @@ def main():
     relations = program(docs, 'Listy', 'list-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
     check('a healthy relation has a dot and no label; a failed one keeps its label (audit #73)', [(r['kind'], r['label']) for r in rows], [('Deployment', ''), ('Job', 'Failed')])
+    # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
+    ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
+    ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
+    check('failedFields: a warning with a catalog key and an English text true without its params',
+          (ff_doc['type'], ff_doc['textKey'], ff_doc['text']), ('warning', 'app.compositions.failed-fields.line', 'Some status fields could not be computed.'))
+    with_fields = lambda **kw: {'detail': {'status': dict(conditions=[ready('True', 'Available')], **kw)}, 'cluster': {'name': ''}}
+    shown = lambda d: 'composition-detail-failed-fields' in listed(d)
+    check('failedFields absent: nothing shown (never a "fine" signal)', shown(with_fields()), False)
+    check('failedFields []: nothing shown', shown(with_fields(failedFields=[])), False)
+    check('failedFields one field: shown, verbatim', (shown(with_fields(failedFields=['access.url'])), run(ff, with_fields(failedFields=['access.url']))), (True, {'fields': 'access.url'}))
+    check('failedFields two fields: shown, sorted and de-duplicated', run(ff, with_fields(failedFields=['b.x', 'access.url', 'b.x'])), {'fields': 'access.url, b.x'})
+    check('failedFields beside unrefreshedFields: both lists may name one path; the line names it', run(ff, with_fields(failedFields=['url'], unrefreshedFields=['url'])), {'fields': 'url'})
+    check('failedFields malformed (a string, non-string elements): nothing shown', (shown(with_fields(failedFields='url')), shown(with_fields(failedFields=[1, None, '']))), (False, False))
+    remote_ff = dict(with_fields(failedFields=['access.url']), cluster={'name': 'remote-a', 'hub': False})
+    check('failedFields on a remote composition: shown too', shown(remote_ff), True)
     gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
     check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
     check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))
