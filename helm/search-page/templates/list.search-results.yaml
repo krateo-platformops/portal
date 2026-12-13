@@ -34,7 +34,7 @@ spec:
     dataSource: []
     itemTemplate:
       primaryText: '{title}'
-      {{/* The type and place ("Composition · team-a · NotReady") is the neutral description line, not the
+      {{/* The type and place ("Composition · <namespace> · NotReady") is the neutral description line, not the
            coloured right-hand text: colour is the dot's alone, and it means what it means everywhere else. */}}
       subPrimaryText: '{subtitle}'
       navigateTo: '{link}'
