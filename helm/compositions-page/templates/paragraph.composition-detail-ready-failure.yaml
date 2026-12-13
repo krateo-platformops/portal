@@ -1,0 +1,25 @@
+{{/* Why the composition is not Ready, from its own Ready condition (_ready-failure.tpl). The Status card
+     lists it only then, under the verdict, on the hub and on a remote cluster alike: a remote composition
+     keeps only its status here, and this is the part of it that says what happened. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-ready-failure
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} (.detail // {}) | readyFailureLine }'
+    - forPath: type
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} (.detail // {}) | readyFailureTone }'
+  resourcesRefs:
+    items: []

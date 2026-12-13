@@ -9,9 +9,8 @@ metadata:
 spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
-    title: Step 5 · Expose to tenants
-    titleKey: app.blueprint-onboarding.expose.card-title
-    titleVariant: eyebrow
+    {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
+         step on screen twice (audit #89). */}}
     variant: outlined
     allowedResources:
     - flexes

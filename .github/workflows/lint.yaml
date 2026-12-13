@@ -1138,6 +1138,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-status-card.py
 
+      # The operations pages' design-system audit findings (update form layout, search dots, resource
+      # Conditions card, install form words, onboarding step titles, one Descriptions look, trial frame).
+      - name: Operations pages audit findings
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-operations-pages-audit.py
+
       # The composition detail page's tabs (approved redesign): the page order, the four tabs, and no
       # card lost when the grid became tabs.
       - name: Composition detail tabs

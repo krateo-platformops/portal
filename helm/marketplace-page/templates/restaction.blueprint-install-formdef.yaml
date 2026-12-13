@@ -164,10 +164,19 @@ spec:
     | {
         schemaSpec: ($spec
           | .properties = ({
-              name: { type: "string", title: "Name", description: (if $noun == "controller" then "Name for the registered controller (the CompositionDefinition)" else "Name for the installed blueprint (the CompositionDefinition)" end) },
+              name: { type: "string", title: "Name", description: (if $noun == "controller" then "Name for the registered controller" else "Name for the installed blueprint" end) },
               namespace: { type: "string", title: "Namespace", description: (if $noun == "controller" then "Namespace to register the controller in" else "Namespace to install the blueprint into" end), enum: $namespaces }
             } + (.properties // {}))
           | .required = (["name", "namespace"] + (.required // []))
+          # The CRD's own property names are not words a person uses: "Repo", "Url" and "Target Ref" are what the
+          # form drew from them. Where the property exists, say what each is in the person's terms (audit #88).
+          | (if (.properties.chart.properties? // null) != null then
+               (.properties.chart.title = "Chart source")
+               | (if (.properties.chart.properties.url? // null) != null then .properties.chart.properties.url.title = "Chart URL" else . end)
+               | (if (.properties.chart.properties.repo? // null) != null then .properties.chart.properties.repo.title = "Chart name" else . end)
+               | (if (.properties.chart.properties.version? // null) != null then .properties.chart.properties.version.title = "Chart version" else . end)
+             else . end)
+          | (if (.properties.deploy.properties.targetRef? // null) != null then .properties.deploy.properties.targetRef.title = "Target cluster" else . end)
           | (if (($allTargets | length) > 0) and ((.properties.deploy.properties.targetRef.properties.name? // null) != null)
              then (.properties.deploy.properties.targetRef.properties.name |= (. + { title: "Deploy to cluster", default: hubLabel, description: "This platform (hub) runs it here. A cluster runs it there; only clusters in {{ $.Release.Namespace }} that can take a deployment are listed, and a cluster must be in the same namespace as the blueprint.", enum: ([hubLabel] + $targetNames) }))
              else . end)

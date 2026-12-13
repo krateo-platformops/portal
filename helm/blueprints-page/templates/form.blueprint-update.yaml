@@ -17,7 +17,9 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    layout: inline
+    {{/* Not antd's `inline`, which gives a field no width: the version Select collapsed to a ~10px column in the
+         card and its label, star and help wrapped a letter per line (audit #72). Stacked, it takes the card. */}}
+    layout: vertical
     submitActionId: submit
     schema: {}
     {{/* Gate Update behind an actual change — initialValues.version = the installed version, so */}}

@@ -27,7 +27,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     hideWhenEmpty: true
-    bordered: true
+    {{/* No frame around the list: each notice is a card row with its own, and a bordered list drew a second
+         frame ~16px outside it, around one sentence (audit #92). */}}
+    bordered: false
     grid:
       gutter: 16
       column: 1
