@@ -204,7 +204,10 @@
       "title": "app.settings.users.add"
     },
     "Paragraph/settings-language-intro": {
-      "text": "app.settings.language.intro"
+      "text": [
+        "app.settings.language.intro",
+        "app.settings.language.intro-shared"
+      ]
     },
     "Paragraph/settings-platform-footnote": {
       "text": "app.settings.platform.footnote"
