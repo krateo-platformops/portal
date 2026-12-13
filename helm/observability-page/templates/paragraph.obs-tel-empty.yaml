@@ -14,7 +14,7 @@ spec:
     name: obs-error-log-digest
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Telemetry isn't available on this tab.
     type: secondary
   widgetDataTemplate:
   - forPath: textKey

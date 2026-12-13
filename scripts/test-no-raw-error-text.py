@@ -196,6 +196,24 @@ def check_the_named_reads(chart):
     return problems
 
 
+def check_keyed_failures_carry_a_literal(chart):
+    """A widget whose computed `<field>Key` names a failure sentence (a `failed-...` kind) must carry a
+    non-empty English literal beside it: a frontend that does not know the key shows the literal, and a
+    blank card is a failure that says nothing."""
+    problems = []
+    for doc in chart.docs:
+        spec = doc.get('spec') or {}
+        for t in spec.get('widgetDataTemplate') or []:
+            target = t.get('forPath') or ''
+            if not target.endswith('Key') or 'failed-' not in (t.get('expression') or ''):
+                continue
+            field = target[:-3]
+            literal = (spec.get('widgetData') or {}).get(field)
+            if not isinstance(literal, str) or not literal.strip():
+                problems.append(f"{doc['kind']}/{doc['metadata']['name']}: {target} names a failure sentence but the literal `{field}` beside it is empty or missing")
+    return problems
+
+
 def controls():
     problems = []
     if not leaks({'emptyText': f'could not be read ({RAW})'}):
@@ -214,6 +232,7 @@ def main():
     docs += [d for d in gated if (d.get('kind'), d['metadata']['name']) not in have]
     chart = tbi.Chart(docs)
     problems += check_the_named_reads(chart)
+    problems += check_keyed_failures_carry_a_literal(chart)
     found, evaluated, unevaluable = sweep(chart)
     print(f'{evaluated} failing-read runs over the RESTActions that name an errorKey; {len(unevaluable)} did not evaluate on the fixture')
     for u in unevaluable:

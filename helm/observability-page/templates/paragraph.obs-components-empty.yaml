@@ -14,7 +14,7 @@ spec:
     name: obs-components
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Component data isn't available here.
     type: secondary
   widgetDataTemplate:
   - forPath: textKey

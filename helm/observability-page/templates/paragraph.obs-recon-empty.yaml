@@ -14,7 +14,7 @@ spec:
     name: obs-reconciliation
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Reconciliation data isn't available here.
     type: secondary
   widgetDataTemplate:
   - forPath: textKey
