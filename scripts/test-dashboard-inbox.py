@@ -306,18 +306,35 @@ def load():
     STAGES.update({s['name']: s for s in RA['api']})
 
 
+SKIPPED = []
+ISSUED = []     # the stages the last inbox() resolve would have called (snowplow skips a stage whose iterator has no item)
+
+
 def inbox(extras=None, gates=None, raw=None, errors=None):
-    """One resolve: gates as the gate stages' filters leave them, each stage's own filter over raw."""
+    """One resolve, as snowplow runs it: each gate stage's filter over the page's root Flex (or its refusal), then each stage in
+    order: a stage whose dependsOn.iterator has no item is NOT called (no value, no error); otherwise its own filter runs over raw."""
     raw = dict(BASE_RAW, **(raw or {}))
     d = dict(extras or {})
+    ISSUED[:] = []
+    SKIPPED[:] = []
     for g in ALL_GATES:
-        d['gate' + g] = (gates or {}).get(g, True)
-        if (gates or {}).get(g, True) is not True:
+        if (gates or {}).get(g, True) is True:
+            d['gate' + g] = jq(STAGES['gate' + g]['filter'], {'gate' + g: {'metadata': {'name': 'page-' + g.lower()}}})
+        else:
             d['gate' + g + 'Error'] = [{'message': f'flexes.widgets.templates.krateo.io "page-{g.lower()}" is forbidden'}]
     for name, st in STAGES.items():
-        if name.startswith('gate') or name not in raw:
+        if name.startswith('gate'):
             continue
-        if raw[name] is None:
+        dep = st.get('dependsOn') or {}
+        # Only the gate iterators are run here: the fixtures feed the compositions' stage without a discovered kind (crds is []).
+        if dep.get('name', '').startswith('gate') and not jq(dep['iterator'], d):
+            SKIPPED.append(name)
+            continue
+        if dep.get('name') in SKIPPED:       # iterates over a stage that was not called: its value is unset, so no item
+            SKIPPED.append(name)
+            continue
+        ISSUED.append(name)
+        if name not in raw or raw[name] is None:
             continue
         d[name] = jq(st['filter'], {name: raw[name]}) if st.get('filter') else raw[name]
     for key, value in (errors or {}).items():
@@ -667,6 +684,42 @@ def _():
     # A UAF read serves [] to a caller without the grant: with the gate closed it says nothing.
     out = inbox(gates={'Reviews': False}, raw={'proposals': {'items': []}})
     check('gate closed, empty UAF read: no "no proposal waiting" claim', 'proposal' in page(out)['quiet'], False)
+
+
+# --- 3b. a stage whose page is not the caller's is never called ---------------------------------------------
+# The gates are arrays ([true] / []) that the data stages iterate over: snowplow skips a stage whose iterator has no item (no
+# request, no token read), so an API group the cluster does not serve (kagent, review, agentgateway, the gateway API) is not
+# dialled, and not answered 404, for a caller whose page for it is not installed.
+STAGES_OF_GATE = {'Incidents': ['incidents'], 'Alerts': ['alerts'], 'Reviews': ['proposals'],
+                  'Agents': ['agents', 'servers', 'routes', 'policies']}
+SHARED_STAGES = ['crds', 'definitions', 'targets']
+
+
+@case('a stage whose gate is closed is not called; with the gate open the output is unchanged')
+def _():
+    opened = page(inbox())
+    inbox()
+    every = list(ISSUED)
+    for g, stages in STAGES_OF_GATE.items():
+        out = inbox(gates={g: False})
+        check(f'gate {g} closed: its stages are not issued', [s for s in stages if s in ISSUED], [])
+        check(f'gate {g} closed: every other stage still is', sorted(set(every) - set(ISSUED)), sorted(stages))
+        check(f'gate {g} closed: no error is recorded for the stage it did not call', [k for k in out if k.endswith('Error')], [])
+    # The compositions and clusters sources share crds, definitions, targets and the compositions: called while either page is open.
+    inbox(gates={'Compositions': False})
+    check('compositions page closed, clusters open: the shared stages are issued', [s for s in SHARED_STAGES + ['allCompositions'] if s not in ISSUED], [])
+    inbox(gates={'Clusters': False})
+    check('clusters page closed, compositions open: the shared stages are issued', [s for s in SHARED_STAGES + ['allCompositions'] if s not in ISSUED], [])
+    inbox(gates={'Compositions': False, 'Clusters': False})
+    check('both closed: none of the shared stages is issued', [s for s in SHARED_STAGES + ['allCompositions'] if s in ISSUED], [])
+    inbox(gates={g: False for g in ALL_GATES})
+    check('every page closed: no data stage is issued', [s for s in ISSUED if s != 'quotas'], [])
+    check('every gate open: every stage is issued', sorted(every), sorted(n for n in STAGES if not n.startswith('gate')))
+    check('gate open: the same page as always', page(inbox()), opened)
+    check('the gates are arrays the stages iterate over (a boolean would not skip anything)',
+          sorted((n, (st.get('dependsOn') or {}).get('name')) for n, st in STAGES.items() if (st.get('dependsOn') or {}).get('iterator', '').startswith('.gate')),
+          sorted([('incidents', 'gateIncidents'), ('alerts', 'gateAlerts'), ('proposals', 'gateReviews'), ('agents', 'gateAgents'), ('servers', 'gateAgents'),
+                  ('routes', 'gateAgents'), ('policies', 'gateAgents')]))
 
 
 # What each source's clause in the prompt always says, and no other clause does.
