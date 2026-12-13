@@ -494,10 +494,10 @@ def check_what_the_review_asked():
     out = overview('portal', {'state': 'all'}, publishes='ERROR')
     expect(f, 'a failed read: every figure says so, and opens nothing',
            {(s['value'], s['caption'], s['color'], s['route']) for s in out['stats']}, {('', 'could not be read', 'orange', '')})
-    expect(f, '... and readError says why', out['readError'], 'simulated 403 forbidden')
+    expect(f, '... and readError says why', out['readError'], 'access was denied')
     empty = overview('portal', {'state': 'all'}, username=None, publishes='ERROR', prs='ERROR')
     expect(f, 'nothing read: the list says it could not be read, not "nothing built"', empty['emptyText'],
-           'What the Portal Builder built could not be read (simulated 403 forbidden). Reload the page, or ask an administrator for access.')
+           'What the Portal Builder built could not be read (access was denied). Reload the page, or ask an administrator for access.')
     missing = tbi.resolve(CH, 'portal-builder-overview', {k: v for k, v in responses().items() if k != 'publishes'},
                           {'username': 'admin', 'publishesError': {'message': 'the server could not find the requested resource (404)'}})
     expect(f, 'a 404 (no git-provider) is none, not a failed read', (missing['readError'], missing['stats'][0]['caption']),

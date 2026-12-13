@@ -594,7 +594,7 @@ def check_failures_are_not_an_empty_queue(chart):
         expect(f, f'{label}: the prompt asks about the error', 'could not be read' in prompt, True)
     expect(f, 'the three failures are worded distinctly', len(seen), 3)
     out, _ = queue(chart, err=BROKEN)
-    expect(f, 'a failed read carries its error', 'etcdserver: request timed out' in out['unavailable']['subTitle'], True)
+    expect(f, 'a failed read says its class, never the backend text', ('the read timed out' in out['unavailable']['subTitle'], 'etcdserver' in out['unavailable']['subTitle']), (True, False))
     return f
 
 

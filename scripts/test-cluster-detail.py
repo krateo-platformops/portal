@@ -704,7 +704,7 @@ def check_two_same_named_clusters(chart):
     # A failed read is not "no such cluster".
     out, _ = resolve(chart, {'targets': Err(UNAVAILABLE_503), 'compdefs': [], 'mayPatch': SAR_YES, 'mayDelete': SAR_YES}, ex())
     expect(f, 'a failed read says so', (out['found'], out['missing']['status'], out['missing']['title']), (False, 'error', 'The cluster could not be read.'))
-    expect(f, 'it carries the error', 'upstream timeout' in out['missing']['subTitle'], True)
+    expect(f, 'it says the class, never the error text', ('the read timed out' in out['missing']['subTitle'], 'upstream timeout' in out['missing']['subTitle']), (True, False))
     # Route params are sanitised to the characters a name can hold.
     out, _ = run(chart, targets, cds, comps, ns='krateo-system', name='prod"; drop')
     expect(f, 'a crafted name is stripped, not trusted', (out['found'], out['name']), (False, 'proddrop'))

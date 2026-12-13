@@ -443,7 +443,7 @@ def check_banner_and_empty_states(chart):
            [(t['color'], t['highlight']) for t in w['reviews-stats']['dataSource'][:4]], [('orange', True)] * 4)
     expect(f, 'proposals unread: no figure is a link', {t['route'] for t in w['reviews-stats']['dataSource']}, {''})
     expect(f, 'proposals unread: the card says why', (items(w, 'reviews-list-card'), w['reviews-empty']['text'], w['reviews-empty']['type']),
-           (['reviews-state-chips', 'reviews-empty'], 'The proposals could not be read (dial tcp: i/o timeout), so nothing on this page counts them.', 'warning'))
+           (['reviews-state-chips', 'reviews-empty'], 'The proposals could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
     expect(f, 'proposals unread: no chart data', (w['reviews-trend']['data'], items(w, 'reviews-side')),
            ([], ['reviews-trend-card', 'reviews-runs-card']))
     return f
@@ -688,7 +688,7 @@ def check_agentiko_asks(chart):
     expect(f, 'list, never run', prompt, 'The nightly review has no open proposals. No review run is recorded. '
            'Explain what the nightly review reads, and when its first proposals will appear.')
     _, prompt = ask(resolved(chart, 'platform-reviews', list_responses(runs='ERROR:dial tcp: i/o timeout'), {})['askHref'])
-    expect(f, 'list, runs unread: said, not "no run"', 'The review runs could not be read (dial tcp: i/o timeout).' in prompt, True)
+    expect(f, 'list, runs unread: said, not "no run"', 'The review runs could not be read (the read timed out).' in prompt, True)
 
     # The three failed reads of the proposals, each worded for its remedy.
     for label, err, want in (
@@ -696,10 +696,9 @@ def check_agentiko_asks(chart):
              'The nightly review is not installed on this cluster: it serves no review.krateo.io API, so there are no '
              'proposals to read. Explain what the nightly review does and what installing it would take.'),
             ('refused', 'ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)',
-             'I cannot read the nightly review\'s proposals on this platform (proposals.review.krateo.io is forbidden: '
-             'User "u" cannot list (403)). Explain what access I need and who can grant it.'),
+             'I cannot read the nightly review\'s proposals on this platform (access was denied). Explain what access I need and who can grant it.'),
             ('failed', 'ERROR:dial tcp: i/o timeout',
-             'The nightly review\'s proposals could not be read (dial tcp: i/o timeout). Explain what that error means '
+             'The nightly review\'s proposals could not be read (the read timed out). Explain what that error means '
              'and what to check.')):
         out = resolved(chart, 'platform-reviews', list_responses(proposals=err), {})
         _, prompt = ask(out['askHref'])

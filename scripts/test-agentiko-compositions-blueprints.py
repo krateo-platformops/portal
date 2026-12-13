@@ -189,16 +189,16 @@ check('compositions: none at all -> says so', prompt,
 
 # A FAILED READ IS NOT AN EMPTY PLATFORM.
 refused = run_comps(items=[], crdsError=ERR403)
-check('compositions: refused -> readError', refused['readError'], ERR403[0]['message'])
+check('compositions: refused -> readError says the class, not the apiserver\'s sentence', refused['readError'], 'access was denied')
 href, prompt = ask(refused['askHref'])
 check('compositions: refused -> asks about the error', prompt,
-      f'My compositions could not be read ({ERR403[0]["message"]}). Explain what that error means and what to check.')
+      f'My compositions could not be read (access was denied). Explain what that error means and what to check.')
 check('compositions: refused, filtered -> still keeps the filter',
       ask(run_comps(items=[], crdsError=ERR403, status='failed')['askHref'])[0], '/compositions?status=failed')
 partial = run_comps(allCompositionsError=[{'message': 'the server could not find the requested resource'}])
 _, prompt = ask(partial['askHref'])
 check('compositions: part failed -> says the list may be incomplete', prompt.endswith(
-    ' Part of the list could not be read (the server could not find the requested resource), so this may not be all of them.'), True)
+    ' Part of the list could not be read (it was not found), so this may not be all of them.'), True)
 check('compositions: the existing keys are unchanged by a read error',
       {k: partial[k] for k in ('list', 'filtered', 'counts')}, {k: normal[k] for k in ('list', 'filtered', 'counts')})
 many = run_comps(items=[comp(f'c{i}', 'ns', ready='False', reason='X') for i in range(10)])
@@ -257,7 +257,7 @@ check('blueprints: none installed -> says so', prompt.startswith('No blueprint i
 refused = jq(cards_prog, {'compdefsError': ERR403})
 _, prompt = ask(refused['askHref'])
 check('blueprints: refused -> asks about the error, not "none installed"', prompt,
-      f'The blueprints on this platform could not be read ({ERR403[0]["message"]}). Explain what that error means and what to check.')
+      f'The blueprints on this platform could not be read (access was denied). Explain what that error means and what to check.')
 bpage = render('blueprints-page')
 
 # --- /blueprints: where each blueprint came from (UX audit BP-3, approved mockup) -------------------
@@ -365,7 +365,7 @@ check('blueprint detail: -> the prompt', prompt,
 _, prompt = ask(jq(detail_prog, {'name': 'web-app', 'namespace': 'krateo-system', 'compdef': CD,
                                  'catalog': {'entries': {'web-app': [{'version': '1.4.2'}]}}, 'compsError': ERR403})['askHref'])
 check('blueprint detail: at latest, compositions refused -> says both', prompt.split(': it is at ')[1].split('. Is it')[0],
-      f'version 1.4.2 (the catalog\'s latest), Ready=True, Synced=True, and the compositions running from it could not be listed ({ERR403[0]["message"]})')
+      f'version 1.4.2 (the catalog\'s latest), Ready=True, Synced=True, and the compositions running from it could not be listed (access was denied)')
 missing = jq(detail_prog, {'name': 'gone', 'namespace': 'krateo-system'})
 check('blueprint detail: not found -> no link', missing['askHref'], '')
 dbtn = named(bpage, 'Button', 'blueprint-detail-ask-agentiko')
@@ -460,10 +460,10 @@ check('marketplace: a keyword -> kept, and said', (href, prompt.split(' shows')[
 _, prompt = ask(run_cat(catalog=None, operators=None, catalogError=[{'message': 'dial tcp: i/o timeout'}],
                         operatorsError='503 Service Unavailable')['askHref'])
 check('marketplace: index unreadable -> asks about it, never "offers 0 charts"', prompt,
-      'The Marketplace catalog could not be read: the blueprints index could not be read (dial tcp: i/o timeout); '
-      'the operators index could not be read (503 Service Unavailable). Explain what that means and what to check.')
+      'The Marketplace catalog could not be read: the blueprints index could not be read (the read timed out); '
+      'the operators index could not be read (the source could not be reached). Explain what that means and what to check.')
 _, prompt = ask(run_cat(operators=None, operatorsError='503 Service Unavailable')['askHref'])
-check('marketplace: one index unreadable -> incomplete', 'The catalog may be incomplete: the operators index could not be read (503 Service Unavailable).' in prompt, True)
+check('marketplace: one index unreadable -> incomplete', 'The catalog may be incomplete: the operators index could not be read (the source could not be reached).' in prompt, True)
 _, prompt = ask(run_cat(compdefs=None, compdefsError=ERR403)['askHref'])
 check('marketplace: installed list refused -> not "0 installed"', ('0 are installed' in prompt, 'which of them are installed here could not be read' in prompt), (False, True))
 mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')

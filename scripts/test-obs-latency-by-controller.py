@@ -170,8 +170,10 @@ def check_filter(c):
     expect(f, 'byk dialled even when ClickHouse is down', sorted(s for s, _, _ in requests), ['byk', 'cov'])
     _, _, down = resolve(c, down=True)
     expect(f, 'unreadable', (down['view'], down['title'], down['rows']), ('unavailable', "Couldn't read reconcile timings.", []))
-    if not down['message'].startswith('clickhouse-portal-endpoint: '):
-        f.append(f'unreadable: the message does not carry the error: {down["message"]!r}')
+    # The message says what failed by CLASS: the error text carries the query URL and the endpoint name.
+    expect(f, 'unreadable: the message is a fixed sentence of its class',
+           down['message'], 'The reconcile timings could not be read (it was not found).')
+    expect(f, 'unreadable: the kinds the widget maps to catalog keys', (down['titleKind'], down['messageKind']), ('unavailable', 'failed-unexpected'))
     return f
 
 
@@ -190,7 +192,10 @@ def check_body(c):
             expect(f, f'{label}: the note is the alert', alert['title'], out['note'])
         if status:
             res = tbi.resolved_widget(c, 'Result', 'obs-latency-controller-message', out, {}, f'message ({label})')['spec']['widgetData']
-            expect(f, f'{label}: message', (res['status'], res['title'], res['subTitle']), (status, out['title'], out['message']))
+            pre = 'app.observability.latency-controller.'
+            kinds = {'info': (pre + 'title-untagged', pre + 'message-untagged'), 'warning': (pre + 'title-unavailable', pre + 'message-failed-unexpected')}[status]
+            expect(f, f'{label}: message, named by catalog keys', (res['status'], res['titleKey'], res['subTitleKey'], res['titleParams']['range']),
+                   (status, *kinds, '24h'))
         if 'obs-reconcile-by-controller' in want_items:
             tbi.resolved_widget(c, 'Table', 'obs-reconcile-by-controller', out, {}, f'table ({label})')
     return f
