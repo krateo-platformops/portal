@@ -223,6 +223,17 @@ check('topology: the heading is a name, not a claim', (title['text'], 'every' in
 out = jq(topo, {'agentsError': [{'code': 500, 'message': 'boom'}]})
 check('topology, a failed read stays an error', out['subtitleType'], 'danger')
 
+# --- Usage tables: a missing Spend / Share is a typed number with no value, not the string "—" -----------
+# The Table right-aligns a column whose cells are typed numbers (frontend >= 1.8.206) and draws its own empty
+# mark; the em dash as a STRING made the column text and left-aligned it (audit finding 48).
+for table, key in (('agents-cost-agents', 'agents'), ('agents-cost-groups', 'groups'), ('agents-cost-users', 'users')):
+    widget = named(docs, 'Table', table)
+    rows = jq(template(widget, 'dataSource'), {key: [{'name': 'a', 'spend': '12.50', 'share': '40.0'}, {'name': 'b', 'spend': '—', 'share': '—'}]})
+    cell = lambda row, k: [c for c in row if c['valueKey'] == k][0]
+    check(f'{table}: a priced row keeps its text', (cell(rows[0], 'spend').get('stringValue'), cell(rows[0], 'share').get('stringValue')), ('12.50', '40.0'))
+    check(f'{table}: an unpriced row is a number with no value', [(cell(rows[1], k)['type'], 'stringValue' in cell(rows[1], k), 'numberValue' in cell(rows[1], k)) for k in ('spend', 'share')],
+          [('number', False, False)] * 2)
+
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')
     for f in failures:
