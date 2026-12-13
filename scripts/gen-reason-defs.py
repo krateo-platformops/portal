@@ -106,7 +106,9 @@ import urllib.request
 # cd-ready-reasons.json only gains those four rows.
 # Then moved to the release tag 2.13.172. 2.13.172 rewords the CompositionDefinition ChartImagesRecorded rows (Recorded, TooManyImages, NotRendered) to mention render values, and
 # the NotRendered action and clearance detail. Text only: diffed against 2.13.171, ready-reasons.json is identical and no row, verdict, class or sinceVersion changed.
-CORE_PROVIDER_REF = '2.13.172'
+# Then moved to the release tag 2.13.173. 2.13.173 rewords the CompositionDefinition ChartImagesRecorded meanings (Recorded, TooManyImages) to say the images are rendered with the cluster's served API versions.
+# Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
+CORE_PROVIDER_REF = '2.13.173'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
