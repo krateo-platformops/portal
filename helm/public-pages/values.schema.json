@@ -39,10 +39,20 @@
           "description": "The privacy policy linked from the processing-consent label.",
           "properties": {
             "text": {
-              "description": "The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label. With a per-locale consent label, one phrase links where it occurs; in a locale whose label lacks it the link follows the label.",
-              "minLength": 1,
-              "title": "text",
-              "type": "string"
+              "description": "The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label. A string, or an object of locale to phrase (for example `en` and `it`) when the consent label is given per locale: the visitor's locale picks the phrase, else `en`.",
+              "oneOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              ],
+              "title": "text"
             },
             "url": {
               "description": "The privacy policy's address, an http(s) URL. Opened in a new tab.",

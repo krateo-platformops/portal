@@ -112,13 +112,19 @@ spec:
     checkboxes:
       - name: consentProcessing
         link:
-          text: {{ $copy.privacyPolicy.text | quote }}
-          {{/* The catalog's phrase only while the label is the generic sentence and the phrase is the default: an
-               operator's own wording stays theirs. A per-locale label with one phrase links where the phrase occurs;
-               in a locale whose label lacks it the link follows the label (a Form checkbox link has no per-locale
-               literal: that would be a field of the Form CRD). */}}
-          {{- if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
+          {{/* The phrase of the label that becomes the link. A map of locale to phrase (the label's languages) is sent
+               as `textLocales` with the English phrase as the literal: the frontend picks the visitor's, so the phrase
+               is found inside that locale's label. A string is the literal, with the catalog's phrase only while the
+               label is the generic sentence and the phrase is the default: an operator's own wording stays theirs. */}}
+          {{- $linkText := $copy.privacyPolicy.text }}
+          {{- if kindIs "map" $linkText }}
+          text: {{ or (index $linkText "en") "" | quote }}
+          textLocales: {{ $linkText | toJson }}
+          {{- else }}
+          text: {{ $linkText | quote }}
+          {{- if and $processingGeneric (eq $linkText "privacy policy") }}
           textKey: app.public.request-access.privacy-link
+          {{- end }}
           {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
         requiredMessage: "Please agree to the processing of your details; we can’t review a request without it."

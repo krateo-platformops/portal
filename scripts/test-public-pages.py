@@ -498,6 +498,15 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
         f.append(f'a locale map must be the English literal plus titleLocales, no key: {loc["consentProcessing"]}')
     if loc['consentNewsletter'].get('titleLocales') != {'it': 'Solo italiano'} or 'titleKey' in loc['consentNewsletter']:
         f.append(f'a map with no en still carries the map and no key: {loc["consentNewsletter"]}')
+    # The privacy link's phrase per locale: the map is the English literal plus textLocales (found inside each locale's label), no key.
+    def link(*sets):
+        wd = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
+        return next(c['link'] for c in wd['checkboxes'] if c['name'] == 'consentProcessing')
+    got = link('requestAccess.privacyPolicy.text.en=privacy policy', 'requestAccess.privacyPolicy.text.it=informativa sulla privacy')
+    if (got.get('text'), got.get('textLocales'), 'textKey' in got) != ('privacy policy', {'en': 'privacy policy', 'it': 'informativa sulla privacy'}, False):
+        f.append(f'a phrase map must be the English phrase plus textLocales, no key: {got}')
+    if 'textLocales' in link():
+        f.append('the default phrase is a string with the catalog key, not a map')
     # Empty means generic, for either shape of "nothing".
     for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',)):
         if 'titleKey' not in schema(render(*sets))['consentProcessing']:
