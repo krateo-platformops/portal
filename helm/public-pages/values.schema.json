@@ -12,12 +12,16 @@
     },
     "requestAccess": {
       "additionalProperties": false,
-      "description": "The request form's per-installation legal copy — who processes the requester's details, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text; the defaults (values.yaml) are the approved copy for Krateo's own installation.",
+      "description": "The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the form says a generic sentence (translated, with `operator` and `service` filled in); an installation whose legal text must be verbatim sets `processingConsent` and `newsletterConsent`, and a value that is set is shown exactly as written, in no other language.",
       "properties": {
         "newsletterConsent": {
-          "description": "The label of the OPTIONAL newsletter checkbox.",
-          "minLength": 1,
+          "description": "The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated.",
           "title": "newsletterConsent",
+          "type": "string"
+        },
+        "operator": {
+          "description": "Who processes the requester's details (the data controller), as it reads inside the consent sentence: \"I agree that <operator> processes the details in this form ...\". A name, or a phrase such as the default. Used only while `processingConsent` and `newsletterConsent` are not set.",
+          "title": "operator",
           "type": "string"
         },
         "privacyPolicy": {
@@ -25,7 +29,7 @@
           "description": "The privacy policy linked from the processing-consent label.",
           "properties": {
             "text": {
-              "description": "The phrase of `processingConsent` that becomes the link (its first occurrence). When the label does not contain it, the link follows the label.",
+              "description": "The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.",
               "minLength": 1,
               "title": "text",
               "type": "string"
@@ -41,9 +45,13 @@
           "type": "object"
         },
         "processingConsent": {
-          "description": "The label of the REQUIRED processing-consent checkbox. Name the data controller and what the details are used for. When it contains `privacyPolicy.text`, that phrase becomes the link.",
-          "minLength": 1,
+          "description": "The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link.",
           "title": "processingConsent",
+          "type": "string"
+        },
+        "service": {
+          "description": "What the requester is asking access to, as it reads inside the consent sentence: \"... my request for access to <service>\". Used only while `processingConsent` is not set.",
+          "title": "service",
           "type": "string"
         }
       },

@@ -31,11 +31,22 @@
 {{- $codes = append $codes .code }}
 {{- $options = append $options (dict "const" .code "title" .name) }}
 {{- end }}
-{{/* THE TWO CONSENT LABELS CARRY NO titleKey, on purpose. They are the installation operator's own legal copy (values
-     requestAccess.*), and a catalog entry would replace the value: the catalog's sentence names one operator and one
-     service, so every installation showed it whatever its values said. A translation of legal text is the operator's
-     to write (set the value in the language of the installation), not the product's to guess. */}}
+{{/* THE TWO CONSENT LABELS: a generic sentence, translated, unless the operator set its own text.
+     The legal copy names the OPERATOR of the installation, so the chart's default is neutral: a sentence with
+     `operator` and `service` (values requestAccess.*) filled in, keyed in the catalog with those two as params, so
+     a visitor reads it in their language. The English literal beside the key is the same sentence built here, the
+     fallback. An operator whose legal text must be verbatim sets `processingConsent` / `newsletterConsent`: a
+     value that is set is the literal alone, WITH NO KEY, because a key would replace it with the catalog's
+     sentence (the key always wins over the literal beside it). */}}
 {{- $copy := .Values.requestAccess }}
+{{- $processing := $copy.processingConsent }}
+{{- if not $processing }}
+{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." $copy.operator $copy.service }}
+{{- end }}
+{{- $newsletter := $copy.newsletterConsent }}
+{{- if not $newsletter }}
+{{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." $copy.operator }}
+{{- end }}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -124,8 +135,8 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }} },
-          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }} }
+          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if not $copy.processingConsent }}, "titleKey": "app.public.request-access-fields.consent-processing-title", "titleParams": {{ dict "operator" $copy.operator "service" $copy.service | toJson }}{{ end }} },
+          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if not $copy.newsletterConsent }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title", "titleParams": {{ dict "operator" $copy.operator | toJson }}{{ end }} }
         }
       }
     submitPost:

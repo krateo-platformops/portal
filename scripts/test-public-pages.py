@@ -460,15 +460,35 @@ def check_country_carries_the_localization_marker(chart):
     return f
 
 
-def check_consent_labels_come_from_values_not_the_catalog(chart):
-    """The consent labels are the installation operator's legal copy (values requestAccess.*). A titleKey beside them
-    made the frontend catalog's sentence replace the value, so every installation showed one operator and one service.
-    Rendered with other values, the schema must carry exactly those values and no key."""
+def check_consent_labels_are_generic_translated_and_overridable(_chart):
+    """The consent copy names the installation's OPERATOR, so the chart's default is a neutral sentence with the
+    operator and the service filled in from values, keyed in the catalog with those two as params (a visitor reads it
+    in their language). An operator whose legal text must be verbatim sets processingConsent / newsletterConsent:
+    a value that is set is the literal alone, with NO key (a key always replaces the literal beside it)."""
     f = []
-    props = json.loads(chart.get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
-    for name in ('consentProcessing', 'consentNewsletter'):
-        if 'titleKey' in props[name]:
-            f.append(f'{name} has titleKey {props[name]["titleKey"]!r}: the catalog would replace the operator\'s value')
+    schema = lambda docs: json.loads(Chart(docs).get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
+    props = schema(render())
+    proc, news = props['consentProcessing'], props['consentNewsletter']
+    blob = json.dumps([proc, news])
+    for word in ('Krateo', 'Agentiko', 'demo'):
+        if word in blob:
+            f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-title',
+                                                           {'operator': 'the operator of this platform', 'service': 'this platform'}):
+        f.append(f'default processing consent is not the keyed generic sentence with its params: {proc}')
+    if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
+        f.append(f'the English literal beside the key does not carry the params: {proc["title"]!r}')
+    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-title', {'operator': 'the operator of this platform'}):
+        f.append(f'default newsletter consent is not keyed with its param: {news}')
+    other = schema(render('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'))
+    if (other['consentProcessing']['titleParams'], other['consentNewsletter']['titleParams']) != ({'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, {'operator': 'Acme Ltd'}):
+        f.append(f'the params are not the values: {other["consentProcessing"].get("titleParams")}')
+    if 'Acme Ltd' not in other['consentProcessing']['title'] or 'the Acme cloud' not in other['consentProcessing']['title']:
+        f.append('the English literal does not carry the values')
+    own = schema(render('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
+    for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
+        if own[name] != {'type': 'boolean', 'title': want}:
+            f.append(f'{name} set by the operator must be the literal alone, with no key and no params (a key would replace it): {own[name]}')
     return f
 
 
@@ -488,7 +508,7 @@ CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
           check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
-          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_come_from_values_not_the_catalog]
+          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable]
 
 
 def crd_schemas(crds_dir):

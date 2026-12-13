@@ -1,8 +1,6 @@
 {
   "allowUnkeyed": {
     "Form/request-access": {
-      "stringSchema.properties.consentNewsletter.title": "the operator's own copy (values requestAccess.newsletterConsent); a catalog key would replace it with one product's sentence",
-      "stringSchema.properties.consentProcessing.title": "the operator's own legal copy (values requestAccess.processingConsent); a catalog key would replace it with one product's sentence",
       "stringSchema.properties.country.oneOf[*].title": "localized by the browser from the ISO code (Intl.DisplayNames); these English titles are the fallback"
     }
   },
@@ -13,6 +11,8 @@
       "checkboxes[0].requiredMessage": "app.public.request-access.consent-required",
       "fieldHelp[0].text": "app.public.request-access.phone-help",
       "stringSchema.properties.company.title": "app.public.request-access-fields.company-title",
+      "stringSchema.properties.consentNewsletter.title": "app.public.request-access-fields.consent-newsletter-title",
+      "stringSchema.properties.consentProcessing.title": "app.public.request-access-fields.consent-processing-title",
       "stringSchema.properties.country.title": "app.public.request-access-fields.country-title",
       "stringSchema.properties.email.title": "app.public.request-access-fields.email-title",
       "stringSchema.properties.firstName.title": "app.public.request-access-fields.first-name-title",
