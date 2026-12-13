@@ -12,22 +12,20 @@
     },
     "requestAccess": {
       "additionalProperties": false,
-      "description": "The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the form says a generic sentence (translated, with `operator` and `service` filled in); an installation whose legal text must be verbatim sets `processingConsent` and `newsletterConsent`, and a value that is set is shown exactly as written, in no other language.",
+      "description": "The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the form says a generic sentence (translated, with `operator` and `service` filled in). An installation whose legal text must be verbatim sets, per label, a string (`processingConsent`, `newsletterConsent`: every language) or a map of locale to text (`processingConsentI18n`, `newsletterConsentI18n`): a non-empty map wins over its string, and a set text is shown as written.",
       "properties": {
         "newsletterConsent": {
-          "description": "The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated. It is a string (shown as written in every language) or an object of locale to text (for example `en` and `it`): the visitor's locale picks the entry, else `en`.",
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            }
-          ],
-          "title": "newsletterConsent"
+          "description": "The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated. A single text for every language. Ignored while `newsletterConsentI18n` is set.",
+          "title": "newsletterConsent",
+          "type": "string"
+        },
+        "newsletterConsentI18n": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The newsletter label per language: an object of locale to text. The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `newsletterConsent`; they are not merged.",
+          "title": "newsletterConsentI18n",
+          "type": "object"
         },
         "operator": {
           "description": "Who processes the requester's details (the data controller), as it reads inside the consent sentence: \"I agree that <operator> processes the details in this form ...\". A name, or a phrase such as the default. Used only while `processingConsent` and `newsletterConsent` are not set.",
@@ -39,20 +37,18 @@
           "description": "The privacy policy linked from the processing-consent label.",
           "properties": {
             "text": {
-              "description": "The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label. A string, or an object of locale to phrase (for example `en` and `it`) when the consent label is given per locale: the visitor's locale picks the phrase, else `en`.",
-              "oneOf": [
-                {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object"
-                }
-              ],
-              "title": "text"
+              "description": "The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.",
+              "minLength": 1,
+              "title": "text",
+              "type": "string"
+            },
+            "textI18n": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The link phrase per language, matching the phrase inside each language of the consent label: an object of locale to phrase. The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `text`.",
+              "title": "textI18n",
+              "type": "object"
             },
             "url": {
               "description": "The privacy policy's address, an http(s) URL. Opened in a new tab.",
@@ -65,19 +61,17 @@
           "type": "object"
         },
         "processingConsent": {
-          "description": "The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. It is a string (shown as written in every language) or an object of locale to text (for example `en` and `it`): the visitor's locale picks the entry, else `en`.",
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            }
-          ],
-          "title": "processingConsent"
+          "description": "The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. A single text for every language. Ignored while `processingConsentI18n` is set.",
+          "title": "processingConsent",
+          "type": "string"
+        },
+        "processingConsentI18n": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The processing-consent label per language, when the installation's legal text must be verbatim in each: an object of locale to text (for example `en` and `it`). The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `processingConsent`; they are not merged.",
+          "title": "processingConsentI18n",
+          "type": "object"
         },
         "service": {
           "description": "What the requester is asking access to, as it reads inside the consent sentence: \"... my request for access to <service>\". Used only while `processingConsent` is not set.",

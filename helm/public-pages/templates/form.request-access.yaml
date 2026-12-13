@@ -35,37 +35,25 @@
      The legal copy names the OPERATOR of the installation, so the chart's default is neutral: a sentence with
      `operator` and `service` (values requestAccess.*) filled in, keyed in the catalog with those two as params, so
      a visitor reads it in their language. The English literal beside the key is the same sentence built here, the
-     fallback. An operator whose legal text must be verbatim sets `processingConsent` / `newsletterConsent`, as one
-     string (every language) or as a map of locale to text (`titleLocales`, resolved by the frontend: the visitor's
-     locale, else en, else the literal). A set value carries NO KEY, because a key always replaces the literal
-     beside it with the catalog's sentence. */}}
+     fallback. An operator whose legal text must be verbatim sets, per label, EITHER a string
+     (`processingConsent`, every language) OR a map of locale to text (`processingConsentI18n`; resolved by the
+     frontend as `titleLocales`: the visitor's locale, else en, else the literal). PRECEDENCE, not a merge: a
+     non-empty map wins, else the string if set, else the generic sentence. A set value carries NO KEY, because a
+     key always replaces the literal beside it with the catalog's sentence. */}}
 {{- $copy := .Values.requestAccess }}
-{{- $processingSet := $copy.processingConsent }}
-{{- $processing := "" }}
-{{- $processingLocales := dict }}
-{{- if kindIs "map" $processingSet }}
-{{- $processingLocales = $processingSet }}
-{{- $processing = or (index $processingSet "en") "" }}
-{{- else }}
-{{- $processing = $processingSet }}
-{{- end }}
-{{- $processingGeneric := and (not $processing) (not $processingLocales) }}
+{{- $processingLocales := $copy.processingConsentI18n | default dict }}
+{{- $processing := or (index $processingLocales "en") $copy.processingConsent "" }}
+{{- $processingGeneric := and (not $processingLocales) (not $copy.processingConsent) }}
 {{- if $processingGeneric }}
 {{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." $copy.operator $copy.service }}
 {{- end }}
-{{- $newsletterSet := $copy.newsletterConsent }}
-{{- $newsletter := "" }}
-{{- $newsletterLocales := dict }}
-{{- if kindIs "map" $newsletterSet }}
-{{- $newsletterLocales = $newsletterSet }}
-{{- $newsletter = or (index $newsletterSet "en") "" }}
-{{- else }}
-{{- $newsletter = $newsletterSet }}
-{{- end }}
-{{- $newsletterGeneric := and (not $newsletter) (not $newsletterLocales) }}
+{{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
+{{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
+{{- $newsletterGeneric := and (not $newsletterLocales) (not $copy.newsletterConsent) }}
 {{- if $newsletterGeneric }}
 {{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." $copy.operator }}
 {{- end }}
+{{- $linkLocales := $copy.privacyPolicy.textI18n | default dict }}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -116,13 +104,12 @@ spec:
                as `textLocales` with the English phrase as the literal: the frontend picks the visitor's, so the phrase
                is found inside that locale's label. A string is the literal, with the catalog's phrase only while the
                label is the generic sentence and the phrase is the default: an operator's own wording stays theirs. */}}
-          {{- $linkText := $copy.privacyPolicy.text }}
-          {{- if kindIs "map" $linkText }}
-          text: {{ or (index $linkText "en") "" | quote }}
-          textLocales: {{ $linkText | toJson }}
+          {{- if $linkLocales }}
+          text: {{ or (index $linkLocales "en") $copy.privacyPolicy.text | quote }}
+          textLocales: {{ $linkLocales | toJson }}
           {{- else }}
-          text: {{ $linkText | quote }}
-          {{- if and $processingGeneric (eq $linkText "privacy policy") }}
+          text: {{ $copy.privacyPolicy.text | quote }}
+          {{- if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
           textKey: app.public.request-access.privacy-link
           {{- end }}
           {{- end }}

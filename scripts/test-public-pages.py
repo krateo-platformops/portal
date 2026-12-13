@@ -491,8 +491,8 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
             f.append(f'{name} set by the operator must be the literal alone, with no key and no params (a key would replace it): {own[name]}')
     # Per locale: a map of locale to text. The chart sends the English as the literal and the map beside it (the
     # frontend picks the visitor's locale, else en, else the literal); still no key.
-    loc = schema(render('requestAccess.processingConsent.en=Acme EN text. privacy policy', 'requestAccess.processingConsent.it=Testo Acme. informativa',
-                        'requestAccess.newsletterConsent.it=Solo italiano'))
+    loc = schema(render('requestAccess.processingConsentI18n.en=Acme EN text. privacy policy', 'requestAccess.processingConsentI18n.it=Testo Acme. informativa',
+                        'requestAccess.newsletterConsentI18n.it=Solo italiano'))
     if loc['consentProcessing'] != {'type': 'boolean', 'title': 'Acme EN text. privacy policy',
                                     'titleLocales': {'en': 'Acme EN text. privacy policy', 'it': 'Testo Acme. informativa'}}:
         f.append(f'a locale map must be the English literal plus titleLocales, no key: {loc["consentProcessing"]}')
@@ -502,13 +502,24 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     def link(*sets):
         wd = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
         return next(c['link'] for c in wd['checkboxes'] if c['name'] == 'consentProcessing')
-    got = link('requestAccess.privacyPolicy.text.en=privacy policy', 'requestAccess.privacyPolicy.text.it=informativa sulla privacy')
+    got = link('requestAccess.privacyPolicy.textI18n.en=privacy policy', 'requestAccess.privacyPolicy.textI18n.it=informativa sulla privacy')
     if (got.get('text'), got.get('textLocales'), 'textKey' in got) != ('privacy policy', {'en': 'privacy policy', 'it': 'informativa sulla privacy'}, False):
         f.append(f'a phrase map must be the English phrase plus textLocales, no key: {got}')
     if 'textLocales' in link():
         f.append('the default phrase is a string with the catalog key, not a map')
+    # PRECEDENCE, not a merge: both set, the map wins; the string is used only without a map.
+    both = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.en=Map english text',
+                         'requestAccess.processingConsentI18n.it=Map italian text'))['consentProcessing']
+    if (both['title'], both.get('titleLocales'), 'titleKey' in both) != ('Map english text', {'en': 'Map english text', 'it': 'Map italian text'}, False):
+        f.append(f'with both set the map must win and the string be ignored: {both}')
+    only_string = schema(render('requestAccess.processingConsent=Plain string text'))['consentProcessing']
+    if only_string != {'type': 'boolean', 'title': 'Plain string text'}:
+        f.append(f'string only is the literal alone: {only_string}')
+    no_en = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.it=Solo italiano'))['consentProcessing']
+    if (no_en['title'], no_en['titleLocales']) != ('Plain string text', {'it': 'Solo italiano'}):
+        f.append(f'a map with no en keeps the string as the literal beside it: {no_en}')
     # Empty means generic, for either shape of "nothing".
-    for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',)):
+    for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',), ('requestAccess.processingConsentI18n=null',)):
         if 'titleKey' not in schema(render(*sets))['consentProcessing']:
             f.append(f'{sets[0]} must mean the generic keyed sentence')
     return f
