@@ -68,6 +68,7 @@ spec:
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
@@ -108,6 +109,7 @@ spec:
     # failed under continueOnError.
     ((.requests // {}) | if type == "object" then (.items // []) else [] end | if type == "array" then . else [] end) as $items
     | ((.requestsError // null) | errtext) as $err
+    | ((.requestsError // null) | errCause) as $cause
     | ([ (.requestsError // null) | if type == "array" then .[] else . end | objects | .code // empty ]) as $codes
     | ($err != "") as $failed
     # Not served: the apiserver's 404 for a resource it does not know. Checked before 403, because a
@@ -163,7 +165,7 @@ spec:
     | ([ $rows[] | select(.state == "unreachable") | .org ] | unique_by([.namespace, .name])) as $down
     | ($down | map(. as $o | if ([ $down[] | select(.namespace == $o.namespace) ] | length) > 1 and $o.name != "" then ($o.namespace + " (" + $o.name + ")") else $o.namespace end)) as $downLabels
     | (if $failed then
-         "The service-desk queue could not be read (" + ($err | cap(300)) + "). Explain what that error means and what an administrator has to fix."
+         "The service-desk queue could not be read (" + $cause + "). Explain what that error means and what an administrator has to fix."
        elif ($allRows | length) == 0 then
          "I have no Zendesk requests yet. Explain what the service desk on this platform can be asked for, and what a good request includes."
        else
@@ -192,7 +194,7 @@ spec:
         failed: $failed,
         absent: $absent,
         denied: $denied,
-        readError: $err,
+        readError: $cause,
         # "Raise a request" stays on every page except one that cannot raise anything: with no
         # ZendeskRequest kind there is nothing to file. Without a configuration it stays, and the
         # raise page says why (the decided design).
@@ -205,7 +207,7 @@ spec:
                           subTitle: "So this is not your organisation’s list of requests: it is nothing at all. Tell an administrator." }
                       elif $failed then
                         { status: "warning", title: "Zendesk requests could not be read",
-                          subTitle: ("The read failed, so this says nothing about whether there are any requests. " + ($err | cap(300))) }
+                          subTitle: ("The read failed (" + $cause + "), so this says nothing about whether there are any requests.") }
                       else { status: "info", title: "", subTitle: "" } end),
         # Only what the table draws: the request text and the conditions stay on the request's page.
         rows: ($shown | map({ name, namespace, subject, label, color, priorityText, kindText, id, raisedBy, sortKey })),

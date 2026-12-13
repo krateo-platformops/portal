@@ -257,8 +257,8 @@ def check_empty_and_failed():
            'on this page needs attention.')
     status = {'kind': 'Status', 'status': 'Failure', 'code': 403, 'reason': 'Forbidden',
               'message': 'incidents.observability.krateo.io is forbidden: User "erin" cannot list resource'}
-    for label, errs, said in (('a Status object', [status], status['message']),
-                              ('a string', ['dial tcp: i/o timeout'], 'dial tcp: i/o timeout')):
+    for label, errs, said in (('a Status object', [status], 'access was denied'),
+                              ('a string', ['dial tcp: i/o timeout'], 'the read timed out')):
         out = resolve(responses(incidents=errs), {'status': 'verifying'})
         href, prompt = ask(out['askHref'])
         expect(f, f'failed read ({label}): flagged', (out['failed'], out['readError']), (True, said))

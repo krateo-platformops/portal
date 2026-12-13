@@ -155,14 +155,8 @@ spec:
     # (accumulateErrorKey, internal/resolvers/restactions/api/resolve.go:189), each entry being the
     # apiserver Status decoded to a map or a bare message string. Flatten all three shapes; "" means
     # the step SUCCEEDED.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     # "Every entry of the stage's errorKey is a 404" is positive evidence the KIND is not served here
     # (a tenant Platform has no Gateway API or agentgateway CRDs): the paths below are the served
     # ones (HTTPRoute gateway.networking.k8s.io/v1, AgentgatewayPolicy agentgateway.dev/v1alpha1).
@@ -495,10 +489,11 @@ spec:
                     [ .agentsInView[] | .model ] | group_by(.) | map({ name: .[0], count: length }) | sort_by(-.count, .name) | .[0:6]
                     | map(. + { percent: ((.count * 100 / $agentN) | round), label: (.count | tostring) }) end),
         gatewayNotice: (if $agFailed or $gatewayKnown then ""
-                        elif $gwAbsent then "Agent gateway isn't installed on this platform, so agents are not checked for gateway registration."
-                        else "Gateway registration could not be checked (" + $gatewayUnknownWhy + "), so no agent here is shown as unreachable." end),
-        # not installed is a fact about the platform, not a fault: secondary, not a warning
-        gatewayNoticeType: (if $gwAbsent then "secondary" else "warning" end),
+                        elif $gwAbsent then "Agents are not checked for gateway registration."
+                        else "No agent here is shown as unreachable, because the gateway's HTTPRoutes or policies could not be read or are not visible to you." end),
+        gatewayNoticeKind: (if $agFailed or $gatewayKnown then "" elif $gwAbsent then "absent" else "unchecked" end),
+        # not installed is a fact about the platform, not a fault: info, not a warning
+        gatewayNoticeType: (if $gwAbsent then "info" else "warning" end),
         emptyType: (if $agFailed then "warning" else "secondary" end),
         emptyText: ( if $agFailed then "The agents could not be read (" + $agErr + "), so nothing on this tab counts them."
                      elif .matched == 0 and $q != "" then "No agent or tool server matches \"" + (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) + "\"."

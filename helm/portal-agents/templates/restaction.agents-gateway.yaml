@@ -132,14 +132,8 @@ spec:
     errorKey: podsError
     filter: '[ .pods.items[]? | { metadata: { labels: { "app.kubernetes.io/name": (.metadata.labels["app.kubernetes.io/name"] // "") } }, status: { containerStatuses: [ (.status.containerStatuses // [])[] | { restartCount: (.restartCount // 0) } ] } } ]'
   filter: |
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     def urlHost: (. // "") | sub("^[a-zA-Z][a-zA-Z0-9+.-]*://"; "") | split("/")[0] | split(":")[0];
     def bt: "`" + . + "`";
     def plural($n; $one; $many): if $n == 1 then $one else $many end;

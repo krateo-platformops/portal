@@ -334,20 +334,26 @@ def check_layout():
     unchecked = resolve({}, routes=False)
     expect(f, 'gateway not checked: the notice above the toolbar', items('Flex', 'agents-overview', unchecked),
            ['agents-gateway-notice', 'agents-toolbar', 'agents-stats', 'agents-overview-main'])
-    notice = w('Paragraph', 'agents-gateway-notice', unchecked)
-    expect(f, 'the notice is a warning that says why', (notice['text'].startswith('Gateway registration could not be checked ('), notice['type']), (True, 'warning'))
+    U = ('app.agents.gateway-notice.title-unchecked', 'app.agents.gateway-notice.body-unchecked')
+    notice = w('Alert', 'agents-gateway-notice', unchecked)
+    expect(f, 'the notice is a warning Alert (not bare paragraph text), named by catalog keys',
+           (notice['titleKey'], notice['descriptionKey'], notice['type'], notice['showIcon']), (*U, 'warning', True))
+    expect(f, 'the notice keeps its English literals beside the keys',
+           (notice['title'], notice['description'].startswith('No agent here is shown as unreachable')), ('Gateway registration could not be checked', True))
     expect(f, 'the unchecked gateway is said once: the description does not repeat the notice', 'could not be checked' in resolve({}, routes=False)['subtitle'], False)
     # Both kinds answering 404 means the kinds are not served here (no Gateway API, no agentgateway):
     # the notice says so, as information, never "read failed".
     nf = {'code': 404, 'message': '404 page not found'}
     absent = resolve_errors({'routes': [nf], 'policies': [nf]})
-    notice = w('Paragraph', 'agents-gateway-notice', absent)
-    expect(f, 'gateway kinds not served: an honest information line, not "read failed"',
-           (notice['text'], notice['type']), ("Agent gateway isn't installed on this platform, so agents are not checked for gateway registration.", 'secondary'))
+    notice = w('Alert', 'agents-gateway-notice', absent)
+    expect(f, 'gateway kinds not served: an honest information Alert, not "read failed"',
+           (notice['titleKey'], notice['descriptionKey'], notice['type']),
+           ('app.agents.gateway-notice.title-absent', 'app.agents.gateway-notice.body-absent', 'info'))
     expect(f, 'gateway kinds not served: the description says nothing of it', ('could not be checked' in absent['subtitle'], '404' in absent['subtitle']), (False, False))
     failed403 = resolve_errors({'routes': [{'code': 403, 'message': 'forbidden'}], 'policies': [{'code': 500, 'message': 'boom'}]})
-    notice = w('Paragraph', 'agents-gateway-notice', failed403)
-    expect(f, 'a read that failed for another reason stays a warning that says so', (notice['text'].startswith('Gateway registration could not be checked (the HTTPRoute read failed'), notice['type']), (True, 'warning'))
+    notice = w('Alert', 'agents-gateway-notice', failed403)
+    expect(f, 'a read that failed for another reason stays a warning that says so, never the error text',
+           (notice['titleKey'], notice['descriptionKey'], notice['type']), (*U, 'warning'))
     bar = w('Row', 'agents-toolbar', out)
     expect(f, 'the toolbar: the facets left, the search in a quarter, stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']], [('agents-filter-bar', 18, 24, 18), ('agents-search-wrap', 6, 24, 6)])

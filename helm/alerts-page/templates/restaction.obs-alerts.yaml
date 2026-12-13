@@ -65,6 +65,7 @@ spec:
       errorKey: incidentsError
       filter: '[ (.incidents.items // [])[] | { alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), state: (.status.state // "Analyzing"), at: (.spec.triggeredAt // .metadata.creationTimestamp // "") } ]'
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
@@ -155,8 +156,9 @@ spec:
       | sort_by(.order, .name)) as $allRows
     | ($allRows | map(select($q == "" or ([ .name, (.description // ""), .type, .routeName ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows
     | ($rows | map(select($sel == "all" or .stateKey == $sel or ($sel == "open-incidents" and (.openIncidents // 0) > 0)))) as $shown
-    | ((.alertsError // null) | errtext) as $err
+    | ((.alertsError // null) | errCause) as $err
     | ($err != "") as $failed
+    | ((.alertsError // null) | errCause) as $readCause
     | ($keys | map(. as $k | { key: $k, value: ([ $rows[] | select(.stateKey == $k) ] | length) }) | from_entries + { all: ($rows | length) }) as $counts
     | ([ $rows[] | select((.openIncidents // 0) > 0) ]) as $withOpen
     # Each tile routes as its chip does (href, every other param kept).
@@ -238,6 +240,7 @@ spec:
         incidentsFailed: $incidentsFailed,
         failed: $failed,
         readError: $err,
+        readCause: $readCause,
         projects: $projects,
         viewAskHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($viewPrompt | @uri))
       }

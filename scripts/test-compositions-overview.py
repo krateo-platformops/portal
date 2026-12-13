@@ -216,7 +216,7 @@ def check_stats_and_empty():
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),
-           ('The compositions could not be read (compositiondefinitions is forbidden), so nothing on this page counts them.', 'warning'))
+           ('The compositions could not be read (access was denied), so nothing on this page counts them.', 'warning'))
     expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['detail'], t['color'], t['highlight']) for t in out['stats']},
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))

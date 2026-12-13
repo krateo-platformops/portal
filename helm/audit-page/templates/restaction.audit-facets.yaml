@@ -68,6 +68,7 @@ spec:
        filter, no granted namespace and a failed ClickHouse read each say what happened instead of
        describing an empty trail. This filter is a folded scalar, so it carries no jq comments. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "audit.valid" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.href" . }} {{ include "audit.q.valid" . }}
     . as $x
     | ({{ include "audit.access" . }}) as $a
@@ -78,7 +79,7 @@ spec:
     | ($queried and (.facetsError != null or (.facets | type) != "object")) as $failed
     | (if ($a.all or ($a.acc | length) > 0) | not then "none" elif $a.all then "all" else "namespaces" end) as $scope
     | ((.range // "24h") | tostring | rangeLabel) as $window
-    | ((.facetsError // null) | if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end) as $err
+    | ((.facetsError // null) | errCause) as $err
     | (if $scope == "namespaces" then " in the namespaces whose audit trail I can read" else "" end) as $where
     | ($f.q | if length > 80 then .[0:79] + "…" else . end) as $qShort
     | (if $f.q != "" then ", only the records matching the search \"" + $qShort + "\"" else "" end) as $searched
@@ -91,7 +92,7 @@ spec:
        elif $scope == "none" then
          "No namespace's audit trail has been shared with me, so the audit page shows me no records. Explain what access I need to read it and who can grant it."
        elif $failed then
-         "The audit trail for " + $window + " could not be read from ClickHouse (" + (if $err == "" then "no data came back" elif ($err | length) > 300 then $err[0:299] + "…" else $err end) + "). Explain what that means and what to check."
+         "The audit trail for " + $window + " could not be read from ClickHouse (" + (if $err == "" then "no data came back" else $err end) + "). Explain what that means and what to check."
        elif ($all | length) == 0 then
          "The audit trail holds no records for " + $window + $where + $searched + ". Tell me whether that is expected on this platform, or whether audit records are not being written."
        else

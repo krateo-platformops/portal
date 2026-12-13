@@ -375,7 +375,7 @@ def check_recon_chips_and_search(c, on):
     expect(f, 'overdue: none in the window, or the last over 5 min ago', [r['name'] for r in od['rows']], ['broken', 'creating'])
     _, _, foo = recon_out(on, {'status': 'foo'})
     expect(f, 'not a state: nothing, the chips still drawn, said',
-           (foo['rows'], len(foo['chips']), wd(on, 'Paragraph', 'obs-recon-empty', foo)['text']),
+           (foo['rows'], len(foo['chips']), (foo)['emptyText']),
            ([], 8, 'No composition is in this state.'))
     _, _, scoped = recon_out(on, {'projects': 'team-a'})
     expect(f, '?projects= scopes the tab', scoped['live'], 2)
@@ -387,7 +387,7 @@ def check_recon_chips_and_search(c, on):
     _, _, why = recon_out(on, {'q': 'values rejected'})
     expect(f, 'the search reads the reason', [r['name'] for r in why['rows']], ['drifted'])
     _, _, none = recon_out(on, {'q': 'zzz'})
-    expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], wd(on, 'Paragraph', 'obs-recon-empty', none)['text']),
+    expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], (none)['emptyText']),
            ('obs-recon-empty', 'No composition matches "zzz".'))
     expect(f, 'nothing matches: no chart', items(on, 'Flex', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
@@ -517,6 +517,9 @@ def check_telemetry(c, on):
     expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
            (['obs-tel-empty'], 'warning'))
+    expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
+           (wd(c, 'Paragraph', 'obs-tel-empty', down)['textKey'].startswith('app.observability.tel-empty.failed-'), 'text' in wd(c, 'Paragraph', 'obs-tel-empty', down) and wd(c, 'Paragraph', 'obs-tel-empty', down)['text']),
+           (True, "Telemetry isn't available on this tab."))
     card = wd(c, 'Card', 'obs-errors-card', out)
     expect(f, 'the list card: the error cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
@@ -538,7 +541,7 @@ def check_telemetry(c, on):
            [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30)])
     expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-resource-trend-card', 'obs-resource-card'])
     clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
-    expect(f, 'no error: the line, no by-service card', (wd(c, 'Paragraph', 'obs-tel-empty', clean)['text'], items(c, 'Flex', 'obs-tel-side', clean)),
+    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Flex', 'obs-tel-side', clean)),
            ('No error was logged in the last 24 hours.', ['obs-resource-trend-card', 'obs-resource-card']))
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
@@ -551,7 +554,7 @@ def check_telemetry(c, on):
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith('these are only the errors that match it, among the 40 most frequent.')),
            ('/observability?q=%20SNOWPLOW%20', True))
     none = digest(c, {'q': 'zzz'})
-    expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-tel-empty', none)['text'], 'No error matches "zzz".')
+    expect(f, 'nothing matches: said', (none)['emptyText'], 'No error matches "zzz".')
     expect(f, 'nothing matches: the prompt does not claim no errors', traces.ask_of(none['askHref'])[1].startswith('No error my platform logged'), True)
     stream = gates.resolve(c.get('RESTAction', 'obs-log-stream'), {'q': 'warn'},
                            {'stream': ch([{'ts': 't', 'svc': 'a', 'lvl': 'WARN', 'msg': 'x'}, {'ts': 't', 'svc': 'b', 'lvl': 'ERROR', 'msg': 'y'}])})[2]
@@ -641,7 +644,9 @@ def check_components(c):
     expect(f, 'routes keep both', (nr['chips'][0]['route'], nr['viewChips'][1]['route']),
            ('/observability?q=f&tab=Components', '/observability?componentStatus=notready&q=f&view=table&tab=Components'))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
-    expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))['text'], 'No component matches "zzz".')
+    expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
+    nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
+    expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
     expect(f, 'replicas ready', [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
            [('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready'), ('frontend', '0/1', 0, 'notready')])

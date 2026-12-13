@@ -161,7 +161,7 @@ def check_figures():
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
     expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts could not be read (dial tcp: i/o timeout), so nothing on this page counts them.', 'warning'))
+           ('The alerts could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
     return f
 
 

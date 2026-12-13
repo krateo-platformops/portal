@@ -739,6 +739,8 @@ def _():
                             'agents': ('agents.kagent.dev is forbidden', 'denied'),
                             'reviews': ('the server could not find the requested resource (get proposals.review.krateo.io)', 'unreadable, no status code'),
                             'compositions': ('context deadline exceeded', 'failed')}.items():
+        # The card and the prompt say the failure's class, never the apiserver's sentence.
+        said = {'denied': 'access was denied', 'unreadable, no status code': 'it was not found', 'failed': 'the read timed out'}[why]
         errs = {k: [{'message': msg}] for k in ERROR_KEYS[key]}
         out = inbox(raw={STAGE_OF[key]: None}, errors=errs)
         got = page(out)
@@ -748,9 +750,9 @@ def _():
         card = next((c for c in got['cards'] if c['subSecondaryText'] == labels[key]), None)
         check(f'{key} {why}: a card says it could not be read, with the error',
               card and (card['primaryText'], card['secondaryText'], card['description'], card['color']),
-              (labels[key] + ' could not be read', 'Not read', msg, 'orange'))
+              (labels[key] + ' could not be read', 'Not read', said, 'orange'))
         check(f'{key} {why}: the prompt asks about it first', got['ask'][1].startswith(
-            f'Brief me on what needs me on my platform: {labels[key]} could not be read ({msg})'), True)
+            f'Brief me on what needs me on my platform: {labels[key]} could not be read ({said})'), True)
         check(f'{key} {why}: the facet keeps it, as one item', dict((o[1], o[2]) for o in got['options']).get(key), 1)
     # With nothing else to say, a failed read still never reads as all quiet.
     quiet_raw = {'incidents': {'items': []}, 'alerts': {'items': [alert('a', 'OK')]}, 'proposals': {'items': []},
@@ -775,7 +777,7 @@ def _():
     check('no route visible: nobody is flagged', [c['primaryText'] for c in got['cards'] if 'reachable' in c['primaryText']], [])
     check('no route visible: no "registered" claim', 'registered' in got['quiet'], False)
     out = inbox(raw={'policies': None}, errors={'policiesError': ['boom']})
-    check('policies failed: the reason', out['agents']['gatewayUnknownWhy'], 'the AgentgatewayPolicy read failed — boom')
+    check('policies failed: the reason', out['agents']['gatewayUnknownWhy'], 'the AgentgatewayPolicy read failed — an unexpected error')
 
 
 # --- 5b. a feature that is not installed is not a failure ----------------------------------------------
@@ -843,7 +845,7 @@ def _():
     check('failed (403/500): the gateway tile is "not checked"', got['strip'][3], ('Agent gateway gaps', '', 'not checked', 'orange'))
     check('failed (403/500): the review tile is "could not be read"', got['strip'][4], ('Waiting for a decision', '', 'could not be read', 'orange'))
     check('failed (403/500): the gateway card says why', next(c['description'] for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked'),
-          'Whether the gateway can reach your agents could not be checked: the HTTPRoute read failed — httproutes.gateway.networking.k8s.io is forbidden.')
+          'Whether the gateway can reach your agents could not be checked: the HTTPRoute read failed — access was denied.')
     check('failed (403/500): the review card', [c['primaryText'] for c in got['cards'] if 'could not be read' in c['primaryText']], ['Platform review could not be read'])
     check('failed (403/500): the gateway is installed', out['agents']['gatewayInstalled'], True)
     # A 404 beside another failure is not proof the type is absent.

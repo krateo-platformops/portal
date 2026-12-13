@@ -211,7 +211,8 @@ spec:
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
-    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     # "a, b, +2": the first two names and how many more.
     def sample: if length == 0 then "" else ((.[0:2] | join(", ")) + (if length > 2 then ", +" + ((length - 2) | tostring) else "" end)) end;
     # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".

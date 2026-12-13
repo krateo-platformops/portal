@@ -446,17 +446,17 @@ def check_tickets_card(chart):
                ('absent', False))
     out, _, w = page(chart, incident(), Err('dial tcp 10.0.0.1:443: i/o timeout'), 'timeout')
     expect(f, 'another failure: says so, never "No Zendesk request yet"', w['incident-tickets-card']['headerLeft'],
-           'The Zendesk requests raised for this incident could not be read: dial tcp 10.0.0.1:443: i/o timeout')
+           'The Zendesk requests raised for this incident could not be read (the read timed out).')
     # Two entries accumulate; both are read, in order, and a Status object is read by its message.
     resp = {'incident': incident(), 'incidents': {'items': []}, 'zendeskRequests': Err(status(500, 'InternalError', 'etcd timed out'))}
     ra_out, _ = resolve(chart, resp, EX)
-    expect(f, 'one Status entry: its message', ra_out['ticketsNote'],
-           'The Zendesk requests raised for this incident could not be read: etcd timed out')
+    expect(f, 'one Status entry: its class, not its message', ra_out['ticketsNote'],
+           'The Zendesk requests raised for this incident could not be read (the read timed out).')
     two = tbi.jq(chart.get('RESTAction', 'incident-tickets')['spec']['filter'],
                  dict(EX, incident=incident(), incidents={'items': []},
                       zendeskRequestsError=['first failure', status(500, 'InternalError', 'etcd timed out')]))
-    expect(f, 'two entries: both, in order', two['ticketsNote'],
-           'The Zendesk requests raised for this incident could not be read: first failure; etcd timed out')
+    expect(f, 'two entries: the one class', two['ticketsNote'],
+           'The Zendesk requests raised for this incident could not be read (the read timed out).')
     # A missing incident shows no card and no proposal, whatever the list holds.
     out, _, w = page(chart, Err(status(404, 'NotFound', f'incidents.observability.krateo.io "{NAME}" not found')),
                      listing(zrequest('zr-x', '2026-10-02T20:00:00Z')), 'no incident')

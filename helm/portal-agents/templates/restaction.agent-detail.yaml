@@ -192,8 +192,9 @@ spec:
     errorKey: policiesError
   
   filter: |-
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
-    def errOf($e): if $e == null then "" else ($e | tostring | clip(120)) end;
+    def errOf($e): if $e == null then "" else ($e | readCause) end;
     def condLabel: if .status == "True" then .type elif .status == "False" then ("Not" + .type) else (.type + "Unknown") end;
     def hostOf: if ((. // "") == "") then "" else (sub("^[A-Za-z0-9+.-]+://"; "") | split("/")[0] | split(":")[0]) end;
     def pathOf: if ((. // "") == "") then "" else ((sub("^[A-Za-z0-9+.-]+://"; "") | split("/")) as $seg | (if (($seg | length) < 2) then "" else ("/" + ($seg[1:] | join("/"))) end) | rtrimstr("/")) end;

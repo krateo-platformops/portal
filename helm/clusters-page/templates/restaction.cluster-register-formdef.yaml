@@ -49,7 +49,8 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: "[ .compdefs.items[]? | (.metadata.namespace // \"\") ]"
   filter: |
-    def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     (.namespaces // [] | if type == "array" then . else [] end) as $ns
     | (.compdefs // [] | if type == "array" then . else [] end) as $cd

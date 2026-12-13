@@ -14,11 +14,14 @@ spec:
     name: obs-reconciliation
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Reconciliation data isn't available here.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.recon-empty.failed-denied", "failed-unreachable": "app.observability.recon-empty.failed-unreachable", "failed-unexpected": "app.observability.recon-empty.failed-unexpected", "no-match": "app.observability.recon-empty.no-match", "none": "app.observability.recon-empty.none", "attention": "app.observability.recon-empty.attention", "attention-paused-one": "app.observability.recon-empty.attention-paused-one", "attention-paused-many": "app.observability.recon-empty.attention-paused-many", "overdue": "app.observability.recon-empty.overdue", "state": "app.observability.recon-empty.state", "generic": "app.observability.recon-empty.generic" }[.emptyKind // ""] // "" }
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

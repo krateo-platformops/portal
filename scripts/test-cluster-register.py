@@ -200,8 +200,8 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     out, _ = formdef(chart, Err(FORBIDDEN), cd_items('krateo-system'))
     w = form(chart, out, 'register (namespaces unreadable)')
     expect(f, 'unreadable: blocked, nothing guessed', (out['namespaces'], out['default'], out['blocked']), ([], '', True))
-    expect(f, 'it says the read failed (not that the caller may create nowhere), with the error',
-           (w['notices'][0]['type'], w['notices'][0]['title'], 'forbidden' in ' '.join(w['notices'][0]['description'])),
+    expect(f, 'it says the read failed (not that the caller may create nowhere), with the class of the error',
+           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(w['notices'][0]['description'])),
            ('warning', 'The namespaces you may register clusters in could not be read', True))
     # The blueprints read failing costs only the default.
     out, _ = formdef(chart, ns_items('a', 'b'), Err(FORBIDDEN))

@@ -131,6 +131,7 @@ spec:
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.readyReasonDefs" . }}
     {{ include "duration.label" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
@@ -184,7 +185,8 @@ spec:
     | ($chNow // now) as $now
     | (if $telemetry == "ok" then ([ $spans[] | .first | tonumber? // empty ] | min) else null end) as $since
     # THE LIST. A failed read with nothing listed is not a platform with no compositions.
-    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errtext | cap(300)) as $readError
+    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errCause) as $readError
+    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCause) as $cause
     | ($readError != "") as $listError
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
@@ -284,9 +286,9 @@ spec:
         byKind: (if $failed then [] else ($base | bars("kind"; 8)) end),
         byNamespace: (if $failed then [] else ($base | bars("ns"; 8)) end),
         extra: (if $telemetry == "ok" then "trace window: since " + short($since) + " (" + $window + ")" elif $tracing then "trace window: unavailable" else "" end),
-        note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $readError + "), so some compositions may be missing below." else empty end),
+        note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $cause + "), so some compositions may be missing below." else empty end),
                  (if $traceNote != "" then $traceNote else empty end) ] | join(" ")),
-        emptyText: (if $failed then "The compositions could not be read (" + $readError + "), so nothing on this tab counts them."
+        emptyText: (if $failed then "The compositions could not be read (" + $cause + "), so nothing on this tab counts them."
                     elif $qRaw != "" and ($base | length) == 0 then "No composition matches \"" + $qRaw + "\"."
                     elif ($base | length) == 0 then "There are no compositions."
                     elif $sel == "all" then "There are no compositions."
@@ -296,5 +298,13 @@ spec:
                          else "" end)
                     elif $sel == "overdue" then "Every composition reconciled within the last 5 min."
                     elif $names[$sel] != null then "No composition is " + $names[$sel] + "."
-                    else "No composition is in this state." end)
+                    else "No composition is in this state." end),
+        emptyKind: (if $failed then "failed-" + ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCauseSlug)
+                    elif $qRaw != "" and ($base | length) == 0 then "no-match"
+                    elif ($base | length) == 0 or $sel == "all" then "none"
+                    elif $sel == "attention" then (if ($counts.paused // 0) == 1 then "attention-paused-one" elif ($counts.paused // 0) > 1 then "attention-paused-many" else "attention" end)
+                    elif $sel == "overdue" then "overdue"
+                    elif $names[$sel] != null then "state"
+                    else "generic" end),
+        emptyParams: { q: $qRaw, count: (($counts.paused // 0) | tostring), state: ($names[$sel] // "") }
       }

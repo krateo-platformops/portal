@@ -71,6 +71,7 @@ spec:
       continueOnError: true
       errorKey: alertsError
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
     # snowplow ACCUMULATES an errorKey (resolve.go accumulateErrorKey): a list, each element a
@@ -187,11 +188,12 @@ spec:
       def instate($k): if $k == "resolved" then resolvedin elif $k == "closed" then closedin else .stateKey == $k end;
       ([ $rows[] | select(resolvedin) ]) as $resolvedIn
     | ($rows | map(select($sel == "all" or instate($sel)))) as $shown
-    | ((.incidentsError // null) | errtext) as $err
+    | ((.incidentsError // null) | errCause) as $err
     # A FAILED READ IS NOT A QUIET PLATFORM. `continueOnError` plus `// []` turns a refused or
     # failed Incident list into zero rows. The page says so, and the Agentiko prompt must not claim
     # a quiet platform, so the failure is carried out.
     | ($err != "") as $failed
+    | ((.incidentsError // null) | errCause) as $readCause
     | ($states | map(. as $k | { key: $k, value: ([ $rows[] | select(instate($k)) ] | length) }) | from_entries
        + { all: ($rows | length) }) as $counts
     # TIME TO RESOLVE: triggered to resolved, in minutes, for each Resolved incident that says when.
@@ -337,5 +339,6 @@ spec:
         alertsFailed: $alertsFailed,
         failed: $failed,
         readError: $err,
+        readCause: $readCause,
         askHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($prompt | @uri))
       }

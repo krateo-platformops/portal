@@ -128,11 +128,11 @@ spec:
        error means, and with part of the list read it says the list may be incomplete. The
        Observability staleness RESTAction treats the same two error keys the same way. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
-    def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
@@ -142,7 +142,8 @@ spec:
     def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def why: if .state == "failed" then "failed" elif .state == "degraded" then "degraded" else "drifted" end;
     def unhealthy($order): [ .[] | select(.railState | compositionNeedsAttention) ] | sort_by((.railState as $r | $order | index($r)), .kind, .name) | .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | (.kind // "") + "/" + (.name // "") + " · " + (.ns // "") + " — " + why)) | join(" ");
-    (first([.crdsError, .allCompositionsError][] | select(. != null and . != [] and . != "") | errmsg) // "" | cap(300)) as $readError
+    ([.crdsError, .allCompositionsError] | map(select(. != null and . != [] and . != "")) | errCause) as $readError
+    | $readError as $readCause
     | (((.projects // "") | split(",") | map(select(. != ""))) as $projSel
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
@@ -299,6 +300,7 @@ spec:
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind
     | {
         readError: $readError,
+        readCause: $readCause,
         failed: $failed,
         askHref: fx_href("/compositions"; $p + [["ask", $askPrompt]]),
         list: $all,

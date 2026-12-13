@@ -41,6 +41,7 @@ spec:
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     . as $x
     | qRaw as $qRaw
@@ -48,7 +49,8 @@ spec:
     | ((($x.componentStatus // "") | tostring | ascii_downcase) | if . == "" then "all" else . end) as $sel
     | ((($x.view // "") | tostring) == "table") as $tableView
     | { ready: "Ready", notready: "Not ready", scaled: "Scaled to zero", all: "All" } as $names
-    | ((.deploymentsError // null) | errtext) as $err
+    | ((.deploymentsError // null) | errCause) as $err
+    | ((.deploymentsError // null) | readCause) as $cause
     | [ .deployments.items[]? | del(.metadata.managedFields) ] as $deps
     | ($err != "" and ($deps | length) == 0) as $failed
     | [ $deps[]
@@ -93,8 +95,15 @@ spec:
         readiness: (if $failed then [] else [ $base[] | select(.want > 0) ] | sort_by(-.want, .name) | .[0:8]
                     | map({ name, count: ((.ready | tostring) + "/" + (.want | tostring)), percent: ([.ready * 100 / .want | floor, 100] | min),
                             tone: .state, route: ("/observability/components/" + .name) }) end),
-        emptyText: (if $failed then "The Deployments could not be read (" + $err + "), so nothing on this tab counts them."
+        emptyText: (if $failed then "The Deployments could not be read (" + $cause + "), so nothing on this tab counts them."
                     elif $qRaw != "" and ($base | length) == 0 then "No component matches \"" + $qRaw + "\"."
                     elif ($base | length) == 0 then "There are no Deployments in {{ $.Release.Namespace }}."
                     elif $names[$sel] != null then "No component is " + ($names[$sel] | ascii_downcase) + "."
-                    else "No component is in this state." end) }
+                    else "No component is in this state." end),
+        {{/* The same sentence as a catalog KEY's name and its params, for the widget (emptyText stays the English literal). */}}
+        emptyKind: (if $failed then "failed-" + ((.deploymentsError // null) | readCauseSlug)
+                    elif $qRaw != "" and ($base | length) == 0 then "no-match"
+                    elif ($base | length) == 0 then "none"
+                    elif $names[$sel] != null then "state"
+                    else "generic" end),
+        emptyParams: { q: $qRaw, namespace: "{{ $.Release.Namespace }}", state: (($names[$sel] // "") | ascii_downcase) } }
