@@ -84,6 +84,7 @@ spec:
   {{/* → surface that string; objects = []. */}}
   {{/* 3. success → the normalized objects list (+ valuesSchema when the chart carried one). */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     (.chart // null) as $chart
     | (.rawTemplates // null) as $raw
     | (($chart != null) and (($chart.url // "") != "")) as $hasChart
@@ -94,7 +95,7 @@ spec:
     | (.render // {}) as $r
     | ((($r.error // "") | tostring) as $svc
        | if $svc != "" then $svc
-         elif (.renderError != null) then (.renderError | tostring)
+         elif (.renderError != null) then ("the render service did not answer (" + (.renderError | readCause) + ")")
          else "" end) as $svcErr
     | (if $argErr != "" then $argErr else $svcErr end) as $err
     | ([ ($r.objects // [])[]

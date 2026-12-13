@@ -169,6 +169,7 @@ spec:
       continueOnError: true
       errorKey: sbxJobError
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
     {{/* STEP 3, THE GLOSS: one plain line per reason the mockup draws (the approved mockup's S6 to S8), keyed by the code or its fixed prefix. A code it does not draw has NO gloss: the
@@ -209,6 +210,8 @@ spec:
       | ([ $ap[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $is
       | (codes(.approverSettingsError) | index(403) != null) as $forb
       | if $is then "approver" elif $forb or ($ap | length) > 0 then "other" else "unknown" end;
+    {{/* A step that did not answer says its CLASS (portal.readFailureDefs), never the message: a transport error carries the whole request. */}}
+    def failedSay($e; $what): ($e | errCause) as $c | if $c == "" then "" else $what + " did not answer (" + $c + ")" end;
     {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
     def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in · no contract.version key on the record" else "Not opted in · contract.version is \"" + $v + "\"" end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
@@ -268,7 +271,7 @@ spec:
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
-    | (if $svcErr != "" then $svcErr else errmsg(.resolveError) end) as $err
+    | (if $svcErr != "" then $svcErr else failedSay(.resolveError; "The chart service") end) as $err
     | (($r.digest // "") | str) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | (($r.annotations // {}) | if type == "object" then . else {} end) as $ann
@@ -287,7 +290,7 @@ spec:
     | (($rec.data // {}) as $rd
        | ((.validate // null) | if type == "object" then . else {} end) as $v
        | (($v.error // "") | str) as $vsvc
-       | (if $vsvc != "" then $vsvc else errmsg(.validateError) end) as $verr
+       | (if $vsvc != "" then $vsvc else failedSay(.validateError; "The chart service") end) as $verr
        | (($v.digest // "") | str) as $vdig
        | (($rd["chart.digest"] // "") | str) as $pinned
        | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr

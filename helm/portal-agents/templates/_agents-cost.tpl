@@ -139,7 +139,8 @@ if(TraceId != '' AND SpanId != '', concat(TraceId, '/', SpanId), concat('row/', 
 {{- define "agentsCost.defs" -}}
 def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end;
 def rate: if type == "number" then . elif type == "string" then (tonumber? // null) else null end;
-def errText($e): if $e == null then "" else ([ ($e | if type == "array" then .[] else . end) | if type == "object" then (.message // .reason // tojson) elif . == null then "" else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+{{ include "portal.readFailureDefs" . }}
+def errText($e): $e | errCause;
 def commas: tostring | if length <= 3 then . else ((.[0:(length % 3)]) as $h | ([$h] + [range(length % 3; length; 3) as $i | .[$i:$i+3]]) | map(select(. != "")) | join(",")) end;
 def fixed($d): pow(10; $d) as $m | ((. * $m) | round) as $n | (($n / $m) | floor) as $w | (($n - $w * $m) | round | tostring) as $f | ($w | commas) + (if $d == 0 then "" else "." + (if ($d - ($f | length)) > 0 then ("0000000000"[0:($d - ($f | length))]) else "" end) + $f end);
 def usd: if . == null then "—" elif . <= 0 then "$0.00" elif . < 0.001 then "< $0.001" elif . < 0.1 then "$" + fixed(3) else "$" + fixed(2) end;

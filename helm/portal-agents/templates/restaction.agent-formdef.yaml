@@ -224,14 +224,8 @@ spec:
     # string. errText flattens all three shapes (slice / map / scalar) into one line, and returns ""
     # when the key is absent, i.e. when the step SUCCEEDED. Never use `length > 0` on the payload to
     # infer this: an empty list and a swallowed 404 are the same length.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     "v1alpha2" as $ver
     # Read state of each list step, bound once and consulted by every description that could
     # otherwise present a failed read as an empty cluster.

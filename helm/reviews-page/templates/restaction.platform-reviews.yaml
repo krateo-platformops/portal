@@ -102,6 +102,7 @@ spec:
       errorKey: cronjobError
     {{- include "portal.reviewDiscoverySteps" (dict "source" "proposals") | nindent 4 }}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.reviewDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
@@ -205,8 +206,8 @@ spec:
     | ([ ((.runs.items) // [])[] ] | sort_by(.status.startedAt // .metadata.creationTimestamp // "") | reverse) as $runs
     | ($runs[0] // null) as $last
     | ((.cronjob // {}) | if type == "object" and (.kind // "") == "CronJob" and ((.metadata.name // "") != "") and (.spec.jobTemplate.spec != null) then . else null end) as $cron
-    | ((.proposalsError // null) | if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end) as $perrText
-    | ((.runsError // null) | if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end) as $rerr
+    | ((.proposalsError // null) | errCause) as $perrText
+    | ((.runsError // null) | errCause) as $rerr
     | ($perr != "") as $failed
     # THE FIGURES. Waiting and Change request open count now; Merged and Rejected count the decisions
     # in the range. Each is its state chip's count, so the list a tile opens holds that many. A proposals read that failed is "—" on those four, never 0; a runs read that
@@ -256,11 +257,11 @@ spec:
       (if ($perr | test("404|not found|could not find"; "i")) then
          "The nightly review is not installed on this cluster: it serves no review.krateo.io API, so there are no proposals to read. Explain what the nightly review does and what installing it would take."
        elif ($perr | test("403|forbidden"; "i")) then
-         "I cannot read the nightly review's proposals on this platform (" + ($perrText | cap(300)) + "). Explain what access I need and who can grant it."
+         "I cannot read the nightly review's proposals on this platform (" + $perrText + "). Explain what access I need and who can grant it."
        elif $perr != "" then
-         "The nightly review's proposals could not be read (" + ($perrText | cap(300)) + "). Explain what that error means and what to check."
+         "The nightly review's proposals could not be read (" + $perrText + "). Explain what that error means and what to check."
        else
-         (if $rerr != "" then " The review runs could not be read (" + ($rerr | cap(300)) + ")."
+         (if $rerr != "" then " The review runs could not be read (" + $rerr + ")."
           elif $last == null then " No review run is recorded."
           else " The last review run is " + $last.metadata.name + " (" + ($last.status.phase // "Pending") + ", started " + ($last.status.startedAt | rv_when) + ")." end) as $lastLine
          | ([ (if $sel != "open" then "state: " + (([ $states[] | select(.key == $sel) ][0].label) // ($sel | cap(40)))
@@ -300,6 +301,7 @@ spec:
         denied: ($perr | test("403|forbidden"; "i")),
         failed: $failed,
         readError: $perrText,
+        readCause: $perrText,
         open: ($open | length),
         {{/* The proposals in the picked state the filters match: the table and (capped) the cards. */}}
         rows: $shown,

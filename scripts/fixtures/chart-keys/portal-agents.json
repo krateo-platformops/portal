@@ -4,6 +4,16 @@
       "description": "app.agents.create.gateway-alert-body",
       "title": "app.agents.create.gateway-alert-title"
     },
+    "Alert/agents-gateway-notice": {
+      "description": [
+        "app.agents.gateway-notice.body-absent",
+        "app.agents.gateway-notice.body-unchecked"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.gateway-notice.title-unchecked"
+      ]
+    },
     "Alert/agents-policy-ownership": {
       "description": "app.agents.policy-create.alert-body",
       "title": "app.agents.policy-create.alert-title"
@@ -166,6 +176,17 @@
     },
     "Paragraph/agents-servers-bindings-title": {
       "text": "app.agents.servers.bindings-title"
+    },
+    "Paragraph/agents-token-none": {
+      "text": [
+        "app.agents.token-none.failed-denied",
+        "app.agents.token-none.failed-unexpected",
+        "app.agents.token-none.failed-unreachable",
+        "app.agents.token-none.none-1h",
+        "app.agents.token-none.none-24h",
+        "app.agents.token-none.none-6h",
+        "app.agents.token-none.none-7d"
+      ]
     },
     "Paragraph/agents-topology-title": {
       "text": "app.agents.topology.title"

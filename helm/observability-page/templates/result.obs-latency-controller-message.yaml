@@ -20,10 +20,16 @@ spec:
   widgetDataTemplate:
   - forPath: status
     expression: '${ if .view == "empty" then "info" else "warning" end }'
-  - forPath: title
-    expression: '${ .title // "Couldn''t read reconcile timings." }'
-  - forPath: subTitle
-    expression: '${ .message // "" }'
+  - forPath: titleKey
+    expression: >-
+      ${ { "unavailable": "app.observability.latency-controller.title-unavailable", "untagged": "app.observability.latency-controller.title-untagged", "nospans": "app.observability.latency-controller.title-nospans" }[.titleKind // ""] // "" }
+  - forPath: titleParams
+    expression: '${ .params // {} }'
+  - forPath: subTitleKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.latency-controller.message-failed-denied", "failed-unreachable": "app.observability.latency-controller.message-failed-unreachable", "failed-unexpected": "app.observability.latency-controller.message-failed-unexpected", "untagged": "app.observability.latency-controller.message-untagged", "nospans": "app.observability.latency-controller.message-nospans" }[.messageKind // ""] // "" }
+  - forPath: subTitleParams
+    expression: '${ .params // {} }'
   apiRef:
     name: obs-reconcile-by-controller
     namespace: {{ $.Values.namespace }}

@@ -36,7 +36,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-gateway-notice
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: alerts
       verb: GET
     - id: agents-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -2,7 +2,7 @@
   dashboard.readDefs: the jq defs a RESTAction of this chart reads its stages with, shared so two of them never word the
   same thing twice (dashboard-inbox, dashboard-tenants). Defs only, one stage-error reader and the quantity text:
 
-    errText($e)      an errorKey's entries (the apiserver's Status or a bare message) as one sentence, "" when the read worked.
+    errText($e)      a failed read's class in words ("access was denied", "the source could not be reached"), never its message; "" when the read worked.
     cut($n)          a string cut to $n characters, with an ellipsis.
     shortErr($e)     a failed read's reason, short: the Status' reason in words and its HTTP code, never the raw body.
     rnd($p)          a number rounded to $p-ths.
@@ -14,15 +14,10 @@
 */}}
 {{- define "dashboard.readDefs" -}}
 # snowplow ACCUMULATES an errorKey (resolve.go accumulateErrorKey): a list whose entries are
-# the apiserver's Status object or a bare message. "" means the read worked.
-def errText($e):
-  if $e == null then ""
-  else ( [ ( $e | if type == "array" then .[] else . end )
-           | if type == "object" then ((.message // .reason // (. | tojson)))
-             elif . == null then ""
-             else tostring end ]
-         | map(select(. != "")) | unique | join("; ") )
-  end;
+# the apiserver's Status object or a bare message. "" means the read worked; anything else is the
+# failure's CLASS in words (portal.readFailureDefs), never the message, which carries the request.
+{{ include "portal.readFailureDefs" . }}
+def errText($e): $e | errCause;
 def cut($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
 # Human units, computed here: cores to two decimals (three under a tenth), bytes in the largest
 # binary unit that reads as 1 or more, to one decimal, trailing zeros dropped.

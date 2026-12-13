@@ -76,13 +76,14 @@ spec:
   {{/* note    : the chart-defaults honesty header (always shown by the card) */}}
   {{/* from/to : the compared versions; error: "" when healthy */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     (.compdef.spec.chart // {}) as $c
     | ($c.version // "") as $from
     | ((.to // "") | if . == "" then $from else . end) as $to
     | (.impact // {}) as $d
     | ((($d.error // "") | tostring) as $svc
        | if $svc != "" then $svc
-         elif (.impactError != null) then (.impactError | tostring)
+         elif (.impactError != null) then ("The render service did not answer (" + (.impactError | readCause) + ")")
          else "" end) as $err
     | ([ ($d.added // [])[]   | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // ""), change: "added",    color: "green", detail: ("new object in " + $to) } ]
        + [ ($d.removed // [])[] | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // ""), change: "removed",  color: "red",   detail: ("no longer rendered by " + $to) } ]

@@ -18,7 +18,7 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if .failed then "The alerts could not be read (" + (.readError // "") + "), so nothing on this page counts them." elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif (.total // 0) == 0 or .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end }'
+    expression: '${ if .failed then "The alerts could not be read (" + (.readCause // "") + "), so nothing on this page counts them." elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif (.total // 0) == 0 or .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end }'
   - forPath: type
     expression: '${ if .failed or (.status == "open-incidents" and (.incidentsFailed // false)) then "warning" else "secondary" end }'
   resourcesRefs:

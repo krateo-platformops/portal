@@ -17,8 +17,11 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.components-empty.failed-denied", "failed-unreachable": "app.observability.components-empty.failed-unreachable", "failed-unexpected": "app.observability.components-empty.failed-unexpected", "no-match": "app.observability.components-empty.no-match", "none": "app.observability.components-empty.none", "state": "app.observability.components-empty.state", "generic": "app.observability.components-empty.generic" }[.emptyKind // ""] // "" }
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

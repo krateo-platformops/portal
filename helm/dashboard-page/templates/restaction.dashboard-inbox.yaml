@@ -548,7 +548,7 @@ spec:
         { key: "reviews", label: "Platform review", on: ((((.gateReviews // []) | length) > 0) and (notServed(.proposalsError) | not)), err: errText(.proposalsError),
           items: $rev.waiting, href: page("/reviews"; "") },
         { key: "compositions", label: "Compositions", on: ((((.gateCompositions // []) | length) > 0) and (notServed(.crdsError) | not)),
-          err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | join("; ")),
+          err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | unique | join("; ")),
           items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") },
         { key: "clusters", label: "Clusters", on: ((((.gateClusters // []) | length) > 0) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errText(.targetsError),
           items: ($cls.rows | length), href: page("/clusters"; "") } ] as $all

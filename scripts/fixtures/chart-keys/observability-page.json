@@ -191,11 +191,37 @@
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
         },
+        "Paragraph/obs-components-empty": {
+          "text": [
+            "app.observability.components-empty.failed-denied",
+            "app.observability.components-empty.failed-unexpected",
+            "app.observability.components-empty.failed-unreachable",
+            "app.observability.components-empty.generic",
+            "app.observability.components-empty.no-match",
+            "app.observability.components-empty.none",
+            "app.observability.components-empty.state"
+          ]
+        },
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
+        },
+        "Paragraph/obs-recon-empty": {
+          "text": [
+            "app.observability.recon-empty.attention",
+            "app.observability.recon-empty.attention-paused-many",
+            "app.observability.recon-empty.attention-paused-one",
+            "app.observability.recon-empty.failed-denied",
+            "app.observability.recon-empty.failed-unexpected",
+            "app.observability.recon-empty.failed-unreachable",
+            "app.observability.recon-empty.generic",
+            "app.observability.recon-empty.no-match",
+            "app.observability.recon-empty.none",
+            "app.observability.recon-empty.overdue",
+            "app.observability.recon-empty.state"
+          ]
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
@@ -217,6 +243,17 @@
         },
         "Paragraph/obs-slo-trend-note": {
           "text": "app.observability.slo.trend-note"
+        },
+        "Paragraph/obs-tel-empty": {
+          "text": [
+            "app.observability.tel-empty.failed-denied",
+            "app.observability.tel-empty.failed-unexpected",
+            "app.observability.tel-empty.failed-unreachable",
+            "app.observability.tel-empty.no-match",
+            "app.observability.tel-empty.none-1h",
+            "app.observability.tel-empty.none-24h",
+            "app.observability.tel-empty.none-7d"
+          ]
         },
         "Paragraph/obs-traces-service-label": {
           "text": "app.observability.traces.service-label"
@@ -599,11 +636,37 @@
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
         },
+        "Paragraph/obs-components-empty": {
+          "text": [
+            "app.observability.components-empty.failed-denied",
+            "app.observability.components-empty.failed-unexpected",
+            "app.observability.components-empty.failed-unreachable",
+            "app.observability.components-empty.generic",
+            "app.observability.components-empty.no-match",
+            "app.observability.components-empty.none",
+            "app.observability.components-empty.state"
+          ]
+        },
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
+        },
+        "Paragraph/obs-recon-empty": {
+          "text": [
+            "app.observability.recon-empty.attention",
+            "app.observability.recon-empty.attention-paused-many",
+            "app.observability.recon-empty.attention-paused-one",
+            "app.observability.recon-empty.failed-denied",
+            "app.observability.recon-empty.failed-unexpected",
+            "app.observability.recon-empty.failed-unreachable",
+            "app.observability.recon-empty.generic",
+            "app.observability.recon-empty.no-match",
+            "app.observability.recon-empty.none",
+            "app.observability.recon-empty.overdue",
+            "app.observability.recon-empty.state"
+          ]
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
@@ -626,6 +689,17 @@
         "Paragraph/obs-slo-trend-note": {
           "text": "app.observability.slo.trend-note"
         },
+        "Paragraph/obs-tel-empty": {
+          "text": [
+            "app.observability.tel-empty.failed-denied",
+            "app.observability.tel-empty.failed-unexpected",
+            "app.observability.tel-empty.failed-unreachable",
+            "app.observability.tel-empty.no-match",
+            "app.observability.tel-empty.none-1h",
+            "app.observability.tel-empty.none-24h",
+            "app.observability.tel-empty.none-7d"
+          ]
+        },
         "Paragraph/obs-traces-service-label": {
           "text": "app.observability.traces.service-label"
         },
@@ -634,6 +708,20 @@
         },
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
+        },
+        "Result/obs-latency-controller-message": {
+          "subTitle": [
+            "app.observability.latency-controller.message-failed-denied",
+            "app.observability.latency-controller.message-failed-unexpected",
+            "app.observability.latency-controller.message-failed-unreachable",
+            "app.observability.latency-controller.message-nospans",
+            "app.observability.latency-controller.message-untagged"
+          ],
+          "title": [
+            "app.observability.latency-controller.title-nospans",
+            "app.observability.latency-controller.title-unavailable",
+            "app.observability.latency-controller.title-untagged"
+          ]
         },
         "Statistic/obs-perf-p50": {
           "title": "app.observability.perf.p50"

@@ -140,14 +140,8 @@ spec:
     # snowplow writes a swallowed step error to its errorKey as an ACCUMULATING SLICE, each entry
     # being the apiserver Status decoded to a map or a bare message string. Flatten all three shapes;
     # "" means the step SUCCEEDED. Same helper as restaction.agents-list.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
 
     # [scheme://]<svc>[.<ns>[.svc[.cluster.local]]][:port][/path] -> "<svc>.<ns>". A bare single-label
     # host takes the caller's own namespace, which is what in-cluster DNS would resolve it to.
