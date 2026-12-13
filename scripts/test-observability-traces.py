@@ -1037,6 +1037,41 @@ def check_trace_ask_agentiko(c):
     return p
 
 
+def check_component_events_empty(c):
+    """Audit finding 52 — the component page's Events card never draws the list's bare antd "No data".
+
+    With events it lists them; with none it says why it is empty (a paragraph); when the events could not be
+    read it says so as a warning, never as "no events"."""
+    p = []
+    dep = {'metadata': {'name': 'snowplow', 'namespace': RELEASE_NS},
+           'spec': {'replicas': 1, 'selector': {'matchLabels': {'app': 'snowplow'}}, 'template': {'spec': {'containers': [{'image': 'x'}]}}},
+           'status': {'readyReplicas': 1}}
+    pods = {'items': []}
+    ev = {'items': [{'type': 'Warning', 'reason': 'BackOff', 'message': 'Back-off restarting failed container',
+                     'involvedObject': {'kind': 'Deployment', 'name': 'snowplow'}, 'lastTimestamp': '2026-12-13T10:00:00Z'}]}
+
+    def card(out):
+        wd = tbi.resolved_widget(c, 'Card', 'card-component-detail-events', out, {'name': 'snowplow'}, 'component events card')['spec']['widgetData']
+        return [i['resourceRefId'] for i in wd['items']]
+
+    def text(out):
+        wd = tbi.resolved_widget(c, 'Paragraph', 'component-detail-events-empty', out, {'name': 'snowplow'}, 'component events empty')['spec']['widgetData']
+        return wd['text'], wd['type']
+    _, _, some = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods, 'events': ev})
+    expect(p, 'events: the list', card(some), ['list-component-detail-events'])
+    expect(p, 'events: not flagged failed', some['eventsFailed'], False)
+    _, _, none = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods, 'events': {'items': []}})
+    expect(p, 'none: the explained paragraph, not the list', card(none), ['component-detail-events-empty'])
+    expect(p, 'none: it says why, plainly', text(none),
+           ('No recent events for this component. Kubernetes keeps events for about an hour, so a component that has been quiet for a while shows none.',
+            'secondary'))
+    _, _, unread = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods})
+    expect(p, 'unread: the paragraph, flagged', (card(unread), unread['eventsFailed']), (['component-detail-events-empty'], True))
+    expect(p, 'unread: a warning that says so, never "no events"', text(unread),
+           ('The events could not be read, so none are listed here. Your account may not be allowed to list events in this namespace.', 'warning'))
+    return p
+
+
 def check_component_ask_agentiko(c):
     """D5 — the component page's prompt: readiness, restarts and pod states; "" when not found."""
     p = []
@@ -1109,6 +1144,7 @@ def main():
          lambda: check_page_ask_agentiko_reads_the_digest(c, with_console)),
         ('Ask Agentiko: the trace page', lambda: check_trace_ask_agentiko(c)),
         ('Ask Agentiko: the component page', lambda: check_component_ask_agentiko(c)),
+        ('The component page Events card says why it is empty', lambda: check_component_events_empty(c)),
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored_widgets_validate(c, with_console, crds_dir)))
