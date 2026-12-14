@@ -5,8 +5,49 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "RESTAction/composition-detail": [
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading"
+    ],
     "RESTAction/composition-resources": [
-      "app.compositions.resources.state-unread"
+      "app.compositions.resources.state-unread",
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading"
+    ],
+    "Table/compositions-table dataSource": [
+      "app.compositions.state.failed"
     ]
   },
   "fields": {
@@ -155,6 +196,12 @@
     },
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
+    },
+    "Progress/composition-detail-rollout-resources": {
+      "description": [
+        "app.compositions.rollout.lagging"
+      ],
+      "label": "app.compositions.rollout.resources-ready"
     },
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle",

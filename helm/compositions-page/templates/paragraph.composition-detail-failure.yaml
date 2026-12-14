@@ -1,0 +1,24 @@
+{{/* What a person does about why the composition is not Ready: the sentence core-provider words for the Ready reason
+     (portal.compositionFailure, compositionReasonAction). The condition's own message follows it, verbatim
+     (paragraph.composition-detail-ready-failure). A reason its table does not list has no sentence, and this is not mounted:
+     the message stands alone. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-failure
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ .failure.sentence // "" }'
+  resourcesRefs:
+    items: []

@@ -332,6 +332,55 @@ check('observability Pending is unchanged without a ChildrenForbidden compositio
 check('observability Needs attention counts the ChildrenForbidden one (failed), as /compositions does',
       obs_figure(MIX, 'Needs attention'), str(len(listing(MIX, status='attention')['filtered'])))
 
+# --- THE STATUS CELL FOLLOWS THE ROLLOUT (portal.compositionRollout / compositionFailure) -----------------------------------
+# One cell kind per row, chosen in the RA: a composition still being created or updated reads as a meter (a bar, when core-provider
+# wrote the counts) or an orange tag (when it did not: no bar says 0% of nothing); one that needs attention reads as a NotReady tag with
+# the first sentence of why under it; every other row keeps today's pills. End to end: raw compositions through the list RA's own stage
+# and filter, then the table's own expression.
+_ra = named(render('portal'), 'compositions-list')['spec']
+_stage = next(a for a in _ra['api'] if a['name'] == 'allCompositions')['filter']
+
+
+def _raw(name, conds, **status):
+    return {'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Web',
+            'metadata': {'name': name, 'namespace': 'ns1', 'uid': 'u-' + name, 'creationTimestamp': '2026-12-14T09:00:00Z'},
+            'status': dict(status, conditions=conds)}
+
+
+def _c(t, st, reason='', message=''):
+    return {'type': t, 'status': st, 'reason': reason, 'message': message}
+
+
+def status_cell(comp):
+    staged = jq(_stage, {'allCompositions': {'items': [comp]}})
+    listed = jq(_ra['filter'], {'allCompositions': staged, 'status': 'all'})
+    got = jq(source, {'filtered': listed['filtered'], 'list': listed['list']})[0]
+    return next(c for c in got if c['valueKey'] == 'status'), got
+
+
+_cell, _all = status_cell(_raw('a', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=2, managedChildrenCount=3))
+check('converging with counts: a meter, filled to the percent, labelled with the headline', (_cell['kind'], _cell['stringValue'], _cell['label']), ('meter', '66', 'Installed, 2 of 3 resources ready'))
+_cell, _all = status_cell(_raw('b', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}]))
+check('converging without counts (an older core-provider): a tag, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey'], _cell['color']),
+      ('tag', 'Installed, waiting for its resources to be ready', 'app.compositions.rollout.converging-unknown', 'orange'))
+check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route'], columns)
+_cell, _ = status_cell(_raw('c', [_c('Ready', 'False', 'HelmOperationInProgress', 'installing')]))
+check('installing: a tag with the catalog key and its params', (_cell['kind'], _cell['stringValueKey'], _cell['stringValueParams'], _cell['stringValue']),
+      ('tag', 'app.compositions.rollout.installing', {}, 'Installing'))
+_cell, _ = status_cell(_raw('d', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=0, managedChildrenCount=4))
+check('0 of 4 is a bar at 0, not no bar (the count is known)', (_cell['kind'], _cell['stringValue']), ('meter', '0'))
+_cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
+check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
+      ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
+_cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
+check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
+_cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
+check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))
+_cell, _ = status_cell(_raw('h', [_c('Ready', 'True', 'ReconcilePaused'), _c('Synced', 'False', 'ReconcilePaused')]))
+check('paused: today\'s Paused pill', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Paused']))
+_cell, _ = status_cell(_raw('i', [_c('Ready', 'True', 'Available')], managed=[{'path': 'x'}], workloadHealthy=False))
+check('ready but a workload is unhealthy: not in progress, today\'s pills', _cell['kind'], 'conditions')
+
 for line in failures:
     print(f'FAIL  {line}')
 print(f'{"FAILED" if failures else "ok"}: compositions table — {len(columns)} columns, coverage rule'

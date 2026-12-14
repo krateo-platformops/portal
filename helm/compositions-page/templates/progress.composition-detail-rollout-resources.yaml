@@ -1,0 +1,38 @@
+{{/* "Resources ready: N of M", with the bar and the first workload still short of its replicas. From composition-resources' own
+     counts (healthyCount over total, the same figures its rail reads), through portal.compositionRollout. The words are catalog messages with {ready}/{total} and
+     {kind}/{name}/{ready}/{desired}, and the lagging line is there only while a workload is short of its replicas. Mounted only when
+     those counts are known, so no bar says 0% of nothing. */}}
+kind: Progress
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-resources
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    percent: 0
+    type: line
+    size: small
+    showInfo: false
+    status: active
+    label: Resources ready
+    labelKey: app.compositions.rollout.resources-ready
+    description: ""
+  widgetDataTemplate:
+    - forPath: percent
+      expression: '${ .rollout.percent // 0 }'
+    - forPath: status
+      expression: '${ if (.rollout.phase // "") == "failed" then "exception" else "active" end }'
+    - forPath: labelParams
+      expression: '${ if .rollout.resources == null then {} else {ready: .rollout.resources.ready, total: .rollout.resources.total} end }'
+    - forPath: descriptionKey
+      expression: '${ if .rollout.lagging == null then "" else "app.compositions.rollout.lagging" end }'
+    - forPath: descriptionParams
+      expression: '${ (.rollout.lagging // null) as $l | if $l == null then {} else {kind: ($l.kind | ascii_downcase), name: $l.name, ready: $l.ready, desired: $l.desired} end }'
+  resourcesRefs:
+    items: []

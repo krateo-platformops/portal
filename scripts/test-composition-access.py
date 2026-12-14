@@ -288,9 +288,23 @@ def main():
     address = named(docs, 'composition-detail-access-address')
     ids = unwrap(next(t['expression'] for t in address['spec']['widgetDataTemplate'] if t['forPath'] == 'items'))
     row = lambda **kw: [i['resourceRefId'].removeprefix('composition-detail-access-') for i in jq(ids, access(program, **kw))]  # noqa: E731
-    check('the address row: the address, and the Button only on an open address', (row(url=URL), row(api='False', url=URL), row(url='http://x.example')), (['url', 'open-default'], ['url'], ['url']))
-    # THE BUTTON: the blueprint's own label is its own words, shown as written; none gets "Open", a catalog message.
-    check('the address row picks the blueprint\'s own label, or the default', (row(url=URL, urlLabel='Open your Krateo'), row(url=URL)), (['url', 'open'], ['url', 'open-default']))
+    check('the address row is the address as text, with no Button (the Button is in the page header, once)', (row(url=URL), row(api='False', url=URL), row(url='http://x.example')), (['url'], ['url'], ['url']))
+    # THE BUTTON IS IN THE HEADER, from portal.compositionRollout's address: the blueprint's own label is its own words, shown as written;
+    # none gets "Open", a catalog message; and only an address that may be opened gets one.
+    header = named(docs, 'composition-detail-actions')
+    hdr_ids = unwrap(next(t['expression'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'items'))
+    hdr = lambda **kw: [i['resourceRefId'].removeprefix('composition-detail-') for i in jq(hdr_ids, access(program, **kw))]  # noqa: E731
+    check('the header: Open first on an open address (own label, or the default), none otherwise',
+          (hdr(url=URL, urlLabel='Open your Krateo'), hdr(url=URL), hdr(api='False', url=URL), hdr(url='http://x.example'), hdr()),
+          (['access-open', 'diagnose', 'edit', 'more'], ['access-open-default', 'diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more']))
+    # ONE RULE, TWO READERS: the Access card's `access` and the header's address say the same about whether an address opens, and which.
+    for kw in (dict(url=URL), dict(url=URL, urlLabel='Go'), dict(api='False', url=URL), dict(url='http://x.example'), dict(url=URL, unrefreshedFields=['url']),
+               dict(ready=DEGRADED_STATE, url=URL), dict(ready=('False', 'Creating'), url=URL), dict(ready=None, url=URL), dict(url=URL, api='False', api_reason='ApiPartiallyResolved')):
+        out = access(program, **kw)
+        addr = out['rollout']['address'] or {}
+        check(f'the Access card and the header agree on whether it opens: {kw}', (bool(addr.get('open')), addr.get('url') if addr.get('open') else ''), (out['access']['open'], out['access']['url']))
+        if addr.get('open'):
+            check(f'and on the label: {kw}', addr['label'], out['access']['label'])
     own = widget_of('composition-detail-access-open')
     check('the blueprint\'s own label is a literal, never keyed', ('labelKey' in own['widgetData'], any(t['forPath'] == 'label' for t in own['widgetDataTemplate'])), (False, True))
     link = named(docs, 'composition-detail-access-url')
@@ -371,7 +385,7 @@ def main():
     # The Button reads the gated url, never status.url.
     button = named(docs, 'composition-detail-access-open')
     actions = unwrap(next(t['expression'] for t in button['spec']['widgetDataTemplate'] if t['forPath'] == 'actions'))
-    check('the Button opens access.url', jq(actions, {'access': {'url': URL}})['navigate'][0]['path'], URL)
+    check('the Button opens the rollout address', jq(actions, {'rollout': {'address': {'url': URL}}})['navigate'][0]['path'], URL)
     check('the Button reads the gate, not the status', 'status' in actions, False)
 
     for line in failures:

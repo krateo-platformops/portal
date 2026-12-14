@@ -1,0 +1,39 @@
+{{/* The rollout block of the Status card (portal.compositionRollout): the stages, and under them the resources bar once the
+     composition has counts to show. One widget, so the bar is mounted from composition-resources' own figures: the card
+     reads composition-detail, which does not have them. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - steps
+      - progresses
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-rollout-steps" } ] + (if .rollout.resources != null then [ { resourceRefId: "composition-detail-rollout-resources" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-rollout-steps
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-steps
+        namespace: {{ $.Values.namespace }}
+        resource: steps
+        verb: GET
+      - id: composition-detail-rollout-resources
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-resources
+        namespace: {{ $.Values.namespace }}
+        resource: progresses
+        verb: GET

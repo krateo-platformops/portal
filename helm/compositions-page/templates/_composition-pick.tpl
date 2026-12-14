@@ -10,7 +10,7 @@
   pickComp($rows; $n; $ns) is the one composition the page shows: of the compositions with that name and namespace, the
   OUTERMOST one (not a managed child of another of them: a row of the other whose group, version, name and namespace are
   this composition's), then the first by apiVersion and kind so the choice is the same on every call. `null` when there are
-  no rows. mineOf returns that composition's rows. A row with no _capi/_ckind (nothing else to tell them apart by) belongs to
+  no rows. mineOf returns that composition's managed rows (never its _meta row). `found` also emits ONE _meta row per matching composition, carrying its trimmed status (_st) so a composition with no managed entries yet (just created, or managed=[]) is still picked and its rollout can be read; metaOf returns it. A row with no _capi/_ckind (nothing else to tell them apart by) belongs to
   one anonymous composition, so a single composition reads as it always did.
 
   THE KIND THE LINK NAMES. A link into the page may carry `?apiVersion=<group/version>&kind=<Kind>` (they reach the
@@ -33,7 +33,10 @@ def pickComp($rows; $n; $ns; $av; $k):
   | (if ($av // "") != "" and ($k // "") != "" then $comps elif ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
 def mineOf($rows; $n; $ns; $av; $k):
   pickComp($rows; $n; $ns; $av; $k) as $c
-  | if $c == null then [] else [ ($rows // [])[] | select(._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind) ] end;
+  | if $c == null then [] else [ ($rows // [])[] | select(._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind and ((._meta // false) | not)) ] end;
+def metaOf($rows; $n; $ns; $av; $k):
+  pickComp($rows; $n; $ns; $av; $k) as $c
+  | if $c == null then null else ([ ($rows // [])[] | select((._meta // false) and ._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind) ] | .[0]) end;
 {{- end -}}
 
 {{/*

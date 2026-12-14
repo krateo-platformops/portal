@@ -1,0 +1,27 @@
+{{/* WHERE A COMPOSITION IS IN ITS ROLLOUT, as the Status card shows it while it is being created or updated or has failed to be:
+     Accepted, Installing, Installed. Each step carries the state portal.compositionRollout computed (done, current, pending,
+     failed), so this page, the Compositions list and the Dashboard cannot say different things. The fourth stage, Ready, is the
+     resources bar beneath (progress.composition-detail-rollout-resources), which says how many are. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: vertical
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ (.rollout.stages // [])[] | select(.key != "ready") | { title: .label, titleKey: .labelKey, status: ({done: "finish", current: "process", failed: "error", pending: "wait"}[.state] // "wait") } ] }'
+    - forPath: current
+      expression: '${ [ (.rollout.stages // [])[] | select(.key != "ready") ] as $s | ([ range(0; ($s | length)) | select($s[.].state != "done") ] | .[0]) // ($s | length) }'
+  resourcesRefs:
+    items: []
