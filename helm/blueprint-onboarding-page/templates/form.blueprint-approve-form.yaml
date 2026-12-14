@@ -11,7 +11,10 @@
        approved.usage     the record's chart.usage (the exact string the card shows), written when the record has chart.usage; `null` (a merge-patch delete) when it has none but the earlier approval carried approved.usage (an omitted key would KEEP the old value and rule 25 would refuse); omitted only when neither side has one: the guard (rule 25, blueprint-rollout
                           >= 0.2.98) refuses an approval whose approved.usage differs from the record's chart.usage at that moment, absent on both sides being equal
      The form is offered only when every check of `approval` holds (approval.can); the guard stays the authority, and its refusal is shown from its prefix
-     on (the same text Register and Expose show). The form has no field: the card lists exactly what is being approved. */}}
+     on (the same text Register and Expose show). The form has no field: the card lists exactly what is being approved.
+     The press asks first, in the rest action's own words (`confirmation`: the words of the one write confirmation the engine opens anyway, not a second
+     dialog): it says what approval does and that the portal cannot withdraw it, and its Alert lists what is approved (the blueprint and version, the digest,
+     the name it is recorded under), which is data and so is not part of the translated sentence. Typed-name confirmation follows FE-S1. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -46,9 +49,18 @@ spec:
         payload: {}
         payloadToOverride:
         - { name: 'data["approved.at"]', value: '${ now | todate }' }
+        confirmation:
+          title: Approve this blueprint?
+          titleKey: app.blueprint-onboarding.approve.confirm-title
+          message: It becomes Approved here, under your name, for the version and digest listed. Approval cannot be withdrawn from the portal. Tenants do not see it until you raise it in step 5.
+          messageKey: app.blueprint-onboarding.approve.confirm-message
+          okLabel: Approve
+          okLabelKey: app.blueprint-onboarding.approve.title
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ { data: .approval.payload } }'
+  - forPath: actions.rest[0].confirmation.alert
+    expression: '${ (.approval.payload // {}) as $p | { type: "warning", message: "You are approving:", messageKey: "app.blueprint-onboarding.approve.confirm-alert", items: ([ ((.name + " " + ($p["approved.version"] // "")) | rtrimstr(" ")), ($p["approved.digest"] // ""), (if ($p["approved.by"] // "") != "" then ("recorded as " + $p["approved.by"]) else "" end) ] | map(select(. != "") | { label: . })) } }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:
