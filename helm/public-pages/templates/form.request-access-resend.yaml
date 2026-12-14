@@ -22,6 +22,10 @@ spec:
     layout: vertical
     size: large
     requiredMark: hidden
+    {{/* The intake allows a resend at least `resendIntervalSeconds` after the last (60 by default); the bar waits that long after a send, and a 429's
+         Retry-After starts the same wait (frontend submitCooldown). */}}
+    submitCooldown:
+      seconds: 60
     buttonConfig:
       primary:
         label: "Send a new link"

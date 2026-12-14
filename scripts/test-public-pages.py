@@ -466,8 +466,8 @@ def check_no_dead_ends_and_a_trail(chart):
             f.append(f'{trail}: wrong steps or current step ({w["current"]})')
     form = chart.get('Form', 'request-access')['spec']['widgetData']
     sent = [r for r in form['submitPost']['responses'] if r['when'].get('status') == [202]][0]['result']
-    hrefs = {(a['kind'], a['href']) for a in sent.get('extra', [])}
-    if hrefs != {('button', '/login'), ('link', '/public/request-access')}:
+    hrefs = {(a['kind'], a.get('href')) for a in sent.get('extra', [])}
+    if hrefs != {('button', '/login'), ('reopen', None)}:
         f.append(f'"Check your inbox" actions: {hrefs}')
     conf = chart.get('Form', 'request-access-confirm')['spec']['widgetData']['submitPost']
     filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
