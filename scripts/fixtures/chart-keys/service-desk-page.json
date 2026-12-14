@@ -51,6 +51,29 @@
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
     },
+    "Result/service-desk-empty": {
+      "subTitle": [
+        "app.service-desk.empty-active.body-all",
+        "app.service-desk.empty-active.body-one",
+        "app.service-desk.empty-invalid.body",
+        "app.service-desk.empty-mine.body",
+        "app.service-desk.empty-none.body",
+        "app.service-desk.empty-search.body",
+        "app.service-desk.empty-solved.body",
+        "app.service-desk.empty-status.body-many",
+        "app.service-desk.empty-status.body-one"
+      ],
+      "title": [
+        "app.service-desk.empty-active.title",
+        "app.service-desk.empty-attention.title",
+        "app.service-desk.empty-invalid.title",
+        "app.service-desk.empty-mine.title",
+        "app.service-desk.empty-none.title",
+        "app.service-desk.empty-search.title",
+        "app.service-desk.empty-solved.title",
+        "app.service-desk.empty-status.title"
+      ]
+    },
     "Result/service-desk-first": {
       "subTitle": "app.service-desk.first.body",
       "title": "app.service-desk.first.title"
