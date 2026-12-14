@@ -1,4 +1,4 @@
-{{/* CompositionDefinition metadata (namespace / uid + labels) as label/value rows. No Created: the */}}
+{{/* CompositionDefinition metadata (namespace / uid; the internal labels stay in the manifest, BPD-1) as label/value rows. No Created: the */}}
 {{/* page header says it (UX audit BP-4, "Created three times"). */}}
 {{/* Shaped server-side by the blueprint-detail RA (.detail.metadata). Mirrors */}}
 {{/* descriptions-composition-detail-metadata. */}}
@@ -27,6 +27,6 @@ spec:
   {{/* items have no `format: relative` → derived server-side via `now`; date fallback past ~60d). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] + ((.detail.metadata.labels // {}) | to_entries | map({ label: ("label/" + .key), value: .value })) }'
+      expression: '${ [ { label: "Namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] }'
   resourcesRefs:
     items: []

@@ -15,8 +15,8 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Create
-    labelKey: app.blueprints.actions.create
+    label: Create composition
+    labelKey: app.blueprints.detail.create-composition
     icon: fa-plus
     type: primary
     size: middle
@@ -27,6 +27,9 @@ spec:
           type: navigate
           path: /blueprints
   widgetDataTemplate:
+    {{/* Disabled while the blueprint's controller is not running (BPD-1): the verdict card says why, in the page. */}}
+    - forPath: disabled
+      expression: '${ .verdict.createBlocked // false }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new") } ] } }'
   resourcesRefs:

@@ -1,0 +1,35 @@
+{{/* card.blueprint-detail-verdict: the verdict, one row. Its sentence and what it means are catalog keys chosen
+     by the blueprint's state in blueprint-detail (verdict.*), the dot's colour the state's. A Create that is
+     disabled on the header says why HERE, in the page, not in a tooltip a keyboard cannot reach. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-verdict
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      iconVariant: dot
+      color:
+        value: '{color}'
+        map:
+          success: green
+          danger: red
+          warning: orange
+        default: gray
+      primaryText: '{title}'
+      subPrimaryText: '{description}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ { title: .verdict.title, titleKey: .verdict.titleKey, description: .verdict.description, descriptionKey: .verdict.descriptionKey, color: .verdict.type } ] }'
+  resourcesRefs:
+    items: []
