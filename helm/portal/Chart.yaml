@@ -48,6 +48,9 @@ annotations:
   krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.portal.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar menu's group headings are named by catalog key (Menu items[].groupKey, from the krateo.io/nav-group-key of each page root), which the Menu widget declares and the frontend resolves from 1.8.199; before it the heading shows the English group name"
   # restaction.user-locale reads the caller's own ConfigMap by a path built with the `sha256` jq builtin
   # (snowplow#1664), the same read the dashboard's layout makes.
+  # The sidebar badges (restaction.sidebar-nav step `badges`) fetch a RESTAction by its apiserver path and rely on snowplow resolving it in-process
+  # as the caller (spec.api[].resolve, default true). That is in snowplow from commit 416a6206 (feat(resolver): in-process RA/widget resolve, #40),
+  # first contained in tag 1.4.0, so the floor below (>= 1.12.87, set for other reasons) already covers it.
   krateo.io/requires-snowplow: ">= 1.12.87"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
