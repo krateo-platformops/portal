@@ -32,12 +32,12 @@ spec:
          frontend without the keys shows. */}}
     - forPath: titleKey
       expression: >-
-        ${ { "absent": "app.service-desk.unavailable.absent.title", "denied": "app.service-desk.unavailable.denied.title",
-             "failed": "app.service-desk.unavailable.failed.title" }[.unavailable.kind // ""] // "" }
+        ${ { "absent": "app.service-desk.unavailable-absent.title", "denied": "app.service-desk.unavailable-denied.title",
+             "failed": "app.service-desk.unavailable-failed.title" }[.unavailable.kind // ""] // "" }
     - forPath: subTitleKey
       expression: >-
-        ${ { "absent": "app.service-desk.unavailable.absent.body", "denied": "app.service-desk.unavailable.denied.body",
-             "failed": "app.service-desk.unavailable.failed.body" }[.unavailable.kind // ""] // "" }
+        ${ { "absent": "app.service-desk.unavailable-absent.body", "denied": "app.service-desk.unavailable-denied.body",
+             "failed": "app.service-desk.unavailable-failed.body" }[.unavailable.kind // ""] // "" }
     - forPath: subTitleParams
       expression: '${ { cause: (.unavailableCause // "") } }'
   resourcesRefs:

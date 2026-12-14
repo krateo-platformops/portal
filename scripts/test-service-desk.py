@@ -578,11 +578,11 @@ def check_failures_are_not_an_empty_queue(chart):
     f = []
     seen = set()
     for label, err, want_key, absent in [
-            ('kind not served', NOT_SERVED, 'app.service-desk.unavailable.absent.title', True),
-            ('kind not served, as a string', 'the server could not find the requested resource', 'app.service-desk.unavailable.absent.title', True),
-            ('denied', DENIED, 'app.service-desk.unavailable.denied.title', False),
-            ('denied, as a string', '403 Forbidden', 'app.service-desk.unavailable.denied.title', False),
-            ('failed', BROKEN, 'app.service-desk.unavailable.failed.title', False)]:
+            ('kind not served', NOT_SERVED, 'app.service-desk.unavailable-absent.title', True),
+            ('kind not served, as a string', 'the server could not find the requested resource', 'app.service-desk.unavailable-absent.title', True),
+            ('denied', DENIED, 'app.service-desk.unavailable-denied.title', False),
+            ('denied, as a string', '403 Forbidden', 'app.service-desk.unavailable-denied.title', False),
+            ('failed', BROKEN, 'app.service-desk.unavailable-failed.title', False)]:
         out, ex = queue(chart, err=err)
         root = widget(chart, 'Flex', 'page-service-desk', out, ex, f'root ({label})')
         expect(f, f'{label}: the sentence replaces chips and table', ids(root['items']), ['service-desk-header', 'service-desk-unavailable'])
@@ -884,10 +884,10 @@ def check_request_page(chart):
                                 raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')), name='zr-p')
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
     expect(f, 'pending: who it waits for, replies cannot be sent', (al['title'], 'support account' in al['description'], 'cannot be read or sent' in al['description'], al['titleKey']),
-           ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request.pending.title'))
+           ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request-pending.title'))
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
-           [('finish', 'app.service-desk.request.timeline.saved'), ('finish', 'app.service-desk.request.timeline.filed'), ('process', 'app.service-desk.request.timeline.status')])
+           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
     expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
     cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')
     expect(f, 'Copy reference copies the portal reference', (cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text']), ('copy', 'zr-p'))
@@ -911,7 +911,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, zr('zr-a', conditions=[cond('Ready', 'False', 'Creating'), cond('Synced', 'False', 'ReconcileError', msg)]))
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (refused)')
     expect(f, 'refused: one sentence, the provider\'s message behind Details', (al['type'], al['title'], al['description'], al['details'], al['titleKey']),
-           ('error', 'Zendesk refused this request', 'Ask an administrator.', msg + '.', 'app.service-desk.request.refused.title'))
+           ('error', 'Zendesk refused this request', 'Ask an administrator.', msg + '.', 'app.service-desk.request-refused.title'))
     # An unknown reason: verbatim title.
     d, ex, _ = detail(chart, zr('zr-a', conditions=[cond('Ready', 'False', 'QuotaExceeded2028', 'quota')]))
     expect(f, 'unknown reason is the title', d['alert']['title'], 'Ready=False · QuotaExceeded2028')

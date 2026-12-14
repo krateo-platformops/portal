@@ -163,21 +163,21 @@ spec:
         {{/* The journey: saved here, filed with Zendesk, and where it stands now. Times are written by the portal from the
              object (creation, Zendesk's created_at and updated_at); earlier status changes are not on the object. */}}
         timeline: (if $found then
-          [ { status: "finish", titleKey: "app.service-desk.request.timeline.saved", title: "Saved in the portal",
-              descriptionKey: (if ($v.raisedBy // "") != "" then "app.service-desk.request.timeline.saved-by" else "app.service-desk.request.timeline.saved-at" end),
+          [ { status: "finish", titleKey: "app.service-desk.request-timeline.saved", title: "Saved in the portal",
+              descriptionKey: (if ($v.raisedBy // "") != "" then "app.service-desk.request-timeline.saved-by" else "app.service-desk.request-timeline.saved-at" end),
               descriptionParams: { when: ($v.portalCreated | stamp), by: ($v.raisedBy // "") },
               description: (($v.portalCreated | stamp) + (if ($v.raisedBy // "") != "" then " · by " + $v.raisedBy else "" end)) },
             (if $hasId then
-               { status: "finish", titleKey: "app.service-desk.request.timeline.filed", title: "Filed with Zendesk",
-                 descriptionKey: "app.service-desk.request.timeline.filed-detail", descriptionParams: { when: (if ($v.created // "") != "" then ($v.created | stamp) else "—" end), id: $v.id },
+               { status: "finish", titleKey: "app.service-desk.request-timeline.filed", title: "Filed with Zendesk",
+                 descriptionKey: "app.service-desk.request-timeline.filed-detail", descriptionParams: { when: (if ($v.created // "") != "" then ($v.created | stamp) else "—" end), id: $v.id },
                  description: ((if ($v.created // "") != "" then ($v.created | stamp) else "—" end) + " · request #" + $v.id) }
              else
-               { status: "process", titleKey: "app.service-desk.request.timeline.filing", title: "Filing with Zendesk…",
-                 descriptionKey: "app.service-desk.request.timeline.filing-detail", description: "It has not reached Zendesk yet." }
+               { status: "process", titleKey: "app.service-desk.request-timeline.filing", title: "Filing with Zendesk…",
+                 descriptionKey: "app.service-desk.request-timeline.filing-detail", description: "It has not reached Zendesk yet." }
              end),
             (if $hasId and ($v.updated // "") != "" then
-               { status: "process", titleKey: "app.service-desk.request.timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
-                 descriptionKey: "app.service-desk.request.timeline.status-detail", descriptionParams: { when: ($v.updated | stamp) },
+               { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
+                 descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | stamp) },
                  description: ("Zendesk last changed it " + ($v.updated | stamp)) }
              else empty end) ]
           else [] end),
