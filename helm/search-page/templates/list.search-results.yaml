@@ -17,7 +17,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [q]
+  keyExtras: [q, type]
   apiRef:
     name: global-search
     namespace: {{ $.Values.namespace }}
@@ -37,6 +37,9 @@ spec:
       {{/* The type and place ("Composition · <namespace> · NotReady") is the neutral description line, not the
            coloured right-hand text: colour is the dot's alone, and it means what it means everywhere else. */}}
       subPrimaryText: '{subtitle}'
+      {{/* The type, as a pill: composition, blueprint, cluster and incident hits are told apart by a word, not by a slate dot. */}}
+      secondaryText: '{label}'
+      secondaryTextAsTag: true
       navigateTo: '{link}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same

@@ -132,11 +132,11 @@ def main():
           {t: (dev[t]['link'], dev[t]['restricted']) for t in ('pay-edge', 'payments-api latency above SLO', 'paypal-checkout')},
           {'pay-edge': ('', True), 'payments-api latency above SLO': ('', True), 'paypal-checkout': ('', True)})
     check('a not-installed blueprint says to ask the platform team to install it', (dev['paypal-checkout']['subtitle'], dev['paypal-checkout']['subtitleKey']),
-          ('Blueprint · not installed · Ask your platform team to install it', 'app.search.hit.blueprint-ask-install'))
+          ('Not installed · Ask your platform team to install it', 'app.search.row.ask-install'))
     check('a cluster or incident says it is not available to the caller, with its kind and place for the catalog',
           [(dev[t]['subtitle'], dev[t]['subtitleKey'], dev[t]['subtitleParams']) for t in ('pay-edge', 'payments-api latency above SLO')],
-          [('Cluster · krateo-clusters · Not available to you', 'app.search.hit.no-access', {'kind': 'cluster', 'place': 'krateo-clusters'}),
-           ('Incident · krateo-system · Not available to you', 'app.search.hit.no-access', {'kind': 'incident', 'place': 'krateo-system'})])
+          [('krateo-clusters · Not available to you', 'app.search.row.no-access', {'place': 'krateo-clusters'}),
+           ('krateo-system · Not available to you', 'app.search.row.no-access', {'place': 'krateo-system'})])
     nobody = hits(dict(base))
     check('a caller with no gate answered (a refused or failed read) gets no link at all', [h['link'] for h in nobody.values()], [''] * 5)
     check('an installed blueprint is gated by the Blueprints page, not the Marketplace',
@@ -159,11 +159,11 @@ def main():
     items = expr(page, 'items')
 
     def drawn(termEmpty, n):
-        return [i['resourceRefId'] for i in jq(items, {'termEmpty': termEmpty, 'items': [{}] * n})[0]]
+        return [i['resourceRefId'] for i in jq(items, {'termEmpty': termEmpty, 'total': n, 'items': [{}] * n})[0]]
     check('no term: the header and the ask for a term', drawn(True, 0), ['search-page-header', 'search-empty'])
     check('a term and no hit: the header, the no-results Result and its two buttons', drawn(False, 0),
           ['search-page-header', 'search-no-results', 'search-no-results-actions'])
-    check('a term and hits: the header and the results', drawn(False, 3), ['search-page-header', 'search-results'])
+    check('a term and hits: the header and the results', drawn(False, 3), ['search-page-header', 'search-type-chips', 'search-results'])
     refs = {r['id'] for r in page['spec']['resourcesRefs']['items']}
     check('every ref the page can draw is declared, and so is the one the palette follows',
           {'search-page-header', 'search-empty', 'search-no-results', 'search-no-results-actions', 'search-results'} <= refs, True)
@@ -174,7 +174,7 @@ def main():
 
     hdr = get(docs, 'PageHeader', 'search-page-header')
     check('the header counts nothing for no term and the hits for a term',
-          (jq(expr(hdr, 'counter'), {'termEmpty': True, 'items': []}), jq(expr(hdr, 'counter'), {'termEmpty': False, 'items': [1, 2, 3]})), ([], [3]))
+          (jq(expr(hdr, 'counter'), {'termEmpty': True, 'items': []}), jq(expr(hdr, 'counter'), {'termEmpty': False, 'total': 3, 'items': [1]})), ([], [3]))
     check('the header says what was searched, by catalog key, with the term as parameter',
           (jq(expr(hdr, 'subtitleKey'), {'termEmpty': True})[0], jq(expr(hdr, 'subtitleKey'), {'termEmpty': False})[0], jq(expr(hdr, 'subtitleParams'), {'q': 'pay'})[0]),
           ('app.search.header.subtitle-empty', 'app.search.header.subtitle-term', {'term': 'pay'}))
@@ -193,6 +193,39 @@ def main():
     row = get(docs, 'Listy', 'search-results')
     check('a hit with no link is not a clickable row (navigateTo resolves empty)', row['spec']['widgetData']['itemTemplate']['navigateTo'], '{link}')
     check('the rows still carry what the palette reads', all(k in admin['payments-db'] for k in ('title', 'subtitle', 'type', 'link')), True)
+
+    # SRCH-2: type chips, the type pill, ordering, description search
+    def run(**kw):
+        return jq(flt, dict(base, **everything, **kw))[0]
+    out = run()
+    check('chips: All, then each kind that has a hit, with counts and routes that keep the term',
+          [(c['key'], c['count'], c['route'], c['active']) for c in out['chips']],
+          [('', 5, '/search?q=pay', True), ('composition', 1, '/search?q=pay&type=composition', False), ('blueprint', 2, '/search?q=pay&type=blueprint', False),
+           ('cluster', 1, '/search?q=pay&type=cluster', False), ('incident', 1, '/search?q=pay&type=incident', False)])
+    check('a chip names its count by catalog key and carries the English fallback', (out['chips'][1]['label'], out['chips'][1]['labelKey'], out['chips'][1]['labelParams']),
+          ('Compositions 1', 'app.search.chip.composition', {'count': 1}))
+    sel = run(type='blueprint')
+    check('?type= narrows the rows, not the chips', ([i['type'] for i in sel['items']], [c['count'] for c in sel['chips']], [c['active'] for c in sel['chips']]),
+          (['blueprint', 'blueprint'], [5, 1, 2, 1, 1], [False, False, True, False, False]))
+    check('a type that is not one is ignored', (run(type='nonsense')['type'], len(run(type='nonsense')['items'])), ('', 5))
+    check('no chips when nothing matched', run(q='zzq')['chips'], [])
+    check('every row carries its type word and key for the pill', sorted({(i['label'], i['labelKey']) for i in out['items']}),
+          [('Blueprint', 'app.search.type.blueprint'), ('Cluster', 'app.search.type.cluster'), ('Composition', 'app.search.type.composition'), ('Incident', 'app.search.type.incident')])
+    check('a row no longer repeats the type in its subtitle', [i['subtitle'] for i in out['items'] if i['type'] in ('cluster', 'incident')], ['krateo-clusters', 'krateo-system'])
+    check('the header counts all matches, whatever the chip', jq(expr(hdr, 'counter'), sel), [5])
+    rank = jq(flt, dict(base, q='pa', **everything, comps=[dict(comp, name='zz-pa'), dict(comp, name='pa'), dict(comp, name='pay-1'), dict(comp, name='xpay')]))[0]['items']
+    check('exact, then prefix, then the rest', [i['title'] for i in rank if i['type'] == 'composition'], ['pa', 'pay-1', 'zz-pa', 'xpay'])
+    desc = dict(base, q='ledger', catalog=[{'name': 'billing-core', 'category': 'finance', 'description': 'A double-entry Ledger service'}], compdefs=[], comps=[], clusters=[], incidents=[], **everything)
+    got = jq(flt, desc)[0]['items']
+    check('a blueprint is found by its description', [(i['title'], i['rank']) for i in got], [('billing-core', 3)])
+    check('a name match comes before a description match', [i['title'] for i in jq(flt, dict(desc, q='bill', catalog=[
+        {'name': 'a-svc', 'category': 'x', 'description': 'handles billing'}, {'name': 'billing-core', 'category': 'x', 'description': ''}]))[0]['items']], ['billing-core', 'a-svc'])
+    check('an installed blueprint carries the catalog description for the match', [(i['title'], i['rank']) for i in jq(flt, dict(desc, compdefs=[{'name': 'billing-core', 'ns': 'krateo-system'}]))[0]['items']], [('billing-core', 3)])
+    check('the catalog read keeps the description', 'description' in [s for s in ra['spec']['api'] if s['name'] == 'catalog'][0].get('postFilter', json.dumps(ra['spec']['api'])), True)
+    pg = expr(page, 'items')
+    check('with hits the page draws the chips above the results', [i['resourceRefId'] for i in jq(pg, {'termEmpty': False, 'total': 3})[0]], ['search-page-header', 'search-type-chips', 'search-results'])
+    check('a type with no rows is still not "no results" while the term matches', [i['resourceRefId'] for i in jq(pg, {'termEmpty': False, 'total': 3, 'items': []})[0]][-1], 'search-results')
+    check('the results rows show the type as a pill', (row['spec']['widgetData']['itemTemplate'].get('secondaryText'), row['spec']['widgetData']['itemTemplate'].get('secondaryTextAsTag')), ('{label}', True))
 
     print(f"{'FAILED' if FAILS else 'ok'}: the search page's states and links ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0

@@ -69,7 +69,7 @@ spec:
     {{/* -first → .value[0]. continueOnError so a missing index degrades to compositions-only. */}}
     {{/* #302: the projection goes through postFilter, NOT a second `filter:` key appended here — */}}
     {{/* two keys in one map decode last-wins and silently dropped the configmap branch's fromjson. */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "[ ((.catalog.entries) // {}) | to_entries[] | .value[0] | {name: .name, category: (((.annotations // {})[\"krateo.io/category\"]) // (.keywords[0]) // \"uncategorized\")} ]") | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "[ ((.catalog.entries) // {}) | to_entries[] | .value[0] | {name: .name, description: (.description // \"\"), category: (((.annotations // {})[\"krateo.io/category\"]) // (.keywords[0]) // \"uncategorized\")} ]") | nindent 4 }}
     {{/* installed CompositionDefinitions — used to decide a blueprint hit's destination: already */}}
     {{/* on the cluster → open its DETAIL page; only installable → the Marketplace (spotlighted). */}}
     - name: compdefs
@@ -129,9 +129,11 @@ spec:
   filter: >
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
-    ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $term
+    ((.type // "") | tostring) as $type
+    | ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $term
     | ($term | ascii_downcase) as $q
     | [ (.compdefs // [])[] | .name ] as $instNames
+    | ([ (.catalog // [])[] | { key: (.name // ""), value: (.description // "") } ] | from_entries) as $desc
     | ((.gateCompositions // false) == true) as $mayCompositions
     | ((.gateBlueprints // false) == true) as $mayBlueprints
     | ((.gateMarketplace // false) == true) as $mayMarketplace
@@ -144,13 +146,13 @@ spec:
                 elif .type == "incident" then $mayIncidents
                 else false end;
       def restrict: if (.type == "blueprint" and (.installed | not))
-                    then . + { link: "", restricted: true, subtitle: "Blueprint · not installed · Ask your platform team to install it", subtitleKey: "app.search.hit.blueprint-ask-install", subtitleParams: {} }
-                    else . + { link: "", restricted: true, subtitle: ((.type | typeWord) + " · " + .place + " · Not available to you"), subtitleKey: "app.search.hit.no-access", subtitleParams: { kind: .type, place: .place } } end;
+                    then . + { link: "", restricted: true, subtitle: "Not installed · Ask your platform team to install it", subtitleKey: "app.search.row.ask-install", subtitleParams: {} }
+                    else . + { link: "", restricted: true, subtitle: (.place + " · Not available to you"), subtitleKey: "app.search.row.no-access", subtitleParams: { place: .place } } end;
       ( [ (.comps // [])[] | compositionVerdict.state as $state | (.ns // "") as $ns | {
               title: (.name // ""),
               place: $ns,
-              subtitle: ("Composition · " + $ns + (if $state == "healthy" then "" else " · " + ($state | compositionStateName) end)),
-              subtitleKey: (if $state == "healthy" then "app.search.hit.composition" else "app.search.hit.composition-state" end),
+              subtitle: ($ns + (if $state == "healthy" then "" else " · " + ($state | compositionStateName) end)),
+              subtitleKey: (if $state == "healthy" then "app.search.row.place" else "app.search.row.place-state" end),
               subtitleParams: (if $state == "healthy" then { place: $ns } else { place: $ns, state: ($state | compositionStateName) } end),
               type: "composition",
               tone: $state,
@@ -159,8 +161,9 @@ spec:
           + [ (.compdefs // [])[] | {
               title: (.name // ""),
               place: (.ns // ""),
-              subtitle: "Blueprint · installed",
-              subtitleKey: "app.search.hit.blueprint-installed",
+              subtitle: "Installed",
+              description: ($desc[(.name // "")] // ""),
+              subtitleKey: "app.search.row.installed",
               subtitleParams: {},
               type: "blueprint",
               tone: "blueprint",
@@ -170,8 +173,9 @@ spec:
           + [ (.catalog // [])[] | .name as $cn | select(any($instNames[]; . == $cn) | not) | {
               title: ($cn // ""),
               place: "",
-              subtitle: ("Blueprint · " + (.category // "")),
-              subtitleKey: "app.search.hit.blueprint-available",
+              subtitle: (.category // ""),
+              description: (.description // ""),
+              subtitleKey: "app.search.row.category",
               subtitleParams: { category: (.category // "") },
               type: "blueprint",
               tone: "blueprint",
@@ -181,8 +185,8 @@ spec:
           + [ (.clusters // [])[] | (.ns // "") as $ns | {
               title: (.name // ""),
               place: $ns,
-              subtitle: ("Cluster · " + $ns),
-              subtitleKey: "app.search.hit.cluster",
+              subtitle: $ns,
+              subtitleKey: "app.search.row.place",
               subtitleParams: { place: $ns },
               type: "cluster",
               tone: "cluster",
@@ -191,18 +195,35 @@ spec:
           + [ (.incidents // [])[] | (.ns // "") as $ns | {
               title: (.title // .name // ""),
               place: $ns,
-              subtitle: ("Incident · " + $ns),
-              subtitleKey: "app.search.hit.incident",
+              subtitle: $ns,
+              subtitleKey: "app.search.row.place",
               subtitleParams: { place: $ns },
               type: "incident",
               tone: "incident",
               link: ("/incidents/" + $ns + "/" + (.name // ""))
             } ]
       ) as $all
-      | (if $q == "" then [] else [ $all[] | select((.title | ascii_downcase) | contains($q)) | if open then . else restrict end ] end) as $items
-      | {
+      | ($all | map(. + { label: (.type | typeWord), labelKey: ("app.search.type." + .type) })) as $typed
+      | (if $q == "" then []
+         else [ $typed[] | (.title | ascii_downcase) as $tl | ((.description // "") | ascii_downcase) as $dl
+                | (if $tl == $q then 0 elif ($tl | startswith($q)) then 1 elif ($tl | contains($q)) then 2 elif ($dl | contains($q)) then 3 else null end) as $rank
+                | select($rank != null) | . + { rank: $rank } ]
+              | sort_by(.rank) end) as $matched
+      | ["composition", "blueprint", "cluster", "incident"] as $types
+      | (($type // "") | if IN($types[]) then . else "" end) as $sel
+      | ($matched | map(if open then . else restrict end)) as $all2
+      | (if $sel == "" then $all2 else [ $all2[] | select(.type == $sel) ] end) as $items
+      | def route($k): "/search?q=" + ($term | @uri) + (if $k == "" then "" else "&type=" + $k end);
+        {
           q: $term,
+          type: $sel,
           termEmpty: ($q == ""),
+          total: ($all2 | length),
+          chips: (if ($all2 | length) == 0 then []
+                  else [ { key: "", label: "All", labelKey: "app.search.chip.all", count: ($all2 | length) } ]
+                       + [ $types[] as $k | ([ $all2[] | select(.type == $k) ] | length) as $n | select($n > 0)
+                           | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ("app.search.chip." + $k), count: $n } ]
+                       | map(. + { label: (.label + " " + (.count | tostring)), labelParams: { count: .count }, active: (.key == $sel), route: route(.key) }) end),
           items: $items,
           askHref: (if $q == "" then "/search"
                     else "/search?q=" + ($term | @uri) + "&ask=" + (("I searched Krateo for “" + $term + "” and nothing matched. Help me find it.") | @uri) end)

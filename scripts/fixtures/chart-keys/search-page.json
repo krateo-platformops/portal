@@ -1,14 +1,15 @@
 {
   "emitted": {
     "RESTAction/global-search": [
-      "app.search.hit.blueprint-ask-install",
-      "app.search.hit.blueprint-available",
-      "app.search.hit.blueprint-installed",
-      "app.search.hit.cluster",
-      "app.search.hit.composition",
-      "app.search.hit.composition-state",
-      "app.search.hit.incident",
-      "app.search.hit.no-access"
+      "app.search.chip.",
+      "app.search.chip.all",
+      "app.search.row.ask-install",
+      "app.search.row.category",
+      "app.search.row.installed",
+      "app.search.row.no-access",
+      "app.search.row.place",
+      "app.search.row.place-state",
+      "app.search.type."
     ]
   },
   "fields": {
@@ -30,7 +31,7 @@
       "title": "app.search.empty.title"
     },
     "Result/search-no-results": {
-      "subTitle": "app.search.no-results.subtitle",
+      "subTitle": "app.search.no-results.subtitle-descriptions",
       "title": "app.search.no-results.title"
     }
   },
