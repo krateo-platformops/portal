@@ -188,9 +188,14 @@ def check_page(c, on):
     tabs = [i['label'] for i in on.get('Tabs', 'obs-main')['spec']['widgetData']['items']]
     expect(f, 'the tabs', tabs, ['Reconciliation', 'Telemetry', 'Components', 'Traces', 'SLOs',
                                  'SP · Cache', 'SP · Invalidation', 'SP · Informers', 'SP · HTTP & logs'])
-    rng = wd(c, 'Listy', 'obs-range-chips', {}, {'q': 'fire', 'view': 'table', 'status': 'attention', 'projects': 'a'})['dataSource']
-    expect(f, 'a range chip keeps the search, the view and the state', rng[0]['route'],
-           '/observability?range=1h&projects=a&status=attention&q=fire&view=table')
+    # The range is the same Segmented /alerts, /incidents, /audit and /reviews draw, not a Listy of chips: it writes
+    # only ?range= (so the search, the view, the state and the scope stay on the address), 24h is the default and
+    # picking it removes the param, and it is keyed on every param the page's address holds.
+    rng = c.get('Segmented', 'obs-range')['spec']
+    expect(f, 'the range is a Segmented on ?range=', (rng['widgetData']['queryParam'], rng['widgetData']['defaultValue']), ('range', '24h'))
+    expect(f, 'the range offers 1h, 6h, 24h, 7d', [o['value'] for o in rng['widgetData']['options']], ['1h', '6h', '24h', '7d'])
+    expect(f, 'the range is keyed on the search, the view, the state and the scope',
+           [k in rng['keyExtras'] for k in ('q', 'view', 'status', 'projects')], [True] * 4)
     return f
 
 
@@ -333,7 +338,7 @@ def check_recon_cards_and_table(c, on):
     expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
            ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', '', 'Ready and in sync.'))
     tpl = wd(on, 'Listy', 'obs-recon-cards', out)['itemTemplate']
-    expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '/compositions/{ns}/{name}'))
+    expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '{route}'))
     _, _, off = recon_out(c, spans=None)
     expect(f, 'without tracing: when it was created', {r['name']: r['foot'] for r in off['rows']}['ok-1'], 'team-a · created 2026-11-01')
     t = wd(on, 'Table', 'obs-recon-table', out, {'view': 'table'})
@@ -344,12 +349,13 @@ def check_recon_cards_and_table(c, on):
                                 first['last']['stringValue'], first['p95']['stringValue']),
            ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
     for row in t['dataSource']:
-        if len(row) - 2 != len(t['columns']):
-            f.append(f'a row has {len(row) - 2} visible cells for {len(t["columns"])} columns')
+        # Two cells are not columns: the namespace and name (hidden) and, since the link names the kind, the row's whole route.
+        if len(row) - 3 != len(t['columns']):
+            f.append(f'a row has {len(row) - 3} visible cells for {len(t["columns"])} columns')
     t0 = wd(c, 'Table', 'obs-recon-table', off, {'view': 'table'})
     expect(f, 'the full list, without tracing: no column of dashes', [c_['title'] for c_ in t0['columns']],
            ['Composition', 'Kind', 'State', 'Created'])
-    expect(f, 'a row opens the composition', traces.rownav.build_row_path(t['rowNavigateTo'], t['dataSource'][0]), '/compositions/team-a/broken')
+    expect(f, 'a row opens the composition', traces.rownav.build_row_path(t['rowNavigateTo'], t['dataSource'][0]), '/compositions/team-a/broken?apiVersion=composition.krateo.io%2Fv0-3-0&kind=FireworksApp')
     expect(f, 'trace-only rows are dropped', 'deleted' in [r['name'] for r in out['table']], False)
     return f
 
@@ -369,7 +375,7 @@ def check_recon_chips_and_search(c, on):
     expect(f, 'overdue: none in the window, or the last over 5 min ago', [r['name'] for r in od['rows']], ['broken', 'creating'])
     _, _, foo = recon_out(on, {'status': 'foo'})
     expect(f, 'not a state: nothing, the chips still drawn, said',
-           (foo['rows'], len(foo['chips']), wd(on, 'Paragraph', 'obs-recon-empty', foo)['text']),
+           (foo['rows'], len(foo['chips']), (foo)['emptyText']),
            ([], 8, 'No composition is in this state.'))
     _, _, scoped = recon_out(on, {'projects': 'team-a'})
     expect(f, '?projects= scopes the tab', scoped['live'], 2)
@@ -381,7 +387,7 @@ def check_recon_chips_and_search(c, on):
     _, _, why = recon_out(on, {'q': 'values rejected'})
     expect(f, 'the search reads the reason', [r['name'] for r in why['rows']], ['drifted'])
     _, _, none = recon_out(on, {'q': 'zzz'})
-    expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], wd(on, 'Paragraph', 'obs-recon-empty', none)['text']),
+    expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], (none)['emptyText']),
            ('obs-recon-empty', 'No composition matches "zzz".'))
     expect(f, 'nothing matches: no chart', items(on, 'Flex', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
@@ -511,6 +517,9 @@ def check_telemetry(c, on):
     expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
            (['obs-tel-empty'], 'warning'))
+    expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
+           (wd(c, 'Paragraph', 'obs-tel-empty', down)['textKey'].startswith('app.observability.tel-empty.failed-'), 'text' in wd(c, 'Paragraph', 'obs-tel-empty', down) and wd(c, 'Paragraph', 'obs-tel-empty', down)['text']),
+           (True, "Telemetry isn't available on this tab."))
     card = wd(c, 'Card', 'obs-errors-card', out)
     expect(f, 'the list card: the error cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
@@ -532,7 +541,7 @@ def check_telemetry(c, on):
            [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30)])
     expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-resource-trend-card', 'obs-resource-card'])
     clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
-    expect(f, 'no error: the line, no by-service card', (wd(c, 'Paragraph', 'obs-tel-empty', clean)['text'], items(c, 'Flex', 'obs-tel-side', clean)),
+    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Flex', 'obs-tel-side', clean)),
            ('No error was logged in the last 24 hours.', ['obs-resource-trend-card', 'obs-resource-card']))
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
@@ -545,7 +554,7 @@ def check_telemetry(c, on):
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith('these are only the errors that match it, among the 40 most frequent.')),
            ('/observability?q=%20SNOWPLOW%20', True))
     none = digest(c, {'q': 'zzz'})
-    expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-tel-empty', none)['text'], 'No error matches "zzz".')
+    expect(f, 'nothing matches: said', (none)['emptyText'], 'No error matches "zzz".')
     expect(f, 'nothing matches: the prompt does not claim no errors', traces.ask_of(none['askHref'])[1].startswith('No error my platform logged'), True)
     stream = gates.resolve(c.get('RESTAction', 'obs-log-stream'), {'q': 'warn'},
                            {'stream': ch([{'ts': 't', 'svc': 'a', 'lvl': 'WARN', 'msg': 'x'}, {'ts': 't', 'svc': 'b', 'lvl': 'ERROR', 'msg': 'y'}])})[2]
@@ -635,7 +644,9 @@ def check_components(c):
     expect(f, 'routes keep both', (nr['chips'][0]['route'], nr['viewChips'][1]['route']),
            ('/observability?q=f&tab=Components', '/observability?componentStatus=notready&q=f&view=table&tab=Components'))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
-    expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))['text'], 'No component matches "zzz".')
+    expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
+    nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
+    expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
     expect(f, 'replicas ready', [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
            [('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready'), ('frontend', '0/1', 0, 'notready')])

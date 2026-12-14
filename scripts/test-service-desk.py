@@ -367,6 +367,10 @@ def check_dashboard(chart):
            [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'waiting for your reply', 'pending'),
             ('Need attention', '1', 'refused, held or unknown', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
+    pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
+    expect(f, 'the by-status legend lists the statuses that have a request, not the whole vocabulary (PieChart keeps every colorMap key in its legend)',
+           (sorted(r['status'] for r in pie['data']), sorted(pie['colorMap'])), (['Closed', 'New', 'Pending', 'Refused by Zendesk', 'Solved'],) * 2)
+    expect(f, 'and a status keeps its colour', pie['colorMap'].get('Pending'), 'orange')
     tpl = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['itemTemplate']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
@@ -594,7 +598,7 @@ def check_failures_are_not_an_empty_queue(chart):
         expect(f, f'{label}: the prompt asks about the error', 'could not be read' in prompt, True)
     expect(f, 'the three failures are worded distinctly', len(seen), 3)
     out, _ = queue(chart, err=BROKEN)
-    expect(f, 'a failed read carries its error', 'etcdserver: request timed out' in out['unavailable']['subTitle'], True)
+    expect(f, 'a failed read says its class, never the backend text', ('the read timed out' in out['unavailable']['subTitle'], 'etcdserver' in out['unavailable']['subTitle']), (True, False))
     return f
 
 
@@ -814,7 +818,7 @@ def check_request_page(chart):
     expect(f, 'subtitle gives the Zendesk number', head['subtitle'], 'Zendesk request #48213, filed 2026-11-13 09:32 UTC.')
     facts = widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'detail facts (filed)')['items']
     expect(f, 'facts, in the decided order', [(i['label'], i['value']) for i in facts], [
-        ('Status', 'Open'), ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
+        ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
         ('Created', '2026-11-13 09:32 UTC'), ('Updated', '2026-11-13 11:20 UTC'), ('Organisation', 'acme-retail'),
         ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
     expect(f, 'the header\'s only action is Ask Agentiko', ids(head['items']), ['request-ask-agentiko'])
@@ -832,11 +836,14 @@ def check_request_page(chart):
     expect(f, 'filing: the alert, then the rest', ids(root['items']),
            ['request-detail-header', 'request-detail-pills', 'request-detail-alert', 'request-detail-facts', 'request-asked-card', 'request-replies-card'])
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (filing)')
-    expect(f, 'filing: says reload', (al['type'], al['title'], 'Reload in a moment.' in al['description']), ('info', 'Filing with Zendesk…', True))
+    expect(f, 'filing: says reload, and does not say the state again (the pill does)',
+           (al['type'], al['title'], 'Filing' in al['title'] or 'Filing' in al['description']), ('info', 'Reload in a moment to see its Zendesk number', False))
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'header (filing)')
     expect(f, 'filing: no number yet', head['subtitle'], 'Raised 2026-11-13 09:00 UTC. No Zendesk number yet.')
     facts = {i['label']: i['value'] for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (filing)')['items']}
-    expect(f, 'filing: facts', (facts['Status'], facts['Zendesk #'], facts['Updated']), ('Not filed yet', '—', '—'))
+    expect(f, 'filing: the status is the pill\'s alone, and a fact with no value is left out, not drawn as a dash',
+           ('Status' in facts, [k for k, v in facts.items() if v in ('', '—')], 'Zendesk #' in facts, 'Updated' in facts), (False, [], False, False))
+    expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
     # Token expired, with a number: last known.
     d, ex, _ = detail(chart, zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending', updated='2026-11-12T16:00:00Z',
                                 html_url='https://acme-retail.zendesk.com/hc/requests/48190'))
@@ -847,7 +854,8 @@ def check_request_page(chart):
     expect(f, 'expired: who fixes it, and when it was last read',
            al['description'], 'Your organisation’s Zendesk token may have expired. Ask an administrator. The portal last read this request at 2026-11-13 06:00 UTC, so the status shown may be out of date.')
     facts = {i['label']: i['value'] for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (expired)')['items']}
-    expect(f, 'expired: marked in the facts', (facts['Status'], facts['Updated']), ('Pending (last known)', '2026-11-12 16:00 UTC (last known)'))
+    expect(f, 'expired: the update is marked last known; the status is the pill\'s, with Last known beside it',
+           ('Status' in facts, facts['Updated']), (False, '2026-11-12 16:00 UTC (last known)'))
     d, ex, _ = detail(chart, zr('zr-a', conditions=UNREACHABLE))
     expect(f, 'expired before filing', d['alert']['description'].endswith('Nothing has reached Zendesk yet.'), True)
     expect(f, 'expired before filing: no Last known', d['lastKnown'], False)

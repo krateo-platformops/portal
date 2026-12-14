@@ -341,6 +341,15 @@ SCREEN1_429 = ("We’ve had too many requests in a short time. Wait a while, the
                "We’ve had too many requests in a short time. Try again in {retryAfter}.")
 
 
+def literal(node):
+    """The node without its `<field>Key` catalog siblings (lint-chart-keys pins those): the English literal is what these checks compare."""
+    if isinstance(node, dict):
+        return {k: literal(v) for k, v in node.items() if not (k.endswith('Key') and isinstance(v, str) and v.startswith('app.'))}
+    if isinstance(node, list):
+        return [literal(v) for v in node]
+    return node
+
+
 def check_every_intake_answer_is_mapped(chart):
     f = []
     got = forms(chart)
@@ -356,13 +365,13 @@ def check_every_intake_answer_is_mapped(chart):
     if not req['submitPost'].get('otherwise') or not conf['submitPost'].get('otherwise') or not conf['fieldChecks'][0].get('otherwise'):
         f.append('an `otherwise` is missing')
     by = {whens([e])[0]: e for e in conf['submitPost']['responses']}
-    if by.get('200:limit', {}).get('result') != SUBMIT_LIMIT:
+    if literal(by.get('200:limit', {}).get('result')) != SUBMIT_LIMIT:
         f.append(f'submit limit result {by.get("200:limit", {}).get("result")}, want {SUBMIT_LIMIT}')
     by = {whens([e])[0]: e for e in conf['fieldChecks'][0]['answers']}
     lim = by.get('200:limit', {})
     if (lim.get('validateStatus'), lim.get('message')) != ('warning', CHECK_LIMIT):
         f.append(f'check limit {(lim.get("validateStatus"), lim.get("message"))}, want warning / {CHECK_LIMIT!r}')
-    if conf.get('validationMessages') != [{'name': 'username', 'requiredMessage': 'Choose a username.'}]:
+    if literal(conf.get('validationMessages')) != [{'name': 'username', 'requiredMessage': 'Choose a username.'}]:
         f.append(f'empty-username copy {conf.get("validationMessages")}, want "Choose a username."')
     by = {whens([e])[0]: e for e in req['submitPost']['responses']}
     alert = by.get('429', {}).get('alert') or {}
@@ -423,7 +432,7 @@ def check_legal_copy_comes_from_values(_chart):
     if props['consentNewsletter']['title'] != 'Acme news please.':
         f.append(f'newsletter label {props["consentNewsletter"]["title"]!r} is not the value')
     link = next((c.get('link') for c in wd['checkboxes'] if c['name'] == 'consentProcessing'), None)
-    if link != {'text': 'our notice', 'href': 'https://acme.example/privacy'}:
+    if link != {'text': 'our notice', 'href': 'https://acme.example/privacy'}:  # no textKey: the catalog must not replace an operator's phrase
         f.append(f'privacy link {link} is not the values')
     return f
 
@@ -451,12 +460,88 @@ def check_country_carries_the_localization_marker(chart):
     return f
 
 
+def check_consent_labels_are_generic_translated_and_overridable(_chart):
+    """The consent copy names the installation's OPERATOR, so the chart's default is a neutral sentence with the
+    operator and the service filled in from values, keyed in the catalog with those two as params (a visitor reads it
+    in their language). An operator whose legal text must be verbatim sets processingConsent / newsletterConsent:
+    a value that is set is the literal alone, with NO key (a key always replaces the literal beside it)."""
+    f = []
+    schema = lambda docs: json.loads(Chart(docs).get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
+    props = schema(render())
+    proc, news = props['consentProcessing'], props['consentNewsletter']
+    blob = json.dumps([proc, news])
+    for word in ('Krateo', 'Agentiko', 'demo'):
+        if word in blob:
+            f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-title',
+                                                           {'operator': 'the operator of this platform', 'service': 'this platform'}):
+        f.append(f'default processing consent is not the keyed generic sentence with its params: {proc}')
+    if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
+        f.append(f'the English literal beside the key does not carry the params: {proc["title"]!r}')
+    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-title', {'operator': 'the operator of this platform'}):
+        f.append(f'default newsletter consent is not keyed with its param: {news}')
+    other = schema(render('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'))
+    if (other['consentProcessing']['titleParams'], other['consentNewsletter']['titleParams']) != ({'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, {'operator': 'Acme Ltd'}):
+        f.append(f'the params are not the values: {other["consentProcessing"].get("titleParams")}')
+    if 'Acme Ltd' not in other['consentProcessing']['title'] or 'the Acme cloud' not in other['consentProcessing']['title']:
+        f.append('the English literal does not carry the values')
+    own = schema(render('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
+    for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
+        if own[name] != {'type': 'boolean', 'title': want}:
+            f.append(f'{name} set by the operator must be the literal alone, with no key and no params (a key would replace it): {own[name]}')
+    # Per locale: a map of locale to text. The chart sends the English as the literal and the map beside it (the
+    # frontend picks the visitor's locale, else en, else the literal); still no key.
+    loc = schema(render('requestAccess.processingConsentI18n.en=Acme EN text. privacy policy', 'requestAccess.processingConsentI18n.it=Testo Acme. informativa',
+                        'requestAccess.newsletterConsentI18n.it=Solo italiano'))
+    if loc['consentProcessing'] != {'type': 'boolean', 'title': 'Acme EN text. privacy policy',
+                                    'titleLocales': {'en': 'Acme EN text. privacy policy', 'it': 'Testo Acme. informativa'}}:
+        f.append(f'a locale map must be the English literal plus titleLocales, no key: {loc["consentProcessing"]}')
+    if loc['consentNewsletter'].get('titleLocales') != {'it': 'Solo italiano'} or 'titleKey' in loc['consentNewsletter']:
+        f.append(f'a map with no en still carries the map and no key: {loc["consentNewsletter"]}')
+    # The privacy link's phrase per locale: the map is the English literal plus textLocales (found inside each locale's label), no key.
+    def link(*sets):
+        wd = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
+        return next(c['link'] for c in wd['checkboxes'] if c['name'] == 'consentProcessing')
+    got = link('requestAccess.privacyPolicy.textI18n.en=privacy policy', 'requestAccess.privacyPolicy.textI18n.it=informativa sulla privacy')
+    if (got.get('text'), got.get('textLocales'), 'textKey' in got) != ('privacy policy', {'en': 'privacy policy', 'it': 'informativa sulla privacy'}, False):
+        f.append(f'a phrase map must be the English phrase plus textLocales, no key: {got}')
+    if 'textLocales' in link():
+        f.append('the default phrase is a string with the catalog key, not a map')
+    # PRECEDENCE, not a merge: both set, the map wins; the string is used only without a map.
+    both = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.en=Map english text',
+                         'requestAccess.processingConsentI18n.it=Map italian text'))['consentProcessing']
+    if (both['title'], both.get('titleLocales'), 'titleKey' in both) != ('Map english text', {'en': 'Map english text', 'it': 'Map italian text'}, False):
+        f.append(f'with both set the map must win and the string be ignored: {both}')
+    only_string = schema(render('requestAccess.processingConsent=Plain string text'))['consentProcessing']
+    if only_string != {'type': 'boolean', 'title': 'Plain string text'}:
+        f.append(f'string only is the literal alone: {only_string}')
+    no_en = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.it=Solo italiano'))['consentProcessing']
+    if (no_en['title'], no_en['titleLocales']) != ('Plain string text', {'it': 'Solo italiano'}):
+        f.append(f'a map with no en keeps the string as the literal beside it: {no_en}')
+    # Empty means generic, for either shape of "nothing".
+    for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',), ('requestAccess.processingConsentI18n=null',)):
+        if 'titleKey' not in schema(render(*sets))['consentProcessing']:
+            f.append(f'{sets[0]} must mean the generic keyed sentence')
+    return f
+
+
+def check_both_pages_open_on_the_brand_frame(chart):
+    """A public page has no PageHeader (the shell's header is not drawn outside the shell), so its heading and its
+    brand mark come from the Card's `brand` frame, as the sign-in card's do: the Form's title becomes the page's one
+    h1 in the display face, under the logo band. Without it both pages had no h1 and no brand (visual audit P25/C5)."""
+    f = []
+    for card in ('request-access-card', 'request-access-confirm-card'):
+        if chart.get('Card', card)['spec']['widgetData'].get('brand') is not True:
+            f.append(f'{card} is not a brand frame (brand: true): its page has no h1 and no brand mark')
+    return f
+
+
 CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails_on_a_mutation,
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
           check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
-          check_country_carries_the_localization_marker]
+          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable]
 
 
 def crd_schemas(crds_dir):

@@ -25,7 +25,7 @@ spec:
       rowVariant: statistic
       primaryText: '{title}'
       secondaryText: '{value}'
-      subPrimaryText: '{caption}'
+      subPrimaryText: '{detail}'
       navigateTo: '{route}'
       color:
         value: '{color}'

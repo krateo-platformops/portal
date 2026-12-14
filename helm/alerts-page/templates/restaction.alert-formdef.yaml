@@ -95,8 +95,8 @@ spec:
         suggestions: (if ($whereOptions | length) > 0 then [ { name: "where", options: $whereOptions } ] else [] end),
         schemaSpec: (($spec // { type: "object", properties: {} })
           | .properties = ({
-              __alert_name__:      { type: "string", title: "Name", description: "Name for the new Alert (metadata.name)." },
-              __alert_namespace__: { type: "string", title: "Namespace", description: "Namespace to create the Alert in.", enum: $nsOpts, default: $nsDefault }
+              __alert_name__:      { type: "string", title: "Name", description: "Lowercase letters, numbers and dashes. It cannot be changed once the alert is created." },
+              __alert_namespace__: { type: "string", title: "Namespace", description: "Where the alert is created. Only namespaces you can create alerts in are listed.", enum: $nsOpts, default: $nsDefault }
             } + (.properties // {}))
           | .required = (["__alert_name__", "__alert_namespace__"] + (.required // []))),
         propertiesToHide: [],

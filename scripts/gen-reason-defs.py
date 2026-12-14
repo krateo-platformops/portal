@@ -101,7 +101,14 @@ import urllib.request
 # condition (no verdict, which no generated list reads). No existing reason changed class.
 # Then moved to the release tag 2.13.169. 2.13.169 adds the ApiRefRBACComplete reasons Unknown/RolesPending (core-provider#895) and keeps
 # numbers as numbers (#894).
-CORE_PROVIDER_REF = '2.13.169'
+# Then moved to the release tag 2.13.171. 2.13.171 adds the CompositionDefinition condition ControllerProfileResolved: Resolved (True) and NotFound, Invalid,
+# NotApplicableInPool (False), no verdict (it does not feed Ready). Nothing else changed: diffed against 2.13.169, ready-reasons.json is identical and
+# cd-ready-reasons.json only gains those four rows.
+# Then moved to the release tag 2.13.172. 2.13.172 rewords the CompositionDefinition ChartImagesRecorded rows (Recorded, TooManyImages, NotRendered) to mention render values, and
+# the NotRendered action and clearance detail. Text only: diffed against 2.13.171, ready-reasons.json is identical and no row, verdict, class or sinceVersion changed.
+# Then moved to the release tag 2.13.173. 2.13.173 rewords the CompositionDefinition ChartImagesRecorded meanings (Recorded, TooManyImages) to say the images are rendered with the cluster's served API versions.
+# Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
+CORE_PROVIDER_REF = '2.13.173'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,7 +177,7 @@ ACTIONS_TPL = os.path.join('helm', 'portal', 'templates', '_reason-actions.tpl')
 # The page charts that include a generated define, each with the COPIED FROM copy it needs. A copy
 # found by its header alone (copies_of) is also rewritten; one named here is written when missing.
 COPIES = {
-    ACTIONS_TPL: [os.path.join('helm', 'blueprints-page', 'templates', '_reason-actions.tpl')],
+    ACTIONS_TPL: [os.path.join('helm', c, 'templates', '_reason-actions.tpl') for c in ('blueprints-page', 'compositions-page', 'dashboard-page')],
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')

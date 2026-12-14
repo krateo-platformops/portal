@@ -16,8 +16,10 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-group-key": "app.portal.nav-group.administration"
     "krateo.io/nav-icon": "fa-gear"
     "krateo.io/nav-label": "Settings"
+    "krateo.io/nav-label-key": "app.settings.header.title"
     "krateo.io/nav-order": "31"
     "krateo.io/nav-path": "/settings"
     "krateo.io/verbose": "true"

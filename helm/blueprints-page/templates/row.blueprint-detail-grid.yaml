@@ -13,12 +13,18 @@ spec:
   widgetData:
     allowedResources:
       - flexes
+    {{/* Two columns from `lg`; one full-width column below it, so a phone does not squeeze 15 and 9 of 24 side by
+         side (audit G10/T6; the same size/xs/lg shape as alerts-page row.alerts-main). */}}
     alignment: top
     items:
       - resourceRefId: blueprint-detail-col-left
         size: 15
+        xs: 24
+        lg: 15
       - resourceRefId: blueprint-detail-col-right
         size: 9
+        xs: 24
+        lg: 9
   resourcesRefs:
     items:
       - id: blueprint-detail-col-left

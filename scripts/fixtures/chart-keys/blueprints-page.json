@@ -42,7 +42,6 @@
       "title": "app.blueprints.update.picker-title"
     },
     "Card/create-form-card": {
-      "extra": "app.blueprints.create.configuration-extra",
       "title": "app.blueprints.create.configuration-title"
     },
     "Dropdown/blueprint-detail-more": {

@@ -66,13 +66,15 @@ spec:
           icon: fa-plus
           type: primary
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
-      {{/* platform amber, observability cyan, any other blueprint magenta. */}}
+      {{/* platform amber, observability cyan. An ordinary blueprint is the page's own subject, so it is neutral and */}}
+      {{/* carries no tag: a "blueprint" tag on a page that lists only blueprints says nothing, and its magenta on the */}}
+      {{/* tile failed contrast (audit #81). */}}
       color:
         value: '{tier}'
         map:
           platform: orange
           observability: cyan
-          blueprint: magenta
+          blueprint: gray
         default: gray
       {{/* At-a-glance status glyph (top-right of the card) = the blueprint's CompositionDefinition */}}
       {{/* state, ONLY when it is not Ready (approved mockup BP-3): blueprints-cards computes */}}
@@ -89,6 +91,6 @@ spec:
           path: /compositions/new/${namespace}/${name}?from=%2Fblueprints
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage else (.tier // "blueprint") end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
+      expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
   resourcesRefs:
     items: []

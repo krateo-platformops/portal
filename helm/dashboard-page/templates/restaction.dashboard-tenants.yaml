@@ -19,9 +19,10 @@
      apart, never a health state. scripts/test-dashboard-tenants.py holds the two to the same totals.
 
      QUOTA is the tightest ResourceQuota per resource in each of the tenant's namespaces (as the Capacity card
-     reads it), SUMMED over the namespaces: used and limit. `hi` is true when ANY one namespace has passed 90% of
-     its limit, so a full namespace is not hidden by a roomy one. No quota on a resource in any namespace is
-     "none"; a failed quota read is "unreadable", said on the cell, and the rows stay.
+     reads it), SUMMED over the namespaces: used and limit, as numbers, with their `reading` ("7.5 / 8": no words, the
+     column header names the unit). `hi` is true when ANY one namespace has passed 90% of its limit and `full` when
+     ANY one is at it, so a full namespace is not hidden by a roomy one. `state` is none (no quota on a resource in any
+     namespace), zero (a quota, nothing used), used, or unreadable (a failed quota read, said on the cell; the rows stay).
 
      ORDER AND CAP: Critical (most first), then Warning, then name; the first 10 are rows and the rest are `more`, with
      `moreRoute` the dashboard scoped to the namespaces of those tenants (?projects=, comma-joined).
@@ -85,20 +86,21 @@ spec:
     def bucket: {healthy: "ok", pending: "warning", drift: "warning", degraded: "warning", failed: "critical", unknown: "unknown", paused: "paused"}[.] // "unknown";
     def cap: 10;
     # A resource's cell, from the tenant's per-namespace figures: [{hard, used}] (one per namespace that has a quota on it).
+    # `state` is what the cell is: unreadable (the read failed), none (no quota on it anywhere), zero (a quota, nothing used)
+    # or used. `used` and `hard` are numbers (cores, bytes), `reading` their words-free reading in the unit the column
+    # header names ("7.5 / 8" cores, "13 / 16" GiB), `full` is true when ANY one namespace is at its limit (a full namespace is
+    # not hidden by a roomy one, as `hi` for 90%).
     def cell($unit; $per; $qFailed):
-      if $qFailed then {state: "unreadable", text: "Quota could not be read", hi: false}
-      elif ($per | length) == 0 then {state: "none", text: "No quota", hi: false}
+      if $qFailed then {state: "unreadable", used: null, hard: null, pct: null, hi: false, full: false, reading: ""}
+      elif ($per | length) == 0 then {state: "none", used: null, hard: null, pct: null, hi: false, full: false, reading: ""}
       else ([ $per[].hard ] | add) as $hard
         | (if any($per[]; .used == null) then null else ([ $per[].used ] | add) end) as $used
-        | { state: "quota", hard: $hard, used: $used,
+        | def fmt: if $unit == "cores" then coresText else ((. / 1073741824) | rnd(10) | tostring) end;
+          { state: (if $used == 0 then "zero" else "used" end), hard: $hard, used: $used,
             pct: (if $used == null or $hard <= 0 then null else ([ ($used / $hard * 100 | round), 100 ] | min) end),
             hi: any($per[]; .used != null and .hard > 0 and (.used / .hard) > 0.9),
-            text: (if $unit == "cores" then
-                     (if $used == null then "—" else ($used | coresText) end) + " of " + ($hard | coresText) + (if $hard == 1 then " core" else " cores" end)
-                   else
-                     ($hard | bytesUnit) as $hu
-                     | (if $used == null then "—" elif $used == 0 then "0" else (($used / $hu[1]) | rnd(10) | tostring) end) + " of " + ($hard | bytesIn($hu))
-                   end) }
+            full: any($per[]; .used != null and .hard > 0 and .used >= .hard),
+            reading: ((if $used == null then "—" else ($used | fmt) end) + " / " + ($hard | fmt)) }
       end;
     isAdmin as $admin
     | (((.projects // "") | tostring | split(",") | map(select(. != "")) | unique)) as $picked

@@ -50,7 +50,7 @@ spec:
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: >
-        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace}]
+        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, kind: (.kind // ""), av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: (.status.workloadHealthy // null)}]
     {{/* blueprints — the INSTALLABLE catalog from the helm index (mirrors */}}
     {{/* blueprints-catalog), so search finds installable blueprints, not just installed ones. */}}
     {{/* Requires snowplow >= 1.4.0 (external YAML fetch). Each entry's version list is newest */}}
@@ -102,21 +102,25 @@ spec:
   {{/* Merge both sources into one result list, then filter by the `q` extra */}}
   {{/* (case-insensitive substring on the title). Empty/absent q → return all. */}}
   filter: >
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
     (.q // "" | ascii_downcase) as $q
     | [ (.compdefs // [])[] | .name ] as $instNames
     | {
         q: (.q // ""),
         items: (
-          [ (.comps // [])[] | {
+          [ (.comps // [])[] | compositionVerdict.state as $state | {
               title: (.name // ""),
-              subtitle: ("Composition · " + (.ns // "")),
+              subtitle: ("Composition · " + (.ns // "") + (if $state == "healthy" then "" else " · " + ($state | compositionStateName) end)),
               type: "composition",
-              link: ("/compositions/" + (.ns // "") + "/" + (.name // ""))
+              tone: $state,
+              link: ("/compositions/" + (.ns // "") + "/" + (.name // "") + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end))
             } ]
           + [ (.compdefs // [])[] | {
               title: (.name // ""),
               subtitle: "Blueprint · installed",
               type: "blueprint",
+              tone: "blueprint",
               installed: true,
               link: ("/blueprints/" + (.ns // "") + "/" + (.name // ""))
             } ]
@@ -124,6 +128,7 @@ spec:
               title: ($cn // ""),
               subtitle: ("Blueprint · " + (.category // "")),
               type: "blueprint",
+              tone: "blueprint",
               installed: false,
               link: ("/marketplace?q=" + ($cn // "") + "&spotlight=" + ($cn // ""))
             } ]
@@ -131,12 +136,14 @@ spec:
               title: (.name // ""),
               subtitle: ("Cluster · " + (.ns // "")),
               type: "cluster",
+              tone: "cluster",
               link: ("/clusters/" + (.ns // "") + "/" + (.name // ""))
             } ]
           + [ (.incidents // [])[] | {
               title: (.title // .name // ""),
               subtitle: ("Incident · " + (.ns // "")),
               type: "incident",
+              tone: "incident",
               link: ("/incidents/" + (.ns // "") + "/" + (.name // ""))
             } ]
         )

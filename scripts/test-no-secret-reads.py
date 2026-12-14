@@ -71,7 +71,7 @@ def check_composition_resources_skip_the_secret():
     expect(f, 'rail label', rail['spec']['widgetData']['dataSource'][0]['label'], '100% match · 2/2 resources · 1 not read')
     rel = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-relations', out, {}, 'relations (a Secret managed)')
     expect(f, 'relations: the unread colour', rel['spec']['widgetData']['itemTemplate']['color']['map'].get('unread'), 'gray')
-    expect(f, 'relations: the Secret row', [r['stateLabel'] for r in rel['spec']['widgetData']['dataSource'] if r['name'] == 'c1-credentials'], ['Unread'])
+    expect(f, 'relations: the Secret row', [r['stateLabel'] for r in rel['spec']['widgetData']['dataSource'] if r['name'] == 'c1-credentials'], ['Not readable'])
     return f
 
 

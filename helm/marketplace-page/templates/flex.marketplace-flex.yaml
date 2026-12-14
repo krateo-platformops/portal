@@ -7,8 +7,10 @@ metadata:
   name: page-marketplace
   annotations:
     "krateo.io/nav-group": "Operations"
+    "krateo.io/nav-group-key": "app.portal.nav-group.operations"
     "krateo.io/nav-icon": "fa-store"
     "krateo.io/nav-label": "Marketplace"
+    "krateo.io/nav-label-key": "app.marketplace.header.title"
     "krateo.io/nav-order": "4"
     "krateo.io/nav-path": "/marketplace"
   namespace: {{ $.Values.namespace }}

@@ -91,6 +91,7 @@ spec:
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def errtext: if . == null then ""
@@ -110,6 +111,7 @@ spec:
     def sentence: if test("[.!?]$") then . else . + "." end;
     ((.configs // {}) | if type == "object" then (.items // []) else [] end | if type == "array" then . else [] end) as $items
     | ((.configsError // null) | errtext) as $err
+    | ((.configsError // null) | errCause) as $cause
     | ([ (.configsError // null) | if type == "array" then .[] else . end | objects | .code // empty ]) as $codes
     | ($err != "") as $failed
     | ($failed and (($codes | index(404)) != null or ($err | test("404|not found|could not find|no matches for"; "i")))) as $absent
@@ -218,7 +220,7 @@ spec:
                           subTitle: "The portal can’t find the ZendeskRequestConfiguration kind ({{ include "servicedesk.zendeskConfigurationAPIVersion" . }}), so nothing can be raised here. An administrator installs the Zendesk provider." }
                       elif $state == "failed" then
                         { status: "warning", title: "Your organisation’s Zendesk configuration could not be read",
-                          subTitle: ("So the portal can’t tell where a request would go. " + ($err | cap(300))) }
+                          subTitle: ("So the portal can’t tell where a request would go. The read failed: " + $cause + ".") }
                       elif $state == "none" then
                         { status: "info", title: "No Zendesk configuration for your organisation — ask an administrator.",
                           subTitle: "Requests reach Zendesk through your organisation’s configuration, and there isn’t one you can use." }

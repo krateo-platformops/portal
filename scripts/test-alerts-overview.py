@@ -161,7 +161,7 @@ def check_figures():
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
     expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts could not be read (dial tcp: i/o timeout), so nothing on this page counts them.', 'warning'))
+           ('The alerts could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
     return f
 
 
@@ -189,6 +189,13 @@ def check_charts():
            [{'state': 'Firing', 'count': 1}, {'state': 'Not evaluated', 'count': 1}, {'state': 'Pending', 'count': 1}, {'state': 'OK', 'count': 7}])
     expect(f, 'by signal, most first', w('PieChart', 'alerts-by-signal', out)['data'],
            [{'signal': 'Logs', 'count': 8}, {'signal': 'Metric', 'count': 1}, {'signal': 'Traces', 'count': 1}])
+    # A provider that writes the signal in lower case must not draw a slice the colorMap does not name.
+    mixed = resolve({}, [alert('a', 'OK', typ='logs'), alert('b', 'OK', typ='Logs'), alert('c', 'OK', typ='METRIC'), alert('d', 'OK', typ='')], incidents=[])
+    sig = w('PieChart', 'alerts-by-signal', mixed)['data']
+    expect(f, 'by signal: one spelling per signal, whatever case the provider wrote', sig,
+           [{'signal': 'Logs', 'count': 2}, {'signal': 'Metric', 'count': 1}, {'signal': 'Unknown', 'count': 1}])
+    cmap = CH.get('PieChart', 'alerts-by-signal')['spec']['widgetData']['colorMap']
+    expect(f, 'by signal: every slice has a colour', [x['signal'] for x in sig if x['signal'] not in cmap], [])
     expect(f, 'the range on the chart cards', w('Card', 'alerts-incident-trend-card', out)['extra'], 'in the last 7 days')
     return f
 

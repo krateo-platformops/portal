@@ -27,6 +27,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ ((.scope // "workloads") | tostring) as $sel | (.scopeCounts // {}) as $counts | (.scopeHrefs // {}) as $h | [{key: "workloads", label: "My workloads"}, {key: "platform", label: "Platform"}, {key: "all", label: "Everything"}] | map({label: .label, count: ($counts[.key] // 0), active: (.key == $sel), route: ($h[.key] // ("/compositions?scope=" + .key))}) }'
+      expression: '${ ((.scope // "workloads") | tostring) as $sel | (.scopeCounts // {}) as $counts | (.scopeHrefs // {}) as $h | [{key: "workloads", label: "My workloads", labelKey: "app.compositions.scope.chip-workloads"}, {key: "platform", label: "Platform", labelKey: "app.compositions.scope.chip-platform"}, {key: "all", label: "Everything", labelKey: "app.compositions.scope.chip-all"}] | map({label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: ($h[.key] // ("/compositions?scope=" + .key))}) }'
   resourcesRefs:
     items: []

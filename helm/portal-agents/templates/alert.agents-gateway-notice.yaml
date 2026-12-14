@@ -1,0 +1,36 @@
+{{/* Above the Overview toolbar, as an Alert, only while the gateway registration could not be checked
+     (no route or no Allow policy visible to the caller): no agent is shown as unreachable, and this
+     says why. A warning while a read failed or nothing is visible, information when the agent gateway
+     is not installed at all (a fact about the platform, not a fault). Was a Paragraph in warning
+     colour with no icon or border, which read as body copy (portal audit #30, P16). Every word is
+     named by catalog key (gatewayNoticeKind picks the pair, the widget maps it to the literals below);
+     the English literal beside each key is the fallback. Was the second half of the calm
+     line (paragraph.agents-calm), whose first half the figures and the empty line now say. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-gateway-notice
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  apiRef:
+    name: agents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Gateway registration could not be checked
+    description: No agent here is shown as unreachable, because the gateway's HTTPRoutes or policies could not be read or are not visible to you.
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: >-
+      ${ { "absent": "app.agents.gateway-notice.title-absent", "unchecked": "app.agents.gateway-notice.title-unchecked" }[.gatewayNoticeKind // ""] // "" }
+  - forPath: descriptionKey
+    expression: >-
+      ${ { "absent": "app.agents.gateway-notice.body-absent", "unchecked": "app.agents.gateway-notice.body-unchecked" }[.gatewayNoticeKind // ""] // "" }
+  - forPath: type
+    expression: '${ .gatewayNoticeType // "warning" }'
+  resourcesRefs:
+    items: []

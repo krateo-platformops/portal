@@ -1,3 +1,7 @@
+{{/* The Agentiko and Voice input rows read the frontend's config keys the way the frontend does (context/agentikoConfig.ts):
+     AGENTIKO_<key> when it is PRESENT (anything but null; an empty string counts), else the pre-rename AUTOPILOT_<key>. Both
+     families exist on installs while the installer moves from the second to the first, so the order matters. (Said here, not in
+     the filter: the filter is a folded block, where a # comment would swallow the rest of its line.) */}}
 {{/* Settings → Platform — what the Platform tab shows, in one read.                                  */}}
 {{/*                                                                                                 */}}
 {{/*   .theme    the tenant Theme (app-theme), as the form needs it:                                   */}}
@@ -118,7 +122,8 @@ spec:
     | read("portal") as $portal
     | ($fe.spec.config // {}) as $cfg
     | ($fe.spec.login // {}) as $login
-    | def flag($k; $on; $off): if $fe == null then na else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
+    | def agk($k): (if $cfg["AGENTIKO_" + $k] != null then $cfg["AGENTIKO_" + $k] else $cfg["AUTOPILOT_" + $k] end);
+      def flag($k; $on; $off): if $fe == null then na else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
       {
         theme: {
           state: $state,
@@ -164,8 +169,8 @@ spec:
             end),
           portal: [
             row("Platform name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
-            row("Agentiko"; if $fe == null then na elif ($cfg.AUTOPILOT_AVAILABLE | text) == "false" then "Off" elif ($cfg.AUTOPILOT_API_BASE_URL | text) != "" then "On" else "Off" end),
-            row("Voice input"; if $fe == null then na elif ($cfg.AUTOPILOT_VOICE_TRANSCRIBE_URL | text) != "" then "On" else "Off" end),
+            row("Agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then "Off" elif (agk("API_BASE_URL") | text) != "" then "On" else "Off" end),
+            row("Voice input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then "On" else "Off" end),
             row("Live refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; "On"; "Off")),
             row("Change provenance"; flag("PROVENANCE_ENABLED"; "On"; "Off"))
           ]

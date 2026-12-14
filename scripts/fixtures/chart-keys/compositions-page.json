@@ -1,7 +1,91 @@
 {
+  "emitted": {
+    "Listy/compositions-scope-chips dataSource": [
+      "app.compositions.scope.chip-all",
+      "app.compositions.scope.chip-platform",
+      "app.compositions.scope.chip-workloads"
+    ],
+    "RESTAction/composition-detail": [
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading"
+    ],
+    "RESTAction/composition-resources": [
+      "app.compositions.resources.state-unread",
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading"
+    ],
+    "Steps/composition-detail-rollout-steps items": [
+      "app.compositions.rollout.lagging",
+      "app.compositions.rollout.resources-ready"
+    ],
+    "Table/compositions-table dataSource": [
+      "app.compositions.state.failed"
+    ]
+  },
   "fields": {
+    "Alert/composition-detail-access-alert": {
+      "title": [
+        "app.compositions.access-message.creating",
+        "app.compositions.access-message.degraded",
+        "app.compositions.access-message.health",
+        "app.compositions.access-message.health-creating",
+        "app.compositions.access-message.not-https",
+        "app.compositions.access-message.not-ready",
+        "app.compositions.access-message.paused",
+        "app.compositions.access-message.stale",
+        "app.compositions.access-message.unconfirmed",
+        "app.compositions.access-message.workloads"
+      ]
+    },
     "Alert/composition-detail-remote-resources": {
       "description": "app.compositions.detail.remote-note"
+    },
+    "Button/composition-detail-access-open-default": {
+      "label": "app.compositions.access-open.label"
     },
     "Button/composition-detail-blueprint": {
       "label": "app.compositions.detail.view-blueprint"
@@ -56,16 +140,9 @@
       "extra": "app.compositions.reconcile.activity-extra",
       "title": "app.compositions.reconcile.activity-title"
     },
-    "Card/card-composition-detail-reconcile-summary": {
-      "extra": "app.compositions.reconcile.last-6h",
-      "title": "app.compositions.reconcile.title"
-    },
     "Card/card-composition-detail-relations": {
       "title": "app.compositions.relations.title",
       "tooltip": "app.compositions.relations.tooltip"
-    },
-    "Card/card-composition-detail-resource-summary": {
-      "title": "app.compositions.tabs.resources"
     },
     "Card/card-composition-detail-spec": {
       "collapseLabel": "app.compositions.spec.collapse",
@@ -112,6 +189,20 @@
     "Paragraph/composition-detail-access-ended": {
       "text": "app.compositions.access.ended"
     },
+    "Paragraph/composition-detail-access-when": {
+      "text": "app.compositions.access-when.ends"
+    },
+    "Paragraph/composition-detail-access-when-ended": {
+      "text": "app.compositions.access-when.ended"
+    },
+    "Paragraph/composition-detail-failed-fields": {
+      "text": "app.compositions.failed-fields.line"
+    },
+    "Paragraph/composition-detail-rollout-headline": {
+      "text": [
+        "app.compositions.rollout.ready"
+      ]
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
@@ -129,6 +220,10 @@
     },
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
+    },
+    "Result/compositions-empty-state": {
+      "subTitle": "app.compositions.empty.subtitle",
+      "title": "app.compositions.empty.title"
     },
     "Segmented/compositions-view": {
       "ariaLabel": "app.compositions.view.aria",
@@ -159,6 +254,12 @@
       "items[1].label": "app.compositions.tabs.values",
       "items[2].label": "app.compositions.tabs.activity",
       "items[3].label": "app.compositions.tabs.conditions-metadata"
+    },
+    "Tag/composition-detail-access-plan": {
+      "label": "app.compositions.access-plan.active"
+    },
+    "Tag/composition-detail-access-plan-ended": {
+      "label": "app.compositions.access-plan.ended"
     }
   },
   "keyPrefix": "app.compositions."

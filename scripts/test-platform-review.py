@@ -379,12 +379,12 @@ def check_recent_runs(chart):
            ['rr-20260929-1933', 'rr-20260928-0849', 'rr-20260926-0200'])
     expect(f, 'a Failed run shows status.error', rows['rr-20260926-0200']['result'], RUNS[2]['status']['error'])
     expect(f, 'a Completed run shows its count', rows['rr-20260929-1933']['result'], '2 proposed')
-    expect(f, 'took', rows['rr-20260929-1933']['took'], '1 m 19 s')
+    expect(f, 'took', rows['rr-20260929-1933']['took'], '1 min 19 s')
     expect(f, 'sources not read', rows['rr-20260928-0849']['notRead'],
            'clickhouse: errorPatternsByService: Read timed out. (read timeout=120) · kagent-sessions: kagent returned an empty session list')
     expect(f, 'no ValidationNotes on the list', any('otes' in k for k in out['recentRuns'][0]), False)
     expect(f, 'a row\'s caption: when, how long, what it wrote', rows['rr-20260929-1933']['caption'],
-           '2026-09-29 19:33 UTC · 1 m 19 s · 2 proposed')
+           '2026-09-29 19:33 UTC · 1 min 19 s · 2 proposed')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
@@ -443,7 +443,7 @@ def check_banner_and_empty_states(chart):
            [(t['color'], t['highlight']) for t in w['reviews-stats']['dataSource'][:4]], [('orange', True)] * 4)
     expect(f, 'proposals unread: no figure is a link', {t['route'] for t in w['reviews-stats']['dataSource']}, {''})
     expect(f, 'proposals unread: the card says why', (items(w, 'reviews-list-card'), w['reviews-empty']['text'], w['reviews-empty']['type']),
-           (['reviews-state-chips', 'reviews-empty'], 'The proposals could not be read (dial tcp: i/o timeout), so nothing on this page counts them.', 'warning'))
+           (['reviews-state-chips', 'reviews-empty'], 'The proposals could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
     expect(f, 'proposals unread: no chart data', (w['reviews-trend']['data'], items(w, 'reviews-side')),
            ([], ['reviews-trend-card', 'reviews-runs-card']))
     return f
@@ -688,7 +688,7 @@ def check_agentiko_asks(chart):
     expect(f, 'list, never run', prompt, 'The nightly review has no open proposals. No review run is recorded. '
            'Explain what the nightly review reads, and when its first proposals will appear.')
     _, prompt = ask(resolved(chart, 'platform-reviews', list_responses(runs='ERROR:dial tcp: i/o timeout'), {})['askHref'])
-    expect(f, 'list, runs unread: said, not "no run"', 'The review runs could not be read (dial tcp: i/o timeout).' in prompt, True)
+    expect(f, 'list, runs unread: said, not "no run"', 'The review runs could not be read (the read timed out).' in prompt, True)
 
     # The three failed reads of the proposals, each worded for its remedy.
     for label, err, want in (
@@ -696,10 +696,9 @@ def check_agentiko_asks(chart):
              'The nightly review is not installed on this cluster: it serves no review.krateo.io API, so there are no '
              'proposals to read. Explain what the nightly review does and what installing it would take.'),
             ('refused', 'ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)',
-             'I cannot read the nightly review\'s proposals on this platform (proposals.review.krateo.io is forbidden: '
-             'User "u" cannot list (403)). Explain what access I need and who can grant it.'),
+             'I cannot read the nightly review\'s proposals on this platform (access was denied). Explain what access I need and who can grant it.'),
             ('failed', 'ERROR:dial tcp: i/o timeout',
-             'The nightly review\'s proposals could not be read (dial tcp: i/o timeout). Explain what that error means '
+             'The nightly review\'s proposals could not be read (the read timed out). Explain what that error means '
              'and what to check.')):
         out = resolved(chart, 'platform-reviews', list_responses(proposals=err), {})
         _, prompt = ask(out['askHref'])
@@ -1249,9 +1248,11 @@ def check_overview_trend_and_charts(chart):
     pie = w['reviews-by-state']
     expect(f, 'by state: a slice per state with proposals', pie['data'],
            [{'state': 'Proposed', 'count': 6}, {'state': 'Change request open', 'count': 1}, {'state': 'Merged', 'count': 1}, {'state': 'Rejected', 'count': 1}])
-    # The cards' colours, but Merged is slate beside Proposed's gray: two slices of one gray read as one.
-    expect(f, 'by state: the cards\' colours', pie['colorMap'],
-           dict({('Change request open' if k == 'PrOpen' else k): v for k, v in CARD_COLOURS.items()}, Merged='slate'))
+    # A donut is read by telling its slices apart (audit finding 55): the cards and the table paint Proposed, Merged and
+    # Rejected one gray, so each state has a hue of its own here, and no two states share one.
+    expect(f, 'by state: a hue of its own per state', pie['colorMap'],
+           {'Proposed': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
+    expect(f, 'by state: no two states share a colour', len(set(pie['colorMap'].values())), len(pie['colorMap']))
     out, w = ov(chart, {'projects': 'team-a', 'kind': 'Alert', 'state': 'merged'})
     expect(f, 'open by kind: every filter but kind, a bar against the largest, a row opens that kind\'s open ones',
            [(k['name'], k['count'], k['percent'], k['href']) for k in w['reviews-by-kind']['dataSource']],

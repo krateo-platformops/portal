@@ -1,5 +1,8 @@
 {{/* Screen 2's card: the username form, alone. No card title, for the reason
-     request-access-card gives: the heading is the Form's, and goes with it. */}}
+     request-access-card gives: the heading is the Form's, and goes with it.
+
+     The same 560px centred column as screen 1's card, so the two screens line up. On a phone the
+     frontend lifts the cap. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,7 +12,13 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* The sign-in card's own frame (frontend Card `brand`): the brand band and logo, and the Form's title as the
+         page's one h1 in the display face with the installation line under it, as "Sign in" is. Without it these
+         pages had no h1 and no brand mark (audit P25/C5). */}}
+    brand: true
     variant: outlined
+    centered: true
+    maxWidth: 560
     allowedResources:
       - forms
     items:

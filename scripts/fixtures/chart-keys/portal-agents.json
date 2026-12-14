@@ -1,8 +1,14 @@
 {
   "fields": {
-    "Alert/agent-create-gateway": {
-      "description": "app.agents.create.gateway-alert-body",
-      "title": "app.agents.create.gateway-alert-title"
+    "Alert/agents-gateway-notice": {
+      "description": [
+        "app.agents.gateway-notice.body-absent",
+        "app.agents.gateway-notice.body-unchecked"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.gateway-notice.title-unchecked"
+      ]
     },
     "Alert/agents-policy-ownership": {
       "description": "app.agents.policy-create.alert-body",
@@ -24,12 +30,7 @@
       "label": "app.agents.action.add-policy"
     },
     "Card/agent-create-form-card": {
-      "extra": "app.agents.create.form-card-extra",
       "title": "app.agents.create.form-card-title"
-    },
-    "Card/agent-create-gateway-card": {
-      "extra": "app.agents.create.gateway-card-extra",
-      "title": "app.agents.create.gateway-card-title"
     },
     "Card/agents-cost-agents": {
       "title": "app.agents.usage.by-agent-title",
@@ -111,16 +112,26 @@
     "Card/card-agent-detail-tools": {
       "title": "app.agents.detail.tools-title"
     },
+    "Collapse/agent-create-registration": {
+      "items[0].label": "app.agents.create.registration-label"
+    },
+    "Collapse/agent-detail-registration-technical": {
+      "items[0].label": "app.agents.detail.technical-details"
+    },
     "Flex/agents-filter-bar": {
       "ariaLabel": "app.agents.filter-bar.aria"
     },
     "Form/agent-create": {
       "actions.rest[0].errorMessage": "app.agents.create.error",
-      "actions.rest[0].successMessage": "app.agents.create.success",
+      "actions.rest[0].successMessage": "app.agents.create.created",
       "buttonConfig.draft.label": "app.agents.create.save-draft",
       "buttonConfig.primary.label": "app.agents.create.submit",
       "buttonConfig.review.label": "app.agents.create.review",
-      "buttonConfig.secondary.label": "app.agents.create.cancel"
+      "buttonConfig.secondary.label": "app.agents.create.cancel",
+      "fieldInputs[0].placeholder": "app.agents.create.name-placeholder",
+      "fieldInputs[1].placeholder": "app.agents.create.description-placeholder",
+      "fieldInputs[2].placeholder": "app.agents.create.system-message-placeholder",
+      "notice": "app.agents.create.form-card-hint"
     },
     "Form/agents-policy-create": {
       "actions.rest[0].errorMessage": "app.agents.policy-create.error",
@@ -136,7 +147,7 @@
       "placeholder": "app.agents.search.placeholder"
     },
     "PageHeader/agent-create-page-header": {
-      "subtitle": "app.agents.create.subtitle",
+      "subtitle": "app.agents.create.intro",
       "title": "app.agents.create.title"
     },
     "PageHeader/agents-page-header": {
@@ -167,8 +178,19 @@
     "Paragraph/agents-servers-bindings-title": {
       "text": "app.agents.servers.bindings-title"
     },
+    "Paragraph/agents-token-none": {
+      "text": [
+        "app.agents.token-none.failed-denied",
+        "app.agents.token-none.failed-unexpected",
+        "app.agents.token-none.failed-unreachable",
+        "app.agents.token-none.none-1h",
+        "app.agents.token-none.none-24h",
+        "app.agents.token-none.none-6h",
+        "app.agents.token-none.none-7d"
+      ]
+    },
     "Paragraph/agents-topology-title": {
-      "text": "app.agents.topology.title"
+      "text": "app.agents.topology.heading"
     },
     "Select/agents-kind": {
       "label": "app.agents.filter.kind-label",

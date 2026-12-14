@@ -12,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     {{/* The one primary action (approved redesign): what changing a composition means here. */}}
     label: Edit values

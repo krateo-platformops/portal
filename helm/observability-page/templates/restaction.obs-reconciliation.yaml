@@ -100,7 +100,7 @@ spec:
       group: composition.krateo.io
       resourcesFrom: "[ (.crds // [])[] | .plural ]"
       namespaceFrom: .metadata.namespace
-    filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
+    filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, av: (.apiVersion // \"\"), conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
     continueOnError: true
     errorKey: compsError
   {{- if (.Values.observability | default dict).reconcileTracing }}
@@ -131,9 +131,13 @@ spec:
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.readyReasonDefs" . }}
     {{ include "duration.label" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
+    {{/* A composition's page route, naming the kind: two compositions of different kinds may share a namespace and name, and the
+         page loads the one the link names (?apiVersion=<group/version>&kind=<Kind>, URL-encoded). */}}
+    def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def pad2: tostring | if length < 2 then "0" + . else . end;
@@ -181,7 +185,8 @@ spec:
     | ($chNow // now) as $now
     | (if $telemetry == "ok" then ([ $spans[] | .first | tonumber? // empty ] | min) else null end) as $since
     # THE LIST. A failed read with nothing listed is not a platform with no compositions.
-    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errtext | cap(300)) as $readError
+    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errCause) as $readError
+    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCause) as $cause
     | ($readError != "") as $listError
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
@@ -197,7 +202,7 @@ spec:
         | (($ts | .[0:19] + "Z") | fromdateiso8601? // null) as $created
         | ($telemetry == "ok" and $l == null) as $never
         | (if $l != null then ([$now - $l, 0] | max) else null end) as $age
-        | { name, ns: (.ns // ""), kind: (.kind // ""), state: $st, stateLabel: $names[$st],
+        | { name, ns: (.ns // ""), kind: (.kind // ""), av: (.av // ""), state: $st, stateLabel: $names[$st],
             attention: ($st | compositionNeedsAttention),
             never: $never, last: $l, ageSec: $age,
             overdue: ($st != "paused" and ($never or (($age // 0) > $overdueAfter))),
@@ -267,13 +272,13 @@ spec:
         viewChips: [ { label: "Summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
                      { label: "Full list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
         rows: [ $sorted[0:$cardCap][]
-                | { name, ns, kind, tone: .state, stateLabel,
+                | { name, ns, kind, route: compRoute, tone: .state, stateLabel,
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
                     foot: (.ns + " · " + reconciled),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
                     statusColor: (if .overdue then "orange" else "" end),
                     statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Overdue: no reconcile in the last 5 min" end) } ],
-        table: [ $sorted[] | { name, ns, kind, state: .stateLabel, tone: .state, never, overdue,
+        table: [ $sorted[] | { name, ns, kind, route: compRoute, state: .stateLabel, tone: .state, never, overdue,
                                lastIso: (if .last != null then (.last | todate) else "" end),
                                p95: (if .p95 != null and .n > 0 then (.p95 | durationLabel) else "—" end),
                                created } ],
@@ -281,9 +286,9 @@ spec:
         byKind: (if $failed then [] else ($base | bars("kind"; 8)) end),
         byNamespace: (if $failed then [] else ($base | bars("ns"; 8)) end),
         extra: (if $telemetry == "ok" then "trace window: since " + short($since) + " (" + $window + ")" elif $tracing then "trace window: unavailable" else "" end),
-        note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $readError + "), so some compositions may be missing below." else empty end),
+        note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $cause + "), so some compositions may be missing below." else empty end),
                  (if $traceNote != "" then $traceNote else empty end) ] | join(" ")),
-        emptyText: (if $failed then "The compositions could not be read (" + $readError + "), so nothing on this tab counts them."
+        emptyText: (if $failed then "The compositions could not be read (" + $cause + "), so nothing on this tab counts them."
                     elif $qRaw != "" and ($base | length) == 0 then "No composition matches \"" + $qRaw + "\"."
                     elif ($base | length) == 0 then "There are no compositions."
                     elif $sel == "all" then "There are no compositions."
@@ -293,5 +298,13 @@ spec:
                          else "" end)
                     elif $sel == "overdue" then "Every composition reconciled within the last 5 min."
                     elif $names[$sel] != null then "No composition is " + $names[$sel] + "."
-                    else "No composition is in this state." end)
+                    else "No composition is in this state." end),
+        emptyKind: (if $failed then "failed-" + ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCauseSlug)
+                    elif $qRaw != "" and ($base | length) == 0 then "no-match"
+                    elif ($base | length) == 0 or $sel == "all" then "none"
+                    elif $sel == "attention" then (if ($counts.paused // 0) == 1 then "attention-paused-one" elif ($counts.paused // 0) > 1 then "attention-paused-many" else "attention" end)
+                    elif $sel == "overdue" then "overdue"
+                    elif $names[$sel] != null then "state"
+                    else "generic" end),
+        emptyParams: { q: $qRaw, count: (($counts.paused // 0) | tostring), state: ($names[$sel] // "") }
       }

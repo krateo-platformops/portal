@@ -31,7 +31,29 @@
 {{- $codes = append $codes .code }}
 {{- $options = append $options (dict "const" .code "title" .name) }}
 {{- end }}
+{{/* THE TWO CONSENT LABELS: a generic sentence, translated, unless the operator set its own text.
+     The legal copy names the OPERATOR of the installation, so the chart's default is neutral: a sentence with
+     `operator` and `service` (values requestAccess.*) filled in, keyed in the catalog with those two as params, so
+     a visitor reads it in their language. The English literal beside the key is the same sentence built here, the
+     fallback. An operator whose legal text must be verbatim sets, per label, EITHER a string
+     (`processingConsent`, every language) OR a map of locale to text (`processingConsentI18n`; resolved by the
+     frontend as `titleLocales`: the visitor's locale, else en, else the literal). PRECEDENCE, not a merge: a
+     non-empty map wins, else the string if set, else the generic sentence. A set value carries NO KEY, because a
+     key always replaces the literal beside it with the catalog's sentence. */}}
 {{- $copy := .Values.requestAccess }}
+{{- $processingLocales := $copy.processingConsentI18n | default dict }}
+{{- $processing := or (index $processingLocales "en") $copy.processingConsent "" }}
+{{- $processingGeneric := and (not $processingLocales) (not $copy.processingConsent) }}
+{{- if $processingGeneric }}
+{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." $copy.operator $copy.service }}
+{{- end }}
+{{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
+{{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
+{{- $newsletterGeneric := and (not $newsletterLocales) (not $copy.newsletterConsent) }}
+{{- if $newsletterGeneric }}
+{{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." $copy.operator }}
+{{- end }}
+{{- $linkLocales := $copy.privacyPolicy.textI18n | default dict }}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -44,6 +66,7 @@ spec:
     {{/* The page heading lives in the Form, so it goes when the "Check your inbox" Result
          replaces the form (mockup 1.4). */}}
     title: "Request access"
+    titleKey: app.public.request-access.title
     layout: vertical
     size: large
     {{/* Fields not marked "(optional)" are required (mockup screen 1): antd's own
@@ -53,6 +76,7 @@ spec:
     buttonConfig:
       primary:
         label: "Request access"
+        labelKey: app.public.request-access.button
         block: true
         size: large
       {{/* No Reset: the mockup's card has one full-width action. */}}
@@ -72,12 +96,26 @@ spec:
     fieldHelp:
       - name: phone
         text: "Start with + and your country code. Spaces are fine."
+        textKey: app.public.request-access.phone-help
     checkboxes:
       - name: consentProcessing
         link:
+          {{/* The phrase of the label that becomes the link. A map of locale to phrase (the label's languages) is sent
+               as `textLocales` with the English phrase as the literal: the frontend picks the visitor's, so the phrase
+               is found inside that locale's label. A string is the literal, with the catalog's phrase only while the
+               label is the generic sentence and the phrase is the default: an operator's own wording stays theirs. */}}
+          {{- if $linkLocales }}
+          text: {{ or (index $linkLocales "en") $copy.privacyPolicy.text | quote }}
+          textLocales: {{ $linkLocales | toJson }}
+          {{- else }}
           text: {{ $copy.privacyPolicy.text | quote }}
+          {{- if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
+          textKey: app.public.request-access.privacy-link
+          {{- end }}
+          {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
         requiredMessage: "Please agree to the processing of your details; we can’t review a request without it."
+        requiredMessageKey: app.public.request-access.consent-required
       {{/* Optional, but the approved mockup draws it without "(optional)": frontend 1.8.44's
            hideOptionalMark (needs frontend-crds 1.8.44 or later). */}}
       - name: consentNewsletter
@@ -85,12 +123,12 @@ spec:
     {{/* The approved required-field copy (mockup v3, "Validation copy"). The same sentences
          answer the intake's 400 below, so a field reads the same whichever side refused it. */}}
     validationMessages:
-      - { name: firstName, requiredMessage: "Enter your first name." }
-      - { name: lastName, requiredMessage: "Enter your last name." }
-      - { name: email, requiredMessage: "Enter a valid email address, like jane@example.com." }
-      - { name: company, requiredMessage: "Enter your company." }
-      - { name: country, requiredMessage: "Choose your country." }
-      - { name: useCase, requiredMessage: "Tell us what you’d like to use it for." }
+      - { name: firstName, requiredMessage: "Enter your first name.", requiredMessageKey: app.public.request-access.first-name-required }
+      - { name: lastName, requiredMessage: "Enter your last name.", requiredMessageKey: app.public.request-access.last-name-required }
+      - { name: email, requiredMessage: "Enter a valid email address, like jane@example.com.", requiredMessageKey: app.public.request-access.email-required }
+      - { name: company, requiredMessage: "Enter your company.", requiredMessageKey: app.public.request-access.company-required }
+      - { name: country, requiredMessage: "Choose your country.", requiredMessageKey: app.public.request-access.country-required }
+      - { name: useCase, requiredMessage: "Tell us what you’d like to use it for.", requiredMessageKey: app.public.request-access.use-case-required }
     {{/* A JSON STRING, not `schema`: the client parses it in source order, so the fields render
          in the order written here. The property order IS the field order. */}}
     stringSchema: |-
@@ -112,8 +150,8 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $copy.processingConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-processing-title" },
-          "consentNewsletter": { "type": "boolean", "title": {{ $copy.newsletterConsent | toJson }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title" }
+          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": "app.public.request-access-fields.consent-processing-title", "titleParams": {{ dict "operator" $copy.operator "service" $copy.service | toJson }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
+          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if $newsletterGeneric }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title", "titleParams": {{ dict "operator" $copy.operator | toJson }}{{ else if $newsletterLocales }}, "titleLocales": {{ $newsletterLocales | toJson }}{{ end }} }
         }
       }
     submitPost:
@@ -125,12 +163,15 @@ spec:
             status: info
             icon: fa-envelope
             title: "Check your inbox"
+            titleKey: app.public.request-access.sent-title
             subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in."
+            subtitleKey: app.public.request-access.sent-text
         {{/* 400 {fields}: each named field gets its own message, inline under it (mockup 1.2). */}}
         - when: { status: [400] }
           fieldErrors:
             namesFrom: fields
             message: "Check this field."
+            messageKey: app.public.request-access.field-invalid
             fieldMessages:
               firstName: "Enter your first name."
               lastName: "Enter your last name."
@@ -144,7 +185,9 @@ spec:
           alert:
             type: warning
             title: "Too many requests"
+            titleKey: app.public.request-access.rate-limited-title
             description: "We’ve had too many requests in a short time. Wait a while, then try again."
+            descriptionKey: app.public.request-access.rate-limited-text
             retryAfterDescription: "We’ve had too many requests in a short time. Try again in {retryAfter}."
       {{/* Anything else (a 5xx, a 503 when the intake is full, no answer at all): an inline error
            above the button, and nothing typed is lost (1.5). */}}
@@ -152,6 +195,8 @@ spec:
         alert:
           type: error
           title: "We couldn’t send your request"
+          titleKey: app.public.request-access.failed-title
           description: "Something went wrong on our side. Your details are still here, so try again later."
+          descriptionKey: app.public.request-access.failed-text
   resourcesRefs:
     items: []

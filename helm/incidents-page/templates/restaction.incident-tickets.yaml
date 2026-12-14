@@ -44,6 +44,7 @@ spec:
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
@@ -122,7 +123,7 @@ spec:
         # read that failed — three different things, never drawn as one.
         ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No Zendesk request yet." else "" end)
                       elif $ticketsState == "denied" then "Your access to Zendesk requests could not be confirmed."
-                      elif $ticketsState == "error" then ("The Zendesk requests raised for this incident could not be read: " + $tErrText)
+                      elif $ticketsState == "error" then ("The Zendesk requests raised for this incident could not be read (" + ($tErrs | readCause) + ").")
                       else "" end),
         ticketsState: $ticketsState,
         sections: {

@@ -196,14 +196,14 @@ def main():
 
     # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as acmp's onboarding data names it:
     #     group composition.krateo.io, kind SelfserviceKrateo, resource selfservicekrateoes), and adminGroupReadAccess grants
-    #     get/list/watch on composition.krateo.io `*`, so an admin without cluster-admin CAN list them
+    #     get/list/watch on every resource of every group, so an admin without cluster-admin CAN list them
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
     check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
     read_role = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), None)
-    covers = lambda verb: any('composition.krateo.io' in r.get('apiGroups', []) and '*' in r.get('resources', []) and verb in r.get('verbs', []) and not r.get('resourceNames') for r in (read_role or {}).get('rules', []))  # noqa: E731
+    covers = lambda verb: any(({'composition.krateo.io', '*'} & set(r.get('apiGroups', []))) and '*' in r.get('resources', []) and verb in r.get('verbs', []) and not r.get('resourceNames') for r in (read_role or {}).get('rules', []))  # noqa: E731
     check('the admins read role lists composition kinds (get, list, watch), cluster-wide', (read_role is not None, covers('get'), covers('list'), covers('watch')), (True, True, True, True))
-    check('and it is read-only', sorted({v for r in (read_role or {}).get('rules', []) if 'composition.krateo.io' in r.get('apiGroups', []) for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
+    check('and it is read-only', sorted({v for r in (read_role or {}).get('rules', []) if {'composition.krateo.io', '*'} & set(r.get('apiGroups', [])) for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]

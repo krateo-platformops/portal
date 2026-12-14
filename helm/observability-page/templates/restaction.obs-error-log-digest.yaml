@@ -86,6 +86,7 @@ spec:
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def stepRead($k; $e): ((.[$k] | type) == "object") and (.[$e] == null);
     ((.range // "24h") | tostring) as $r
@@ -94,9 +95,8 @@ spec:
     # THE ERROR IS A LIST: snowplow appends every failure of a step to its errorKey (resolve.go
     # accumulateErrorKey), each item a message string or a Status-shaped object. The prompt quotes
     # the first message, never the list or the JSON around it; a bare string is still accepted.
-    | ([ .digestError, .totError ] | map(select(. != null) | if type == "array" then .[] else . end
-         | if type == "object" then (.message // tojson) elif type == "string" then . else tojson end)
-       | first // "") as $err
+    | ([ .digestError, .totError ] | readCause) as $cause
+    | $cause as $err
     | . as $x
     | qRaw as $qRaw
     | ($qRaw | ascii_downcase) as $q
@@ -152,9 +152,13 @@ spec:
         byService: (if $failed then [] else $byService end),
         viewChips: [ { label: "Summary", active: ($tableView | not), route: ($x | obsHref({ q: $qRaw, view: "" }; "Telemetry")) },
                      { label: "Full list", active: $tableView, route: ($x | obsHref({ q: $qRaw, view: "table" }; "Telemetry")) } ],
-        emptyText: (if $failed then "The telemetry could not be read (" + ($err | cap(300)) + "), so nothing on this tab counts errors."
+        emptyText: (if $failed then "The telemetry could not be read (" + $cause + "), so nothing on this tab counts errors."
                     elif $qRaw != "" and ($allRows | length) > 0 then "No error matches \"" + $qRaw + "\"."
                     else "No error was logged in the last " + $window + "." end),
+        emptyKind: (if $failed then "failed-" + ([ .digestError, .totError ] | readCauseSlug)
+                    elif $qRaw != "" and ($allRows | length) > 0 then "no-match"
+                    else "none-" + (if $r == "1h" or $r == "7d" then $r else "24h" end) end),
+        emptyParams: { q: $qRaw },
         failed: $failed,
         readError: $err,
         askHref: ("/observability?" + $keep + "ask=" + ($ask | @uri)) }

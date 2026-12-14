@@ -14,11 +14,14 @@ spec:
     name: obs-error-log-digest
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Telemetry isn't available on this tab.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.tel-empty.failed-denied", "failed-unreachable": "app.observability.tel-empty.failed-unreachable", "failed-unexpected": "app.observability.tel-empty.failed-unexpected", "no-match": "app.observability.tel-empty.no-match", "none-1h": "app.observability.tel-empty.none-1h", "none-24h": "app.observability.tel-empty.none-24h", "none-7d": "app.observability.tel-empty.none-7d" }[.emptyKind // ""] // "" }
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

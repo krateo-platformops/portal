@@ -54,10 +54,11 @@ spec:
       continueOnError: true
       errorKey: covError
   {{/* FORMAT JSON => {meta, data:[...]}. A 64-bit integer may arrive quoted or bare: `num` reads
-       both. errorKey is a list (snowplow accumulates it): `errmsg` takes its first entry. */}}
+       both. errorKey is a list (snowplow accumulates it); a failed read says its CLASS (`readCause`),
+       never the error's own text, which carries the query URL and the endpoint name. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end;
-    def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def pad2: tostring | if length < 2 then "0" + . else . end;
     def hhmm($t): ($t | gmtime) as $g | ($g[3] | pad2) + ":" + ($g[4] | floor | pad2);
     def day($t): ($t | gmtime) as $g | ($g[2] | tostring) + " " + (["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][$g[1]]);
@@ -85,8 +86,12 @@ spec:
         title: (if ($read | not) then "Couldn't read reconcile timings."
                 elif $untagged > 0 then "No reconcile in the last " + $range + " names its controller."
                 else "No reconcile spans in the last " + $range + "." end),
-        message: (if ($read | not) then ("clickhouse-portal-endpoint: " + ((.bykError // "no response") | errmsg))
+        message: (if ($read | not) then ("The reconcile timings could not be read (" + ([ .bykError, .covError ] | readCause) + ").")
                   elif $untagged > 0 then "Controllers older than cdc 2.13.100 don't tag their spans. By composition still shows these reconciles."
-                  else "Reconcile tracing may be off on this cluster." end)
+                  else "Reconcile tracing may be off on this cluster." end),
+        {{/* The same two lines as catalog KEY names and params, for the Result (title / message stay the English literals). */}}
+        titleKind: (if ($read | not) then "unavailable" elif $untagged > 0 then "untagged" else "nospans" end),
+        messageKind: (if ($read | not) then "failed-" + ([ .bykError, .covError ] | readCauseSlug) elif $untagged > 0 then "untagged" else "nospans" end),
+        params: { range: $range }
       }
 {{- end }}

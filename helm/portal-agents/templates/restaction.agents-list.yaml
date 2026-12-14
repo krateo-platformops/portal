@@ -155,14 +155,8 @@ spec:
     # (accumulateErrorKey, internal/resolvers/restactions/api/resolve.go:189), each entry being the
     # apiserver Status decoded to a map or a bare message string. Flatten all three shapes; "" means
     # the step SUCCEEDED.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     # "Every entry of the stage's errorKey is a 404" is positive evidence the KIND is not served here
     # (a tenant Platform has no Gateway API or agentgateway CRDs): the paths below are the served
     # ones (HTTPRoute gateway.networking.k8s.io/v1, AgentgatewayPolicy agentgateway.dev/v1alpha1).
@@ -365,30 +359,15 @@ spec:
                   ( "Some of this page's reads FAILED — " + ($failed | join("; "))
                     + ". What is missing from the table below is missing because a read failed, not because it is not there." )
                 else
-                  ( "Every agent you can read on this cluster, the model it resolves to, the tools and tool servers it may call, and who it delegates to — read from the Agent, ModelConfig and RemoteMCPServer resources. "
-                    + (.rows | length | tostring) + " readable; "
-                    + ($toolsDiscovered | tostring) + " tools discovered across "
-                    + ($serverCount | tostring) + " tool servers."
-                    # The fan-out shape is the first thing worth knowing about a fleet, so it is
-                    # stated here rather than left to be inferred from the Delegates column. Names
-                    # the orchestrators explicitly: "one orchestrator" and "three" are different
-                    # clusters, and so is a cluster where nothing delegates at all.
-                    + ( if ($orch | length) == 0
-                        then " No agent you can read delegates to another — each one works alone."
-                        else ( " " + ($orch | length | tostring)
-                               + ( if ($orch | length) == 1 then " agent hands work to others: " else " agents hand work to others: " end )
-                               + ( [ $orch[] | (.name + " → " + (.delegates | tostring)) ] | join(", ") ) + "." ) end ) )
+                  # ONE sentence of purpose. The counts (readable, tools, servers, orchestrators) are the
+                  # stat tiles directly below, and each unregistered agent is its own row's exception;
+                  # restating them here said every figure twice (audit finding on P3).
+                  "Every agent you can read on this cluster, with the model it uses, the tools it may call and who it hands work to."
                 end )
-              # Appended, never substituted: a gateway finding does not replace a failed read, and a
-              # withheld verdict has to be SAID. Silence here would let an unchecked fleet read as a
-              # clean one — the whole failure mode this check exists for.
-              + ( if ($unreg | length) > 0 then
-                    ( "  " + ($unreg | length | tostring)
-                      + ( if ($unreg | length) == 1 then " of them is Ready but not fully registered at the agent gateway"
-                          else " of them are Ready but not fully registered at the agent gateway" end )
-                      + " — " + ( [ $unreg[] | .name ] | join(", ") )
-                      + ". The Gateway column says what each one is missing; until it is fixed the gateway refuses the traffic." )
-                  else "" end ) ),
+              # The gateway finding is NOT repeated here: the Gateway gaps tile counts it and the row names
+              # what each agent is missing. A failed read is still stated first, above, because the table is
+              # what it would otherwise mislead about.
+              ),
               # No "could not be checked" sentence here: the gateway notice above the toolbar already
               # says it, and the same words in the page description read as one fault reported twice.
             # Paragraph.type is a hard CRD enum (secondary|success|warning|danger) — never "".
@@ -510,10 +489,11 @@ spec:
                     [ .agentsInView[] | .model ] | group_by(.) | map({ name: .[0], count: length }) | sort_by(-.count, .name) | .[0:6]
                     | map(. + { percent: ((.count * 100 / $agentN) | round), label: (.count | tostring) }) end),
         gatewayNotice: (if $agFailed or $gatewayKnown then ""
-                        elif $gwAbsent then "Agent gateway isn't installed on this platform, so agents are not checked for gateway registration."
-                        else "Gateway registration could not be checked (" + $gatewayUnknownWhy + "), so no agent here is shown as unreachable." end),
-        # not installed is a fact about the platform, not a fault: secondary, not a warning
-        gatewayNoticeType: (if $gwAbsent then "secondary" else "warning" end),
+                        elif $gwAbsent then "Agents are not checked for gateway registration."
+                        else "No agent here is shown as unreachable, because the gateway's HTTPRoutes or policies could not be read or are not visible to you." end),
+        gatewayNoticeKind: (if $agFailed or $gatewayKnown then "" elif $gwAbsent then "absent" else "unchecked" end),
+        # not installed is a fact about the platform, not a fault: info, not a warning
+        gatewayNoticeType: (if $gwAbsent then "info" else "warning" end),
         emptyType: (if $agFailed then "warning" else "secondary" end),
         emptyText: ( if $agFailed then "The agents could not be read (" + $agErr + "), so nothing on this tab counts them."
                      elif .matched == 0 and $q != "" then "No agent or tool server matches \"" + (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) + "\"."

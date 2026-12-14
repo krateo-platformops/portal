@@ -23,8 +23,9 @@ spec:
   widgetDataTemplate:
   - forPath: items
     expression: >-
-      ${ [ { resourceRefId: "{{ $key }}-builder-by-state-card" }, { resourceRefId: "{{ $key }}-builder-trend-card" }, { resourceRefId: "{{ $key }}-builder-ttm-card" } ]
-      + (if ((.waiting // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-waiting-card" } ] else [] end)
+      ${ (if (.counts.all // 0) == 0 then []
+          else [ { resourceRefId: "{{ $key }}-builder-by-state-card" }, { resourceRefId: "{{ $key }}-builder-trend-card" }, { resourceRefId: "{{ $key }}-builder-ttm-card" } ]
+            + (if ((.waiting // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-waiting-card" } ] else [] end) end)
       {{- if eq $key "portal" }}
       + [ { resourceRefId: "unowned-drafts-card" } ]
       {{- else if eq $key "controller" }}

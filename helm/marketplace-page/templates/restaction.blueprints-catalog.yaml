@@ -58,6 +58,7 @@ spec:
   {{/* Literal block (|) NOT folded (>): the jq carries inline `#` comments, and a folded */}}
   {{/* scalar would join a comment line onto the following code line (commenting the code out). */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
@@ -67,7 +68,6 @@ spec:
     def linkWith($p; $k; $v): qstr($p + {($k): $v});
     # A card (with its facet booleans, .pass) passes every facet but $f: what a chip of facet $f counts.
     def passBut($f): .pass | del(.[$f]) | all(.[]; .);
-    def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def failed: . != null and . != [] and . != "";
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     # THE TILE'S GLYPH says its category (UX audit MKT-5, approved mockup 2026-11-25): one glyph per
@@ -188,9 +188,9 @@ spec:
     # or "behind". The two index reads and the installed-CD read each fail open under
     # continueOnError (an empty catalog, or nothing installed), so a prompt over a failed read says
     # it failed rather than "the catalog offers 0 charts" or "none are installed".
-    | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errmsg | cap(200)) + ")" else empty end),
-         (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errmsg | cap(200)) + ")" else empty end) ]) as $indexErrors
-    | (if (.compdefsError | failed) then (.compdefsError | errmsg | cap(200)) else "" end) as $installError
+    | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" else empty end),
+         (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" else empty end) ]) as $indexErrors
+    | (if (.compdefsError | failed) then (.compdefsError | errCause) else "" end) as $installError
     | ([ (if $src != "all" then (if $src == "operator" then "operators only" else "blueprints only" end) else empty end),
          (if $sel != "all" then "category " + ($sel | marketplaceCategoryLabel) else empty end),
          (if $kw != "" then "keyword " + ($kw | cap(60)) else empty end),

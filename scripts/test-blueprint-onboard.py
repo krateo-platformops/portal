@@ -167,7 +167,7 @@ def main():
         check(f'private registry named: {msg[:30]}', (s['state'], at(s, 'failure', 'private'), at(s, 'failure', 'summary'), at(s, 'failure', 'detail')),
               ('failed', True, "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", msg))
     s = state({'url': URL, 'version': '0.3.1'}, resolve_error=[{'message': 'connection refused'}])
-    check('the stage itself failing is the same failure', (s['state'], at(s, 'failure', 'detail')), ('failed', 'connection refused'))
+    check('the stage itself failing is the same failure', (s['state'], at(s, 'failure', 'detail')), ('failed', 'The chart service did not answer (the source could not be reached)'))
 
     # --- a record means registered; the chart is not pulled again
     s = state({'name': 'blueprint-a'}, record=record())
@@ -183,7 +183,7 @@ def main():
     check('resolve keeps going past a failure', STAGES['resolve'].get('continueOnError'), True)
     check('the payload names the chart', json.loads(jq(expr(STAGES['resolve']['payload']), {'url': URL, 'version': '0.3.1'})), {'chart': {'url': URL, 'version': '0.3.1'}})
     rit = STAGES['record']['dependsOn']['iterator']
-    check('the record is read by a LITERAL core path, so the admin read role is derived from it (configmaps, already granted by adminGroupReadAccess)', (STAGES['record']['path'], 'fetchable' in json.dumps(STAGES['record'])),
+    check('the record is read by a LITERAL core path, a core read the `admins` read role covers (adminGroupReadAccess)', (STAGES['record']['path'], 'fetchable' in json.dumps(STAGES['record'])),
           ('${ "/api/v1/namespaces/krateo-blueprint-records/configmaps/blueprint-record-" + .name }', False))
     chart_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'blueprint-onboarding-page', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1'))['annotations']
     portal_meta = yaml.safe_load(open(os.path.join(REPO, 'helm', 'portal', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.1').replace('SOURCE_REF', 'x').replace('APP_VERSION', '0'))['annotations']
@@ -275,7 +275,7 @@ def main():
     v = at(vstate(validate={'error': tmpl_err}), 'validation')
     check('a chart that does not render: the error verbatim, the schema not checked', (v['state'], v['errors'], [c['result'] for c in v['checks']]), ('invalid', [tmpl_err], ['Not checked', '1 error', 'Not checked']))
     v = at(vstate(validate_error=[{'message': 'connection refused'}]), 'validation')
-    check('the service unreachable is invalid, never valid', (v['state'], v['errors']), ('invalid', ['connection refused']))
+    check('the service unreachable is invalid, never valid', (v['state'], v['errors']), ('invalid', ['The chart service did not answer (the source could not be reached)']))
     check('no answer yet: pending', at(vstate(), 'validation')['state'], 'pending')
     done = record()
     done['data'].update({'validated.version': '0.3.1', 'validated.digest': DIGEST, 'validated.at': '2026-12-03T15:00:00Z', 'validated.by': 'admin-a'})

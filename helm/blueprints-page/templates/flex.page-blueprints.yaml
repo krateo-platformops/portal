@@ -8,8 +8,10 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-group": "Operations"
+    "krateo.io/nav-group-key": "app.portal.nav-group.operations"
     "krateo.io/nav-icon": "fa-layer-group"
     "krateo.io/nav-label": "Blueprints"
+    "krateo.io/nav-label-key": "app.blueprints.header.title"
     "krateo.io/nav-order": "3"
     "krateo.io/nav-path": "/blueprints"
     "krateo.io/verbose": "true"

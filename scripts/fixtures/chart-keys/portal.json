@@ -1,4 +1,53 @@
 {
+  "emitted": {
+    "RESTAction/blueprints-cards": [
+      "app.blueprints.origin.added",
+      "app.blueprints.origin.all",
+      "app.blueprints.origin.contract",
+      "app.blueprints.origin.platform"
+    ],
+    "RESTAction/compositions-list": [
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading",
+      "app.compositions.state.all",
+      "app.compositions.state.attention",
+      "app.compositions.state.degraded",
+      "app.compositions.state.drift",
+      "app.compositions.state.failed",
+      "app.compositions.state.healthy",
+      "app.compositions.state.paused",
+      "app.compositions.state.pending",
+      "app.compositions.state.unknown",
+      "app.compositions.stats.detail-degraded",
+      "app.compositions.stats.detail-unread"
+    ]
+  },
+  "emittedPrefixes": [
+    "app.blueprints.",
+    "app.compositions."
+  ],
   "fields": {
     "Button/new-composition": {
       "label": "app.portal.action.create-composition"

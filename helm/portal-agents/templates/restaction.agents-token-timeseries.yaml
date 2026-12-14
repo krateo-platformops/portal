@@ -35,9 +35,10 @@ spec:
   {{/*   buckets     how many buckets had calls (0: nothing to chart); */}}
   {{/*   range / rangeLabel / unit   1h, 6h, 7d, or 24h for any other ?range (the Token usage */}}
   {{/*               tab's 12h, 3d and picked days included); "last 24 hours"; the x axis unit; */}}
-  {{/*   failed / readError / emptyText   ClickHouse could not be read, and why; what to say in */}}
-  {{/*               place of an empty chart. */}}
+  {{/*   failed / readError / emptyText   the read failed; readError is the raw error, for a prompt, */}}
+  {{/*               never for the page; emptyText says the failure's CLASS (readCause) in place of an empty chart. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def num: if . == null then 0 else (tonumber? // 0) end;
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     . as $in
@@ -47,8 +48,9 @@ spec:
     # size) * size is the current one).
     | ({ "1h": { size: 120, n: 30 }, "6h": { size: 900, n: 24 }, "24h": { size: 3600, n: 24 }, "7d": { size: 21600, n: 28 } }[$range]) as $b
     | ((now / $b.size | floor) * $b.size - ($b.n - 1) * $b.size) as $start
-    | ((.seriesError // null) | errtext) as $err
+    | ((.seriesError // null) | errCause) as $err
     | ($err != "") as $failed
+    | ((.seriesError // null) | readCause) as $cause
     | ((.series.data) // []) as $rows
     | (reduce $rows[] as $r ({}; .[($r.t | num | tostring)] = $r)) as $at
     | { totals: [ range(0; $b.n) as $i | ($start + $i * $b.size) as $t | ($at[$t | tostring] // {}) as $r
@@ -61,5 +63,7 @@ spec:
         unit: (if $range == "7d" then "day" else "hour" end),
         failed: $failed,
         readError: $err,
-        emptyText: (if $failed then "The token usage could not be read from ClickHouse (" + $err + ")."
-                    else "No LLM call went through the gateway in the " + $rangeLabel + "." end) }
+        emptyText: (if $failed then "The token usage could not be read (" + $cause + ")."
+                    else "No LLM call went through the gateway in the " + $rangeLabel + "." end),
+        emptyKind: (if $failed then "failed-" + ((.seriesError // null) | readCauseSlug) else "none-" + $range end),
+        emptyParams: {} }

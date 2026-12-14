@@ -211,6 +211,14 @@ def check_the_ladder():
         ('ready', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),
                    'restdefs': items(restdef('pets-pet', 'pets'), restdef('pets-store', 'pets', gen='Store'))},
          ('Ready', 'green', '', '/compositions/team-a/pets')),
+        # The claim names its kind (an informer-served one may not): the link opens exactly that composition, since two kinds may
+        # share a namespace and name. A failed install's link names it too.
+        ('installed, the claim names its kind', {'cds': items(cd('pet', ready='True')),
+                                                 'installs': items({**claim('pets', 'pet'), 'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Pet'})},
+         ('Installed', 'orange', '', '/compositions/team-a/pets?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Pet')),
+        ('install failed, the claim names its kind', {'cds': items(cd('pet', ready='True')),
+                                                      'installs': items({**claim('pets', 'pet', synced='False'), 'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Pet'})},
+         ('Failed', 'red', '', '/compositions/team-a/pets?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Pet')),
         # A kind whose API needs credentials is NOT Ready until its Configuration names a Secret:
         # without one it fails at its first reconcile, not here.
         ('kinds ready, credentials needed', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),

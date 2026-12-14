@@ -16,9 +16,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Step 2 · Validate
-    titleKey: app.blueprint-onboarding.validate.card-title
-    titleVariant: eyebrow
+    {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
+         step on screen twice (audit #89). */}}
     variant: outlined
     allowedResources:
     - alerts

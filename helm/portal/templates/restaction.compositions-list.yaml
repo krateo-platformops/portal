@@ -128,17 +128,26 @@ spec:
        error means, and with part of the list read it says the list may be incomplete. The
        Observability staleness RESTAction treats the same two error keys the same way. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
-    def errmsg: (if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def nn($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
+    {{/* A composition's page route. The route carries only {namespace}/{name}, and two compositions of different kinds may share
+         both, so the link names the one it means: ?apiVersion=<group/version>&kind=<Kind>, URL-encoded. A row with no kind
+         links as it always did. */}}
+    def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def why: if .state == "failed" then "failed" elif .state == "degraded" then "degraded" else "drifted" end;
     def unhealthy($order): [ .[] | select(.railState | compositionNeedsAttention) ] | sort_by((.railState as $r | $order | index($r)), .kind, .name) | .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | (.kind // "") + "/" + (.name // "") + " · " + (.ns // "") + " — " + why)) | join(" ");
-    (first([.crdsError, .allCompositionsError][] | select(. != null and . != [] and . != "") | errmsg) // "" | cap(300)) as $readError
+    ([.crdsError, .allCompositionsError] | map(select(. != null and . != [] and . != "")) | errCause) as $readError
+    | $readError as $readCause
     | (((.projects // "") | split(",") | map(select(. != ""))) as $projSel
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
@@ -200,7 +209,7 @@ spec:
       def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,
           rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
                   reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status was copied from the cluster before it went down and may be out of date.") end) } } else . end;
-    ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: ($silent | not), rail: (if $silent then {percent: 0, state: "notAssessable", label: "No signal", reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence") | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
+    ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: ($silent | not), rail: (if $silent then {percent: 0, state: "notAssessable", label: "No signal", reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence") | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + ({status: ((.st // {}) + {conditions: .conditions, workloadHealthy: .wh})} | {rollout: compositionRollout(null), failure: compositionFailure})) | map(del(.st)) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
     | $all as $dated
     | ($dated | map(select(if $scope == "all" then true elif $scope == "platform" then .platform else (.platform | not) end))) as $scoped
     | ($all | map(select(.assessable | not)) | length) as $na
@@ -212,6 +221,7 @@ spec:
          filter: it is a folded block, which would join them to the code that follows. */}}
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "NotReady", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
+    | { healthy: "app.compositions.state.healthy", paused: "app.compositions.state.paused", degraded: "app.compositions.state.degraded", drift: "app.compositions.state.drift", failed: "app.compositions.state.failed", unknown: "app.compositions.state.unknown", pending: "app.compositions.state.pending", attention: "app.compositions.state.attention", all: "app.compositions.state.all" } as $stateKeys
     | def inState($sel): . as $c | ($sel | length) == 0 or any($sel[]; . == $c.railState or (. == "attention" and ($c.railState | compositionNeedsAttention)));
       def condAt($t): ((.conditions // []) | map(select(.type == $t)) | .[0].lastTransitionTime // "");
       def stateAt: if .railState == "drift" then condAt("Synced") elif .railState == "degraded" then "" else condAt("Ready") end;
@@ -294,6 +304,7 @@ spec:
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind
     | {
         readError: $readError,
+        readCause: $readCause,
         failed: $failed,
         askHref: fx_href("/compositions"; $p + [["ask", $askPrompt]]),
         list: $all,
@@ -325,19 +336,19 @@ spec:
         clusterNotice: $clusterNotice,
         view: (if $tableView then "table" else "" end),
         chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
-        stats: ([ { title: "NotReady", v: $stateCounts.failed, caption: ("of " + ($stateCounts.all | tostring)), tone: "failed" },
-                  { title: "Degraded", v: $stateCounts.degraded, caption: "workload or chart unhealthy", tone: "degraded" },
-                  { title: "Drift", v: $stateCounts.drift, caption: "Synced=False", tone: "drift" },
-                  { title: "Paused", v: $stateCounts.paused, caption: "ReconcilePaused", tone: "paused" },
-                  { title: "Ready", v: $stateCounts.healthy, caption: nn($base | map(select(.railState == "healthy") | .kind) | unique | length; "kind"; "kinds"), tone: "healthy" } ]
-               | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else { title, value: (.v | tostring), caption, tone, route: go(.tone; $tableView) } end)
+        stats: ([ { title: "NotReady", titleKey: $stateKeys.failed, v: $stateCounts.failed, detail: ("of " + ($stateCounts.all | tostring)), tone: "failed" },
+                  { title: "Degraded", titleKey: $stateKeys.degraded, v: $stateCounts.degraded, detail: "workload or chart unhealthy", detailKey: "app.compositions.stats.detail-degraded", tone: "degraded" },
+                  { title: "Drift", titleKey: $stateKeys.drift, v: $stateCounts.drift, detail: "Synced=False", tone: "drift" },
+                  { title: "Paused", titleKey: $stateKeys.paused, v: $stateCounts.paused, detail: "ReconcilePaused", tone: "paused" },
+                  { title: "Ready", titleKey: $stateKeys.healthy, v: $stateCounts.healthy, detail: nn($base | map(select(.railState == "healthy") | .kind) | unique | length; "kind"; "kinds"), tone: "healthy" } ]
+               | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.compositions.stats.detail-unread", tone: "unread", route: "" } else ({ title, titleKey, value: (.v | tostring), detail, tone, route: go(.tone; $tableView) } + (if .detailKey then { detailKey } else {} end)) end)
                {{- /* Colour marks an exception (portal.tileDefs): NotReady (red), Degraded and Drift
                     (orange) and Paused (gray), all four counting toward Needs attention (isAttention), in their colour and
                     highlighted above 0 only; Ready is neutral. */}}
                | map(tilePaint({ failed: "red", degraded: "orange", drift: "orange", paused: "gray" }; {}))),
         stateChips: ([ "attention", $order[], "all" ]
                      | map(. as $k | select($k == "attention" or $k == "all" or ($stateCounts[$k] // 0) > 0 or any($statusSel[]; . == $k)))
-                     | map({ key: ., label: $stateNames[.], count: ($stateCounts[.] // 0), active: (if . == "all" then $status == "all" else ($statusSel == [.]) end), route: go(.; $tableView) })),
+                     | map({ key: ., label: $stateNames[.], labelKey: $stateKeys[.], count: ($stateCounts[.] // 0), active: (if . == "all" then $status == "all" else ($statusSel == [.]) end), route: go(.; $tableView) })),
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | {
@@ -350,11 +361,11 @@ spec:
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
-                  routeNs: .ns, routeName: .name } ],
+                  routeNs: .ns, routeName: .name, route: compRoute } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
-                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: ("/compositions/" + .ns + "/" + .name) })),
+                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: compRoute })),
         q: ((.q // "") | tostring),
         projects: ((.projects // "") | tostring)
       }

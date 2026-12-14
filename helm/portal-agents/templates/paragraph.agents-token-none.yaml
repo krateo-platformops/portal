@@ -13,11 +13,14 @@ spec:
     name: agents-token-timeseries
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Token usage isn't available here.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: >-
+      ${ { "failed-denied": "app.agents.token-none.failed-denied", "failed-unreachable": "app.agents.token-none.failed-unreachable", "failed-unexpected": "app.agents.token-none.failed-unexpected", "none-1h": "app.agents.token-none.none-1h", "none-6h": "app.agents.token-none.none-6h", "none-24h": "app.agents.token-none.none-24h", "none-7d": "app.agents.token-none.none-7d" }[.emptyKind // ""] // "" }
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

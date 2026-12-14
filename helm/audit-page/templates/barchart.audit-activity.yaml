@@ -1,5 +1,5 @@
 {{/* Records per hour (24h) or per day (7d, 30d) over the range, one series per outcome (Success,
-     Failure, Denied) in the outcome tag's colours, the newest bucket the current one. A record
+     Failure, Denied) in the donut's colours (Success green: in a chart each series needs a hue of its own; the tag leaves Success uncoloured), the newest bucket the current one. A record
      with no outcome the library writes is in the figures' Records, not here. */}}
 {{/* COUNTS AS BARS (charts mockup, CHART-3): whole-number ticks, the top of the axis the smallest
      multiple of 4 at or above the largest count (at least 4: 0..4, 0..8, ...), so a single incident is
@@ -26,7 +26,7 @@ spec:
     slotField: slot
     group: true
     colorMap:
-      Success: gray
+      Success: green
       Failure: red
       Denied: orange
     legend: true

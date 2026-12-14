@@ -5,7 +5,8 @@
 {{/* WidgetRenderer), so snowplow accepts a Form child here — no image release needed. */}}
 {{/* - variant: outlined  → the bordered/radiused panel. */}}
 {{/* - titleVariant: eyebrow → the small mono uppercase "Configuration" section label. */}}
-{{/* - extra → a muted helper caption on the header's right (mirrors the mockup's hint). */}}
+{{/* No `extra` hint ("Fields come from the selected blueprint"): the card holds the form's Review step too,
+     where it no longer applies, and the chart cannot know the step (audit #71). */}}
 {{/* page-blueprint-create references THIS card in place of the direct blueprint-form ref. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -22,8 +23,6 @@ spec:
     titleKey: app.blueprints.create.configuration-title
     titleVariant: eyebrow
     variant: outlined
-    extra: 'Fields come from the selected blueprint'
-    extraKey: app.blueprints.create.configuration-extra
     items:
       - resourceRefId: blueprint-form
   resourcesRefs:

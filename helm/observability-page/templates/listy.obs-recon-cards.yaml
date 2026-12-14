@@ -34,7 +34,7 @@ spec:
       description: '{description}'
       cardCta: Open composition
       cardCtaKey: app.observability.open.composition
-      navigateTo: '/compositions/{ns}/{name}'
+      navigateTo: '{route}'
       color:
         value: '{tone}'
         map:

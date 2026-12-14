@@ -345,6 +345,16 @@ def check_search_and_charts():
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
+    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card.
+    side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
+    expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
+           ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
+    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card'), ('blueprint', None)):
+        none = overview(key, {'q': 'zzz-no-match'})
+        expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
+    expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
+           CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
+    expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)
     narrowed = overview('portal', {'q': 'calendar'})
     expect(f, 'the search narrows the trend and time to merge',
            (sum(p['v'] for p in narrowed['trend']), narrowed['ttm'], narrowed['ttmText']), (1, [], 'no merge in the last 30 days'))
@@ -494,10 +504,10 @@ def check_what_the_review_asked():
     out = overview('portal', {'state': 'all'}, publishes='ERROR')
     expect(f, 'a failed read: every figure says so, and opens nothing',
            {(s['value'], s['caption'], s['color'], s['route']) for s in out['stats']}, {('', 'could not be read', 'orange', '')})
-    expect(f, '... and readError says why', out['readError'], 'simulated 403 forbidden')
+    expect(f, '... and readError says why', out['readError'], 'access was denied')
     empty = overview('portal', {'state': 'all'}, username=None, publishes='ERROR', prs='ERROR')
     expect(f, 'nothing read: the list says it could not be read, not "nothing built"', empty['emptyText'],
-           'What the Portal Builder built could not be read (simulated 403 forbidden). Reload the page, or ask an administrator for access.')
+           'What the Portal Builder built could not be read (access was denied). Reload the page, or ask an administrator for access.')
     missing = tbi.resolve(CH, 'portal-builder-overview', {k: v for k, v in responses().items() if k != 'publishes'},
                           {'username': 'admin', 'publishesError': {'message': 'the server could not find the requested resource (404)'}})
     expect(f, 'a 404 (no git-provider) is none, not a failed read', (missing['readError'], missing['stats'][0]['caption']),

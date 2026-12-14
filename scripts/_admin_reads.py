@@ -1,38 +1,10 @@
-"""The read set the portal's admin-facing pages need, DERIVED from the rendered charts.
+"""Shared helpers for the admin-write derivation: render a helm/ chart and parse a RESTAction path.
 
-One definition, two users: scripts/derive-admin-reads.py (prints / writes the ClusterRole rules into
-helm/portal/templates/rbac.admins-read.yaml) and scripts/test-admins-read.py (the guard that re-derives
-the set and compares it with what the chart renders). Nothing here is a hand-kept list of resources.
+Used by scripts/_admin_writes.py / derive-admin-writes.py / test-admins-write.py and by tests that render the
+portal chart. The READ side no longer derives anything: `admins` reads everything (rbac.admins-read.yaml,
+enforced by scripts/test-admins-read.py), so there is no read set to compute.
 
-WHAT COUNTS. Every RESTAction stage, in every chart under helm/ (builder-publish excluded: a blueprint
-chart rendered with a composition's own values), that
-  * is a GET (a POST stage is a write or a SubjectAccessReview create: never part of a READ grant), and
-  * names no `endpointRef` (that endpoint's own credential dials it, the caller needs nothing).
-A `userAccessFilter` stage IS counted: snowplow dials it with its own service account but narrows each item
-by what the CALLER may read, so a caller with no grant sees an empty list ("0 of 0"), which is the symptom
-this grant exists for.
-Widget `resourcesRefs` GETs are not counted: they read the widget CRs in each page's own namespace, which
-each page chart's own `admins-read-*-pages` Role already grants. Writes (POST/PATCH/DELETE actions) are not
-read grants and are not counted.
-
-DYNAMIC GVRs. A stage whose group or plural is a jq expression (`/apis/" + .group + "/" + .version + ...`)
-is the generic resource browser / composition-resource listing: the kind is chosen by the data. No
-enumerated read-only ClusterRole can cover it without `*`, and `*` includes Secrets. Those stages are
-returned separately (DYNAMIC) and the grant deliberately does not cover them.
-
-SECRETS. Excluded by construction; a stage that reads one is reported in SECRET_READS (lint-ra-secrets.py
-is the gate that keeps that list empty).
-
-EXEMPTIONS. A page may read a kind that is DELIBERATELY not in the admins-read ClusterRole because another chart's RBAC
-grants it to a narrower set of people (the Access requests page: identity-lifecycle's deciders Role, never every admin,
-because the requests hold personal data). The page says so on the RESTAction itself:
-
-    krateo.io/admin-read-exempt: "identity.krateo.io/accessrequests"            # group/resource[, group/resource]
-    krateo.io/admin-read-exempt-reason: "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role"
-
-Narrow by construction: only the named group/resource, only that RESTAction's stages, and only with a non-empty reason. Every
-other stage of the same RESTAction, and every other RESTAction, is derived as before. An exemption that has no reason, or
-that no stage of its RESTAction reads (stale), is a finding (BAD_EXEMPTIONS), so the list cannot rot into a blanket.
+Builder-publish is excluded from charts(): a blueprint chart rendered with a composition's own values.
 """
 import glob
 import os
@@ -45,12 +17,10 @@ import yaml
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NS = 'krateo-system'
-READ_VERBS = ['get', 'list', 'watch']
 # Flag states under which every stage is rendered (the same ones lint-caller-cluster-reads uses).
 EXTRA_VALUES = {'portal': ['observability.snowplowSli=true', 'enableIncidentResponse=true'],
                 'observability-page': ['observability.reconcileTracing=true'],
-                # The Agent clients tab (its RESTAction reads agentclientrequests, a deciders-only read) exists only with the flag on: render it, so its exemption is
-                # derived and tested, and a read added there without one fails here.
+                # The Agent clients tab (and its decision table) exists only with the flag on: render it.
                 'access-requests-page': ['agentClients.enabled=true']}
 EXCLUDED_CHARTS = ('builder-publish',)
 
@@ -156,135 +126,3 @@ def parse(path):
     if len(rest) > 2:
         res = res + '/' + rest[2]                  # subresource
     return (group, res, ns, name)
-
-
-EXEMPT_ANN = 'krateo.io/admin-read-exempt'
-EXEMPT_REASON_ANN = 'krateo.io/admin-read-exempt-reason'
-
-
-def exemption_of(doc):
-    """-> ({(group, resource)}, reason) a RESTAction declares; group '' is the core group."""
-    ann = (doc.get('metadata') or {}).get('annotations') or {}
-    names = {tuple((x.strip().split('/', 1) + [''])[:2]) for x in str(ann.get(EXEMPT_ANN, '')).split(',') if x.strip()}
-    return names, str(ann.get(EXEMPT_REASON_ANN, '')).strip()
-
-
-def derive_docs(docs):
-    """-> (reads, dynamic, secret_reads, exempted, bad_exemptions) over rendered documents.
-    reads: {(group, resource): {'named': set of literal names, 'whole': bool}}
-           whole = at least one stage reads the collection (or a name that is computed).
-    dynamic: [(ra, stage, path)]   secret_reads: [(ra, stage, path)]
-    exempted: [(ra, group, resource, reason)] reads left out by a declared exemption
-    bad_exemptions: [str] an exemption with no reason, or that nothing in its RESTAction reads."""
-    reads, dynamic, secret_reads, exempted, bad = {}, [], [], [], []
-    for d in docs:
-        if d.get('kind') != 'RESTAction':
-            continue
-        ra = d['metadata']['name']
-        ex, reason = exemption_of(d)
-        if ex and not reason:
-            bad.append(f'{ra}: {EXEMPT_ANN} without {EXEMPT_REASON_ANN}')
-        hit = set()
-        for st in (d.get('spec') or {}).get('api') or []:
-            if st.get('endpointRef'):
-                continue
-            if (st.get('verb') or 'GET').upper() != 'GET':
-                continue
-            p = parse(st.get('path'))
-            if p is None:
-                continue
-            g, res, ns, name = p
-            if g not in ('', '{}', '?') and res == '{}':
-                res = '*'          # a Krateo-owned group whose plural is chosen by the data (compositions)
-            if '{}' in (g, res) or g == '?' or res == '?':
-                dynamic.append((ra, st.get('name'), (st.get('path') or '')[:90]))
-                continue
-            if res.split('/')[0] == 'secrets' and g == '':
-                secret_reads.append((ra, st.get('name'), st.get('path')))
-                continue
-            if (g, res) in ex and reason:
-                hit.add((g, res))
-                exempted.append((ra, g, res, reason))
-                continue
-            e = reads.setdefault((g, res), {'named': set(), 'whole': False})
-            if name and '{}' not in name:
-                e['named'].add(name)
-            else:
-                e['whole'] = True
-        for g, res in sorted(ex - hit):
-            if reason:
-                bad.append(f'{ra}: exempts {g}/{res}, which none of its stages reads')
-    return reads, dynamic, secret_reads, sorted(set(exempted)), bad
-
-
-def finish(reads):
-    # REQUIRED, not only derived: the platform-admin gate asks "may list composition.krateo.io `*` at cluster
-    # scope" (the literal RBAC wildcard), and composition kinds are CRDs created at runtime, so the rule must
-    # exist even on a platform whose stages happen not to name a composition plural.
-    reads.setdefault(('composition.krateo.io', '*'), {'named': set(), 'whole': True})['whole'] = True
-    return reads
-
-
-# What the last derive() left out by exemption, and what it found wrong with the exemptions (read by test-admins-read).
-EXEMPTED = []
-BAD_EXEMPTIONS = []
-
-
-def derive(repo=REPO):
-    """-> (reads, dynamic, secret_reads) over every chart's render; see derive_docs."""
-    docs = [d for chart in charts() for d in render(chart, repo)]
-    reads, dynamic, secret_reads, exempted, bad = derive_docs(docs)
-    EXEMPTED[:] = exempted
-    BAD_EXEMPTIONS[:] = bad
-    return finish(reads), sorted(set(dynamic)), secret_reads
-
-
-def rules(reads):
-    """The ClusterRole rules for `reads`: one rule per apiGroup, the resources it needs, verbs get/list/watch.
-    A resource every stage reads BY LITERAL NAME gets `resourceNames` in a rule of its own, so a name-only
-    read never becomes a read of the whole kind."""
-    whole, named = {}, {}
-    for (g, res), e in sorted(reads.items()):
-        if e['whole']:
-            whole.setdefault(g, []).append(res)
-        else:
-            named.setdefault((g, tuple(sorted(e['named']))), []).append(res)
-    out = []
-    for g in sorted(whole):
-        out.append({'apiGroups': [g], 'resources': sorted(whole[g]), 'verbs': list(READ_VERBS)})
-    for (g, names), res in sorted(named.items()):
-        out.append({'apiGroups': [g], 'resources': sorted(res), 'resourceNames': list(names),
-                    'verbs': list(READ_VERBS)})
-    return out
-
-
-def allows(rule_list, group, resource, name=None, verb='get'):
-    for r in rule_list:
-        if group not in r.get('apiGroups', []) and '*' not in r.get('apiGroups', []):
-            continue
-        if resource not in r.get('resources', []) and '*' not in r.get('resources', []):
-            continue
-        if verb not in r.get('verbs', []) and '*' not in r.get('verbs', []):
-            continue
-        rn = r.get('resourceNames')
-        if rn and (name is None or name not in rn):
-            continue
-        return True
-    return False
-
-
-def missing(rule_list, reads):
-    """Every derived read the rendered rules do not allow, as strings. A whole-kind read is only satisfied by a
-    rule WITHOUT resourceNames (a name-restricted rule does not let you list)."""
-    out = []
-    for (g, res), e in sorted(reads.items()):
-        for verb in READ_VERBS:
-            if e['whole']:
-                ok = any(not r.get('resourceNames') and verb in r.get('verbs', []) and res in r.get('resources', [])
-                         and g in r.get('apiGroups', []) for r in rule_list)
-                if not ok:
-                    out.append(f'{verb} {g or "core"}/{res}')
-            for n in sorted(e['named']):
-                if not allows(rule_list, g, res, n, verb):
-                    out.append(f'{verb} {g or "core"}/{res}/{n}')
-    return out

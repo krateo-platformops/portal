@@ -1,6 +1,6 @@
 """The write set the portal's admin-facing pages offer, DERIVED from the rendered charts.
 
-Companion of _admin_reads.py (same rendering, same exclusions). Used by scripts/derive-admin-writes.py (writes the
+Companion of _admin_reads.py (same rendering). Used by scripts/derive-admin-writes.py (writes the
 ClusterRole rules into helm/portal/templates/rbac.admins-write.yaml) and scripts/test-admins-write.py (the guard).
 
 WHAT COUNTS. Every non-GET item of a widget's resourcesRefs / resourcesRefsTemplate (an action a person clicks)
@@ -11,7 +11,7 @@ RESOLVING A KIND. A literal apiVersion/resource is read as written. A computed o
 resolved from the literals the widget's apiRef RESTAction puts in that object (`gvr: { apiVersion: "...",
 resource: "..." }`, or the formdef's `apiVersion, kind, resource` triple). Compositions are the one family
 whose kind is a runtime CRD: any computed kind in an RA that names the composition.krateo.io group, plus the
-widgets in COMPOSITION_WIDGETS, resolve to (composition.krateo.io, `*`), the same carve-out the read role has.
+widgets in COMPOSITION_WIDGETS, resolve to (composition.krateo.io, `*`).
 A write whose kind cannot be resolved and is not in DATA_DRIVEN makes the derivation FAIL: a new action must be
 placed on purpose, never dropped silently.
 

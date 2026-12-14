@@ -10,7 +10,7 @@
 enableAdminUser: true
 
 # @schema
-# description: Grant the `admins` group a READ-ONLY ClusterRole (get/list/watch on the kinds the portal's RESTActions read: incidents, alerts, compositions and their definitions, users, namespaces, targets, events, ...), WITHOUT cluster-admin. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts "could not be read", compositions "0 of 0", Settings > Users empty). No write verb, no Secrets. The rule list is generated from the rendered charts (scripts/derive-admin-reads.py) and re-derived in CI. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the ClusterRole ships only where an install turns it on.
+# description: Grant the `admins` group READ-ONLY access to EVERYTHING in the cluster, WITHOUT cluster-admin: get, list and watch on every resource of every API group, Secrets included. Decided 2026-12-11: admins read everything, so members of `admins` can read every Secret in the cluster. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts "could not be read", compositions "0 of 0", Settings > Users empty). The rule is fixed (not generated) and enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the ClusterRole ships only where an install turns it on.
 # type: boolean
 # @schema
 adminGroupReadAccess: false

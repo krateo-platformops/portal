@@ -1,4 +1,5 @@
-{{/* The alerts by signal (.status.type: Logs, Metric, Traces, LogValue, TraceValue), every alert. */}}
+{{/* The alerts by signal (.status.type: Logs, Metric, Traces, LogValue, TraceValue, spelled one way whatever case the
+     provider wrote: a `logs` that did not match the colorMap key `Logs` drew no colour), every alert. */}}
 kind: PieChart
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

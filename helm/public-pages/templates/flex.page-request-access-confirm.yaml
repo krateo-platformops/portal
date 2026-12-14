@@ -23,6 +23,8 @@ spec:
       - cards
     vertical: true
     gap: middle
+    {{/* Centred, as page-request-access is, so the capped card sits in the middle. */}}
+    align: center
     items:
       - resourceRefId: request-access-confirm-card
   resourcesRefs:

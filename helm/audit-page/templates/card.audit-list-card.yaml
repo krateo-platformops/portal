@@ -1,8 +1,9 @@
 {{/* The records, two thirds of the row: "Summary | Full list" top right, then the outcome chips, then
      one card per record (the latest 48), or with ?view=table the full table (the latest 200, 25 a
      page, CSV export) under its caption. When nothing is listed, or nothing could be read, a line
-     says why instead. Under them: the note (counts, trace links, previews, incomplete records,
-     the row-count check), whose records these are (left out for a caller with none: the line
+     says why instead. Under them: the note (one sentence: how many records, and that some are
+     incomplete when so), the disclosure holding the rest of it (previews, trace links, untraced and
+     incomplete records, the row-count check), whose records these are (left out for a caller with none: the line
      above already says so) and what the trail does not hold yet. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -28,15 +29,17 @@ spec:
     - tables
     - paragraphs
     - segmenteds
+    - collapses
     items:
     - resourceRefId: audit-outcome-chips
     - resourceRefId: audit-cards
     - resourceRefId: audit-note
+    - resourceRefId: audit-note-detail-collapse
     - resourceRefId: audit-scope
     - resourceRefId: audit-completeness
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] else [] end) + (if (.scope // "none") != "none" then [ { resourceRefId: "audit-scope" } ] else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
+    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + (if (.scope // "none") != "none" then [ { resourceRefId: "audit-scope" } ] else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
     - id: audit-view
@@ -86,6 +89,12 @@ spec:
       name: audit-note
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: audit-note-detail-collapse
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-note-detail-collapse
+      namespace: {{ $.Values.namespace }}
+      resource: collapses
       verb: GET
     - id: audit-scope
       apiVersion: widgets.templates.krateo.io/v1beta1

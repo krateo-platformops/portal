@@ -14,8 +14,12 @@ spec:
     items:
     - resourceRefId: obs-slo-wf-fail-card
       size: 12
+      xs: 24
+      lg: 12
     - resourceRefId: obs-slo-wf-4xx-card
       size: 12
+      xs: 24
+      lg: 12
   resourcesRefs:
     items:
     - id: obs-slo-wf-fail-card

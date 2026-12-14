@@ -136,5 +136,6 @@ spec:
                   | ("/resources/{{ $.Release.Namespace }}/" + $s[0] + "/" + $s[1] + "/" + $s[2] + "/" + $o)
                 end) } ]
           | sort_by(.ts) | reverse | .[0:20]),
+        eventsFailed: ((.eventsError // null) != null),
         askHref: (if $found then ("/observability/components/" + $n + "?ask=" + ($ask | @uri)) else "" end)
       }

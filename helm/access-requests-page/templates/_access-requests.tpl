@@ -5,7 +5,7 @@
   person's own credential. identity-lifecycle's Kyverno policy (NamespacedValidatingPolicy
   `identity-lifecycle-access-request-decided-by`) refuses it when the person is not a decider, and its message is
   exactly:
-    only a member of the decider groups or a listed decider changes spec.decision, never a ServiceAccount
+    only a member of the decider groups or a listed decider changes spec.decision or spec.priorTrialChoice, never a ServiceAccount
   The apiserver wraps that with the policy's name; the toast shows the sentence alone.
 
   CAPTURED: the refusal was measured on a live apiserver with identity-lifecycle 0.6.4 on kind (by the keycloak
@@ -20,10 +20,13 @@
 Policy identity-lifecycle-access-request-decided-by failed:
 {{- end -}}
 {{/* The refusal as the action's errorMessage: a jq expression over the action's input (`.response` is the refused write's
-     body). Cuts everything up to and including the prefix and the spaces after it. No single quote, so it can sit in a
+     body). Cuts everything up to and including the prefix and the spaces after it. A refusal of the CRD's own rules (identity-lifecycle
+     #82: "spec.priorTrialChoice is part of an approval: it needs a decision", "spec.priorTrialChoice cannot be changed or removed once
+     set") reaches the person as the apiserver's `<Kind>.<group> "<name>" is invalid: <field>: Invalid value: "<type>": <sentence>`: that
+     wrapper is cut too and the sentence stays (it is the CRD's text, data, so no catalog key can name it). No single quote, so it can sit in a
      single-quoted YAML string. */}}
 {{- define "accessrequests.guardRefusal" -}}
-(.response.message // "") as $m | ({{ include "accessrequests.refusalPrefix" . | toJson }}) as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end
+(.response.message // "") as $m | ({{ include "accessrequests.refusalPrefix" . | toJson }}) as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end
 {{- end -}}
 {{/* The read's filter. THE WHITELIST IS THE PRIVACY BOUNDARY: each request is rebuilt from the fields the page shows, so
      spec.phone, spec.consentNewsletter, spec.consentProcessing, spec.hubspotContactId, spec.submissionUID, status.keycloakUserId and
@@ -37,10 +40,12 @@ def phaseTag:
     UserCreated: { color: "blue",   tooltip: "" },
     EmailQueued: { color: "blue",   tooltip: "" },
     Conflict:    { color: "orange", tooltip: "The username is already taken. The person has to ask again with another username." },
+    AwaitingPriorTrialChoice: { color: "orange", tooltip: "" },
     Rejected:    { color: "gray",   tooltip: "" } };
 def row:
   ((.spec.decision | s) | if . == "" then "Pending" else . end) as $decision
   | ((.status.phase | s) | if . == "" or . == "Pending" then $decision else . end) as $phase
+  | ([ (.status.conditions // [])[] | select(.type == "Ready") | (.message | s) ][0] // "") as $readyMsg
   | { name: (.metadata.name | s),
       username: (.spec.username | s),
       firstName: (.spec.firstName | s),
@@ -54,12 +59,15 @@ def row:
       decision: $decision,
       phase: $phase,
       phaseColor: (phaseTag[$phase].color // "gray"),
-      phaseTooltip: (phaseTag[$phase].tooltip // ""),
+      phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+      awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
+      priorExpiredAt: (.status.priorTrial.expiredAt | s),
+      priorResolution: (.status.priorTrial.resolution | s),
       decidedBy: (.status.decidedBy | s),
       decidedAt: (.status.decidedAt | s) };
 [ (.requests.items // [])[] | row ] as $all
-| ($all | map(select(.decision == "Pending")) | sort_by([.createdAt, .name])) as $waiting
-| ($all | map(select(.decision != "Pending")) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
+| ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
+| ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
 | ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
 | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
     askHref: ("/access-requests?ask=" + ($prompt | @uri)) }

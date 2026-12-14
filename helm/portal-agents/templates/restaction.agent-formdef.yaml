@@ -224,14 +224,8 @@ spec:
     # string. errText flattens all three shapes (slice / map / scalar) into one line, and returns ""
     # when the key is absent, i.e. when the step SUCCEEDED. Never use `length > 0` on the payload to
     # infer this: an empty list and a swallowed 404 are the same length.
-    def errText($e):
-      if $e == null then ""
-      else ( [ ( $e | if type == "array" then .[] else . end )
-               | if type == "object" then ((.message // .reason // (. | tojson)))
-                 elif . == null then ""
-                 else tostring end ]
-             | map(select(. != "")) | unique | join("; ") )
-      end;
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def errText($e): $e | errCause;
     "v1alpha2" as $ver
     # Read state of each list step, bound once and consulted by every description that could
     # otherwise present a failed read as an empty cluster.
@@ -343,7 +337,10 @@ spec:
             enum: $mcOpts
           } + (if $mcDefault == "" then {} else { default: $mcDefault } end)) },
         { k: "runtime",
-          v: ($pRuntime + { title: "Runtime" }) },
+          # The CRD's own default is python (a Declarative agent with no runtime is admitted and runs
+          # python — the dry-run noted at the top of this file), so the picker opens on it instead of
+          # blank. Read off the CRD node when it carries one; python only when the node has none.
+          v: ($pRuntime + { title: "Runtime", default: ($pRuntime.default // "python") }) },
         # The CRD description for systemMessage is about promptTemplate/Go-template machinery this
         # form does not expose, so it would describe behaviour the user cannot reach. Type comes
         # from the CRD; the prose is written for what this form actually does.

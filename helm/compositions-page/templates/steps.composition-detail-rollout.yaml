@@ -1,0 +1,27 @@
+{{/* WHERE A COMPOSITION IS IN ITS ROLLOUT, as the Status card shows it while it is being created or updated or has failed to be:
+     Accepted, Installing, Installed, and the fourth, Ready, which reads "Resources ready: N of M" once the counts are known, with the
+     first workload still short of its replicas under it. Each step carries the state portal.compositionRollout computed (done, current,
+     pending, failed), so this page, the Compositions list and the Dashboard cannot say different things. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: vertical
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (.rollout.resources // null) as $r | (.rollout.lagging // null) as $l | [ (.rollout.stages // [])[] | ({done: "finish", current: "process", failed: "error", pending: "wait"}[.state] // "wait") as $st | if .key == "ready" and $r != null then ({ title: ("Resources ready: " + ($r.ready | tostring) + " of " + ($r.total | tostring)), titleKey: "app.compositions.rollout.resources-ready", titleParams: {ready: $r.ready, total: $r.total}, status: $st } + (if $l == null then {} else { description: (($l.kind | ascii_downcase) + "/" + $l.name + ": " + ($l.ready | tostring) + " of " + ($l.desired | tostring) + " replicas available"), descriptionKey: "app.compositions.rollout.lagging", descriptionParams: {kind: ($l.kind | ascii_downcase), name: $l.name, ready: $l.ready, desired: $l.desired} } end)) else { title: .label, titleKey: .labelKey, status: $st } end ] }'
+    - forPath: current
+      expression: '${ (.rollout.stages // []) as $s | ([ range(0; ($s | length)) | select($s[.].state != "done") ] | .[0]) // ($s | length) }'
+  resourcesRefs:
+    items: []

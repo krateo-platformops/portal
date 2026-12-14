@@ -166,14 +166,14 @@ out = jq(lst, {'agentsError': [{'code': 500, 'message': 'etcdserver: request tim
                'servers': {'items': []}, **GATEWAY})
 _, prompt = ask(out['askHref'])
 check('list, failed Agent read -> asks about the error', prompt,
-      'The agent control plane could not be read: Agents (etcdserver: request timed out). Explain what that error '
+      'The agent control plane could not be read: Agents (the read timed out). Explain what that error '
       'means and what an administrator has to fix.')
 # Another read failing is stated FIRST, and the clean variant is never used.
 out = jq(lst, {'agents': {'items': [ORCH, agent('k8s-agent', READY)]}, 'modelsError': 'forbidden',
                'servers': {'items': []}, **healthy})
 _, prompt = ask(out['askHref'])
 check('list, a side read failed -> stated first', prompt.startswith(
-    'Some of the reads behind my agent control plane failed — ModelConfigs (forbidden); what is missing is missing for that reason.'), True)
+    'Some of the reads behind my agent control plane failed — ModelConfigs (access was denied); what is missing is missing for that reason.'), True)
 check('list, a side read failed -> no "All 2 are registered"', 'All 2 are' in prompt, False)
 
 many = [agent(f'a{i}', NOT_ACCEPTED) for i in range(10)]

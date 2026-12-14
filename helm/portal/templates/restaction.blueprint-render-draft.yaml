@@ -67,16 +67,17 @@ spec:
   {{/* 1. no ConfigMap named, or it could not be read (403/404) or holds no chart → that, as {error}; */}}
   {{/* 2. a service {error} or a transport failure → that; 3. the objects (+ valuesSchema, lookups). */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     (((.namespace // "") != "") and ((.name // "") != "")) as $named
     | ((try (.draft.data["chart.json"] | fromjson) catch null) // null) as $chart
     | (if ($named | not) then "no draft named — provide the ConfigMap's namespace and name"
-       elif (.draftError != null) then ("the draft chart could not be read: " + ((.draftError.message? // .draftError) | tostring))
+       elif (.draftError != null) then ("the draft chart could not be read (" + (.draftError | readCause) + ")")
        elif (($chart.rawTemplates // null) | type) != "object" then "the draft ConfigMap holds no chart (data[\"chart.json\"].rawTemplates)"
        else "" end) as $argErr
     | (.render // {}) as $r
     | ((($r.error // "") | tostring) as $svc
        | if $svc != "" then $svc
-         elif (.renderError != null) then (.renderError | tostring)
+         elif (.renderError != null) then ("the render service did not answer (" + (.renderError | readCause) + ")")
          else "" end) as $svcErr
     | (if $argErr != "" then $argErr else $svcErr end) as $err
     | ([ ($r.objects // [])[]

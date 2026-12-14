@@ -18,10 +18,6 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
-    {{/* NOT in the portal's admins-read ClusterRole, on purpose: who may read agent client requests is identity-lifecycle's deciders list, never every admin
-         (the same reason as the AccessRequests read). scripts/test-admins-read.py leaves it out because of these two annotations. */}}
-    "krateo.io/admin-read-exempt": "identity.krateo.io/agentclientrequests"
-    "krateo.io/admin-read-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
   api:
   - name: requests

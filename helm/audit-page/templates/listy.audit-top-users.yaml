@@ -18,7 +18,7 @@ spec:
     size: small
     split: false
     itemTemplate:
-      primaryText: '{name}'
+      primaryText: '{label}'
       navigateTo: '{href}'
       ellipsis: true
       bar:

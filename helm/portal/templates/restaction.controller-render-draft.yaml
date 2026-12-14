@@ -72,6 +72,7 @@ spec:
   {{/* 2. no answer from oasgen-render (not installed, disabled, too old, the body too large) → */}}
   {{/*    that sentence; 3. the CRDs, with every severity:error finding as a problem. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errtext: if type == "array" then (map(errtext) | join("; "))
                  elif type == "object" then ((.message // .error // tojson) | tostring)
                  else tostring end;
@@ -82,7 +83,7 @@ spec:
     (((.namespace // "") != "") and ((.name // "") != "")) as $named
     | ((try (.draft.data["draft.json"] | fromjson) catch null) // null) as $draft
     | (if ($named | not) then "no draft named — provide the ConfigMap's namespace and name"
-       elif (.draftError != null) then ("the controller draft could not be read: " + (.draftError | errtext))
+       elif (.draftError != null) then ("the controller draft could not be read (" + (.draftError | readCause) + ")")
        elif ($draft | type) != "object" then "the draft ConfigMap holds no controller draft (data[\"draft.json\"])"
        elif ((($draft.restDefinitions // null) | type) != "array") or (($draft.restDefinitions | length) == 0) then "the controller draft has no RestDefinition (data[\"draft.json\"].restDefinitions)"
        elif (($draft.oas // null) | type) != "object" then "the controller draft has no OAS documents (data[\"draft.json\"].oas)"
@@ -91,8 +92,8 @@ spec:
     | (if $argErr != "" then ""
        elif (.renderError != null) then
          ((.renderError | errtext) as $e
-          | if ($e | test("413|too large"; "i")) then "the controller draft is too large for oasgen-render: " + $e
-            else "Controller preview needs oasgen-render (oasgen-provider ≥0.25.0 with render.enabled): " + $e end)
+          | if ($e | test("413|too large"; "i")) then "the controller draft is too large for oasgen-render"
+            else "Controller preview needs oasgen-render (oasgen-provider ≥0.25.0 with render.enabled): " + (.renderError | readCause) end)
        elif ($r | type) != "object" or (($r.crds // null) | type) != "array" then
          "Controller preview needs oasgen-render (oasgen-provider ≥0.25.0 with render.enabled): the render service gave no CRDs"
        else "" end) as $svcErr

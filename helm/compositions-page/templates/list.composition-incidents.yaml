@@ -17,7 +17,7 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell — the composition */}}
   {{/* identity (route params) scopes which incidents this list resolves. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-incidents
     namespace: {{ $.Values.namespace }}
