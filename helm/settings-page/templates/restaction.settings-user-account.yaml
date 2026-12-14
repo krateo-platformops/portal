@@ -1,0 +1,41 @@
+{{/* The one account the /settings/users/{username}/group and /password pages are about. */}}
+{{/* Reads the same User CR list restaction.settings-users does (continueOnError, so a denied read */}}
+{{/* is an empty account, not an error page) and keeps the person it was asked for: their display */}}
+{{/* name for the page title, their current group for the Change group form, and the password */}}
+{{/* Secret their User CR points at, so Reset password writes THAT Secret and never guesses a name. */}}
+{{/* It reads no Secret. `.username` is the route's own username, echoed back as an extra. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-account
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: basicUsers
+      path: /apis/basic.authn.krateo.io/v1alpha1/users
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: basicUsersError
+      filter: >
+        [ .basicUsers.items[]?
+          | { name: (.metadata.name // ""),
+              displayName: (.spec.displayName // ""),
+              groups: (.spec.groups // []),
+              secretName: (.spec.passwordRef.name // ""),
+              secretKey: (.spec.passwordRef.key // "password") } ]
+  filter: >
+    (.username // "") as $u
+    | ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
+    | (([ $users[] | select(.name == $u) ] | first) // {}) as $a
+    | {
+      username: $u,
+      found: ($a.name != null),
+      displayName: (if ($a.displayName // "") != "" then $a.displayName else $u end),
+      group: (($a.groups // []) | first // "none"),
+      secretName: ($a.secretName // ""),
+      secretKey: ($a.secretKey // "password")
+    }

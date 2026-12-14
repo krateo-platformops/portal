@@ -35,6 +35,33 @@ spec:
     {{/* Row click → the user's access-detail page (CTA-audit S1: the Users table was a */}}
     {{/* dead-end — informational only, no drill-in). {user} = the username cell. */}}
     rowNavigateTo: /settings/access/{user}
+    {{/* ROW ACTIONS (SET-1): a kebab menu, one set for every row. Manage access is the row click made
+         visible; Change group and Reset password open their own route-only page (a Form needs the
+         person's name, and a modal cannot take the row); Delete is a confirmed, typed-name DELETE.
+         The three that change the account show only for a person who HAS one (a User CR): an SSO
+         identity known only by a grant has no group or password here to change. Disable sign-in is
+         not offered: the User resource has no disabled flag yet (waits on authn). */}}
+    rowActions:
+      - actionId: manage-access
+        label: Manage access
+        labelKey: app.settings.users.manage
+        icon: fa-user-shield
+      - actionId: change-group
+        label: Change group
+        labelKey: app.settings.users.change-group
+        icon: fa-users
+        visibleWhenKey: hasAccount
+      - actionId: reset-password
+        label: Reset password
+        labelKey: app.settings.users.reset-password
+        icon: fa-key
+        visibleWhenKey: hasAccount
+      - actionId: delete-user
+        label: Delete user
+        labelKey: app.settings.users.delete
+        icon: fa-trash
+        danger: true
+        visibleWhenKey: hasAccount
     columns:
     {{/* Column widths (portal UX review, Settings: "the nested users table's header is truncated").
          Measured on 057 at 1512px: nothing was clipped, but under fitContent the User column took
@@ -65,6 +92,66 @@ spec:
       titleKey: app.settings.users-columns.source
       minWidth: 100
     dataSource: []
+    actions:
+      navigate:
+        - id: manage-access
+          type: navigate
+          path: /settings/access/${user}
+        - id: change-group
+          type: navigate
+          path: /settings/users/${user}/group
+        - id: reset-password
+          type: navigate
+          path: /settings/users/${user}/password
+      rest:
+        {{/* Delete removes the account: the User CR, then the password Secret it points at. The
+             access grants the person holds are RoleBindings in other namespaces and are NOT removed
+             here; the confirmation says how many remain and where to take them away. The row's
+             user and secret name replace the sentinel names through payloadToOverride. */}}
+        - id: delete-user
+          type: rest
+          resourceRefId: delete-user
+          headers:
+            - 'Accept: application/json'
+          confirmation:
+            title: Delete {user}?
+            titleKey: app.settings.users.delete-confirm-title
+            titleParams:
+              user: ${user}
+            message: "{user} can no longer sign in: the account and its password are deleted. This cannot be undone."
+            messageKey: app.settings.users.delete-confirm-message
+            messageParams:
+              user: ${user}
+            alert:
+              type: warning
+              message: "{user} holds {grants} access grants. They are not removed: open Manage access and revoke them, or they apply again if the account is re-created."
+              messageKey: app.settings.users.delete-confirm-grants
+              messageParams:
+                user: ${user}
+                grants: ${grants}
+            okLabel: Delete user
+            okLabelKey: app.settings.users.delete
+            typeToConfirm:
+              value: ${user}
+          ops:
+            - resourceRefId: delete-user
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.user }'
+                - name: metadata.namespace
+                  value: {{ $.Release.Namespace | quote }}
+            - resourceRefId: delete-user-secret
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.secret }'
+                - name: metadata.namespace
+                  value: {{ $.Release.Namespace | quote }}
+          successMessage: User deleted
+          successMessageKey: app.settings.users.delete-success
+          errorMessage: The user could not be deleted. It may already be gone; the list refreshes on its own.
+          errorMessageKey: app.settings.users.delete-error
+          loading:
+            display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
@@ -72,10 +159,24 @@ spec:
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
           {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:(if ((.groups // [])|length) > 0 then (.groups|join(", ")) else "—" end)},
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
-          {valueKey:"source",kind:"jsonSchemaType",type:"string",stringValue:(.source // "")}
+          {valueKey:"source",kind:"jsonSchemaType",type:"string",stringValue:(.source // "")},
+          {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
+          {valueKey:"hasAccount",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) then "true" else "false" end)}
         ] ] }
   apiRef:
     name: settings-users
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+      - id: delete-user
+        apiVersion: basic.authn.krateo.io/v1alpha1
+        resource: users
+        name: select-a-user
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
+      - id: delete-user-secret
+        apiVersion: v1
+        resource: secrets
+        name: select-a-user
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE

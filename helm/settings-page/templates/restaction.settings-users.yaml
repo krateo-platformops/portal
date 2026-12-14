@@ -43,7 +43,8 @@ spec:
       errorKey: basicUsersError
       filter: >
         [ .basicUsers.items[]?
-          | { name: (.metadata.name // ""), groups: (.spec.groups // []) } ]
+          | { name: (.metadata.name // ""), groups: (.spec.groups // []),
+              secret: (.spec.passwordRef.name // "") } ]
     {{/* Managed access grants — RoleBindings the Access page created (label-selected, */}}
     {{/* cluster-wide list of the namespaced objects). The subject label (the grant count's */}}
     {{/* join key) and the raw User subject names (users known only by a grant). */}}
@@ -71,6 +72,7 @@ spec:
         | map(. as $u
               | { username: $u,
                   groups: ((([ $users[] | select(.name == $u) ] | first) | .groups) // []),
+                  secret: ((([ $users[] | select(.name == $u) ] | first) | .secret) // ""),
                   grants: ([ $grants[] | select(.subject == ($u | slug)) ] | length),
                   source: ([ (if any($crNames[]; . == $u) then "User CR" else empty end),
                              (if any($grantNames[]; . == $u) then "Grant" else empty end) ]

@@ -53,6 +53,7 @@ def user(name, groups=None):
            'metadata': {'name': name, 'namespace': NS}, 'spec': {'displayName': name}}
     if groups is not None:
         obj['spec']['groups'] = groups
+    obj['spec']['passwordRef'] = {'name': f'{name}-password', 'namespace': NS, 'key': 'password'}
     return obj
 
 
@@ -79,15 +80,15 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'grants': 0, 'source': 'User CR'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'grants': 0, 'source': 'User CR'}])
     expect(f, 'table rows', table(out, 'both read'), [
-        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant'},
-        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR'},
-        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant'},
-        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR'}])
+        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false'},
+        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true'},
+        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true'},
+        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true'}])
     return f
 
 
@@ -113,7 +114,7 @@ def check_no_secret_is_read():
            [st['name'] for st in ra['spec']['api'] if 'secrets' in (st.get('path') or '')
             or (st.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     cols = [c['valueKey'] for c in CHART.get('Table', RA)['spec']['widgetData']['columns']]
-    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])
+    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])  # secret and hasAccount are cells, not columns
     return f
 
 
@@ -180,6 +181,63 @@ def check_admins_group_asks_a_second_confirmation():
     return f
 
 
+def check_user_row_actions():
+    """SET-1: each Users row offers Manage access, Change group, Reset password and Delete. The three that change an
+    account show only for a person with a User CR (an SSO identity known by a grant has nothing to change here); Delete asks
+    for the person's name to be typed, names the grants that stay, removes the User then the Secret it points at, and the
+    two pages the other actions open are routed."""
+    f = []
+    wd = CHART.get('Table', RA)['spec']['widgetData']
+    acts = {a['actionId']: a for a in wd['rowActions']}
+    expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'delete-user'])
+    expect(f, 'Manage access is always offered', acts['manage-access'].get('visibleWhenKey'), None)
+    expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user')], ['hasAccount'] * 3)
+    nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
+    expect(f, 'navigate paths', nav, {'manage-access': '/settings/access/${user}', 'change-group': '/settings/users/${user}/group',
+                                      'reset-password': '/settings/users/${user}/password'})
+    delete = [a for a in wd['actions']['rest'] if a['id'] == 'delete-user'][0]
+    conf = delete.get('confirmation') or {}
+    expect(f, 'delete types the name', (conf.get('typeToConfirm') or {}).get('value'), '${user}')
+    if '${grants}' not in str(conf.get('alert', {}).get('messageParams')):
+        f.append('the delete confirmation does not name how many grants the person holds')
+    refs = {r['id']: (r['resource'], r['verb']) for r in CHART.get('Table', RA)['spec']['resourcesRefs']['items']}
+    expect(f, 'delete writes', [(o['resourceRefId'], refs[o['resourceRefId']]) for o in delete['ops']],
+           [('delete-user', ('users', 'DELETE')), ('delete-user-secret', ('secrets', 'DELETE'))])
+    for path in ('group', 'password'):
+        page = CHART.get('Flex', f'page-settings-user-{path}')
+        expect(f, f'{path} page route', page['metadata']['annotations']['krateo.io/nav-path'], f'/settings/users/{{username}}/{path}')
+    return f
+
+
+def check_user_account_and_forms():
+    """The pages behind Change group and Reset password: the account RA keeps the one person asked for (their current group
+    and the Secret their User CR names, never a guess), the group form offers the add-user form's own options and routes
+    admins to its own confirmation, and the password form writes the Secret the CR points at."""
+    f = []
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
+    expect(f, 'account', out, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs',
+                               'secretName': 'cyberjoker-password', 'secretKey': 'password'})
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'nobody'})
+    expect(f, 'an unknown person is not found', out['found'], False)
+    create = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
+    group = CHART.get('Form', 'settings-user-group')['spec']['widgetData']
+    expect(f, 'group options are the add-user form\'s', group['schema']['properties']['group']['enum'], create['schema']['properties']['group']['enum'])
+    expect(f, 'group form selector', group['submitActionSelector'], dict(create['submitActionSelector'], map={k: 'submit-admin' for k in create['submitActionSelector']['map']}))
+    acts = {a['id']: a for a in group['actions']['rest']}
+    if 'cluster-admin' not in acts['submit-admin']['confirmation']['message']:
+        f.append('the admins confirmation does not state cluster-admin')
+    expect(f, 'both group submits patch the same ops', acts['submit']['ops'], acts['submit-admin']['ops'])
+    for a in acts.values():
+        if 'confirmation' not in a:
+            f.append(f'{a["id"]} carries no confirmation')
+    pw = CHART.get('Form', 'settings-user-password')['spec']['widgetData']
+    p = pw['schema']['properties']['password']
+    expect(f, 'password is masked', (p.get('format'), p.get('writeOnly')), ('password', True))
+    if 'confirmation' not in pw['actions']['rest'][0]:
+        f.append('reset password carries no confirmation')
+    return f
+
+
 # The retired panel: its Card, its Table and the RESTAction both were named after.
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
@@ -241,7 +299,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
-          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation]
+          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
+          check_user_row_actions, check_user_account_and_forms]
 
 
 def main():

@@ -1,0 +1,106 @@
+{{/* Change a user's group (SET-1). Patches the one `spec.groups` of the User CR; nothing else of the
+     account is touched. GROUPS IS THE DANGEROUS FIELD (see form.settings-user-create): Group/admins
+     is bound to ClusterRole/cluster-admin, so choosing it submits through `submit-admin`, the same
+     PATCH behind a confirmation that spells that out. Every other choice keeps `submit`, which has
+     its own plain confirmation (a group change is not silent either). The options are the add-user
+     form's, so the two never offer different things. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-group
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username]
+  apiRef:
+    name: settings-user-account
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    submitActionSelector:
+      field: group
+      default: submit
+      map:
+        {{ include "settings.userGroup.adminsLabel" . | quote }}: submit-admin
+    propertiesToHide: [username]
+    buttonConfig:
+      primary:
+        label: Change group
+        labelKey: app.settings.user-group.submit
+      secondary:
+        label: Cancel
+        labelKey: app.settings.user-create.cancel
+        navigateTo: /settings
+    schema:
+      type: object
+      required: [group]
+      properties:
+        username:
+          type: string
+        group:
+          type: string
+          title: Group
+          titleKey: app.settings.user-fields.group-title
+          description: "Least privilege by default. Neither named option is read-only: 'devs' can CREATE compositions in demo-system, and 'admins' grants FULL CLUSTER ADMINISTRATOR rights (Group/admins is bound to ClusterRole/cluster-admin). Pick 'admins' only for someone who should administer the whole cluster."
+          descriptionKey: app.settings.user-fields.group-description
+          enum:
+{{ include "settings.userGroup.options" . | indent 12 }}
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: patch-user
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          confirmation:
+            title: Change this person's group?
+            titleKey: app.settings.user-group.confirm-title
+            message: The new group applies the next time they sign in. What they can do changes with it.
+            messageKey: app.settings.user-group.confirm-message
+            okLabel: Change group
+            okLabelKey: app.settings.user-group.submit
+          successMessage: Group changed. It applies the next time they sign in.
+          successMessageKey: app.settings.user-group.success
+          errorMessage: The group could not be changed. Check that the account still exists, then try again.
+          errorMessageKey: app.settings.user-group.error
+          loading:
+            display: true
+          ops:
+{{ include "settings.userGroup.ops" . | indent 12 }}
+        - id: submit-admin
+          type: rest
+          resourceRefId: patch-user
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          confirmation:
+            title: Make this account a cluster administrator?
+            titleKey: app.settings.user-create.admins-confirm-title
+            message: The admins group is bound to cluster-admin. This person will be able to read and change every resource in the cluster, Secrets included, and to give the same rights to others.
+            messageKey: app.settings.user-create.admins-confirm-message
+            alert:
+              type: warning
+              message: Only continue for someone who should administer the whole cluster. For anyone else, go back and choose devs or none.
+              messageKey: app.settings.user-create.admins-confirm-alert
+            okLabel: Make administrator
+            okLabelKey: app.settings.user-group.admins-confirm-ok
+          successMessage: Group changed. It applies the next time they sign in.
+          successMessageKey: app.settings.user-group.success
+          errorMessage: The group could not be changed. Check that the account still exists, then try again.
+          errorMessageKey: app.settings.user-group.error
+          loading:
+            display: true
+          ops:
+{{ include "settings.userGroup.ops" . | indent 12 }}
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { username: .username, group: (if .group == "admins" then {{ include "settings.userGroup.adminsLabel" . | quote }} elif .group == "devs" then {{ include "settings.userGroup.devsLabel" . | quote }} else {{ include "settings.userGroup.noneLabel" . | quote }} end) } }'
+  resourcesRefs:
+    items:
+      - id: patch-user
+        apiVersion: basic.authn.krateo.io/v1alpha1
+        resource: users
+        name: select-a-user
+        namespace: {{ $.Release.Namespace }}
+        verb: PATCH

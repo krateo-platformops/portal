@@ -1,0 +1,23 @@
+{{/* The /settings/users/{username}/group page header: names the person. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-group-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username]
+  apiRef:
+    name: settings-user-account
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Change group for {user}"
+    titleKey: app.settings.user-group.title
+    subtitle: "Sets the one group this account belongs to. It takes effect the next time they sign in."
+    subtitleKey: app.settings.user-group.subtitle
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { user: (.displayName // .username // "") } }'
+  resourcesRefs:
+    items: []
