@@ -210,14 +210,48 @@ def check_user_row_actions():
     return f
 
 
+def check_reset_password_never_leaks():
+    """The new password a person types is sent in ONE place: the stringData of the Secret PATCH. It is masked as typed and in
+    the confirmation (format password, writeOnly), is not an initial value, and appears in no message, confirmation text,
+    navigation path or template expression, so it cannot reach a toast, a refusal's Details, a URL or a log line."""
+    import json as _json
+    f = []
+    form = CHART.get('Form', 'settings-user-password')['spec']
+    wd = form['widgetData']
+    pw = wd['schema']['properties']['password']
+    expect(f, 'masked and write-only', (pw.get('format'), pw.get('writeOnly')), ('password', True))
+    act = wd['actions']['rest'][0]
+    ops = act['ops']
+    expect(f, 'one write, to the Secret', [(o['resourceRefId'], o['payload']['kind']) for o in ops], [('patch-password', 'Secret')])
+    where = [o['name'] for o in ops[0]['payloadToOverride'] if 'password' in _json.dumps(o['value'])]
+    expect(f, 'the password is read by stringData only', where, ['stringData'])
+    outside_ops = _json.dumps({k: v for k, v in act.items() if k != 'ops'})
+    if '.json.password' in outside_ops:
+        f.append('a message or confirmation reads the typed password')
+    for key in ('successMessage', 'errorMessage'):
+        if '${' in act[key]:
+            f.append(f'{key} is computed: it could carry the typed value')
+    if any(k in _json.dumps(form.get('widgetDataTemplate')) for k in ('.password', 'password:')):
+        f.append('a template expression reads the password')
+    if (wd.get('initialValues') or {}).get('password') is not None:
+        f.append('the password has an initial value')
+    for nav in (wd['buttonConfig'].get('secondary') or {}).get('navigateTo', ''), :
+        if '${' in nav or '{' in nav:
+            f.append('the Cancel path takes a value from the form')
+    return f
+
+
 def check_user_account_and_forms():
     """The pages behind Change group and Reset password: the account RA keeps the one person asked for (their current group
     and the Secret their User CR names, never a guess), the group form offers the add-user form's own options and routes
     admins to its own confirmation, and the password form writes the Secret the CR points at."""
     f = []
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
-    expect(f, 'account', out, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs',
+    expect(f, 'account', out, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
                                'secretName': 'cyberjoker-password', 'secretKey': 'password'})
+    many = {'items': [user('multi', ['tenants', 'devs'])]}
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': many}, {'username': 'multi'})
+    expect(f, 'a group the form does not offer is carried, not dropped', (out['group'], out['otherGroups']), ('devs', ['tenants']))
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'nobody'})
     expect(f, 'an unknown person is not found', out['found'], False)
     create = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
@@ -369,7 +403,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks,
           check_unread_lists_are_said, check_access_page_is_navigable]
 
 
