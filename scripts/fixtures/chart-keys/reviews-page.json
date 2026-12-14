@@ -5,22 +5,22 @@
     },
     "Alert/reviews-banner": {
       "description": [
-        "app.reviews.banner.denied.body",
-        "app.reviews.banner.failed.body",
-        "app.reviews.banner.norun-ask.body",
-        "app.reviews.banner.norun.body",
-        "app.reviews.banner.notinstalled.body",
-        "app.reviews.banner.partial.body",
-        "app.reviews.banner.running-step.body",
-        "app.reviews.banner.running.body"
+        "app.reviews.banner-denied.body",
+        "app.reviews.banner-failed.body",
+        "app.reviews.banner-norun-ask.body",
+        "app.reviews.banner-norun.body",
+        "app.reviews.banner-notinstalled.body",
+        "app.reviews.banner-partial.body",
+        "app.reviews.banner-running-step.body",
+        "app.reviews.banner-running.body"
       ],
       "title": [
-        "app.reviews.banner.denied.title",
-        "app.reviews.banner.failed.title",
-        "app.reviews.banner.norun.title",
-        "app.reviews.banner.notinstalled.title",
-        "app.reviews.banner.partial.title",
-        "app.reviews.banner.running.title"
+        "app.reviews.banner-denied.title",
+        "app.reviews.banner-failed.title",
+        "app.reviews.banner-norun.title",
+        "app.reviews.banner-notinstalled.title",
+        "app.reviews.banner-partial.title",
+        "app.reviews.banner-running.title"
       ]
     },
     "BarChart/reviews-trend": {
