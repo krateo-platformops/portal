@@ -869,7 +869,7 @@ def check_request_page(chart):
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
     # Pending: Zendesk's word, who it waits for, and that replies cannot be sent from here.
     d, ex, _ = detail(chart, zr('zr-p', conditions=FILED, zid=4821, zstatus='pending', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z',
-                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')))
+                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')), name='zr-p')
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
     expect(f, 'pending: who it waits for, replies cannot be sent', (d['alert']['title'], 'support account' in d['alert']['description'], 'cannot be read or sent' in d['alert']['description'], al['titleKey']),
            ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request-pending.title'))
@@ -948,7 +948,7 @@ def check_request_read_is_gated_and_as_the_caller(chart):
     _, _, dialled = detail(chart, obj=None, name='', ns='')
     expect(f, 'no route params, nothing dialled (prewarm)', dialled, [])
     _, _, dialled = detail(chart, obj=zr('zr-a'))
-    expect(f, 'the one read', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a'])
+    expect(f, 'the two reads: the request, then its replies, both as the caller', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a'])
     step = chart.get('RESTAction', 'zendesk-request')['spec']['api'][0]
     expect(f, 'a request is read with the caller\'s own credential', ('userAccessFilter' in step, 'endpointRef' in step), (False, False))
     for ra, res, ver in [('zendesk-requests', 'zendeskrequests', ZAPI), ('request-raise-context', 'zendeskrequestconfigurations', ZCFG)]:
@@ -972,7 +972,7 @@ def check_ticket_desk_is_gone(chart):
            [(d['metadata']['name'], d['metadata'].get('annotations', {}).get('helm.sh/resource-policy')) for d in nss],
            [('krateo-service-desk', 'keep')])
     seen = set(re.findall(GROUP.replace('.', r'\.') + r'/[a-z0-9]+', text))
-    expect(f, 'the Zendesk apiVersions across the chart are the defines\' two', seen, {ZAPI, ZCFG})
+    expect(f, 'the Zendesk apiVersions across the chart are the defines\' three (request, configuration, comments)', seen, {ZAPI, ZCFG, GROUP + '/v1'})
     expect(f, 'the configuration is read at its own version, never the request\'s',
            [x for x in re.findall(r'/apis/[^"\' ]*zendeskrequestconfigurations', text)], [f'/apis/{ZCFG}/zendeskrequestconfigurations'])
     expect(f, 'ZendeskRequest is v2 and its Configuration v1alpha1 (zendesk-kog 0.2.1 assets; confirm on the served CRDs)',
