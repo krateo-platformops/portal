@@ -881,7 +881,7 @@ def check_request_page(chart):
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
     # Pending: Zendesk's word, who it waits for, and that replies cannot be sent from here.
     d, ex, _ = detail(chart, zr('zr-p', conditions=FILED, zid=4821, zstatus='pending', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z',
-                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')))
+                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')), name='zr-p')
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
     expect(f, 'pending: who it waits for, replies cannot be sent', (al['title'], 'support account' in al['description'], 'cannot be read or sent' in al['description'], al['titleKey']),
            ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request.pending.title'))
@@ -1018,7 +1018,7 @@ def check_raised_from_an_incident(chart):
            ('acme-retail', {'name': 'zendesk-acme', 'namespace': 'acme-retail'}))
     expect(f, 'every label value fits', all(len(v) <= 63 for v in body['metadata']['labels'].values()), True)
     keyed = chart.get('Form', 'request-new')['spec'].get('keyExtras')
-    expect(f, 'each incident\'s form is its own cache cell', sorted(keyed or []), ['incidentName', 'incidentNamespace'])
+    expect(f, 'each incident\'s form is its own cache cell', sorted(keyed or []), ['body', 'incidentName', 'incidentNamespace', 'subject'])
     # Several configurations: the select, as on the plain form.
     out, _ = resolve(chart, 'request-raise-context', {'configs': configs(('a', 'za'), ('b', 'zb')), 'incident': incident_obj()}, ex)
     expect(f, 'several: the Organisation select comes first', list(json.loads(out['stringSchema'])['properties'])[0], 'organisation')
