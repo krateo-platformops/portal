@@ -11,7 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, source, state, view]
   widgetData:
-    label: Which blueprint do I need for what I want to build?
+    label: Which blueprint do I need?
     labelKey: app.dashboard.first-visit.help-which
     intent: agentiko
     block: true
@@ -21,6 +21,6 @@ spec:
       navigate:
         - id: ask
           type: navigate
-          path: /dashboard?ask=Which%20blueprint%20do%20I%20need%20for%20what%20I%20want%20to%20build%3F
+          path: /dashboard?ask=Which%20blueprint%20do%20I%20need%3F
   resourcesRefs:
     items: []

@@ -11,7 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, source, state, view]
   widgetData:
-    label: Help me fill in the values for my first composition
+    label: Help me fill in my first composition
     labelKey: app.dashboard.first-visit.help-first
     intent: agentiko
     block: true
@@ -21,6 +21,6 @@ spec:
       navigate:
         - id: ask
           type: navigate
-          path: /dashboard?ask=Help%20me%20fill%20in%20the%20values%20for%20my%20first%20composition
+          path: /dashboard?ask=Help%20me%20fill%20in%20my%20first%20composition
   resourcesRefs:
     items: []

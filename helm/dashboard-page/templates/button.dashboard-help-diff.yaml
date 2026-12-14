@@ -11,7 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, source, state, view]
   widgetData:
-    label: What is the difference between a blueprint and a composition?
+    label: What is a composition?
     labelKey: app.dashboard.first-visit.help-diff
     intent: agentiko
     block: true
@@ -21,6 +21,6 @@ spec:
       navigate:
         - id: ask
           type: navigate
-          path: /dashboard?ask=What%20is%20the%20difference%20between%20a%20blueprint%20and%20a%20composition%3F
+          path: /dashboard?ask=What%20is%20a%20composition%3F
   resourcesRefs:
     items: []
