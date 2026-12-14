@@ -1,0 +1,76 @@
+{{/* THE BLUEPRINT BUILDER'S FIRST-USE STATE (BLD-2, board BuildersHub): nothing built yet and no draft, so instead of "Nothing has */}}
+{{/* been built" the card says how a blueprint gets from the builder to tenants in three steps, and links the builder guide when */}}
+{{/* one is configured (`builderGuideUrl`; empty = no link, never a dead one). card.builder-list-card mounts it in place of the */}}
+{{/* empty line when the overview counts nothing at all, with no search and no failed read. */}}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-builder-first-use
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{- include "builders.overviewReader" (dict "ctx" $ "key" "blueprint") | nindent 2 }}
+  widgetData:
+    title: Build your first blueprint
+    titleKey: app.builders.first-use.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - steps
+      - buttons
+    items:
+      - resourceRefId: blueprint-builder-first-use-steps
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "blueprint-builder-first-use-steps" } ] + (if (.guideUrl // "") != "" then [ { resourceRefId: "blueprint-builder-guide" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-first-use-steps" "resource" "steps") | nindent 6 }}
+      {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-guide" "resource" "buttons") | nindent 6 }}
+---
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-builder-first-use-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    orientation: horizontal
+    size: small
+    current: 0
+    items:
+    - { eyebrow: Step 1, eyebrowKey: app.builders.first-use.step-1, title: Compose, titleKey: app.builders.first-use.compose, description: Start from an outcome, such as a database or a virtual machine, not a single resource., descriptionKey: app.builders.first-use.compose-description }
+    - { eyebrow: Step 2, eyebrowKey: app.builders.first-use.step-2, title: Publish, titleKey: app.builders.first-use.publish, description: It opens a change request. Nothing merges without review., descriptionKey: app.builders.first-use.publish-description }
+    - { eyebrow: Step 3, eyebrowKey: app.builders.first-use.step-3, title: Install and onboard, titleKey: app.builders.first-use.onboard, description: Install it, then validate, test and approve it before tenants see it., descriptionKey: app.builders.first-use.onboard-description }
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-builder-guide
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{- include "builders.overviewReader" (dict "ctx" $ "key" "blueprint") | nindent 2 }}
+  widgetData:
+    label: Read the builder guide
+    labelKey: app.builders.first-use.guide
+    type: default
+    size: middle
+    clickActionId: guide
+    actions:
+      navigate:
+        - id: guide
+          type: navigate
+          path: /blueprint-builder
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "guide", type: "navigate", path: (.guideUrl // "/blueprint-builder") } ] } }'
+  resourcesRefs:
+    items: []

@@ -2,6 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "builderGuideUrl": {
+      "description": "The URL of the builder guide the Blueprint Builder's first-use state links. Empty: no link is shown. The installer declares it as componentValues['portal'].docs.builderGuideUrl. No schema default: the chart default lives in values.yaml.",
+      "title": "builderGuideUrl",
+      "type": "string"
+    },
     "marketplace": {
       "description": "Where these pages read the blueprint/operator catalog, read in the release namespace. MUST match the portal chart's marketplace.source.",
       "properties": {

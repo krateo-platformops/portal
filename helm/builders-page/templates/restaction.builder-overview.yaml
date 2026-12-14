@@ -82,11 +82,11 @@ spec:
       def clean: str | split("\n")[0] | sub("\\s*[{<\\[].*$"; "") | sub("[\\s:;,.-]+$"; "") | if length > 140 then .[0:139] + "…" else . end;
       def failedBecause($fallback): (.reason // "" | clean) as $r | if $r == "" then $fallback else ($r[0:1] | ascii_upcase) + $r[1:] + "." end;
       .
-    | [ "failed", "action", "ready", "draft", "review", "merged", "live", "closed" ] as $order
-    | [ "failed", "action", "ready", "draft" ] as $attention
-    | { failed: "Failed", action: "Needs a step", ready: "Ready to publish", draft: "Draft", review: "Change request open",
+    | [ "failed", "action", "onboard", "ready", "draft", "review", "merged", "live", "closed" ] as $order
+    | [ "failed", "action", "onboard", "ready", "draft" ] as $attention
+    | { failed: "Failed", action: "Needs a step", onboard: "To onboard", ready: "Ready to publish", draft: "Draft", review: "Change request open",
         merged: "Merged", live: $cfg.live, closed: "Closed" } as $names
-    | { failed: "fa-triangle-exclamation", action: "fa-circle-exclamation", ready: "fa-paper-plane", draft: "fa-pen",
+    | { failed: "fa-triangle-exclamation", action: "fa-circle-exclamation", onboard: "fa-clipboard-check", ready: "fa-paper-plane", draft: "fa-pen",
         review: "fa-code-pull-request", merged: "fa-code-merge", live: "fa-circle-check", closed: "fa-circle-xmark" } as $icons
     | $cfg.colors as $colors
     | now as $now
@@ -179,7 +179,7 @@ spec:
            | (.chart // "") as $chart
            | ($approvedNames | index($chart) != null) as $approved
            | ($bk == "live" and $recsKnown and ($approved | not)) as $toOnboard
-           | { name: $chart, recordName: "", bucket: (if $toOnboard then "action" else $bk end),
+           | { name: $chart, recordName: "", bucket: (if $toOnboard then "onboard" else $bk end),
                label: (if $toOnboard then "To onboard"
                        elif $bk == "action" then (if $mergeUnknown then "Closed · install if merged" else "To install" end)
                        elif .status == "In review" then "Change request open" else (.status // "") end),
@@ -203,9 +203,8 @@ spec:
                cta: (if $toOnboard then "Onboard" elif $bk == "action" then "Install" elif $bk == "live" then "Open blueprint" elif $bk == "failed" then "See why"
                      elif (.url // "") != "" then "Open change request" else "Open" end),
                # THE CERTIFICATION PATH, as far as it is known: Published (a registered blueprint), Approved here (an
-               # approved onboarding record), Krateo certified (no evidence exists yet: said as "not checked", never as no).
-               path: (if $bk == "live" then (if $approved then "Approved here" elif $recsKnown then "Community, onboarding" else "Registered" end) + " · certification not checked"
-                      else "Community" end),
+               # approved onboarding record), Krateo certified (no evidence exists yet: not shown).
+               path: (if $bk == "live" then (if $approved then "Approved here" elif $recsKnown then "Onboarding" else "Registered" end) else "Community" end),
                ns: (.ns // ""),
                ref: (.pr // ""), next: (.next // ""), detail: (.version // ""), draft: false } ]
        else
@@ -282,12 +281,13 @@ spec:
         if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open {age:" + ($oldestReview | todate) + "}" end)
         elif $c == "readyDrafts" then n($counts.ready; "ready to publish"; "ready to publish")
         elif $c == "merged" then n($mergedIn; "merged"; "merged") + " in " + $rangeText
-        elif $c == "market" then n([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
+        elif $c == "market" then n([ $rows[] | select((.bucket | IN("live", "onboard")) and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
         elif $c == "kinds" then "serving every kind they define"
         else $c end;
       .
     | {
         builder: $cfg.key,
+        guideUrl: {{ ($.Values.builderGuideUrl | default "") | quote }},
         state: $state,
         stateValid: $stateValid,
         range: $range,
@@ -301,7 +301,7 @@ spec:
         more: (if ($shown | length) > $cap then (($shown | length) - $cap) else 0 end),
         stats: [ $cfg.tiles[]
                  | ([ .states[] as $s | ($counts[$s] // 0) ] | add) as $v
-                 | (.tone | IN("failed", "action", "ready")) as $alarming
+                 | (.tone | IN("failed", "action", "onboard", "ready")) as $alarming
                  | { title: .title,
                      tone: (if $unread then "unread" else .tone end),
                      route: (if $unread then ""
@@ -319,9 +319,9 @@ spec:
         viewChips: ([ { label: "Summary", active: ($view == ""), route: href(if $explicit then $state else "attention" end; $range; "") },
                       { label: "Full list", active: $tableView, route: href(if $explicit then $state else "all" end; $range; "table") } ]
                     + [ $cfg.views[] | { label, active: ($view == .key), route: href(if $explicit then $state else "attention" end; $range; .key) } ]),
-        cardsHead: [ $first[] | select(.order < 2) | card ],
+        cardsHead: [ $first[] | select(.order < 3) | card ],
         cardsDrafts: [ $first[] | select(.draft) | card ],
-        cardsTail: [ $first[] | select(.order >= 4) | card ],
+        cardsTail: [ $first[] | select(.order >= 5) | card ],
         table: [ $shown[] | { name, label, color,
                               why: (if .bucket == "failed" then (.description // "") else "" end),
                               meta, next, ref, at, mergedAt, href,
@@ -332,7 +332,7 @@ spec:
         ttm: $ttm,
         rangeText: $rangeText,
         ttmText: (if $ttmAll == null then "no merge in " + $rangeText else "median " + (($ttmAll * 86400) | durlabel) + " in " + $rangeText end),
-        waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
+        waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "onboard", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
                   | map({ name, why: (.label + " · {age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
                     elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + $readCause + "). Reload the page, or ask an administrator for access."

@@ -19,6 +19,10 @@ spec:
     size: small
     rowNavigateTo: '{href}'
     {{- if eq $key "blueprint" }}
+    {{/* THE BLUEPRINT TABLE IS NARROWER than the others (BLD-2): Why folds into Details (a failed row shows why it failed there),
+         Ref and Merged leave (the change request's number and date are on its card and its page), so the certification path and the
+         step button fit beside the name at laptop width. The Status chip uses the short labels "To publish" and "In review" here
+         (the cards and chips keep the long ones) so it is not cut off on a phone. */}}
     {{/* ONE NEXT-STEP BUTTON PER ROW (BLD-2, board BuildersHub change 4). A row's step is a button with its own label
          where the step is a route of this portal: Resume or Publish (a draft), Install, Onboard, Open blueprint. Each
          is drawn only on the rows whose `show…` cell says so (visibleWhenKey), so a row has one button. The path puts
@@ -48,9 +52,11 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.builders.column.status
+    {{- if ne $key "blueprint" }}
     - valueKey: why
       title: Why
       titleKey: app.builders.column.why
+    {{- end }}
     - valueKey: meta
       title: Details
       titleKey: app.builders.column.details
@@ -62,19 +68,23 @@ spec:
     - valueKey: next
       title: Next step
       titleKey: app.builders.column.next-step
+    {{- if ne $key "blueprint" }}
     - valueKey: ref
       title: Ref
       titleKey: app.builders.column.ref
+    {{- end }}
     - valueKey: at
       title: Updated
       titleKey: app.builders.column.updated
+    {{- if ne $key "blueprint" }}
     - valueKey: merged
       title: Merged
       titleKey: app.builders.column.merged
+    {{- end }}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.table // [])[] | (.cta // "") as $cta | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"status",kind:"tag",stringValue:(.label // ""),color:(.color // "gray")}, {valueKey:"why",kind:"jsonSchemaType",type:"string",stringValue:(.why // "")}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:(.meta // ""),color:"gray"}, {{- if eq $key "blueprint" }} {valueKey:"path",kind:"jsonSchemaType",type:"string",stringValue:(.path // ""),color:"gray"}, {valueKey:"showResume",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Resume" then "true" else "false" end)}, {valueKey:"showPublish",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Publish" then "true" else "false" end)}, {valueKey:"showInstall",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Install" then "true" else "false" end)}, {valueKey:"showOnboard",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Onboard" then "true" else "false" end)}, {valueKey:"showOpenBlueprint",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open blueprint" then "true" else "false" end)}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"recordName",kind:"jsonSchemaType",type:"string",stringValue:(.recordName // "")}, {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open change request" or $cta == "See why" or $cta == "Open" then $cta else "" end)}, {{- else }} {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(.next // "")}, {{- end }} {valueKey:"ref",kind:"jsonSchemaType",type:"string",stringValue:(.ref // ""),color:"gray"}, {valueKey:"at",kind:"jsonSchemaType",type:"string",stringValue:(.at // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:(.href // "")} ] ] }'
+    expression: '${ [ (.table // [])[] | (.cta // "") as $cta | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"status",kind:"tag",stringValue:({{- if eq $key "blueprint" }}({ "Ready to publish": "To publish", "Change request open": "In review" }[.label // ""] // .label // ""){{- else }}(.label // ""){{- end }}),color:(.color // "gray")}, {valueKey:"why",kind:"jsonSchemaType",type:"string",stringValue:(.why // "")}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:({{- if eq $key "blueprint" }}(if (.why // "") != "" then .why else (.meta // "") end){{- else }}(.meta // ""){{- end }}),color:"gray"}, {{- if eq $key "blueprint" }} {valueKey:"path",kind:"jsonSchemaType",type:"string",stringValue:(.path // ""),color:"gray"}, {valueKey:"showResume",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Resume" then "true" else "false" end)}, {valueKey:"showPublish",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Publish" then "true" else "false" end)}, {valueKey:"showInstall",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Install" then "true" else "false" end)}, {valueKey:"showOnboard",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Onboard" then "true" else "false" end)}, {valueKey:"showOpenBlueprint",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open blueprint" then "true" else "false" end)}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"recordName",kind:"jsonSchemaType",type:"string",stringValue:(.recordName // "")}, {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open change request" or $cta == "See why" or $cta == "Open" then $cta else "" end)}, {{- else }} {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(.next // "")}, {{- end }} {valueKey:"ref",kind:"jsonSchemaType",type:"string",stringValue:(.ref // ""),color:"gray"}, {valueKey:"at",kind:"jsonSchemaType",type:"string",stringValue:(.at // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:(.href // "")} ] ] }'
   resourcesRefs:
     items: []
 {{- end }}

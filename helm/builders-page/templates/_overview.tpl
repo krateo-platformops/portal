@@ -21,6 +21,7 @@
      colour with every row, figure and slice, so cards, table, figures and donut cannot disagree):
        failed  red    a publish that failed, or a controller whose RestDefinition is failing;
        action  orange a person's step is due: install, register, or configure credentials;
+       onboard orange a registered blueprint nobody approved here yet: validate, test, approve (Blueprint Builder);
        ready   olive  a draft previewed and not yet published;
        draft   gray   a draft not previewed yet;
        review  blue   a change request open (on screen "Change request open", never PR: GitLab
@@ -55,10 +56,11 @@ blueprint:
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
-    - { title: Needs a step, states: [action], tone: action, caption: "to install or onboard" }
+    - { title: To install, states: [action], tone: action, caption: "merged, not installed yet" }
+    - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
     - { title: Change request open, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
-    - { title: Registered, states: [live], tone: live, caption: "market" }
+    - { title: Registered, states: [live, onboard], tone: live, caption: "market" }
 controller:
   source: controllerDeliverables
   draftKind: controller
@@ -79,7 +81,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
+{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params

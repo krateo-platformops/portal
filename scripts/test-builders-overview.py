@@ -261,7 +261,7 @@ def check_figures():
            ('1', '0 ready to publish'))
     expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: the step figure keeps its whole caption', bp['Needs a step']['caption'], 'to install or onboard')
+    expect(f, 'blueprint: the step figures keep their whole captions', (bp['To install']['caption'], bp['To onboard']['caption']), ('merged, not installed yet', 'registered, not approved here'))
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
 
@@ -502,7 +502,7 @@ def check_what_the_review_asked():
            ('Closed · install if merged', 'Install if merged', ''))
     expect(f, '... and its card does not say Merged',
            next(c for c in rows(out) if c['name'] == 'maybe-bp')['description'].startswith('Closed, and the provider does not report'), True)
-    tile = next(s for s in out['stats'] if s['title'] == 'Needs a step')
+    tile = next(s for s in out['stats'] if s['title'] == 'To install')
     expect(f, 'a non-zero step stands out', (tile['value'], tile['color'], tile['highlight']), ('2', 'orange', True))
     page = overview('portal', {'state': 'all'}, publishes=pubs, prs=prs)
     expect(f, 'a page closed with no merge reported is not counted merged',
@@ -549,18 +549,18 @@ def check_onboarding_and_the_next_step():
     expect(f, 'records read, no approval: registered is to onboard, with Onboard and its route',
            (known['kafka-topic']['label'], known['kafka-topic']['cta'], known['kafka-topic']['href']),
            ('To onboard', 'Onboard', '/blueprints/onboard?name=kafka-topic'))
-    expect(f, 'to onboard is a step due: orange and counted as one',
-           (known['kafka-topic']['color'], run({'items': []})['counts']['action']), ('orange', 1))
-    expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Community, onboarding · certification not checked')
+    expect(f, 'to onboard is its own state: orange and counted as one, still counted as registered',
+           (known['kafka-topic']['color'], run({'items': []})['counts']['onboard'], [s['value'] for s in run({'items': []})['stats'] if s['title'] == 'Registered']), ('orange', 1, ['1']))
+    expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Onboarding')
     approved = by_name(run({'items': [rec('kafka-topic', True)]}))
     expect(f, 'approved here: still registered, green, path says so, one button to open it',
            (approved['kafka-topic']['label'], approved['kafka-topic']['color'], approved['kafka-topic']['cta'], approved['kafka-topic']['path'], approved['kafka-topic']['ns']),
-           ('Registered', 'green', 'Open blueprint', 'Approved here · certification not checked', tbi.NS))
+           ('Registered', 'green', 'Open blueprint', 'Approved here', tbi.NS))
     # The records could not be read: no claim either way (the fixture's default has no records step at all).
     unread = by_name(tbi.resolve(CH, 'blueprint-builder-overview', {**responses()}, {'username': 'admin', 'state': 'all'}))
     expect(f, 'records not read: registered stays registered, path says only that',
            (unread['kafka-topic']['label'], unread['kafka-topic']['cta'], unread['kafka-topic']['path']),
-           ('Registered', 'Open blueprint', 'Registered · certification not checked'))
+           ('Registered', 'Open blueprint', 'Registered'))
     expect(f, 'a merged row with a change request keeps the whole-row link as its step',
            (unread['redis-cache']['cta'], unread['redis-cache']['path']), ('Open change request', 'Community'))
     # The table: one button per row, drawn by the row's own cell.
@@ -570,6 +570,25 @@ def check_onboarding_and_the_next_step():
            [('Resume', 'showResume'), ('Publish', 'showPublish'), ('Install', 'showInstall'), ('Onboard', 'showOnboard'), ('Open blueprint', 'showOpenBlueprint')])
     expect(f, 'no path starts with a placeholder (it would be read as jq over the widget, not the row)',
            [n['path'] for n in w['actions']['navigate'] if n['path'].startswith('${')], [])
+    cells = tbi.widget(CH, 'Table', 'blueprint-builder-table', 'dataSource', overview('blueprint', {'state': 'all'}), {})
+    chips = sorted({c['stringValue'] for row in cells for c in row if c['valueKey'] == 'status'})
+    expect(f, 'the blueprint table\'s Status chips are short, so they fit on a phone', [c for c in chips if len(c) > 12], [])
+    expect(f, 'and the short ones are the ones named', {'To publish', 'In review'} <= set(chips), True)
+    # BLD-2: first use, the three steps, the guide only when configured; the card of a to-onboard row says Onboard.
+    nothing = dict(prs={'items': []}, publishes={'items': []}, cds={'items': []}, records={'items': []})
+    empty = tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), **nothing, 'blueprintRecords': {'items': []}}, {'username': 'admin'})
+    ids = lambda out, q=None: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-list-card', 'items', out, {})]  # noqa: E731
+    expect(f, 'first use: the three steps replace the empty line', ids(empty)[-1:], ['blueprint-builder-first-use'])
+    expect(f, 'a search that matched nothing keeps the empty line', ids({**empty, 'q': 'zzz'})[-1:], ['blueprint-builder-empty'])
+    expect(f, 'a failed read is not first use', ids({**empty, 'readError': 'x'})[-1:], ['blueprint-builder-empty'])
+    expect(f, 'the other hubs have no first-use card', [i for i in ids(tbi.resolve(CH, 'portal-builder-overview', {**responses(), **nothing}, {'username': 'admin'})) if 'first-use' in i], [])
+    fu = lambda data: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-first-use', 'items', data, {})]  # noqa: E731
+    expect(f, 'no guide URL, no link', fu({}), ['blueprint-builder-first-use-steps'])
+    expect(f, 'with a guide URL, the link', fu({'guideUrl': 'https://docs.example.io/builder'}), ['blueprint-builder-first-use-steps', 'blueprint-builder-guide'])
+    steps = CH.get('Steps', 'blueprint-builder-first-use-steps')['spec']['widgetData']['items']
+    expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
+    onb = run({'items': []})
+    expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
     expect(f, 'the other hubs keep their table as it was', 'rowActions' in CH.get('Table', 'portal-builder-table')['spec']['widgetData'], False)
     return f
 

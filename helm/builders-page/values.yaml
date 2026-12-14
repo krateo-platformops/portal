@@ -33,3 +33,9 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: The URL of the builder guide the Blueprint Builder's first-use state links. Empty: no link is shown. The installer declares it as componentValues['portal'].docs.builderGuideUrl.
+# type: string
+# @schema
+builderGuideUrl: ""
