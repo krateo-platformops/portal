@@ -164,7 +164,7 @@ spec:
     # no index entry (a builder publish) has no declaration to read, so it says nothing about them.
     | ($entry.annotations // {}) as $ann
     | ([ $ann | to_entries[]
-         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not))
+         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crds"))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
        | sort_by(.name)) as $reqs
     | ([ (if $noun == "controller"
