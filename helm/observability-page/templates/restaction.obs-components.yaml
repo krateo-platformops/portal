@@ -146,22 +146,30 @@ spec:
         total: ($base | length),
         matched: ($shown | length),
         counts: $counts,
-        stats: ([ { title: "Deployments", value: $counts.all, caption: "in {{ $.Release.Namespace }}", tone: "total", route: "" },
-                  { title: "Ready", value: $counts.ready, caption: "every wanted replica ready", tone: "ready", route: stateRoute("ready") },
-                  { title: "Not ready", value: $counts.notready, caption: "a wanted replica is not ready", tone: "notready", route: stateRoute("notready") },
-                  { title: "Scaled to zero", value: $counts.scaled, caption: "no replica wanted", tone: "scaled", route: stateRoute("scaled") } ]
-                | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
+        {{/* Every tile text carries its catalog key (title/titleKey, detail/detailKey, detailParams), so the strip reads in the person's language. */}}
+        stats: ([ { title: "Deployments", titleKey: "app.observability.components-tile.deployments", value: $counts.all, caption: "in {{ $.Release.Namespace }}", detail: "in {{ $.Release.Namespace }}", detailKey: "app.observability.components-tile.deployments-detail", detailParams: { namespace: "{{ $.Release.Namespace }}" }, tone: "total", route: "" },
+                  { title: "Ready", titleKey: "app.observability.components-tile.ready", value: $counts.ready, caption: "every wanted replica ready", detail: "every wanted replica ready", detailKey: "app.observability.components-tile.ready-detail", tone: "ready", route: stateRoute("ready") },
+                  { title: "Not ready", titleKey: "app.observability.components-tile.not-ready", value: $counts.notready, caption: "a wanted replica is not ready", detail: "a wanted replica is not ready", detailKey: "app.observability.components-tile.not-ready-detail", tone: "notready", route: stateRoute("notready") },
+                  { title: "Scaled to zero", titleKey: "app.observability.components-tile.scaled", value: $counts.scaled, caption: "no replica wanted", detail: "no replica wanted", detailKey: "app.observability.components-tile.scaled-detail", tone: "scaled", route: stateRoute("scaled") } ]
+                | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
                 {{- /* Colour marks an exception (portal.tileDefs): Not ready red and highlighted
                      above 0 only; Deployments, Ready and Scaled to zero are neutral. */}}
                 | map(tilePaint({ notready: "red" }; {}))),
         chips: ([ "all", "notready", "ready", "scaled" ] | map(select(. == "all" or . == "notready" or ($counts[.] // 0) > 0 or . == $sel))
-                | map(. as $k | { key: $k, label: $names[$k], count: ($counts[$k] // 0), active: ($k == $sel),
+                | map(. as $k | { key: $k, label: $names[$k], labelKey: ({ all: "app.observability.components-chip.all", notready: "app.observability.components-chip.not-ready", ready: "app.observability.components-chip.ready", scaled: "app.observability.components-chip.scaled" }[$k]), count: ($counts[$k] // 0), active: ($k == $sel),
                                   route: stateRoute($k) })),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "" }; "Components")) },
-                     { label: "Full list", active: $tableView, route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "table" }; "Components")) } ],
-        cards: [ $sorted[] | { name, tone: .state, stateLabel, image: (if .image == "" then "—" else .image end),
-                               foot: ((.ready | tostring) + "/" + (.want | tostring) + " ready"),
-                               description: (if .why != "" then .why elif .state == "ready" then "Every wanted replica is ready." elif .state == "scaled" then "No replica is wanted." else "Waiting for replicas." end) } ],
+        viewChips: [ { label: "Summary", labelKey: "app.observability.view.summary", active: ($tableView | not), route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "" }; "Components")) },
+                     { label: "Full list", labelKey: "app.observability.view.full-list", active: $tableView, route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "table" }; "Components")) } ],
+        {{/* The state word, the "x/y ready" foot and the description are catalog messages with params; a Deployment's own condition message (`why`) is the cluster's, shown as it is.
+             A drift (declared differs from running) is said in the description of a card with no condition message. */}}
+        cards: [ $sorted[] | .name as $cn | ($rows | map(select(.name == $cn)) | .[0] // {}) as $r
+                 | { name, tone: .state, label: .stateLabel, labelKey: ({ ready: "app.observability.components-chip.ready", notready: "app.observability.components-chip.not-ready", scaled: "app.observability.components-chip.scaled" }[.state]),
+                     stateLabel, image: (if .image == "" then "—" else .image end),
+                     footer: ((.ready | tostring) + "/" + (.want | tostring) + " ready"), footerKey: "app.observability.components-card.replicas", footerParams: { ready: .ready, want: .want },
+                     foot: ((.ready | tostring) + "/" + (.want | tostring) + " ready"),
+                     description: (if .why != "" then .why elif $r.drift == "drift" then "Declared " + $r.declared + ", running " + $r.running + ": a rollout is stalled or under way." elif .state == "ready" then "Every wanted replica is ready." elif .state == "scaled" then "No replica is wanted." else "Waiting for replicas." end),
+                     descriptionKey: (if .why != "" then null elif $r.drift == "drift" then "app.observability.components-card.drift" elif .state == "ready" then "app.observability.components-card.ready" elif .state == "scaled" then "app.observability.components-card.scaled" else "app.observability.components-card.waiting" end),
+                     descriptionParams: (if $r.drift == "drift" and .why == "" then { declared: $r.declared, running: $r.running } else null end) } ],
         byState: (if $failed then [] else [ { state: "Not ready", count: $counts.notready }, { state: "Ready", count: $counts.ready }, { state: "Scaled to zero", count: $counts.scaled } ] | map(select(.count > 0)) end),
         readiness: (if $failed then [] else [ $base[] | select(.want > 0) ] | sort_by(-.want, .name) | .[0:8]
                     | map({ name, count: ((.ready | tostring) + "/" + (.want | tostring)), percent: ([.ready * 100 / .want | floor, 100] | min),

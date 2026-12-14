@@ -216,7 +216,9 @@ def check_filter_keys(c, on):
             seen.add(n)
             if by[n]['spec'].get('keyExtras') != KX:
                 f.append(f'{by[n]["kind"]} {n}: keyExtras {by[n]["spec"].get("keyExtras")}')
-            todo += [r['name'] for r in (by[n]['spec'].get('resourcesRefs') or {}).get('items') or []]
+            # a ref that is not a page widget is not followed: a RESTAction a button re-reads, the PATCH target a row action names (a sentinel), and the
+            # scale form a row action opens in a modal (it receives only the extras the row passes, so it declares [name])
+            todo += [r['name'] for r in (by[n]['spec'].get('resourcesRefs') or {}).get('items') or [] if r.get('resource') != 'restactions' and r.get('id') != 'scale-form' and r.get('apiVersion', '').startswith('widgets.')]
         if chart is on and len(seen) < 170:
             f.append(f'only {len(seen)} widgets reached with every flag on')
     return f
@@ -917,7 +919,7 @@ def check_row_menu_access(c):
         expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
                (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
-        expect(f, f'detail: Restart disabled with a reason without access ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, not allowed))
+        expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
     return f
 
 
@@ -925,7 +927,7 @@ def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
+           ['obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
             'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}

@@ -191,7 +191,8 @@ spec:
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
     | ($listError and ($live | length) == 0) as $failed
-    | { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
+    | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end);
+    { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
         unknown: "Unknown", pending: "Pending", healthy: "Ready", attention: "Needs attention", overdue: "Overdue", all: "All" } as $names
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | [ $live[]
@@ -270,13 +271,13 @@ spec:
         matched: ($shown | length),
         more: (if ($shown | length) > $cardCap then ($shown | length) - $cardCap else 0 end),
         counts: $counts,
-        stats: $stats,
-        chips: [ $chipKeys[] as $k | { key: $k, label: $names[$k], count: ($counts[$k] // 0), active: ($k == $sel),
+        stats: ($stats | map(keyTile({ "Compositions": "app.observability.recon-tile.compositions", "Healthy": "app.observability.recon-tile.healthy", "Needs attention": "app.observability.recon-tile.attention", "Pending": "app.observability.recon-tile.pending", "Reconcile overdue": "app.observability.recon-tile.overdue" }; { "Ready and in sync": "app.observability.recon-tile.healthy-detail", "converging, no verdict yet": "app.observability.recon-tile.pending-detail", "all reconciled within 5 min": "app.observability.recon-tile.overdue-none", "no reconcile in the last 5 min": "app.observability.recon-tile.overdue-some", "nothing NotReady, degraded or drifted": "app.observability.recon-tile.attention-none", "could not be read": "app.observability.health.unread", "traces could not be read": "app.observability.recon-tile.traces-unread" }))),
+        chips: [ $chipKeys[] as $k | { key: $k, label: $names[$k], labelKey: ({ "NotReady": "app.observability.recon-chip.not-ready", "Degraded": "app.observability.recon-chip.degraded", "Drift": "app.observability.recon-chip.drift", "Paused": "app.observability.recon-chip.paused", "Unknown": "app.observability.recon-chip.unknown", "Pending": "app.observability.recon-chip.pending", "Ready": "app.observability.recon-chip.ready", "Needs attention": "app.observability.recon-chip.attention", "Overdue": "app.observability.recon-chip.overdue", "All": "app.observability.recon-chip.all" }[$names[$k]]), count: ($counts[$k] // 0), active: ($k == $sel),
                                        route: stateRoute($k) } ],
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
-                     { label: "Full list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
+        viewChips: [ { label: "Summary", labelKey: "app.observability.view.summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
+                     { label: "Full list", labelKey: "app.observability.view.full-list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
         rows: [ $sorted[0:$cardCap][]
-                | { name, ns, kind, route: compRoute, tone: .state, stateLabel,
+                | { name, ns, kind, route: compRoute, tone: .state, stateLabel, label: .stateLabel, labelKey: ({ "NotReady": "app.observability.recon-chip.not-ready", "Degraded": "app.observability.recon-chip.degraded", "Drift": "app.observability.recon-chip.drift", "Paused": "app.observability.recon-chip.paused", "Unknown": "app.observability.recon-chip.unknown", "Pending": "app.observability.recon-chip.pending", "Ready": "app.observability.recon-chip.ready" }[.stateLabel]),
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
                     foot: (.ns + " · " + reconciled),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
