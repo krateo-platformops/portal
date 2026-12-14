@@ -242,8 +242,7 @@
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
     },
     "Listy/dashboard-needs-cards": {
-      "actions.openDrawer[0].title": "app.dashboard.needs.edit-title",
-      "itemTemplate.rowActions[0].label": "app.dashboard.needs.edit-credentials"
+      "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
     },
     "Listy/dashboard-recent-list": {
       "footer": [

@@ -166,14 +166,13 @@ spec:
       subPrimaryText: '{meta}'
       description: '{body}'
       subSecondaryText: '{page}'
-      cardCta: '{cta}'
+      cardCta: '{cardCta}'
       navigateTo: '{href}'
       {{/* A Down cluster's card carries one action more: Edit credentials, the cluster page's own form in a drawer, for the target the row names (editNs, editName). A row without
-           `editLabel` (every other card) draws no action: a card action whose label resolves empty is not rendered. */}}
+           `label` (every other card) draws no action: a card action whose label resolves empty is not rendered. */}}
       rowActions:
       - actionId: edit-credentials
-        label: '{editLabel}'
-        labelKey: app.dashboard.needs.edit-credentials
+        label: '{label}'
         type: default
       color:
         value: '{state}'
