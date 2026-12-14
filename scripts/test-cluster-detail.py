@@ -604,6 +604,12 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     expect(f, 'RemoteChartUnreachable on a blueprint of this cluster: shown, an error, on the blueprint',
            (ca['show'], ca['type'], ca['title'], ca['tag']), (True, 'error', 'The chart is not reachable from prod-eu', 'RemoteChartUnreachable'))
     expect(f, 'it says it is on the blueprint, and who fixes it', ('on the blueprint, not on the cluster' in ca['description'], 'Who fixes it: an administrator.' in ca['description']), (True, True))
+    chart_pre = {p['label']: p for p in out['prerequisites']}['Blueprint charts reachable from the cluster']
+    expect(f, 'the unmet chart prerequisite links to the blueprint to fix (frontend A2 linkTo); a met or credential one has no link',
+           (chart_pre['link'], [p['link'] for p in out['prerequisites'] if p['label'] != 'Blueprint charts reachable from the cluster']),
+           ('/blueprints/krateo-system/payments-api', ['', '', '']))
+    pr = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites (link)')
+    expect(f, 'the Listy draws it as a link at the row end', (pr['itemTemplate']['linkTo'], pr['itemTemplate']['linkTextKey']), ('{link}', 'app.clusters.prereq.open-blueprint'))
     expect(f, 'it names the blueprint, and only that one (Unavailable is not a chart problem)', ca['rows'][-1], 'Affected: payments-api.')
     expect(f, 'the CD message is the detail', ca['details'], 'payments-api: chart "oci://registry.krateo-system.svc.cluster.local:5000/pay" is cluster-local')
     expect(f, 'the cluster itself has no diagnosis', out['diagnosis']['show'], False)

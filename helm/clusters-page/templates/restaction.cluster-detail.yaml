@@ -397,7 +397,9 @@ spec:
          "Credential readable and accepted": "Use Edit credentials, or renew the Secret it names.",
          "Blueprint charts reachable from the cluster": "Fix the chart URL on the blueprints listed below." }) as $fixAt
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label,
-                              fix: (if .state == "unmet" then ($fixAt[.label] // "") else "" end) }
+                              fix: (if .state == "unmet" then ($fixAt[.label] // "") else "" end),
+                              # Where to go to fix it, only where there is a place: the first blueprint whose chart the cluster cannot pull (frontend A2: linkTo).
+                              link: (if .state == "unmet" and .label == "Blueprint charts reachable from the cluster" and ($unreach | length) > 0 then ("/blueprints/" + ($unreach[0].namespace | @uri) + "/" + ($unreach[0].name | @uri)) else "" end) }
                           | . + { detailFull: (if .fix == "" then .detail else (.detail + ". " + .fix) end) })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.

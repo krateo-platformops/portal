@@ -29,6 +29,9 @@ spec:
       subPrimaryText: '{detailFull}'
       secondaryText: '{stateLabel}'
       secondaryTextAsTag: true
+      linkText: Open the blueprint
+      linkTextKey: app.clusters.prereq.open-blueprint
+      linkTo: '{link}'
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .prerequisites // [] }'

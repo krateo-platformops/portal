@@ -127,6 +127,9 @@
     "Input/clusters-search": {
       "placeholder": "app.clusters.search.placeholder"
     },
+    "Listy/cluster-detail-prereqs": {
+      "itemTemplate.linkText": "app.clusters.prereq.open-blueprint"
+    },
     "Listy/clusters-cards": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
       "itemTemplate.cardCta": "app.clusters.overview.open-cluster",
