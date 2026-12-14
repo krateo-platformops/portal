@@ -21,7 +21,7 @@
 {{/* The facets and the search narrow the WHOLE page: the state chips' counts, the figures, the */}}
 {{/* charts, the cards and the table. The runs are every kind's (the review runs once for all). */}}
 {{/* Not filters: */}}
-{{/*   state  open (absent: Proposed and PrOpen, what needs someone), proposed, propen, merged, */}}
+{{/*   state  proposed (absent: what waits for a decision; "open", Proposed and PrOpen, still reads), propen, propen, merged, */}}
 {{/*          rejected, failed or all: which proposals the cards and the table list. Read */}}
 {{/*          case-insensitively; a value that is no state lists nothing, its chips still drawn. */}}
 {{/*          Merged and Rejected are the proposals decided IN THE RANGE (decidedAt, as the figures */}}
@@ -124,11 +124,11 @@ spec:
         { key: "rejected", label: "Rejected", phases: ["Rejected"], windowed: true },
         { key: "failed", label: "Failed", phases: ["Failed"] },
         { key: "all", label: "All", phases: ["Proposed", "PrOpen", "Merged", "Rejected", "Failed"] } ] as $states
-    # The default state is the view's: Open on the Summary, All on the Full list (?view=table shows
+    # The default state is the view's: Waiting for a decision on the Summary, All on the Full list (?view=table shows
     # everything unless a state was picked). A route leaves its view's default out of the URL; the
     # view switch (reviews-view) keeps ?state= as the URL named it, so a picked state survives the switch and an
     # implicit one does not.
-    | (if $tableView then "all" else "open" end) as $dflt
+    | (if $tableView then "all" else "proposed" end) as $dflt
     | ((($in.state // "") | tostring | ascii_downcase) | if . == "" then $dflt else . end) as $sel
     | (([ $states[] | select(.key == $sel) ][0]) // { phases: [] }) as $selState
     | ((($in.range // "") | tostring) | if . == "24h" or . == "30d" then . else "7d" end) as $range
@@ -264,11 +264,11 @@ spec:
            { t: $t, series: "Decided", v: ([ $decidedB[] | select(. == $i) ] | length) },
            { t: $t, series: "Runs failed", v: ([ $runsFailedB[] | select(. == $i) ] | length) } ]) as $trend
     # OPEN BY KIND: every filter but kind, so the bars stay a choice; a bar opens the open ones of its kind.
-    | ([ $open[] | select(fx_pass($flt; "kind")) ] | group_by(.f.kind)
+    | ([ $open[] | select(.phase == "Proposed") | select(fx_pass($flt; "kind")) ] | group_by(.f.kind)
        | map({ name: .[0].f.kind, count: length }) | sort_by(-.count, .name) | .[0:8]) as $kindRows
     | (($kindRows[0].count // 0)) as $kindMax
     | ([ $kindRows[] | . + { percent: (if $kindMax > 0 then (.count * 100 / $kindMax | floor) else 0 end),
-                              href: fx_href("/reviews"; fx_set(fx_set($p; "kind"; .name); "state"; (if $dflt == "open" then "" else "open" end))) } ]) as $byKind
+                              href: fx_href("/reviews"; fx_set(fx_set($p; "kind"; .name); "state"; (if $dflt == "proposed" then "" else "proposed" end))) } ]) as $byKind
     | def cap($k): if length > $k then (.[0:($k - 1)] + "…") else . end;
       def numbered: .[0:8] | to_entries
         | map(((.key + 1) | tostring) + ". \"" + (.value.title | cap(110)) + "\" (" + .value.kind + ", " + .value.phase + ")") | join(" ");
@@ -285,13 +285,13 @@ spec:
          (if $rerr != "" then " The review runs could not be read (" + $rerr + ")."
           elif $last == null then " No review run is recorded."
           else " The last review run is " + $last.metadata.name + " (" + ($last.status.phase // "Pending") + ", started " + ($last.status.startedAt | rv_when) + ")." end) as $lastLine
-         | ([ (if $sel != "open" then "state: " + (([ $states[] | select(.key == $sel) ][0].label) // ($sel | cap(40)))
+         | ([ (if $sel != "proposed" then "state: " + (([ $states[] | select(.key == $sel) ][0].label) // ($sel | cap(40)))
                  + (if ($selState.windowed // false) then " in " + $rangeText else "" end) else empty end) ]
             + [ $facets[] | select((.active | length) > 0)
               | if .key == "today" then (if any(.active[]; . == "1") then "new today" else "not new today" end)
                 else .label + ": " + (.active | join(", ")) end ]
             + (if $q != "" then [ "search \"" + ($qraw | cap(80)) + "\"" ] else [] end) | join("; ")) as $desc
-         | if $sel != "open" then
+         | if $sel != "proposed" then
              (if ($shown | length) == 0 then
                 "No nightly-review proposal is in the view on screen (" + $desc + "), of " + (($allRows | length) | tostring) + " in all." + $lastLine
                 + " Tell me whether that filter hides anything I should look at."
@@ -343,7 +343,7 @@ spec:
         counts: $counts,
         stats: $stats,
         chips: ((fx_chips("/reviews"; $p; $facets)) as $fc | (if $q != "" then [ { label: ("Search: " + ($qraw | if length > 40 then .[0:39] + "…" else . end)), href: fx_href("/reviews"; fx_set($p; "q"; "")), removable: true } ] else [] end) as $sc | (if ($sc | length) == 0 then $fc elif ($fc | length) == 0 then $sc + [ { label: "Clear all", href: fx_href("/reviews"; [ $p[] | select(.[0] == "projects") ]) } ] else $fc[0:-1] + $sc + [ $fc[-1] ] end)),
-        stateChips: [ $states[] | { label, labelKey: (if .key == "proposed" then "app.reviews.state.waiting" else null end), count: ($counts[.key] // 0), active: (.key == $sel),
+        stateChips: [ $states[] | select(.key != "open") | { label, labelKey: (if .key == "proposed" then "app.reviews.state.waiting" else null end), count: ($counts[.key] // 0), active: (.key == $sel),
                                     route: stateHref(.key) } ],
         todayToggle: ([ $facets[] | select(.key == "today") ][0] as $t
                       | { show: $t.show, active: any($t.active[]; . == "1"),
