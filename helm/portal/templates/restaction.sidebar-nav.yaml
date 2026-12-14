@@ -189,7 +189,12 @@ spec:
       errorKey: pagesError
       {{/* A builder preview draft is never a page root, wherever it was listed from: see */}}
       {{/* "AND NO PREVIEW DRAFT" in the header. */}}
-      filter: >
+    {{/* THE GROUP ORDER IS STATED (values `nav.groupOrder`), not an accident of each page's nav-order number. The items sort by
+     (group position, nav-order): a group not named there (a page added with a new group) goes after the named ones, in its own nav-order;
+     an entry with no group (a hidden route, no heading) after those. That keeps each group's entries together, which the Menu needs to
+     draw one heading per group, and a new page can no longer land inside another group by picking a number. (No `#` comments inside
+     the filter: it is a folded scalar and a comment would swallow the rest.) */}}
+  filter: >
         [ .pages.items[]?
           | select(((.metadata.labels // {})["krateo.io/purpose"] // "") != "preview-draft")
           | { metadata: { name: .metadata.name,
@@ -252,7 +257,9 @@ spec:
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )
           end ))
     ] ) as $entries
-    | { items: ( $entries | unique | sort_by(.order) ),
+    | ( {{ .Values.nav.groupOrder | toJson }} ) as $groupOrder
+    | def gpos: if has("group") then ( . as $e | ($groupOrder | index($e.group)) // ($groupOrder | length) ) else (($groupOrder | length) + 1) end;
+      { items: ( $entries | unique | sort_by([ gpos, .order ]) ),
         refs:  ( [ $roots[]
                     | select((((.metadata.annotations // {})["krateo.io/nav-link-only"]) // "") != "true")
                     | { id: .metadata.name, name: .metadata.name, namespace: .metadata.namespace } ] | unique ) }

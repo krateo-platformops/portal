@@ -133,6 +133,23 @@
           "description": "The namespace of the blueprint-record-<name> ConfigMaps."
         }
       }
+    },
+    "nav": {
+      "title": "nav",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "groupOrder": {
+          "type": "array",
+          "title": "groupOrder",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Group names, in the order the sidebar draws them."
+        }
+      }
     }
   },
   "type": "object"

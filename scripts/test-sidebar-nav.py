@@ -176,6 +176,30 @@ check('control: a filter that emits the key without a label is caught',
       unguarded != expr and label_keys([HIDDEN], unguarded) != {}, str(label_keys([HIDDEN], unguarded)))
 
 
+
+# --- the group order is stated, not an accident of nav-order numbers --------------------------------------------
+def g(name, order, group=None):
+    return page(f'page-{name}', f'krateo-{name}', path=f'/{name}', label=name, order=str(order), **({'group': group} if group else {}))
+
+
+ORDERED = [g('sup', 1, 'Support'), g('ops', 90, 'Operations'), g('new', 2, 'Brand new group'), g('adm', 5, 'Administration'), g('hidden', 3),
+           g('obs', 50, 'Observability'), g('ops2', 10, 'Operations')]
+def order_of(filter_expr=expr, pages=ORDERED):
+    return [i['page'] for i in run_on({'pages': pages}, filter_expr)['items']]
+
+
+check('the groups follow the stated order whatever the nav-order numbers; inside a group by nav-order',
+      order_of() == ['ops2', 'ops', 'obs', 'adm', 'sup', 'new', 'hidden'], str(order_of()))
+check('a group the list does not name comes after the named ones, and an ungrouped entry after that',
+      order_of()[-2:] == ['new', 'hidden'], str(order_of()))
+no_order = expr.replace('sort_by([ gpos, .order ])', 'sort_by(.order)')
+check('control: a filter that sorts by nav-order alone is caught', no_order != expr and order_of(no_order) != order_of(),
+      str(order_of(no_order)))
+shipped_order = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'sidebar-nav'][0]['spec']['filter']
+check('the shipped order names Support, the support group (not Platform)',
+      "[\"Operations\",\"Observability\",\"Builders\",\"Administration\",\"Support\"]" in shipped_order.replace(' ', '').replace('\n', ''),
+      shipped_order[shipped_order.find('groupOrder') - 80:shipped_order.find('groupOrder') + 120])
+
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):
     """path -> groupKey, for the items that carry one."""
