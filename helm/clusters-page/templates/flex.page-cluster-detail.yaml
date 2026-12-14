@@ -7,7 +7,7 @@
      Top to bottom, over the one cluster-detail read:
        - the header: name, health pill, its second line, Ask Agentiko, Edit credentials, and a menu with
          Retire (the last two only for a caller the authorizer lets write);
-       - the diagnosis (an alert with its buttons, in a Card), ONLY while there is something to say: what failed, who fixes it, the next steps,
+       - the diagnosis (an alert with its buttons inside it), ONLY while there is something to say: what failed, who fixes it, the next steps,
          the message verbatim as the detail. Up to three: the cluster's own, the blueprint side
          (RemoteChartUnreachable) and the authn hint;
        - Overview and Prerequisites, side by side;
@@ -49,7 +49,7 @@ spec:
         ${ [ { resourceRefId: "cluster-detail-page-header" } ]
         + (if (.found // false) | not then [ { resourceRefId: "cluster-detail-missing" } ]
            else
-             (if (.diagnosis.show // false) then [ { resourceRefId: "cluster-detail-diagnosis-card" } ] else [] end)
+             (if (.diagnosis.show // false) then [ { resourceRefId: "cluster-detail-diagnosis" } ] else [] end)
              + (if (.seedAlert.show // false) then [ { resourceRefId: "cluster-detail-seed-alert" } ] else [] end)
              + (if (.retiringAlert.show // false) then [ { resourceRefId: "cluster-detail-retiring-alert" } ] else [] end)
              + (if (.chartAlert.show // false) then [ { resourceRefId: "cluster-detail-chart-alert" } ] else [] end)
@@ -70,11 +70,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: results
         verb: GET
-      - id: cluster-detail-diagnosis-card
+      - id: cluster-detail-diagnosis
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: cluster-detail-diagnosis-card
+        name: cluster-detail-diagnosis
         namespace: {{ $.Values.namespace }}
-        resource: cards
+        resource: alerts
         verb: GET
       - id: cluster-detail-seed-alert
         apiVersion: widgets.templates.krateo.io/v1beta1
