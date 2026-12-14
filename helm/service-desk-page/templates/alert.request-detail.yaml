@@ -18,15 +18,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Request
+    description: ""
     type: info
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .alert.type // "info" }'
-    - forPath: title
-      expression: '${ if (.alert.title // "") != "" then .alert.title else "Request" end }'
-    - forPath: description
-      expression: '${ .alert.description // "" }'
     {{/* Named by catalog key, one literal per key (lint-chart-keys); the provider's own message rides in `details`,
          behind "Details", never as the main sentence. */}}
     - forPath: titleKey
