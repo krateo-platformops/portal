@@ -44,9 +44,9 @@ spec:
     size: small
     current: 0
     items:
-    - { eyebrow: Step 1, eyebrowKey: app.builders.first-use.step-1, title: Compose, titleKey: app.builders.first-use.compose, description: Start from an outcome, such as a database or a virtual machine, not a single resource., descriptionKey: app.builders.first-use.compose-description }
+    - { eyebrow: Step 1, eyebrowKey: app.builders.first-use.step-1, title: Compose, titleKey: app.builders.first-use.compose, description: "Start from an outcome, such as a database or a virtual machine, not a single resource.", descriptionKey: app.builders.first-use.compose-description }
     - { eyebrow: Step 2, eyebrowKey: app.builders.first-use.step-2, title: Publish, titleKey: app.builders.first-use.publish, description: It opens a change request. Nothing merges without review., descriptionKey: app.builders.first-use.publish-description }
-    - { eyebrow: Step 3, eyebrowKey: app.builders.first-use.step-3, title: Install and onboard, titleKey: app.builders.first-use.onboard, description: Install it, then validate, test and approve it before tenants see it., descriptionKey: app.builders.first-use.onboard-description }
+    - { eyebrow: Step 3, eyebrowKey: app.builders.first-use.step-3, title: Install and onboard, titleKey: app.builders.first-use.onboard, description: "Install it, then validate, test and approve it before tenants see it.", descriptionKey: app.builders.first-use.onboard-description }
   resourcesRefs:
     items: []
 ---

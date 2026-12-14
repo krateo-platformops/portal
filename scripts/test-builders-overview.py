@@ -595,6 +595,7 @@ def check_onboarding_and_the_next_step():
     expect(f, 'an https guide URL is emitted', http['guideUrl'], 'https://docs.example.io/g')
     expect(f, 'anything else is no link', [tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'docsLinks': {'data': {'builderGuideUrl': u}}}, {'username': 'admin'})['guideUrl'] for u in ('javascript:alert(1)', '', '/docs')], ['', '', ''])
     steps = CH.get('Steps', 'blueprint-builder-first-use-steps')['spec']['widgetData']['items']
+    expect(f, 'the step descriptions are whole sentences (a comma in a flow mapping would cut them)', [i['description'].endswith('.') for i in steps], [True] * 3)
     expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
     onb = run({'items': []})
     expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
