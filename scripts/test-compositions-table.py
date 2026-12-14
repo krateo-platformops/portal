@@ -368,7 +368,9 @@ _cell, _ = status_cell(_raw('c', [_c('Ready', 'False', 'HelmOperationInProgress'
 check('installing: a tag with the catalog key and its params', (_cell['kind'], _cell['stringValueKey'], _cell['stringValueParams'], _cell['stringValue']),
       ('tag', 'app.compositions.rollout.installing', {}, 'Installing'))
 _cell, _ = status_cell(_raw('d', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=0, managedChildrenCount=4))
-check('0 of 4 is a bar at 0, not no bar (the count is known)', (_cell['kind'], _cell['stringValue']), ('meter', '0'))
+check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (_cell['kind'], _cell['stringValue'], _cell['label']), ('meter', '0', 'Installed, 0 of 4 resources ready'))
+_cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], managedChildrenCount=4))
+check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Installed, waiting for its resources to be ready', 'app.compositions.rollout.converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
 check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
       ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
