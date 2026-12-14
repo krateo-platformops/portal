@@ -347,7 +347,7 @@ def check_list_groups_by_finding_newest_first(chart):
            'Superseded: 2 proposals replaced by a newer one for the same finding. 1 historical Refused record is not listed.')
     expect(f, 'page items (no banner on a Completed latest run)',
            [i['resourceRefId'] for i in w['page-reviews']['items']],
-           ['reviews-page-header', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
+           ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
     expect(f, 'the superseded line sits under the cards', [i['resourceRefId'] for i in w['reviews-list-card']['items']],
            ['reviews-state-chips', 'reviews-cards', 'reviews-superseded'])
     return f
@@ -997,7 +997,7 @@ def check_overview_facets(chart):
 def check_overview_layout(chart):
     f = []
     out, w = ov(chart)
-    expect(f, 'the page', items(w, 'page-reviews'), ['reviews-page-header', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
+    expect(f, 'the page', items(w, 'page-reviews'), ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
     hdr = w['reviews-page-header']
     expect(f, 'header: no subtitle, its buttons kept', ('subtitle' in hdr, items(w, 'reviews-header-actions')),
            (False, ['reviews-ask-agentiko', 'reviews-run-now']))
@@ -1037,7 +1037,7 @@ def check_overview_layout(chart):
            ['reviews-state-chips', 'platform-proposals', 'reviews-superseded'])
     out, w = ov(chart, {'kind': 'Alert'})
     expect(f, 'a filter applied: its chips under the toolbar', items(w, 'page-reviews'),
-           ['reviews-page-header', 'reviews-toolbar', 'reviews-active-filters', 'reviews-stats', 'reviews-main'])
+           ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-active-filters', 'reviews-stats', 'reviews-main'])
     out, w = ov(chart, proposals={'items': []}, runs={'items': []})
     expect(f, 'nothing at all: the trend alone, the empty line', (items(w, 'reviews-side'), items(w, 'reviews-list-card'), w['reviews-empty']['text']),
            (['reviews-trend-card'], ['reviews-state-chips', 'reviews-empty'], 'There are no proposals.'))
