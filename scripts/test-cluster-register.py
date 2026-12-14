@@ -272,8 +272,8 @@ def check_the_notices_say_what_the_person_needs(chart):
     # CLU-1: the same checklist as the empty registry's: the exact command that creates the Secret, from the one define,
     # under Details, and said in the body to be there.
     steps = chart.get('Markdown', 'clusters-empty-steps')['spec']['widgetData']['markdownParams']['command']
-    expect(f, 'the notice carries the same command as the empty registry\'s checklist, under Details',
-           (n['details'].startswith('Create the Secret with:\n' + steps), 'under Details' in body), (True, True))
+    expect(f, 'the notice carries the same command as the empty registry\'s checklist, as its own code block (frontend C4), not folded into Details',
+           (n['code'] == steps, 'kubectl' in n['details'], len(n['checklist'])), (True, False, 3))
     return f
 
 
