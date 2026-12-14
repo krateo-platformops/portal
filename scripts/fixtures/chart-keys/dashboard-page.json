@@ -12,6 +12,9 @@
       "app.dashboard.strip.title-incidents",
       "app.dashboard.strip.title-reviews"
     ],
+    "Listy/dashboard-trial dataSource": [
+      "app.dashboard.trial.monthly-used-up"
+    ],
     "RESTAction/dashboard-guide": [
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",

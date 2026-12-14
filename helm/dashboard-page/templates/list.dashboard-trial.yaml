@@ -79,7 +79,9 @@ spec:
                     [ { name: "Monthly LLM credit used up",
                         icon: "fa-pause",
                         color: "orange",
-                        description: ("The " + (if $a == "" then "" else $a + " " end) + "monthly allowance is used up. Until it renews Agentiko can't answer." + $contact) } ]
+                        description: ("The " + (if $a == "" then "" else $a + " " end) + "monthly allowance is used up. Until it renews Agentiko can't answer." + $contact),
+                        descriptionKey: "app.dashboard.trial.monthly-used-up",
+                        descriptionParams: { hasAmount: (if $a == "" then "no" else "yes" end), amount: $a, admin: (if $adm then "yes" else "no" end) } } ]
                   else
                     [ { name: "LLM credit used up",
                         icon: "fa-pause",
