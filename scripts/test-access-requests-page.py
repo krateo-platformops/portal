@@ -647,7 +647,9 @@ def needed_kinds(docs=None):
             needed.setdefault('widgets.templates.krateo.io', set()).add(plural)
         elif d['kind'] == 'RESTAction':
             needed.setdefault('templates.krateo.io', set()).add('restactions')
-        for ref in ((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []:
+        # a ref is written statically (resourcesRefs) or built from the read (resourcesRefsTemplate: the review panel's decisions)
+        spec = d.get('spec') or {}
+        for ref in ((spec.get('resourcesRefs') or {}).get('items') or []) + [t['template'] for t in spec.get('resourcesRefsTemplate') or []]:
             group = ref['apiVersion'].split('/')[0]
             needed.setdefault(group, set()).add(ref['resource'])
     return needed
