@@ -895,6 +895,28 @@ jobs:
           jq --version
           python3 scripts/test-dashboard-guide.py
 
+  # The blueprints a caller can create a composition from (P4) over the chart's own jq: the cluster-scope and per-namespace
+  # access questions, the two empty states and the catalog description, for an admin and for a basic user.
+  createable-blueprints:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Createable blueprints, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-createable-blueprints.py
+
   # The /clusters/{namespace}/{name} detail page over the chart's own jq (the diagnosis for each Ready.reason and
   # for an older core-provider, the prerequisites, the compositions read from the hub, Retire in use and empty,
   # Edit credentials, two same-named clusters in two namespaces), every widget validated against the

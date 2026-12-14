@@ -1,0 +1,130 @@
+{{/* THE BLUEPRINTS THIS CALLER CAN CREATE A COMPOSITION FROM (P4, portal.createableBlueprints): the dashboard's
+     "start here" grid and its two empty states. Everything is read AS THE CALLER, so the apiserver's RBAC decides, and
+     nothing is guessed: a blueprint is listed only when the caller may `create` its generated kind in at least one
+     namespace, and the namespace named is one where they may.
+
+     HOW IT ASKS (cost, for N blueprints and M candidate namespaces):
+       catalog         1 GET of the catalog ConfigMap (the caller's own read; every signed-in user may get it by name,
+                       rbac.catalog-index-read.yaml in the portal chart). Only the description comes from it.
+       compdefs        1 LIST of CompositionDefinitions, kept to those the caller may `list` (userAccessFilter, the
+                       rule blueprints-cards uses), so a blueprint the caller cannot see is never offered.
+       namespaces      1 LIST of namespaces, kept to those where the caller may `create` ANY of the generated kinds
+                       (userAccessFilter with resourcesFrom, OR semantics over the set, snowplow's refilter), the same
+                       read blueprint-formdef does for one kind. M is therefore the caller's own namespaces, not the
+                       cluster's.
+       clusterAccess   N access checks, one per generated kind, at cluster scope: a person who may create it anywhere
+                       (a platform admin) is answered here, and needs no per-namespace check.
+       nsAccess        at most (kinds not answered above) x M access checks. For a person with a few namespaces that
+                       is a handful; for an admin it is none.
+     The `access` stage kind (snowplow#1730, >= 1.12.92) is answered with the same RBAC evaluation as a widget's `allowed`,
+     in memory, with no apiserver call and no audit record, and it is cached per identity and refreshed when RBAC
+     changes (snowplow internal/resolvers/restactions/api/access_stage.go, header). So the apiserver sees 3 reads however
+     many blueprints there are; the rest is cache lookups.
+
+     A failed read is never "none": `readFailed` says the blueprint list could not be read, and `none` is true only
+     when it was read and is empty. A blueprint whose generated kind does not exist yet (core-provider has not finished)
+     is counted in `pending`, never offered.
+
+     DESCRIPTION is the catalog index's own `.description` for the chart this blueprint was installed from (the helm
+     chart name, or the last segment of an oci:// url), or absent: never composed here. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: createable-blueprints
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "(.catalog.entries // {}) | with_entries(.value |= ((.[0] // {}) | {description: (.description // \"\")}))") | nindent 4 }}
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: >
+        [ .compdefs.items[]?
+          | { name: .metadata.name,
+              ns: .metadata.namespace,
+              kind: (.status.kind // ""),
+              resource: (.status.resource // ""),
+              version: (.spec.chart.version // ""),
+              chart: ((.spec.chart.repo // "") as $r | if $r != "" then $r
+                      elif ((.spec.chart.url // "") | startswith("oci://")) then ((.spec.chart.url | sub("@[^/]*$"; "") | sub("/+$"; "") | split("/") | last) | sub(":[^:/]*$"; ""))
+                      else "" end) } ]
+    {{/* The namespaces where the caller may create ANY of the generated kinds. `// empty` and the select keep a null out
+         of resourcesFrom (snowplow#651: an unresolved set is a stage error that is never cached). */}}
+    - name: namespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      dependsOn:
+        name: compdefs
+      continueOnError: true
+      errorKey: namespacesError
+      userAccessFilter:
+        verb: create
+        group: composition.krateo.io
+        resourcesFrom: "[ (.compdefs // [])[] | (.resource // empty) | select(. != \"\") ] | unique"
+        namespaceFrom: .metadata.name
+      filter: "[ .namespaces.items[]? | .metadata.name ] | sort"
+    - name: clusterAccess
+      dependsOn:
+        name: namespaces
+        iterator: >-
+          [ ((.compdefs // []) | if type == "array" then . else [] end)[] | select(.resource != "") | .resource ] | unique | map({resource: .})
+      continueOnError: true
+      errorKey: clusterAccessError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: ${ .resource }
+        namespace: ""
+    - name: nsAccess
+      dependsOn:
+        name: clusterAccess
+        iterator: >-
+          ([ ((.clusterAccess // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .resource) ]) as $anywhere
+          | ((.namespaces // []) | if type == "array" then . else [] end) as $ns
+          | [ ((.compdefs // []) | if type == "array" then . else [] end)[] | select(.resource != "") | .resource ] | unique
+          | [ .[] | . as $r | select(($anywhere | index($r)) == null) | $ns[] | {resource: $r, namespace: .} ]
+      continueOnError: true
+      errorKey: nsAccessError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: ${ .resource }
+        namespace: ${ .namespace }
+  filter: |
+    def arr: if type == "array" then . else [] end;
+    def answers($s): [ ($s // empty) | [ . ] | flatten | .[] | objects ];
+    ((.compdefs // []) | arr | sort_by(.name)) as $cds
+    | ((.namespaces // []) | arr) as $nss
+    | (answers(.clusterAccess) | [ .[] | select(.allowed == true) | .resource ]) as $anywhere
+    | (answers(.nsAccess) | [ .[] | select(.allowed == true) ]) as $where
+    | (.catalog // {}) as $cat
+    | ([ $cds[] | select(.resource != "")
+         | . as $c
+         | ( if ($anywhere | index($c.resource)) != null then $nss
+             else [ $where[] | select(.resource == $c.resource) | .namespace ] | unique end ) as $ok
+         | ( if ($ok | index($c.ns)) != null then $c.ns else ($ok | sort | first // null) end ) as $createNs
+         | select($createNs != null)
+         | ((($cat[$c.chart] // {}).description // "") ) as $desc
+         | { name: $c.name, ns: $c.ns, kind: $c.kind, version: $c.version, createNs: $createNs,
+             createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new") }
+           + (if $desc != "" and $c.chart != "" then {description: $desc} else {} end) ]
+       | sort_by(.name)) as $out
+    | ([ $cds[] | select(.resource != "") ] | length) as $ready
+    | {
+        blueprints: $out,
+        readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),
+        none: (((.compdefsError // null) == null) and ($cds | length) == 0),
+        noNamespace: (($ready > 0) and ($out | length) == 0),
+        pending: ([ $cds[] | select(.resource == "") ] | length)
+      }
