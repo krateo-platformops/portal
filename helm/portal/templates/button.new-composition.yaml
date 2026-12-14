@@ -30,7 +30,7 @@ spec:
           type: openDrawer
           resourceRefId: compositions-picker
           title: Create composition
-          titleKey: app.compositions.picker.title
+          titleKey: app.portal.new-composition.picker-title
           size: default
   resourcesRefs:
     items:
