@@ -79,6 +79,13 @@
     "Button/reviews-ask-agentiko": {
       "label": "app.reviews.ask-agentiko.label"
     },
+    "Button/reviews-copy-request": {
+      "actions.copy[0].successMessage": "app.reviews.admin-request.copied",
+      "label": "app.reviews.admin-request.label"
+    },
+    "Button/reviews-docs-link": {
+      "label": "app.reviews.docs-link.label"
+    },
     "Button/reviews-run-now": {
       "label": [
         "app.reviews.run-now.label",
@@ -174,6 +181,9 @@
       "subtitle": [
         "app.reviews.header.oldest"
       ],
+      "title": "app.reviews.header.title"
+    },
+    "PageHeader/reviews-page-header-plain": {
       "title": "app.reviews.header.title"
     },
     "Paragraph/review-open-pr-intro": {

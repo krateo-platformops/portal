@@ -74,7 +74,7 @@ counts = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(counts)
 
 NS = tbi.NS
-RAS = ('platform-reviews', 'review-proposal', 'review-run')
+RAS = ('platform-reviews', 'review-proposal', 'review-run', 'review-run-state', 'review-status-actions')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -348,7 +348,7 @@ def check_list_groups_by_finding_newest_first(chart):
            'Superseded: 2 proposals replaced by a newer one for the same finding. 1 historical Refused record is not listed.')
     expect(f, 'page items (no banner on a Completed latest run)',
            [i['resourceRefId'] for i in w['page-reviews']['items']],
-           ['reviews-page-header', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
+           ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
     expect(f, 'the superseded line sits under the cards', [i['resourceRefId'] for i in w['reviews-list-card']['items']],
            ['reviews-state-chips', 'reviews-cards', 'reviews-superseded'])
     return f
@@ -411,7 +411,27 @@ def check_banner_and_empty_states(chart):
     expect(f, 'not installed', out['banner']['title'], 'The nightly review is not installed on this cluster')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'not-installed')
     expect(f, 'not installed: no filter bar, no overview', [i['resourceRefId'] for i in w['page-reviews']['items']],
-           ['reviews-page-header', 'reviews-banner'])
+           ['reviews-page-header-plain', 'reviews-status'])
+    rs = resolved(chart, 'review-run-state', list_responses(
+        proposals='ERROR:the server could not find the requested resource (404)', runs='ERROR:404 not found', apis=APIS), {})
+    expect(f, 'review-run-state: not installed says the same', (rs['installed'], rs['banner']['title']), (False, 'The nightly review is not installed on this cluster'))
+    wst = resolve_widgets(chart, 'review-run-state', rs, {}, 'status-not-installed')
+    expect(f, 'the status container holds the banner and the actions', [i['resourceRefId'] for i in wst['reviews-status']['items']], ['reviews-banner', 'reviews-status-actions'])
+    sa_resp = dict(proposals='ERROR:the server could not find the requested resource (404)', runs='ERROR:404 not found', apis=APIS)
+    sa = resolved(chart, 'review-status-actions', list_responses(docs={'data': {'platformReviewUrl': 'https://docs.example.test/review'}}, **sa_resp), {})
+    wsa = resolve_widgets(chart, 'review-status-actions', sa, {}, 'status-actions')
+    expect(f, 'not installed: copy a request for the admin, and the docs link when there is an https one',
+           ([i['resourceRefId'] for i in wsa['reviews-status-actions']['items']], wsa['reviews-copy-request']['actions']['copy'][0]['text'].startswith('Please install the nightly review'),
+            wsa['reviews-docs-link']['actions']['navigate'][0]['path']),
+           (['reviews-copy-request', 'reviews-docs-link'], True, 'https://docs.example.test/review'))
+    sa2 = resolved(chart, 'review-status-actions', list_responses(docs={'data': {'platformReviewUrl': 'javascript:alert(1)'}}, **sa_resp), {})
+    expect(f, 'a docs value that is not https is never a link', (sa2['docsUrl'], [i['resourceRefId'] for i in resolve_widgets(chart, 'review-status-actions', sa2, {}, 'status-actions-2')['reviews-status-actions']['items']]), ('', ['reviews-copy-request']))
+    sa3 = resolved(chart, 'review-status-actions', list_responses(docs='ERROR:404 not found', **sa_resp), {})
+    expect(f, 'no docs ConfigMap: no link, the copy stays', sa3['docsUrl'], '')
+    sa4 = resolved(chart, 'review-status-actions', list_responses(proposals='ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)'), {})
+    expect(f, 'refused: the request asks for read access', (sa4['kind'], 'read access' in sa4['adminRequest']), ('denied', True))
+    rs_ok = resolved(chart, 'review-run-state', list_responses(runs={'items': [RUNS[0]]}), {})
+    expect(f, 'a completed latest run: nothing to say, the container is empty', (rs_ok['banner'], resolve_widgets(chart, 'review-run-state', rs_ok, {}, 'status-ok')['reviews-status']['items']), (None, []))
     out = resolved(chart, 'platform-reviews', list_responses(
         proposals='ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)'), {})
     expect(f, 'denied is content', out['banner']['title'], 'Your role cannot read review proposals')
@@ -478,7 +498,9 @@ def check_run_review_now(chart):
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
            {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'caption': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
-    act = w['reviews-run-now']['actions']['rest'][0]
+    rs_out = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB), {})
+    ws = resolve_widgets(chart, 'review-run-state', rs_out, {}, 'run-now-state')
+    act = ws['reviews-run-now']['actions']['rest'][0]
     body = act['payload']
     expect(f, 'a batch/v1 Job', (body['apiVersion'], body['kind']), ('batch/v1', 'Job'))
     expect(f, 'spec is the jobTemplate spec, verbatim', body['spec'], CRONJOB['spec']['jobTemplate']['spec'])
@@ -491,7 +513,7 @@ def check_run_review_now(chart):
     expect(f, 'success names the Job', tbi.jq(expr(act['successMessage']), {'response': {'metadata': {'name': 'nightly-review-manual-1'}}}),
            'Started nightly-review-manual-1. Its run appears under Recent runs once it starts.')
     t = chart.get('Button', 'reviews-run-now')['spec']['resourcesRefsTemplate'][0]
-    els = tbi.jq(expr(t['iterator']), out)
+    els = tbi.jq(expr(t['iterator']), rs_out)
     expect(f, 'one ref with the CronJob', len(els), 1)
     ref = {k: (tbi.jq(expr(v), els[0]) if isinstance(v, str) and expr(v) is not None else v) for k, v in t['template'].items()}
     expect(f, 'POST jobs in the CronJob namespace', (ref['apiVersion'], ref['resource'], ref['namespace'], ref['verb']),
@@ -504,7 +526,16 @@ def check_run_review_now(chart):
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'run-now-denied')
     # No CronJob, no "Run review now" — but Ask Agentiko stays, outside that condition.
     expect(f, 'no CronJob, no button', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}])
-    expect(f, 'no CronJob, no ref', tbi.jq(expr(t['iterator']), out), [])
+    expect(f, 'no CronJob, no ref', tbi.jq(expr(t['iterator']), resolved(chart, 'review-run-state', list_responses(
+        cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})), [])
+    # While a run is in progress: "Running...", disabled, and the banner says which step. Both bind to review-run-state.
+    run = {'metadata': {'name': 'rr-now', 'creationTimestamp': '2026-09-30T02:00:00Z'},
+           'status': {'phase': 'Running', 'startedAt': '2026-09-30T02:00:03Z', 'steps': [{'name': 'gather', 'phase': 'Completed'}, {'name': 'ask', 'phase': 'Running'}]}}
+    rs_run = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB, runs={'items': [run]}), {})
+    wr = resolve_widgets(chart, 'review-run-state', rs_run, {}, 'running')
+    expect(f, 'running: the button says so and is off', (wr['reviews-run-now']['labelKey'], wr['reviews-run-now']['disabled']), ('app.reviews.run-now.running', True))
+    expect(f, 'running: the banner names the step', (rs_run['running'], rs_run['banner']['kind'], rs_run['banner']['params']['step']), (True, 'running-step', 'ask'))
+    expect(f, 'not running: the button is on', (wr_ok := ws['reviews-run-now'])['disabled'], False)
     return f
 
 
@@ -984,7 +1015,7 @@ def check_overview_facets(chart):
 def check_overview_layout(chart):
     f = []
     out, w = ov(chart)
-    expect(f, 'the page', items(w, 'page-reviews'), ['reviews-page-header', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
+    expect(f, 'the page', items(w, 'page-reviews'), ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
     hdr = w['reviews-page-header']
     expect(f, 'header: the subtitle is only the oldest waiting, its buttons kept', (hdr.get('subtitleKey'), items(w, 'reviews-header-actions')),
            ('app.reviews.header.oldest', ['reviews-ask-agentiko', 'reviews-run-now']))
@@ -1024,7 +1055,7 @@ def check_overview_layout(chart):
            ['reviews-state-chips', 'platform-proposals', 'reviews-superseded'])
     out, w = ov(chart, {'kind': 'Alert'})
     expect(f, 'a filter applied: its chips under the toolbar', items(w, 'page-reviews'),
-           ['reviews-page-header', 'reviews-toolbar', 'reviews-active-filters', 'reviews-stats', 'reviews-main'])
+           ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-active-filters', 'reviews-stats', 'reviews-main'])
     out, w = ov(chart, proposals={'items': []}, runs={'items': []})
     expect(f, 'nothing at all: the trend alone, the empty line', (items(w, 'reviews-side'), items(w, 'reviews-list-card'), w['reviews-empty']['text']),
            (['reviews-trend-card'], ['reviews-state-chips', 'reviews-empty'], 'There are no proposals.'))
