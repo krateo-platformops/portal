@@ -1267,7 +1267,7 @@ def check_overview_trend_and_charts(chart):
     # A donut is read by telling its slices apart (audit finding 55): the cards and the table paint Proposed, Merged and
     # Rejected one gray, so each state has a hue of its own here, and no two states share one.
     expect(f, 'by state: a hue of its own per state', pie['colorMap'],
-           {'Proposed': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
+           {'Waiting for a decision': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
     expect(f, 'by state: no two states share a colour', len(set(pie['colorMap'].values())), len(pie['colorMap']))
     out, w = ov(chart, {'projects': 'team-a', 'kind': 'Alert', 'state': 'merged'})
     expect(f, 'open by kind: every filter but kind, a bar against the largest, a row opens that kind\'s open ones',
