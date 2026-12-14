@@ -246,6 +246,40 @@ def owner_checks(docs, program, failures):
     check('every widget the page can mount is declared', [i for i in ('resource-detail-state-notfound', 'resource-detail-state-forbidden', 'resource-detail-state-notread', 'resource-detail-back', 'card-resource-detail-owners') if i not in refs], [])
 
 
+def events_checks(docs, program, failures):
+    """Conditions say what the controller said and since when; the age is a token the widget resolves; Events are this object's own,
+    newest ten, and an unreadable list is never 'no events'."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'owners: events: {label}: {got!r} != {want!r}')
+
+    conds = [{'type': 'Available', 'status': 'False', 'reason': 'MinimumReplicasUnavailable', 'message': 'Deployment does not have minimum availability.', 'lastTransitionTime': '2026-12-13T09:18:00Z'}]
+    obj = found(conds)
+    obj['object']['metadata']['uid'] = 'u1'
+
+    def ev(name, ts, kind='Deployment', uid='u1', typ='Warning', reason='BackOff'):
+        return {'involvedObject': {'kind': kind, 'name': name, 'uid': uid}, 'type': typ, 'reason': reason, 'message': f'{reason} on {name}', 'lastTimestamp': ts}
+
+    out = jq(program, {**obj, 'events': {'items': [ev('orders-api', f'2026-12-13T09:{m:02d}:00Z') for m in range(10, 24)] + [ev('other', '2026-12-13T09:59:00Z'), ev('orders-api', '2026-12-13T09:58:00Z', kind='Pod'), ev('orders-api', '2026-12-13T09:57:00Z', uid='u2')]}})
+    check('the object\'s own events, newest first, at most ten', ([e['ts'] for e in out['events']][:2], len(out['events'])), (['2026-12-13T09:23:00Z', '2026-12-13T09:22:00Z'], 10))
+    check('read', out['eventsState'], 'read')
+    check('conditions carry message and since', [(c['message'], c['since']) for c in out['conditions']], [('Deployment does not have minimum availability.', '2026-12-13T09:18:00Z')])
+    check('the created time is a token', out['subtitle'], 'namespace team-alpha · created {ago:2026-11-01T00:00:00Z}')
+    check('events as a list of lists (an iterated step) read the same', len(jq(program, {**obj, 'events': [{'items': [ev('orders-api', '2026-12-13T09:10:00Z')]}]})['events']), 1)
+    check('a 403 is denied, not none', (jq(program, {**obj, 'eventsError': {'code': 403}})['eventsState'], jq(program, {**obj, 'eventsError': {'code': 500}})['eventsState']), ('denied', 'unread'))
+    check('nothing read, or a cluster-scoped kind, has no events state to report', (jq(program, req())['eventsState'], jq(program, {**obj, 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['eventsState']), ('none', 'none'))
+    page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
+    pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
+    check('page: events present', pids({'state': 'found', 'events': [{}]})[-2:], ['card-resource-detail-events', 'card-resource-detail-manifest'])
+    check('page: denied says so', pids({'state': 'found', 'eventsState': 'denied'})[-2:], ['alert-resource-detail-events-note', 'card-resource-detail-manifest'])
+    check('page: none, nothing', 'card-resource-detail-events' in pids({'state': 'found', 'eventsState': 'read'}) or 'alert-resource-detail-events-note' in pids({'state': 'found', 'eventsState': 'read'}), False)
+    cond = [d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'resource-detail-conditions'][0]['spec']['widgetData']['itemTemplate']
+    check('the conditions list shows message and a relative since', (cond['description'], cond['subSecondaryText'], cond['formats']), ('{message}', '{since}', {'subSecondaryText': 'relative'}))
+    steps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
+
+
 def main():
     docs = render(CHART)
     program = restaction_filter(docs, 'resource-detail')
@@ -253,6 +287,7 @@ def main():
     ask_checks(docs, program, failures)
     clear_confirm_checks(docs, failures)
     owner_checks(docs, program, failures)
+    events_checks(docs, program, failures)
     for label, data, want in CASES:
         got = jq(program, data)
         if got.get('state') != want or got.get('subtitle') != '':

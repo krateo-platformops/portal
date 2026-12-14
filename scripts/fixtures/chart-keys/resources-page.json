@@ -8,6 +8,10 @@
     ]
   },
   "fields": {
+    "Alert/alert-resource-detail-events-note": {
+      "description": "app.resources.events.unread-description",
+      "title": "app.resources.events.unread-title"
+    },
     "Alert/resource-detail-create-pending": {
       "title": "app.resources.create-pending.title"
     },
@@ -33,6 +37,9 @@
     "Card/card-resource-detail-conditions": {
       "title": "app.resources.conditions.header"
     },
+    "Card/card-resource-detail-events": {
+      "title": "app.resources.events.title"
+    },
     "Card/card-resource-detail-manifest": {
       "title": "app.resources.manifest.title"
     },
@@ -50,6 +57,12 @@
     "Result/resource-detail-state-notread": {
       "subTitle": "app.resources.state.notread-sub",
       "title": "app.resources.state.notread-title"
+    },
+    "Table/table-resource-detail-events": {
+      "columns[0].title": "app.resources.events.when",
+      "columns[1].title": "app.resources.events.type",
+      "columns[2].title": "app.resources.events.reason",
+      "columns[3].title": "app.resources.events.message"
     }
   },
   "keyPrefix": "app.resources."

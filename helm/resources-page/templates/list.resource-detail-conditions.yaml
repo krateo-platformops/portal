@@ -29,6 +29,12 @@ spec:
         default: gray
       primaryText: '{type}'
       subPrimaryText: '{reason}'
+      {{/* RES-3: what the controller said (its message) and since when the condition has held (lastTransitionTime, relative with
+           the full date on hover): both are on the object already. An empty one draws nothing. */}}
+      description: '{message}'
+      subSecondaryText: '{since}'
+      formats:
+        subSecondaryText: relative
       secondaryText: '{status}'
       secondaryTextAsTag: true
   widgetDataTemplate:

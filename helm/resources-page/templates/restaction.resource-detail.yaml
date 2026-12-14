@@ -81,6 +81,24 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: ownerDiscoError
+    {{/* 4) EVENTS about this object (RES-3): the events of its namespace as the CALLER (an apiserver refusal lands in eventsError and
+         the page says so, it is not "no events"), narrowed to the object below. The list is read per namespace, not with a field
+         selector: snowplow's list dispatch does not guarantee query-parameter passthrough. Namespaced kinds only; `events` is on
+         the fetchable core list (_fetchable.tpl), so the guard accepts the path. */}}
+    - name: events
+      dependsOn:
+        name: object
+        iterator: |
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          (.namespace // "") as $ns | (.name // "") as $nm | (.plural // "") as $pl
+          | (([ (.disco.resources // [])[] | select((.name // "") == $pl) ][0].namespaced) != false) as $nsd
+          | [ select($ns != "" and $nm != "" and $pl != "" and $nsd) | ("/api/v1/namespaces/" + $ns + "/events") | fetchableTarget ]
+      path: ${ {{ include "portal.targetPath" . }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: eventsError
   {{/* Shape the fetched object. kind comes from discovery (authoritative), object.kind as fallback. */}}
   {{/* Conditions degrade gracefully (kinds with none → empty list → the conditions card hides). */}}
   {{/* manifestJson = the whole object (managedFields + last-applied stripped) as a JSON string — */}}
@@ -137,11 +155,23 @@ spec:
                          href: (if $r == null then ""
                                 elif $gv[0] == "composition.krateo.io" then ("/compositions/" + (($o.metadata.namespace // "") | @uri) + "/" + ($nm | @uri) + "?apiVersion=" + ($av | @uri) + "&kind=" + ($k | @uri))
                                 else ("/resources/" + (if $ons == false then "cluster" else (($o.metadata.namespace // "") | @uri) end) + "/" + (if $gv[0] == "" then "core" else ($gv[0] | @uri) end) + "/" + ($gv[1] | @uri) + "/" + ($r.name | @uri) + "/" + ($nm | @uri)) end) } ]),
+        # THE EVENTS of this object, newest first, at most ten: the namespace's events narrowed by the involved object's kind and
+        # name (and uid when both carry one). `eventsState`: read (a list, possibly empty), denied (a 403 code) or unread.
+        events: (([ (.events // empty) | [ . ] | flatten | .[] | objects | (.items // [])[] ]) as $all
+                 | [ $all[] | select((.involvedObject.name // "") == ($o.metadata.name // "") and (.involvedObject.kind // "") == $kind
+                                     and ((($o.metadata.uid // "") == "") or ((.involvedObject.uid // "") == "") or .involvedObject.uid == $o.metadata.uid))
+                     | { type: (.type // "Normal"), reason: (.reason // ""), message: ((.message // "") | tostring),
+                         ts: ((.lastTimestamp // .eventTime // .firstTimestamp // .metadata.creationTimestamp) // ""), count: (.count // 1) } ]
+                 | sort_by(.ts) | reverse | .[0:10]),
+        eventsState: (if (($o.metadata.name // "") == "") or ($nsd | not) then "none"
+                      elif ([ .eventsError ] | flatten | map(select(type == "object") | .code // 0) | any(. == 403)) then "denied"
+                      elif ([ .eventsError ] | flatten | map(select(type == "object")) | length) > 0 then "unread"
+                      else "read" end),
         subtitle: (if (($o.metadata.name // "") != "") then
             ([ (if $nsd then ("namespace " + ($o.metadata.namespace // (.namespace // ""))) else "cluster-scoped" end),
-               (if ($o.metadata.creationTimestamp // "") != "" then ("created " + ($o.metadata.creationTimestamp)) else empty end) ] | join(" · "))
+               (if ($o.metadata.creationTimestamp // "") != "" then ("created {ago:" + ($o.metadata.creationTimestamp) + "}") else empty end) ] | join(" · "))
           else "" end),
-        conditions: [ $conds[] | { type: (.type // ""), status: (.status // ""), reason: (.reason // ""),
+        conditions: [ $conds[] | { type: (.type // ""), status: (.status // ""), reason: (.reason // ""), message: ((.message // "") | tostring), since: ((.lastTransitionTime // "") | tostring),
                                    state: (if (.status // "") == "True" then "healthy" elif (.status // "") == "False" then "failed" else "pending" end) } ],
         # THE STUCK-CREATE ANNOTATION.
         #
