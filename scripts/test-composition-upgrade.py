@@ -3,7 +3,7 @@
 
 The page mounts the upgrade card only when composition-detail says `upgrade.behind`. The card's text is chosen by the definition's upgrade
 policy (and whether an upgrade is already asked for); the action, a merge-patch of krateo.io/upgrade-to-version to the latest version, is
-there only under a Manual policy with nothing pending. A control re-runs the page expression with the flag forced on and requires the
+there only under a Manual policy with the approval not yet given. A control re-runs the page expression with the flag forced on and requires the
 card to appear, so the not-behind cases are known to look at the flag.
 """
 if __name__ == '__main__':
@@ -61,7 +61,7 @@ def main():
             print(f'FAIL {what}: got {got!r}, want {want!r}')
     page = program(docs, 'Flex', 'page-composition-detail', 'items')
     base = {'placement': {'show': False}, 'access': {'visible': False}}
-    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'latest': '1.4.0', 'policy': 'Manual', 'pending': '', 'behind': True}, **k))  # noqa: E731
+    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'policy': 'Manual', 'approved': False, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
     ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
     check('page: behind, the card follows the status row', ids(up()), ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-upgrade', 'composition-detail-tabs'])
     check('page: not behind, no card', 'composition-detail-upgrade' in ids(up(behind=False)), False)
@@ -70,18 +70,20 @@ def main():
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
     check('card: Manual with nothing pending carries the action', cids(up()), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
     check('card: Automatic says so and has no action', cids(up(policy='Automatic')), ['composition-detail-upgrade-text'])
-    check('card: already asked for, no second action', cids(up(pending='1.4.0')), ['composition-detail-upgrade-text'])
-    check('card: no policy known still offers the action', cids(up(policy='')), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
-    check('card title carries the latest version', run(program(docs, 'Card', 'card-composition-detail-upgrade', 'titleParams'), up()), {'latest': '1.4.0'})
+    check('card: Paused says so and has no action', cids(up(policy='Paused')), ['composition-detail-upgrade-text'])
+    check('card: already approved, no second action', cids(up(approved=True)), ['composition-detail-upgrade-text'])
+    check('card: no policy known (an older core-provider is Automatic) has no action', cids(up(policy='')), ['composition-detail-upgrade-text'])
+    check('card title carries the version it serves', run(program(docs, 'Card', 'card-composition-detail-upgrade', 'titleParams'), up()), {'target': '1.4.0'})
     key = lambda data: run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textKey'), data)  # noqa: E731
-    check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='')), key(up(pending='1.4.0'))],
-          ['app.compositions.upgrade.manual', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.available', 'app.compositions.upgrade.pending'])
-    check('text params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'latest': '1.4.0', 'pending': ''})
+    check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='Paused')), key(up(approved=True))],
+          ['app.compositions.upgrade.manual', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
+    check('text params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0'})
     act = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]
-    check('button: merge-patches the annotation to the latest version', (act['payload'], act['headers']),
+    check('button: merge-patches the annotation to the version the definition serves', (act['payload'], act['headers']),
           ({'metadata': {'annotations': {'krateo.io/upgrade-to-version': '1.4.0'}}}, ['Content-Type: application/merge-patch+json']))
     btn = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'composition-detail-upgrade-button')
-    check('button: the target is the composition, verb PATCH', btn['spec']['resourcesRefsTemplate'][0]['template']['verb'], 'PATCH')
+    tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
+    check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
     # The fallback graph (no architecture ConfigMap): a node per managed resource, grouped by API group, no edges, exceptions only when not healthy.

@@ -85,14 +85,9 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), repo: (.spec.chart.repo // \"\"), policy: (.spec.upgradePolicy // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\")}]"
       continueOnError: true
       errorKey: cdsError
-    {{/* THE LATEST VERSION of the blueprint's chart, as the Blueprint page and the Marketplace read it (the ConfigMap catalog with the
-         live index merged in, _catalog.tpl), for the upgrade signal. A catalog that cannot be read is an empty one: the page then says the
-         latest version is not known, never that the composition is up to date. */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
     {{- include "compositions.namedKindStage" . | nindent 4 }}
     - name: found
       dependsOn:
@@ -130,7 +125,6 @@ spec:
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{/* GONE, UNREADABLE, OR NEITHER. Both reads carry continueOnError, so a read that failed and a
          read that found nothing both used to arrive as an empty `found`: a deleted composition and one
          the caller may not read were one page, with every widget on its default. Now the errorKeys
@@ -305,12 +299,18 @@ spec:
         {{/* Whether THIS caller can open the blueprint: its CompositionDefinition is in the list this page read as the caller (`cds`). A caller
              who cannot list definitions gets false, and the page says the name as plain text rather than a link to a page that would refuse
              them (composition detail redesign A1: "plain text for people who cannot open them"). */}}
+        {{/* THE UPGRADE SIGNAL. core-provider migrates a composition when its definition serves a newer chart version than the composition was
+             installed from: at once under an Automatic policy, never under Paused, and under Manual only once the DEFINITION is annotated
+             krateo.io/upgrade-to-version with that version (apis/compositiondefinitions/v1alpha1/types.go, MigrationApproved). So this
+             compares the composition's installed chart version with the definition's spec.chart.version, and names the definition as the
+             target of the approval, which moves every composition of the blueprint. The catalog is not read: it is the Blueprint page's. */}}
         upgrade: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | (withLive | ((.catalog.entries[($cr.repo // "")]? // []) | if type == "array" then . else [] end | map(select(type == "object") | .version | select(. != null and . != "")))) as $vers
-          | ($st.helmChartVersion // "") as $inst
-          | (if ($vers | length) > 0 then ($vers | sort_by(withLiveVer) | last) else "" end) as $latest
-          | { installed: $inst, latest: $latest, policy: ($cr.policy // ""), pending: (($d.metadata.annotations // {})["krateo.io/upgrade-to-version"] // ""),
-              behind: ($inst != "" and $latest != "" and (($latest | withLiveVer) > ($inst | withLiveVer))) }),
+          | def verKey: (tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0));
+          ($st.helmChartVersion // "") as $inst
+          | ($cr.chartVersion // "") as $target
+          | { installed: $inst, target: $target, policy: ($cr.policy // ""), approved: ($target != "" and ($cr.upgradeTo // "") == $target),
+              behind: ($inst != "" and $target != "" and (($target | verKey) > ($inst | verKey))),
+              cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
         diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"

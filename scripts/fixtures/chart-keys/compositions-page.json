@@ -1,7 +1,7 @@
 {
   "emitted": {
     "Button/composition-detail-upgrade-button actions": [
-      "app.compositions.upgrade.requested"
+      "app.compositions.upgrade.approved-done"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
@@ -124,7 +124,7 @@
       "label": "app.compositions.detail.refresh"
     },
     "Button/composition-detail-upgrade-button": {
-      "actions.rest[0].successMessage": "app.compositions.upgrade.requested",
+      "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"
     },
     "Button/compositions-ask-agentiko": {
@@ -249,10 +249,10 @@
     },
     "Paragraph/composition-detail-upgrade-text": {
       "text": [
+        "app.compositions.upgrade.approved",
         "app.compositions.upgrade.automatic",
-        "app.compositions.upgrade.available",
         "app.compositions.upgrade.manual",
-        "app.compositions.upgrade.pending"
+        "app.compositions.upgrade.paused"
       ]
     },
     "Paragraph/composition-detail-values-differ": {

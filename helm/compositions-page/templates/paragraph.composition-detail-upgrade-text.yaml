@@ -1,4 +1,4 @@
-{{/* What the upgrade signal means for this composition, by its blueprint's upgrade policy (and whether an upgrade is already asked for). */}}
+{{/* What the upgrade signal means for this composition, by its blueprint's upgrade policy (and whether the approval is already given). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,8 +15,8 @@ spec:
     text: ""
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.upgrade.pending // "") != "" then "app.compositions.upgrade.pending" elif (.upgrade.policy // "") == "Automatic" then "app.compositions.upgrade.automatic" elif (.upgrade.policy // "") == "Manual" then "app.compositions.upgrade.manual" else "app.compositions.upgrade.available" end }'
+      expression: '${ if (.upgrade.approved // false) then "app.compositions.upgrade.approved" elif (.upgrade.policy // "") == "Manual" then "app.compositions.upgrade.manual" elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
     - forPath: textParams
-      expression: '${ { installed: (.upgrade.installed // ""), latest: (.upgrade.latest // ""), pending: (.upgrade.pending // "") } }'
+      expression: '${ { installed: (.upgrade.installed // ""), target: (.upgrade.target // "") } }'
   resourcesRefs:
     items: []
