@@ -438,7 +438,7 @@ def check_install_with_no_registered_cluster_is_unchanged(chart):
     out, ex = install(chart, [])
     field = name_field(out)
     expect(f, 'no choices, no default, no hub pre-fill', ('enum' in field, 'default' in field, 'deploy' in out['initialValues']), (False, False, False))
-    expect(f, 'no notices', out['notices'], [])
+    expect(f, 'no cluster notice, only the install summary', [n.get('titleKey') for n in out['notices']], ['app.marketplace.install.summary-blueprint'])
     # Targets exist but none in this namespace: the field is shown (hub only), nothing is named for them.
     out, ex = install(chart, [target('staging', 'Healthy', 'v1.36.0', ns='team-payments')])
     expect(f, 'another namespace only: hub only', name_field(out)['enum'], [HUB])
