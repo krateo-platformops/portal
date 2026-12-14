@@ -1223,8 +1223,9 @@ def check_agent_decision_is_one_merge_patch():
     f = []
     table = CHART_ON.get('Table', 'agent-clients-waiting')
     wd, refs = table['spec']['widgetData'], table['spec']['resourcesRefs']['items']
-    expect(f, 'buttons, Approve first, Reject the danger one', (wd['rowActionsDisplay'], [(a['actionId'], a['label'], a.get('danger', False)) for a in wd['rowActions']]),
-           ('buttons', [('approve', 'Approve', False), ('reject', 'Reject', True)]))
+    expect(f, 'buttons: Copy client ID, Approve, Reject the danger one', (wd['rowActionsDisplay'], [(a['actionId'], a['label'], a.get('danger', False)) for a in wd['rowActions']]),
+           ('buttons', [('copyClientId', 'Copy client ID', False), ('approve', 'Approve', False), ('reject', 'Reject', True)]))
+    expect(f, 'Copy client ID copies the row\'s full client ID and sends nothing', wd['actions']['copy'], [{'id': 'copyClientId', 'type': 'copy', 'text': '${clientId}'}])
     expect(f, 'one static target: PATCH on a sentinel that is never a request',
            [{k: r[k] for k in ('id', 'apiVersion', 'resource', 'name', 'namespace', 'verb')} for r in refs],
            [{'id': 'decide-agent-client-request', 'apiVersion': 'identity.krateo.io/v1alpha1', 'resource': 'agentclientrequests', 'name': 'select-an-agent-client',

@@ -245,8 +245,9 @@
           "columns[3].title": "app.access-requests.clients.column-scopes",
           "columns[4].title": "app.access-requests.clients.column-registered",
           "columns[5].title": "app.access-requests.clients.column-note",
-          "rowActions[0].label": "app.access-requests.actions.approve",
-          "rowActions[1].label": "app.access-requests.actions.reject"
+          "rowActions[0].label": "app.access-requests.clients.copy-client-id",
+          "rowActions[1].label": "app.access-requests.actions.approve",
+          "rowActions[2].label": "app.access-requests.actions.reject"
         },
         "Tabs/access-requests-tabs": {
           "items[0].label": "app.access-requests.tabs.people",

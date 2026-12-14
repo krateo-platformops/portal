@@ -35,6 +35,10 @@ spec:
     size: middle
     rowActionsDisplay: buttons
     rowActions:
+    - actionId: copyClientId
+      label: Copy client ID
+      labelKey: app.access-requests.clients.copy-client-id
+      type: default
     - actionId: approve
       label: Approve
       labelKey: app.access-requests.actions.approve
@@ -64,6 +68,10 @@ spec:
       titleKey: app.access-requests.clients.column-note
     dataSource: []
     actions:
+      copy:
+      - id: copyClientId
+        type: copy
+        text: ${clientId}
       rest:
       - id: approve
         type: rest
