@@ -1,0 +1,48 @@
+{{/* THE STATE OF THE /blueprints LIST, before its filters (BP-1): is there any blueprint to list, could the list be read, and may this
+     caller install one. The page root reads it to choose what to draw: the list as today, a real empty state, or a plain refused-read
+     state. It is the same read the cards use (compositiondefinitions the caller may list, as the caller), reduced to a count and the failure's class.
+     "May install" is the caller's own access review (create compositiondefinitions, the same probe the blueprint page's Deploy to clusters uses),
+     never a role name: the empty state offers the Marketplace only to someone who can install from it. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprints-list-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: '[ .compdefs.items[]? | .metadata.name ]'
+    - name: mayInstall
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayInstallError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"core.krateo.io","resource":"compositiondefinitions","verb":"create","namespace":"{{ .Release.Namespace }}"}}}'
+      filter: >
+        {allowed: (.mayInstall.status.allowed == true), evaluated: ((.mayInstall.status // null) != null)}
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    ((.compdefs | if type == "array" then . else [] end) | length) as $n
+    | ((.compdefsError // null) | errCause) as $err
+    | ((.compdefsError // null) | if $err == "" then "" else readCauseSlug end) as $slug
+    | (.mayInstall | if type == "array" then (.[0] // {}) else (. // {}) end) as $mi
+    | { state: (if $n > 0 then "list" elif $err != "" then "refused" else "empty" end),
+        count: $n,
+        cause: $slug,
+        mayInstall: (($mi.allowed // false) == true) }
