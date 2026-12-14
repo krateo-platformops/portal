@@ -43,6 +43,10 @@ annotations:
   # the field is absent and the tag shows nothing: the page still works, which is why this is a floor for the feature and not a break.
   krateo.io/requires-incident-provider: ">= 0.19.0"
   krateo.io/requires-incident-provider-reason: "Incident status.severity, shown as the severity tag in the incidents table and the incident header; below it the CRD has no such field and no tag is shown"
+  # The Incident CRD ships in its own chart (incident-provider-crds, pinned as incident-provider-crd, versioned in lockstep with the
+  # provider today: both 0.18.1), and a CRD that lacks the field prunes it silently, so the CRD component gets the floor too.
+  krateo.io/requires-incident-provider-crd: ">= 0.19.0"
+  krateo.io/requires-incident-provider-crd-reason: "the Incident CRD that declares status.severity; a CRD without it silently drops the field, so no severity tag is shown"
   krateo.io/requires-alert-provider: ">= 0.2.94"
   krateo.io/requires-alert-provider-reason: "writes Incident status.severity (and the label observability.krateo.io/severity) once, when it opens an incident; below it no incident carries a severity and no tag is shown"
   krateo.io/requires-frontend-reason: "the header's Next step line, the Delete incident confirmation and the refused-Apply sentence read from catalog entries a frontend before it does not have (they show the English literals); the Italian text of the incidents page's static labels (list and detail) comes with the app.incidents.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
