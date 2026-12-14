@@ -134,7 +134,7 @@ spec:
       continueOnError: true
       errorKey: ownerCompsError
       filter: >
-        (.group // "") as $g | (.plural // "") as $pl | (.name // "") as $nm | (.namespace // "") as $ns
+        (.extras // .) as $x | ($x.group // "") as $g | ($x.plural // "") as $pl | ($x.name // "") as $nm | ($x.namespace // "") as $ns
         | (if $ns == "" then ("/" + $pl + "/" + $nm) else ("/namespaces/" + $ns + "/" + $pl + "/" + $nm) end) as $suffix
         | (if ($g == "" or $g == "core") then "/api/" else ("/apis/" + $g + "/") end) as $prefix
         | [ .ownerComps.items[]?

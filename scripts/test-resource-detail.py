@@ -243,9 +243,10 @@ def owner_checks(docs, program, failures):
     check('two matches, none, or a read object: nothing', [jq(program, {**sec, 'ownerComps': [[comp('a', []), comp('b', [])]]})['owningComposition'], jq(program, {**sec, 'ownerComps': []})['owningComposition'], jq(program, {**found(), 'ownerComps': [[comp('a', [])]]})['owningComposition']], [None, None, None])
     rs = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
     oc = next(a for a in rs if a['name'] == 'ownerComps')
-    m = lambda items, **ex: jq(oc['filter'], {**{'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a'}, **ex, 'ownerComps': {'items': items}})  # noqa: E731
+    m = lambda items, **ex: jq(oc['filter'], {**{'extras': {'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a'}}, **ex, 'ownerComps': {'items': items}})  # noqa: E731
     item = lambda n, path: {'metadata': {'name': n, 'namespace': 'team-a'}, 'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'status': {'managed': [{'path': path}]}}  # noqa: E731
     check('the step keeps the composition that manages the resource', [c['name'] for c in m([item('web1', '/api/v1/namespaces/team-a/secrets/some-secret'), item('web2', '/api/v1/namespaces/team-a/secrets/other'), item('web3', '/api/v1/namespaces/team-b/secrets/some-secret')])], ['web1'])
+    check('extras at the root work too', [c['name'] for c in jq(oc['filter'], {'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a', 'ownerComps': {'items': [item('web1', '/api/v1/namespaces/team-a/secrets/some-secret')]}})], ['web1'])
     check('and matches the group', [c['name'] for c in m([item('w', '/apis/apps/v1/namespaces/team-a/secrets/some-secret')])], [])
     check('the step reads as the caller (no userAccessFilter bypass) and only after crds', (oc['dependsOn']['name'], 'endpointRef' in oc), ('crds', False))
     check('the namespaced list is the caller\'s own read', oc['path'].startswith('${ "/apis/composition.krateo.io/"') and '/namespaces/' in oc['path'], True)
