@@ -182,7 +182,7 @@
       "buttonConfig.primary.label": "app.compositions.edit.save"
     },
     "Input/compositions-search": {
-      "placeholder": "app.compositions.toolbar.search-placeholder"
+      "placeholder": "app.compositions.toolbar.search-placeholder-live"
     },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
