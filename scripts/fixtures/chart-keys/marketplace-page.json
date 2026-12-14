@@ -9,6 +9,11 @@
       "app.marketplace.grid.include-community"
     ],
     "RESTAction/marketplace-detail": [
+      "app.marketplace.detail.cert-approved-installed",
+      "app.marketplace.detail.cert-approved-new",
+      "app.marketplace.detail.cert-approved-yes",
+      "app.marketplace.detail.cert-krateo-no",
+      "app.marketplace.detail.cert-krateo-yes",
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
@@ -72,13 +77,12 @@
     },
     "Paragraph/marketplace-detail-cert-approved": {
       "text": [
-        "app.marketplace.detail.cert-approved-installed",
         "app.marketplace.detail.cert-approved-new"
       ]
     },
     "Paragraph/marketplace-detail-cert-krateo": {
       "text": [
-        "app.marketplace.detail.cert-krateo"
+        "app.marketplace.detail.cert-krateo-no"
       ]
     },
     "Paragraph/marketplace-detail-compositions-note": {
@@ -86,6 +90,9 @@
         "app.marketplace.detail.comps-empty",
         "app.marketplace.detail.comps-failed"
       ]
+    },
+    "Paragraph/marketplace-detail-creates-foot": {
+      "text": "app.marketplace.detail.creates-foot"
     },
     "Paragraph/marketplace-detail-installed": {
       "text": [

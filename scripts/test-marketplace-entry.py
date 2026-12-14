@@ -25,9 +25,11 @@ def comp(name, ns, status, reason):
     return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Bp', 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': '2026-01-0%dT00:00:00Z' % len(name)},
             'status': {'conditions': [{'type': 'Ready', 'status': status, 'reason': reason}]}}
 
-def detail(chart, versions, compdefs, comps='NONE', ann=None, crds=None):
-    resp = {'catalog': tbi.snapshot_catalog({'bp': [entry(v, ann) for v in versions]}), 'compdefs': {'items': compdefs}}
+def detail(chart, versions, compdefs, comps='NONE', ann=None, crds=None, records=None, rollout=None, certified=False):
+    resp = {'catalog': tbi.snapshot_catalog({'bp': [dict(entry(v, ann), **({'certified': 'true'} if certified else {})) for v in versions]}), 'compdefs': {'items': compdefs}}
     if crds is not None: resp['crds'] = crds
+    if records is not None: resp['records'] = {'items': records}
+    if rollout is not None: resp['rollout'] = {'data': rollout}
     if comps == 'ERROR': resp['comps'] = 'ERROR'
     elif comps != 'NONE': resp['comps'] = {'items': comps}
     return tbi.resolve(chart, 'marketplace-detail', resp, {'name': 'bp'})
@@ -55,16 +57,34 @@ def checks(chart):
     new = detail(chart, ['1.3.0'], [])
     expect('not installed', (new['installed'], new['compositionsState'], new['updateTo'], new['createHref']), (False, 'none', '', ''))
     expect('no prereqs declared', new['prerequisitesKey'], 'app.marketplace.detail.prereq-none')
-    c = detail(chart, ['1.3.0'], [], 'NONE', {'krateo.io/requires-crds': 'a.example.io, b.example.io'},
+    c = detail(chart, ['1.3.0'], [], 'NONE', {'krateo.io/requires-crd': 'a.example.io, b.example.io'},
                [{'metadata': {'name': 'a.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'True'}]}},
                 {'metadata': {'name': 'b.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'False'}]}}])
     expect('CRD checks', [(p['name'], p['state']) for p in c['prerequisites']], [('CRD a.example.io', 'found'), ('CRD b.example.io', 'missing')])
     expect('CRD key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-crds')
     ra0 = chart.get('RESTAction', 'marketplace-detail')
     cit = [s for s in ra0['spec']['api'] if s['name'] == 'crds'][0]['dependsOn']['iterator']
-    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-crds': 'a.example.io, Bad Name;x, b.example.io'})]}}
+    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x, b.example.io'})]}}
     expect('crd iterator keeps valid names only', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'crd': 'a.example.io'}, {'crd': 'b.example.io'}])
     expect('no declaration, no call', tbi.jq(cit, {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0')]}}}), [])
+    # CERTIFICATION: certified is a field of the CATALOG ENTRY, never a chart annotation; Approved here needs all three at the entry's digest.
+    dg = entry('1.3.0')['digest']
+    rec = {'metadata': {'name': 'blueprint-record-bp'}, 'data': {'chart.digest': dg, 'chart.by': 'ann', 'validated.digest': dg, 'approved.by': 'bo', 'approved.digest': dg}}
+    ro = {'bp.last-test': 'Passed', 'bp.tested-digest': dg}
+    k = detail(chart, ['1.3.0'], [cd()], [], certified=True, records=[rec], rollout=ro)
+    expect('certified from the catalog entry', k['certKrateoKey'], 'app.marketplace.detail.cert-krateo-yes')
+    expect('approved here, all three at the digest', k['certApprovedKey'], 'app.marketplace.detail.cert-approved-yes')
+    nok = detail(chart, ['1.3.0'], [cd()], [], ann={'krateo.io/certification': 'krateo-certified'})
+    expect('an annotation does not certify', nok['certKrateoKey'], 'app.marketplace.detail.cert-krateo-no')
+    for label, r, o in (('no record', [], ro), ('another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other'}))], ro),
+                        ('same person approved', [dict(rec, data=dict(rec['data'], **{'approved.by': 'ann'}))], ro), ('sandbox failed', [rec], {'bp.last-test': 'Failed', 'bp.tested-digest': dg}),
+                        ('rollout unreadable', [rec], None)):
+        expect('not approved: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=r, rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-installed')
+    expect('not installed: the way is explained', detail(chart, ['1.3.0'], [], records=[rec], rollout=ro)['certApprovedKey'], 'app.marketplace.detail.cert-approved-new')
+    # CREATES: one line per kind, absent is unknown
+    cr = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n'})
+    expect('creates rows', (cr['createsKnown'], cr['createsRows']), (True, [{'name': 'apps/Deployment', 'count': '1'}, {'name': 'core/ConfigMap', 'count': '2'}]))
+    expect('absent creates is unknown, never none', (new['createsKnown'], new['createsRows']), (False, []))
     # the step reads nothing when not installed
     ra = chart.get('RESTAction', 'marketplace-detail')
     it = [s for s in ra['spec']['api'] if s['name'] == 'comps'][0]['dependsOn']['iterator']

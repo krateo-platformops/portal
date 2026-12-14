@@ -309,11 +309,14 @@ spec:
   apiRef:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.marketplace.detail.cert-krateo" }'
+      expression: '${ .certKrateoKey // "app.marketplace.detail.cert-krateo-no" }'
   resourcesRefs:
     items: []
 ---
@@ -329,11 +332,14 @@ spec:
   apiRef:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if .installed == true then "app.marketplace.detail.cert-approved-installed" else "app.marketplace.detail.cert-approved-new" end }'
+      expression: '${ .certApprovedKey // "app.marketplace.detail.cert-approved-new" }'
   resourcesRefs:
     items: []
 ---
@@ -417,5 +423,48 @@ spec:
       expression: '${ { version: (.updateTo // "") } }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "update", type: "navigate", path: (if (.blueprintHref // "") != "" then .blueprintHref else "/blueprints" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+{{/* What one composition creates, BEFORE install, from the chart's krateo.io/creates (one `<count> <group>/<Kind>` line per kind, */}}
+{{/* stamped at publish). Absent is UNKNOWN: the card then keeps saying it is known once installed, never "creates nothing". */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-detail-creates
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      primaryText: '{name}'
+      secondaryText: '{count}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .createsRows // [] }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-creates-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: "From the chart's own declaration of what a composition creates at its default values. The counts are per composition."
+    textKey: app.marketplace.detail.creates-foot
+    type: secondary
   resourcesRefs:
     items: []

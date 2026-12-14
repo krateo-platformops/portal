@@ -74,8 +74,27 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: compsError
+    {{/* THE ONBOARDING EVIDENCE for "Approved here", read as the caller: the records namespace's ConfigMaps (the */}}
+    {{/* blueprint-record-<name> ones are picked in the filter) and acmp's blueprint-rollout. A caller who may not read */}}
+    {{/* them gets nothing, and the page then shows the level their evidence supports. */}}
+    - name: records
+      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
+    - name: rollout
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
     {{/* PREREQUISITE CHECK (D3): the CustomResourceDefinitions the chart declares it needs, in */}}
-    {{/* krateo.io/requires-crds (a comma list of CRD names). One GET per name, AS THE CALLER, and a CRD counts as */}}
+    {{/* krateo.io/requires-crd (a comma list of CRD names). One GET per name, AS THE CALLER, and a CRD counts as */}}
     {{/* present only when it is Established. A name the caller cannot read, or that does not exist, is not in */}}
     {{/* the answer and the page says "not found here" for it: that is all a read can tell. Ordered after */}}
     {{/* compdefs so it never runs before the route has a name; with no name or no declaration it makes no call. */}}
@@ -113,6 +132,7 @@ spec:
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     withLive
     | ((.name // "") | tostring) as $n
     | ( ((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse ) as $vers
@@ -136,11 +156,11 @@ spec:
     | (if $inst != null and $latestVersion != "" and $instVersion != "" and (($latestVersion | withLiveVer) > ($instVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
     | (if $inst != null then ("/blueprints/" + ($inst.ns // "{{ $.Release.Namespace }}") + "/" + (if ($inst.name // "") != "" then $inst.name else $n end)) else "" end) as $blueprintHref
     | ([ $ann | to_entries[]
-         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crds"))
+         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crd"))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring), state: "declared" } ]
        | sort_by(.name)) as $reqs
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
-    | ([ ((($latest.annotations // {})["krateo.io/requires-crds"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
+    | ([ ((($latest.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
     | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
           | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
     | ($listed | map(.version)) as $listedNames
@@ -160,6 +180,9 @@ spec:
                        elif $v.version == $instVersion then "app.marketplace.detail.version-installed"
                        else "" end) })) as $versionList
     | ((.compdefsError // null) | . != null and . != [] and . != "") as $compdefsFailed
+    | ((($latest.certified // "") | tostring) == "true") as $certified
+    | (if $inst == null then false else approvedHere(.records; (.rollout // {}); $n; ($latest.digest // "")) end) as $approved
+    | ([ ((($ann["krateo.io/creates"] // "") | tostring | split("\n"))[] | select(test("^[0-9]+ [^ ]+$")) | capture("^(?<n>[0-9]+) (?<kind>[^ ]+)$") | { name: .kind, count: .n }) ]) as $createsRows
     | {
         name: $n,
         found: ($vers | length > 0),
@@ -191,6 +214,10 @@ spec:
                    then { state: "none", extra: "—", kinds: [], stale: false, foot: "", title: "Not known here.",
                           body: "Whether this blueprint is installed on this cluster could not be read, so neither could what it creates." }
                    else ($inst | blueprintContents($inst.version // "")) end),
+        certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-yes" else "app.marketplace.detail.cert-krateo-no" end),
+        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst != null then "app.marketplace.detail.cert-approved-installed" else "app.marketplace.detail.cert-approved-new" end),
+        createsRows: $createsRows,
+        createsKnown: (($createsRows | length) > 0),
         compositionsCount: ($rows | length),
         compositionRows: $rows[0:5],
         compositionsState: (if $inst == null then "none" elif $compsFailed then "failed" elif ($rows | length) == 0 then "empty" else "listed" end),
