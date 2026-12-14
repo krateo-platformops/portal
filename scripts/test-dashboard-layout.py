@@ -363,6 +363,19 @@ def _():
     check('no folding panel anywhere on the page', sorted({d['kind'] for d in DASH if d.get('kind') in ('Collapse', 'Dropdown')}), [])
 
 
+@case('every page the root can choose opens on a PageHeader (the root carries krateo.io/no-page-header because lint P25 cannot follow the choice)')
+def _():
+    def kind_of(name):
+        return next(d['kind'] for d in DASH if d.get('metadata', {}).get('name') == name and d['kind'] in ('PageHeader', 'Flex'))
+    root = next(d for d in DASH if d.get('metadata', {}).get('name') == 'page-dashboard' and d['kind'] == 'Flex')
+    check('the root says why it opts out', 'krateo.io/no-page-header' in root['metadata']['annotations'], True)
+    check('the operator dashboard: the first static child is a PageHeader', (root['spec']['widgetData']['items'][0]['resourceRefId'], kind_of('dashboard-page-header')), ('dashboard-page-header', 'PageHeader'))
+    first_visit = next(d for d in DASH if d.get('metadata', {}).get('name') == 'dashboard-first-visit' and d['kind'] == 'Flex')
+    template = next(t['expression'] for t in first_visit['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
+    first = (first_visit['spec']['widgetData']['items'] or [{}])[0].get('resourceRefId') or re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', template).group(1)
+    check('the first visit: its first child is a PageHeader', kind_of(first), 'PageHeader')
+
+
 @case('the root and the side column place the sections the person shows, and nothing else')
 def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
