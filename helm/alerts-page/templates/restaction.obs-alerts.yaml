@@ -263,5 +263,8 @@ spec:
         canCreate: (($in.createNamespacesError // null) != null or (($in.createNamespaces // []) | length) > 0),
         # The empty state's "Ask Agentiko to suggest alerts": the page, with a prompt that asks for first alerts, not for a review.
         suggestAskHref: ("/alerts?ask=" + ("Suggest the first alerts for this platform: what to watch (the telemetry query), the threshold and comparison, and the evaluation interval for each, grounded in the services that run here. Create the ones I confirm." | @uri)),
+        # The browser key of this person's saved drafts of the create form: alert-formdef's `initialValues.__owner`, from the same
+        # server-trusted username (the Button declares identityContext: [username]). Absent username: "anon", as there.
+        draftOwner: ((((($in.username // "anon") | tostring) | gsub("[^a-zA-Z0-9_.-]"; "-")) + "__alert-create")),
         viewAskHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($viewPrompt | @uri))
       }
