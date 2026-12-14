@@ -63,6 +63,7 @@
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
       "app.agents.journey.created-detail",
+      "app.agents.journey.created-detail-by",
       "app.agents.journey.reachable",
       "app.agents.journey.reachable-pending",
       "app.agents.journey.registered",

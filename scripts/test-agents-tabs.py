@@ -151,6 +151,21 @@ check('header: New agent and Ask Agentiko only', [i['resourceRefId'] for i in na
 check('the policies tab carries Add policy beside the standalone warning', [i['resourceRefId'] for i in named(docs, 'Flex', 'agents-policies-toolbar')['spec']['widgetData']['items']], ['agents-policies-standalone', 'agents-policy-new-header'])
 check('topology: the request flow is a help drawer', named(docs, 'Button', 'agents-topology-help')['spec']['widgetData']['actions']['openDrawer'][0]['resourceRefId'], 'agents-flow-block')
 
+# --- who created the agent (AGT-1 follow-up): the Kyverno stamp and the journey line ---------------------------------
+det = named(docs, 'RESTAction', 'agent-detail')['spec']['filter']
+NSX = 'krateo-system'
+a = {'apiVersion': 'kagent.dev/v1alpha2', 'kind': 'Agent', 'metadata': {'name': 'k8s-agent', 'namespace': NSX, 'annotations': {'krateo.io/created-by': 'sam'}},
+     'spec': {'declarative': {'modelConfig': 'm'}}, 'status': {'conditions': []}}
+din = {'name': 'k8s-agent', 'namespace': NSX, 'agent': a, 'models': {'items': []}, 'servers': {'items': []}, 'peers': {'items': []}, 'deployments': [], 'routes': {'items': []}, 'policies': {'items': []}}
+check('journey: the creator comes from the annotation', jq(det, din)['journey']['createdBy'], 'sam')
+a2 = json.loads(json.dumps(a)); del a2['metadata']['annotations']
+check('journey: no annotation, no creator (never a guess)', jq(det, dict(din, agent=a2))['journey']['createdBy'], '')
+jn = named(docs, 'Steps', 'agent-detail-journey')
+item = lambda o: jq(template(jn, 'items'), o)[0]
+check('journey: Created says by whom when it is known', (item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['description'], item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['descriptionKey']), ('In namespace krateo-system, by sam.', 'app.agents.journey.created-detail-by'))
+check('journey: and does not when it is not', item({'namespace': NSX, 'journey': {}})['descriptionKey'], 'app.agents.journey.created-detail')
+check('the creator policy is off unless enabled', has(docs, 'ClusterPolicy', 'krateo-agent-created-by'), False)
+
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')
     for f in failures:

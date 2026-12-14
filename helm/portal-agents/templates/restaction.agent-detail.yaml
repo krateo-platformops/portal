@@ -549,6 +549,7 @@ spec:
           # The ISO creation time, written by the browser (the Identity card's Created item, format ago, with the full
           # date on hover). Never an age computed here: snowplow caches this result and the age would freeze.
           created: ($md.creationTimestamp // ""),
+          createdBy: ($ann["krateo.io/created-by"] // ""),
           conditions: ( [ $conds[] | condLabel ] | join(" · ") ),
           advisories: ( [ $exc[] | select((.message // "") != "") | (.type + " — " + .message) ] | join("  ") ),
           # Empty (so the Identity card omits the row) while the registration alert states the same fact:
@@ -574,6 +575,7 @@ spec:
         # clipboard for the person to send to their platform admin.
         journey: {
           awaiting: $awaiting,
+          createdBy: ($ann["krateo.io/created-by"] // ""),
           registered: ( if $awaiting then "waiting" elif $regBroken then "partial" else "done" end ),
           reachable: ( if $regBroken then "blocked" else "done" end ),
           request: ( "Please register the agent \"" + $an + "\" (namespace " + $ans + ") at the agent gateway.\n\n"

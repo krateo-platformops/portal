@@ -38,7 +38,9 @@ spec:
         ${ (.journey // {}) as $j
         | (.namespace // "") as $ns
         | [ { title: "Created", titleKey: "app.agents.journey.created", status: "finish",
-              description: ("In namespace " + $ns + "."), descriptionKey: "app.agents.journey.created-detail", descriptionParams: { namespace: $ns } },
+              description: (if ($j.createdBy // "") != "" then ("In namespace " + $ns + ", by " + $j.createdBy + ".") else ("In namespace " + $ns + ".") end),
+              descriptionKey: (if ($j.createdBy // "") != "" then "app.agents.journey.created-detail-by" else "app.agents.journey.created-detail" end),
+              descriptionParams: { namespace: $ns, user: ($j.createdBy // "") } },
             ( if ($j.registered // "") == "waiting"
               then { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "process",
                      description: "Waiting. A platform admin adds the agent's route and an Allow rule in the gateway policy. Until then every call to it is refused.",
