@@ -1,4 +1,4 @@
-{{/* The scope pill and, unless the caller reads every namespace, the way to ask for more (AUD-1). */}}
+{{/* The scope pill and, unless the caller reads every namespace or Raise a request is not in their menu, the way to ask for more (AUD-1). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -23,7 +23,7 @@ spec:
     - resourceRefId: audit-scope-pill
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" then [] else [ { resourceRefId: "audit-scope-request" } ] end) }'
+    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" or (.canRaiseRequest != true) then [] else [ { resourceRefId: "audit-scope-request" } ] end) }'
   resourcesRefs:
     items:
     - id: audit-scope-pill

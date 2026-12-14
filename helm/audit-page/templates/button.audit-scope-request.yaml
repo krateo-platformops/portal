@@ -1,6 +1,7 @@
-{{/* "Request access" beside the scope pill (AUD-1): to the Access requests page, for a caller whose
-     scope is narrowed ("... to another namespace") or empty. A cluster-wide reader has nothing to
-     ask for, so the flex leaves the button out for them. */}}
+{{/* "Request access" beside the scope pill (AUD-1): to the service desk's Raise a request form, for a
+     caller whose scope is narrowed ("... to another namespace") or empty. A cluster-wide reader has
+     nothing to ask for, and a caller without that page in their menu has nowhere to go, so the flex
+     leaves the button out for both (audit-records' canRaiseRequest). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -23,7 +24,7 @@ spec:
       navigate:
         - id: request-access
           type: navigate
-          path: /access-requests
+          path: /service-desk/new
   widgetDataTemplate:
   - forPath: label
     expression: '${ if .scope == "namespaces" then "Request access to another namespace" else "Request access" end }'

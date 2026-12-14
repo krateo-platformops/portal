@@ -80,6 +80,7 @@ counts = _load('counts', 'chart-counts.py')               # the count charts' sh
 NS = 'krateo-audit'                  # the chart's default page namespace
 RELEASE_NS = 'krateo-system'
 TRACE_NS = 'krateo-observability'
+SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'q', 'view']
 
 
@@ -129,6 +130,10 @@ ADMIN = Caller('admin', [('*', '*', '*', '')])                       # cluster-a
 # The grant this page reads: `list` on auditrecords.audit.krateo.io, from a RoleBinding in team-a.
 TEAM_A = Caller('j.doe', [('list', 'audit.krateo.io', 'auditrecords', 'team-a')])
 NOBODY = Caller('nobody', [])
+# The same audit grant, and the service desk's Raise a request page in the menu.
+TEAM_A_SD = Caller('s.kim', [('list', 'audit.krateo.io', 'auditrecords', 'team-a'),
+                             ('get', 'widgets.templates.krateo.io', 'flexes', SD_NS)])
+NOBODY_SD = Caller('n.sd', [('get', 'widgets.templates.krateo.io', 'flexes', SD_NS)])
 # The same grant in two namespaces, and none on the observability page set, so no trace link
 # resolves for it.
 TEAM_AB = Caller('m.ross', [('list', 'audit.krateo.io', 'auditrecords', 'team-a'),
@@ -412,9 +417,10 @@ class FakeClickHouse:
 
 APISERVER = {
     'namespaces': {'items': [{'metadata': {'name': n}} for n in
-                             ['team-a', 'team-b', 'krateo-system', 'demo-system', NS, TRACE_NS]]},
+                             ['team-a', 'team-b', 'krateo-system', 'demo-system', NS, TRACE_NS, SD_NS]]},
     'allNamespaces': {'metadata': {'name': NS}},
     'tracePage': {'metadata': {'name': 'page-trace-detail', 'namespace': TRACE_NS}},
+    'raisePage': {'metadata': {'name': 'page-request-new', 'namespace': SD_NS}},
 }
 
 
@@ -609,7 +615,7 @@ def check_access_predicate_is_the_callers_own(c):
            ROWS_SQL.format(window='24 HOUR', access=acc('demo-system', 'krateo-audit', 'krateo-observability',
                                                         'krateo-system', 'team-a', 'team-b'), cond=''))
     # A request cannot stand in for a stage: snowplow refuses extras that name one (#1116).
-    for key in ('namespaces', 'allNamespaces', 'tracePage', 'rows', 'summary'):
+    for key in ('namespaces', 'allNamespaces', 'tracePage', 'raisePage', 'rows', 'summary'):
         try:
             records(c, {key: True}, TEAM_A)
             p.append(f'extras {key}: resolved')
@@ -640,11 +646,13 @@ def check_scope_is_the_explicit_audit_grant(c):
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', out, {}, 'scope pill (compositions, no grant)')['spec']['widgetData']
     expect(p, 'what the scope pill says to someone with no grant', (pill['label'], pill['labelKey'], pill['color']),
            ('Your scope · no namespace yet', 'app.audit.scope.none', 'warning'))
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out, {}, 'request access (no grant)')['spec']['widgetData']
-    expect(p, 'no grant: the scope bar offers Request access, to the Access requests page',
-           ([i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', out, {}, 'scope bar (no grant)')['spec']['widgetData']['items']],
-            req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
-           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/access-requests'))
+    bar = lambda o, label: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', o, {}, label)['spec']['widgetData']['items']]
+    expect(p, 'no grant, Raise a request not in the menu: the pill alone, no button to nowhere', bar(out, 'scope bar (no grant)'), ['audit-scope-pill'])
+    reqs, out_sd, _ = records(c, {}, NOBODY_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out_sd, {}, 'request access (no grant)')['spec']['widgetData']
+    expect(p, 'no grant, Raise a request in the menu: Request access, to the service desk form',
+           (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
+           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
     expect(p, 'no grant: the records card says why once (the empty line), without the scope line',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
@@ -1115,11 +1123,15 @@ def check_filter_chips(c):
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
     expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
            ('Your scope · 2 namespaces: team-a, team-b', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_ab, {}, 'request access (member)')['spec']['widgetData']
-    expect(p, 'member: Request access to another namespace, to the Access requests page',
+    expect(p, 'member without Raise a request in the menu: the pill alone',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']],
+           ['audit-scope-pill'])
+    _, rec_sd, _ = records(c, {}, TEAM_A_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_sd, {}, 'request access (member, menu)')['spec']['widgetData']
+    expect(p, 'member with Raise a request in the menu: Request access to another namespace, to the service desk form',
            (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
-            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']]),
-           ('Request access to another namespace', 'app.audit.scope.request-more', '/access-requests', ['audit-scope-pill', 'audit-scope-request']))
+            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
+           ('Request access to another namespace', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
     many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
     expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
