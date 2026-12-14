@@ -75,14 +75,14 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           confirmation:
-            title: Make this account a cluster administrator?
-            titleKey: app.settings.user-create.admins-confirm-title
-            message: The admins group is bound to cluster-admin. This person will be able to read and change every resource in the cluster, Secrets included, and to give the same rights to others.
-            messageKey: app.settings.user-create.admins-confirm-message
+            title: Make this person a cluster administrator?
+            titleKey: app.settings.user-create.admin-confirm-title
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people's access. Give it only to someone who should administer the whole cluster.
+            messageKey: app.settings.user-create.admin-confirm-message
             alert:
               type: warning
-              message: Only continue for someone who should administer the whole cluster. For anyone else, go back and choose devs or none.
-              messageKey: app.settings.user-create.admins-confirm-alert
+              message: You can take the access back later by removing the group from the user.
+              messageKey: app.settings.user-create.admin-confirm-alert
             okLabel: Make administrator
             okLabelKey: app.settings.user-group.admins-confirm-ok
           successMessage: Group changed. It applies the next time they sign in.
