@@ -5,7 +5,7 @@
 
      OUTPUT
        rows / counts / check / note / rejected / failed / scope   the table and its note, as before;
-       namespaces   the caller's namespaces when narrowed (audit-scope names them);
+       namespaces   the caller's namespaces when narrowed (audit-scope-pill names them);
        q / view     the search (trimmed) and `table` for the Full list;
        stats        the five figures: Records, Success, Failure, Denied, Untraced, each with the
                     tone of the state it counts (success / failure / denied as the outcome tag,

@@ -1,0 +1,40 @@
+{{/* The scope pill and, unless the caller reads every namespace, the way to ask for more (AUD-1). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-bar
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - tags
+    - buttons
+    gap: small
+    align: center
+    wrap: true
+    items:
+    - resourceRefId: audit-scope-pill
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" then [] else [ { resourceRefId: "audit-scope-request" } ] end) }'
+  resourcesRefs:
+    items:
+    - id: audit-scope-pill
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-pill
+      namespace: {{ $.Values.namespace }}
+      resource: tags
+      verb: GET
+    - id: audit-scope-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

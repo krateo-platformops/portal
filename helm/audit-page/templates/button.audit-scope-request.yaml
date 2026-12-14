@@ -1,0 +1,33 @@
+{{/* "Request access" beside the scope pill (AUD-1): to the Access requests page, for a caller whose
+     scope is narrowed ("... to another namespace") or empty. A cluster-wide reader has nothing to
+     ask for, so the flex leaves the button out for them. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-request
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Request access
+    labelKey: app.audit.scope.request
+    size: middle
+    clickActionId: request-access
+    actions:
+      navigate:
+        - id: request-access
+          type: navigate
+          path: /access-requests
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ if .scope == "namespaces" then "Request access to another namespace" else "Request access" end }'
+  - forPath: labelKey
+    expression: '${ if .scope == "namespaces" then "app.audit.scope.request-more" else "app.audit.scope.request" end }'
+  resourcesRefs:
+    items: []

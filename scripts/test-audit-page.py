@@ -637,10 +637,14 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'compositions but no audit grant in team-a: the note', out['note'], NO_GRANT_NOTE)
     freqs, fac = facets(c, {}, COMPOSITIONS_ONLY)
     expect(p, 'compositions but no audit grant: facets', (freqs, fac['scope']), ([], 'none'))
-    scope = tbi.resolved_widget(c, 'Paragraph', 'audit-scope', out, {}, 'scope line (compositions, no grant)')['spec']['widgetData']
-    expect(p, 'what the scope line says to someone with no grant', scope['text'],
-           'You see records for namespaces where you have been granted access to the audit trail, and you have '
-           'none yet. Ask an administrator for access to a namespace.')
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', out, {}, 'scope pill (compositions, no grant)')['spec']['widgetData']
+    expect(p, 'what the scope pill says to someone with no grant', (pill['label'], pill['labelKey'], pill['color']),
+           ('Your scope · no namespace yet', 'app.audit.scope.none', 'warning'))
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out, {}, 'request access (no grant)')['spec']['widgetData']
+    expect(p, 'no grant: the scope bar offers Request access, to the Access requests page',
+           ([i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', out, {}, 'scope bar (no grant)')['spec']['widgetData']['items']],
+            req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
+           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/access-requests'))
     expect(p, 'no grant: the records card says why once (the empty line), without the scope line',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
@@ -1101,12 +1105,25 @@ def check_filter_chips(c):
            (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue'], rng['ariaLabel']),
            ('range', ['1h', '24h', '7d', '30d'], '24h', 'Range'))
     _, rec_admin, _ = records(c, ex, ADMIN)
-    scope = tbi.resolved_widget(c, 'Paragraph', 'audit-scope', rec_admin, ex, 'scope line (admin)')['spec']['widgetData']
-    expect(p, 'admin scope line', scope['text'], 'Every change made through the portal and the platform API: who made it, '
-                                                 'to which object, and the outcome. You see all namespaces.')
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_admin, ex, 'scope pill (admin)')['spec']['widgetData']
+    expect(p, 'admin scope pill', (pill['label'], pill['labelKey'], pill['color']),
+           ('Your scope · all namespaces', 'app.audit.scope.all', 'gray'))
+    expect(p, 'admin: no Request access, nothing to ask for',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_admin, ex, 'scope bar (admin)')['spec']['widgetData']['items']],
+           ['audit-scope-pill'])
     _, rec_ab, _ = records(c, {}, TEAM_AB)
-    expect(p, 'member scope line names their namespaces', tbi.widget(c, 'Paragraph', 'audit-scope', 'text', rec_ab, {}),
-           'Records for the namespaces where you have been granted access to the audit trail: team-a, team-b.')
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
+    expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
+           ('Your scope · 2 namespaces: team-a, team-b', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_ab, {}, 'request access (member)')['spec']['widgetData']
+    expect(p, 'member: Request access to another namespace, to the Access requests page',
+           (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
+            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']]),
+           ('Request access to another namespace', 'app.audit.scope.request-more', '/access-requests', ['audit-scope-pill', 'audit-scope-request']))
+    many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
+    expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
+           ('Your scope · 10 namespaces: ns-0, ns-1, ns-2, ns-3, ns-4, ns-5, ns-6, ns-7 and 2 more', 'app.audit.scope.namespaces-more', 2, 10))
     _, fac_none = facets(c, {}, NOBODY)
     tbi.resolved_widget(c, 'PageHeader', 'audit-page-header', {}, {}, 'header')
     for name in ('audit-namespace-chips', 'audit-user-chips', 'audit-outcome-chips'):
@@ -1395,11 +1412,11 @@ def check_dashboard_layout(c):
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness']))
+            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -1677,7 +1694,7 @@ def check_search(c):
     expect(p, 'nothing matches: the card says so', (ids(wd(c, 'Card', 'audit-list-card', none, {'q': 'zzz'})['items']),
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['text'],
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['type']),
-           (['audit-outcome-chips', 'audit-empty', 'audit-scope', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
+           (['audit-outcome-chips', 'audit-empty', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
     expect(p, 'nothing matches: figures are 0, not unread', [x[1] for x in figures(none)], ['0'] * 5)
     _, fz = facets(c, {'q': 'zzz'}, ADMIN)
     expect(p, 'nothing matches: the prompt says so', ask(fz['askHref'])[1].startswith(
