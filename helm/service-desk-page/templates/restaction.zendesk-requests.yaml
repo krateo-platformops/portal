@@ -272,10 +272,11 @@ spec:
         cards: [ $shown[] | {
           name, namespace, subject, label, color,
           meta: (.kindText + " · " + .priorityText + " priority"),
-          description: ((.description // "") | if . == "" then "—" else cap(220) end),
           foot: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end),
                    (if .raisedBy != "" then "raised by " + .raisedBy else empty end),
                    ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),
+          {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page. */}}
+          line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
           markIcon: (if .state | IN("refused", "stalled", "held", "other") then "fa-triangle-exclamation" else "" end),
           markTip: (if .state == "refused" then "Zendesk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
         byStatus: ([ $rows[] | .label ] | group_by(.) | map({ status: .[0], count: length }) | sort_by(-.count, .status)),

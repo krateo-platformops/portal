@@ -17,15 +17,31 @@
     "Alert/request-detail-alert": {
       "description": [
         "app.service-desk.request.filing.body",
-        "app.service-desk.request.pending.body"
+        "app.service-desk.request.held.body",
+        "app.service-desk.request.other.body",
+        "app.service-desk.request.pending.body",
+        "app.service-desk.request.refused.body",
+        "app.service-desk.request.stalled.body",
+        "app.service-desk.request.unreachable.body-none",
+        "app.service-desk.request.unreachable.body-read",
+        "app.service-desk.request.unreachable.body-since"
       ],
       "title": [
         "app.service-desk.request.filing.title",
-        "app.service-desk.request.pending.title"
+        "app.service-desk.request.held.title",
+        "app.service-desk.request.other.title",
+        "app.service-desk.request.pending.title",
+        "app.service-desk.request.refused.title",
+        "app.service-desk.request.stalled.title",
+        "app.service-desk.request.unreachable.title"
       ]
     },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
+    },
+    "Button/request-copy-reference": {
+      "actions.copy[0].successMessage": "app.service-desk.request.reference-copied",
+      "label": "app.service-desk.request.copy-reference"
     },
     "Button/service-desk-ask-agentiko": {
       "label": "app.service-desk.header.ask-agentiko"

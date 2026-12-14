@@ -87,29 +87,32 @@ spec:
          { show: true, kind: "pending", type: "warning", title: "Zendesk is waiting for a reply",
            description: "The requester on record is your organisation’s support account, so the reply goes through whoever reads that mailbox. Replies cannot be read or sent from here yet." }
        elif $state == "unreachable" then
-         { show: true, type: "warning", title: "Can’t reach Zendesk for this request",
+         { show: true, kind: (if ($hasId | not) then "unreachable-none" elif ($v.ready.since // "") != "" then "unreachable-since" else "unreachable-read" end),
+           type: "warning", title: "Can’t reach Zendesk for this request",
+           params: { when: (if ($v.ready.since // "") != "" then ($v.ready.since | stamp) else "" end) },
            description: ("Your organisation’s Zendesk token may have expired. Ask an administrator."
              + (if $hasId then
                   (if ($v.ready.since // "") != "" then " The portal last read this request at " + ($v.ready.since | stamp) + ", so the status shown may be out of date."
                    else " The status shown is the last one the portal read, and may be out of date." end)
                 else " Nothing has reached Zendesk yet." end)) }
        elif $state == "refused" then
-         { show: true, type: "error", title: "Zendesk refused this request",
-           description: ((if ($v.synced.message // "") != "" then $v.synced.message else ($v.ready.message // "") end | sentence) as $m
-             | (if $m != "" then $m + " " else "" end) + "Ask an administrator.") }
+         { show: true, kind: "refused", type: "error", title: "Zendesk refused this request",
+           details: ((if ($v.synced.message // "") != "" then $v.synced.message else ($v.ready.message // "") end | sentence)),
+           description: "Ask an administrator." }
        elif $state == "stalled" then
-         { show: true, type: "error", title: "Needs attention",
-           description: ((($v.ready.message // "") | sentence) as $m
-             | (if $m != "" then $m + " " else "" end)
-               + "Zendesk refused it, and it hasn’t been filed for over an hour, so the provider has most likely stopped retrying. It won’t be filed until someone fixes the cause. Ask an administrator.") }
+         { show: true, kind: "stalled", type: "error", title: "Needs attention",
+           details: (($v.ready.message // "") | sentence),
+           description: "Zendesk refused it, and it hasn’t been filed for over an hour, so the provider has most likely stopped retrying. It won’t be filed until someone fixes the cause. Ask an administrator." }
        elif $state == "held" then
-         { show: true, type: "warning", title: "Held",
-           description: ((($v.ready.message // "") | sentence) as $m
-             | (if $m != "" then $m + " " else "" end) + "It hasn’t been filed with Zendesk. Ask an administrator.") }
+         { show: true, kind: "held", type: "warning", title: "Held",
+           details: (($v.ready.message // "") | sentence),
+           description: "It hasn’t been filed with Zendesk. Ask an administrator." }
        elif $state == "other" then
-         { show: true, type: "warning",
+         { show: true, kind: "other", type: "warning",
            title: ("Ready=" + (if ($v.ready.status // "") != "" then $v.ready.status else "?" end) + (if ($v.ready.reason // "") != "" then " · " + $v.ready.reason else "" end)),
-           description: (($v.ready.message // "") | if . != "" then . else "The Zendesk provider reported a state the portal does not know." end) }
+           params: { status: (if ($v.ready.status // "") != "" then $v.ready.status else "?" end), reason: ($v.ready.reason // "") },
+           details: (($v.ready.message // "") | tostring),
+           description: "The Zendesk provider reported a state the portal does not know." }
        else { show: false } end) as $alert
     | (if $found then
          (if $hasId then
@@ -145,6 +148,7 @@ spec:
        end) as $prompt
     | {
         found: $found,
+        reference: (if $found then (if ($v.reference // "") != "" then $v.reference else $v.name end) else "" end),
         title: (if $found and ($v.subject // "") != "" then $v.subject elif $found then $v.name else "Request" end),
         subtitle: $subtitle,
         pill: (if $found then { label: $v.label, color: $v.color } else { label: "", color: "gray" } end),
