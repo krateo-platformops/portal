@@ -215,8 +215,8 @@ def main():
     T = '2026-12-03T10:12:00Z'
     timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
     got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
-    check('stage times: a dated stage carries its time as a token', [(g.get('descriptionKey'), g.get('descriptionParams')) for g in (got[0], got[2], got[3])],
-          [('app.compositions.rollout.stage-at', {'at': '{date:' + T + '}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:17:00Z}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:19:00Z}'})])
+    check('stage times: a dated stage carries its time as an absolute UTC time', [(g.get('descriptionKey'), g.get('descriptionParams')) for g in (got[0], got[2], got[3])],
+          [('app.compositions.rollout.stage-at', {'at': '3 Dec 10:12 UTC'}), ('app.compositions.rollout.stage-at', {'at': '3 Dec 10:17 UTC'}), ('app.compositions.rollout.stage-at', {'at': '3 Dec 10:19 UTC'})])
     check('stage times: a finished stage with no time says before tracking, never a time', (got[1].get('descriptionKey'), got[1].get('description')), ('app.compositions.rollout.before-tracking', 'before tracking'))
     check('stage times: a stage not reached has no line', 'descriptionKey' in run(steps, {'rollout': {'stages': [dict(STAGES[0], at=T), dict(STAGES[1], state='pending', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')], 'resources': None, 'lagging': None}})[1], False)
     lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})

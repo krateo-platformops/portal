@@ -170,8 +170,6 @@
       "tooltip": "app.compositions.relations.tooltip"
     },
     "Card/card-composition-detail-resources-graph": {
-      "collapseLabel": "app.compositions.topology.collapse",
-      "expandLabel": "app.compositions.topology.expand",
       "title": "app.compositions.resources-graph.title"
     },
     "Card/card-composition-detail-spec": {
