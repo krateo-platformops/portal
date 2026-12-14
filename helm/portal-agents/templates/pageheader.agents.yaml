@@ -55,8 +55,6 @@ spec:
     {{/* Was paragraph.agents-subtitle's `forPath: text`. */}}
     - forPath: subtitle
       expression: '${ .subtitle }'
-    - forPath: subtitleKey
-      expression: '${ .subtitleKey // "" }'
     {{/* ONE pill, for the one thing no row can say: that a read failed (the table below is then */}}
     {{/* incomplete). It names its object ("Some reads failed", not "ReadFailed"). Agents the gateway has */}}
     {{/* not registered are NOT a header pill any more: the Gateway gaps tile counts them and each */}}

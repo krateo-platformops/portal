@@ -362,8 +362,6 @@ spec:
             toolsDiscovered: $toolsDiscovered,
             # Rendered verbatim by paragraph.agents-subtitle. A failed read is stated FIRST and in
             # full, because the table underneath it is the thing that would otherwise be misread.
-            # The catalog key of the one-sentence purpose, only while that sentence is what the subtitle says (a failed read is stated in its own words).
-            subtitleKey: ( if ($failed | length) > 0 then "" else "app.agents.header.subtitle" end ),
             subtitle: (
               ( if ($failed | length) > 0 then
                   ( "Some of this page's reads FAILED — " + ($failed | join("; "))

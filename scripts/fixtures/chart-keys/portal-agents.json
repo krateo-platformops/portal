@@ -49,7 +49,6 @@
       "app.agents.chip.registered",
       "app.agents.chip.specialists",
       "app.agents.chip.summary",
-      "app.agents.header.subtitle",
       "app.agents.stat.agents",
       "app.agents.stat.agents-detail",
       "app.agents.stat.attention-detail",
@@ -301,7 +300,6 @@
       "title": "app.agents.create.title"
     },
     "PageHeader/agents-page-header": {
-      "subtitle": [],
       "title": "app.agents.header.title"
     },
     "PageHeader/agents-policies-page-header": {
