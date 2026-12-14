@@ -309,9 +309,6 @@ spec:
   apiRef:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
-  apiRef:
-    name: marketplace-detail
-    namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
   widgetDataTemplate:
@@ -329,9 +326,6 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
-  apiRef:
-    name: marketplace-detail
-    namespace: {{ $.Values.namespace }}
   apiRef:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
