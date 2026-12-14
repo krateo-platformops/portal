@@ -276,7 +276,7 @@ def check_sidebar_badge():
     f = []
     people = [req('ar-90', 'a', '2026-12-01T00:00:00Z'), req('ar-91', 'b', '2026-11-01T00:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-11-02T00:00:00Z'),
               with_prior(req('ar-92', 'd', '2026-12-03T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-04T00:00:00Z'), expired='2026-12-01T10:00:00Z')]
-    clients = [acr('aaaaaaaa11111111', '2026-12-01T00:00:00Z'), acr('cccccccc33333333', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
+    clients = [acr('a', '2026-12-01T00:00:00Z'), acr('c', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
     for chart, label, want in ((CHART, 'People only', 2), (CHART_ON, 'with Agent clients', 3)):
         expect(f, f'{label}: the page names the RESTAction that counts for its sidebar entry', chart.get('Flex', 'page-access-requests')['metadata']['annotations'].get('krateo.io/nav-badge'), 'access-requests-badge')
         r = tbi.resolve(chart, 'access-requests-badge', {'requests': {'items': people}, 'clients': {'items': clients}}, {})
@@ -295,7 +295,7 @@ def check_tab_counts():
     f = []
     people = [req('ar-70', 'a', '2026-12-01T00:00:00Z'), req('ar-71', 'b', '2026-12-02T00:00:00Z'), req('ar-72', 'c', '2026-11-01T00:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-11-02T00:00:00Z'),
               with_prior(req('ar-73', 'd', '2026-12-03T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-04T00:00:00Z'), expired='2026-12-01T10:00:00Z')]
-    clients = [acr('aaaaaaaa11111111', '2026-12-01T00:00:00Z'), acr('bbbbbbbb22222222', '2026-12-02T00:00:00Z'), acr('cccccccc33333333', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
+    clients = [acr('a', '2026-12-01T00:00:00Z'), acr('b', '2026-12-02T00:00:00Z'), acr('c', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
     ra = CHART_ON.get('RESTAction', 'access-requests-counts')
     expect(f, 'the People read is the caller\'s own and fails the RESTAction when refused; the Agent clients read does not',
            [(s_['name'], bool(s_.get('continueOnError')), [k for k in ('endpointRef', 'userAccessFilter') if k in s_]) for s_ in ra['spec']['api']], [('requests', False, []), ('clients', True, [])])
@@ -767,7 +767,7 @@ def check_prior_trial_choice():
 
 
 EXPECTED_KINDS = {
-    'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'forms', 'pageheaders', 'paragraphs', 'tables'],
+    'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'forms', 'inputs', 'pageheaders', 'paragraphs', 'segmenteds', 'tables'],
     'templates.krateo.io': ['restactions'],
     'identity.krateo.io': ['accessrequests'],
 }
@@ -1075,7 +1075,7 @@ def check_flag_on_page_has_two_tabs():
         expect(f, f'{name}: the People table is the same with the flag on (but for the search extra it declares)', b, a)
     # Every widget reachable from the root declares the search extra: snowplow declines to cache one that receives an extra it does not declare (F6)
     ann = root['metadata']['annotations']
-    expect(f, 'the root names the URL param its search writes', ann.get('krateo.io/filter-keys'), 'q')
+    expect(f, 'the root names the URL param its search writes', ann.get('krateo.io/filter-keys'), 'pq,status,q')
     by_name = {d['metadata']['name']: d for d in CHART_ON.docs if d['apiVersion'].startswith('widgets.templates.krateo.io/')}
     seen, todo = set(), ['page-access-requests']
     while todo:
@@ -1301,7 +1301,7 @@ def check_agent_search_is_a_server_side_prefix():
     para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-none-decided', none, {'q': 'ffffffff'}, 'none decided under a search')['spec']['widgetData']['text']
     expect(f, 'the Decided card says it', para, 'No decided client starts with ffffffff.')
     s = CHART_ON.get('Input', 'agent-clients-search')['spec']
-    expect(f, 'the search box writes ?q= and declares it', (s['widgetData']['name'], s['widgetData']['queryParam'], s['keyExtras']), ('q', 'q', ['q']))
+    expect(f, 'the search box writes ?q= and declares it', (s['widgetData']['name'], s['widgetData']['queryParam'], s['keyExtras']), ('q', 'q', ['pq', 'status', 'q']))
     expect(f, 'the search is a server-side extra: the RESTAction reads .q and no widget filters', 'startswith($q)' in CHART_ON.get('RESTAction', ARA)['spec']['filter'], True)
     return f
 
@@ -1451,14 +1451,14 @@ def check_agent_drift_guard_has_teeth():
     needed = needed_kinds(CHART_ON.docs)
     expect(f, 'the flag-on page needs the old kinds, plus tabs and inputs, plus agentclientrequests',
            {g: sorted(v) for g, v in sorted(needed.items())},
-           {'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'forms', 'inputs', 'pageheaders', 'paragraphs', 'tables', 'tabs'], 'templates.krateo.io': ['restactions'],
+           {'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'forms', 'inputs', 'pageheaders', 'paragraphs', 'segmenteds', 'tables', 'tabs'], 'templates.krateo.io': ['restactions'],
             'identity.krateo.io': ['accessrequests', 'agentclientrequests']})
     good = {'rules': [
         {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
         {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']},
         {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests', 'agentclientrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update', 'delete']}]}
     expect(f, 'a matching Role has no drift', drift(good, needed), [])
-    for kind in ('tabs', 'inputs'):
+    for kind in ('tabs', 'inputs', 'segmenteds'):
         short = copy.deepcopy(good)
         short['rules'][0]['resources'].remove(kind)
         expect(f, f'a Role without {kind}', drift(short, needed), [f'the Role does not grant widgets.templates.krateo.io/{kind}, which the page uses'])
@@ -1472,8 +1472,8 @@ def check_agent_drift_guard_has_teeth():
                    'identity.krateo.io/agentclientrequests: verbs [\'get\', \'list\', \'watch\'], want at least [get, list, patch, watch]']))
     # With the flag OFF the page needs none of the new kinds: today's Role (0.6.5) is still exactly right for it
     off = needed_kinds(CHART.docs)
-    expect(f, 'with the flag off the page needs none of the tab\'s kinds', ('tabs' in off['widgets.templates.krateo.io'], 'inputs' in off['widgets.templates.krateo.io'], 'agentclientrequests' in off['identity.krateo.io']),
-           (False, False, False))
+    expect(f, 'with the flag off the page needs none of the tab\'s kinds (inputs now serve the People search, segmenteds the Decided filter)', ('tabs' in off['widgets.templates.krateo.io'], 'agentclientrequests' in off['identity.krateo.io']),
+           (False, False))
     return f
 
 
