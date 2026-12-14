@@ -16,6 +16,22 @@
       "app.marketplace.detail.about-type"
     ],
     "RESTAction/marketplace-detail": [
+      "app.blueprints.contents.empty-body",
+      "app.blueprints.contents.empty-title",
+      "app.blueprints.contents.extra-from",
+      "app.blueprints.contents.extra-kinds",
+      "app.blueprints.contents.extra-not-installed",
+      "app.blueprints.contents.extra-unknown",
+      "app.blueprints.contents.foot-complete",
+      "app.blueprints.contents.foot-omitted",
+      "app.blueprints.contents.foot-stale",
+      "app.blueprints.contents.none-body",
+      "app.blueprints.contents.none-title",
+      "app.blueprints.contents.not-installed-body",
+      "app.blueprints.contents.not-installed-title",
+      "app.blueprints.contents.unknown-body",
+      "app.blueprints.contents.unknown-hint",
+      "app.blueprints.contents.unknown-title",
       "app.marketplace.detail.cert-approved-new",
       "app.marketplace.detail.cert-approved-no",
       "app.marketplace.detail.cert-approved-norecord",
@@ -33,6 +49,9 @@
       "app.marketplace.detail.version-latest-installed"
     ]
   },
+  "emittedPrefixes": [
+    "app.blueprints."
+  ],
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
@@ -59,6 +78,12 @@
       "title": "app.marketplace.detail.cert-title"
     },
     "Card/card-marketplace-detail-contents": {
+      "extra": [
+        "app.marketplace.contents.extra-from",
+        "app.marketplace.contents.extra-kinds",
+        "app.marketplace.contents.extra-not-installed",
+        "app.marketplace.contents.extra-unknown"
+      ],
       "title": [
         "app.marketplace.detail.creates-title",
         "app.marketplace.detail.creates-title-installed"
@@ -101,6 +126,38 @@
       "text": [
         "app.marketplace.detail.comps-empty",
         "app.marketplace.detail.comps-failed"
+      ]
+    },
+    "Paragraph/marketplace-detail-contents-body": {
+      "text": [
+        "app.marketplace.contents.empty-body",
+        "app.marketplace.contents.none-body",
+        "app.marketplace.contents.not-installed-body",
+        "app.marketplace.contents.unknown-body"
+      ]
+    },
+    "Paragraph/marketplace-detail-contents-foot": {
+      "text": [
+        "app.marketplace.contents.foot-complete",
+        "app.marketplace.contents.foot-omitted",
+        "app.marketplace.contents.foot-stale"
+      ]
+    },
+    "Paragraph/marketplace-detail-contents-hint": {
+      "text": [
+        "app.marketplace.contents.unknown-hint"
+      ]
+    },
+    "Paragraph/marketplace-detail-contents-title-none": {
+      "text": [
+        "app.marketplace.contents.empty-title",
+        "app.marketplace.contents.none-title",
+        "app.marketplace.contents.not-installed-title"
+      ]
+    },
+    "Paragraph/marketplace-detail-contents-title-unknown": {
+      "text": [
+        "app.marketplace.contents.unknown-title"
       ]
     },
     "Paragraph/marketplace-detail-creates-foot": {

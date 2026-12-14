@@ -19,6 +19,7 @@ spec:
     title: What it creates
     titleKey: app.marketplace.detail.creates-title
     extra: ""
+    extraKey: ""
     items:
       - resourceRefId: paragraph-marketplace-detail-contents-title-none
       - resourceRefId: paragraph-marketplace-detail-contents-body
@@ -30,8 +31,10 @@ spec:
       expression: '${ if (.installed == true) and ((.installedVersion // "") != "") and ((.installedVersion // "") != (.version // "")) then "app.marketplace.detail.creates-title-installed" else "app.marketplace.detail.creates-title" end }'
     - forPath: titleParams
       expression: '${ { version: (.installedVersion // "") } }'
-    - forPath: extra
-      expression: '${ .contents.extra // "—" }'
+    - forPath: extraKey
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.marketplace.contents.extra-not-installed" elif $s == "unknown" then "app.marketplace.contents.extra-unknown" elif $s == "none" then "" elif (.contents.stale // false) then "app.marketplace.contents.extra-from" else "app.marketplace.contents.extra-kinds" end }'
+    - forPath: extraParams
+      expression: '${ .contents.extraParams // {} }'
     - forPath: items
       expression: >-
         ${ (.contents.state // "none") as $s
