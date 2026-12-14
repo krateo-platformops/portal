@@ -54,6 +54,7 @@ spec:
         - actionId: pin
           label: Pin to dashboard
           labelKey: app.compositions.menu.pin
+          type: default
           icon: fa-thumbtack
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
