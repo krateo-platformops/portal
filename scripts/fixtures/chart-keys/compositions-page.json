@@ -114,6 +114,13 @@
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
     },
+    "Button/compositions-create": {
+      "actions.openDrawer[0].title": "app.compositions.picker.title",
+      "label": "app.compositions.empty.create"
+    },
+    "Button/compositions-show-platform": {
+      "label": "app.compositions.empty.show-platform"
+    },
     "Card/card-composition-detail-architecture": {
       "collapseLabel": "app.compositions.topology.collapse",
       "expandLabel": "app.compositions.topology.expand",
@@ -202,6 +209,14 @@
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-picker-note": {
+      "text": [
+        "app.compositions.picker.no-namespace",
+        "app.compositions.picker.none",
+        "app.compositions.picker.pending",
+        "app.compositions.picker.read-failed"
+      ]
     },
     "Paragraph/compositions-scope-label": {
       "text": "app.compositions.toolbar.scope-label"
