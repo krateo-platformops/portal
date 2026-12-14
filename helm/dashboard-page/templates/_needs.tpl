@@ -36,14 +36,14 @@
 def nd_n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
 def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and " + ((($l | length) - 3) | tostring) + " more" else "" end);
 def nd_cta($s; $cta; $count):
-  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then { cta: $cta }
-  elif $s.failed then { cta: "Open", ctaKey: "app.dashboard.needs.cta-open" }
-  elif $s.key == "incidents" then { cta: ("Open " + nd_n($count; "incident"; "incidents")), ctaKey: "app.dashboard.needs.cta-incidents", ctaParams: { count: $count } }
-  elif $s.key == "alerts" then { cta: ("Open " + nd_n($count; "alert"; "alerts")), ctaKey: "app.dashboard.needs.cta-alerts", ctaParams: { count: $count } }
-  elif $s.key == "reviews" then { cta: ("Review " + nd_n($count; "proposal"; "proposals")), ctaKey: "app.dashboard.needs.cta-reviews", ctaParams: { count: $count } }
-  elif $s.key == "compositions" then { cta: (if $count == 1 then "Open composition" else "Open " + nd_n($count; "composition"; "compositions") end), ctaKey: "app.dashboard.needs.cta-compositions", ctaParams: { count: $count } }
-  elif $s.key == "agents" then { cta: "Open agents", ctaKey: "app.dashboard.needs.cta-agents" }
-  else { cta: $cta } end;
+  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then { cardCta: $cta }
+  elif $s.failed then { cardCta: "Open", cardCtaKey: "app.dashboard.needs.cta-open" }
+  elif $s.key == "incidents" then { cardCta: ("Open " + nd_n($count; "incident"; "incidents")), cardCtaKey: "app.dashboard.needs.cta-incidents", cardCtaParams: { count: $count } }
+  elif $s.key == "alerts" then { cardCta: ("Open " + nd_n($count; "alert"; "alerts")), cardCtaKey: "app.dashboard.needs.cta-alerts", cardCtaParams: { count: $count } }
+  elif $s.key == "reviews" then { cardCta: ("Review " + nd_n($count; "proposal"; "proposals")), cardCtaKey: "app.dashboard.needs.cta-reviews", cardCtaParams: { count: $count } }
+  elif $s.key == "compositions" then { cardCta: (if $count == 1 then "Open composition" else "Open " + nd_n($count; "composition"; "compositions") end), cardCtaKey: "app.dashboard.needs.cta-compositions", cardCtaParams: { count: $count } }
+  elif $s.key == "agents" then { cardCta: "Open agents", cardCtaKey: "app.dashboard.needs.cta-agents" }
+  else { cardCta: $cta } end;
 def nd_card($t; $tag; $tone; $meta; $body; $s; $cta; $count):
   { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, href: $s.href, count: $count } + nd_cta($s; $cta; $count);
 def nd_cards($r; $s):
@@ -86,7 +86,7 @@ def nd_cards($r; $s):
   elif $s.key == "clusters" then
     ($r.clusters) as $k
     | ((if ($k.rows | length) == 0 then empty
-        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { editLabel: "Edit credentials", editLabelKey: "app.dashboard.needs.edit-credentials", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
+        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
        (if ($k.rows | length) > 5 then
           nd_card(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
         else empty end))

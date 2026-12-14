@@ -1345,14 +1345,17 @@ def _():
     check('down: one red card to the cluster, listed among the others', [(c['primaryText'], c['navigateTo'], c['color'], c['cardCta']) for c in cards],
           [('Cluster prod-us is Down: Unreachable', f'/clusters/{NS}/prod-us', 'red', 'Open cluster')])
     check('down: the card offers Edit credentials for the target the row names, in the cluster page\'s own form',
-          ([(r.get('editLabel'), r.get('editNs'), r.get('editName'), r.get('editLabelKey')) for r in out['needs']['rows'] if r['source'] == 'clusters']),
+          ([(r.get('label'), r.get('editNs'), r.get('editName'), r.get('labelKey')) for r in out['needs']['rows'] if r['source'] == 'clusters']),
           [('Edit credentials', NS, 'prod-us', 'app.dashboard.needs.edit-credentials')])
+    check('only the Down cluster\'s card carries Edit credentials: every other row has no label (the frontend resolves a *Key beside a translatable name, so a static labelKey on the action would draw it on every card)',
+          sorted(r['source'] for r in out['needs']['rows'] if r.get('label')), ['clusters'])
+    check('the action has no static labelKey', 'labelKey' in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['widgetData']['itemTemplate']['rowActions'][0], False)
     nc = resolved('dashboard-needs-cards', 'Listy', out)
     drawer = nc['actions']['openDrawer'][0]
     check('down: the action opens the cluster form with the row\'s namespace and name as extras',
           (nc['itemTemplate']['rowActions'][0]['actionId'], nc['itemTemplate']['rowActions'][0]['label'], drawer['id'], drawer['extras'],
            [(r['id'], r['name'], r['namespace'], r['resource']) for r in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['resourcesRefs']['items']]),
-          ('edit-credentials', '{editLabel}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'krateo-clusters', 'forms')]))
+          ('edit-credentials', '{label}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'krateo-clusters', 'forms')]))
     check('the form it opens exists in the clusters-page chart, bound to namespace and name',
           (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras'], named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['metadata']['namespace']), (['namespace', 'name'], 'krateo-clusters'))
     tile = [t for t in page(out)['strip'] if t[0] == 'Clusters needing attention']
@@ -1399,11 +1402,11 @@ def _():
     out = inbox(raw={'incidents': {'items': [incident('i1', 'Open', 'a', '2026-11-01T00:00:00Z'), incident('i2', 'Open', 'b', '2026-11-02T00:00:00Z')]},
                      'alerts': {'items': [alert('a1', 'ALERT')]}, 'proposals': {'items': [proposal('w1'), proposal('w2'), proposal('w3')]}})
     rows_ = {r['source']: r for r in out['needs']['rows']}
-    check('the cards say what the button opens, with a count', [(k, rows_[k]['cta'], rows_[k]['ctaKey'], rows_[k]['ctaParams']) for k in ('incidents', 'alerts', 'reviews')],
+    check('the cards say what the button opens, with a count', [(k, rows_[k]['cardCta'], rows_[k]['cardCtaKey'], rows_[k]['cardCtaParams']) for k in ('incidents', 'alerts', 'reviews')],
           [('incidents', 'Open 2 incidents', 'app.dashboard.needs.cta-incidents', {'count': 2}),
            ('alerts', 'Open 1 alert', 'app.dashboard.needs.cta-alerts', {'count': 1}),
            ('reviews', 'Review 3 proposals', 'app.dashboard.needs.cta-reviews', {'count': 3})])
-    check('a card whose read failed keeps the plain Open', [(r['cta'], r['ctaKey']) for r in inbox(raw={'incidents': {'items': []}}, errors={'alertsError': {'code': 500}})['needs']['rows'] if r['source'] == 'alerts'],
+    check('a card whose read failed keeps the plain Open', [(r['cardCta'], r['cardCtaKey']) for r in inbox(raw={'incidents': {'items': []}}, errors={'alertsError': {'code': 500}})['needs']['rows'] if r['source'] == 'alerts'],
           [('Open', 'app.dashboard.needs.cta-open')])
 
 
