@@ -23,7 +23,8 @@
 
   The stages are core-provider's, read from its cdc code and not inferred:
     accepted    the composition has status.conditions.
-    installing  Ready reason HelmOperationInProgress or PendingHelmOperation, or status.helmOperation present without returnedAt.
+    installing  Ready reason HelmOperationInProgress or PendingHelmOperation, and nothing else. status.helmOperation is written before
+              install, upgrade AND uninstall, and an orphaned record can mean its pod died, so it is never a signal here.
     installed   the status.managed KEY is present, even as []. It is written only after a successful install or upgrade.
                 Ready reason Creating is NOT a sign of it: core-provider writes it after failed attempts too.
     ready       Ready=True.
@@ -45,7 +46,6 @@
   in a folded block or inside a single-quoted YAML string.
 */}}
 {{- define "portal.compositionRolloutDefs" -}}
-def roHelmOp: (.status.helmOperation // null) as $h | ($h | type) == "object" and (($h.returnedAt // "") == "");
 def roInstallReasons: ["InstallFailing", "HooksMayNotHaveRun", "CreateWithheldByPolicy"];
 def roAddress($ready; $v): (.status // {}) as $st | (($st.url // "") | tostring) as $url | ($ready.reason // "") as $reason
   | if $url == "" or $reason == "Creating" then null else
@@ -61,7 +61,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | ({conditions: $conds, wh: $st.workloadHealthy} | compositionVerdict) as $v
   | ([ $conds[]? | select(.type == "Ready") ] | first // {}) as $ready
   | ($ready.reason // "") as $reason
-  | (($reason == "HelmOperationInProgress" or $reason == "PendingHelmOperation") or ($o | roHelmOp)) as $installing
+  | ($reason == "HelmOperationInProgress" or $reason == "PendingHelmOperation") as $installing
   | (($st | type) == "object" and ($st | has("managed"))) as $managedKey
   | ($v.ready or $managedKey) as $installed
   | (($v.state == "failed") and (($ready.status // "") == "False") and (roInstallReasons | any(. == $reason))) as $override

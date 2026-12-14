@@ -8,7 +8,7 @@ to the page charts by scripts/test-copied-helpers.py) and the pages only bind th
 
 THE RULES under test are core-provider's, read from its cdc code and not inferred:
   accepted    status.conditions exists
-  installing  Ready reason HelmOperationInProgress or PendingHelmOperation, or status.helmOperation without returnedAt
+  installing  Ready reason HelmOperationInProgress or PendingHelmOperation only
   installed   the status.managed KEY is present, even as []. NOT Ready reason Creating (also written after failed attempts)
   failure     Ready=False with InstallFailing, HooksMayNotHaveRun or CreateWithheldByPolicy shows over Installed on an upgrade
   resources   status.healthyChildrenCount over status.managedChildrenCount when both are written (core-provider#917), else no count
@@ -128,10 +128,9 @@ for reason in ('HelmOperationInProgress', 'PendingHelmOperation'):
     r = rollout(comp([cond('Ready', 'False', reason)]))
     check(f'installing via {reason}', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
           ('installing', False, ['done', 'current', 'pending', 'pending'], 'Installing'))
-r = rollout(comp([cond('Ready', 'False', 'Creating')], helmOperation={'startedAt': '2026-12-14T10:00:00Z'}))
-check('installing via status.helmOperation without returnedAt', (r['phase'], stage_states(r)), ('installing', ['done', 'current', 'pending', 'pending']))
-r = rollout(comp([cond('Ready', 'False', 'Creating')], helmOperation={'startedAt': 'x', 'returnedAt': 'y'}))
-check('a returned helmOperation is not installing', r['phase'], 'accepted')
+for op in ({'phase': 'install', 'startedAt': '2026-12-14T10:00:00Z'}, {'phase': 'uninstall', 'startedAt': '2026-12-14T10:00:00Z'}):
+    r = rollout(comp([cond('Ready', 'False', 'Creating')], helmOperation=op))
+    check(f'an orphaned helmOperation ({op["phase"]}, no returnedAt) is NOT installing', (r['phase'], stage_states(r)), ('accepted', ['done', 'pending', 'pending', 'pending']))
 
 r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[]))
 check('installed with managed=[] (the key, not its content)', (r['phase'], stage_states(r), r['resources']),
@@ -175,8 +174,8 @@ check('another failed reason on a running composition marks Ready failed, not In
 r = rollout(comp([cond('Ready', 'False', 'HelmOperationInProgress')], managed=[]))
 check('upgrade in progress shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
       ('installing', True, ['done', 'current', 'done', 'pending'], 'Upgrading'))
-r = rollout(comp(READY, managed=[], helmOperation={'startedAt': 'x'}))
-check('an upgrade begun while Ready=True is installing', (r['phase'], r['upgrade']), ('installing', True))
+r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
+check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
 
 # state agrees with the portal's one definition, for every Ready reason a page can meet
 for conds, want in [([cond('Ready', 'False', 'Degraded')], 'degraded'), ([cond('Ready', 'False', 'Creating')], 'pending'),
