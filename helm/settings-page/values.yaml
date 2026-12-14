@@ -40,10 +40,15 @@ marketplace:
   # @schema
   builtinConfigMapName: blueprints-catalog-index
   # @schema
-  # description: The chart annotation whose value "true" makes the Marketplace list a chart (the portal chart's marketplace.registries.listedAnnotation).
+  # description: The chart annotation that makes the Marketplace list a chart when its value is listedValue (the portal chart's marketplace.registries.listedAnnotation).
   # type: string
   # @schema
-  listedAnnotation: krateo.io/outcome
+  listedAnnotation: krateo.io/kind
+  # @schema
+  # description: The value of listedAnnotation that makes the Marketplace list a chart (the portal chart's marketplace.registries.listedValue).
+  # type: string
+  # @schema
+  listedValue: outcome
   # @schema
   # description: The built-in registry the installer sets, shown as the first row. Name and address are display data: the installer's live index is read through its own Secret.
   # type: object

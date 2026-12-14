@@ -4,10 +4,10 @@ test-registries-catalog — the catalog readers' multi-registry read (D4): porta
 
 WHAT IT GUARDS. A registry an admin adds in Settings > Marketplace reaches the catalog through two api steps and one jq def
 (helm/portal/templates/_catalog.tpl, copied into marketplace-page). Rendered for real with helm and run with jq on fixtures:
-  1. An enabled registry's charts that the catalog does not carry are added, every version stamped with the registry and its
+  1. Every enabled registry's charts are added under `<chart>~<registry>`, every version stamped with the registry and its
      address (no trailing slash), newest version first.
-  2. A chart the catalog already carries is NOT replaced or merged (the built-in copy stays) and is reported as a clash; a
-     chart two registries carry is added once, by the first.
+  2. A chart the catalog already carries, or another registry carries, is listed ONCE PER REGISTRY, labelled by registry
+     (decided: show both); the catalog's own entry keeps its plain key and is untouched.
   3. A disabled registry, one never fetched (no index key), and one whose last fetch failed but left an index each report
      their own state in `.registries`; only enabled registries add charts.
   4. `.registries` says, per registry, how many charts its index has, how many the Marketplace lists (newest version carries
@@ -61,13 +61,13 @@ def jq(doc, program):
     return json.loads(p.stdout)
 
 
-ANN = 'krateo.io/outcome'
+ANN = 'krateo.io/kind'
 
 
 def ch(name, version='1.0.0', listed=False):
     c = {'name': name, 'version': version}
     if listed:
-        c['annotations'] = {ANN: 'true'}
+        c['annotations'] = {ANN: 'outcome'}
     return c
 
 
@@ -108,16 +108,18 @@ def main():
     }
     r = jq(doc, prog)
     e = r['catalog']['entries']
-    expect(set(e) == {'builtin-chart', 'aws-rds', 'redis-cache', 'plain', 'only-other', 'stale-but-there'}, f'1. charts added: {sorted(e)}')
-    expect([v['version'] for v in e['redis-cache']] == ['0.2.0', '0.1.0'] and all(v['registry'] == 'acme' and v['repoBase'] == 'https://charts.acme.example/helm' for v in e['redis-cache']),
+    want = {'builtin-chart', 'aws-rds', 'aws-rds~acme', 'redis-cache~acme', 'plain~acme', 'redis-cache~other', 'only-other~other', 'stale-but-there~flaky'}
+    expect(set(e) == want, f'1. every enabled registry\'s charts are added under <chart>~<registry>: {sorted(set(e) ^ want)}')
+    expect([v['version'] for v in e['redis-cache~acme']] == ['0.2.0', '0.1.0'] and all(v['registry'] == 'acme' and v['repoBase'] == 'https://charts.acme.example/helm' for v in e['redis-cache~acme']),
            '1. versions stamped with the registry and its address (no trailing slash), newest first')
-    expect(e['redis-cache'][0]['registry'] == 'acme' and e['only-other'][0]['registry'] == 'other', '2. a name two registries carry is added once, by the first')
-    expect(e['aws-rds'] == [ch('aws-rds', '2.0.0')] and 'ghost' not in e, '2. the catalog\'s own chart is untouched; a disabled registry adds nothing')
+    expect(e['aws-rds'] == [ch('aws-rds', '2.0.0')] and e['aws-rds~acme'][0]['registry'] == 'acme', '2. the catalog\'s own chart and the registry\'s chart of the same name are BOTH listed')
+    expect(e['redis-cache~acme'][0]['version'] == '0.2.0' and e['redis-cache~other'][0]['version'] == '9.9.9', '2. a name two registries carry is listed once per registry')
+    expect(not any(k.startswith('ghost') for k in e), '2. a disabled registry adds nothing')
     byname = {x['name']: x for x in r['registries']}
     expect(list(byname) == ['acme', 'other', 'parked', 'fresh', 'flaky'], '3. every registry reports, in order')
-    expect(byname['acme'] == {'name': 'acme', 'enabled': True, 'ok': True, 'result': 'OK', 'lastFetch': '2026-12-14T04:30:00Z', 'total': 3, 'listed': 2, 'added': 2, 'clashes': ['aws-rds']},
-           f'4. acme: total 3, listed 2, added 2, one clash ({byname["acme"]})')
-    expect(byname['other']['clashes'] == [] and byname['other']['added'] == 1 and byname['other']['listed'] == 0, '4. other: the shared chart went to acme, so nothing clashes with the catalog')
+    expect(byname['acme'] == {'name': 'acme', 'enabled': True, 'ok': True, 'result': 'OK', 'lastFetch': '2026-12-14T04:30:00Z', 'total': 3, 'listed': 2, 'added': 3, 'clashes': ['aws-rds']},
+           f'4. acme: total 3, listed 2, added 3, one clash ({byname["acme"]})')
+    expect(byname['other']['clashes'] == [] and byname['other']['added'] == 2 and byname['other']['listed'] == 0, '4. other: two charts, none clashing with the catalog')
     expect(byname['parked']['enabled'] is False and byname['parked']['added'] == 0 and byname['parked']['result'] == 'Disabled', '3. parked: reported, adds nothing')
     expect(byname['fresh']['total'] == 0 and byname['fresh']['ok'] is False, '3. fresh: never fetched, no charts, not ok')
     expect(byname['flaky']['ok'] is False and byname['flaky']['added'] == 1 and byname['flaky']['result'] == '503 Service Unavailable',

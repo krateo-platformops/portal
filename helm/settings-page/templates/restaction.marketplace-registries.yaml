@@ -50,7 +50,7 @@ spec:
         ((.builtin.data // {})["blueprints-index.json"] // "{}" | fromjson? // {}) as $i
         | { total: (($i.entries // {}) | length),
             generated: ($i.generated // ""),
-            listed: ([ ($i.entries // {}) | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "true") ] | length) }
+            listed: ([ ($i.entries // {}) | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) }
     {{/* THE INSTALLED BLUEPRINTS, for the Remove confirmation: the CompositionDefinitions the caller may list, projected to their chart */}}
     {{/* address and generated kind, and the compositions of each kind they may list (cluster-wide, narrowed per person by */}}
     {{/* userAccessFilter, the same form blueprint-detail ships). A registry's blueprints are the definitions whose chart address is the */}}
@@ -129,7 +129,7 @@ spec:
                       compositions: ($a | map(.n) | add),
                       names: ($a | map(if $compsUnread then .name else (.name + " (" + (.n | tostring) + ")") end) | join(", ")) } end end;
       def stats($key): ((($idx[$key] // "") | fromjson? // {}) | (.entries // {}) as $e
-        | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "true") ] | length) });
+        | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) });
       {
         liveIndex: $live,
         credentialsEnabled: (((($p.registries // {}).credentialsNamespace) // "") != ""),

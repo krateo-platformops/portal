@@ -30,6 +30,7 @@
 - {name: BUILTIN_CONFIGMAP, value: {{ ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") | quote }}}
 - {name: CREDENTIALS_NAMESPACE, value: {{ ($r.credentialsNamespace | default "") | quote }}}
 - {name: LISTED_ANNOTATION, value: {{ $r.listedAnnotation | quote }}}
+- {name: LISTED_VALUE, value: {{ $r.listedValue | quote }}}
 - {name: CREDENTIALS_CONFIGMAP, value: {{ $r.credentialsListConfigMapName | quote }}}
 {{- end -}}
 
@@ -41,5 +42,6 @@
 {"name": dyn("BUILTIN_CONFIGMAP"), "value": dyn({{ ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") | quote }})},
 {"name": dyn("CREDENTIALS_NAMESPACE"), "value": dyn({{ ($r.credentialsNamespace | default "") | quote }})},
 {"name": dyn("LISTED_ANNOTATION"), "value": dyn({{ $r.listedAnnotation | quote }})},
+{"name": dyn("LISTED_VALUE"), "value": dyn({{ $r.listedValue | quote }})},
 {"name": dyn("CREDENTIALS_CONFIGMAP"), "value": dyn({{ $r.credentialsListConfigMapName | quote }})}
 {{- end -}}

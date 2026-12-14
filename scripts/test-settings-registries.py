@@ -43,11 +43,11 @@ expect = tbi.expect
 CHART = None
 RA = 'marketplace-registries'
 PROBE_RA = 'registry-probe'
-ANN = 'krateo.io/outcome'
+ANN = 'krateo.io/kind'
 
 
 def entries(*listed, unlisted=0):
-    e = {n: [{'name': n, 'version': '1.0.0', 'annotations': {ANN: 'true'}}] for n in listed}
+    e = {n: [{'name': n, 'version': '1.0.0', 'annotations': {ANN: 'outcome'}}] for n in listed}
     for i in range(unlisted):
         e[f'other-{i}'] = [{'name': f'other-{i}', 'version': '1.0.0'}]
     return e
@@ -140,7 +140,7 @@ def check_writes():
 
 
 def probe(state, **kw):
-    base = {'metadata': {'name': 'acme', 'generation': 2}, 'kind': 'RegistryProbe', 'spec': {'url': 'https://charts.acme.example/helm', 'credentialsRef': {'name': 'acme-charts'}}}
+    base = {'metadata': {'name': 'probe-x7k2q', 'generation': 2}, 'kind': 'RegistryProbe', 'spec': {'url': 'https://charts.acme.example/helm', 'registryName': 'acme', 'credentialsRef': {'name': 'acme-charts'}}}
     base['status'] = kw
     return base
 
@@ -153,7 +153,7 @@ PDEF = {'apiVersion': 'composition.krateo.io/v0-1-0', 'resource': 'portals'}
 
 
 def probe_out(p, trigger=True):
-    return tbi.resolve(CHART, PROBE_RA, {'probe': p, 'portalDef': PDEF, 'portal': [portal(trigger)]}, {'name': 'acme'})
+    return tbi.resolve(CHART, PROBE_RA, {'probe': p, 'portalDef': PDEF, 'portal': [portal(trigger)]}, {'name': 'probe-x7k2q'})
 
 
 def check_probe_states():
@@ -169,18 +169,19 @@ def check_probe_states():
     expect(f, 'a success of an older spec is waiting, not a success', probe_out(stale)['state'], 'waiting')
     expect(f, 'no status yet is waiting', probe_out(probe('n'))['state'], 'waiting')
     expect(f, 'the policy that starts the fetch is off', probe_out(ok, trigger=False)['state'], 'unavailable')
-    o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': [portal()]}, {'name': 'acme'})
+    o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': [portal()]}, {'name': 'probe-x7k2q'})
     expect(f, 'no such probe', (o3['state'], o3['found']), ('unavailable', False))
     # the buttons, resolved
     def save(out):
-        return tbi.resolved_widget(CHART, 'Button', 'registry-save', out, {'name': 'acme'}, 'registry-save')['spec']['widgetData']
+        return tbi.resolved_widget(CHART, 'Button', 'registry-save', out, {'name': 'probe-x7k2q'}, 'registry-save')['spec']['widgetData']
     expect(f, 'Save is on for a current success only', (save(o)['disabled'], save(o2)['disabled'], save(probe_out(stale))['disabled']), (False, True, True))
     expect(f, "Save creates exactly the probe's spec", save(o)['actions']['rest'][0]['payload'],
            {'apiVersion': 'marketplace.krateo.io/v1alpha1', 'kind': 'MarketplaceRegistry', 'metadata': {'name': 'acme', 'namespace': 'krateo-system'},
             'spec': {'url': 'https://charts.acme.example/helm', 'type': 'helm', 'enabled': True, 'credentialsRef': {'name': 'acme-charts'}}})
-    again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'acme'}, 'registry-test-again')['spec']['widgetData']
+    expect(f, 'the registry keeps the name the person typed, not the probe\'s', o['registryName'], 'acme')
+    again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'probe-x7k2q'}, 'registry-test-again')['spec']['widgetData']
     expect(f, 'Test again raises spec.attempt', again['actions']['rest'][0]['payload'], {'spec': {'attempt': 2}})
-    facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'acme'}, 'registry-test-facts')['spec']['widgetData']['items']
+    facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'registry-test-facts')['spec']['widgetData']['items']
     expect(f, 'facts', [(i['labelKey'], i['value']) for i in facts][:3],
            [('app.settings.registries.test-charts', '22'), ('app.settings.registries.test-index-dated', '2026-12-12T09:14:00Z'), ('app.settings.registries.test-would-list', '6')])
     return f
@@ -200,6 +201,18 @@ def check_credentials_picker():
     expect(f, 'with none it stays a text field', ('enum' in text, text.get('pattern') is not None), (False, True))
     ra_doc = CHART.get('RESTAction', ra)
     expect(f, 'no step reads a Secret', [st['path'] for st in ra_doc['spec']['api'] if 'secrets' in st['path']], [])
+    return f
+
+
+def check_a_second_test_never_collides():
+    f = []
+    form = CHART.get('Form', 'marketplace-registry-test-form')['spec']['widgetData']
+    act = form['actions']['rest'][0]
+    over = {o['name']: o['value'] for o in act['payloadToOverride']}
+    expect(f, 'the probe name is generated, never the typed one', ('metadata.generateName' in over, 'metadata.name' in over), (True, False))
+    expect(f, 'the typed name rides in spec.registryName', over.get('spec.registryName'), '${ .json.name }')
+    expect(f, 'the result page is the generated name', act['onSuccessNavigateTo'], '${ "/settings/marketplace/registries/test/" + .response.metadata.name }')
+    expect(f, 'no 409 branch is left to explain', '409' in act['errorMessage'], False)
     return f
 
 
@@ -223,6 +236,7 @@ def check_values_match_the_portal_chart():
     expect(f, 'built-in catalog ConfigMap', sv['builtinConfigMapName'], pv['configMapName'])
     expect(f, 'credentials list ConfigMap', sv['credentialsListConfigMapName'], pv['registries']['credentialsListConfigMapName'])
     expect(f, 'listed annotation', sv['listedAnnotation'], pv['registries']['listedAnnotation'])
+    expect(f, 'listed value', sv['listedValue'], pv['registries']['listedValue'])
     return f
 
 
@@ -238,7 +252,7 @@ def check_editors_get_no_secret_and_no_jobs():
     return f
 
 
-CHECKS = [check_list, check_credentials_picker, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
+CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
 
 
 def main():

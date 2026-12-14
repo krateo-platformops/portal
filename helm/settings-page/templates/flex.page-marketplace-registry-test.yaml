@@ -207,7 +207,7 @@ spec:
   - forPath: actions.rest[0].payload
     expression: >
       ${ { apiVersion: "marketplace.krateo.io/v1alpha1", kind: "MarketplaceRegistry",
-           metadata: { name: .name, namespace: "{{ $.Release.Namespace }}" },
+           metadata: { name: .registryName, namespace: "{{ $.Release.Namespace }}" },
            spec: ({ url: .url, type: "helm", enabled: true } + (if .credentials != "" then { credentialsRef: { name: .credentials } } else {} end)) } }
   resourcesRefs:
     items:

@@ -119,10 +119,15 @@ marketplace:
     # @schema
     credentialsListConfigMapName: marketplace-registry-credentials
     # @schema
-    # description: The chart annotation whose value "true" makes the Marketplace list a chart.
+    # description: The chart annotation (on a chart's newest version) that makes the Marketplace list the chart when its value is listedValue.
     # type: string
     # @schema
-    listedAnnotation: krateo.io/outcome
+    listedAnnotation: krateo.io/kind
+    # @schema
+    # description: The value of listedAnnotation that makes the Marketplace list a chart.
+    # type: string
+    # @schema
+    listedValue: outcome
     # @schema
     # description: The Kyverno policies that start a fetch Job on a create or edit of a registry, and a test fetch.
     # type: object

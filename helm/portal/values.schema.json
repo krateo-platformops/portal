@@ -107,7 +107,7 @@
             },
             "listedAnnotation": {
               "type": "string",
-              "description": "The chart annotation (on a chart's newest version) whose value \"true\" makes the Marketplace list that chart. The fetcher uses it only to tell an admin, in the test fetch, how many charts a registry would list; the catalog readers apply their own filter."
+              "description": "The chart annotation (on a chart's newest version) that makes the Marketplace list the chart when its value is listedValue. The fetcher uses it only to tell an admin, in the test fetch, how many charts a registry would list; the catalog readers apply the same predicate."
             },
             "kyverno": {
               "type": "object",
@@ -122,6 +122,10 @@
             "credentialsListConfigMapName": {
               "type": "string",
               "description": "The ConfigMap the fetcher writes with the NAMES (never anything else) of the Secrets in credentialsNamespace labelled krateo.io/registry-credentials=true. The Add registry page offers them as its credentials choices."
+            },
+            "listedValue": {
+              "type": "string",
+              "description": "The value of listedAnnotation that makes the Marketplace list a chart."
             }
           }
         }

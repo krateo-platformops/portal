@@ -7,8 +7,8 @@
 #   MODE=probe NAME=x   the RegistryProbe x (a test fetch: nothing is written to the ConfigMap)
 #
 # Environment: NAMESPACE, INDEX_CONFIGMAP, CREDENTIALS_CONFIGMAP, BUILTIN_CONFIGMAP, CREDENTIALS_NAMESPACE (empty = no
-# private registries), LISTED_ANNOTATION (a chart whose newest version carries it as "true" is one the
-# Marketplace lists), MAX_INDEX_BYTES.
+# private registries), LISTED_ANNOTATION and LISTED_VALUE (a chart whose newest version carries that
+# annotation with that value is one the Marketplace lists), MAX_INDEX_BYTES.
 #
 # A registry's credentials are read from ONE Secret in CREDENTIALS_NAMESPACE, named by credentialsRef:
 # `token` (sent as a bearer token), or `username` and `password` (basic auth), and optionally
@@ -94,9 +94,9 @@ fetch() {
 
 # listed_count FILE: the charts whose newest version carries $LISTED_ANNOTATION = "true".
 listed_names() {
-  jq -r --arg a "$LISTED_ANNOTATION" '
+  jq -r --arg a "$LISTED_ANNOTATION" --arg v "$LISTED_VALUE" '
     .entries | to_entries[]
-    | select((.value[0].annotations // {})[$a] == "true") | .key' "$1"
+    | select((.value[0].annotations // {})[$a] == $v) | .key' "$1"
 }
 
 patch_cm() { # JSON merge patch of the data keys

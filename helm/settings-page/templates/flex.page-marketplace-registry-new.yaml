@@ -50,8 +50,8 @@ spec:
   resourcesRefs:
     items: []
 ---
-{{/* THE TEST IS A WRITE: a RegistryProbe the fetcher Job answers. The probe's name is the registry's, so the result page is */}}
-{{/* /settings/marketplace/registries/test/<name>. A probe lives an hour (the Kyverno cleanup label), after which the same name is free again. */}}
+{{/* THE TEST IS A WRITE: a RegistryProbe the fetcher Job answers. The result page is */}}
+{{/* /settings/marketplace/registries/test/<probe name>; the registry's own name rides in spec.registryName. The probe's own name is generated (so a second test never collides); it lives an hour (the Kyverno cleanup label). */}}
 {{/* Credentials are a REFERENCE: the name of an existing endpoint Secret in the registry credentials namespace. There is no token field, */}}
 {{/* and nothing here reads a Secret: the test reports it if the name is wrong. */}}
 kind: Form
@@ -113,7 +113,8 @@ spec:
             apiVersion: marketplace.krateo.io/v1alpha1
             kind: RegistryProbe
           payloadToOverride:
-            - { name: metadata.name, value: '${ .json.name }' }
+            - { name: metadata.generateName, value: 'probe-' }
+            - { name: spec.registryName, value: '${ .json.name }' }
             - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
             - { name: metadata.labels, value: '${ {"cleanup.kyverno.io/ttl": "1h"} }' }
             - { name: spec.url, value: '${ .json.url }' }
@@ -121,9 +122,9 @@ spec:
               value: '${ if ((.json.credentials // "") | length) > 0 and .json.credentials != "-" then { name: .json.credentials } else null end }'
           successMessage: Test started
           successMessageKey: app.settings.registries.test-started
-          errorMessage: '${ if ((.response.code // 0) == 409) then "A test with this name is already on file. Open its result, or choose another name." else "The test could not be started. Open Details for the reason." end }'
+          errorMessage: The test could not be started. Open Details for the reason.
           errorMessageKey: app.settings.registries.test-failed
-          onSuccessNavigateTo: '${ "/settings/marketplace/registries/test/" + .json.metadata.name }'
+          onSuccessNavigateTo: '${ "/settings/marketplace/registries/test/" + .response.metadata.name }'
           loading:
             display: true
   {{/* THE CREDENTIALS PICKER. With the fetcher's list of labelled Secret names (restaction.registry-credentials) the field is a Select of */}}

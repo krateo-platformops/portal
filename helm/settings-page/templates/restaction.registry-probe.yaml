@@ -59,6 +59,7 @@ spec:
     | ($found and (($s.observedGeneration // -1) == ($o.metadata.generation // 0))) as $current
     | { found: $found,
         name: (if $found then $o.metadata.name else (.name // "") end),
+        registryName: (if $found then ($o.spec.registryName // $o.metadata.name) else "" end),
         url: (if $found then ($o.spec.url // "") else "" end),
         credentials: (if $found then ($o.spec.credentialsRef.name // "") else "" end),
         attempt: (if $found then ($o.spec.attempt // 1) else 1 end),

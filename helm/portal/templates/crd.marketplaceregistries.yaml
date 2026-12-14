@@ -149,6 +149,11 @@ spec:
                       type: string
                       maxLength: 253
                       pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                registryName:
+                  type: string
+                  maxLength: 30
+                  pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                  description: The name the registry will have if it is saved. The probe's own name is generated, so two tests of the same name never collide.
                 attempt:
                   type: integer
                   minimum: 1

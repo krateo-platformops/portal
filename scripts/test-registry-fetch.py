@@ -44,10 +44,10 @@ PUBLIC = """apiVersion: v1
 generated: "2026-12-12T09:14:00Z"
 entries:
   redis-cache:
-    - {name: redis-cache, version: 0.2.0, description: Redis, annotations: {krateo.io/outcome: "true"}, digest: abc, maintainers: [{name: x}], urls: [charts/redis-cache-0.2.0.tgz]}
-    - {name: redis-cache, version: 0.1.0, annotations: {krateo.io/outcome: "true"}}
+    - {name: redis-cache, version: 0.2.0, description: Redis, annotations: {krateo.io/kind: outcome}, digest: abc, maintainers: [{name: x}], urls: [charts/redis-cache-0.2.0.tgz]}
+    - {name: redis-cache, version: 0.1.0, annotations: {krateo.io/kind: outcome}}
   aws-rds-postgres-stack:
-    - {name: aws-rds-postgres-stack, version: 1.0.0, annotations: {krateo.io/outcome: "true"}}
+    - {name: aws-rds-postgres-stack, version: 1.0.0, annotations: {krateo.io/kind: outcome}}
   some-operator:
     - {name: some-operator, version: 3.0.0}
 """
@@ -120,7 +120,7 @@ def run(fix, port, mode, name='', cred_ns='creds'):
     open(os.path.join(fix, 'log'), 'w').close()
     env = dict(os.environ, PATH=bindir + os.pathsep + os.environ['PATH'], FIX=fix, MODE=mode, NAME=name,
                NAMESPACE='krateo-system', INDEX_CONFIGMAP='idx', BUILTIN_CONFIGMAP='builtin',
-               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/outcome', CREDENTIALS_CONFIGMAP='credlist', TMPDIR=fix)
+               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/kind', LISTED_VALUE='outcome', CREDENTIALS_CONFIGMAP='credlist', TMPDIR=fix)
     p = subprocess.run(['sh', SCRIPT], env=env, capture_output=True, text=True, timeout=120)
     log = open(os.path.join(fix, 'log')).read().splitlines()
     return p, log

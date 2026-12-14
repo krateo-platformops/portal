@@ -24,7 +24,7 @@
         },
         "listedAnnotation": {
           "type": "string",
-          "description": "The chart annotation whose value \"true\" makes the Marketplace list a chart."
+          "description": "The chart annotation that makes the Marketplace list a chart when its value is listedValue."
         },
         "builtinRegistry": {
           "type": "object",
@@ -43,6 +43,10 @@
         "credentialsListConfigMapName": {
           "type": "string",
           "description": "The ConfigMap the fetcher writes with the names of the credential Secrets (the portal chart's marketplace.registries.credentialsListConfigMapName)."
+        },
+        "listedValue": {
+          "type": "string",
+          "description": "The value of listedAnnotation that makes the Marketplace list a chart."
         }
       }
     },

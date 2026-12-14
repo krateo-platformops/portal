@@ -213,20 +213,20 @@ def withLive:
   step. Defs only (each ends in `;`), no comments, so it sits in a literal (|) or a folded (>) filter alike.
 
     withRegistries   the input with, for each ENABLED registry whose last fetch left an index:
-                     - the charts the catalog does not already carry added to .catalog.entries, each version stamped
-                       `registry: <name>` and `repoBase: <address>` (the address, no trailing slash: core-provider fetches
-                       <chart.url>/index.yaml), newest first like every other entry;
+                     - ALL its charts added to .catalog.entries under the key `<chart>~<registry>` (the catalog's own entry for the
+                       same chart keeps its plain key, so both are listed and both are installable; `~` is in no Kubernetes name, so
+                       the key splits unambiguously), each version stamped `registry: <name>` and `repoBase: <address>` (the address,
+                       no trailing slash: core-provider fetches <chart.url>/index.yaml), newest first like every other entry;
                      - `.registries`, one object per registry, ENABLED OR NOT, so the page can say where entries went:
                        { name, enabled, ok, result, lastFetch, total (charts in its index), listed (charts the Marketplace lists:
                        newest version carries the listed annotation as "true"), added (charts it contributed), clashes (charts
-                       it has that the catalog already carries: the catalog's copy stays, the registry's is not added) }.
+                       it has that the catalog also carries: informational, both are listed) }.
                      The built-in registry is not in `.registries`: it is the catalog itself. "From N registries" is
-                     1 + the enabled ones with ok. A chart name two registries carry is one entry (the first, in registry order,
-                     wins): the same-name question is open (Marketplace > open questions), so nothing is silently merged.
+                     1 + the enabled ones with ok. A chart name two registries carry is two entries, one per registry (decided: show both, labelled with the registry).
     With no registryList step, or one that is unreadable, the input is unchanged and `.registries` is [].
 */}}
 {{- define "portal.registriesDefs" -}}
-def regListed: ((.[0].annotations // {})["{{ (((.Values.marketplace | default dict).registries) | default dict).listedAnnotation | default "krateo.io/outcome" }}"] // "") == "true";
+def regListed: ((.[0].annotations // {})["{{ (((.Values.marketplace | default dict).registries) | default dict).listedAnnotation | default "krateo.io/kind" }}"] // "") == "{{ (((.Values.marketplace | default dict).registries) | default dict).listedValue | default "outcome" }}";
 def withRegistries:
   (((.registryList // {}) | if type == "object" then (.items // []) else [] end) | if type == "array" then . else [] end) as $regs
   | ((.registryIndex // {}) | if type == "object" then . else {} end) as $idx
@@ -238,15 +238,15 @@ def withRegistries:
        | { name: $n, enabled: (.spec.enabled != false), ok: (.status.ok == true), result: (.status.result // ""),
            lastFetch: (.status.lastFetchTime // ""), url: ((.spec.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
   | (reduce $rs[] as $r ({ add: {}, per: [] };
-      . as $a
-      | ([ $r.entries | keys[] ] ) as $names
-      | (if $r.enabled then [ $names[] | . as $k | select((($cur | has($k)) or ($a.add | has($k))) | not) ] else [] end) as $take
-      | .add += ($r.entries | with_entries(select(.key as $k | $take | index($k))
-            | .value |= (map(select(type == "object") | . + { registry: $r.name, repoBase: $r.url }) | sort_by(.version | withLiveVer) | reverse)))
+      ([ $r.entries | keys[] ]) as $names
+      | .add += (if $r.enabled then ($r.entries | with_entries(
+            .key as $k
+            | .key = ($k + "~" + $r.name)
+            | .value |= (map(select(type == "object") | . + { registry: $r.name, repoBase: $r.url }) | sort_by(.version | withLiveVer) | reverse))) else {} end)
       | .per += [ { name: $r.name, enabled: $r.enabled, ok: $r.ok, result: $r.result, lastFetch: $r.lastFetch,
                     total: ($names | length),
                     listed: ([ $r.entries | to_entries[] | select(.value | regListed) ] | length),
-                    added: ($take | length),
+                    added: (if $r.enabled then ($names | length) else 0 end),
                     clashes: (if $r.enabled then [ $names[] | . as $k | select($cur | has($k)) ] else [] end) } ])) as $acc
   | .catalog = ($cat | .entries = ($cur + $acc.add))
   | .registries = $acc.per ;
