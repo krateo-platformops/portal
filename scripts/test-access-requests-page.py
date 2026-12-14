@@ -162,12 +162,31 @@ def check_decided_newest_first_and_no_actions():
     row = by_key(rows[2])
     expect(f, 'a decided row', {k: v['stringValue'] for k, v in row.items()},
            {'username': 't.ng', 'person': 'Taylor Ng', 'email': 't.ng@example.com', 'source': 'agentiko.eu', 'decision': 'Approved',
-            'status': 'Onboarded', 'priorTrial': '—', 'decidedBy': 'admin', 'decided': '2026-12-03T15:02:00Z'})
+            'status': 'Onboarded', 'priorTrial': '—', 'decidedBy': 'admin', 'decided': '2026-12-03T15:02:00Z', 'requestName': 'ar-10', 'display': 'Taylor Ng',
+            'hasAccount': 'true', 'isConflict': 'false', 'canReopen': 'false'})
     expect(f, 'the decision time is a moment', row['decided'].get('format'), 'moment')
     expect(f, 'an unnamed person is a dash', by_key(rows[4])['person']['stringValue'], '—')
     expect(f, 'a decision with no time yet is a dash', by_key(rows[6])['decided']['stringValue'], '—')
     wd = CHART.get('Table', 'access-requests-decided')['spec']['widgetData']
-    expect(f, 'no row actions, no actions on the decided table', [k for k in ('rowActions', 'rowActionsDisplay', 'actions') if k in wd], [])
+    expect(f, 'the decided table\'s actions: Open user, Open existing user, Reopen, each shown by its own cell', [(a['actionId'], a.get('visibleWhenKey')) for a in wd['rowActions']],
+           [('openUser', 'hasAccount'), ('openExisting', 'isConflict'), ('reopen', 'canReopen')])
+    flags = {by_key(r)['username']['stringValue']: tuple(by_key(r)[k]['stringValue'] for k in ('hasAccount', 'isConflict', 'canReopen')) for r in rows}
+    expect(f, 'who gets which: an account that exists opens its user; a taken username opens the existing one; only a REJECTED request reopens', flags,
+           {'r.moreau': ('true', 'false', 'false'), 'u.created': ('true', 'false', 'false'), 't.ng': ('true', 'false', 'false'), 'admin2': ('false', 'true', 'false'),
+            'spam-bot': ('false', 'false', 'true'), 'rej2': ('false', 'false', 'true'), 'fresh': ('false', 'false', 'false')})
+    expect(f, 'the cells that decide are on no column', [c['valueKey'] for c in wd['columns'] if c['valueKey'] in ('requestName', 'display', 'hasAccount', 'isConflict', 'canReopen')], [])
+    nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
+    expect(f, 'the links go to the person\'s access page in Settings, by the row\'s username', nav, {'openUser': '/settings/access/${username}', 'openExisting': '/settings/access/${username}'})
+    rest = wd['actions']['rest'][0]
+    refs = CHART.get('Table', 'access-requests-decided')['spec']['resourcesRefs']['items']
+    expect(f, 'Reopen is ONE DELETE of the row\'s request: a sentinel ref, the name from the row, the chart\'s namespace',
+           ([{k: r[k] for k in ('id', 'resource', 'name', 'namespace', 'verb')} for r in refs], rest['resourceRefId'], [(o['name'], o['value']) for o in rest['payloadToOverride']]),
+           ([{'id': 'reopen-access-request', 'resource': 'accessrequests', 'name': 'select-a-request', 'namespace': NS, 'verb': 'DELETE'}], 'reopen-access-request',
+            [('metadata.name', '${ .json.requestName }'), ('metadata.namespace', NS)]))
+    c = rest['confirmation']
+    expect(f, 'its confirmation names the person and says they can ask again', (c['titleParams'], c['messageParams'], 'can ask for access again' in c['message']),
+           ({'name': '${display}'}, {'name': '${display}', 'email': '${email}'}, True))
+    expect(f, 'Reopen is not a decision: no decided-by or annotation in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'annotations') if m in json.dumps({k: v for k, v in rest.items() if k != 'errorMessage'})], [])
     expect(f, 'the decided columns', [c['valueKey'] for c in wd['columns']],
            ['username', 'person', 'email', 'source', 'decision', 'status', 'priorTrial', 'decidedBy', 'decided'])
     return f
@@ -222,8 +241,13 @@ def check_empty_and_denied():
     expect(f, 'no rows in either table', (cells('access-requests-waiting', out), cells('access-requests-decided', out)), ([], []))
     card = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out, {}, 'waiting card, empty')['spec']['widgetData']
     expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count'], card.get('extra')),
-           (['access-requests-none-waiting'], 0, None))
-    expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision.')
+           (['access-requests-none-waiting', 'access-requests-request-address'], 0, None))
+    expect(f, 'empty: the next step, then the address with a copy button', [i['resourceRefId'] for i in card['items']], ['access-requests-none-waiting', 'access-requests-request-address'])
+    expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision. People ask for access at this address:')
+    addr = CHART.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']
+    expect(f, 'the address is copyable, and is the portal path when no address is configured', (addr['copyable'], addr['text']), (True, '/request-access'))
+    named = tbi.Chart(tbi.render(CHART_DIR, ('publicRequestAddress=https://portal.example.com/request-access',)))
+    expect(f, 'a configured address is the one shown', named.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']['text'], 'https://portal.example.com/request-access')
     busy = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out_of(ITEMS), {}, 'waiting card')['spec']['widgetData']
     expect(f, 'with Pending requests the card shows the table and the count', ([i['resourceRefId'] for i in busy['items']], busy['titleParams']['count'], busy.get('extra')),
            (['access-requests-waiting'], 3, None))
@@ -745,6 +769,8 @@ def drift(role, needed, tolerated=()):
             problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want exactly [get, list, watch]')
         elif g == 'templates.krateo.io' and verbs != {'get'}:
             problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want exactly [get]')
+        elif g == 'identity.krateo.io' and r == 'accessrequests' and not {'get', 'list', 'watch', 'patch', 'delete'} <= verbs:
+            problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want at least [delete, get, list, patch, watch] (Reopen deletes a rejected request: identity-lifecycle#90)')
         elif g == 'identity.krateo.io' and not {'get', 'list', 'watch', 'patch'} <= verbs:
             problems.append(f'{g}/{r}: verbs {sorted(verbs)}, want at least [get, list, patch, watch]')
     return problems
@@ -762,7 +788,7 @@ def check_drift_guard_has_teeth():
     """The comparison itself: it passes on a Role that matches, and fails on a Role short of a kind, over a kind, or loose on a verb."""
     f = []
     # The tolerance of a known over-grant: a tolerated kind is let through, one that is not named still fails, and a tolerated kind the Role stopped granting is refused.
-    base = {'rules': [{'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch']},
+    base = {'rules': [{'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'delete']},
                       {'apiGroups': ['widgets.templates.krateo.io'], 'resources': ['flexes', 'tabs'], 'verbs': ['get', 'list', 'watch']},
                       {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']}]}
     need = {'widgets.templates.krateo.io': ['flexes'], 'templates.krateo.io': ['restactions'], 'identity.krateo.io': ['accessrequests']}
@@ -780,7 +806,7 @@ def check_drift_guard_has_teeth():
     good = {'rules': [
         {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
         {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']},
-        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update']}]}
+        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update', 'delete']}]}
     expect(f, 'a matching Role has no drift', drift(good, needed), [])
     short = copy.deepcopy(good)
     short['rules'][0]['resources'].remove('tables')
@@ -1220,11 +1246,17 @@ def check_agent_decision_is_one_merge_patch():
         expect(f, f'{aid}: no annotation or stamp in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'decided-value', 'annotations') if m in json.dumps({k: v for k, v in a.items() if k != 'errorMessage'})], [])
     expect(f, 'confirmations, with the okLabel of the row button',
            {k: actions[k]['confirmation'] for k in actions},
-           {'approve': {'title': 'Enable this agent client?', 'titleKey': 'app.access-requests.clients.approve-title', 'okLabel': 'Approve', 'okLabelKey': 'app.access-requests.actions.approve',
-                        'message': 'Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.',
-                        'messageKey': 'app.access-requests.clients.approve-message'},
-            'reject': {'title': 'Reject this agent client?', 'titleKey': 'app.access-requests.clients.reject-title', 'okLabel': 'Reject', 'okLabelKey': 'app.access-requests.actions.reject',
-                       'message': 'The client stays disabled in Keycloak; it is not deleted. A decision is final.', 'messageKey': 'app.access-requests.clients.reject-message'}})
+           {'approve': {'title': 'Enable client ${clientId}?', 'titleKey': 'app.access-requests.clients.approve-named-title', 'titleParams': {'clientId': '${clientId}'},
+                        'okLabel': 'Approve', 'okLabelKey': 'app.access-requests.actions.approve',
+                        'message': 'Keycloak enables client ${clientId}. The agent can then sign in as whoever logs in with it, with the scopes it registered (${scopes}); no scopes are added. A decision is final.',
+                        'messageKey': 'app.access-requests.clients.approve-named-message', 'messageParams': {'clientId': '${clientId}', 'scopes': '${scopes}'}},
+            'reject': {'title': 'Reject client ${clientId}?', 'titleKey': 'app.access-requests.clients.reject-named-title', 'titleParams': {'clientId': '${clientId}'},
+                       'okLabel': 'Reject', 'okLabelKey': 'app.access-requests.actions.reject',
+                       'message': 'Client ${clientId} stays disabled in Keycloak; it is not deleted. A decision is final.',
+                       'messageKey': 'app.access-requests.clients.reject-named-message', 'messageParams': {'clientId': '${clientId}'}}})
+    # the placeholders are filled by the frontend from the clicked row's cells: each one must be a cell the table sends
+    names = {c['valueKey'] for c in wd['columns']} | {'requestName'}
+    expect(f, 'every ${field} a confirmation names is a cell of the row', sorted({m for a in actions.values() for m in re.findall(r'\$\{(\w+)\}', json.dumps(a['confirmation'])) if m not in names}), [])
     expect(f, 'success messages', (actions['approve']['successMessage'], actions['reject']['successMessage']), ('Client approved. Keycloak is enabling it.', 'Client rejected'))
     expect(f, 'the tab\'s words', ([CHART_ON.get('Card', n)['spec']['widgetData']['title'] for n in ('agent-clients-waiting-card', 'agent-clients-decided-card')],
                                    [c['title'] for c in wd['columns']]),
@@ -1285,7 +1317,7 @@ def check_agent_drift_guard_has_teeth():
     good = {'rules': [
         {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
         {'apiGroups': ['templates.krateo.io'], 'resources': ['restactions'], 'verbs': ['get']},
-        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests', 'agentclientrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update']}]}
+        {'apiGroups': ['identity.krateo.io'], 'resources': ['accessrequests', 'agentclientrequests'], 'verbs': ['get', 'list', 'watch', 'patch', 'update', 'delete']}]}
     expect(f, 'a matching Role has no drift', drift(good, needed), [])
     for kind in ('tabs', 'inputs'):
         short = copy.deepcopy(good)

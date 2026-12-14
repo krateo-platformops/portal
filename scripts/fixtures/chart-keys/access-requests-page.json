@@ -80,9 +80,13 @@
           "text": "app.access-requests.review.use-case-title"
         },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.people.none-waiting"
+          "text": "app.access-requests.empty.next-step"
         },
         "Table/access-requests-decided": {
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
+          "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
+          "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
@@ -91,7 +95,10 @@
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
           "columns[7].title": "app.access-requests.table.column-decided-by",
-          "columns[8].title": "app.access-requests.table.column-decided"
+          "columns[8].title": "app.access-requests.table.column-decided",
+          "rowActions[0].label": "app.access-requests.decided.open-user",
+          "rowActions[1].label": "app.access-requests.decided.open-existing",
+          "rowActions[2].label": "app.access-requests.reopen.action"
         },
         "Table/access-requests-waiting": {
           "actions.openDrawer[0].title": "app.access-requests.review.drawer-title",
@@ -195,9 +202,13 @@
           "text": "app.access-requests.review.use-case-title"
         },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.people.none-waiting"
+          "text": "app.access-requests.empty.next-step"
         },
         "Table/access-requests-decided": {
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
+          "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
+          "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
@@ -206,7 +217,10 @@
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
           "columns[7].title": "app.access-requests.table.column-decided-by",
-          "columns[8].title": "app.access-requests.table.column-decided"
+          "columns[8].title": "app.access-requests.table.column-decided",
+          "rowActions[0].label": "app.access-requests.decided.open-user",
+          "rowActions[1].label": "app.access-requests.decided.open-existing",
+          "rowActions[2].label": "app.access-requests.reopen.action"
         },
         "Table/access-requests-waiting": {
           "actions.openDrawer[0].title": "app.access-requests.review.drawer-title",
@@ -217,13 +231,13 @@
           "rowActions[0].label": "app.access-requests.review.action"
         },
         "Table/agent-clients-waiting": {
-          "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-message",
+          "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-named-message",
           "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
-          "actions.rest[0].confirmation.title": "app.access-requests.clients.approve-title",
+          "actions.rest[0].confirmation.title": "app.access-requests.clients.approve-named-title",
           "actions.rest[0].successMessage": "app.access-requests.clients.approved",
-          "actions.rest[1].confirmation.message": "app.access-requests.clients.reject-message",
+          "actions.rest[1].confirmation.message": "app.access-requests.clients.reject-named-message",
           "actions.rest[1].confirmation.okLabel": "app.access-requests.actions.reject",
-          "actions.rest[1].confirmation.title": "app.access-requests.clients.reject-title",
+          "actions.rest[1].confirmation.title": "app.access-requests.clients.reject-named-title",
           "actions.rest[1].successMessage": "app.access-requests.clients.rejected",
           "columns[0].title": "app.access-requests.clients.column-client-id",
           "columns[1].title": "app.access-requests.clients.column-name",

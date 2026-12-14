@@ -400,7 +400,7 @@ spec:
   - forPath: titleParams
     expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
-    expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
+    expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-waiting
@@ -412,6 +412,12 @@ spec:
     - id: access-requests-none-waiting
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-none-waiting
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-request-address
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-request-address
       namespace: krateo-access-requests
       resource: paragraphs
       verb: GET
@@ -683,9 +689,25 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    text: Nothing is waiting for a decision.
-    textKey: app.access-requests.people.none-waiting
+    text: "Nothing is waiting for a decision. People ask for access at this address:"
+    textKey: app.access-requests.empty.next-step
     type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-request-address.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-request-address
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "/request-access"
+    code: true
+    copyable: true
   resourcesRefs:
     items: []
 ---
@@ -814,6 +836,8 @@ metadata:
   namespace: krateo-access-requests
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "reopen-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role (delete on accessrequests), never to every admin"
 spec:
   apiRef:
     name: access-requests
@@ -825,6 +849,23 @@ spec:
     # Personal or identifying data: no download control (Table `exportable`, frontend-crds >= the floor in Chart.yaml).
     exportable: false
     size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: openUser
+      label: Open user
+      labelKey: app.access-requests.decided.open-user
+      visibleWhenKey: hasAccount
+      type: default
+    - actionId: openExisting
+      label: Open existing user
+      labelKey: app.access-requests.decided.open-existing
+      visibleWhenKey: isConflict
+      type: default
+    - actionId: reopen
+      label: Reopen
+      labelKey: app.access-requests.reopen.action
+      visibleWhenKey: canReopen
+      type: default
     columns:
     - valueKey: username
       title: Username
@@ -854,6 +895,42 @@ spec:
       title: Decided
       titleKey: app.access-requests.table.column-decided
     dataSource: []
+    actions:
+      navigate:
+      - id: openUser
+        type: navigate
+        path: /settings/access/${username}
+      - id: openExisting
+        type: navigate
+        path: /settings/access/${username}
+      rest:
+      - id: reopen
+        type: rest
+        resourceRefId: reopen-access-request
+        headers:
+        - 'Accept: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: "krateo-access-requests"
+        confirmation:
+          title: Reopen this request?
+          titleKey: app.access-requests.reopen.title
+          titleParams:
+            name: ${display}
+          message: This deletes the rejected request, so the person can ask for access again with the same email address. They are not notified.
+          messageKey: app.access-requests.reopen.message
+          messageParams:
+            name: ${display}
+            email: ${email}
+          okLabel: Reopen
+          okLabelKey: app.access-requests.reopen.action
+        successMessage: Request reopened. The person can ask again.
+        successMessageKey: app.access-requests.reopen.done
+        errorMessage: '${ (.response.message // "") }'
+        loading:
+          display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
@@ -872,10 +949,21 @@ spec:
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
             cell("decidedBy"; .decidedBy | dash),
-            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
+            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
+            cell("requestName"; .name),
+            cell("display"; .display),
+            cell("hasAccount"; (if (.phase == "Onboarded" or .phase == "UserCreated" or .phase == "EmailQueued") then "true" else "false" end)),
+            cell("isConflict"; (if .phase == "Conflict" then "true" else "false" end)),
+            cell("canReopen"; (if .decision == "Rejected" then "true" else "false" end))
          ] ] }
   resourcesRefs:
-    items: []
+    items:
+    - id: reopen-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: select-a-request
+      namespace: krateo-access-requests
+      verb: DELETE
 ---
 # Source: access-requests-page/templates/table.access-requests-waiting.yaml
 kind: Table
