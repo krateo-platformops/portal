@@ -174,11 +174,25 @@ def main():
            ('provisions · Shop', '', {'kind': '', 'count': 0})])
     check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
           [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
-    check('tiles: a primary Create and a disabled Not ready, each on its own rows',
-          [(a['label'], a.get('visibleWhenKey'), a.get('disabledWhenKey')) for a in acts], [('Create', 'creatable', None), ('Not ready', 'notCreatable', 'notCreatable')])
-    check('tiles: each not-ready row carries its own cause (per-row reason)', [(r['name'], r['notReadyWhy']) for r in rows], [('ok', ''), ('bad', 'x'), ('wait', '')])
-    check('tiles: the disabled action reads the row cause, the static sentence is the fallback', acts[1].get('disabledReasonValueKey'), 'notReadyWhy')
-    check('tiles: the disabled action says why', bool(acts[1].get('disabledReason')) and bool(acts[1].get('disabledReasonKey')), True)
+    check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
+    codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
+    cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable'},
+        {'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ControllerNotRunning'},
+        {'metadata': {'name': 'i', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing', 'readyCode': 'Creating'},
+        {'metadata': {'name': 'u', 'namespace': 'n'}, 'version': '1', 'readyState': 'unobserved', 'readyCode': 'NotObserved'},
+        {'metadata': {'name': 'p', 'namespace': 'n'}, 'version': '1', 'readyState': 'paused', 'readyCode': 'ReconcilePaused'},
+        {'metadata': {'name': 'o', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'SomethingNew2028'},
+        {'metadata': {'name': 'r', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'readyCode': 'Available'}]})
+    flags = ['nrChart', 'nrController', 'nrInstalling', 'nrUnobserved', 'nrPaused', 'nrOther']
+    check('each not-ready tile lands in exactly one reason class by its Ready reason code; Ready in none', {r['name']: [f for f in flags if r[f] == 'true'] for r in cls_rows},
+          {'c': ['nrChart'], 'k': ['nrController'], 'i': ['nrInstalling'], 'u': ['nrUnobserved'], 'p': ['nrPaused'], 'o': ['nrOther'], 'r': []})
+    keys = {a['visibleWhenKey']: a['disabledReasonKey'] for a in acts[1:]}
+    check('one disabled action per class, each with its own catalog key (Italian works); an unknown code keeps the general sentence', keys,
+          {'nrChart': 'app.blueprints.notready.reason-chart', 'nrController': 'app.blueprints.notready.reason-controller', 'nrInstalling': 'app.blueprints.notready.reason-installing',
+           'nrUnobserved': 'app.blueprints.notready.reason-unobserved', 'nrPaused': 'app.blueprints.notready.reason-paused', 'nrOther': 'app.blueprints.notready.reason'})
+    check('no action passes core-provider\u0027s English text as the reason', any('ValueKey' in k for a in acts for k in a), False)
+    check('tiles: every disabled action says why, keyed', all(bool(a.get('disabledReason')) and bool(a.get('disabledReasonKey')) for a in acts[1:]), True)
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

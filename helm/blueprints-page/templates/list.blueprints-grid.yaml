@@ -65,17 +65,57 @@ spec:
           type: primary
           visibleWhenKey: creatable
         {{/* A blueprint that is not Ready cannot create anything yet (BP-1, approved board): the primary Create is replaced, on that tile only,
-             by a disabled "Not ready" with its reason, so a click that would fail is not offered. The status mark's tooltip names the cause. */}}
+             by a disabled "Not ready" with its reason, so a click that would fail is not offered. The reason follows the Ready reason CODE (a closed vocabulary
+             core-provider publishes) through one action per class, each with its own catalog key, so it reads in the viewer's language; any other code keeps the
+             general sentence. The status mark's tooltip still carries core-provider's own words. */}}
         - actionId: configure
           label: Not ready
           labelKey: app.blueprints.notready.label
           type: default
-          visibleWhenKey: notCreatable
-          disabledWhenKey: notCreatable
+          visibleWhenKey: nrChart
+          disabledWhenKey: nrChart
+          disabledReason: The platform could not load this blueprint's chart, so nothing can be created from it yet. Open it to see why.
+          disabledReasonKey: app.blueprints.notready.reason-chart
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrController
+          disabledWhenKey: nrController
+          disabledReason: This blueprint's controller is not running, so nothing can be created from it yet. Open it to see why.
+          disabledReasonKey: app.blueprints.notready.reason-controller
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrInstalling
+          disabledWhenKey: nrInstalling
+          disabledReason: This blueprint is still being set up. It can be used once it reports Ready.
+          disabledReasonKey: app.blueprints.notready.reason-installing
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrUnobserved
+          disabledWhenKey: nrUnobserved
+          disabledReason: The platform has not assessed this blueprint since its last change. Try again in a moment.
+          disabledReasonKey: app.blueprints.notready.reason-unobserved
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrPaused
+          disabledWhenKey: nrPaused
+          disabledReason: This blueprint is paused, so nothing can be created from it until it is resumed.
+          disabledReasonKey: app.blueprints.notready.reason-paused
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrOther
+          disabledWhenKey: nrOther
           disabledReason: This blueprint is not ready, so nothing can be created from it yet. Open it to see why.
           disabledReasonKey: app.blueprints.notready.reason
-          {{/* The row's own cause (BP-1, per-row reason): the reason core-provider wrote for THIS blueprint, when it wrote one; the sentence above stays the fallback. */}}
-          disabledReasonValueKey: notReadyWhy
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
       {{/* platform amber, observability cyan. An ordinary blueprint is the page's own subject, so it is neutral and */}}
       {{/* carries no tag: a "blueprint" tag on a page that lists only blueprints says nothing, and its magenta on the */}}
@@ -102,6 +142,6 @@ spec:
           path: /blueprints/${namespace}/${name}/new
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.cert // "") == "certified" then "Krateo certified" elif (.cert // "") == "approved" then "Approved here" elif (.cert // "") == "community" then "Community" elif (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), tagKey: (if (.cert // "") == "certified" then "app.blueprints.cert.certified" elif (.cert // "") == "approved" then "app.blueprints.cert.approved" elif (.cert // "") == "community" then "app.blueprints.cert.community" else "" end), detail: ((.metadata.namespace // "") + (if (.stage // "") != "" then " · " + .stage else "" end)), detailKey: (if (.stageKey // "") != "" then .stageKey else "" end), detailParams: { namespace: (.metadata.namespace // ""), count: (.stageCount // 0) }, readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, creatable: (if .readyState == "ready" then "true" else "false" end), notCreatable: (if .readyState == "ready" then "false" else "true" end), notReadyWhy: (if .readyState == "ready" then "" else ((.readyReason // "") | tostring | .[0:240]) end), description: (if (.createsFirst // "") != "" then ("Creates " + .createsFirst + (if (.createsMore // 0) > 0 then " + " + (.createsMore | tostring) + " more " + (if .createsMore == 1 then "kind" else "kinds" end) else "" end)) else ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) end), descriptionKey: (if (.createsFirst // "") == "" then "" elif (.createsMore // 0) > 0 then "app.blueprints.tile.creates-more" else "app.blueprints.tile.creates-one" end), descriptionParams: { kind: (.createsFirst // ""), count: (.createsMore // 0) } } ] }'
+      expression: '${ (.contractActive // false) as $cf | [ .cards[] | (.readyCode // "") as $rc | ((["ChartUnreadable","RemoteChartUnreachable","ChartDigestMismatch","ChartVersionMismatch","ChartDigestNotEnforceable","ValuesSchemaMissing","SchemaDefaultContradiction","DerivedNameTooLong"] | index($rc)) != null) as $nrc | ((["ControllerRolloutFailed","ControllerNotRunning","Unavailable","ScaledToZeroUndeclared"] | index($rc)) != null) as $nrk | (.readyState != "ready") as $nr | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.cert // "") == "certified" then "Krateo certified" elif (.cert // "") == "approved" then "Approved here" elif (.cert // "") == "community" then "Community" elif (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), tagKey: (if (.cert // "") == "certified" then "app.blueprints.cert.certified" elif (.cert // "") == "approved" then "app.blueprints.cert.approved" elif (.cert // "") == "community" then "app.blueprints.cert.community" else "" end), detail: ((.metadata.namespace // "") + (if (.stage // "") != "" then " · " + .stage else "" end)), detailKey: (if (.stageKey // "") != "" then .stageKey else "" end), detailParams: { namespace: (.metadata.namespace // ""), count: (.stageCount // 0) }, readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, creatable: (if .readyState == "ready" then "true" else "false" end), notCreatable: (if .readyState == "ready" then "false" else "true" end), nrChart: (if $nr and $nrc then "true" else "false" end), nrController: (if $nr and ($nrc | not) and $nrk then "true" else "false" end), nrInstalling: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "installing" then "true" else "false" end), nrUnobserved: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "unobserved" then "true" else "false" end), nrPaused: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "paused" then "true" else "false" end), nrOther: (if $nr and ($nrc | not) and ($nrk | not) and (.readyState | IN("installing","unobserved","paused") | not) then "true" else "false" end), description: (if (.createsFirst // "") != "" then ("Creates " + .createsFirst + (if (.createsMore // 0) > 0 then " + " + (.createsMore | tostring) + " more " + (if .createsMore == 1 then "kind" else "kinds" end) else "" end)) else ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) end), descriptionKey: (if (.createsFirst // "") == "" then "" elif (.createsMore // 0) > 0 then "app.blueprints.tile.creates-more" else "app.blueprints.tile.creates-one" end), descriptionParams: { kind: (.createsFirst // ""), count: (.createsMore // 0) } } ] }'
   resourcesRefs:
     items: []
