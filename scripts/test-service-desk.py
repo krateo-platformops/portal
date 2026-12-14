@@ -856,9 +856,9 @@ def check_request_page(chart):
         ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
         ('Created', '2026-11-13 09:32 UTC'), ('Updated', '2026-11-13 11:20 UTC'), ('Organisation', 'acme-retail'),
         ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
-    expect(f, 'the header\'s only action is Ask Agentiko', ids(head['items']), ['request-ask-agentiko'])
+    expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference'])
     replies = chart.get('Paragraph', 'request-replies-text')['spec']['widgetData']['text']
-    expect(f, 'replies are a later version, said once', replies, 'Replies from Zendesk will appear here in a later version.')
+    expect(f, 'replies are a later version, said once', replies, 'Replies cannot be read or sent from here yet. Agents answer in Zendesk.')
     txt = widget(chart, 'Paragraph', 'request-asked-text', d, ex, 'asked text')
     expect(f, 'the request text verbatim', txt['text'], obj['spec']['description'])
     expect(f, 'status.url and status.html_url are never read', ('api/v2/requests' in json.dumps(d), 'hc/requests' in json.dumps(d)), (False, False))
