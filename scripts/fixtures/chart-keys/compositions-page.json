@@ -200,6 +200,16 @@
         "app.compositions.rollout.ready"
       ]
     },
+    "Paragraph/composition-detail-status-evidence": {
+      "text": [
+        "app.compositions.status.evidence"
+      ]
+    },
+    "Paragraph/composition-detail-status-no-signal": {
+      "text": [
+        "app.compositions.status.no-signal"
+      ]
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
