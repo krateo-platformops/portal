@@ -1,8 +1,54 @@
 {
   "emitted": {
+    "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.detail.versions-digest"
+    ],
     "RESTAction/blueprint-detail": [
+      "app.blueprints.detail.about-appversion",
+      "app.blueprints.detail.about-appversion-none",
+      "app.blueprints.detail.about-category",
+      "app.blueprints.detail.about-category-none",
+      "app.blueprints.detail.about-description",
+      "app.blueprints.detail.about-description-none",
+      "app.blueprints.detail.about-home",
+      "app.blueprints.detail.about-home-none",
+      "app.blueprints.detail.about-keywords",
+      "app.blueprints.detail.about-keywords-none",
+      "app.blueprints.detail.about-maintainers",
+      "app.blueprints.detail.about-maintainers-none",
+      "app.blueprints.detail.about-source",
+      "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.evidence-certified",
+      "app.blueprints.detail.evidence-certified-detail",
+      "app.blueprints.detail.evidence-certified-state",
+      "app.blueprints.detail.evidence-contract",
+      "app.blueprints.detail.evidence-contract-none",
+      "app.blueprints.detail.evidence-contract-none-detail",
+      "app.blueprints.detail.evidence-contract-v2",
+      "app.blueprints.detail.evidence-contract-v2-detail",
+      "app.blueprints.detail.evidence-level",
+      "app.blueprints.detail.evidence-level-approved",
+      "app.blueprints.detail.evidence-level-community",
+      "app.blueprints.detail.evidence-level-count",
+      "app.blueprints.detail.evidence-level-none",
+      "app.blueprints.detail.evidence-met",
+      "app.blueprints.detail.evidence-none",
+      "app.blueprints.detail.evidence-norecord",
+      "app.blueprints.detail.evidence-not-met",
+      "app.blueprints.detail.evidence-sandbox",
+      "app.blueprints.detail.evidence-sandbox-met",
+      "app.blueprints.detail.evidence-sandbox-none",
+      "app.blueprints.detail.evidence-sandbox-not",
+      "app.blueprints.detail.evidence-second",
+      "app.blueprints.detail.evidence-second-met",
+      "app.blueprints.detail.evidence-second-none",
+      "app.blueprints.detail.evidence-second-not",
+      "app.blueprints.detail.evidence-validated",
+      "app.blueprints.detail.evidence-validated-met",
+      "app.blueprints.detail.evidence-validated-moved",
+      "app.blueprints.detail.evidence-validated-none",
       "app.blueprints.detail.fact-compositions",
       "app.blueprints.detail.fact-compositions-count",
       "app.blueprints.detail.fact-compositions-none",
@@ -66,6 +112,9 @@
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
+    "Card/card-blueprint-detail-about": {
+      "title": "app.blueprints.detail.about-title"
+    },
     "Card/card-blueprint-detail-compositions": {
       "title": "app.blueprints.detail.compositions-title"
     },
@@ -78,14 +127,18 @@
     "Card/card-blueprint-detail-deployed-on": {
       "title": "app.blueprints.detail.deployed-on-title"
     },
+    "Card/card-blueprint-detail-evidence": {
+      "title": "app.blueprints.detail.evidence-title"
+    },
     "Card/card-blueprint-detail-impact": {
       "title": "app.blueprints.update.impact-title"
     },
     "Card/card-blueprint-detail-info": {
-      "title": "app.blueprints.detail.details-title"
+      "title": "app.blueprints.detail.versions-title"
     },
-    "Card/card-blueprint-detail-metadata": {
-      "title": "app.blueprints.detail.metadata-title"
+    "Card/card-blueprint-detail-inputs": {
+      "extra": "app.blueprints.detail.inputs-extra",
+      "title": "app.blueprints.detail.inputs-title"
     },
     "Card/card-blueprint-detail-update": {
       "title": "app.blueprints.update.title"
@@ -148,6 +201,13 @@
       "items[2].description": "app.blueprints.wizard.review-description",
       "items[2].eyebrow": "app.blueprints.wizard.step-3",
       "items[2].title": "app.blueprints.wizard.review"
+    },
+    "Table/blueprint-detail-inputs": {
+      "columns[0].title": "app.blueprints.detail.inputs-column-input",
+      "columns[1].title": "app.blueprints.detail.inputs-column-required",
+      "columns[2].title": "app.blueprints.detail.inputs-column-type",
+      "columns[3].title": "app.blueprints.detail.inputs-column-default",
+      "columns[4].title": "app.blueprints.detail.inputs-column-description"
     },
     "Table/blueprint-impact-table": {
       "columns[0].title": "app.blueprints.impact.column-change",

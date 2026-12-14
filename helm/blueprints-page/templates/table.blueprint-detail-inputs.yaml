@@ -1,0 +1,40 @@
+{{/* card.blueprint-detail-inputs: one row per top-level input of the values schema (blueprint-detail's inputsView.rows). */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-inputs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    columns:
+      - valueKey: name
+        title: Input
+        titleKey: app.blueprints.detail.inputs-column-input
+      - valueKey: required
+        title: Required
+        titleKey: app.blueprints.detail.inputs-column-required
+      - valueKey: type
+        title: Type
+        titleKey: app.blueprints.detail.inputs-column-type
+      - valueKey: default
+        title: Default
+        titleKey: app.blueprints.detail.inputs-column-default
+      - valueKey: description
+        title: What it does
+        titleKey: app.blueprints.detail.inputs-column-description
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.inputsView.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"required",kind:"jsonSchemaType",type:"string",stringValue:(.required // "")}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"default",kind:"jsonSchemaType",type:"string",stringValue:(.default // "")}, {valueKey:"description",kind:"jsonSchemaType",type:"string",stringValue:(.description // "")} ] ] }'
+  resourcesRefs:
+    items: []

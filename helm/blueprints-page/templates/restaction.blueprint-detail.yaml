@@ -169,6 +169,29 @@ spec:
         resourcesFrom: '([ (.peers // []) | arrays | .[] | .plural ] + [ .compdef | objects | (.status.resource // "") ]) | map(select(. != "")) | unique'
         namespaceFrom: .metadata.namespace
       filter: '[ .peerComps.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") } ]'
+    {{/* THE EVIDENCE BEHIND THE BADGES (BPD-2), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys
+         `<name>.last-test`, `<name>.tested-digest`, `<name>.tested-contract`) and this blueprint's onboarding record
+         `blueprint-record-<name>` (validated.*, approved.*, chart.digest). The platform decides who may read them (admins);
+         a caller refused both sees no evidence panel, not a wrong one. A 404 on the record means "not onboarded". The record is
+         read through a gated iterator: the name must be a DNS label before it is spliced into a path. */}}
+    - name: rollout
+      path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
+    - name: record
+      dependsOn:
+        name: ""
+        iterator: '[ { name: (.name // "") } | select(.name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) ]'
+      path: ${ "/api/v1/namespaces/{{ .Values.onboarding.recordsNamespace }}/configmaps/blueprint-record-" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordError
     {{/* THE CALLER'S OWN ACCESS, asked of the authorizer, so the page leaves out the controls they
          cannot use (decided 2026-11-16: hide, not disable). Each probe is the request its control
          makes, in the same namespace and on the same name:
@@ -381,6 +404,100 @@ spec:
     | ($comps | length) as $nComps
     | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
     | ([ $comps[] | select(.readyColor | IN("failed", "degraded", "drift")) ] | length) as $nBad
+    {{/* INPUTS (BPD-2): the top-level properties of the version's values.schema.json (the ConfigMap this page already reads),
+         name, type, default, whether required, and the author's description. */}}
+    | (((.jsonschema // {}) | if type == "object" then (.data["values.schema.json"]? // null) else null end) | if type == "string" and . != "" then (try fromjson catch null) else null end) as $vs
+    | (($vs // {}) | if type == "object" then . else {} end) as $vso
+    | (($vso.properties // {}) | if type == "object" then . else {} end) as $props
+    | (($vso.required // []) | if type == "array" then . else [] end) as $req
+    | ([ $props | to_entries[] | select(.value | type == "object") | .key as $k | .value as $p
+         | (if ($p.enum | type) == "array" then ("enum " + ([ $p.enum[] | tostring ] | .[0:6] | join(" | ")))
+            elif ($p.type | type) == "array" then ($p.type | map(tostring) | join(" | "))
+            elif $p.type == "array" then ("list of " + ((($p.items // {}) | if type == "object" then (.type // "any") else "any" end) | tostring))
+            elif ($p.type // "") != "" then ($p.type | tostring)
+            elif ($p."x-kubernetes-int-or-string" // false) then "integer | string"
+            else "any" end) as $ty
+         | ($p.default // null) as $df
+         | { name: $k,
+             required: (if ($req | index($k)) != null then "✓" else "" end),
+             type: $ty,
+             default: (if $df == null then "—" elif ($df | type) == "string" then (if $df == "" then "\"\"" else $df end) else ($df | tojson) end | .[0:48]),
+             description: (($p.description // $p.title // "") | tostring | .[0:200]) } ]) as $inputRows
+    {{/* ABOUT (BPD-2): the catalog entry of the INSTALLED version, as the Marketplace reads it. A row the entry does not declare
+         says so in its own label ("Maintainers: not declared") rather than vanishing; no entry (installed from a URL, or the catalog
+         unread) is no card, never "not declared". */}}
+    | (if $bp == "" then null else ([ (.catalog.entries[$bp]? // [])[] | objects | select(.version == $cur) ] | first // null) end) as $entry
+    | def aboutRow($lk; $l; $nk; $n; $v; $href):
+        if ($v | tostring | length) > 0 and ($v | tostring) != "null" then ({ label: $l, labelKey: $lk, value: ($v | tostring) } + (if $href != "" then { href: $href } else {} end))
+        else { label: $n, labelKey: $nk, value: "—" } end;
+      ($entry // {}) as $e
+    | ((($e.annotations // {}) | if type == "object" then . else {} end)) as $ea
+    | ((($e.maintainers // []) | if type == "array" then . else [] end) | map(select(type == "object") | (.name // "") + (if (.email // "") != "" then " <" + .email + ">" else "" end)) | map(select(. != "")) | join("; ")) as $maint
+    | ((($e.sources // []) | if type == "array" then . else [] end) | map(tostring) | first // "") as $src
+    | ((($e.keywords // []) | if type == "array" then . else [] end) | map(tostring) | join(", ")) as $kw
+    | ([ ($ea["krateo.io/category"] // ""), ($ea["krateo.io/maturity"] // "") ] | map(tostring | select(. != "")) | join(" · ")) as $catMat
+    | ($ea["krateo.io/source-repo"] // "") as $srcRepo
+    | (if $entry == null then [] else [
+        aboutRow("app.blueprints.detail.about-description"; "Description"; "app.blueprints.detail.about-description-none"; "Description: not declared"; ($e.description // ""); ""),
+        aboutRow("app.blueprints.detail.about-maintainers"; "Maintainers"; "app.blueprints.detail.about-maintainers-none"; "Maintainers: not declared"; $maint; ""),
+        aboutRow("app.blueprints.detail.about-source"; "Source"; "app.blueprints.detail.about-source-none"; "Source: not declared"; ($src | sub("^https?://"; "")); (if ($src | startswith("http")) then $src else "" end)),
+        aboutRow("app.blueprints.detail.about-home"; "Home"; "app.blueprints.detail.about-home-none"; "Home: not declared"; (($e.home // "") | sub("^https?://"; "")); (if (($e.home // "") | startswith("http")) then $e.home else "" end)),
+        aboutRow("app.blueprints.detail.about-keywords"; "Keywords"; "app.blueprints.detail.about-keywords-none"; "Keywords: not declared"; $kw; ""),
+        aboutRow("app.blueprints.detail.about-appversion"; "App version"; "app.blueprints.detail.about-appversion-none"; "App version: not declared"; ($e.appVersion // ""); ""),
+        aboutRow("app.blueprints.detail.about-category"; "Category · maturity"; "app.blueprints.detail.about-category-none"; "Category · maturity: not declared"; $catMat; "") ] end) as $aboutRows
+    {{/* EVIDENCE (BPD-2): what exists today for "Approved here": the onboarding record (validated.*, approved.*, chart.digest) and the
+         rollout ConfigMap (last-test, tested-digest, tested-contract). Each criterion is Met, Not met or No evidence, with the value found
+         and the field it came from. "Krateo certified" needs publisher evidence the catalog does not carry yet (krateo-blueprints/charts#105),
+         so it reads "not available yet", flagged as new data; it is never guessed. The contract is shown apart: it is not a criterion.
+         Not shown when the caller may read neither the record nor the rollout (a refusal), only when it is known or none. */}}
+    | ((.recordError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $recCodes
+    | ((.record // null) | if type == "object" and .kind == "ConfigMap" then . else null end) as $rec
+    | (if $rec != null then "found" elif ($recCodes | index(404)) != null then "none" elif ((.recordError // null) | errCause) != "" then "unreadable" else "none" end) as $recState
+    | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    | (($rd["chart.digest"] // "") | tostring) as $cd
+    | (($rd["chart.by"] // "") | tostring) as $cby
+    | (($ro[$bpName + ".last-test"] // "") | tostring) as $lt
+    | (($ro[$bpName + ".tested-digest"] // "") | tostring) as $td
+    | def evRow($tk; $t; $st; $dk; $d; $dp; $src; $src_new):
+        { title: $t, titleKey: $tk, source: $src, sourceNew: $src_new, detail: $d, detailKey: $dk, detailParams: $dp }
+        + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green" },
+             not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red" },
+             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray" } }[$st]);
+      (if $recState != "found" then [ evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName; false),
+                                      evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-rollout: last-test, tested-digest"; false),
+                                      evRow("app.blueprints.detail.evidence-second"; "Approved here · Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
+       else [
+         (($rd["validated.digest"] // "") | tostring) as $vd
+         | (if $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | .[0:10])); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | .[0:10]) }; "blueprint-record-" + $bpName + ": validated.*"; false)
+            elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
+            else evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
+         (if ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+          elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+          else evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
+         ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
+          | if $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved here · Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
+            elif $ab != "" then evRow("app.blueprints.detail.evidence-second"; "Approved here · Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-not"; "The approval is not by a second person at this digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
+            else evRow("app.blueprints.detail.evidence-second"; "Approved here · Approved by a second person"; "none"; "app.blueprints.detail.evidence-second-none"; "Not approved yet."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) end) ]
+       end) as $approvedRows
+    | ([ $approvedRows[] | select(.color == "green") ] | length) as $approvedMet
+    | (($approvedMet == 3)) as $approvedHere
+    | ([ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere then "green" else "gray" end),
+           label: (if $approvedHere then "Approved here" else "Community" end),
+           labelKey: (if $approvedHere then "app.blueprints.detail.evidence-level-approved" else "app.blueprints.detail.evidence-level-community" end),
+           detail: (if $recState == "none" then "Not onboarded. Onboarding is the path to Approved here." else (($approvedMet | tostring) + " of 3 criteria met.") end),
+           detailKey: (if $recState == "none" then "app.blueprints.detail.evidence-level-none" else "app.blueprints.detail.evidence-level-count" end),
+           detailParams: { met: $approvedMet } } ]
+       + $approvedRows
+       + [ { title: "Krateo certified", titleKey: "app.blueprints.detail.evidence-certified", color: "gray", label: "Not available yet", labelKey: "app.blueprints.detail.evidence-certified-state",
+             detail: "It needs publisher evidence the catalog does not carry yet.", detailKey: "app.blueprints.detail.evidence-certified-detail", source: "publisher evidence (krateo-blueprints/charts#105)", sourceNew: true },
+           ((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
+            | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end),
+                label: (if $v2 then "Follows contract v2" else "Not recorded" end),
+                labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-none" end),
+                detail: (if $v2 then "Proven for this digest. Separate from certification." else "Adherence is optional; this is not a criterion." end),
+                detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-none-detail" end),
+                source: ("blueprint-rollout: " + $bpName + ".tested-contract") }) ]) as $evidenceRows
     | {
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate == "blocked"),
@@ -413,6 +530,11 @@ spec:
                           attentionCount: ($attention | length), restCount: ($restConds | length),
                           foldKey: (if ($attention | length) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),
                           fold: (if ($attention | length) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
+        # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
+        inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length) },
+        about: { rows: $aboutRows, show: ($entry != null) },
+        evidence: { show: ($recState != "unreadable"), rows: $evidenceRows, level: (if $approvedHere then "approved" else "community" end) },
+        digest: (if $cd != "" then $cd else "" end),
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),

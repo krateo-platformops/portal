@@ -17,8 +17,8 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Details
-    titleKey: app.blueprints.detail.details-title
+    title: Versions
+    titleKey: app.blueprints.detail.versions-title
     extra: ""
     extraVariant: tag
     extraStatus: green

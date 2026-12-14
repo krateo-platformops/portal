@@ -24,18 +24,24 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-blueprint-detail-conditions
+      - resourceRefId: card-blueprint-detail-evidence
       - resourceRefId: card-blueprint-detail-info
-      - resourceRefId: card-blueprint-detail-metadata
       - resourceRefId: card-blueprint-detail-update
-  {{/* "What it creates" leads the column, for every reader (UX review round 3); the update card and */}}
-  {{/* the impact picker follow only for one who may update the blueprint. */}}
+      - resourceRefId: card-blueprint-impact-picker
+      - resourceRefId: card-blueprint-detail-conditions
+      - resourceRefId: card-blueprint-detail-about
+  {{/* Evidence leads for a caller who may read it; Versions (the Details card) with the update flow beside it for one who may update;
+       then the conditions and, with a catalog entry, About (BPD-2). */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "card-blueprint-detail-conditions" }, { resourceRefId: "card-blueprint-detail-info" }, { resourceRefId: "card-blueprint-detail-metadata" } ] + if .may.update == false then []
-        else [ { resourceRefId: "card-blueprint-detail-update" } ]
-        + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end }
+        ${ (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-info" } ]
+        + (if .may.update == false then []
+           else [ { resourceRefId: "card-blueprint-detail-update" } ]
+           + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end)
+        + [ { resourceRefId: "card-blueprint-detail-conditions" } ]
+        + (if (.about.show // false) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end) }
   resourcesRefs:
     items:
       - id: card-blueprint-detail-conditions
@@ -50,9 +56,15 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-blueprint-detail-metadata
+      - id: card-blueprint-detail-evidence
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-metadata
+        name: card-blueprint-detail-evidence
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-about
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""The blueprint page's inputs, About rows and certification evidence (BPD-2, portal#867).
+
+blueprint-detail computes, over the chart as rendered:
+  inputsView   the top-level properties of the version's values.schema.json: name, required, type, default, description.
+  about        the catalog entry of the INSTALLED version; a field the entry does not declare is a row whose own label says
+               "not declared"; no entry at all is no card (never "not declared").
+  evidence     "Approved here" as the onboarding record and the rollout ConfigMap show it today: validated at the pinned digest,
+               sandbox-tested at it, approved by a second person: each Met, Not met or No evidence, with the field it came from.
+               "Krateo certified" is "not available yet", flagged as new data. The panel is absent when the caller may read neither.
+BLUEPRINTS_CHART=<dir> without the change is the failing control. Uses `helm` and `jq`. Exit code = failures.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(ROOT, 'helm', 'blueprints-page')
+JQ = os.environ.get('JQ', 'jq')
+
+
+def render(chart):
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', chart, copy], check=True)
+        meta = os.path.join(copy, 'Chart.yaml')
+        text = open(meta, encoding='utf-8').read()
+        for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
+            text = text.replace(ph, '0.0.0-test')
+        open(meta, 'w', encoding='utf-8').write(text)
+        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=True).stdout
+    return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(out) if isinstance(d, dict)}
+
+
+def jq(prog, data):
+    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr.strip()[:600])
+    return json.loads(proc.stdout)
+
+
+def expr(doc, for_path):
+    e = next(t['expression'] for t in doc['spec']['widgetDataTemplate'] if t['forPath'] == for_path).strip()
+    assert e.startswith('${') and e.endswith('}'), e[:40]
+    return e[2:-1]
+
+
+def c(type_, status, reason='', message=''):
+    return {'type': type_, 'status': status, 'reason': reason, 'message': message}
+
+
+HEALTHY = [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Available'),
+           c('SchemaFullyEnforced', 'False', 'ConstraintsNotEnforced')]
+
+
+def cd(conds, version='1.3.0'):
+    return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
+            'metadata': {'name': 'shop', 'namespace': 'krateo-system', 'creationTimestamp': '2026-12-01T00:00:00Z'},
+            'spec': {'chart': {'repo': 'shop', 'version': version}},
+            'status': {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'resource': 'shops', 'conditions': conds}}
+
+
+def comp(name, ready, synced='True', reason='Available'):
+    return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop',
+            'metadata': {'name': name, 'namespace': 'shop', 'creationTimestamp': '2026-12-02T00:00:00Z'},
+            'status': {'conditions': [c('Ready', ready, reason), c('Synced', synced, 'ReconcileSuccess')]}}
+
+
+def main():
+    docs = render(CHART)
+    bad = []
+
+    def check(label, got, want):
+        if got != want:
+            bad.append(label)
+            print(f'FAIL {label}:\n  got  {got!r}\n  want {want!r}')
+
+    ra = docs[('RESTAction', 'blueprint-detail')]['spec']['filter']
+    SCHEMA = {'type': 'object', 'required': ['name'], 'properties': {
+        'name': {'type': 'string', 'description': 'Name of the database.'},
+        'region': {'type': 'string', 'enum': ['a', 'b'], 'default': 'a'},
+        'size': {'type': 'integer', 'default': 20},
+        'nets': {'type': 'array', 'items': {'type': 'string'}}}}
+    ENTRY = {'version': '1.3.0', 'description': 'A database.', 'maintainers': [{'name': 'Team', 'email': 't@example.org'}],
+             'sources': ['https://github.com/o/r'], 'keywords': ['db', 'sql'], 'appVersion': '16', 'annotations': {'krateo.io/category': 'database', 'krateo.io/maturity': 'stable'}}
+    REC = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {
+        'chart.digest': 'sha256:aaa', 'chart.by': 'ann', 'validated.digest': 'sha256:aaa', 'validated.by': 'ann', 'validated.at': '2026-12-05T10:00:00Z',
+        'approved.by': 'bob', 'approved.digest': 'sha256:aaa'}}
+    RO = {'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:aaa', 'shop.tested-contract': 'v2'}
+
+    def run(entry=ENTRY, schema=SCHEMA, record=REC, rollout=RO, **extra):
+        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': cd(HEALTHY),
+                'catalog': {'entries': {'shop': [entry] if entry else []}}, 'comps': {'items': []}, 'rollout': rollout}
+        if schema is not None:
+            data['jsonschema'] = {'data': {'values.schema.json': json.dumps(schema)}}
+        if record is not None:
+            data['record'] = record
+        data.update(extra)
+        return jq(ra, data)
+
+    def row(out, key):
+        return next(r for r in out['evidence']['rows'] if r['titleKey'].endswith(key))
+
+    # inputs
+    out = run()
+    check('inputs: four rows, one required', (out['inputsView']['count'], out['inputsView']['required']), (4, 1))
+    rows = {r['name']: r for r in out['inputsView']['rows']}
+    check('inputs: enum, integer default and list type', (rows['region']['type'], rows['size']['default'], rows['nets']['type'], rows['name']['required'], rows['name']['default']),
+          ('enum a | b', '20', 'list of string', '✓', '—'))
+    check('inputs: none without a schema', run(schema=None)['inputsView']['count'], 0)
+    check('inputs: the card mounts only with inputs', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)][:2] ,
+          ['card-blueprint-detail-inputs', 'card-blueprint-detail-contents'])
+    check('inputs: no card without inputs', 'card-blueprint-detail-inputs' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), run(schema=None))], False)
+
+    # about
+    about = {r['labelKey']: r for r in out['about']['rows']}
+    check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
+          ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
+    sparse = {r['labelKey'] for r in run(entry={'version': '1.3.0'})['about']['rows']}
+    check('about: undeclared rows say so in their label', 'app.blueprints.detail.about-maintainers-none' in sparse and 'app.blueprints.detail.about-description-none' in sparse, True)
+    check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
+
+    # evidence
+    ev = run()
+    check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4]), ('approved', True, ['Approved here', 'Met', 'Met', 'Met']))
+    check('evidence: the contract is shown apart', row(ev, 'evidence-contract')['label'], 'Follows contract v2')
+    cert = row(ev, 'evidence-certified')
+    check('Krateo certified is not available and flagged as new data', (cert['label'], cert['sourceNew']), ('Not available yet', True))
+    moved = run(rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:other'})
+    check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
+    self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
+    check('approval by the submitter is Not met', row(self_, 'evidence-second')['label'], 'Not met')
+    none = run(record=None, recordError=[{'code': 404, 'message': 'not found'}], rollout={})
+    check('not onboarded: Community, every criterion No evidence', (none['evidence']['level'], none['evidence']['show'], row(none, 'evidence-validated')['label']), ('community', True, 'No evidence'))
+    denied = run(record=None, recordError=[{'code': 403, 'message': 'forbidden'}], rollout={})
+    check('a caller refused the record sees no panel', denied['evidence']['show'], False)
+
+    right = docs[('Flex', 'blueprint-detail-col-right')]
+    check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
+    check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
+
+    print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
+    return len(bad)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,24 @@
+{{/* card.blueprint-detail-about: the catalog entry's rows (blueprint-detail's about.rows), each labelled by a catalog key. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: descriptions-blueprint-detail-about
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    variant: form
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ .about.rows // [] }'
+  resourcesRefs:
+    items: []

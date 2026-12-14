@@ -157,9 +157,7 @@ def main():
     check('compositions card: the bar leads when there are compositions', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
           ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
     check('compositions card: no bar for none', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions'])
-    meta = docs[('Descriptions', 'descriptions-blueprint-detail-metadata')]
-    rows = jq(expr(meta, 'items'), {'detail': {'metadata': {'namespace': 'n', 'uid': 'u', 'labels': {'krateo.io/x': 'y'}}}})
-    check('internal labels are not on the page', [r['label'] for r in rows], ['Namespace', 'UID'])
+    check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

@@ -1,0 +1,34 @@
+{{/* card.blueprint-detail-evidence: the level, then each criterion: its name, Met / Not met / No evidence, the value found and the
+     field it came from (blueprint-detail's evidence.rows). The words are catalog keys with params; the source line is a field name. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{title}'
+      secondaryText: '{label}'
+      secondaryTextAsTag: true
+      subPrimaryText: '{detail}'
+      subSecondaryText: '{source}'
+      color:
+        value: '{color}'
+        map:
+          green: green
+          red: red
+        default: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .evidence.rows // [] }'
+  resourcesRefs:
+    items: []

@@ -19,6 +19,7 @@ spec:
       - cards
       - alerts
     items:
+      - resourceRefId: card-blueprint-detail-inputs
       - resourceRefId: card-blueprint-detail-contents
       - resourceRefId: card-blueprint-detail-compositions
   apiRef:
@@ -28,6 +29,7 @@ spec:
     - forPath: items
       expression: >-
         ${ (if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
+        + (if (.inputsView.count // 0) > 0 then [ { resourceRefId: "card-blueprint-detail-inputs" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-contents" }, { resourceRefId: "card-blueprint-detail-compositions" } ]
         + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end) }
   resourcesRefs:
@@ -37,6 +39,12 @@ spec:
         name: alert-blueprint-detail-migrated
         namespace: {{ $.Values.namespace }}
         resource: alerts
+        verb: GET
+      - id: card-blueprint-detail-inputs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-inputs
+        namespace: {{ $.Values.namespace }}
+        resource: cards
         verb: GET
       - id: card-blueprint-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
