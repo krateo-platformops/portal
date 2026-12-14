@@ -8,7 +8,9 @@
        notice, never a half-true one.
     2. GENERIC REFERENCES. One walker, no per-kind code: in each managed child's spec it finds the shapes Kubernetes objects use to name a sibling
        (a key ending Ref or Refs holding {name[, kind, namespace]}, serviceName, secretName, claimName, a volume's configMap.name) and keeps an edge
-       only when a sibling of that kind and name EXISTS among the resources already read. A kind the object states (roleRef, scaleTargetRef) is
+       only when a sibling of that kind and name EXISTS among the resources already read. An edge points from the REFERRER to what it references (a Deployment to the ConfigMap it mounts).
+       A selector (a Service's spec.selector, a NetworkPolicy's or PodDisruptionBudget's matchLabels) whose labels are all in a sibling workload's pod-template labels is an inferred
+       edge from the selector's owner to that workload. Every managed resource is a node once there is a graph, edges or not. A kind the object states (roleRef, scaleTargetRef) is
        exact; a kind inferred from the field's name (secretKeyRef is a Secret) marks the edge `inferred`.
   Bounded: at most 50 references read per object, 60 nodes and 200 edges drawn.
 
@@ -29,6 +31,11 @@ def refCandidates: [ (.spec // {}) | .. | objects | to_entries[] | . as $e
       elif $e.key == "claimName" and ($e.value | type) == "string" and $e.value != "" then { name: $e.value, ns: "", kind: "PersistentVolumeClaim", inferred: true, key: $e.key }
       elif $e.key == "configMap" and ($e.value | type) == "object" and (($e.value.name // null) | type) == "string" and $e.value.name != "" then { name: $e.value.name, ns: "", kind: "ConfigMap", inferred: true, key: $e.key }
       else empty end ) ] | unique_by([.kind, .name, .ns]) | .[0:50];
+def isLabelMap: type == "object" and length > 0 and all(.[]; type == "string");
+def labelSelectors: if ([ (.spec? | objects | .template? | objects) ] | length) > 0 then []
+    else [ ((.spec? | objects | .selector? // empty) | (if type == "object" and (has("matchLabels") | not) and (has("matchExpressions") | not) then . elif type == "object" then (.matchLabels? // empty) else empty end)),
+           ((.spec? | objects | .podSelector? // empty) | if type == "object" then (.matchLabels? // empty) else empty end) ] | map(select(isLabelMap)) | unique | .[0:10] end;
+def templateLabels: ([ (.spec? | objects | .template? | objects | .metadata? | objects | .labels?) ][0] // null) | if (. != null) and isLabelMap then . else null end;
 def graphState($s): ({ healthy: "done", drift: "done", failed: "done", terminal: "done", notFound: "done", pending: "waiting", converging: "waiting", unread: "unreadable", noReadiness: "unknown", unknown: "unknown", notObserved: "unknown", readyNotSet: "unknown" }[$s] // "unknown");
 def graphOf($objs; $rows):
   ($objs | map(select((.rkind // "") != "" and (.rname // "") != ""))) as $o
@@ -42,12 +49,15 @@ def graphOf($objs; $rows):
          must not hide real references). Null when no reference reaches a sibling. */}}
     ( [ $o[] | . as $src | ((.refs // [])[]
           | . as $r | [ $o[] | select(.rkind == $r.kind and .rname == $r.name and ($r.ns == "" or .rns == $r.ns or (.rns // "") == "") and (uidOf != ($src | uidOf))) ] | .[0:1][]
-          | { from: uidOf, to: ($src | uidOf), inferred: $r.inferred, relation: $r.key }) ]
+          | { from: ($src | uidOf), to: uidOf, inferred: $r.inferred, relation: $r.key }),
+        ((.sels // [])[] | . as $sel | $o[] | select((.tlabels // null) != null and (uidOf != ($src | uidOf)) and (($src.rns // "") == "" or (.rns // "") == ($src.rns // ""))
+                                                    and (. as $w | $sel | to_entries | all(. as $e | $w.tlabels[$e.key] == $e.value)))
+          | { from: ($src | uidOf), to: uidOf, inferred: true, relation: "selector" }) ]
         | unique_by([.from, .to]) | .[0:200] ) as $edges
   | ( if ($edges | length) == 0 then null
       else ( [ $edges[] | .from, .to ] | unique ) as $used
         | { source: "refs", notice: "", why: "", edges: $edges,
-            nodes: ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) | { uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception } ] | .[0:60]
+            nodes: ( ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) ] + [ $o[] | select(uidOf as $u | any($used[]; . == $u) | not) ] ) | map({ uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception }) | .[0:60]
                      | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ] }) ) } end ) as $refg
     {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
          two compositions can share a namespace. */}}

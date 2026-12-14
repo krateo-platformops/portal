@@ -9,6 +9,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Relations
     titleKey: app.compositions.relations.title
@@ -16,10 +19,24 @@ spec:
     variant: outlined
     tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
     tooltipKey: app.compositions.relations.tooltip
+    allowedResources:
+      - listies
+      - paragraphs
     items:
       - resourceRefId: list-composition-detail-relations
+  widgetDataTemplate:
+    {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
+         counts some but has no record of them says so). */}}
+    - forPath: items
+      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "list-composition-detail-relations" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
+      - id: composition-detail-relations-empty
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-empty
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: list-composition-detail-relations
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-composition-detail-relations

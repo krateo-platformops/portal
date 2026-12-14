@@ -74,13 +74,29 @@ def main():
     cm = obj('ConfigMap', 'api-cfg')
     g = run('graphOf(.o; .r)', {'o': [dep, cm], 'r': [row('Deployment', 'api'), row('ConfigMap', 'api-cfg')]})
     check('refs: an edge only to a sibling that exists (the dangling Secret draws nothing), referenced to referencing, inferred kept',
-          (g['source'], [(e['from'], e['to'], e['inferred']) for e in g['edges']]), ('refs', [('g:ConfigMap/ns/api-cfg', 'g:Deployment/ns/api', True)]))
-    check('refs: only the nodes on an edge', sorted(n['name'] for n in g['nodes']), ['api', 'api-cfg'])
-    check('refs: a node says what points at it', {n['name']: n['parents'] for n in g['nodes']}, {'api': ['g:ConfigMap/ns/api-cfg'], 'api-cfg': []})
+          (g['source'], [(e['from'], e['to'], e['inferred']) for e in g['edges']]), ('refs', [('g:Deployment/ns/api', 'g:ConfigMap/ns/api-cfg', True)]))
+    check('refs: DIRECTION: an edge points from the referrer (the Deployment) to the referent (the ConfigMap it mounts), and the referent is the node that has a parent', {n['name']: n['parents'] for n in g['nodes']}, {'api': [], 'api-cfg': ['g:Deployment/ns/api']})
+    extra = run('graphOf(.o; .r)', {'o': [dep, cm, obj('Job', 'lonely')], 'r': [row('Deployment', 'api'), row('ConfigMap', 'api-cfg'), row('Job', 'lonely')]})
+    check('refs: once there is a graph EVERY managed resource is a node, edges or not (the ones on an edge first)', [n['name'] for n in extra['nodes']], ['api', 'api-cfg', 'lonely'])
     check('refs: no edge at all, no graph', run('graphOf(.o; .r)', {'o': [obj('Deployment', 'a', refs=[{'name': 'zz', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'k'}]), obj('Service', 'b')], 'r': []}), None)
     check('refs: a child that is not itself is not an edge to itself', run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'x', refs=[{'name': 'x', 'ns': '', 'kind': 'ConfigMap', 'inferred': False, 'key': 'selfRef'}])], 'r': []}), None)
     check('refs: a node carries its state, and a failed one its exception', [(n['name'], n['state'], n['exception']) for n in run('graphOf(.o; .r)', {'o': [dep, cm], 'r': [row('Deployment', 'api', 'failed'), row('ConfigMap', 'api-cfg', 'pending')]})['nodes']],
           [('api', 'done', 'NotReady'), ('api-cfg', 'waiting', '')])
+    # SELECTORS: a Service's spec.selector (flat labels), a NetworkPolicy's podSelector.matchLabels and a PodDisruptionBudget's selector.matchLabels whose labels are ALL in
+    # a sibling workload's pod-template labels are an inferred edge from the selector's owner to the workload.
+    web = dict(obj('Deployment', 'web'), tlabels={'app': 'web', 'tier': 'fe'}, sels=run('labelSelectors', {'spec': {'selector': {'matchLabels': {'app': 'web'}}, 'template': {'metadata': {'labels': {'app': 'web'}}}}}))
+    check('selectors: a workload\'s own selector is not a reference (it selects its own pods)', web['sels'], [])
+    svc = dict(obj('Service', 'web'), sels=run('labelSelectors', {'spec': {'selector': {'app': 'web'}}}))
+    pdb = dict(obj('PodDisruptionBudget', 'web'), sels=run('labelSelectors', {'spec': {'selector': {'matchLabels': {'app': 'web', 'tier': 'fe'}}}}))
+    np_ = dict(obj('NetworkPolicy', 'web'), sels=run('labelSelectors', {'spec': {'podSelector': {'matchLabels': {'app': 'web'}}}}))
+    miss = dict(obj('Service', 'other'), sels=run('labelSelectors', {'spec': {'selector': {'app': 'web', 'tier': 'be'}}}))
+    wild = dict(obj('Service', 'all'), sels=run('labelSelectors', {'spec': {'selector': {}}}))
+    check('selectors: the three shapes are read, an empty selector (matches everything) is not', ([svc['sels'], pdb['sels'], np_['sels']], wild['sels']), ([[{'app': 'web'}], [{'app': 'web', 'tier': 'fe'}], [{'app': 'web'}]], []))
+    sg = run('graphOf(.o; .r)', {'o': [web, svc, pdb, np_, miss, wild], 'r': [row('Deployment', 'web'), row('Service', 'web'), row('PodDisruptionBudget', 'web'), row('NetworkPolicy', 'web'), row('Service', 'other'), row('Service', 'all')]})
+    check('selectors: Service, PodDisruptionBudget and NetworkPolicy each get an inferred edge TO the workload they select; a selector with a label the workload lacks, or an empty one, gets none',
+          sorted((e['from'], e['to'], e['inferred'], e['relation']) for e in sg['edges']),
+          sorted([('g:Service/ns/web', 'g:Deployment/ns/web', True, 'selector'), ('g:PodDisruptionBudget/ns/web', 'g:Deployment/ns/web', True, 'selector'), ('g:NetworkPolicy/ns/web', 'g:Deployment/ns/web', True, 'selector')]))
+    check('selectors: another namespace is never selected', run('graphOf(.o; .r)', {'o': [web, dict(svc, rns='elsewhere')], 'r': []}), None)
     ctrl = defs().replace('select(.rkind == $r.kind and .rname == $r.name and', 'select(true and')
     dangling = {'o': [obj('Deployment', 'a', refs=[{'name': 'zz', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'k'}]), obj('Service', 'b')], 'r': []}
     if run('graphOf(.o; .r)', dangling, ctrl) == run('graphOf(.o; .r)', dangling):
@@ -112,7 +128,7 @@ def main():
         # the author's mistake must not hide real references: the references graph is drawn, with the notice
         g2 = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t), dep, cm], 'r': [row('ConfigMap', 'topo'), row('Deployment', 'api'), row('ConfigMap', 'api-cfg')]})
         check(f'topology invalid ({what}): falls back to the real references, with the notice', (g2['source'], g2['notice'], g2['why'], [(e['from'], e['to']) for e in g2['edges']]),
-              ('refs', 'invalid', why, [('g:ConfigMap/ns/api-cfg', 'g:Deployment/ns/api')]))
+              ('refs', 'invalid', why, [('g:Deployment/ns/api', 'g:ConfigMap/ns/api-cfg')]))
     # The widgets over the chart's own render.
     with tempfile.TemporaryDirectory() as tmp:
         import shutil
@@ -140,6 +156,11 @@ def main():
     nt = lambda g: run(prog('Paragraph', 'composition-detail-resources-graph-note', 'textKey'), {'graph': g}, body='')  # noqa: E731
     check('note: declared, references, and a refused topology by its reason', (nt({'source': 'topology'}), nt({'source': 'refs'}), nt({'source': 'refs', 'notice': 'invalid', 'why': 'not-json'}), nt({'notice': 'invalid', 'why': 'unknown-node'})),
           ('app.compositions.resources-graph.declared', 'app.compositions.resources-graph.references', 'app.compositions.resources-graph.invalid-not-json', 'app.compositions.resources-graph.invalid-unknown-node'))
+    rel = lambda d: [i['resourceRefId'] for i in run(prog('Card', 'card-composition-detail-relations', 'items'), d, body='')]  # noqa: E731
+    check('relations: the list when resources exist, one sentence saying why when none', (rel({'resources': [{'name': 'a'}]}), rel({'resources': []}), rel({})), (['list-composition-detail-relations'], ['composition-detail-relations-empty'], ['composition-detail-relations-empty']))
+    rk = lambda d: run(prog('Paragraph', 'composition-detail-relations-empty', 'textKey'), d, body='')  # noqa: E731
+    check('relations: not installed yet vs counted but not recorded', (rk({'rollout': {'resources': None}}), rk({'rollout': {'resources': {'ready': 1, 'total': 3}}})),
+          ('app.compositions.relations.empty-not-installed', 'app.compositions.relations.empty-counted'))
     print(f'composition graph: {bad} failure(s)')
     return 1 if bad else 0
 

@@ -192,7 +192,7 @@ spec:
         [ (.resources // .)
           | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")
           | { rkind: (.kind // ""), rapi: (.apiVersion // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
-              refs: refCandidates,
+              refs: refCandidates, sels: labelSelectors, tlabels: templateLabels,
               istopo: (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true"),
               topo: (if (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true") then (((.data? // {})["topology.json"] // "") | tostring) else null end),
               tnode: ((.metadata.annotations? // {})["krateo.io/topology-node"] // null),

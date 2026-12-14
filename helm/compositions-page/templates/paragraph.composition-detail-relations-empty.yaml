@@ -1,0 +1,23 @@
+{{/* Why the Relations card is empty: no resources are recorded yet (the install has not finished), or the composition counts some but has no record of which. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-relations-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" else "app.compositions.relations.empty-not-installed" end }'
+    - forPath: textParams
+      expression: '${ { count: (.rollout.resources.total // 0) } }'
+  resourcesRefs:
+    items: []

@@ -75,12 +75,12 @@ def want(extra=(), retry_text='', error_text=''):
     return {'extra': list(extra), 'base': True, 'first': BASE[0], 'retry': retry_text, 'error': error_text}
 
 
-FIVE = 'Install retried 5 times, last on 23 Nov 21:59 UTC. The attempt before it failed.'
+FIVE = 'Install retried 5 times; the last retry, on 23 Nov 21:59 UTC, after a failed attempt.'
 check('failing: the retry line, then the chart’s own error', shown(comp('False', 'InstallFailing', RECOVERY, FAILS)),
       want([ERRL, ERROR, RETRY], FIVE, f'Last error: {ERR}'))
 check('creating, first retry, interrupted: the line alone',
       shown(comp('False', 'Creating', {**RECOVERY, 'count': 1, 'reason': 'Interrupted', 'lastAt': '2026-11-23T21:57:00Z'}, {**FAILS, 'count': 1})),
-      want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC. The attempt before it was interrupted.'))
+      want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC, after an interrupted attempt.'))
 check('recovered (Ready): nothing, though the count is kept', shown(comp('True', 'Available', {**RECOVERY, 'count': 6})), want())
 check('InventoryNotRecorded for a moment before Ready: the line, no error', shown(comp('Unknown', 'InventoryNotRecorded', RECOVERY)), want([RETRY], FIVE))
 check('never retried: nothing', shown(comp('False', 'Creating')), want())

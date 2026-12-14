@@ -241,6 +241,12 @@
     "Paragraph/composition-detail-install-error-label": {
       "text": "app.compositions.failed.last-error"
     },
+    "Paragraph/composition-detail-relations-empty": {
+      "text": [
+        "app.compositions.relations.empty-counted",
+        "app.compositions.relations.empty-not-installed"
+      ]
+    },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
         "app.compositions.resources-graph.declared",
