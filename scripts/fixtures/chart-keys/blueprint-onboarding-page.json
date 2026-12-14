@@ -8,7 +8,8 @@
       "app.blueprint-onboarding.start.crit-second-detail",
       "app.blueprint-onboarding.start.crit-validated",
       "app.blueprint-onboarding.start.crit-validated-detail",
-      "app.blueprint-onboarding.start.not-oci"
+      "app.blueprint-onboarding.start.not-oci",
+      "app.blueprint-onboarding.start.port-443"
     ]
   },
   "fields": {

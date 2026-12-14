@@ -111,6 +111,13 @@ def main():
     for why, d in (('wrong length', 'sha256:' + 'ab' * 31), ('another algorithm', 'sha512:' + HEX), ('not hex', 'sha256:' + 'zz' * 32), ('absent', None)):
         bd = reg(d)
         check(f'a bad archive digest ({why}) is never pinned: failed', (bd['state'], bd['pin']), ('failed', None))
+    for pu in ('https://charts.example:8443/blueprints', 'https://charts.example:80/blueprints'):
+        pr = repo_start(pu, 'web', '1.0.0')
+        check(f'a repo on another port than 443 gets no Onboard, with the keyed reason: {pu}', (pr['onboardable'], pr['detailKey']), ('false', 'app.blueprint-onboarding.start.port-443'))
+    check('port 443 written out is fine', repo_start('https://charts.example:443/blueprints', 'web', '1.0.0')['onboardable'], 'true')
+    pb = reg('sha256:' + HEX, url='https://charts.example:8443/blueprints/web')
+    check('registering a chart on another port fails, never pins', (pb['state'], pb['pin'], pb['failure']['title']), ('failed', None, 'Onboarding reaches repositories on port 443 only'))
+    check('the render service is not asked about another port', [len(jq(stages['resolve']['dependsOn']['iterator'], {'url': u, 'version': '1'})) for u in ('https://c.example:8443/b/w', 'https://c.example:443/b/w', 'https://c.example/b/w')], [0, 1, 1])
     check('http is refused: not resolved', reg('sha256:' + HEX, url='http://charts.example/blueprints/web')['state'], 'failed')
     rg = stages['resolve']['dependsOn']['iterator']
     check('resolve runs for oci:// and https://, never http:// or without a record-free chart', [len(jq(rg, d)) for d in ({'url': 'oci://x/y', 'version': '1'}, dict(ex), {'url': 'http://c.example/b/w', 'version': '1'}, dict(ex, record={'kind': 'ConfigMap'}))], [1, 1, 0, 0])

@@ -89,7 +89,7 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ select((((.url // "") | tostring) | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and ((((.url // "") | tostring) | endswith(".tgz")) | not) and (((.version // "") | tostring) | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and ((.record // null) == null)) ]
+          [ ((.url // "") | tostring) as $u | select(($u | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and (($u | endswith(".tgz")) | not) and ((($u | test("^https://[^/ ]+:[0-9]+/")) and (($u | test("^https://[^/ ]+:443/")) | not)) | not) and (((.version // "") | tostring) | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and ((.record // null) == null)) ]
       endpointRef:
         name: blueprint-render-endpoint
         namespace: {{ .Release.Namespace }}
@@ -308,10 +308,11 @@ spec:
     | (if $metRaw == null or $metRaw == "adapter" or $metRaw == "host" then "" else "The chart's krateo.io/metering annotation must be adapter or host." end) as $metErr
     | (usageRefusal($vals)) as $useErr
     | (if $metErr != "" then { title: "The chart declares a metering that is not valid", message: $metErr } elif $useErr != "" then { title: "The chart declares a usage that is not valid", message: $useErr } else null end) as $refuse
+    | ($isRepo and (($url | capture("^https://(?<h>[^/ ]+)").h) | (test(":[0-9]+$") and (test(":443$") | not)))) as $portBad
     | ($url != "" and ($url | test("^oci://[^ ]+$") | not) and ($isRepo | not)) as $notOci
     | (if $rec != null then "registered"
        elif $url == "" and $ver == "" then "form"
-       elif $notOci or ($ver == "") or ($url == "") or ($nameOk | not) or $err != "" then "failed"
+       elif $notOci or $portBad or ($ver == "") or ($url == "") or ($nameOk | not) or $err != "" then "failed"
        elif $digest == "" then "failed"
        elif $refuse != null then "failed"
        else "resolved" end) as $state
@@ -547,13 +548,14 @@ spec:
          | (.version | test("^[0-9A-Za-z][0-9A-Za-z._-]*$")) as $vok
          | (.repo | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) as $repoOk
          | ((.url | test("^https://[A-Za-z0-9._~:/-]+$")) and $repoOk and $vok) as $repoPinnable
-         | ($ociUrl or $repoPinnable) as $oci
+         | ((.url | test("^https://[^/ ]+/")) and ((.url | capture("^https://(?<h>[^/ ]+)").h) | (test(":[0-9]+$") and (test(":443$") | not)))) as $badPort
+         | (($ociUrl or $repoPinnable) and ($badPort | not)) as $oci
          | { name: .name, namespace: .namespace, version: .version, url: (if $repoPinnable then ((.url | rtrimstr("/")) + "/" + .repo) else .url end), created: .created,
              state: (if .ready == "True" then "Ready" else "Not ready" end),
              color: (if .ready == "True" then "green" else "orange" end),
              onboardable: (if $oci and $vok then "true" else "false" end),
-             detail: (if $oci and $vok then "" else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
-             detailKey: (if $oci and $vok then "" else "app.blueprint-onboarding.start.not-oci" end) } ]
+             detail: (if $oci and $vok then "" elif $badPort then "Onboarding reaches repositories on port 443 only." else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
+             detailKey: (if $oci and $vok then "" elif $badPort then "app.blueprint-onboarding.start.port-443" else "app.blueprint-onboarding.start.not-oci" end) } ]
        | sort_by(.name)) as $startRows
     | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
     | { state: $state,
@@ -574,6 +576,7 @@ spec:
         validation: (if $rec == null or (((.step // "") | tostring) != "validate") then null else $validation end),
         failure: (if $state != "failed" then null
                   elif $url == "" or $ver == "" then { title: "A chart URL and a version are needed", summary: "Type both, then register again.", detail: "", private: false }
+                  elif $portBad then { title: "Onboarding reaches repositories on port 443 only", summary: "The sandbox runner reaches repositories only on port 443, so a repository on another port cannot be onboarded here. Nothing was registered.", detail: "", private: false }
                   elif $notOci then { title: "Only OCI and https Helm-repository charts can be registered", summary: "Only an OCI chart (oci://) or a Helm-repository chart (https://<host>/<path>/<chart name>, not a .tgz) can be registered: their digest pins the version.", detail: $url, private: false }
                   elif ($nameOk | not) then { title: "The chart name is not a valid blueprint name", summary: "The blueprint is named after the last part of the URL, which must be a lowercase name (letters, digits and dashes).", detail: $name, private: false }
                   elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
