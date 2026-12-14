@@ -34,6 +34,7 @@ spec:
     items:
     - resourceRefId: request-ask-agentiko
     - resourceRefId: request-copy-reference
+    - resourceRefId: request-add-note
   widgetDataTemplate:
     - forPath: title
       expression: '${ .title // "Request" }'
@@ -41,6 +42,12 @@ spec:
       expression: '${ .subtitle // "" }'
   resourcesRefs:
     items:
+    - id: request-add-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-add-note
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: request-copy-reference
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: request-copy-reference
