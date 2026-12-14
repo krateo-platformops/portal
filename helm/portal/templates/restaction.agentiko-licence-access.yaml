@@ -1,0 +1,30 @@
+{{/* MAY THIS CALLER ACTIVATE THE AGENTIKO LICENCE? The licence is the key `AGENTIKO_AVAILABLE` of the frontend's config
+     ConfigMap (`{{ .Values.licence.frontendConfigMap }}` in the release namespace, the frontend chart's `<release>-config-vars`), so
+     activating it is patching that ConfigMap. The agent rail shows "Activate licence" only to a person who may: this is
+     a SelfSubjectAccessReview as the CALLER (patch configmaps, by that name), never a read of the ConfigMap itself.
+
+     Output: { allowed: bool, evaluated: bool }. `allowed` is true only when the review ran and said yes. `evaluated` is false when
+     the review could not be made (the rail then offers no activation rather than a button that may refuse). Not a gate on the
+     write: the apiserver still decides when the person patches. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agentiko-licence-access
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: mayActivate
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayActivateError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"configmaps","verb":"patch","namespace":"{{ .Release.Namespace }}","name":"{{ .Values.licence.frontendConfigMap }}"}}}'
+      filter: >
+        {allowed: (.mayActivate.status.allowed == true), evaluated: ((.mayActivate.status // null) != null)}
+  filter: >
+    {allowed: (.mayActivate.allowed // false), evaluated: (.mayActivate.evaluated // false)}
