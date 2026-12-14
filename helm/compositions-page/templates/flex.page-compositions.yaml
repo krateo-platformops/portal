@@ -45,6 +45,7 @@ spec:
   widgetData:
     allowedResources:
     - alerts
+    - paragraphs
     - pageheaders
     - flexes
     - listies
