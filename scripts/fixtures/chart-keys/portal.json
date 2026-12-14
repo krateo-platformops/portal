@@ -50,6 +50,7 @@
   ],
   "fields": {
     "Button/new-composition": {
+      "actions.openDrawer[0].title": "app.compositions.picker.title",
       "label": "app.portal.action.create-composition"
     },
     "Select/project-select": {

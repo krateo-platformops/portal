@@ -127,3 +127,10 @@ layout:
 # @schema
 onboarding:
   recordsNamespace: krateo-blueprint-records
+
+# @schema
+# description: Where the compositions-page chart installs its page objects (its own `namespace`): the header's Create composition button opens that chart's blueprint picker from there. Must match the compositions-page chart's `namespace`. No schema default: the default lives here.
+# type: object
+# @schema
+compositions:
+  pageNamespace: krateo-compositions
