@@ -578,11 +578,11 @@ def check_failures_are_not_an_empty_queue(chart):
     f = []
     seen = set()
     for label, err, want_key, absent in [
-            ('kind not served', NOT_SERVED, 'app.service-desk.unavailable.absent.title', True),
-            ('kind not served, as a string', 'the server could not find the requested resource', 'app.service-desk.unavailable.absent.title', True),
-            ('denied', DENIED, 'app.service-desk.unavailable.denied.title', False),
-            ('denied, as a string', '403 Forbidden', 'app.service-desk.unavailable.denied.title', False),
-            ('failed', BROKEN, 'app.service-desk.unavailable.failed.title', False)]:
+            ('kind not served', NOT_SERVED, 'app.service-desk.unavailable-absent.title', True),
+            ('kind not served, as a string', 'the server could not find the requested resource', 'app.service-desk.unavailable-absent.title', True),
+            ('denied', DENIED, 'app.service-desk.unavailable-denied.title', False),
+            ('denied, as a string', '403 Forbidden', 'app.service-desk.unavailable-denied.title', False),
+            ('failed', BROKEN, 'app.service-desk.unavailable-failed.title', False)]:
         out, ex = queue(chart, err=err)
         root = widget(chart, 'Flex', 'page-service-desk', out, ex, f'root ({label})')
         expect(f, f'{label}: the sentence replaces chips and table', ids(root['items']), ['service-desk-header', 'service-desk-unavailable'])

@@ -100,14 +100,14 @@
     },
     "Result/service-desk-unavailable": {
       "subTitle": [
-        "app.service-desk.unavailable.absent.body",
-        "app.service-desk.unavailable.denied.body",
-        "app.service-desk.unavailable.failed.body"
+        "app.service-desk.unavailable-absent.body",
+        "app.service-desk.unavailable-denied.body",
+        "app.service-desk.unavailable-failed.body"
       ],
       "title": [
-        "app.service-desk.unavailable.absent.title",
-        "app.service-desk.unavailable.denied.title",
-        "app.service-desk.unavailable.failed.title"
+        "app.service-desk.unavailable-absent.title",
+        "app.service-desk.unavailable-denied.title",
+        "app.service-desk.unavailable-failed.title"
       ]
     },
     "Segmented/service-desk-range": {
