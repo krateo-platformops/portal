@@ -27,5 +27,12 @@ spec:
       expression: '${ if (.alert.title // "") != "" then .alert.title else "Request" end }'
     - forPath: description
       expression: '${ .alert.description // "" }'
+    {{/* The two sentences with no value inside them are named by catalog key. */}}
+    - forPath: titleKey
+      expression: >-
+        ${ { "pending": "app.service-desk.request.pending.title", "filing": "app.service-desk.request.filing.title" }[.alert.kind // ""] // "" }
+    - forPath: descriptionKey
+      expression: >-
+        ${ { "pending": "app.service-desk.request.pending.body", "filing": "app.service-desk.request.filing.body" }[.alert.kind // ""] // "" }
   resourcesRefs:
     items: []

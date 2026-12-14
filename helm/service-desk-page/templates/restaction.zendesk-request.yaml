@@ -73,14 +73,19 @@ spec:
     | (($found | not) and ($absent | not) and (($codes | index(404)) != null or ($err | test("not found"; "i")))) as $missing
     | (($found | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
     | (if $found then ($o | requestView) else null end) as $v
+    | (if $found then ((($o.metadata.annotations // {})["krateo.io/incident"] // "") | tostring | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) // "") else "" end) as $incRef
     | ($v.state // "") as $state
     | (($v.id // "") != "") as $hasId
     | ($v.lastKnown // false) as $lk
     # The alert: one per page at most, and none on a filed request.
     | (if ($found | not) then { show: false }
        elif $state == "filing" then
-         { show: true, type: "info", title: "Reload in a moment to see its Zendesk number",
+         { show: true, kind: "filing", type: "info", title: "Reload in a moment to see its Zendesk number",
            description: "Your request is saved, and the Zendesk provider hasn’t filed it yet. When it has, its Zendesk number and status appear here." }
+       elif $state == "filed" and ($v.zendeskStatus // "") == "pending" then
+         {{/* Zendesk's own word, and who it waits for: the requester Zendesk records is the organisation's support account. */}}
+         { show: true, kind: "pending", type: "warning", title: "Zendesk is waiting for a reply",
+           description: "The requester on record is your organisation’s support account, so the reply goes through whoever reads that mailbox. Replies cannot be read or sent from here yet." }
        elif $state == "unreachable" then
          { show: true, type: "warning", title: "Can’t reach Zendesk for this request",
            description: ("Your organisation’s Zendesk token may have expired. Ask an administrator."
@@ -124,8 +129,10 @@ spec:
          { label: "Updated", value: (if ($v.updated // "") != "" then ($v.updated | stamp) + (if $lk then " (last known)" else "" end) else "" end) },
          { label: "Organisation", value: (if ($v.org.namespace // "") != "" then $v.org.namespace else "" end) },
          { label: "Raised by", value: (if ($v.raisedBy // "") != "" then $v.raisedBy else "" end) },
-         { label: "Portal reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) }
-       ] | map(select(.value != "" and .value != "—")) else [] end) as $items
+         { label: "Portal reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) },
+         {{/* Raised from an incident: a link back to it (the form records its namespace/name). */}}
+         { label: "Raised from", value: (if $incRef != "" then "Incident " + ($incRef | split("/") | .[1] // "") else "" end), href: (if $incRef != "" then "/incidents/" + $incRef else "" end), labelKey: "app.service-desk.request.raised-from" }
+       ] | map(select(.value != "" and .value != "—")) | map(if (.href // "") == "" then del(.href) else . end) else [] end) as $items
     | (if ($found | not) then
          (if $err != "" then "My Zendesk request " + $n + " in " + $ns + " could not be read (" + $cause + "). Explain what that error means and what to check."
           else "Explain how I raise a request with the service desk on this platform." end)
@@ -149,6 +156,27 @@ spec:
         # The line about replies is on every request's page: replies are a later version, not a
         # state of this request.
         showReplies: $found,
+        {{/* The journey: saved here, filed with Zendesk, and where it stands now. Times are written by the portal from the
+             object (creation, Zendesk's created_at and updated_at); earlier status changes are not on the object. */}}
+        timeline: (if $found then
+          [ { status: "finish", titleKey: "app.service-desk.request.timeline.saved", title: "Saved in the portal",
+              descriptionKey: (if ($v.raisedBy // "") != "" then "app.service-desk.request.timeline.saved-by" else "app.service-desk.request.timeline.saved-at" end),
+              descriptionParams: { when: ($v.portalCreated | stamp), by: ($v.raisedBy // "") },
+              description: (($v.portalCreated | stamp) + (if ($v.raisedBy // "") != "" then " · by " + $v.raisedBy else "" end)) },
+            (if $hasId then
+               { status: "finish", titleKey: "app.service-desk.request.timeline.filed", title: "Filed with Zendesk",
+                 descriptionKey: "app.service-desk.request.timeline.filed-detail", descriptionParams: { when: (if ($v.created // "") != "" then ($v.created | stamp) else "—" end), id: $v.id },
+                 description: ((if ($v.created // "") != "" then ($v.created | stamp) else "—" end) + " · request #" + $v.id) }
+             else
+               { status: "process", titleKey: "app.service-desk.request.timeline.filing", title: "Filing with Zendesk…",
+                 descriptionKey: "app.service-desk.request.timeline.filing-detail", description: "It has not reached Zendesk yet." }
+             end),
+            (if $hasId and ($v.updated // "") != "" then
+               { status: "process", titleKey: "app.service-desk.request.timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
+                 descriptionKey: "app.service-desk.request.timeline.status-detail", descriptionParams: { when: ($v.updated | stamp) },
+                 description: ("Zendesk last changed it " + ($v.updated | stamp)) }
+             else empty end) ]
+          else [] end),
         unavailable: (if $found then { status: "info", title: "", subTitle: "" }
                       elif $absent then { status: "info", title: "Zendesk requests aren’t served on this cluster",
                                           subTitle: "The portal can’t find the ZendeskRequest kind ({{ include "servicedesk.zendeskRequestAPIVersion" . }}). An administrator installs the Zendesk provider." }

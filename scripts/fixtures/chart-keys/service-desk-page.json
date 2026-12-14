@@ -1,5 +1,29 @@
 {
+  "emitted": {
+    "RESTAction/zendesk-request": [
+      "app.service-desk.request.raised-from",
+      "app.service-desk.request.timeline.filed",
+      "app.service-desk.request.timeline.filed-detail",
+      "app.service-desk.request.timeline.filing",
+      "app.service-desk.request.timeline.filing-detail",
+      "app.service-desk.request.timeline.saved",
+      "app.service-desk.request.timeline.saved-at",
+      "app.service-desk.request.timeline.saved-by",
+      "app.service-desk.request.timeline.status",
+      "app.service-desk.request.timeline.status-detail"
+    ]
+  },
   "fields": {
+    "Alert/request-detail-alert": {
+      "description": [
+        "app.service-desk.request.filing.body",
+        "app.service-desk.request.pending.body"
+      ],
+      "title": [
+        "app.service-desk.request.filing.title",
+        "app.service-desk.request.pending.title"
+      ]
+    },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
     },
@@ -12,6 +36,9 @@
     },
     "Card/request-asked-card": {
       "title": "app.service-desk.request.asked-title"
+    },
+    "Card/request-timeline-card": {
+      "title": "app.service-desk.request.timeline-title"
     },
     "Card/service-desk-by-priority-card": {
       "title": "app.service-desk.cards.by-priority"
@@ -39,14 +66,14 @@
       "itemTemplate.cardCta": "app.service-desk.cards.open"
     },
     "PageHeader/request-new-header": {
-      "subtitle": "app.service-desk.new.subtitle",
+      "subtitle": "app.service-desk.new.steps",
       "title": "app.service-desk.header.raise"
     },
     "PageHeader/service-desk-header": {
       "title": "app.service-desk.header.title"
     },
     "Paragraph/request-replies-text": {
-      "text": "app.service-desk.request.replies-later"
+      "text": "app.service-desk.request.replies-cannot"
     },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
