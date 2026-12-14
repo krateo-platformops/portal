@@ -222,6 +222,64 @@ check('the scope card names the namespace they may create in, as it is, and says
       (sc(blueprints=BP)['textKey'], sc(blueprints=BP)['textParams']['namespace'], sc(blueprints=[])['textKey']),
       ('app.dashboard.first-visit.scope-create-ns', 'alex', 'app.dashboard.first-visit.scope-create'))
 
+
+# --- 4. THE FIRST COMPOSITION'S CARD (P1, P2) --------------------------------------------------------------------
+def compx(name, conds, ts, kind='WebApp', **status):
+    return {**comp(name, conds, ts, **status), 'kind': kind, 'av': 'composition.krateo.io/v1'}
+
+
+g = guide([compx('web', CREATING, '2026-12-14T10:00:00Z', managed=[{'path': 'x'}], healthyChildrenCount=2, managedChildrenCount=3)])
+first = g['first']
+check('creating: the card is the creating one, about the composition, with its route and the counts core-provider wrote',
+      (first['card'], first['name'], first['href'], first['ro']['resources'], first['ro']['percent']),
+      ('creating', 'web', '/compositions/alex/web?apiVersion=composition.krateo.io%2Fv1&kind=WebApp', {'ready': 2, 'total': 3}, 66))
+check('no composition: no card', guide([])['first'], None)
+g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
+check('failed: the card, with the platform\'s own words (P2) and its retries', (g['first']['card'], g['first']['failure']['lastError'], g['first']['failure']['retries']['count']), ('failed', 'values do not match the schema', 3))
+g = guide([compx('old', READY, '2026-12-01T10:00:00Z', managed=[], url='https://old.example.com'), compx('new', FAILING, '2026-12-14T10:00:00Z')])
+check('once any composition is Ready the card is about it, not the newest failure', (g['first']['name'], g['first']['card']), ('old', 'ready'))
+g = guide([compx('p', [cond('Ready', 'True', 'ReconcilePaused')], '2026-12-14T10:00:00Z')])
+check('a paused composition has no card (nothing is being created, and it is not Ready)', g['first']['card'], None)
+
+fc_gate = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-composition', d)['items']]  # noqa: E731
+FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
+check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
+      (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
+      (['dashboard-fc-card'], [], [], [], []))
+fc = lambda card, **ro: resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro.get('ro', {})}, 'failure': ro.get('failure', {})}})  # noqa: E731
+ids_of = lambda c: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in c['items']]  # noqa: E731
+check('creating: meta, the stages, the bar only with counts, the note, the actions',
+      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['meta', 'stages', 'note', 'actions'], ['meta', 'stages', 'bar', 'note', 'actions']))
+check('failed: the sentence when the table has one, the fallback when it has none; the platform\'s words when there are some; retries when there are',
+      (ids_of(fc('failed', failure={'sentence': 'Fix it.', 'message': 'm', 'retries': {'count': 1, 'line': 'l'}})), ids_of(fc('failed', failure={'sentence': '', 'message': '', 'lastError': ''}))),
+      (['meta', 'failure', 'said-title', 'said', 'retry', 'actions'], ['meta', 'failure-fallback', 'actions']))
+check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['meta', 'address-title', 'address', 'actions'], ['meta', 'actions']))
+check('the badge says where it is: Creating, NotReady (error), Ready (success)', [(fc(c)['extra'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
+      [('Creating', 'processing'), ('NotReady', 'error'), ('Ready', 'success')])
+st = lambda **ro: resolved('Steps', 'dashboard-fc-stages', {'first': {**FIRST, 'ro': {'stages': [{'key': k, 'label': k, 'labelKey': 'k.' + k, 'state': v} for k, v in (('accepted', 'done'), ('installing', 'done'), ('installed', 'done'), ('ready', 'current'))], **ro}}})  # noqa: E731
+got = st(resources={'ready': 2, 'total': 3})
+check('the stages: the fourth reads Resources ready N of M as a catalog message; without counts it is plain Ready, never 0 of M',
+      ([(i['title'], i['status']) for i in got['items']], got['items'][3]['titleKey'], got['current'], st(resources=None)['items'][3]['title']),
+      ([('accepted', 'finish'), ('installing', 'finish'), ('installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', 3, 'ready'))
+txt = lambda name, **f: resolved('Paragraph', name, {'first': {**FIRST, **f}})['text']  # noqa: E731
+check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
+      ('Helm install failed · values do not match', 'Fix it.'))
+check('meta: kind, namespace and the browser\'s "ago" token', txt('dashboard-fc-meta'), 'WebApp · alex · created {ago:2026-12-14T10:00:00Z}')
+check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
+acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
+check('actions: Open the address first when it opens (own label or the default), the composition\'s page, Agentiko\'s question while creating or stopped',
+      (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'}), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open orders'}), acts('ready', address={'url': 'http://a', 'open': False, 'label': 'Open'})),
+      (['open', 'ask-creating'], ['open', 'ask-failed'], ['open'], ['open-address', 'open'], ['open-address-labelled', 'open'], ['open']))
+btn = lambda name: resolved('Button', name, {'first': {**FIRST, 'ro': {'address': {'url': 'https://a.example.com', 'label': 'Open orders'}}}})  # noqa: E731
+check('Open composition goes to its page; Open goes to its address; a blueprint\'s own label is shown as written',
+      (btn('dashboard-fc-open')['actions']['navigate'][0]['path'], btn('dashboard-fc-open-address')['actions']['navigate'][0]['path'], btn('dashboard-fc-open-address-labelled')['label'], 'labelKey' in named('Button', 'dashboard-fc-open-address-labelled')['spec']['widgetData']),
+      ('/compositions/alex/web', 'https://a.example.com', 'Open orders', False))
+for n in ('dashboard-fc-ask-creating', 'dashboard-fc-ask-failed'):
+    w = btn(n)
+    path = w['actions']['navigate'][0]['path']
+    check(f'{n}: a SECONDARY Agentiko button (locked where Agentiko is off) whose question names the composition', (w['intent'], w['type'], urlparse(path).path, 'web' in parse_qs(urlparse(path).query)['ask'][0] and 'alex' in parse_qs(urlparse(path).query)['ask'][0]), ('agentiko', 'default', '/dashboard', True))
+check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default',)], [])
+
 # the Welcome tiles are gone: no widget points at the Marketplace from here
 check('no first-visit widget sends a newcomer to the Marketplace', [d['metadata']['name'] for d in DOCS if 'spec' in d and d['metadata']['name'].startswith(('dashboard-first-visit', 'dashboard-help', 'dashboard-blueprints', 'dashboard-scope')) and '/marketplace' in json.dumps(d['spec'])], [])
 

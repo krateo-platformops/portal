@@ -72,6 +72,9 @@
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning"
     ],
+    "Steps/dashboard-fc-stages items": [
+      "app.compositions.rollout.resources-ready"
+    ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
     ]
@@ -89,6 +92,18 @@
     },
     "Button/dashboard-customize-reset": {
       "label": "app.dashboard.customize.reset"
+    },
+    "Button/dashboard-fc-ask-creating": {
+      "label": "app.dashboard.first-composition.ask-creating"
+    },
+    "Button/dashboard-fc-ask-failed": {
+      "label": "app.dashboard.first-composition.ask-failed"
+    },
+    "Button/dashboard-fc-open": {
+      "label": "app.dashboard.first-composition.open"
+    },
+    "Button/dashboard-fc-open-address": {
+      "label": "app.dashboard.first-composition.open-address"
     },
     "Button/dashboard-guide-hide": {
       "label": "app.dashboard.guide.hide"
@@ -176,6 +191,18 @@
     },
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
+    },
+    "Paragraph/dashboard-fc-address-title": {
+      "text": "app.dashboard.first-composition.address-title"
+    },
+    "Paragraph/dashboard-fc-failure-fallback": {
+      "text": "app.dashboard.first-composition.failed-fallback"
+    },
+    "Paragraph/dashboard-fc-note": {
+      "text": "app.dashboard.first-composition.note-creating"
+    },
+    "Paragraph/dashboard-fc-said-title": {
+      "text": "app.dashboard.first-composition.said-title"
     },
     "Paragraph/dashboard-guide-heading": {
       "text": [

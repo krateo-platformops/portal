@@ -1,0 +1,22 @@
+{{/* What a person does about why creation stopped: the sentence core-provider words for the Ready reason (P2, compositionReasonAction). A reason its table does not list has no sentence and this is not drawn: the fallback line and the platform's own message stand. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-failure
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .first.failure.sentence // "" }'
+  resourcesRefs:
+    items: []

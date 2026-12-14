@@ -1,0 +1,30 @@
+{{/* Opens the address the composition publishes, only when it may be opened (serving, not stale, https: P1 address.open); a blueprint that names no label reads "Open", a catalog message. navigate opens an http(s) address in a new tab. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-open-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open
+    labelKey: app.dashboard.first-composition.open-address
+    type: default
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: (.first.ro.address.url // "/") } ] } }'
+  resourcesRefs:
+    items: []

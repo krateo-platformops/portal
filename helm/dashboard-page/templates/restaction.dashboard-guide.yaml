@@ -240,8 +240,12 @@ spec:
         | if .rf == null then del(.rf) else . end)) as $out
     | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
     | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
-         | { name: .name, ns: .ns, ts: (.ts // ""), ro: ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})} | compositionRollout(null)) } ]
+         | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+             ro: ($o | compositionRollout(null)), failure: ($o | compositionFailure) } ]
        | sort_by(.ts) | reverse) as $rolls
+    {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
+    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus
     | { failed: ($steps == null),
         {{/* WHICH GUIDE: the platform team's (acmp, with something to check) or the default four. A failed read of the compositions
              says so (compositionsFailed) and the page then never claims "no composition yet". */}}
@@ -249,6 +253,7 @@ spec:
         owned: ($rolls | length),
         compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0),
         defaultGuide: guideSteps($rolls),
+        first: ($focus | if . == null then null else . + { card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),

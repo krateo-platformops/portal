@@ -1,0 +1,31 @@
+{{/* The same, for a blueprint that names its own label (status.urlLabel): its words, shown as written, never keyed. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-open-address-labelled
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open
+    type: default
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: (.first.ro.address.url // "/") } ] } }'
+  - forPath: label
+    expression: '${ .first.ro.address.label // "Open" }'
+  resourcesRefs:
+    items: []
