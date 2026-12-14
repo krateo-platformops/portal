@@ -1,0 +1,132 @@
+{{/* The "Next step" line under the incident title: the one thing to do in the incident's state, and, */}}
+{{/* while there is a fix to review, a link that scrolls to How to fix, where the page's one primary */}}
+{{/* lives (the card's anchorId, a `#incident-how-to-fix` link). One static widget per state, because a */}}
+{{/* catalog key replaces a computed text: incident-detail says which one (.nextStepKey) and */}}
+{{/* flex.incident-detail-header-block shows it, or none for a state with nothing to say. The texts */}}
+{{/* are catalog entries app.incidents.next.<state>. */}}
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-analyzing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Wait for the analysis to finish. Nothing to click yet."
+    markdownKey: app.incidents.next.analyzing
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-reanalysis
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Wait for the new analysis you asked for. It replaces this one when it finishes."
+    markdownKey: app.incidents.next.reanalysis
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-stale
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Wait for the new analysis. The proposed fix is out of date, and one was requested automatically."
+    markdownKey: app.incidents.next.stale
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-applied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Wait for the controller to verify the fix. Nothing to click."
+    markdownKey: app.incidents.next.applied
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-apply
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Review and apply the fix · [How to fix ↓](#incident-how-to-fix)"
+    markdownKey: app.incidents.next.apply
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-by-person
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · This incident is for a person to look into. Close it when the problem is gone."
+    markdownKey: app.incidents.next.by-person
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-no-fix
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · No fix was proposed. Read the analysis, then close the incident when the problem is gone."
+    markdownKey: app.incidents.next.no-fix
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-verifying
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Nothing to click: the controller is checking that the fix worked."
+    markdownKey: app.incidents.next.verifying
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-next-step-resolved
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · None. The fix was verified."
+    markdownKey: app.incidents.next.resolved
+  resourcesRefs:
+    items: []

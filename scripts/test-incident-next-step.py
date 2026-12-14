@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""
+test-incident-next-step — the incident page's "Next step" line and the rule that decides Delete incident.
+
+WHAT IT GUARDS. The header of /incidents/{ns}/{name} says the one thing to do in the incident's state
+(incident-detail .nextStepKey, shown by flex.incident-detail-header-block as the Markdown widget
+incident-next-step-<key>), and the "⋯" menu offers Delete incident (.canDiscard) except while the alert
+still fires on an Open incident, where deleting it would only open the next one.
+
+  - Analyzing: wait for the analysis · Open with a fix to apply: review and apply, with the link to How to fix ·
+    a stale fix, a pending re-analysis, an applied fix awaiting verification: wait · Open with no fix, or by a
+    person: close it when the problem is gone · Verifying: nothing to click · Resolved: none · Closed: no line.
+  - Delete incident: shown for Open with the alert OK or gone, for Verifying, Resolved and Closed even while the
+    alert fires; hidden for Open while the alert fires (state ALERT).
+  - every key the line can name has a widget, and each widget's text is the catalog key's English.
+
+HOW. As test-incident-reanalyze: helm/portal is rendered and incident-detail is resolved over fixtures.
+Usage: test-incident-next-step.py [--crds DIR]. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(mod, file):
+    spec = importlib.util.spec_from_file_location(mod, os.path.join(HERE, file))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+tir = _load('tir', 'test-incident-reanalyze.py')
+tpr, tbi, NS, expect = tir.tpr, tir.tbi, tir.NS, tir.expect
+APPLY_ACTION = {'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'name': 'snowplow',
+                'namespace': 'krateo-system', 'payload': {'spec': {'replicas': 2}}}
+
+
+def alert(state):
+    return {'apiVersion': 'observability.krateo.io/v1alpha1', 'kind': 'Alert',
+            'metadata': {'name': 'sre-probe-failing', 'namespace': NS}, 'status': {'state': state}}
+
+
+def build(name, state='Open', alert_state=None, apply_action=None, script_apply=True, spec_reanalysis=None,
+          applied=False, human=False, stale=False):
+    inc = tir.incident(name, state=state, spec_reanalysis=spec_reanalysis)
+    fix = inc['status']['howToFix']
+    if apply_action:
+        fix['applyAction'] = apply_action
+    if not script_apply:
+        fix.pop('apply')
+    if applied:
+        inc['spec']['applied'] = True
+    if human:
+        inc['metadata']['labels']['observability.krateo.io/analysis'] = 'human'
+    if stale:
+        inc['status']['conditions'].append({'type': 'ApplyActionStale', 'status': 'True', 'message': 'gone'})
+    return inc, (alert(alert_state) if alert_state else 'ERROR:alerts "sre-probe-failing" not found')
+
+
+def run(chart, inc, al, label):
+    ex = {'name': inc['metadata']['name'], 'namespace': NS}
+    return tpr.resolved(chart, 'incident-detail', {'incident': inc, 'incidents': {'items': [inc]},
+                                                    'incidentApplies': 'ERROR:the server could not find the requested resource',
+                                                    'alert': al}, ex)
+
+
+# (label, builder kwargs, nextStepKey)
+NEXT = [
+    ('Analyzing', dict(state='Analyzing'), 'analyzing'),
+    ('Open, a fix to apply as one write', dict(apply_action=APPLY_ACTION), 'apply'),
+    ('Open, a fix that is only a script', dict(), 'apply'),
+    ('Open, a stale fix', dict(apply_action=APPLY_ACTION, stale=True), 'stale'),
+    ('Open, a re-analysis waits', dict(spec_reanalysis={'feedback': ''}), 'reanalysis'),
+    ('Open, applied by hand', dict(applied=True), 'applied'),
+    ('Open, no fix at all', dict(script_apply=False), 'no-fix'),
+    ('Open, for a person', dict(human=True, script_apply=False), 'by-person'),
+    ('Verifying', dict(state='Verifying'), 'verifying'),
+    ('Resolved', dict(state='Resolved'), 'resolved'),
+    ('Closed', dict(state='Closed'), ''),
+]
+
+DELETE = [
+    ('Open, alert firing', dict(state='Open', alert_state='ALERT'), False),
+    ('Open, alert OK', dict(state='Open', alert_state='OK'), True),
+    ('Open, alert pending', dict(state='Open', alert_state='PENDING'), True),
+    ('Open, alert gone', dict(state='Open'), True),
+    ('Verifying, alert firing', dict(state='Verifying', alert_state='ALERT'), True),
+    ('Resolved, alert firing', dict(state='Resolved', alert_state='ALERT'), True),
+    ('Closed, alert firing', dict(state='Closed', alert_state='ALERT'), True),
+]
+
+
+def check_next_step_per_state(chart):
+    f = []
+    for label, kw, want in NEXT:
+        inc, al = build('ns-1', **kw)
+        out = run(chart, inc, al, label)
+        expect(f, f'{label}: nextStepKey', out['nextStepKey'], want)
+        ex = {'name': 'ns-1', 'namespace': NS}
+        block = tbi.resolved_widget(chart, 'Flex', 'incident-detail-header-block', out, ex, f'{label}: header block')['spec']['widgetData']['items']
+        ids = [i['resourceRefId'] for i in block]
+        expect(f, f'{label}: the header shows its line, or none',
+               [i for i in ids if i.startswith('incident-next-step-')], [f'incident-next-step-{want}'] if want else [])
+    return f
+
+
+def check_every_key_has_its_widget(chart):
+    f = []
+    keys = {k for _, _, k in NEXT if k}
+    docs = {d['metadata']['name']: d for d in chart.docs if d['kind'] == 'Markdown' and d['metadata']['name'].startswith('incident-next-step-')}
+    expect(f, 'one Markdown per key', sorted(docs), sorted(f'incident-next-step-{k}' for k in keys))
+    for k in keys:
+        wd = docs[f'incident-next-step-{k}']['spec']['widgetData']
+        expect(f, f'{k}: catalog key', wd.get('markdownKey'), f'app.incidents.next.{k}')
+        expect(f, f'{k}: an English literal that opens with the label', wd.get('markdown', '').startswith('**Next step** · '), True)
+    apply_md = docs['incident-next-step-apply']['spec']['widgetData']['markdown']
+    expect(f, 'apply links to the How to fix card', '(#incident-how-to-fix)' in apply_md, True)
+    card = next(d for d in chart.docs if d['kind'] == 'Card' and d['metadata']['name'] == 'incident-sec-remediation-card')
+    expect(f, 'and the card carries that anchor', card['spec']['widgetData']['anchorId'], 'incident-how-to-fix')
+    header = next(d for d in chart.docs if d['kind'] == 'Flex' and d['metadata']['name'] == 'incident-detail-header-block')
+    refs = {r['id'] for r in header['spec']['resourcesRefs']['items']}
+    expect(f, 'the header block can reach every one', sorted(r for r in refs if r.startswith('incident-next-step-')), sorted(docs))
+    return f
+
+
+def check_delete_not_while_the_alert_fires(chart):
+    f = []
+    for label, kw, want in DELETE:
+        inc, al = build('del-1', **kw)
+        out = run(chart, inc, al, label)
+        expect(f, f'{label}: canDiscard', out['canDiscard'], want)
+        ex = {'name': 'del-1', 'namespace': NS}
+        menu = tbi.resolved_widget(chart, 'Dropdown', 'incident-detail-more', out, ex, f'{label}: menu')['spec']['widgetData']['items']
+        expect(f, f'{label}: the menu', [i['resourceRefId'] for i in menu], ['incident-detail-discard'] if want else [])
+        acts = tbi.resolved_widget(chart, 'Flex', 'incident-detail-actions', out, ex, f'{label}: actions')['spec']['widgetData']['items']
+        expect(f, f'{label}: the "⋯" button', 'incident-detail-more' in [i['resourceRefId'] for i in acts], want)
+    return f
+
+
+def check_delete_says_what_it_does(chart):
+    f = []
+    b = next(d for d in chart.docs if d['kind'] == 'Button' and d['metadata']['name'] == 'incident-detail-discard')
+    wd = b['spec']['widgetData']
+    expect(f, 'the label', (wd['label'], wd['labelKey']), ('Delete incident', 'app.incidents.detail.delete'))
+    act = wd['actions']['rest'][0]
+    expect(f, 'it is a DELETE that asks first', (act.get('requireConfirmation'), 'confirmation' in act), (True, True))
+    conf = act['confirmation']
+    expect(f, 'the confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    expect(f, 'and says the alert is not changed', 'alert is not changed' in conf['message'], True)
+    return f
+
+
+CHECKS = [check_next_step_per_state, check_every_key_has_its_widget, check_delete_not_while_the_alert_fires,
+          check_delete_says_what_it_does]
+
+
+def main():
+    args = sys.argv[1:]
+    crds_dir = None
+    if '--crds' in args:
+        i = args.index('--crds')
+        crds_dir = args[i + 1]
+        del args[i:i + 2]
+    chart = tbi.Chart(tbi.render(args[0]) if args else tbi.render_portal_and_pages())
+    failed = 0
+    for check in CHECKS:
+        try:
+            problems = check(chart)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+            problems = [f'{type(exc).__name__}: {exc}']
+        print(f'[{"FAIL" if problems else "PASS"}] {check.__name__.replace("check_", "").replace("_", " ")}')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    total = len(CHECKS)
+    if crds_dir:
+        total += 1
+        problems = tbi.validate_resolved(crds_dir)
+        print(f'[{"FAIL" if problems else "PASS"}] {len(tbi.RESOLVED)} resolved widgets validate against their CRDs')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    print(f'\n{total - failed} of {total} checks passed (jq; resolved widgets {"validated" if crds_dir else "NOT validated (no --crds)"})')
+    return failed
+
+
+if __name__ == '__main__':
+    sys.exit(main())
