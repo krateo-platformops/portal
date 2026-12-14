@@ -93,7 +93,7 @@ spec:
          ((($cobj.status.comments // null)) as $cs
           | if $cs == null then { state: "loading", items: [], hasMore: false }
             else { state: "ready", hasMore: (($cobj.status.has_more // false) == true),
-                   items: [ $cs[] | select((.public // true) != false)
+                   items: [ $cs[] | select(.public != false)
                             | (($requester != null and (.author_id | tostring) == ($requester | tostring))) as $mine
                             | { who: (if $mine then "You" else "Support" end),
                                 whoKey: (if $mine then "app.service-desk.replies-you.label" else "app.service-desk.replies-agent.label" end),
