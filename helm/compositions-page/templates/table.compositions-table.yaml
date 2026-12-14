@@ -44,6 +44,7 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.compositions.status.title
+      minWidth: 150
     {{/* BLANK UNLESS THE READING IS PARTIAL, which is what makes a column acceptable here at all.
          core-provider's rollup reports Ready=True with reason AvailablePartialCoverage when MOST
          CHILDREN COULD NOT BE HEALTH-EVALUATED — so the green pill beside this is correct and

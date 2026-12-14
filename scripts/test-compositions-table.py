@@ -377,7 +377,7 @@ check('failed: a red NotReady tag, the reason table sentence under it', (_cell['
       ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
-check('the Status column keeps no floor width (a floor pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [None])
+check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
 check('the NotReady reason line is capped for a narrow cell', len(status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText']) <= 48, True)
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
