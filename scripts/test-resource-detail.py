@@ -79,31 +79,31 @@ def req(**over):
 CASES = [
     # THE FIX: a 403 must say so, not claim the resource is absent.
     ('403 forbidden, as an object', req(objectError={'code': 403, 'reason': 'Forbidden'}),
-     'Not readable with your access'),
+     'forbidden'),
     # AN errorKey CAN HOLD A LIST. An iterated stage records one error per item, and my first
     # version of this test only fed an object — so `.objectError.code` passed here and failed
     # lint-ra-paths, which feeds an EMPTY ARRAY for an absent input. `[] | .code` is a hard jq
     # error, and a jq error in this filter fails the whole resolve: the page would break for
     # everyone, not just for the caller who was denied.
     ('403 forbidden, as a list', req(objectError=[{'code': 403, 'reason': 'Forbidden'}]),
-     'Not readable with your access'),
+     'forbidden'),
     ('an empty list, which is how an absent error arrives', req(objectError=[]),
-     'Not found in namespace other-team'),
+     'notfound'),
     ('a list with no 403 in it', req(objectError=[{'code': 404}, {'code': 500}]),
-     'Not found in namespace other-team'),
+     'notfound'),
     # CONTROL: a genuine absence must still read as Not found, or the fix has just relabelled
     # every empty read as a permission problem.
     ('404 absent', req(objectError={'code': 404, 'reason': 'NotFound'}),
-     'Not found in namespace other-team'),
-    ('no error at all', req(), 'Not found in namespace other-team'),
+     'notfound'),
+    ('no error at all', req(), 'notfound'),
     # CONTROL: the code decides, not the upstream's self-reported reason (#714) — a 500 that
     # calls itself Forbidden is still a server fault, not an access decision.
     ('500 calling itself Forbidden', req(objectError={'code': 500, 'reason': 'Forbidden'}),
-     'Not found in namespace other-team'),
+     'notfound'),
     # CONTROL: a resource the portal does not read keeps its own distinct message.
     ('unfetchable kind', req(plural='secrets',
                              disco={'resources': [{'name': 'secrets', 'namespaced': True, 'kind': 'Secret'}]}),
-     'Not read: the portal does not read secrets'),
+     'notread'),
 ]
 
 
@@ -195,6 +195,40 @@ def clear_confirm_checks(docs, failures):
           {'metadata': {'annotations': {'krateo.io/external-create-pending': None}}})
 
 
+def owner_checks(docs, program, failures):
+    """The owners the object names are links where the plural is known; a namespace link to Compositions; Ask Agentiko off with nothing read."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'owners: {label}: {got!r} != {want!r}')
+
+    owned = found()
+    owned['object']['metadata']['ownerReferences'] = [
+        {'apiVersion': 'apps/v1', 'kind': 'ReplicaSet', 'name': 'orders-api-6f9'},
+        {'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'name': 'orders-api'},
+        {'apiVersion': 'rbac.authorization.k8s.io/v1', 'kind': 'ClusterRole', 'name': 'viewer'},
+        {'apiVersion': 'example.io/v1', 'kind': 'Unlisted', 'name': 'x'}]
+    owned['ownerDisco'] = [
+        {'kind': 'APIResourceList', 'groupVersion': 'apps/v1', 'resources': [{'name': 'replicasets', 'kind': 'ReplicaSet', 'namespaced': True}, {'name': 'replicasets/status', 'kind': 'ReplicaSet', 'namespaced': True}]},
+        {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v1-4-2', 'resources': [{'name': 'webapps', 'kind': 'WebApp', 'namespaced': True}]},
+        {'kind': 'APIResourceList', 'groupVersion': 'rbac.authorization.k8s.io/v1', 'resources': [{'name': 'clusterroles', 'kind': 'ClusterRole', 'namespaced': False}]}]
+    out = jq(program, owned)
+    check('links', [(o['label'], o['href']) for o in out['owners']],
+          [('ReplicaSet orders-api-6f9', '/resources/team-alpha/apps/v1/replicasets/orders-api-6f9'),
+           ('WebApp orders-api', '/compositions/team-alpha/orders-api?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp'),
+           ('ClusterRole viewer', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterroles/viewer'),
+           ('Unlisted x', '')])
+    check('no owners, no list', jq(program, found())['owners'], [])
+    check('an owner whose discovery failed is a label without a link', [o['href'] for o in jq(program, {**owned, 'ownerDisco': []})['owners']], ['', '', '', ''])
+    check('the namespace links to Compositions', out['namespaceHref'], '/compositions?namespace=team-alpha')
+    check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
+    check('found', out['state'], 'found')
+    check('nothing read has no namespace link', jq(program, req())['namespaceHref'], '')
+    ask_btn = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko'][0]
+    expr = [e for e in ask_btn['spec']['widgetDataTemplate'] if e['forPath'] == 'disabled'][0]['expression'].strip()[2:-1]
+    check('Ask Agentiko is off when nothing was read', (jq(expr, {'state': 'notfound'}), jq(expr, {'state': 'found'})), (True, False))
+    check('and says why', bool(ask_btn['spec']['widgetData'].get('tooltipKey')), True)
+
+
 def main():
     docs = render(CHART)
     program = restaction_filter(docs, 'resource-detail')
@@ -203,8 +237,8 @@ def main():
     clear_confirm_checks(docs, failures)
     for label, data, want in CASES:
         got = jq(program, data)
-        if got.get('subtitle') != want:
-            failures.append(f'{label}: subtitle {got.get("subtitle")!r} != {want!r}')
+        if got.get('state') != want or got.get('subtitle') != '':
+            failures.append(f'{label}: state {got.get("state")!r} (subtitle {got.get("subtitle")!r}) != {want!r}')
         if got.get('found') is not False:
             failures.append(f'{label}: found should be false when nothing was read')
     for f in failures:
