@@ -83,7 +83,7 @@ def placement(state, msg='', mirrored_ago=60, target='prod-eu'):
 # --------------------------------------------------------------------------------------------------------------
 # /compositions: rows, cards, table
 # --------------------------------------------------------------------------------------------------------------
-KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
+KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
 
 
 def item(name, cd, pl=None, cd_ns='team-a', ready='True', reason='Available'):

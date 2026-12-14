@@ -152,7 +152,7 @@ spec:
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
     | . as $in
-    | ["projects", "scope", "status", "kind", "cluster", "q", "view"] as $keys
+    | ["projects", "scope", "status", "kind", "cluster", "q", "view", "sort", "order"] as $keys
     {{/* THE STATE IS THE PAGE'S FILTER (the /incidents dashboard's layout, mockup A4). ?status= takes
          one state or several (healthy, failed, degraded, drift, pending, unknown, paused, any
          case), `attention` (NotReady, Degraded, Drift: compositionNeedsAttention, never
@@ -196,7 +196,12 @@ spec:
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
     | ((.cds | lst) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $cdPlural
-    | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
+    | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+        | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
+            apiVersion: (.av // ""), resource: $pl,
+            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != ""),
+            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };
+    ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
         | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
@@ -238,7 +243,17 @@ spec:
     ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
-    | ($base | map(select(inState($statusSel)))) as $filtered
+    {{/* THE TABLE'S SERVER-SIDE ORDER (CMP-5, frontend FE-C2): ?sort=<status|created>&order=<asc|desc>, the column's sortKey. It orders the WHOLE filtered set before the
+         page is sliced, so the order holds across every page, not inside the one on screen. Status sorts in the triage order (NotReady first, Ready last), then by name;
+         created sorts by creation time. A key or direction this page does not know is ignored: the list keeps its order. The cards keep the triage order. */}}
+    | ((($in.sort // "") | tostring | ascii_downcase)) as $sortKey
+    | ((($in.order // "") | tostring | ascii_downcase)) as $sortDir
+    | (($sortKey == "status" or $sortKey == "created") and ($sortDir == "asc" or $sortDir == "desc")) as $sortOn
+    | ($base | map(select(inState($statusSel)))
+       | if $sortOn then
+           (if $sortKey == "status" then sort_by(((.railState as $r | ($order | index($r)) // 9)), .name) else sort_by(.ts // "", .name) end)
+           | (if $sortDir == "desc" then reverse else . end)
+         else . end) as $filtered
     | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
@@ -320,7 +335,8 @@ spec:
           pendingPercent: (if $assessable > 0 then ($pending * 100 / $assessable | floor) else 0 end)
         },
         conditionCoverage: (([ $all[].conditions[]?.type ] | unique) as $types | [ $types[] | . as $t | ($all | map(select($t != "Ready" or .assessable))) as $l | ([ $l[] | select(any(.conditions[]?; .type == $t and .status == "True")) ] | length) as $tc | ([ $l[] | select(any(.conditions[]?; .type == $t)) ] | length) as $n | { type: $t, percent: (if $n > 0 then ($tc * 100 / $n | floor) else 0 end), label: (($tc | tostring) + "/" + ($n | tostring)), route: (if $t == "Ready" then "/compositions?status=failed" else "" end), note: (if $t == "Ready" and $na > 0 then ("+ " + ($na | tostring) + " not assessable (no readiness signal)") else "" end) } ]),
-        filtered: $filtered,
+        filtered: ($filtered | map(. + rowTarget)),
+        sort: (if $sortOn then { key: $sortKey, order: $sortDir } else null end),
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
         scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
         scopeCounts: ($dated | map(select($q == "" or (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)))) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),
@@ -364,13 +380,7 @@ spec:
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
-                  routeNs: .ns, routeName: .name, route: compRoute,
-                  hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""),
-                  {{/* THE ROW'S OWN WRITE TARGET, for a row action that patches the composition (Pause, Resume): its apiVersion, the plural its CompositionDefinition reports
-                       (status.resource), its name and namespace. A row whose definition the caller cannot list has no plural and so no action: the target is never guessed. */}}
-                  apiVersion: (.av // ""), resource: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end),
-                  canPause: ((.railState != "paused") and (.av // "") != "" and (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) != ""),
-                  canResume: ((.railState == "paused") and (.av // "") != "" and (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // "") } ],
+                  routeNs: .ns, routeName: .name, route: compRoute } + rowTarget ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]

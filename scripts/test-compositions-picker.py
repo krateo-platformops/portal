@@ -73,10 +73,26 @@ def main():
     check('show platform: the Platform chip\'s own address, else the scope param', (nav({'scopeHrefs': {'platform': '/compositions?scope=platform&kind=X'}}), nav({})), ('/compositions?scope=platform&kind=X', '/compositions?scope=platform'))
     pick = program(docs, 'Flex', 'compositions-picker', 'items')
     pids = lambda data: [i['resourceRefId'] for i in run(pick, data)]  # noqa: E731
-    check('picker: blueprints, the list; none, the note', (pids({'blueprints': [{'name': 'a'}]}), pids({'blueprints': []})), (['compositions-picker-list'], ['compositions-picker-note']))
+    check('picker: the search is always first; blueprints, the list; none, the note', (pids({'blueprints': [{'name': 'a'}]}), pids({'blueprints': []})),
+          (['compositions-picker-search', 'compositions-picker-list'], ['compositions-picker-search', 'compositions-picker-note']))
+    sr = next(d for d in docs if d.get('kind') == 'Input' and d['metadata']['name'] == 'compositions-picker-search')['spec']['widgetData']
+    check('search: its own param (not the list\'s ?q=), as you type', (sr['queryParam'], sr['commitWhileTyping']), ('pick', True))
+    ra = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')['spec']['filter']
+    cds = [{'name': 'shop', 'ns': 'x', 'kind': 'Shop', 'resource': 'shops', 'version': '1.0.0', 'repoBase': '', 'helmRepo': False, 'chart': ''},
+           {'name': 'blog', 'ns': 'x', 'kind': 'Blog', 'resource': 'blogs', 'version': '2.0.0', 'repoBase': '', 'helmRepo': False, 'chart': ''}]
+    def pick(q):
+        d = {'compdefs': cds, 'namespaces': ['x'], 'clusterAccess': [{'resource': 'shops', 'allowed': True}, {'resource': 'blogs', 'allowed': True}], 'nsAccess': [], 'catalog': {}}
+        if q is not None:
+            d['pick'] = q
+        o = subprocess.run([JQ, '-c', ra], input=json.dumps(d), capture_output=True, text=True, check=True)
+        return json.loads(o.stdout)
+    check('RA: no search, every blueprint', ([b['name'] for b in pick(None)['blueprints']], pick(None)['noMatch']), (['blog', 'shop'], False))
+    check('RA: the search narrows by name, any case, spaces trimmed', ([b['name'] for b in pick('  SHO ')['blueprints']], pick('sho')['noMatch']), (['shop'], False))
+    check('RA: a search that matches nothing says so, and is not "none"', (pick('zzz')['blueprints'], pick('zzz')['noMatch'], pick('zzz')['none']), ([], True, False))
     note = lambda data: run(program(docs, 'Paragraph', 'compositions-picker-note', 'textKey'), data)  # noqa: E731
     check('picker note: one reason each, a failed read is never none', [note({'readFailed': True, 'none': True}), note({'noNamespace': True}), note({'pending': 2}), note({'none': True})],
           ['app.compositions.picker.read-failed', 'app.compositions.picker.no-namespace', 'app.compositions.picker.pending', 'app.compositions.picker.none'])
+    check('picker note: a search with no match', note({'noMatch': True}), 'app.compositions.picker.no-match')
     rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}]})
     check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here', rows, [{'name': 'shop', 'description': '', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'}])
     forced = names(dict(empty, scope='platform', scopeCounts={'platform': 4}))

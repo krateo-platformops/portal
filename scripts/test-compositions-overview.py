@@ -55,7 +55,7 @@ tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
-KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
+KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
 
 
 def ago(days):
@@ -518,6 +518,32 @@ def check_row_links():
     return f
 
 
+def check_server_sort():
+    f = []
+    items = [comp('b-ok', 'WebApp', days=5), comp('a-fail', 'WebApp', ready='False', reason='Unavailable', days=30), comp('c-ok', 'WebApp', days=1), comp('d-drift', 'WebApp', synced='False', days=9)]
+    names = lambda ex: [i['name'] for i in resolve(dict({'status': 'all', 'view': 'table'}, **ex), items)['filtered']]  # noqa: E731
+    expect(f, 'no ?sort: the list keeps the order it had', len(names({})), 4)
+    expect(f, 'status ascending: triage order (NotReady, Drift, Ready), then name', names({'sort': 'status', 'order': 'asc'}), ['a-fail', 'd-drift', 'b-ok', 'c-ok'])
+    expect(f, 'status descending is its reverse', names({'sort': 'status', 'order': 'desc'}), ['c-ok', 'b-ok', 'd-drift', 'a-fail'])
+    expect(f, 'created ascending: oldest first; descending: newest first', (names({'sort': 'created', 'order': 'asc'}), names({'sort': 'created', 'order': 'desc'})),
+           (['a-fail', 'd-drift', 'b-ok', 'c-ok'], ['c-ok', 'b-ok', 'd-drift', 'a-fail']))
+    expect(f, 'a key or a direction this page does not know is ignored (a link meant for another page)',
+           (names({'sort': 'bogus', 'order': 'asc'}) == names({}), names({'sort': 'status', 'order': 'sideways'}) == names({}), names({'sort': 'status'}) == names({})), (True, True, True))
+    out = resolve({'status': 'all', 'view': 'table', 'sort': 'status', 'order': 'desc'}, items)
+    expect(f, 'the order rides on the answer, and on every state chip\'s route so a chip keeps it', (out['sort'], out['stateChips'][-1]['route']),
+           ({'key': 'status', 'order': 'desc'}, '/compositions?view=table&sort=status&order=desc'))
+    expect(f, 'the order is the whole set\'s (before the page is sliced): the page slice is of the sorted list',
+           [i['name'] for i in resolve({'status': 'all', 'view': 'table', 'sort': 'created', 'order': 'asc'}, items)['filtered']][:2], ['a-fail', 'd-drift'])
+    tbl = w('Table', 'compositions-table', resolve({'view': 'table'}, items))
+    expect(f, 'the Status and Created columns carry the sortKey the page reads; no other does', {c['valueKey']: c['sortKey'] for c in tbl['columns'] if 'sortKey' in c}, {'status': 'status', 'age': 'created'})
+    rows = tbl['dataSource']
+    cells = {c['valueKey']: c.get('stringValue') for c in rows[0]} if rows else {}
+    expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 7)
+    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a['visibleWhenKey']) for a in tbl['rowActions']],
+           [('pause', 'canPause'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint')])
+    return f
+
+
 def check_row_write_target():
     f = []
     by = {r['name']: r for r in fleet()['rows']}
@@ -728,7 +754,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

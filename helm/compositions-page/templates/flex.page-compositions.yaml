@@ -35,10 +35,10 @@ metadata:
     "krateo.io/nav-label-key": "app.compositions.header.title"
     "krateo.io/nav-order": "2"
     "krateo.io/nav-path": "/compositions"
-    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view"
+    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view,pick,sort,order"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
