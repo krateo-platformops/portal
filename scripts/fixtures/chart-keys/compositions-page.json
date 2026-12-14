@@ -244,7 +244,7 @@
       "text": "app.compositions.topology.unreadable-kind"
     },
     "Result/compositions-empty-state": {
-      "subTitle": "app.compositions.empty.subtitle",
+      "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
     },
     "Segmented/compositions-view": {
