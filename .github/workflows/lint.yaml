@@ -1713,6 +1713,15 @@ jobs:
           python3 scripts/test-alerts-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-agents-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them
+      # (ALR-1): each access review is the request its control makes, the flags are off only on an explicit no, and Delete's
+      # confirmation carries the number of incidents that stay. Runs the chart's own jq.
+      - name: Alert page controls follow the caller's access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-alert-detail-controls.py
+
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
       - name: Agents spend, evaluated and validated
