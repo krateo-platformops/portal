@@ -231,7 +231,7 @@ def main():
     check('cluster: View cluster is in the ⋯ menu for a remote cluster only',
           [('composition-detail-cluster' in acts(o)) for o in (hub, healthy, down, nocd)], [False, True, True, False])
     check('cluster: the menu keeps its other items in order', acts(down),
-          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-sync',
            'composition-detail-pause', 'composition-detail-delete'])
     check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')

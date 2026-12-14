@@ -1,5 +1,14 @@
 {
   "emitted": {
+    "Button/composition-detail-pin actions": [
+      "app.compositions.detail.pin-confirm-message",
+      "app.compositions.detail.pin-confirm-ok",
+      "app.compositions.detail.pin-confirm-title",
+      "app.compositions.detail.pin-done",
+      "app.compositions.detail.unpin-confirm-message",
+      "app.compositions.detail.unpin-confirm-title",
+      "app.compositions.detail.unpin-done"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -106,6 +115,18 @@
     },
     "Button/composition-detail-pause": {
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
+    },
+    "Button/composition-detail-pin": {
+      "label": [
+        "app.compositions.detail.pin",
+        "app.compositions.detail.unpin"
+      ],
+      "tooltip": [
+        "app.compositions.detail.pin-disabled",
+        "app.compositions.detail.pin-full",
+        "app.compositions.detail.pin-unknown",
+        "app.compositions.detail.pin-unreadable"
+      ]
     },
     "Button/composition-detail-sync": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",

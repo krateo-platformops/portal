@@ -160,6 +160,10 @@
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
       "label": "app.dashboard.hidden.customize"
     },
+    "Button/dashboard-pinned-manage": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "label": "app.dashboard.pinned.manage"
+    },
     "Button/dashboard-returning-all": {
       "label": "app.dashboard.returning.all-compositions"
     },

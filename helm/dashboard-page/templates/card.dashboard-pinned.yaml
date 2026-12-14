@@ -1,7 +1,7 @@
 {{/* "PINNED": the compositions the person pinned, one row each (name, Namespace, state), under the header and
      only when something is pinned (the page root places it only then). Pins are changed in Customize.
      Each row opens the composition. A composition that is not available to the caller now is a row that
-     says so. */}}
+     says so. "Manage pins" at the foot opens that same Customize drawer, so the way to change them is on the card. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -22,8 +22,10 @@ spec:
     variant: outlined
     allowedResources:
     - listies
+    - buttons
     items:
     - resourceRefId: dashboard-pinned-list
+    - resourceRefId: dashboard-pinned-manage
   resourcesRefs:
     items:
     - id: dashboard-pinned-list
@@ -31,6 +33,12 @@ spec:
       name: dashboard-pinned-list
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: dashboard-pinned-manage
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-pinned-manage
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
 ---
 kind: Listy

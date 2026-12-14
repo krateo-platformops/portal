@@ -1,6 +1,6 @@
 {{/* The header's "⋯" menu. COMPOSITION DETAIL REDESIGN, step 2 (approved): Pause and Delete moved here, so
      Delete never sits next to Edit and the header shows one primary action. Since 2026-12-04 it also holds
-     View blueprint, View cluster (a remote composition only) and Refresh: the row keeps only Ask Agentiko
+     View blueprint, Pin to dashboard (portal DASH-4), View cluster (a remote composition only) and Refresh: the row keeps only Ask Agentiko
      and Edit values. The items are the same Button widgets as before, with their own confirmations and
      permission behaviour (a denied one is left out; a menu left with nothing renders nothing). keepMounted:
      Agentiko presses Refresh, Pause and Delete on the person's behalf, and a Button is a control it can
@@ -26,6 +26,7 @@ spec:
     keepMounted: true
     items:
       - resourceRefId: composition-detail-blueprint
+      - resourceRefId: composition-detail-pin
       - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-pause
       - resourceRefId: composition-detail-delete
@@ -33,7 +34,7 @@ spec:
        cluster page to go to. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
+      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-blueprint
@@ -45,6 +46,12 @@ spec:
       - id: composition-detail-cluster
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-pin
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-pin
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
