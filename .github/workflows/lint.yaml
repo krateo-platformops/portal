@@ -321,7 +321,7 @@ jobs:
       - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
         run: |
           set -euo pipefail
-          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 -c "import yaml, jsonschema, jmespath" 2>/dev/null || pip3 install --user pyyaml jsonschema jmespath
           jq --version
           python3 scripts/lint-pinned-crds.py
 
