@@ -22,9 +22,6 @@
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",
       "title": "app.marketplace.header.title"
-    },
-    "Select/marketplace-keyword": {
-      "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
   "keyPrefix": "app.marketplace."
