@@ -188,8 +188,8 @@ def main():
         return [i['resourceRefId'].removeprefix('composition-detail-') for i in run(prog, data)]
     base = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': ''}]}}, 'cluster': {'name': '', 'hub': True}}
     check('card, creating: the rollout block leads', ids(items, dict(base, rollout={'phase': 'converging'}))[0], 'rollout')
-    check('card, creating: the match rail steps aside too (the resources bar says it), the problems stay', ('list-rail' in ids(items, dict(base, rollout={'phase': 'converging'})), 'list-problems' in ids(items, dict(base, rollout={'phase': 'converging'}))), (False, True))
-    check('card, ready: the rail stays', 'list-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), True)
+    check('card, creating: the match rail steps aside too (the resources bar says it), the problems stay', ('list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'converging'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'converging'}))), (False, True))
+    check('card, ready: the rail stays', 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), True)
     check('card, creating: the verdict line steps aside', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'converging'})), False)
     check('card, ready: today\'s card, no rollout block, the verdict stays', ('rollout' in ids(items, dict(base, rollout={'phase': 'ready'})), 'status-verdict' in ids(items, dict(base, rollout={'phase': 'ready'}))), (False, True))
     check('card, paused: no rollout block', 'rollout' in ids(items, dict(base, rollout={'phase': 'paused'})), False)
