@@ -374,6 +374,10 @@ def _():
     template = next(t['expression'] for t in first_visit['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
     first = (first_visit['spec']['widgetData']['items'] or [{}])[0].get('resourceRefId') or re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', template).group(1)
     check('the first visit: its first child is a PageHeader', kind_of(first), 'PageHeader')
+    returning = next(d for d in DASH if d.get('metadata', {}).get('name') == 'dashboard-returning' and d['kind'] == 'Flex')
+    rtemplate = next(t['expression'] for t in returning['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
+    rfirst = (returning['spec']['widgetData']['items'] or [{}])[0].get('resourceRefId') or re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', rtemplate).group(1)
+    check('the returning page: its first child is a PageHeader', kind_of(rfirst), 'PageHeader')
 
 
 @case('the root and the side column place the sections the person shows, and nothing else')
