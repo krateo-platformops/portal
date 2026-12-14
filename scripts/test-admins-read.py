@@ -14,7 +14,7 @@ policy's own discovery queries (the jmesPath of its two apiCalls) over a fixture
   3. the discovery queries, run on the fixture, drop core `secrets`, every subresource (of core and of each group: a GET-able VM console), every denied group (the five
      credential groups the owner named), and keep pods, configmaps, ExternalSecret's group, a CRD group that appears
      later, and the basic authn group (it holds a passwordRef, a REFERENCE, not the password);
-  4. the policy fires on CustomResourceDefinition events (create, update, delete) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
+  4. the policy fires on CustomResourceDefinition events (no `operations` key: Kyverno's re-run on policy change evaluates the match with none) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
      policy changes (mutateExistingOnPolicyUpdate), targets only the one ClusterRole, and never blocks a CRD write
      (failurePolicy Ignore);
   5. Kyverno's grant: read the triggers, and on clusterroles ONLY the one role by resourceNames
@@ -139,8 +139,8 @@ def check(docs, name):
     for a in (rule.get('match') or {}).get('any') or []:
         for k in a['resources'].get('kinds') or []:
             trig[k] = set(a['resources'].get('operations') or [])
-    if trig.get('CustomResourceDefinition') != {'CREATE', 'UPDATE', 'DELETE'}:
-        f.append(f'the policy must fire on CustomResourceDefinition CREATE, UPDATE and DELETE, got {sorted(trig.get("CustomResourceDefinition", []))}')
+    if trig.get('CustomResourceDefinition') != set():
+        f.append(f'the policy must fire on CustomResourceDefinition with NO `operations` (a re-run on policy change evaluates the match with none, and would skip it), got {trig.get("CustomResourceDefinition")}')
     if set(trig) - {'CustomResourceDefinition'}:
         f.append(f'the policy fires on more than CRD events (an APIService trigger is inert under Kyverno\'s default resourceFilters): {sorted(trig)}')
     mu = rule.get('mutate') or {}
@@ -220,7 +220,7 @@ def check(docs, name):
                 f.append(f'Kyverno read grant is not plain get/list/watch: {r}')
         reads = {(g, x) for r in kyv.get('rules') or [] if not set(r['verbs']) & WRITE
                  for g in r['apiGroups'] for x in r['resources']}
-        for need in (('apiextensions.k8s.io', 'customresourcedefinitions'),):
+        for need in (('apiextensions.k8s.io', 'customresourcedefinitions'), ('rbac.authorization.k8s.io', 'clusterroles')):
             if need not in reads:
                 f.append(f'Kyverno cannot read the trigger {need}')
     return f
@@ -320,17 +320,18 @@ def main():
                 jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
             'drop the CRD trigger': lambda d: pol_rule(d)['match']['any'].pop(0),
             'add an inert APIService trigger': lambda d: pol_rule(d)['match']['any'].append(
-                {'resources': {'kinds': ['APIService'], 'operations': ['CREATE', 'UPDATE', 'DELETE']}}),
-            'drop the DELETE operation': lambda d: pol_rule(d)['match']['any'][0]['resources']['operations'].remove('DELETE'),
+                {'resources': {'kinds': ['APIService']}}),
+            'pin the trigger to operations (skipped on a policy-change re-run)': lambda d: pol_rule(d)['match']['any'][0]['resources'].update(operations=['CREATE', 'UPDATE']),
             'trigger on every Namespace too': lambda d: pol_rule(d)['match']['any'].append(
-                {'resources': {'kinds': ['Namespace'], 'operations': ['CREATE', 'UPDATE', 'DELETE']}}),
+                {'resources': {'kinds': ['Namespace']}}),
             'no re-run on policy update': lambda d: pol_rule(d)['mutate'].update(mutateExistingOnPolicyUpdate=False),
             'target another ClusterRole': lambda d: pol_rule(d)['mutate']['targets'][0].update(name='cluster-admin'),
             'failurePolicy Fail': lambda d: get(d, 'ClusterPolicy')['spec'].update(failurePolicy='Fail'),
-            'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][1].pop('resourceNames'),
-            'Kyverno may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][1]['verbs'].append('delete'),
+            'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2].pop('resourceNames'),
+            'Kyverno may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2]['verbs'].append('delete'),
             'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append(
                 {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
+            'Kyverno loses the ClusterRole read (cannot find its target)': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].pop(1),
             'Kyverno loses the CRD read': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].pop(0),
             'Kyverno not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['metadata']['labels'].clear(),
             'change the subject to another group': lambda d: get(d, 'ClusterRoleBinding')['subjects'][0].update(name='devs'),
