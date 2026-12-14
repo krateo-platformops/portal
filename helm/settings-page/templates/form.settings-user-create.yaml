@@ -173,7 +173,7 @@ spec:
             messageKey: app.settings.user-create.admin-confirm-message
             alert:
               type: warning
-              message: This cannot be limited afterwards by this form. To take the access back, remove the group from the user.
+              message: You can take the access back later by removing the group from the user.
               messageKey: app.settings.user-create.admin-confirm-alert
             okLabel: Create administrator
             okLabelKey: app.settings.user-create.admin-confirm-ok
