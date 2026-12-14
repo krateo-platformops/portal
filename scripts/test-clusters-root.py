@@ -441,16 +441,32 @@ def check_empty_registry(chart):
     f = []
     out, _ = run(chart, [], [], {})
     expect(f, 'nothing registered: counts, not failed', (out['registry'], out['failed'], out['matched']), (0, False, 0))
-    expect(f, 'the sentence names what to do next',
-           (out['emptyTitle'], 'Kubernetes 1.36' in out['emptyText'], 'Register cluster' in out['emptyText'], 'Secret' in out['emptyText']),
-           ('No cluster is registered yet.', True, True, True))
+    expect(f, 'the sentence says what the registry is for; the how-to is the checklist beside it, not this sentence',
+           (out['emptyTitle'], 'Everything runs on this platform' in out['emptyText'], 'Kubernetes 1.36' in out['emptyText'], 'Register cluster' in out['emptyText']),
+           ('No cluster is registered yet.', True, False, False))
     expect(f, 'an unlisted cluster is not claimed away', 'may not list' in out['emptyText'], True)
     expect(f, 'the Ask prompt says so', urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0].startswith('No cluster is registered on this platform yet.'), True)
-    # The page root: header, then the sentence. No toolbar, no figures.
+    # The page root: header, then the checklist card. No toolbar, no figures.
     page = widget_data(chart, 'Flex', 'page-clusters', out, {}, 'page (nothing registered)')
-    expect(f, 'page: header, then the sentence', ids(page['items']), ['clusters-page-header', 'clusters-empty'])
+    expect(f, 'page: header, then the checklist', ids(page['items']), ['clusters-page-header', 'clusters-empty-checklist'])
     res = widget_data(chart, 'Result', 'clusters-empty', out, {}, 'empty')
-    expect(f, 'result: info, titled, with the text', (res['status'], res['title'], res['subTitle'] == out['emptyText']), ('info', 'No cluster is registered yet.', True))
+    expect(f, 'result: info, titled, with the text, and the catalog keys for both',
+           (res['status'], res['title'], res['subTitle'] == out['emptyText'], res['titleKey'], res['subTitleKey']),
+           ('info', 'No cluster is registered yet.', True, 'app.clusters.empty.title', 'app.clusters.empty.subtitle'))
+    # The other empty cases are built in jq, have no catalog entry and carry no key.
+    only = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
+    res = widget_data(chart, 'Result', 'clusters-empty', only, {'health': 'down'}, 'empty (chip)')
+    expect(f, 'a chip with none: no catalog key', (res['titleKey'], res['subTitleKey']), ('', ''))
+    # The checklist: the sentence, the steps with the exact command, and the button inside the message.
+    card = widget_data(chart, 'Card', 'clusters-empty-checklist', out, {}, 'checklist')
+    expect(f, 'checklist: the sentence, the steps, then the button', ids(card['items']), ['clusters-empty', 'clusters-empty-steps', 'register-cluster'])
+    steps = widget_data(chart, 'Markdown', 'clusters-empty-steps', out, {}, 'steps')
+    cmd = steps['markdownParams']['command']
+    expect(f, 'the steps carry the exact command, from the one define, as a parameter and in the fallback text',
+           (cmd.splitlines()[0].startswith('kubectl create secret generic '), '--from-file=kubeconfig=' in cmd, cmd in steps['markdown'], '{command}' in steps['markdown'],
+            steps['markdownKey']), (True, True, True, False, 'app.clusters.empty.steps'))
+    expect(f, 'the command\'s key is the register form\'s default Secret key',
+           ('secretKey: \\"kubeconfig\\"' in json.dumps(chart.get('Form', 'register-cluster')), '--from-file=kubeconfig=' in cmd), (True, True))
     return f
 
 
@@ -625,11 +641,16 @@ def check_register_follows_the_authorizer(chart):
         expect(f, f'{label}: mayRegister', out['mayRegister'], may)
         hdr = widget_data(chart, 'PageHeader', 'clusters-page-header', out, {}, f'header ({label})')
         expect(f, f'{label}: the header\'s actions', ids(hdr['items']), want)
-    out, _ = run(chart, [], [], {}, register=())
-    expect(f, 'nowhere to register and nothing registered: the sentence does not point at a missing button',
-           ('Use Register cluster above' in out['emptyText'], 'may not register' in out['emptyText']), (False, True))
-    out, _ = run(chart, [], [], {}, register=('krateo-system',))
-    expect(f, 'may register and nothing registered: it points at the button', 'Use Register cluster above' in out['emptyText'], True)
+    for label, register, want in (('nowhere to register', (), ['clusters-empty', 'clusters-empty-steps', 'clusters-empty-no-permission']),
+                                  ('may register', ('krateo-system',), ['clusters-empty', 'clusters-empty-steps', 'register-cluster']),
+                                  ('the authorizer could not say', Err(UNAVAILABLE_503), ['clusters-empty', 'clusters-empty-steps', 'register-cluster'])):
+        out, _ = run(chart, [], [], {}, register=register)
+        card = widget_data(chart, 'Card', 'clusters-empty-checklist', out, {}, f'checklist ({label})')
+        expect(f, f'{label} and nothing registered: the checklist ends in the button, or in the sentence that says there is none', ids(card['items']), want)
+        expect(f, f'{label}: the sentence never points at a button above', 'above' in out['emptyText'], False)
+    para = chart.get('Paragraph', 'clusters-empty-no-permission')['spec']['widgetData']
+    expect(f, 'the no-permission sentence is as it was, with a key', (para['text'], para['textKey']),
+           ('Your role may not register a cluster; ask an administrator to.', 'app.clusters.empty.no-permission'))
     return f
 
 

@@ -267,7 +267,7 @@ def check_each_reason(chart):
                (typ, title, msg, reason, True, True))
         page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(), f'page ({reason})')
         expect(f, f'{reason}: the page leads with the diagnosis',
-               ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-diagnosis', 'cluster-detail-top',
+               ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-diagnosis-card', 'cluster-detail-top',
                                     'cluster-detail-blueprints-card', 'cluster-detail-compositions-card'])
     # The Secret named in the text is the one the target names, not a guess.
     t = [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, reason='CredentialsUnreadable', secret='my-kc', secret_ns='team-secrets', key='kc.yaml')]
@@ -292,6 +292,77 @@ def check_each_reason(chart):
     return f
 
 
+def check_the_diagnosis_carries_its_buttons(chart):
+    """CLU-1: the diagnosis was text with a sentence that said "Ask Agentiko to diagnose it." (words, even with
+    Agentiko off). It is now an alert with its buttons under it, in a Card (an Alert has no slot for one):
+    Edit credentials where the credential is the cause and the caller may patch the target, and Ask Agentiko to
+    diagnose for every fault (the Button locks itself when Agentiko is off). The sentence is gone from the rows."""
+    f = []
+    # Which cause gets which button, and for whom.
+    cases = [('CredentialsUnreadable', CREDENTIALS, SAR_YES, True, True), ('AuthFailed', REJECTED, SAR_YES, True, True),
+             ('Unreachable', DISCOVERY, SAR_YES, False, True), ('CredentialsUnreadable', CREDENTIALS, SAR_NO, False, True),
+             ('AuthFailed', REJECTED, Err(UNAVAILABLE_503), True, True)]
+    for reason, msg, patch, want_edit, want_ask in cases:
+        targets, cds, comps = down_fleet(reason=reason, msg=msg)
+        out, _ = run(chart, targets, cds, comps, patch=patch)
+        what = f'{reason}, patch {"refused" if patch is SAR_NO else "allowed or unknown"}'
+        expect(f, f'{what}: the actions', out['diagnosis']['actions'], {'edit': want_edit, 'ask': want_ask})
+        card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(), f'diagnosis card ({what})')
+        expect(f, f'{what}: the card is the alert, then its actions', ids(card['items']), ['cluster-detail-diagnosis', 'cluster-detail-diagnosis-actions'])
+        row = widget_data(chart, 'Flex', 'cluster-detail-diagnosis-actions', out, ex(), f'diagnosis actions ({what})')
+        want = (['cluster-detail-diagnosis-edit'] if want_edit else []) + ['cluster-detail-diagnosis-ask']
+        expect(f, f'{what}: the buttons', ids(row['items']), want)
+    # The Down cause no one can name asks Agentiko; it has no sentence about it any more.
+    out, _ = run(chart, *down_fleet(reason='Down', msg='the cluster is down'))
+    expect(f, 'no row says, in words, "Ask Agentiko to diagnose it."', any('Ask Agentiko' in r for r in out['diagnosis']['rows']), False)
+    # Edit credentials is the credential's, never the version's or the network's.
+    out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, reason='VersionTooOld', msg='below')], name='lab-35')
+    expect(f, 'VersionTooOld: Ask yes, Edit credentials no', out['diagnosis']['actions'], {'edit': False, 'ask': True})
+    # Waiting for the first probe is not a fault: no buttons, the card is the alert alone.
+    out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
+    expect(f, 'not probed yet: no buttons', out['diagnosis']['actions'], {'edit': False, 'ask': False})
+    card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(name='edge-milan'), 'diagnosis card (not probed)')
+    expect(f, 'not probed yet: the card is the alert alone', ids(card['items']), ['cluster-detail-diagnosis'])
+    # A cluster being retired cannot have its credentials edited.
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, reason='CredentialsUnreadable', deleting=True)])
+    expect(f, 'being retired: no Edit credentials', out['diagnosis']['actions']['edit'], False)
+    # The buttons themselves.
+    targets, cds, comps = down_fleet(reason='AuthFailed', msg=REJECTED)
+    out, _ = run(chart, targets, cds, comps)
+    ask = widget_data(chart, 'Button', 'cluster-detail-diagnosis-ask', out, ex(), 'diagnosis ask')
+    expect(f, 'Ask: the Agentiko role, so the Button locks itself when it is off, and a plain navigate to the seeded page',
+           (ask['intent'], ask['labelKey'], ask['actions']['navigate'][0]['path'].startswith('/clusters/krateo-system/prod-us?ask=')),
+           ('agentiko', 'app.clusters.diagnosis.ask-agentiko', True))
+    edit = widget_data(chart, 'Button', 'cluster-detail-diagnosis-edit', out, ex(), 'diagnosis edit')
+    header = chart.get('Button', 'cluster-detail-edit')['spec']
+    expect(f, 'Edit: the same drawer and form as the header\'s button, as the primary',
+           (edit['type'], edit['actions'], chart.get('Button', 'cluster-detail-diagnosis-edit')['spec']['resourcesRefs']),
+           ('primary', header['widgetData']['actions'], header['resourcesRefs']))
+    return f
+
+
+def check_unmet_prerequisites_say_where_to_fix_them(chart):
+    """CLU-1: an unmet prerequisite says where it is fixed, under the fact. Met and unknown ones say nothing more."""
+    f = []
+    out, _ = run(chart, [target('lab-35', 'Down', 'v1.35.1', msg=DISCOVERY, reason='Unreachable')], name='lab-35')
+    by = {p['label']: p for p in out['prerequisites']}
+    expect(f, 'the version is the cluster\'s: nothing to change on the page',
+           by['Kubernetes 1.36 or later']['fix'], 'Upgrade the cluster; there is nothing to change on this page.')
+    expect(f, 'the API server is the cluster side', by['API server reachable']['fix'].startswith('Fix it on the cluster side'), True)
+    expect(f, 'the text under the fact carries the fix', by['API server reachable']['detailFull'],
+           by['API server reachable']['detail'] + '. ' + by['API server reachable']['fix'])
+    expect(f, 'an unknown prerequisite says nothing more', (by['Credential readable and accepted']['state'], by['Credential readable and accepted']['fix'],
+                                                             by['Credential readable and accepted']['detailFull'] == by['Credential readable and accepted']['detail']), ('unknown', '', True))
+    out, _ = run(chart, *down_fleet(reason='CredentialsUnreadable', msg=CREDENTIALS))
+    by = {p['label']: p for p in out['prerequisites']}
+    expect(f, 'an unusable credential points at Edit credentials', 'Edit credentials' in by['Credential readable and accepted']['fix'], True)
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
+    expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', ''])
+    lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
+    expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detailFull}')
+    return f
+
+
 def check_a_target_that_is_the_hub(chart):
     """core-provider 2.13.156 (#767): Ready=False, reason TargetIsHub, connection Healthy. A warning, the cause,
     who fixes it; it is also what the register wizard's Verify step (this page) shows. An older core-provider
@@ -308,7 +379,7 @@ def check_a_target_that_is_the_hub(chart):
     al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='self'), 'diagnosis (TargetIsHub)')
     expect(f, 'the Alert draws it', (al['type'], al['title'], al['tag']), ('warning', "self is this platform's own cluster", 'TargetIsHub'))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='self'), 'page (TargetIsHub)')
-    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis'])
+    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis-card'])
     out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
     expect(f, 'an older core-provider: no diagnosis', (out['diagnosis']['show'], out['cause']), (False, ''))
     return f
@@ -975,7 +1046,7 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
-CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

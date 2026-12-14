@@ -269,6 +269,11 @@ def check_the_notices_say_what_the_person_needs(chart):
            'https://' in body), ([True] * 5, False))
     expect(f, 'the reserved name and the namespace rule are the fields\' help, not said again here', ('reserved' in body, 'namespace you choose' in body), (False, False))
     expect(f, 'a plain info notice', n.get('type'), None)
+    # CLU-1: the same checklist as the empty registry's: the exact command that creates the Secret, from the one define,
+    # under Details, and said in the body to be there.
+    steps = chart.get('Markdown', 'clusters-empty-steps')['spec']['widgetData']['markdownParams']['command']
+    expect(f, 'the notice carries the same command as the empty registry\'s checklist, under Details',
+           (n['details'].startswith('Create the Secret with:\n' + steps), 'under Details' in body), (True, True))
     return f
 
 
