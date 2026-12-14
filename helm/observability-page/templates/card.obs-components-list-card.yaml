@@ -24,12 +24,14 @@ spec:
     - listies
     - tables
     - paragraphs
+    - results
+    - flexes
     items:
     - resourceRefId: obs-components-state-chips
     - resourceRefId: obs-components-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-components-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "obs-components-state-chips" } ] + (if .failed then [ { resourceRefId: "obs-components-unavailable" }, { resourceRefId: "obs-state-actions-failed" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-components-view-chips
@@ -79,4 +81,22 @@ spec:
       name: platform-pins
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: obs-components-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-components-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: obs-state-actions-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-failed
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-empty
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

@@ -1,0 +1,43 @@
+{{/* The way forward under a tab's state. A tab that is merely EMPTY (nothing to retry: the read worked): Retry (failed only), Open Incidents, Open Components
+     (not on the Components tab) and "Ask Agentiko →", the page's own entry point, which locks itself with the
+     licence panel when Agentiko is not licensed and is disabled with its reason when Agentiko is unreachable,
+     so the row never has a dead button. No apiRef: the request extras (`.tab`) reach a no-apiRef widget. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-actions-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: obs-state-incidents
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "obs-state-incidents" } ] + (if (.tab // "") == "Components" then [] else [ { resourceRefId: "obs-state-components" } ] end) + [ { resourceRefId: "observability-ask-agentiko" } ] }'
+  resourcesRefs:
+    items:
+    - id: obs-state-incidents
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-components
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: observability-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: observability-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

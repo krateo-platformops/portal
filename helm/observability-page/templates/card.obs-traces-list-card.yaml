@@ -25,12 +25,14 @@ spec:
     - listies
     - tables
     - paragraphs
+    - results
+    - flexes
     items:
     - resourceRefId: obs-traces-status-chips
     - resourceRefId: obs-traces-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-traces-status-chips" } ] + (if .failed or ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "obs-traces-status-chips" } ] + (if .failed then [ { resourceRefId: "obs-traces-unavailable" }, { resourceRefId: "obs-state-actions-failed" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-traces-view-chips
@@ -68,4 +70,22 @@ spec:
       name: obs-traces-empty
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: obs-traces-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-traces-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: obs-state-actions-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-failed
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-empty
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

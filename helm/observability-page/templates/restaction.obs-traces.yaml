@@ -78,6 +78,7 @@ spec:
     {{ include "obs.traces.route" . }}
     {{ include "obs.traces.format" . }}
     {{ include "obs.search" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     . as $x
     | qRaw as $qRaw
     | ($qRaw | ascii_downcase) as $q
@@ -133,6 +134,7 @@ spec:
         slowest: (if $unread then [] else ($rows | sort_by(-.durationNs) | .[0:5] | (.[0].durationNs // 1) as $max
                   | map({ name: ((if .service == "" then "—" else .service end) + " · " + .span), count: (.durationNs | traceDuration),
                           percent: (if $max > 0 then (.durationNs * 100 / $max | floor) else 0 end), route: ("/observability/traces/" + .traceId) })) end),
+        causeKind: (if $failed then (.spansError | readCauseSlug) else "" end),
         emptyText: (if $failed then "The spans could not be read, so nothing on this tab counts them."
                     elif ($rejected | length) > 0 then "The " + ($rejected | join(" and ")) + " filter holds a character it may not, so no span was read."
                     elif $qRaw != "" and ($read | length) > 0 then "No span matches \"" + $qRaw + "\"."

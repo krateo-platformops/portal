@@ -1,0 +1,23 @@
+{{/* "Open Incidents" in a failed or empty tab's state: the page that still works when a tab's source does not,
+     and where a firing alert is acted on. A plain route; the shell scope (?projects) is carried by the frontend. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-incidents
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Open Incidents
+    labelKey: app.observability.state.open-incidents
+    type: default
+    size: middle
+    clickActionId: open-incidents
+    actions:
+      navigate:
+        - id: open-incidents
+          type: navigate
+          path: /incidents
+  resourcesRefs:
+    items: []

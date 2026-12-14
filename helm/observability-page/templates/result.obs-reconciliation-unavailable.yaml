@@ -1,0 +1,26 @@
+{{/* In place of the reconciliation tab's list when its read FAILED (not when it is merely empty): a Result that says what
+     could not be read and why, by class (denied / unreachable / unexpected, never the backend's own words), and
+     obs-state-actions-failed beneath it says what to do next. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-reconciliation-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-reconciliation
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: Reconciliation can't be read right now
+    titleKey: app.observability.state.reconciliation.title
+    subTitle: This tab could not be read.
+  widgetDataTemplate:
+  - forPath: subTitleKey
+    expression: >-
+      ${ { "denied": "app.observability.state.reconciliation.denied", "unreachable": "app.observability.state.reconciliation.unreachable", "unexpected": "app.observability.state.reconciliation.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }
+  resourcesRefs:
+    items: []
