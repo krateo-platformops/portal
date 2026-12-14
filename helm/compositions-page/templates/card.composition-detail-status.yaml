@@ -29,7 +29,6 @@ spec:
          and this composition's incidents. The counts moved to the Resources and Reconcile panels beside it (card.composition-detail-summaries.yaml) (decision: incidents INSIDE the Status card, not
          above it). The Synced badge (extra) is unchanged. */}}
     items:
-    - resourceRefId: composition-detail-rollout
     - resourceRefId: composition-detail-status-verdict
     - resourceRefId: list-composition-detail-rail
     - resourceRefId: list-composition-detail-problems
