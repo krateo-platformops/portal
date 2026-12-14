@@ -27,8 +27,8 @@ spec:
       iconVariant: tile
       primaryText: '{title}'
       secondaryText: '{tag}'
-      subPrimaryText: '{kind}'
-      subSecondaryText: '{foot}'
+      subPrimaryText: '{label}'
+      subSecondaryText: '{text}'
       description: '{body}'
       color:
         value: '{tone}'

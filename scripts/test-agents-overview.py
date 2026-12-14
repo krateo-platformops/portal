@@ -523,7 +523,7 @@ def check_servers_tab():
     cards = w('Listy', 'agents-servers-cards', out)['dataSource']
     expect(f, 'Needs attention: NotAccepted, then the advisories', [(c['title'], c['tag'], c['tone']) for c in cards],
            [('cujbench-evidence', 'NotAccepted', 'bad'), ('flux-schema', 'external endpoint', 'warn')])
-    expect(f, 'a card says what it serves and who binds it', cards[0]['foot'], '13 tools discovered · no agent binds it')
+    expect(f, 'a card says what it serves and who binds it', cards[0]['text'], '13 tools discovered · no agent binds it')
     expect(f, 'the main row: 16/8', [(i['resourceRefId'], i['size'], i['xs']) for i in w('Row', 'agents-servers-main', out)['items']],
            [('agents-servers-list-card', 16, 24), ('agents-servers-side', 8, 24)])
     card = w('Card', 'agents-servers-list-card', out)
