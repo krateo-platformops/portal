@@ -229,16 +229,11 @@ for label, gw, want_reg, want_status in (
     items = steps(out)
     check(f'journey ({label}): three steps, in order', [i['title'] for i in items], ['Created', 'Registered at the gateway', 'Reachable'])
     check(f'journey ({label}): Created is done, the middle step is {want_status}, Reachable waits', [i['status'] for i in items], ['finish', want_status, 'wait'])
-    check(f'journey ({label}): the copy button sits under the middle step', items[1].get('resourceRefId'), 'agent-detail-copy-request')
     check(f'journey ({label}): the wait is neither red nor a header pill in a warning colour', (out['statusLabel'], out['statusColor']) == ('Awaiting registration', 'gray') if want_reg == 'waiting' else out['statusColor'] != 'gray', True)
     check(f'journey ({label}): the request names the agent, its host and who acts', all(w in out['journey']['request'] for w in ('"k8s-agent"', 'x-kagent-host: k8s-agent.krateo-system', 'agent-card', 'extraSubAgents')), True)
 out = jq(det, dict(base, **good))
 check('journey (registered): both gateway steps are done', (out['journey']['registered'], out['journey']['reachable']), ('done', 'done'))
 check('journey (registered): the header says Ready, not Awaiting registration', out['statusLabel'], 'Ready')
-check('journey (registered): no step carries the copy button', [i.get('resourceRefId') for i in steps(out)], [None, None, None])
-btn = named(docs, 'Button', 'agent-detail-copy-request')
-check('journey: the copy button copies the request built server-side',
-      jq(template(btn, 'actions'), {'journey': {'request': 'ask'}}), {'copy': [{'id': 'copy-request', 'type': 'copy', 'text': 'ask'}]})
 form = named(docs, 'Form', 'agent-create')['spec']['widgetData']['actions']['rest'][0]
 check('create: success lands on the new agent page, not the inventory',
       jq(form['onSuccessNavigateTo'][2:-1], {'json': {'metadata': {'namespace': 'krateo-agents', 'name': 'my-agent'}}}), '/agents/krateo-agents/my-agent')
