@@ -262,7 +262,7 @@ spec:
     # enforced, an idle opted-in controller). They never count as a problem on the page's checklist; they stay
     # in the collapsed group with their True or False word, so nothing is hidden.
     def condInformational: (.type | IN("AuthnMappingApplied", "SchemaFullyEnforced", "AuthnDelegation", "ApiRefRBACComplete")) or (.type == "ControllerActive" and (.reason // "") == "ScaledToZero");
-    def condNeedsAttention: ((.status | tostring) != "True") and (condInformational | not);
+    def condIsProblem: ((.status | tostring) != "True") and (condInformational | not);
     # The catalog as the Marketplace reads it: the ConfigMap catalog with the live index merged in.
     withLive
     | (.name // "") as $n
@@ -404,16 +404,17 @@ spec:
          unobserved: "The platform has not assessed it since the last change.",
          paused: "Nothing changes on this blueprint until it is resumed.",
          unknown: "Check that it still exists and that you may read it." }[$vstate]) as $vmeaning
-    | ([ $cl[] | select(condNeedsAttention) | . as $c
+    | ([ $cl[] | select(condIsProblem) | . as $c
          | ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) as $act
          | { type: .type,
              status: (.status | tostring),
              desc: ((if (.message // "") != "" then .message else (.reason // "") end) + (if $act != "" then " " + $act else "" end)),
              tone: (if (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) } ]) as $attention
-    | ([ $cl[] | select(condNeedsAttention | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
+    | ([ $cl[] | select(condIsProblem | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
     | ($cl | length) as $nConds
     | ($comps | length) as $nComps
     | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
+<<<<<<< HEAD
     | ([ $comps[] | select(.readyColor | IN("failed", "degraded", "drift")) ] | length) as $nBad
     {{/* INPUTS (BPD-2): the top-level properties of the version's values.schema.json (the ConfigMap this page already reads),
          name, type, default, whether required, and the author's description. */}}
@@ -508,6 +509,9 @@ spec:
                 detail: (if $v2 then "Proven for this digest. Separate from certification." else "Adherence is optional; this is not a criterion." end),
                 detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-none-detail" end),
                 source: ("blueprint-rollout: " + $bpName + ".tested-contract") }) ]) as $evidenceRows
+=======
+    | ([ $comps[] | select(.readyColor | compositionNeedsAttention) ] | length) as $nBad
+>>>>>>> 988ca8f31b6b5f8af90b5e5e6a412ed3ddb1bc5e
     | {
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
