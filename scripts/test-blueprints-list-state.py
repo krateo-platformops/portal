@@ -160,6 +160,8 @@ def main():
           [('a', 'Needs onboarding', 'app.blueprints.onboard.needs'), ('b', '', ''), ('c', '', ''), ('d', '', '')])
     check('tiles: a primary Create and a disabled Not ready, each on its own rows',
           [(a['label'], a.get('visibleWhenKey'), a.get('disabledWhenKey')) for a in acts], [('Create', 'creatable', None), ('Not ready', 'notCreatable', 'notCreatable')])
+    check('tiles: each not-ready row carries its own cause (per-row reason)', [(r['name'], r['notReadyWhy']) for r in rows], [('ok', ''), ('bad', 'x'), ('wait', '')])
+    check('tiles: the disabled action reads the row cause, the static sentence is the fallback', acts[1].get('disabledReasonValueKey'), 'notReadyWhy')
     check('tiles: the disabled action says why', bool(acts[1].get('disabledReason')) and bool(acts[1].get('disabledReasonKey')), True)
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')

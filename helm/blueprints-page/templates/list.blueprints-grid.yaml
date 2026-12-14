@@ -74,6 +74,8 @@ spec:
           disabledWhenKey: notCreatable
           disabledReason: This blueprint is not ready, so nothing can be created from it yet. Open it to see why.
           disabledReasonKey: app.blueprints.notready.reason
+          {{/* The row's own cause (BP-1, per-row reason): the reason core-provider wrote for THIS blueprint, when it wrote one; the sentence above stays the fallback. */}}
+          disabledReasonValueKey: notReadyWhy
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
       {{/* platform amber, observability cyan. An ordinary blueprint is the page's own subject, so it is neutral and */}}
       {{/* carries no tag: a "blueprint" tag on a page that lists only blueprints says nothing, and its magenta on the */}}
@@ -101,5 +103,6 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") == "Not onboarded" and (.origin // "") == "added" and ($cf | not) then "Needs onboarding" elif (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), tagKey: (if (.stage // "") == "Not onboarded" and (.origin // "") == "added" and ($cf | not) then "app.blueprints.onboard.needs" else "" end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, creatable: (if .readyState == "ready" then "true" else "false" end), notCreatable: (if .readyState == "ready" then "false" else "true" end), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
+      expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, creatable: (if .readyState == "ready" then "true" else "false" end), notCreatable: (if .readyState == "ready" then "false" else "true" end), notReadyWhy: (if .readyState == "ready" then "" else ((.readyReason // "") | tostring | .[0:240]) end), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
   resourcesRefs:
     items: []

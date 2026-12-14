@@ -5,9 +5,6 @@
       "app.blueprints.detail.versions-served",
       "app.blueprints.detail.versions-stored"
     ],
-    "Listy/blueprints-grid dataSource": [
-      "app.blueprints.onboard.needs"
-    ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
       "app.blueprints.detail.about-appversion-none",
