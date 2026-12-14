@@ -840,7 +840,7 @@ def check_decisions(chart):
         expect(f, f'{label}: effective phase', out['phase'], phase)
         # The pill says change request, whatever the provider calls it; the phase stays the identifier.
         expect(f, f'{label}: the pill', [t['label'] for t in w['review-proposal-header']['tags']][1],
-               'Change request open' if phase == 'PrOpen' else phase)
+               {'PrOpen': 'Change request open', 'Proposed': 'Waiting for a decision'}.get(phase, phase))
         expect(f, f'{label}: actions', got, want)
 
     # Decision row: from spec.decision first, then status.
@@ -1084,10 +1084,10 @@ def check_overview_figures(chart):
     ex = {'q': 'a', 'view': 'table', 'range': '30d', 'kind': 'Alert', 'today': '1', 'state': 'merged'}
     out, w = ov(chart, ex)
     chip = {c['label']: c['route'] for c in out['stateChips']}
-    expect(f, 'a state tile routes as its state chip (q, view, range, kind, today kept); the last run is no link',
+    expect(f, 'a state tile routes as its state chip (q, view, range, kind, today kept); the last run opens its run',
            [(t['title'], t['route']) for t in w['reviews-stats']['dataSource']],
            [('Waiting for a decision', chip['Waiting for a decision']), ('Change request open', chip['Change request open']), ('Merged', chip['Merged']),
-            ('Rejected', chip['Rejected']), ('Last run (all kinds)', '')])
+            ('Rejected', chip['Rejected']), ('Last run (all kinds)', '/reviews/runs/rr-20260929-1933')])
     expect(f, 'the routes keep every param', chip['Change request open'], '/reviews?kind=Alert&today=1&q=a&view=table&state=propen&range=30d')
     out, _ = ov(chart, {}, proposals={'items': []})
     expect(f, 'a state at 0 is still a link', [t['route'] for t in out['stats']][:4],
@@ -1187,7 +1187,7 @@ def check_overview_search(chart):
     expect(f, 'the charts follow it', (out['byState'], [k['name'] for k in out['byKind']]),
            ([{'state': 'Waiting for a decision', 'count': 2}, {'state': 'Rejected', 'count': 1}], ['Documentation']))
     expect(f, 'every route keeps it, trimmed', (out['stateChips'][1]['route'], out['byKind'][0]['href']),
-           ('/reviews?q=DOCUMENT&state=proposed', '/reviews?kind=Documentation&q=DOCUMENT'))
+           ('/reviews?q=DOCUMENT&state=propen', '/reviews?kind=Documentation&q=DOCUMENT'))
     expect(f, 'the range and the view are URL-bound switches: no routes built', ('viewChips' in out, 'rangeChips' in out), (False, False))
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says the view is searched', (href, '(search "DOCUMENT")' in prompt), ('/reviews?q=DOCUMENT', True))

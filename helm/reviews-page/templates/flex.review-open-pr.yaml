@@ -8,7 +8,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  {{/* Reachable from /reviews now (a card's Open change request / Reject open this drawer), so it declares the page's filter keys as well as the proposal's name (lint-keyextras, F6). */}}
+  keyExtras: [name, projects, kind, repo, today, q, view, state, range]
   apiRef:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
