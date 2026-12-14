@@ -46,6 +46,21 @@ def render(chart):
         return [x for x in yaml.safe_load_all(p.stdout) if isinstance(x, dict)]
 
 
+def render_with(chart, setting):
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), d], check=True)
+        m = os.path.join(d, 'Chart.yaml')
+        t = open(m, encoding='utf-8').read()
+        for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
+            t = t.replace(ph, '0.0.0-test')
+        open(m, 'w', encoding='utf-8').write(t)
+        p = subprocess.run(['helm', 'template', 'd', d, '--namespace', NS, '--set', setting], capture_output=True, text=True, check=False)
+        if p.returncode != 0:
+            raise RuntimeError(p.stderr)
+        return [x for x in yaml.safe_load_all(p.stdout) if isinstance(x, dict)]
+
+
 def named(docs, kind, name):
     return next(d for d in docs if d.get('kind') == kind and d.get('metadata', {}).get('name') == name)
 
@@ -89,8 +104,12 @@ def main():
 
     st = stages['loginCm']
     check('the read: the person\'s own ConfigMap by the hash of the username, in the login-times namespace, a GET that continues on error',
-          ('krateo-login-times/configmaps/login-times-' in st['path'].replace('\\(', '').replace('"', ''), st['verb'], st['continueOnError']), (True, 'GET', True))
-    check('it runs only for a caller with a username', st['dependsOn']['iterator'], '[ select((.username // "") != "") | { username: .username } ]')
+          ('unset/configmaps/login-times-' in st['path'] or 'configmaps/login-times-' in st['path'].replace('\\(', '').replace('"', ''), st['verb'], st['continueOnError']), (True, 'GET', True))
+    check('with the namespace value empty (no default) the read is skipped: the iterator yields nothing', st['dependsOn']['iterator'], '[]')
+    set_docs = render_with('dashboard-page', 'loginTimes.namespace=krateo-login-times')
+    set_st = {s['name']: s for s in named(set_docs, 'RESTAction', 'dashboard-since')['spec']['api']}['loginCm']
+    check('with it set, the read runs for a caller with a username, at that namespace', (set_st['dependsOn']['iterator'], 'krateo-login-times/configmaps/login-times-' in set_st['path']),
+          ('[ select((.username // "") != "") | { username: .username } ]', True))
     check('no secret is read, no clock', ['secrets' in s['path'] for s in stages.values()] + ['now' in ra['spec']['filter'].split()], [False, False, False, False])
 
     INC = [{'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'at': '2026-12-01T00:00:00Z', 'cleared': '2026-12-12T00:00:00Z'}, {'at': T0, 'cleared': T0}, {'at': '', 'cleared': ''}]

@@ -1,5 +1,5 @@
 {{/* SINCE YOUR PREVIOUS SIGN-IN, read-only. authn stamps `previousLogin` and `lastLogin` (RFC 3339, UTC) in the person's own ConfigMap `login-times-<h>` in
-     `loginTimes.namespace`, `h` the first 16 hex characters of the SHA-256 of their username (the layout ConfigMap's hash); the person may only get it. Nothing is
+     `loginTimes.namespace` (NO default, authn#204: empty skips the read, so no line), `h` the first 16 hex characters of the SHA-256 of their username (the layout ConfigMap's hash); the person may only get it. Nothing is
      written here and nothing is read from a clock: what happened after `previousLogin` is counted from the timestamps the records carry, as the caller:
        incidents  new      spec.triggeredAt (else creationTimestamp) after it
                   cleared  status.resolution.at of a Resolved or Closed incident after it
@@ -20,8 +20,8 @@ spec:
   - name: loginCm
     dependsOn:
       name: ""
-      iterator: '[ select((.username // "") != "") | { username: .username } ]'
-    path: '${ "/api/v1/namespaces/{{ .Values.loginTimes.namespace }}/configmaps/login-times-\(.username | sha256 | .[0:16])" }'
+      iterator: '{{ if .Values.loginTimes.namespace }}[ select((.username // "") != "") | { username: .username } ]{{ else }}[]{{ end }}'
+    path: '${ "/api/v1/namespaces/{{ .Values.loginTimes.namespace | default "unset" }}/configmaps/login-times-\(.username | sha256 | .[0:16])" }'
     verb: GET
     continueOnError: true
     errorKey: loginError
