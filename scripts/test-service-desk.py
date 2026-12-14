@@ -364,7 +364,7 @@ def check_dashboard(chart):
             o['status']['created_at'] = o['metadata']['creationTimestamp']
     out, ex = queue(chart, items)
     expect(f, 'the five figures', [(s_['title'], s_['value'], s_['caption'], s_['tone']) for s_ in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']],
-           [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'waiting for your reply', 'pending'),
+           [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'Zendesk is waiting for a reply', 'pending'),
             ('Need attention', '1', 'refused, held or unknown', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
     pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
@@ -821,7 +821,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, obj)
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filed)')
     expect(f, 'filed: sections', ids(root['items']),
-           ['request-detail-header', 'request-detail-pills', 'request-detail-facts', 'request-asked-card', 'request-replies-card'])
+           ['request-detail-header', 'request-detail-pills', 'request-detail-facts', 'request-asked-card', 'request-timeline-card', 'request-replies-card'])
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'detail header (filed)')
     expect(f, 'title is the subject', head['title'], 'Composition authn-crd shows children pending')
     expect(f, 'subtitle gives the Zendesk number', head['subtitle'], 'Zendesk request #48213, filed 2026-11-13 09:32 UTC.')
@@ -843,7 +843,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, zr('zr-a', conditions=[]))
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filing)')
     expect(f, 'filing: the alert, then the rest', ids(root['items']),
-           ['request-detail-header', 'request-detail-pills', 'request-detail-alert', 'request-detail-facts', 'request-asked-card', 'request-replies-card'])
+           ['request-detail-header', 'request-detail-pills', 'request-detail-alert', 'request-detail-facts', 'request-asked-card', 'request-timeline-card', 'request-replies-card'])
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (filing)')
     expect(f, 'filing: says reload, and does not say the state again (the pill does)',
            (al['type'], al['title'], 'Filing' in al['title'] or 'Filing' in al['description']), ('info', 'Reload in a moment to see its Zendesk number', False))
@@ -853,6 +853,18 @@ def check_request_page(chart):
     expect(f, 'filing: the status is the pill\'s alone, and a fact with no value is left out, not drawn as a dash',
            ('Status' in facts, [k for k, v in facts.items() if v in ('', '—')], 'Zendesk #' in facts, 'Updated' in facts), (False, [], False, False))
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
+    # Pending: Zendesk's word, who it waits for, and that replies cannot be sent from here.
+    d, ex, _ = detail(chart, zr('zr-p', conditions=FILED, zid=4821, zstatus='pending', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z',
+                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')))
+    al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
+    expect(f, 'pending: who it waits for, replies cannot be sent', (al['title'], 'support account' in al['description'], 'cannot be read or sent' in al['description'], al['titleKey']),
+           ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request.pending.title'))
+    steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
+    expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
+           [('finish', 'app.service-desk.request.timeline.saved'), ('finish', 'app.service-desk.request.timeline.filed'), ('process', 'app.service-desk.request.timeline.status')])
+    expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
+    cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')
+    expect(f, 'Copy reference copies the portal reference', (cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text']), ('copy', 'zr-p'))
     # Token expired, with a number: last known.
     d, ex, _ = detail(chart, zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending', updated='2026-11-12T16:00:00Z',
                                 html_url='https://acme-retail.zendesk.com/hc/requests/48190'))
@@ -872,7 +884,8 @@ def check_request_page(chart):
     msg = 'create request: 422 Unprocessable Entity: subject is too long'
     d, ex, _ = detail(chart, zr('zr-a', conditions=[cond('Ready', 'False', 'Creating'), cond('Synced', 'False', 'ReconcileError', msg)]))
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (refused)')
-    expect(f, 'refused', (al['type'], al['title'], al['description']), ('error', 'Zendesk refused this request', msg + '. Ask an administrator.'))
+    expect(f, 'refused: one sentence, the provider\'s message behind Details', (al['type'], al['title'], al['description'], al['details'], al['titleKey']),
+           ('error', 'Zendesk refused this request', 'Ask an administrator.', msg + '.', 'app.service-desk.request.refused.title'))
     # An unknown reason: verbatim title.
     d, ex, _ = detail(chart, zr('zr-a', conditions=[cond('Ready', 'False', 'QuotaExceeded2028', 'quota')]))
     expect(f, 'unknown reason is the title', d['alert']['title'], 'Ready=False · QuotaExceeded2028')
