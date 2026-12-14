@@ -2,7 +2,7 @@
 """The composition resource graph (DET-2): drawn only when there is something true to draw, over the chart's OWN jq.
 
 compositions.graphDefs (helm/compositions-page/templates/_graph.tpl) has two sources. DECLARED: a managed ConfigMap labelled krateo.io/topology whose
-topology.yaml (JSON) names nodes and edges, resources joined to nodes by the krateo.io/topology-node annotation; invalid (not JSON, an edge to no node, a repeated
+topology.json (JSON) names nodes and edges, resources joined to nodes by the krateo.io/topology-node annotation; invalid (not JSON, an edge to no node, a repeated
 id, over the caps) gives no graph and a notice. GENERIC: one walker finds what an object names (Ref/Refs keys, serviceName, secretName, claimName, a volume's
 configMap) and keeps an edge only when a sibling of that kind and name exists; a kind taken from a field's name is `inferred`. No edge, no graph.
 Cases: every reference shape, a reference to a sibling that does not exist (no edge), inferred versus stated, the declared path (valid and each way to be invalid),
@@ -28,7 +28,7 @@ JQ = os.environ.get('JQ', 'jq')
 def defs():
     t = open(TPL, encoding='utf-8').read()
     a = t.index('{{- define "compositions.graphDefs" -}}') + len('{{- define "compositions.graphDefs" -}}')
-    return t[a:t.index('{{- end -}}')]
+    return re.sub(r'\{\{/\*.*?\*/\}\}', '', t[a:t.index('{{- end -}}')], flags=re.S)
 
 
 def run(prog, data, body=None):
@@ -38,8 +38,8 @@ def run(prog, data, body=None):
     return json.loads(p.stdout)
 
 
-def obj(kind, name, ns='ns', refs=None, tnode=None, topo=None):
-    return {'rkind': kind, 'rapi': 'v1', 'rname': name, 'rns': ns, 'refs': refs or [], 'tnode': tnode, 'topo': topo}
+def obj(kind, name, ns='ns', refs=None, tnode=None, topo=None, istopo=None):
+    return {'rkind': kind, 'rapi': 'v1', 'rname': name, 'rns': ns, 'refs': refs or [], 'tnode': tnode, 'topo': topo, 'istopo': (topo is not None) if istopo is None else istopo}
 
 
 def row(kind, name, state='healthy', ns='ns'):
@@ -89,17 +89,24 @@ def main():
 
     topo = json.dumps({'nodes': [{'id': 'db', 'label': 'Database'}, {'id': 'app', 'label': 'App'}], 'edges': [{'from': 'db', 'to': 'app', 'relation': 'serves'}]})
     objs = [obj('ConfigMap', 'topo', topo=topo), obj('SQLInstance', 'sql', tnode='db'), obj('Deployment', 'web', tnode='app'), obj('Service', 'web', tnode='app')]
-    rows = [row('SQLInstance', 'sql'), row('Deployment', 'web', 'pending'), row('Service', 'web')]
+    rows = [row('ConfigMap', 'topo'), row('SQLInstance', 'sql'), row('Deployment', 'web', 'pending'), row('Service', 'web')]
     g = run('graphOf(.o; .r)', {'o': objs, 'r': rows})
     check('topology: declared nodes and edges, resources joined by the annotation', (g['source'], g['notice'], [(e['from'], e['to'], e['relation'], e['inferred']) for e in g['edges']]), ('topology', '', [('t:db', 't:app', 'serves', False)]))
     check('topology: a node is labelled, takes its worst member state, and says what is its parent', [(n['name'], n['kind'], n['state'], n['parents']) for n in g['nodes']],
           [('Database', 'SQLInstance', 'done', []), ('App', 'Deployment', 'waiting', ['t:db'])])
     check('topology: the declared graph wins over the references of the same objects', run('graphOf(.o; .r)', {'o': objs + [dep, cm], 'r': rows})['source'], 'topology')
+    # ONLY the composition's own managed children: a labelled ConfigMap of another composition in the same namespace is never read.
+    foreign = [obj('ConfigMap', 'other-topo', topo=topo), obj('SQLInstance', 'sql', tnode='db'), obj('Deployment', 'web', tnode='app')]
+    check('topology: a labelled ConfigMap that is not among this composition\'s managed rows is ignored', run('graphOf(.o; .r)', {'o': foreign, 'r': [row('SQLInstance', 'sql'), row('Deployment', 'web')]}), None)
+    own = run('graphOf(.o; .r)', {'o': foreign, 'r': [row('ConfigMap', 'other-topo'), row('SQLInstance', 'sql'), row('Deployment', 'web')]})
+    check('topology: the same ConfigMap as one of its managed rows is read', own['source'], 'topology')
+    miss = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo='')], 'r': [row('ConfigMap', 'topo')]})
+    check('topology: labelled but the topology.json key is missing or empty: no graph and a notice', (miss['nodes'], miss['notice']), ([], 'invalid'))
     for what, t in (('not JSON', 'nodes: [{id: a}]'), ('an edge to no node', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'zz'}]})),
                     ('a repeated id', json.dumps({'nodes': [{'id': 'a'}, {'id': 'a'}], 'edges': []})), ('no nodes list', json.dumps({'edges': []})),
                     ('over the node cap', json.dumps({'nodes': [{'id': f'n{i}'} for i in range(61)], 'edges': []})),
                     ('over the edge cap', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'a'}] * 201}))):
-        g = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t)], 'r': []})
+        g = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t)], 'r': [row('ConfigMap', 'topo')]})
         check(f'topology invalid ({what}): no graph and a notice, never a half-true one', (g['nodes'], g['edges'], g['notice']), ([], [], 'invalid'))
     # The widgets over the chart's own render.
     with tempfile.TemporaryDirectory() as tmp:

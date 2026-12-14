@@ -2,10 +2,9 @@
   compositions.graphDefs: THE RESOURCE GRAPH of a composition, drawn only when there is something true to draw.
 
   Two sources, in this order, and no graph when neither yields edges:
-    1. DECLARED. A blueprint that wants a graph ships a ConfigMap labelled krateo.io/topology: "true" whose data key topology.yaml holds
+    1. DECLARED. A blueprint that wants a graph ships a ConfigMap labelled krateo.io/topology: "true" whose data key topology.json holds
        {nodes: [{id, label}], edges: [{from, to, relation}]}, and annotates each node's resources with krateo.io/topology-node: <id>. Both render with the
-       composition, so the ConfigMap is among its managed resources and is read as the caller like any other. jq has no YAML parser, so the file must be
-       JSON (valid YAML): one that does not parse, names an edge's end that is no node, repeats a node id, or is over the caps, gives NO graph and a
+       composition, so the ConfigMap is among its managed resources and is read as the caller like any other. The content is JSON (jq has no YAML parser; the Builder generates it): a missing key, one that does not parse, names an edge's end that is no node, repeats a node id, or is over the caps, gives NO graph and a
        notice, never a half-true one.
     2. GENERIC REFERENCES. One walker, no per-kind code: in each managed child's spec it finds the shapes Kubernetes objects use to name a sibling
        (a key ending Ref or Refs holding {name[, kind, namespace]}, serviceName, secretName, claimName, a volume's configMap.name) and keeps an edge
@@ -33,10 +32,13 @@ def graphState($s): ({ healthy: "done", drift: "done", failed: "done", terminal:
 def graphOf($objs; $rows):
   ($objs | map(select((.rkind // "") != "" and (.rname // "") != ""))) as $o
   | def uidOf: "g:" + .rkind + "/" + (.rns // "") + "/" + .rname;
+    def stateRowOf: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) ][0]);
     def stateOf: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) | .state ][0] // "unknown") | graphState(.);
     def exception: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) | .state ][0] // "") | if . == "failed" or . == "terminal" or . == "notFound" then "NotReady" elif . == "drift" then "NotSynced" else "" end;
-    ( [ $o[] | select((.topo // null) != null) | .topo ][0] ) as $topoText
-  | (if $topoText == null then null else (try ($topoText | fromjson) catch "bad") end) as $topo
+    {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
+         two compositions can share a namespace. */}}
+    ( [ $o[] | select((.istopo // false) == true and ((stateRowOf) != null)) | (.topo // "") ][0] ) as $topoText
+  | (if $topoText == null then null elif $topoText == "" then "bad" else (try ($topoText | fromjson) catch "bad") end) as $topo
   | if $topo != null then
       ( if ($topo | type) != "object" or (($topo.nodes // null) | type) != "array" or (($topo.edges // []) | type) != "array" then null
         else ($topo.nodes | map(select(type == "object" and ((.id // null) | type) == "string" and .id != ""))) as $tn

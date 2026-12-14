@@ -186,14 +186,15 @@ spec:
       {{/* phase: the generations for staleCondition, the replica counts for workloadReady, the Job */}}
       {{/* counts for jobReady. Each `?` keeps a kind whose spec/status is not an object from erroring. */}}
       {{/* The graph (compositions.graphDefs, _graph.tpl): each object also says what it names (refs: the generic walker's candidates, bounded), whether it is the
-           declared topology ConfigMap (topo: its topology.yaml text) and which topology node it belongs to (tnode). */}}
+           declared topology ConfigMap (istopo, and topo: its topology.json text) and which topology node it belongs to (tnode). */}}
       filter: >
         {{- include "compositions.graphDefs" . | nindent 8 }}
         [ (.resources // .)
           | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")
           | { rkind: (.kind // ""), rapi: (.apiVersion // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
               refs: refCandidates,
-              topo: (if (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true") then ((.data? // {})["topology.yaml"] // null) else null end),
+              istopo: (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true"),
+              topo: (if (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true") then (((.data? // {})["topology.json"] // "") | tostring) else null end),
               tnode: ((.metadata.annotations? // {})["krateo.io/topology-node"] // null),
               gen: (.metadata.generation? // 0), ogen: (.status.observedGeneration? // null),
               deletionTimestamp: (.metadata.deletionTimestamp? // null),
