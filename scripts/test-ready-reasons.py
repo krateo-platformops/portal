@@ -51,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PAGEHEADER = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'pageheader.composition-detail.yaml')
 RESOURCES = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'restaction.composition-resources.yaml')
+RESOURCES_SHARED = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-resources.tpl')
 DEFS = os.path.join(REPO, 'helm', 'portal', 'templates', '_ready-reasons.tpl')
 STATE = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-state.tpl')
 JQ = os.environ.get('JQ', 'jq')
@@ -328,7 +329,8 @@ def main():
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
     failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS))) + check_pinned(doc, read(DEFS))
                 + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
-                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, '')})
+                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, ''),
+                                                      '_composition-resources.tpl': read(RESOURCES_SHARED).replace(RUNTIME_ARM, '')})
                 + check_actions(actions_defs, tables))
     for f in failures:
         print(f'[FAIL] {f}')
