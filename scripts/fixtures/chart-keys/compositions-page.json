@@ -64,6 +64,15 @@
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
+    ],
+    "Table/table-composition-detail-values dataSource": [
+      "app.compositions.values.changed",
+      "app.compositions.values.empty",
+      "app.compositions.values.none",
+      "app.compositions.values.type",
+      "app.compositions.values.type-list",
+      "app.compositions.values.type-list-required",
+      "app.compositions.values.type-required"
     ]
   },
   "fields": {
@@ -144,7 +153,7 @@
     "Card/card-composition-detail-spec": {
       "collapseLabel": "app.compositions.spec.collapse",
       "expandLabel": "app.compositions.spec.expand",
-      "title": "app.compositions.spec.title"
+      "title": "app.compositions.values.title"
     },
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
@@ -210,6 +219,11 @@
         "app.compositions.status.no-signal"
       ]
     },
+    "Paragraph/composition-detail-values-differ": {
+      "text": [
+        "app.compositions.values.differ"
+      ]
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
@@ -255,6 +269,12 @@
       "columns[5].title": "app.compositions.table.column-coverage",
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"
+    },
+    "Table/table-composition-detail-values": {
+      "columns[0].title": "app.compositions.values.column-value",
+      "columns[1].title": "app.compositions.values.column-type",
+      "columns[2].title": "app.compositions.values.column-current",
+      "columns[3].title": "app.compositions.values.column-default"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",
