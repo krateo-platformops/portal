@@ -215,23 +215,23 @@ def main():
     T = '2026-12-03T10:12:00Z'
     timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
     got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
-    check('stage times: a dated stage carries its time as a {date:} token the browser writes (never English text)', [(g.get('descriptionKey'), g.get('descriptionParams')) for g in (got[0], got[2], got[3])],
-          [('app.compositions.rollout.stage-at', {'at': '{date:' + T + '}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:17:00Z}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:19:00Z}'})])
+    check('stage times: a dated stage carries its time as the item\'s `time` (the browser writes it, localized), and no description', [(g.get('time'), 'description' in g) for g in (got[0], got[2], got[3])],
+          [({'value': T, 'format': 'date'}, False), ({'value': '2026-12-03T10:17:00Z', 'format': 'date'}, False), ({'value': '2026-12-03T10:19:00Z', 'format': 'date'}, False)])
     check('stage times: a finished stage with no time says before tracking, never a time', (got[1].get('descriptionKey'), got[1].get('description')), ('app.compositions.rollout.before-tracking', 'before tracking'))
     check('stage times: a stage not reached has no line', 'descriptionKey' in run(steps, {'rollout': {'stages': [dict(STAGES[0], at=T), dict(STAGES[1], state='pending', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')], 'resources': None, 'lagging': None}})[1], False)
     # core-provider #930's semantics: firstInstallStartedTime is stamped only on a true first install (never a retry), firstInstalledTime when an install succeeds (never an upgrade).
     # So: Installed without Started is possible (the first attempt predates tracking); and in a rare crash window firstInstalledTime stays absent although the install succeeded.
-    desc = lambda stages: [(g.get('descriptionKey'), g.get('description')) for g in run(steps, {'rollout': {'stages': stages, 'resources': None, 'lagging': None}})]  # noqa: E731
+    desc = lambda stages: [(g.get('descriptionKey') or (g.get('time') or {}).get('value'), g.get('description')) for g in run(steps, {'rollout': {'stages': stages, 'resources': None, 'lagging': None}})]  # noqa: E731
     BT = ('app.compositions.rollout.before-tracking', 'before tracking')
     check('stage times: Installed with a time but no Started (the first attempt predates tracking): Installing reads before tracking, Installed its time',
           desc([dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='pending', at='')])[1:3],
-          [BT, ('app.compositions.rollout.stage-at', '{date:2026-12-03T10:17:00Z}')])
+          [BT, ('2026-12-03T10:17:00Z', None)])
     check('stage times: the crash window (Ready, Installed done, firstInstalledTime never written): Installed reads before tracking, never not installed, and Ready keeps its time',
           desc([dict(STAGES[0], at=T), dict(STAGES[1], at='2026-12-03T10:13:00Z'), dict(STAGES[2], at=''), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')])[2:4],
-          [BT, ('app.compositions.rollout.stage-at', '{date:2026-12-03T10:19:00Z}')])
+          [BT, ('2026-12-03T10:19:00Z', None)])
     check('stage times: an install still running has Started dated and nothing under Installed (not reached)',
           [d[0] for d in desc([dict(STAGES[0], at=T), dict(STAGES[1], state='current', at='2026-12-03T10:13:00Z'), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])],
-          ['app.compositions.rollout.stage-at', 'app.compositions.rollout.stage-at', None, None])
+          [T, '2026-12-03T10:13:00Z', None, None])
     check('stage times: a failed install stage is not "before tracking" (it did not finish)', desc([dict(STAGES[0], at=T), dict(STAGES[1], state='failed', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])[1][0], None)
     lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
     check('stage times: the lagging workload line is not overwritten by a time', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')

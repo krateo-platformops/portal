@@ -70,8 +70,7 @@
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.before-tracking",
       "app.compositions.rollout.lagging",
-      "app.compositions.rollout.resources-ready",
-      "app.compositions.rollout.stage-at"
+      "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
