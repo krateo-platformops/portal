@@ -353,7 +353,7 @@ def main():
         print('FAIL control: dropping the unknown branch did not change the unknown case')
 
     # --- every sentence has a catalog key beside it, with its numbers as params (the Marketplace copy reads the same fields)
-    K = 'app.blueprints.contents.'
+    K = 'app.shared.blueprint-contents.'
     kinds = [{'kind': 'Deployment', 'apiVersion': 'apps/v1', 'count': 2}, {'kind': 'Service', 'apiVersion': 'v1', 'count': 1}]
     cases = {
         'none': (None, {'titleKey': K + 'none-title', 'bodyKey': K + 'none-body'}),

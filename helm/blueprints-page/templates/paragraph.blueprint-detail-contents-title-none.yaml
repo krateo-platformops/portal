@@ -17,6 +17,6 @@ spec:
     strong: true
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.blueprints.contents.not-installed-title" elif $s == "empty" then "app.blueprints.contents.empty-title" else "app.blueprints.contents.none-title" end }'
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.shared.blueprint-contents.not-installed-title" elif $s == "empty" then "app.shared.blueprint-contents.empty-title" else "app.shared.blueprint-contents.none-title" end }'
   resourcesRefs:
     items: []

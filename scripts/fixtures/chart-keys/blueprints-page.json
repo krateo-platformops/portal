@@ -1,24 +1,27 @@
 {
   "emitted": {
     "RESTAction/blueprint-detail": [
-      "app.blueprints.contents.empty-body",
-      "app.blueprints.contents.empty-title",
-      "app.blueprints.contents.extra-from",
-      "app.blueprints.contents.extra-kinds",
-      "app.blueprints.contents.extra-not-installed",
-      "app.blueprints.contents.extra-unknown",
-      "app.blueprints.contents.foot-complete",
-      "app.blueprints.contents.foot-omitted",
-      "app.blueprints.contents.foot-stale",
-      "app.blueprints.contents.none-body",
-      "app.blueprints.contents.none-title",
-      "app.blueprints.contents.not-installed-body",
-      "app.blueprints.contents.not-installed-title",
-      "app.blueprints.contents.unknown-body",
-      "app.blueprints.contents.unknown-hint",
-      "app.blueprints.contents.unknown-title"
+      "app.shared.blueprint-contents.empty-body",
+      "app.shared.blueprint-contents.empty-title",
+      "app.shared.blueprint-contents.extra-from",
+      "app.shared.blueprint-contents.extra-kinds",
+      "app.shared.blueprint-contents.extra-not-installed",
+      "app.shared.blueprint-contents.extra-unknown",
+      "app.shared.blueprint-contents.foot-complete",
+      "app.shared.blueprint-contents.foot-omitted",
+      "app.shared.blueprint-contents.foot-stale",
+      "app.shared.blueprint-contents.none-body",
+      "app.shared.blueprint-contents.none-title",
+      "app.shared.blueprint-contents.not-installed-body",
+      "app.shared.blueprint-contents.not-installed-title",
+      "app.shared.blueprint-contents.unknown-body",
+      "app.shared.blueprint-contents.unknown-hint",
+      "app.shared.blueprint-contents.unknown-title"
     ]
   },
+  "emittedPrefixes": [
+    "app.shared."
+  ],
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -45,10 +48,10 @@
     },
     "Card/card-blueprint-detail-contents": {
       "extra": [
-        "app.blueprints.contents.extra-from",
-        "app.blueprints.contents.extra-kinds",
-        "app.blueprints.contents.extra-not-installed",
-        "app.blueprints.contents.extra-unknown"
+        "app.shared.blueprint-contents.extra-from",
+        "app.shared.blueprint-contents.extra-kinds",
+        "app.shared.blueprint-contents.extra-not-installed",
+        "app.shared.blueprint-contents.extra-unknown"
       ],
       "title": "app.blueprints.detail.contents-title"
     },
@@ -105,34 +108,34 @@
     },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [
-        "app.blueprints.contents.empty-body",
-        "app.blueprints.contents.none-body",
-        "app.blueprints.contents.not-installed-body",
-        "app.blueprints.contents.unknown-body"
+        "app.shared.blueprint-contents.empty-body",
+        "app.shared.blueprint-contents.none-body",
+        "app.shared.blueprint-contents.not-installed-body",
+        "app.shared.blueprint-contents.unknown-body"
       ]
     },
     "Paragraph/blueprint-detail-contents-foot": {
       "text": [
-        "app.blueprints.contents.foot-complete",
-        "app.blueprints.contents.foot-omitted",
-        "app.blueprints.contents.foot-stale"
+        "app.shared.blueprint-contents.foot-complete",
+        "app.shared.blueprint-contents.foot-omitted",
+        "app.shared.blueprint-contents.foot-stale"
       ]
     },
     "Paragraph/blueprint-detail-contents-hint": {
       "text": [
-        "app.blueprints.contents.unknown-hint"
+        "app.shared.blueprint-contents.unknown-hint"
       ]
     },
     "Paragraph/blueprint-detail-contents-title-none": {
       "text": [
-        "app.blueprints.contents.empty-title",
-        "app.blueprints.contents.none-title",
-        "app.blueprints.contents.not-installed-title"
+        "app.shared.blueprint-contents.empty-title",
+        "app.shared.blueprint-contents.none-title",
+        "app.shared.blueprint-contents.not-installed-title"
       ]
     },
     "Paragraph/blueprint-detail-contents-title-unknown": {
       "text": [
-        "app.blueprints.contents.unknown-title"
+        "app.shared.blueprint-contents.unknown-title"
       ]
     },
     "Paragraph/blueprint-impact-hint": {

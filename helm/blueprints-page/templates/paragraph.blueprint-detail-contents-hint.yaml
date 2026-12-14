@@ -17,6 +17,6 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.blueprints.contents.unknown-hint" }'
+      expression: '${ "app.shared.blueprint-contents.unknown-hint" }'
   resourcesRefs:
     items: []
