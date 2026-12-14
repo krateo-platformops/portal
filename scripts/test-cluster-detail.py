@@ -272,7 +272,7 @@ def check_each_reason(chart):
                (al['descriptionKey'], al['descriptionParams']['name'], al['descriptionParams']['stale']), (f'app.clusters.diagnosis.{KEBAB[reason]}-description', 'prod-us', 3))
         page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(), f'page ({reason})')
         expect(f, f'{reason}: the page leads with the diagnosis',
-               ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-diagnosis-card', 'cluster-detail-top',
+               ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-diagnosis', 'cluster-detail-top',
                                     'cluster-detail-blueprints-card', 'cluster-detail-compositions-card'])
     # The Secret named in the text is the one the target names, not a guess.
     t = [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, reason='CredentialsUnreadable', secret='my-kc', secret_ns='team-secrets', key='kc.yaml')]
@@ -312,11 +312,9 @@ def check_the_diagnosis_carries_its_buttons(chart):
         out, _ = run(chart, targets, cds, comps, patch=patch)
         what = f'{reason}, patch {"refused" if patch is SAR_NO else "allowed or unknown"}'
         expect(f, f'{what}: the actions', out['diagnosis']['actions'], {'edit': want_edit, 'ask': want_ask})
-        card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(), f'diagnosis card ({what})')
-        expect(f, f'{what}: the card is the alert, then its actions', ids(card['items']), ['cluster-detail-diagnosis', 'cluster-detail-diagnosis-actions'])
-        row = widget_data(chart, 'Flex', 'cluster-detail-diagnosis-actions', out, ex(), f'diagnosis actions ({what})')
+        al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis alert ({what})')
         want = (['cluster-detail-diagnosis-edit'] if want_edit else []) + ['cluster-detail-diagnosis-ask']
-        expect(f, f'{what}: the buttons', ids(row['items']), want)
+        expect(f, f'{what}: the buttons are INSIDE the alert (actions, frontend B5)', ids(al['actions']), want)
     # The Down cause no one can name asks Agentiko; it has no sentence about it any more.
     out, _ = run(chart, *down_fleet(reason='Down', msg='the cluster is down'))
     expect(f, 'no row says, in words, "Ask Agentiko to diagnose it."', any('Ask Agentiko' in r for r in out['diagnosis']['rows']), False)
@@ -326,8 +324,8 @@ def check_the_diagnosis_carries_its_buttons(chart):
     # Waiting for the first probe is not a fault: no buttons, the card is the alert alone.
     out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
     expect(f, 'not probed yet: no buttons', out['diagnosis']['actions'], {'edit': False, 'ask': False})
-    card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(name='edge-milan'), 'diagnosis card (not probed)')
-    expect(f, 'not probed yet: the card is the alert alone', ids(card['items']), ['cluster-detail-diagnosis'])
+    al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='edge-milan'), 'diagnosis alert (not probed)')
+    expect(f, 'not probed yet: the alert has no actions', al['actions'], [])
     # A cluster being retired cannot have its credentials edited.
     out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, reason='CredentialsUnreadable', deleting=True)])
     expect(f, 'being retired: no Edit credentials', out['diagnosis']['actions']['edit'], False)
@@ -384,7 +382,7 @@ def check_a_target_that_is_the_hub(chart):
     al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='self'), 'diagnosis (TargetIsHub)')
     expect(f, 'the Alert draws it', (al['type'], al['titleKey'], al['tag']), ('warning', 'app.clusters.diagnosis.target-is-hub-title', 'TargetIsHub'))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='self'), 'page (TargetIsHub)')
-    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis-card'])
+    expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis'])
     out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
     expect(f, 'an older core-provider: no diagnosis', (out['diagnosis']['show'], out['cause']), (False, ''))
     return f
