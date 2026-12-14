@@ -237,6 +237,14 @@ def main():
     check('the block, converging with counts: the evidence line is there too', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], True)
     check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)
     hl = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', path), data)  # noqa: E731
+    # DET-1 item: a Ready composition's headline says since when, by time tokens the browser writes (never an age computed here).
+    hlk = lambda data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', 'textKey'), data)  # noqa: E731
+    hlp = lambda data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', 'textParams'), data)  # noqa: E731
+    since = '2026-12-03T11:00:00Z'
+    ready_h = {'rollout': {'headlineKey': 'app.compositions.rollout.ready', 'headlineParams': {}}, 'composition': {'readySince': since}}
+    check('headline: Ready since a time says so, as tokens', (hlk(ready_h), hlp(ready_h)), ('app.compositions.rollout.ready-since', {'since': '{date:' + since + '}', 'age': '{age:' + since + '}'}))
+    check('headline: Ready with no known time is the plain word', hlk(dict(ready_h, composition={'readySince': ''})), 'app.compositions.rollout.ready')
+    check('headline: a degraded or converging one keeps its own words, never "running since"', hlk(dict(ready_h, rollout={'headlineKey': 'app.compositions.rollout.ready-degraded', 'headlineParams': {}})), 'app.compositions.rollout.ready-degraded')
     check('headline: a catalog message with its counts, in the secondary tone', (hl('textKey', {'rollout': {'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'headlineParams': {'ready': 1, 'total': 2}}}),
           next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging', {'ready': 1, 'total': 2}, 'secondary'))
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.

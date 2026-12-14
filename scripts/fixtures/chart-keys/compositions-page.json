@@ -11,6 +11,9 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.ready"
+    ],
     "RESTAction/composition-detail": [
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -227,7 +230,8 @@
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
-        "app.compositions.rollout.ready"
+        "app.compositions.rollout.ready",
+        "app.compositions.rollout.ready-since"
       ]
     },
     "Paragraph/composition-detail-status-evidence": {
