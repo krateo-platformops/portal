@@ -1,0 +1,47 @@
+{{/* "SINCE YOUR PREVIOUS SIGN-IN" (operator dashboard, under the guide): what arrived and what cleared since the person's previous sign-in, counted by
+     restaction.dashboard-since from the records' own timestamps. Nothing is drawn without a previous sign-in (a first login, no record), or when no record type could be
+     read. A previous sign-in time that is refused or unreadable draws a one-line note instead. Read-only: nothing is written. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-since
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-since
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - listies
+    vertical: true
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.state == "refused" or .state == "unreadable") then [ { resourceRefId: "dashboard-since-note" } ] elif (.since // null) == null then [] elif ((.since.incidents // null) == null and (.since.proposals // null) == null) then [] else [ { resourceRefId: "dashboard-since-title" }, { resourceRefId: "dashboard-since-list" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-since-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-since-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-since-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-since-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-since-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-since-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

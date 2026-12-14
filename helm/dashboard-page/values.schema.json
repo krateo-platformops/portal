@@ -162,6 +162,19 @@
           "type": "boolean"
         }
       }
+    },
+    "loginTimes": {
+      "title": "loginTimes",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where authn records each person's sign-in times: one ConfigMap per person in this namespace, named `login-times-` and the first 16 hex characters of the SHA-256 of their username (the layout ConfigMap's hash), with `previousLogin` and `lastLogin` (RFC 3339, UTC; `previousLogin` is empty on a first login). The person may only `get` it. \"Since your previous sign-in\" on the dashboard reads it as the person. MUST match authn's chart value for the same namespace. No schema default: the default lives here.",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The namespace that holds the per-person login-times ConfigMaps."
+        }
+      }
     }
   },
   "type": "object"

@@ -1,6 +1,13 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Listy/dashboard-since-list dataSource": [
+      "app.dashboard.since.incidents-cleared",
+      "app.dashboard.since.incidents-new",
+      "app.dashboard.since.nothing",
+      "app.dashboard.since.proposals-decided",
+      "app.dashboard.since.proposals-new"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-not-checked",
       "app.dashboard.strip.detail-reviews",
@@ -332,6 +339,15 @@
     },
     "Paragraph/dashboard-scope-managed": {
       "text": "app.dashboard.first-visit.scope-managed"
+    },
+    "Paragraph/dashboard-since-note": {
+      "text": [
+        "app.dashboard.since.refused",
+        "app.dashboard.since.unreadable"
+      ]
+    },
+    "Paragraph/dashboard-since-title": {
+      "text": "app.dashboard.since.title"
     },
     "Result/dashboard-first-visit-empty-result": {
       "subTitle": [

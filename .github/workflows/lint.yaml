@@ -1426,6 +1426,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # The dashboard's "Since your previous sign-in" line, read-only: the person's login-times ConfigMap (get-only, stamped by authn), what arrived and cleared after
+      # previousLogin counted from the records' own timestamps, and what each state draws, every sentence by catalog key.
+      - name: Dashboard since your previous sign-in, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-since.py
+
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
       - name: Composition not found / not readable, over the chart's own jq
