@@ -231,7 +231,7 @@ def owner_checks(docs, program, failures):
     for st in ('notfound', 'forbidden', 'notread'):
         check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
-    check('the off button is disabled and says why', (off['disabled'], bool(off['tooltipKey']), 'actions' in off), (True, True, False))
+    check('the off button is disabled and says why', (off['disabled'], bool(off['tooltipKey']), off['clickActionId']), (True, True, 'none'))
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
     pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
