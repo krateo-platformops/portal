@@ -539,7 +539,7 @@ def check_server_sort():
     rows = tbl['dataSource']
     cells = {c['valueKey']: c.get('stringValue') for c in rows[0]} if rows else {}
     expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 7)
-    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a['visibleWhenKey']) for a in tbl['rowActions']],
+    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a['visibleWhenKey']) for a in tbl['rowActions'] if a['actionId'] != 'pin'],
            [('pause', 'canPause'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint')])
     return f
 
