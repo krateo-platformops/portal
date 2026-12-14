@@ -18,6 +18,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: "Welcome, {displayName}"
+    titleKey: app.dashboard.first-visit.title
     subtitle: This is your own space on the platform.
     subtitleKey: app.dashboard.first-visit.subtitle
     allowedResources:
