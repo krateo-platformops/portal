@@ -1,6 +1,6 @@
 {{/* The three-step trail of the public request flow (SH-P1): Your details, Confirm your email, Approval. It tells the
      person there are two more steps after this one and who acts in each. The steps are the flow the chart already
-     implements; this page is step 2. Static on purpose: a page-level widget cannot follow the form's own result state. */}}
+     implements; this page is step 2. It follows the Form's Result through `resultCurrent` (needs the frontend that ships it). */}}
 kind: Steps
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,6 +11,8 @@ metadata:
 spec:
   widgetData:
     current: 1
+    {{/* While the Form on this page shows its Result (the request was sent / filed), the trail moves to step 3 (frontend Steps resultCurrent). */}}
+    resultCurrent: 2
     size: small
     items:
       - title: Your details
