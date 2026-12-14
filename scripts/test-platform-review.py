@@ -476,7 +476,7 @@ def check_run_review_now(chart):
     expect(f, 'header actions', [i['resourceRefId'] for i in w['reviews-header-actions']['items']],
            ['reviews-ask-agentiko', 'reviews-run-now'])
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': 'Completed', 'caption': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'caption': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
     act = w['reviews-run-now']['actions']['rest'][0]
     body = act['payload']
@@ -1064,11 +1064,11 @@ def check_overview_figures(chart):
     expect(f, 'a partial last run: orange (its run row\'s colour), highlighted', last(w), (RUN_COLOURS['PartiallyCompleted'], True))
     out, w = ov(chart, runs='ERROR:dial tcp: i/o timeout')
     expect(f, 'runs unread: "—", in orange, highlighted', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': '', 'caption': 'could not be read', 'tone': 'unread', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'caption': 'could not be read', 'captionKey': 'app.reviews.stats.unread', 'tone': 'unread', 'route': '',
             'color': 'orange', 'highlight': True})
     out, w = ov(chart, runs={'items': []})
     expect(f, 'no run yet: "—", said, neutral', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': '', 'caption': 'no review has run yet', 'tone': 'none', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'caption': 'no review has run yet', 'captionKey': 'app.reviews.stats.no-run', 'tone': 'none', 'route': '',
             'color': '', 'highlight': False})
     expect(f, 'the tiles navigate to their route', tpl.get('navigateTo'), '{route}')
     ex = {'q': 'a', 'view': 'table', 'range': '30d', 'kind': 'Alert', 'today': '1', 'state': 'merged'}

@@ -118,12 +118,12 @@ spec:
     | ((($in.view // "") | tostring) == "table") as $tableView
     # The state chips, in the order they are drawn: what needs someone first.
     | [ { key: "open", label: "Open", phases: ["Proposed", "PrOpen"] },
-        { key: "proposed", label: "Waiting for a decision", phases: ["Proposed"] },
-        { key: "propen", label: "Change request open", phases: ["PrOpen"] },
-        { key: "merged", label: "Merged", phases: ["Merged"], windowed: true },
-        { key: "rejected", label: "Rejected", phases: ["Rejected"], windowed: true },
-        { key: "failed", label: "Failed", phases: ["Failed"] },
-        { key: "all", label: "All", phases: ["Proposed", "PrOpen", "Merged", "Rejected", "Failed"] } ] as $states
+        { key: "proposed", label: "Waiting for a decision", labelKey: "app.reviews.state.waiting", phases: ["Proposed"] },
+        { key: "propen", label: "Change request open", labelKey: "app.reviews.state.change-open", phases: ["PrOpen"] },
+        { key: "merged", label: "Merged", labelKey: "app.reviews.state.merged", phases: ["Merged"], windowed: true },
+        { key: "rejected", label: "Rejected", labelKey: "app.reviews.state.rejected", phases: ["Rejected"], windowed: true },
+        { key: "failed", label: "Failed", labelKey: "app.reviews.state.failed", phases: ["Failed"] },
+        { key: "all", label: "All", labelKey: "app.reviews.state.all", phases: ["Proposed", "PrOpen", "Merged", "Rejected", "Failed"] } ] as $states
     # The default state is the view's: Waiting for a decision on the Summary, All on the Full list (?view=table shows
     # everything unless a state was picked). A route leaves its view's default out of the URL; the
     # view switch (reviews-view) keeps ?state= as the URL named it, so a picked state survives the switch and an
@@ -236,18 +236,19 @@ spec:
     | ([ $matchedAll[] | select(.phase == "Proposed" and .f.today == "1") ] | length) as $newToday
     | ([ $matchedAll[] | select(.phase == "Proposed" and .oldestAt != "") | .oldestAt ] | sort | .[0] // "") as $oldestWaiting
     | ([ $allRows[] | select(.phase == "Proposed" and .oldestAt != "") | .oldestAt ] | sort | .[0] // "") as $oldestWaitingAll
-    | ([ { title: "Waiting for a decision", value: $counts.proposed,
+    | ([ { title: "Waiting for a decision", titleKey: "app.reviews.stats.waiting", value: $counts.proposed,
           caption: (if $oldestWaiting != "" then "oldest waiting: {age:" + $oldestWaiting + "}"
                     elif $newToday > 0 then ($newToday | tostring) + " new today" else "no change request yet" end),
-          captionKey: (if $oldestWaiting != "" then "app.reviews.stats.oldest" else null end), captionParams: { when: ("{age:" + $oldestWaiting + "}") }, tone: "Proposed", key: "proposed" },
-        { title: "Change request open", value: $counts.propen, caption: "waiting for its merge", tone: "PrOpen", key: "propen" },
-        { title: "Merged", value: $counts.merged, caption: ("decided in " + $rangeText), captionKey: ({ "24h": "app.reviews.stats.decided-24h", "7d": "app.reviews.stats.decided-7d", "30d": "app.reviews.stats.decided-30d" }[$range]), tone: "Merged", key: "merged" },
-        { title: "Rejected", value: $counts.rejected, caption: ("decided in " + $rangeText), captionKey: ({ "24h": "app.reviews.stats.decided-24h", "7d": "app.reviews.stats.decided-7d", "30d": "app.reviews.stats.decided-30d" }[$range]), tone: "Rejected", key: "rejected" } ]
-      | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else { title, value: (.value | tostring), caption, captionKey, captionParams, tone, route: stateHref(.key) } end)
-      | . + [ (if $rerr != "" then { title: "Last run (all kinds)", value: "", caption: "could not be read", tone: "unread", route: "" }
-               elif $last == null then { title: "Last run (all kinds)", value: "", caption: "no review has run yet", tone: "none", route: "" }
+          captionKey: (if $oldestWaiting != "" then "app.reviews.stats.oldest" elif $newToday > 0 then "app.reviews.stats.new-today" else "app.reviews.stats.no-change" end),
+          captionParams: { when: ("{age:" + $oldestWaiting + "}"), count: $newToday }, tone: "Proposed", key: "proposed" },
+        { title: "Change request open", titleKey: "app.reviews.stats.change-open", value: $counts.propen, caption: "waiting for its merge", captionKey: "app.reviews.stats.waiting-merge", tone: "PrOpen", key: "propen" },
+        { title: "Merged", titleKey: "app.reviews.stats.merged", value: $counts.merged, caption: ("decided in " + $rangeText), captionKey: ({ "24h": "app.reviews.stats.decided-24h", "7d": "app.reviews.stats.decided-7d", "30d": "app.reviews.stats.decided-30d" }[$range]), tone: "Merged", key: "merged" },
+        { title: "Rejected", titleKey: "app.reviews.stats.rejected", value: $counts.rejected, caption: ("decided in " + $rangeText), captionKey: ({ "24h": "app.reviews.stats.decided-24h", "7d": "app.reviews.stats.decided-7d", "30d": "app.reviews.stats.decided-30d" }[$range]), tone: "Rejected", key: "rejected" } ]
+      | map(if $failed then { title, titleKey, value: "", caption: "could not be read", captionKey: "app.reviews.stats.unread", tone: "unread", route: "" } else { title, titleKey, value: (.value | tostring), caption, captionKey, captionParams, tone, route: stateHref(.key) } end)
+      | . + [ (if $rerr != "" then { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: "", caption: "could not be read", captionKey: "app.reviews.stats.unread", tone: "unread", route: "" }
+               elif $last == null then { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: "", caption: "no review has run yet", captionKey: "app.reviews.stats.no-run", tone: "none", route: "" }
                else ($last.status.phase // "Pending") as $lp
-                 | { title: "Last run (all kinds)", value: $lp,
+                 | { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: $lp,
                      caption: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when | .[11:])), tone: $lp, route: ("/reviews/runs/" + $last.metadata.name) } end) ]
     # Colour marks an exception (portal.tileDefs): a last run that Failed (red) or PartiallyCompleted
     # (orange) is highlighted. A proposal waiting, a change request open, merged or rejected is work,
@@ -344,7 +345,7 @@ spec:
         counts: $counts,
         stats: $stats,
         chips: ((fx_chips("/reviews"; $p; $facets)) as $fc | (if $q != "" then [ { label: ("Search: " + ($qraw | if length > 40 then .[0:39] + "…" else . end)), href: fx_href("/reviews"; fx_set($p; "q"; "")), removable: true } ] else [] end) as $sc | (if ($sc | length) == 0 then $fc elif ($fc | length) == 0 then $sc + [ { label: "Clear all", href: fx_href("/reviews"; [ $p[] | select(.[0] == "projects") ]) } ] else $fc[0:-1] + $sc + [ $fc[-1] ] end)),
-        stateChips: [ $states[] | select(.key != "open") | { label, labelKey: (if .key == "proposed" then "app.reviews.state.waiting" else null end), count: ($counts[.key] // 0), active: (.key == $sel),
+        stateChips: [ $states[] | select(.key != "open") | { label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel),
                                     route: stateHref(.key) } ],
         todayToggle: ([ $facets[] | select(.key == "today") ][0] as $t
                       | { show: $t.show, active: any($t.active[]; . == "1"),

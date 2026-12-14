@@ -3,11 +3,26 @@
     "RESTAction/platform-reviews": [
       "app.reviews.card.body",
       "app.reviews.card.cta",
+      "app.reviews.state.all",
+      "app.reviews.state.change-open",
+      "app.reviews.state.failed",
+      "app.reviews.state.merged",
+      "app.reviews.state.rejected",
       "app.reviews.state.waiting",
+      "app.reviews.stats.change-open",
       "app.reviews.stats.decided-24h",
       "app.reviews.stats.decided-30d",
       "app.reviews.stats.decided-7d",
-      "app.reviews.stats.oldest"
+      "app.reviews.stats.last-run",
+      "app.reviews.stats.merged",
+      "app.reviews.stats.new-today",
+      "app.reviews.stats.no-change",
+      "app.reviews.stats.no-run",
+      "app.reviews.stats.oldest",
+      "app.reviews.stats.rejected",
+      "app.reviews.stats.unread",
+      "app.reviews.stats.waiting",
+      "app.reviews.stats.waiting-merge"
     ]
   },
   "fields": {
