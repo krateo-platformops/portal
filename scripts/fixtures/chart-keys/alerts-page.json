@@ -35,7 +35,15 @@
     "Button/alerts-ask-agentiko": {
       "label": "app.alerts.header.ask-agentiko"
     },
+    "Button/alerts-empty-ask": {
+      "label": "app.alerts.empty.ask"
+    },
+    "Button/alerts-empty-new": {
+      "disabledReason": "app.alerts.header.new-denied",
+      "label": "app.alerts.header.new"
+    },
     "Button/alerts-new": {
+      "disabledReason": "app.alerts.header.new-denied",
       "label": "app.alerts.header.new"
     },
     "Card/alert-create-form-card": {
@@ -87,6 +95,9 @@
     },
     "PageHeader/alerts-page-header": {
       "title": "app.alerts.header.title"
+    },
+    "Paragraph/alerts-empty-intro": {
+      "text": "app.alerts.empty.intro"
     },
     "Paragraph/alerts-range-label": {
       "text": "app.alerts.toolbar.range-label"

@@ -64,6 +64,23 @@ spec:
       continueOnError: true
       errorKey: incidentsError
       filter: '[ (.incidents.items // [])[] | { alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), state: (.status.state // "Analyzing"), at: (.spec.triggeredAt // .metadata.creationTimestamp // "") } ]'
+    {{/* WHERE THE CALLER MAY CREATE AN ALERT (ALR-2): the namespaces they may create alerts in, the list the
+         create form offers (alert-formdef's `namespaces`, the same userAccessFilter). New alert is drawn
+         disabled, with the reason, when it is empty. A read that failed leaves New alert enabled: the form
+         and the apiserver still decide, and a failed probe must not lock an admin out. */}}
+    - name: createNamespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: createNamespacesError
+      userAccessFilter:
+        verb: create
+        group: observability.krateo.io
+        resourcesFrom: '["alerts"]'
+        namespaceFrom: .metadata.name
+      filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
@@ -242,5 +259,9 @@ spec:
         readError: $err,
         readCause: $readCause,
         projects: $projects,
+        # False only when the namespaces the caller may create alerts in were read and there are none.
+        canCreate: (($in.createNamespacesError // null) != null or (($in.createNamespaces // []) | length) > 0),
+        # The empty state's "Ask Agentiko to suggest alerts": the page, with a prompt that asks for first alerts, not for a review.
+        suggestAskHref: ("/alerts?ask=" + ("Suggest the first alerts for this platform: what to watch (the telemetry query), the threshold and comparison, and the evaluation interval for each, grounded in the services that run here. Create the ones I confirm." | @uri)),
         viewAskHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($viewPrompt | @uri))
       }

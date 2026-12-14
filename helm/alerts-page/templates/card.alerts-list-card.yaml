@@ -23,13 +23,14 @@ spec:
     - listies
     - tables
     - paragraphs
+    - flexes
     - segmenteds
     items:
     - resourceRefId: alerts-status-chips
     - resourceRefId: alerts-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "alerts-status-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "alerts-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "alerts-status-chips" } ] + (if .failed or (.matched // 0) == 0 then (if (.failed | not) and (.total // 0) == 0 and (.q // "") == "" then [ { resourceRefId: "alerts-empty-intro" }, { resourceRefId: "alerts-empty-actions" } ] else [ { resourceRefId: "alerts-empty" } ] end) elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: alerts-view
@@ -61,4 +62,16 @@ spec:
       name: alerts-empty
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: alerts-empty-intro
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-empty-intro
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: alerts-empty-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-empty-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
