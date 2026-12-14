@@ -96,6 +96,9 @@ def main():
         return {'metadata': meta, 'spec': {'threshold': 1, 'interval': interval},
                 'status': {'state': state, 'hyperdxAlertId': 'h', 'stateSince': '2026-12-01T10:00:00Z', 'okSince': '2026-12-01T10:00:00Z'}}
 
+    nev = jq(lst, {'alerts': {'items': [{'metadata': {'name': 'n1', 'namespace': 'krateo-alerts'}, 'spec': {'threshold': 1}, 'status': {'state': 'OK'}}]}, 'incidents': [], 'status': 'all'})
+    if nev['rows'][0]['tagParams'] != {'state': 'not_evaluated', 'paused': 'false'}:
+        f.append(f'a not evaluated card: {nev["rows"][0]["tagParams"]}')
     inc = [{'alert': 'a1', 'state': 'Open', 'at': '2026-12-14T10:00:00Z'}, {'alert': 'a1', 'state': 'Open', 'at': '2026-12-14T11:00:00Z'}]
     out = jq(lst, {'alerts': {'items': [alert('a1'), alert('a2', 'OK'), alert('a3', 'PENDING', True, '1h')]}, 'incidents': inc, 'status': 'all'})
     for s in out['stats']:
@@ -116,6 +119,9 @@ def main():
         f.append(f'a chip without a key: {[c["label"] for c in out["chips"] if not c.get("labelKey")]}')
     r1 = next(r for r in out['rows'] if r['routeName'] == 'a1')
     r3 = next(r for r in out['rows'] if r['routeName'] == 'a3')
+    # an ICU select key is an identifier: a hyphen makes the whole message unparseable and the literal shows (found in the Italian shots)
+    if any('-' in str(v) for r in out['rows'] for v in r['tagParams'].values()):
+        f.append('a tag param holds a hyphen: it is a select key')
     if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or r3['tagParams'] != {'state': 'pending', 'paused': 'true'}:
         f.append(f'card state: {r1["tagParams"]}, {r3["tagParams"]}')
     if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != '5m' or r1['detailParams']['sep'] != 'yes':

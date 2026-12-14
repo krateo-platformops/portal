@@ -168,7 +168,7 @@ spec:
                     else "" end) as $s
                    | ([ $s, (if .interval != "" then "every " + .interval else empty end) ] | map(select(. != "")) | join(" · ")))
         # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
-        | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: .stateKey, paused: (.paused | tostring) }
+        | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: (.stateKey | gsub("-"; "_")), paused: (.paused | tostring) }
         | .detail = .foot | .detailKey = "app.alerts.cards.foot"
         | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
                                          elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
