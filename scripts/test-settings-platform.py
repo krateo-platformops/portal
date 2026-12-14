@@ -370,6 +370,13 @@ def check_portal_card_is_read_from_the_portal_and_frontend_compositions():
     got = rows(read({**ALL, 'frontend': off}), 'portal')
     expect(f, 'switched', {k: got[k] for k in ('Agentiko', 'Voice input', 'Live refresh', 'Change provenance')},
            {'Agentiko': 'Off', 'Voice input': 'On', 'Live refresh': 'Off', 'Change provenance': 'Off'})
+    # Both key families, in the frontend's order: AGENTIKO_ wins when present (an empty string is present), else AUTOPILOT_.
+    fam = lambda cfg: (lambda g: (g['Agentiko'], g['Voice input']))(rows(read({**ALL, 'frontend': comp({'config': cfg})}), 'portal'))
+    expect(f, 'AGENTIKO_ keys alone', fam({'AGENTIKO_API_BASE_URL': 'https://gw.example', 'AGENTIKO_VOICE_TRANSCRIBE_URL': 'https://gw.example/stt'}), ('On', 'On'))
+    expect(f, 'AGENTIKO_AVAILABLE false switches it off', fam({'AGENTIKO_API_BASE_URL': 'https://gw.example', 'AGENTIKO_AVAILABLE': 'false'}), ('Off', 'Off'))
+    expect(f, 'AUTOPILOT_ keys alone still read', fam({'AUTOPILOT_API_BASE_URL': 'https://gw.example', 'AUTOPILOT_VOICE_TRANSCRIBE_URL': 'https://gw.example/stt'}), ('On', 'On'))
+    expect(f, 'both: AGENTIKO_ wins (an empty endpoint is present, so Off)', fam({'AGENTIKO_API_BASE_URL': '', 'AUTOPILOT_API_BASE_URL': 'https://old.example'}), ('Off', 'Off'))
+    expect(f, 'both: AGENTIKO_ available wins over AUTOPILOT_ false', fam({'AGENTIKO_AVAILABLE': 'true', 'AUTOPILOT_AVAILABLE': 'false', 'AGENTIKO_API_BASE_URL': 'https://gw.example'})[0], 'On')
     # Live refresh and provenance are ON unless switched off: an unset key is the default, on.
     got = rows(read({**ALL, 'frontend': comp({'config': {}})}), 'portal')
     expect(f, 'unset keys are the defaults', (got['Live refresh'], got['Change provenance'], got['Agentiko']), ('On', 'On', 'Off'))
