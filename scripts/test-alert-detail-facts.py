@@ -162,6 +162,23 @@ def main():
     if not href.startswith('/alerts/team-a/a1?ask='):
         f.append(f'askHref: {href[:60]!r}')
 
+    # 5. Severity (the CRD's optional spec.severity, mirrored by alert-provider in status.severity): a pill in the list, a fact on the detail.
+    sev = alert(dict(specs[0], severity='Low'), {'severity': 'High'})
+    if row(sev).get('severity') != 'High' or row(alert(dict(specs[0], severity='Critical'))).get('severity') != 'Critical' or row(alert(specs[0])).get('severity') != '':
+        f.append('the row\'s severity is not status.severity, else spec.severity, else empty')
+    if [x['value'] for x in page(sev).get('facts', []) if x['label'] == 'Severity'] != ['High'] or any(x['label'] == 'Severity' for x in page(alert(specs[0])).get('facts', [])):
+        f.append('the Severity fact')
+    table = get(docs, 'Table', 'obs-alerts')['spec']
+    if 'severity' not in [c['valueKey'] for c in table['widgetData']['columns']]:
+        f.append('no Severity column')
+    cells = jq(template(table['widgetDataTemplate'][0]['expression']), {'rows': [dict(row(sev), name='a', routeNs='n', routeName='a'), dict(row(alert(specs[0])), name='b', routeNs='n', routeName='b')]})
+    got = [next(c for c in r if c['valueKey'] == 'severity') for r in cells]
+    if (got[0].get('kind'), got[0].get('stringValue'), got[0].get('color')) != ('tag', 'High', 'orange') or got[1].get('stringValue') != '—':
+        f.append(f'the severity cells: {got}')
+    layout = [r['fields'] for r in get(docs, 'Form', 'alert-create')['spec']['widgetData']['fieldLayout']]
+    if ['severity'] not in layout:
+        f.append(f'the create form does not place severity: {layout}')
+
     for x in f:
         print(f'FAIL  {x}')
     print(f'{"PASS" if not f else "FAIL"}: one sentence in the list and the detail; last checked; the Console says why; Ask stays on the alert ({len(f)} failure(s))')

@@ -258,6 +258,7 @@ spec:
         # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
         facts: ([ (if $firesWhen != "" then { label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } else empty end),
+                  (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
                   (if $iw != null then { label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } else empty end),
                   (if $observed != "" then { label: "Last checked", labelKey: "app.alerts.detail.fact-last-checked", value: $observed, format: "ago" } else empty end),
                   (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },

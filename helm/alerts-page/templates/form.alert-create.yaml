@@ -50,6 +50,7 @@ spec:
       - fields: [__alert_name__, __alert_namespace__]
       - fields: [displayName]
       - fields: [interval, threshold]
+      - fields: [severity]
     buttonConfig:
       primary:
         label: Create alert

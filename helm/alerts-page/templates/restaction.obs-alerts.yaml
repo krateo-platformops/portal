@@ -138,6 +138,8 @@ spec:
         routeName: (.metadata.name // ""),
         # The rule in words, the detail page's "Fires when" (alerts.firesWhenDefs): the list's Fires when column.
         firesWhen: firesWhenOf,
+        # The alert's severity (Critical, High, Medium, Low), as alert-provider mirrors it in status.severity, else the spec's; "" when none.
+        severity: ((.status.severity // .spec.severity // "") | tostring),
         routeNs: (.metadata.namespace // "{{ $.Release.Namespace }}"),
         description: .spec.description,
         threshold: ((.spec.threshold // 0) | tostring),
