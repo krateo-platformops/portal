@@ -36,6 +36,10 @@
         "app.service-desk.request-unreachable.title"
       ]
     },
+    "Button/request-add-note": {
+      "disabledReason": "app.service-desk.request-note.disabled",
+      "label": "app.service-desk.request-note.label"
+    },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
     },
