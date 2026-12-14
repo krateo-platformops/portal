@@ -24,7 +24,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "cluster-detail-diagnosis" } ]
-        + (if ((.diagnosis.actions.edit // false) or (.diagnosis.actions.ask // false)) then [ { resourceRefId: "cluster-detail-diagnosis-actions" } ] else [] end) }
+        + (if ((.diagnosis.actions.edit // false) or (.diagnosis.actions.recheck // false) or (.diagnosis.actions.ask // false)) then [ { resourceRefId: "cluster-detail-diagnosis-actions" } ] else [] end) }
   resourcesRefs:
     items:
       - id: cluster-detail-diagnosis

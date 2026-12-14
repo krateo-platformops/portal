@@ -25,6 +25,7 @@ spec:
     variant: outlined
     extraVariant: tag
     extraStatus: gold
+    extraRefId: cluster-detail-compositions-open
     items:
       - resourceRefId: cluster-detail-compositions
   widgetDataTemplate:
@@ -34,6 +35,12 @@ spec:
       expression: '${ if (.stale // false) then "status may be stale" else "" end }'
   resourcesRefs:
     items:
+      - id: cluster-detail-compositions-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-compositions-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: cluster-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: cluster-detail-compositions

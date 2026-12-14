@@ -94,6 +94,8 @@ spec:
               pc: (.status.projectedCredentials // null),
               seedReason: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).reason // ""),
               seedMsg: (([ .status.conditions[]? | select(.type == "SeedOwnership") ] | first // {}).message // ""),
+              probeRequested: ((.metadata.annotations // {})["core.krateo.io/probe-requested-at"] // ""),
+              probeAnswered: (.status.lastProbeRequest // ""),
               abandonReason: ((.metadata.annotations // {})["core.krateo.io/abandon-projected-credentials"] // ""),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
@@ -207,6 +209,7 @@ spec:
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.usedByDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "clusters.diagnosisDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
@@ -249,15 +252,7 @@ spec:
     # THE CAUSE. The structured reason wins; failing that, the two message prefixes an older core-provider
     # writes; failing that, the cluster is simply Down with whatever message there is. VersionTooOld is
     # Ready False on a HEALTHY connection, so it is a cause only when the connection is not Down.
-    | (if ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "TargetIsHub")) then $reason
-       elif $down and ($msg | startswith("cannot build target clients")) then "CredentialsUnreadable"
-       elif $down and ($msg | startswith("target discovery failed")) then "DiscoveryFailed"
-       elif $down then "Down"
-       elif $below then "VersionTooOld"
-       # Nothing recorded at all: no connection state, no reason, no probe. Registered a moment ago, or
-       # core-provider has not reached it. Said as a fact (no probe has run), never as a failure.
-       elif $found and $health == "unknown" and $tconn == "" and $reason == "" and ($t.probed // "") == "" then "NotProbed"
-       else "" end) as $cause
+    | diagnosisCause($reason; $msg; $down; $below; ($found and $health == "unknown" and $tconn == "" and $reason == "" and ($t.probed // "") == "")) as $cause
     | ($t.secretRef // "") as $sref
     | ($t.secretNamespace // "") as $sns
     # PROJECTED CREDENTIALS: the condition reason first; the field only explains it.
@@ -283,30 +278,26 @@ spec:
         "CredentialsUnreadable": { type: "error", title: ("The kubeconfig Secret for " + $n + " cannot be used"),
           what: ("core-provider could not build a client from " + $secret + ", so it never contacted the cluster."),
           who: "whoever manages the Secret or its ExternalSecret",
-          rows: [ ("Check the Secret exists in " + (if $sns != "" then $sns else "the namespace named on this page" end) + "."),
-                  ("Check it holds the key " + $skey + ", and that the key holds a kubeconfig (or the Secret holds a token and a server)."),
+          rows: [ ("Check it holds the key " + $skey + ", and that the key holds a kubeconfig (or the Secret holds a token and a server)."),
                   "If an ExternalSecret writes it, check that it is Ready." ] },
         "AuthFailed": { type: "error", title: ("The cluster rejected the credential for " + $n),
           what: ("The cluster answered, but did not accept the identity in " + $secret + "."),
           who: "the cluster owner",
-          rows: [ "The token or certificate may have expired. If an ExternalSecret renews it, check that it is Ready.",
-                  "Check the identity still holds the RBAC a remote target needs." ] },
+          rows: [ "Check the identity still holds the RBAC a remote target needs." ] },
         "Unreachable": { type: "error", title: (($n) + " cannot be reached"),
           what: "The probe reached no working API server.",
           who: "the cluster owner or the network team",
-          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
-                  "Check the cluster's authorized networks allow this platform's egress address.",
+          rows: [ "Check the cluster's authorized networks allow this platform's egress address.",
                   ("If the Secret was rotated, check " + $secret + " still holds a valid credential.") ] },
         "DiscoveryFailed": { type: "error", title: ($n + " could not be probed"),
           what: "The probe got no usable answer from the cluster: the API server was unreachable or it refused the credential, and this version of core-provider does not say which.",
           who: "the cluster owner",
-          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
-                  "Check the cluster's authorized networks allow this platform's egress address.",
+          rows: [ "Check the cluster's authorized networks allow this platform's egress address.",
                   "Check the credential has not expired." ] },
         "Down": { type: "error", title: ($n + " is Down"),
           what: (if $msg == "" then "core-provider marked the cluster Down and recorded no reason." else "core-provider marked the cluster Down." end),
           who: "the cluster owner",
-          rows: [ "Read the message under Details." ] },
+          rows: [] },
         "NotProbed": { type: "info", title: ($n + " is registered. Waiting for its first probe."),
           what: "No probe has run yet. core-provider probes a new cluster within seconds. Reload this page to see Healthy, or what to fix.",
           who: "",
@@ -314,18 +305,18 @@ spec:
         "TargetIsHub": { type: "warning", title: ($n + " is this platform's own cluster"),
           what: (($n) + " points at the cluster this platform runs on, so it is not a remote target. The connection is healthy, but core-provider will not deploy to it as one."),
           who: "whoever registered it",
-          rows: [ "Deploy here with a local blueprint: leave the blueprint's cluster as This platform (hub).",
-                  "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again." ] },
+          rows: [ "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again." ] },
         "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
           what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
           who: "the cluster owner",
-          rows: [ "Upgrade the cluster to Kubernetes 1.36 or later." ] }
+          rows: [] }
       }[$cause] // null) as $dx
     | { show: ($found and $dx != null),
         type: ($dx.type // "error"),
         title: ($dx.title // ""),
         description: (if $dx == null then "" elif $dx.who == "" then $dx.what else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
-        rows: ($dx.rows // []),
+        # The first step is the one the cluster's card on /clusters says too (firstStep), then this cause's others.
+        rows: (if $dx == null then [] else (([ firstStep($cause; $sns) ] | map(select(. != ""))) + ($dx.rows // [])) end),
         details: (if $dx != null then $msg else "" end),
         tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end),
         # The buttons under the alert. Edit credentials only where the credential is the cause and the caller may
@@ -333,7 +324,13 @@ spec:
         # the apiserver still refuses a write the caller may not make). Ask Agentiko for every diagnosis that is a
         # fault; "waiting for the first probe" is not one.
         actions: { edit: ($found and ($cause | IN("CredentialsUnreadable", "AuthFailed")) and shown(.mayPatch) and ($deleting | not)),
-                   ask: ($found and $dx != null and $dx.type != "info") } } as $diagnosis
+                   ask: ($found and $dx != null and $dx.type != "info"),
+                   # Re-check now: a fault that a fix can clear, for a caller who may patch the target. A cluster that is below the
+                   # floor or is the platform itself is not cleared by a probe, so it has none.
+                   recheck: ($found and ($cause | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "DiscoveryFailed", "Down")) and shown(.mayPatch) and ($deleting | not)),
+                   # The request core-provider has not answered yet: the annotation the page wrote is not what status.lastProbeRequest
+                   # echoes (core-provider#921). Said as a state of the button, never as a verdict on the cluster.
+                   recheckPending: (($t.probeRequested // "") != "" and ($t.probeRequested // "") != ($t.probeAnswered // "")) } } as $diagnosis
     # SEED OWNERSHIP: exceptions only. The reason is read, never the message's wording; the message is shown whole.
     | (($t.seedReason // "")) as $seedR
     | (($t.seedMsg // "")) as $seedM

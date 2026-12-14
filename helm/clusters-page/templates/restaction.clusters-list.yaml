@@ -91,6 +91,7 @@ spec:
           | { name: .metadata.name,
               namespace: (.metadata.namespace // ""),
               secretRef: (.spec.kubeconfigRef.name // ""),
+              secretNamespace: (.spec.kubeconfigRef.namespace // ""),
               usedBy: (.status.usedBy // null),
               conn: (.status.connectionStatus // ""),
               version: (.status.version // ""),
@@ -182,8 +183,8 @@ spec:
   {{/* list, counts            the registry as the Ask prompt and older readers know it; */}}
   {{/* rows, cards, matched    the clusters in view (the ?health= chip, the ?q= search), for the Table */}}
   {{/* and the cards; */}}
-  {{/* chips, stats            the toolbar and the figures, over the clusters the search leaves; */}}
-  {{/* byHealth, downLongest   the side cards; */}}
+  {{/* stats                  the figures, which are also the filter (the picked one is outlined), over the clusters the search leaves; */}}
+  {{/* downLongest             the side card; */}}
   {{/* partial, unavailable    the warning and the sentence that replaces the page; */}}
   {{/* emptyTitle, emptyText   the sentence for a registry with nothing in it or a chip with nothing; */}}
   {{/* failed, readError       when the targets read itself failed: under continueOnError an absent */}}
@@ -213,6 +214,7 @@ spec:
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     {{- include "portal.usedByDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "clusters.diagnosisDefs" . | nindent 4 }}
     def chips: [
       { key: "attention", label: "Needs attention", noun: "clusters that need attention" },
       { key: "down", label: "Down", noun: "clusters that are Down" },
@@ -262,6 +264,9 @@ spec:
         | ((($t.reason // "") == "VersionTooOld") or ($version | belowFloor)) as $below
         | ([ $cmAt[] | select(.at.found and (.at.hub | not) and .at.name == $name and .at.ns == $t.namespace) | .uid ] | unique) as $uids
         | ($t.msg // "") as $msg
+        | diagnosisCause(($t.reason // ""); $msg; ($tconn == "Down"); $below; ($health == "unknown" and $tconn == "" and ($t.reason // "") == "" and (($t.probed // "") == ""))) as $cause
+        | firstStep($cause; ($t.secretNamespace // "")) as $step
+        | ($cause | IN("CredentialsUnreadable", "AuthFailed")) as $credCause
         | ($t.probed // "") as $probed
         | ($t.since // "") as $since
         # WHY, one short label and, when there is more to say, the full text for the tooltip. A
@@ -297,6 +302,9 @@ spec:
             probed: $probed,
             downSince: (if $health == "failed" and $tconn == "Down" and $t.ready == "False" then $since else "" end),
             why: $why,
+            cause: $cause,
+            step: $step,
+            credentialCause: $credCause,
             href: ("/clusters/" + $t.namespace + "/" + $name) } ]
        | sort_by([.rank, .name, .namespace])) as $all
     # What the caller may not list leaves no trace in the list. The one evidence there is: a blueprint
@@ -400,40 +408,44 @@ spec:
                      else "No cluster to show." end),
         emptyText: (if $failed or ($shown | length) > 0 then ""
                     elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. Clusters you may not list are not counted here."
-                    elif ($valid | not) then "The health in this page’s address is not one a cluster can have. Choose a chip above, or All to see every cluster."
+                    elif ($valid | not) then "The health in this page’s address is not one a cluster can have. Choose a tile above, or Show all to see every cluster."
                     elif $q != "" and $total == 0 then "Clear the search to see every cluster."
-                    elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Choose All to see it." else "Every cluster here is Healthy. Choose All to see them." end)
-                    elif $total == 1 then "1 cluster has another health. Choose All to see it."
-                    else ($total | tostring) + " clusters have another health. Choose All to see them." end),
+                    elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Use Show all to see it." else "Every cluster here is Healthy. Use Show all to see them." end)
+                    elif $total == 1 then "1 cluster has another health. Use Show all to see it."
+                    else ($total | tostring) + " clusters have another health. Use Show all to see them." end),
         askHref: ("/clusters?ask=" + ($prompt | @uri)),
-        chips: (chips | map({ label: .label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key) })),
+        # The clusters the picked state leaves out, and the route that shows them all: "Show all" under the list.
+        hidden: (if $valid and $sel != "all" then ($total - ($shown | length)) else 0 end),
+        showAllRoute: href("all"),
         # The five figures, over the clusters the search leaves. A state tile opens the list filtered
         # to its state (its chip's route); Compositions remote is a total and is plain. Colour marks an
         # exception (portal.tileDefs), highlighted above 0 only: Down red, and Compositions remote
         # orange while some of them are on a Down cluster. A count that could not be read is an empty
         # value (a muted "—") captioned "could not be read", never a 0.
         stats: ([
-          { title: "Clusters", value: ($total | tostring), caption: ("in " + n($namespaces; "namespace"; "namespaces")), tone: "total", key: "all" },
-          { title: "Healthy", value: ($ok | length | tostring),
-            caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe {ago:" + ($oldest | todate) + "}") end),
-            tone: "healthy", key: "healthy" },
+          { title: "Needs attention", value: ($counts.attention | tostring), caption: (if $counts.attention == 0 then "none need attention" else "Down or Unknown" end), tone: "attention", key: "attention" },
           { title: "Down", value: ($down | length | tostring),
             caption: (if ($down | length) == 0 then "none down" else (($down[0:2] | map(.name) | join(", ")) + (if ($down | length) > 2 then " and " + (($down | length) - 2 | tostring) + " more" else "" end)) end),
             tone: "down", key: "down" },
           { title: "Unknown", value: ($unk | length | tostring), caption: (if ($unk | length) == 0 then "none unknown" else "never probed" end), tone: "unknown", key: "unknown" },
+          { title: "Healthy", value: ($ok | length | tostring),
+            caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe {ago:" + ($oldest | todate) + "}") end),
+            tone: "healthy", key: "healthy" },
           (if $cmFailed then { title: "Compositions remote", value: "", caption: "could not be read", tone: "unread", key: "" }
            else { title: "Compositions remote", value: ($remote | tostring),
                   caption: (if $remoteDown > 0 then ($remoteDown | tostring) + " on a Down cluster" elif $remote == 0 then "none on a cluster" else "none on a Down cluster" end),
                   tone: (if $remoteDown > 0 then "remoteDown" else "remote" end), key: "" } end) ]
-          | map({ title, value, caption, tone, route: (if .key == "" then "" else href(.key) end) })
-          | map(tilePaint({ down: "red", remoteDown: "orange" }; {}))),
+          | map({ title, value, caption, tone, key, route: (if .key == "" then "" else href(.key) end) })
+          | map(tilePaint({ down: "red", remoteDown: "orange" }; {}))
+          # The picked state is the outlined tile: the tiles ARE the filter, there is no second row of chips.
+          | map(. + { highlight: (.highlight or (.key != "" and .key == $sel)), selected: (.key != "" and .key == $sel) } | del(.key))),
         # What the Table draws: a cell each, the Why label carrying its full text.
         rows: ($shown | map(del(.uids))),
         cards: [ $shown[] | {
           name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
-          foot: .why.label } ],
-        byHealth: ([ { health: "Healthy", count: ($ok | length) }, { health: "Down", count: ($down | length) }, { health: "Unknown", count: ($unk | length) } ] | map(select(.count > 0))),
+          foot: .why.label,
+          next: (if .step != "" then "Next: " + .step else "" end) } ],
         # The five clusters Down the longest: since Ready went False when the target says so, else
         # since the last probe. Each row names how long and how many compositions are on it.
         downLongest: ([ $down[] | . + { since: (if .downSince != "" then .downSince elif .probed != "" then .probed else "" end) } ]
