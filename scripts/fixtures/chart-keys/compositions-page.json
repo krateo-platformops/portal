@@ -246,7 +246,12 @@
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
         "app.compositions.resources-graph.declared",
-        "app.compositions.resources-graph.invalid",
+        "app.compositions.resources-graph.invalid-missing",
+        "app.compositions.resources-graph.invalid-not-json",
+        "app.compositions.resources-graph.invalid-repeated-id",
+        "app.compositions.resources-graph.invalid-shape",
+        "app.compositions.resources-graph.invalid-too-big",
+        "app.compositions.resources-graph.invalid-unknown-node",
         "app.compositions.resources-graph.references"
       ]
     },

@@ -16,6 +16,6 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.graph.notice // "") == "invalid" then "app.compositions.resources-graph.invalid" elif (.graph.source // "") == "topology" then "app.compositions.resources-graph.declared" else "app.compositions.resources-graph.references" end }'
+      expression: '${ if (.graph.notice // "") == "invalid" then ({ "missing": "app.compositions.resources-graph.invalid-missing", "not-json": "app.compositions.resources-graph.invalid-not-json", "shape": "app.compositions.resources-graph.invalid-shape", "repeated-id": "app.compositions.resources-graph.invalid-repeated-id", "too-big": "app.compositions.resources-graph.invalid-too-big", "unknown-node": "app.compositions.resources-graph.invalid-unknown-node" }[.graph.why // "shape"] // "app.compositions.resources-graph.invalid-shape") elif (.graph.source // "") == "topology" then "app.compositions.resources-graph.declared" else "app.compositions.resources-graph.references" end }'
   resourcesRefs:
     items: []

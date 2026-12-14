@@ -15,7 +15,8 @@
   refCandidates: input a fetched object (the whole object); output [{name, ns, kind, inferred, key}].
   graphOf($objs; $rows): $objs the fetched objects as the resources stage shapes them ({rkind, rapi, rname, rns, refs, tnode, topo}), $rows the
   composition's rows (for each node's state). Output null (no graph) or {source, nodes: [{uid, kind, name, namespace, label, state, parents}], edges: [{from, to, inferred, relation}], notice}.
-  The notice is "invalid" only for a declared topology that was refused. Defs only: no single quote and no hash.
+  A declared topology that cannot be read (missing, not JSON, wrong shape, a repeated id, over the caps, an edge to no node) does NOT hide real references: the graph is then the
+  references graph (null when it has no edges) with notice "invalid" and `why` (missing, not-json, shape, repeated-id, too-big, unknown-node). Defs only: no single quote and no hash.
 */}}
 {{- define "compositions.graphDefs" -}}
 def refKindOf($key): ($key | sub("(KeyRef|Refs|Ref)$"; "")) | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end;
@@ -37,35 +38,42 @@ def graphOf($objs; $rows):
     def exception: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) | .state ][0] // "") | if . == "failed" or . == "terminal" or . == "notFound" then "NotReady" elif . == "drift" then "NotSynced" else "" end;
     {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
          two compositions can share a namespace. */}}
-    ( [ $o[] | select((.istopo // false) == true and ((stateRowOf) != null)) | (.topo // "") ][0] ) as $topoText
+    {{/* THE REFERENCES GRAPH, always computed: it is the graph when no topology is declared, and the fallback when the declared one cannot be read (the author's mistake
+         must not hide real references). Null when no reference reaches a sibling. */}}
+    ( [ $o[] | . as $src | ((.refs // [])[]
+          | . as $r | [ $o[] | select(.rkind == $r.kind and .rname == $r.name and ($r.ns == "" or .rns == $r.ns or (.rns // "") == "") and (uidOf != ($src | uidOf))) ] | .[0:1][]
+          | { from: uidOf, to: ($src | uidOf), inferred: $r.inferred, relation: $r.key }) ]
+        | unique_by([.from, .to]) | .[0:200] ) as $edges
+  | ( if ($edges | length) == 0 then null
+      else ( [ $edges[] | .from, .to ] | unique ) as $used
+        | { source: "refs", notice: "", why: "", edges: $edges,
+            nodes: ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) | { uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception } ] | .[0:60]
+                     | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ] }) ) } end ) as $refg
+    {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
+         two compositions can share a namespace. */}}
+  | ( [ $o[] | select((.istopo // false) == true and ((stateRowOf) != null)) | (.topo // "") ][0] ) as $topoText
   | (if $topoText == null then null elif $topoText == "" then "bad" else (try ($topoText | fromjson) catch "bad") end) as $topo
-  | if $topo != null then
-      ( if ($topo | type) != "object" or (($topo.nodes // null) | type) != "array" or (($topo.edges // []) | type) != "array" then null
+  | if $topo == null then $refg
+    else
+      ( if $topoText == "" then { why: "missing" }
+        elif $topo == "bad" then { why: "not-json" }
+        elif ($topo | type) != "object" or (($topo.nodes // null) | type) != "array" or (($topo.edges // []) | type) != "array" then { why: "shape" }
         else ($topo.nodes | map(select(type == "object" and ((.id // null) | type) == "string" and .id != ""))) as $tn
           | ($tn | map(.id)) as $ids
-          | if ($tn | length) != ($topo.nodes | length) or (($ids | unique | length) != ($ids | length)) or ($tn | length) > 60 or (($topo.edges // []) | length) > 200
-               or any(($topo.edges // [])[]; . as $ed | ($ed | type) != "object" or (($ids | index($ed.from // "")) == null) or (($ids | index($ed.to // "")) == null)) then null
+          | if ($tn | length) != ($topo.nodes | length) then { why: "shape" }
+            elif ($ids | unique | length) != ($ids | length) then { why: "repeated-id" }
+            elif ($tn | length) > 60 or (($topo.edges // []) | length) > 200 then { why: "too-big" }
+            elif any(($topo.edges // [])[]; . as $ed | ($ed | type) != "object" or (($ids | index($ed.from // "")) == null) or (($ids | index($ed.to // "")) == null)) then { why: "unknown-node" }
             else { tn: $tn, te: ($topo.edges // []) } end
         end ) as $ok
-      | if $ok == null then { source: "topology", nodes: [], edges: [], notice: "invalid" }
+      | if $ok.why != null then (($refg // { source: "refs", edges: [], nodes: [] }) + { notice: "invalid", why: $ok.why })
         else
           ( $ok.tn | map(. as $n | ([ $o[] | select((.tnode // "") == $n.id) ]) as $mem
               | { uid: ("t:" + $n.id), kind: (($mem[0].rkind) // "Group"), name: ((($n.label // "") | tostring) | if . == "" then $n.id else . end), namespace: (($mem[0].rns) // ""),
                   label: (($n.label // "") | tostring), state: (if ($mem | length) == 0 then "unknown" else ([ $mem[] | stateOf ] | if any(. == "unreadable") then "unreadable" elif any(. == "waiting") then "waiting" elif any(. == "unknown") then "unknown" else "done" end) end),
                   exception: ([ $mem[] | exception | select(. != "") ] | .[0] // "") } ) ) as $nodes
-          | { source: "topology", nodes: ($nodes | map(. as $n | . + { parents: [ ($ok.te[] | select(("t:" + .to) == $n.uid) | ("t:" + .from)) ] })),
-              edges: ($ok.te | map({ from: ("t:" + .from), to: ("t:" + .to), inferred: false, relation: ((.relation // "") | tostring) })), notice: "" }
-        end
-    else
-      ( [ $o[] | . as $src | ((.refs // [])[]
-          | . as $r | [ $o[] | select(.rkind == $r.kind and .rname == $r.name and ($r.ns == "" or .rns == $r.ns or (.rns // "") == "") and (uidOf != ($src | uidOf))) ] | .[0:1][]
-          | { from: uidOf, to: ($src | uidOf), inferred: $r.inferred, relation: $r.key }) ]
-        | unique_by([.from, .to]) | .[0:200] ) as $edges
-      | if ($edges | length) == 0 then null
-        else ( [ $edges[] | .from, .to ] | unique ) as $used
-          | { source: "refs", notice: "", edges: $edges,
-              nodes: ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) | { uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception } ] | .[0:60]
-                       | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ] }) ) }
+          | { source: "topology", notice: "", why: "", nodes: ($nodes | map(. as $n | . + { parents: [ ($ok.te[] | select(("t:" + .to) == $n.uid) | ("t:" + .from)) ] })),
+              edges: ($ok.te | map({ from: ("t:" + .from), to: ("t:" + .to), inferred: false, relation: ((.relation // "") | tostring) })) }
         end
     end;
 {{- end -}}

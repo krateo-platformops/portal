@@ -101,13 +101,18 @@ def main():
     own = run('graphOf(.o; .r)', {'o': foreign, 'r': [row('ConfigMap', 'other-topo'), row('SQLInstance', 'sql'), row('Deployment', 'web')]})
     check('topology: the same ConfigMap as one of its managed rows is read', own['source'], 'topology')
     miss = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo='')], 'r': [row('ConfigMap', 'topo')]})
-    check('topology: labelled but the topology.json key is missing or empty: no graph and a notice', (miss['nodes'], miss['notice']), ([], 'invalid'))
-    for what, t in (('not JSON', 'nodes: [{id: a}]'), ('an edge to no node', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'zz'}]})),
-                    ('a repeated id', json.dumps({'nodes': [{'id': 'a'}, {'id': 'a'}], 'edges': []})), ('no nodes list', json.dumps({'edges': []})),
-                    ('over the node cap', json.dumps({'nodes': [{'id': f'n{i}'} for i in range(61)], 'edges': []})),
-                    ('over the edge cap', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'a'}] * 201}))):
+    check('topology: labelled but the topology.json key is missing or empty: no graph (no references either) and a notice saying why', (miss['nodes'], miss['notice'], miss['why']), ([], 'invalid', 'missing'))
+    cases = (('not JSON', 'nodes: [{id: a}]', 'not-json'), ('an edge to no node', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'zz'}]}), 'unknown-node'),
+             ('a repeated id', json.dumps({'nodes': [{'id': 'a'}, {'id': 'a'}], 'edges': []}), 'repeated-id'), ('no nodes list', json.dumps({'edges': []}), 'shape'),
+             ('over the node cap', json.dumps({'nodes': [{'id': f'n{i}'} for i in range(61)], 'edges': []}), 'too-big'),
+             ('over the edge cap', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'a'}] * 201}), 'too-big'))
+    for what, t, why in cases:
         g = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t)], 'r': [row('ConfigMap', 'topo')]})
-        check(f'topology invalid ({what}): no graph and a notice, never a half-true one', (g['nodes'], g['edges'], g['notice']), ([], [], 'invalid'))
+        check(f'topology invalid ({what}): no references either, so no graph; a notice saying why', (g['nodes'], g['edges'], g['notice'], g['why']), ([], [], 'invalid', why))
+        # the author's mistake must not hide real references: the references graph is drawn, with the notice
+        g2 = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t), dep, cm], 'r': [row('ConfigMap', 'topo'), row('Deployment', 'api'), row('ConfigMap', 'api-cfg')]})
+        check(f'topology invalid ({what}): falls back to the real references, with the notice', (g2['source'], g2['notice'], g2['why'], [(e['from'], e['to']) for e in g2['edges']]),
+              ('refs', 'invalid', why, [('g:ConfigMap/ns/api-cfg', 'g:Deployment/ns/api')]))
     # The widgets over the chart's own render.
     with tempfile.TemporaryDirectory() as tmp:
         import shutil
@@ -133,8 +138,8 @@ def main():
     check('row: the card only with something to say (nodes, or a refused topology); a null graph draws nothing', (rw(graph), rw(None), rw({'notice': 'invalid', 'nodes': []}), rw({'notice': '', 'nodes': []})),
           (['card-composition-detail-resources-graph'], [], ['card-composition-detail-resources-graph'], []))
     nt = lambda g: run(prog('Paragraph', 'composition-detail-resources-graph-note', 'textKey'), {'graph': g}, body='')  # noqa: E731
-    check('note: declared, references, refused', (nt({'source': 'topology'}), nt({'source': 'refs'}), nt({'source': 'topology', 'notice': 'invalid'})),
-          ('app.compositions.resources-graph.declared', 'app.compositions.resources-graph.references', 'app.compositions.resources-graph.invalid'))
+    check('note: declared, references, and a refused topology by its reason', (nt({'source': 'topology'}), nt({'source': 'refs'}), nt({'source': 'refs', 'notice': 'invalid', 'why': 'not-json'}), nt({'notice': 'invalid', 'why': 'unknown-node'})),
+          ('app.compositions.resources-graph.declared', 'app.compositions.resources-graph.references', 'app.compositions.resources-graph.invalid-not-json', 'app.compositions.resources-graph.invalid-unknown-node'))
     print(f'composition graph: {bad} failure(s)')
     return 1 if bad else 0
 
