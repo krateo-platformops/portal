@@ -20,6 +20,7 @@ spec:
     extraVariant: tag
     extra: "Live"
     extraStatus: success
+    items: []
   widgetDataTemplate:
   - forPath: extra
     expression: '${ if .stage >= 1 then "Live" else "Off" end }'
