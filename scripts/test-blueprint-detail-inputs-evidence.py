@@ -202,14 +202,20 @@ def main():
     # --- Krateo certified (the catalog contract): certified:"true" on the entry; support-until; absent means not certified / unknown ---
     cert_entry = dict(ENTRY, certified='true', annotations=dict(ENTRY['annotations'], **{'krateo.io/support-until': '2027-06-30'}))
     kc = run(entry=cert_entry)
-    check('certified: the Krateo certified and Support window rows lead the panel', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-support', 'evidence-level'], 'certified'))
+    check('certified: the Krateo certified row leads the panel (no support window: certified is supported for good)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-level', 'evidence-validated'], 'certified'))
     check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
-    check('certified without support-until: no support row (unknown)', [r['titleKey'].rsplit('.', 1)[1] for r in run(entry=dict(ENTRY, certified='true'))['evidence']['rows']][:2], ['evidence-krateo', 'evidence-level'])
+    check('a support-until annotation draws nothing', [r['titleKey'] for r in kc['evidence']['rows'] if 'support' in r['titleKey']], [])
     check('the level row says Krateo certified for a certified blueprint', next(r['label'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level')), 'Krateo certified')
     check('certified: "false" or another value is not certified', run(entry=dict(ENTRY, certified='false'))['evidence']['level'], 'approved')
     nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
-    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-support', 'evidence-contract']))
+    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-contract']))
 
+    # --- the sandbox criterion for a reader who cannot read the rollout ConfigMap: visible to platform admins, never a failure ---
+    hid = run(rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])['evidence']
+    sb = next(r for r in hid['rows'] if r['titleKey'].endswith('evidence-sandbox'))
+    check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
+    check('and the level is not claimed as Community', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-level')), 'Not shown to you')
+    check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
           ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))
