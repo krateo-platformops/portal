@@ -28,3 +28,4 @@ marketplace:
 # @schema
 onboarding:
   recordsNamespace: krateo-blueprint-records
+  grantEvidenceRead: false
