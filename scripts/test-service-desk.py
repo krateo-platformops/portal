@@ -761,6 +761,20 @@ def check_create_ref_is_in_the_target_namespace(chart):
     return f
 
 
+def check_empty_keys(chart):
+    f = []
+    cases = [('invalid', {'state': 'bogus'}, mixed()), ('mine', {'state': 'mine', 'username': 'nobody@example.test'}, mixed()),
+             ('attention', {'state': 'attention'}, [zr('zr-ok', conditions=FILED, zid=1, zstatus='open')])]
+    for kind, ex, items in cases:
+        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'claude-user1@krateo.io'))
+        res = widget(chart, 'Result', 'service-desk-empty', out, extras, f'empty ({kind})')
+        expect(f, f'{kind}: the sentence is named by key', (out['emptyKind'], res['titleKey'].startswith('app.service-desk.empty-')), (kind, True))
+    out, extras = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
+    res = widget(chart, 'Result', 'service-desk-empty', out, extras, 'empty (active, one solved)')
+    expect(f, 'active empty with one request: its own body', (out['emptyKind'], res['subTitleKey']), ('active-one', 'app.service-desk.empty-active.body-one'))
+    return f
+
+
 def check_form_submit(chart):
     f = []
     values = {'subject': 'Raise the CPU quota in payments-staging to 24 cores', 'description': 'The quota caps requests.cpu at 16.',
@@ -1104,7 +1118,7 @@ def check_against_the_served_crds(chart):
 
 
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

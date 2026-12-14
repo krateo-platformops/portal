@@ -22,10 +22,24 @@ spec:
   widgetData:
     status: info
     title: No Zendesk requests yet.
+    subTitle: ""
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.emptyTitle // "") != "" then .emptyTitle else "No Zendesk requests yet." end }'
-    - forPath: subTitle
-      expression: '${ .emptyText // "" }'
+    {{/* Named by catalog key, one literal per key (lint-chart-keys); zendesk-requests' emptyTitle/emptyText are the
+         same sentences in English, for the prompt and the tests. */}}
+    - forPath: titleKey
+      expression: >-
+        ${ { "invalid": "app.service-desk.empty-invalid.title", "search": "app.service-desk.empty-search.title", "none": "app.service-desk.empty-none.title",
+             "active-one": "app.service-desk.empty-active.title", "active-all": "app.service-desk.empty-active.title", "solved": "app.service-desk.empty-solved.title",
+             "mine": "app.service-desk.empty-mine.title", "attention": "app.service-desk.empty-attention.title",
+             "status-one": "app.service-desk.empty-status.title", "status-many": "app.service-desk.empty-status.title" }[.emptyKind // ""] // "" }
+    - forPath: titleParams
+      expression: '${ .emptyParams // {} }'
+    - forPath: subTitleKey
+      expression: >-
+        ${ { "invalid": "app.service-desk.empty-invalid.body", "search": "app.service-desk.empty-search.body", "none": "app.service-desk.empty-none.body",
+             "active-one": "app.service-desk.empty-active.body-one", "active-all": "app.service-desk.empty-active.body-all", "solved": "app.service-desk.empty-solved.body",
+             "mine": "app.service-desk.empty-mine.body", "status-one": "app.service-desk.empty-status.body-one", "status-many": "app.service-desk.empty-status.body-many" }[.emptyKind // ""] // "" }
+    - forPath: subTitleParams
+      expression: '${ .emptyParams // {} }'
   resourcesRefs:
     items: []
