@@ -9,7 +9,7 @@ Checked over the chart as rendered:
   1. THE PREVIEW is on the create form, keyed, and uses only the form's own fields (where, thresholdType, threshold, interval);
      its comparison words are the detail page's (alert-detail's "Fires when"), for every thresholdType the detail page knows, so
      the form and the page never say two things about one rule.
-  2. THE DRAFTS BUTTON counts the key the form saves under: obs-alerts' draftOwner equals alert-formdef's initialValues.__owner
+  2. THE DRAFTS BUTTON counts the key the form saves under: alert-draft-owner's draftOwner equals alert-formdef's initialValues.__owner
      for the same username (also an odd one, and none), the Button declares identityContext username and reads it, and sits in the
      header before New alert.
 ALERTS_CHART=<origin/main's chart> is the control: it fails there.
@@ -115,16 +115,16 @@ def main():
             f.append(f'preview says {sel.get(tt)!r} for {tt}, the detail page says {w!r}')
 
     # 2. The drafts Button.
-    ra = get(docs, 'RESTAction', 'obs-alerts')['spec']['filter']
+    ra = get(docs, 'RESTAction', 'alert-draft-owner')['spec']['filter']
     formdef = get(docs, 'RESTAction', 'alert-formdef')['spec']['filter']
     for user in ('ada', 'ada@example.com', 'CN=Ada Admin/O=x', None):
         data = {} if user is None else {'username': user}
-        got = jq(ra, dict({'alerts': {'items': []}, 'incidents': []}, **data)).get('draftOwner')
+        got = jq(ra, data).get('draftOwner')
         want = jq(formdef, dict({'crd': {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'type': 'object'}}}}}]}}}, **data)).get('initialValues', {}).get('__owner')
         if got != want or not got:
             f.append(f'draftOwner for {user!r}: {got!r}, the form saves under {want!r}')
     b = get(docs, 'Button', 'alerts-drafts')['spec']
-    if b.get('identityContext') != ['username'] or b.get('apiRef', {}).get('name') != 'obs-alerts':
+    if b.get('identityContext') != ['username'] or b.get('apiRef', {}).get('name') != 'alert-draft-owner':
         f.append(f'drafts Button: identityContext {b.get("identityContext")}, apiRef {b.get("apiRef")}')
     t = {x['forPath']: template(x['expression']) for x in b.get('widgetDataTemplate') or []}
     d = b['widgetData'].get('drafts') or {}

@@ -1,0 +1,23 @@
+{{/* The browser key of the caller's saved drafts of the create form (ALR-3): alert-formdef's `initialValues.__owner`, built the same way from the
+     server-trusted username (the widget that reads this declares identityContext: [username]). The Button "Your drafts (n)" counts the drafts
+     under this key. Its own RESTAction, so the list's RESTAction (obs-alerts) does not become per-person. The one read is the Alert CRD the
+     form is built from (as alert-formdef's `crd`), continueOnError: whether it is readable does not change the key. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: alert-draft-owner
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: crd
+      path: /apis/apiextensions.k8s.io/v1/customresourcedefinitions/alerts.observability.krateo.io
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: crdError
+      filter: '{ name: (.crd.metadata.name // "") }'
+  filter: |
+    { draftOwner: (((((.username // "anon") | tostring) | gsub("[^a-zA-Z0-9_.-]"; "-")) + "__alert-create")) }
