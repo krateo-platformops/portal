@@ -18,7 +18,8 @@
     lagging     {kind, name, ready, desired} or null: passed through from $res
     address     null unless the composition publishes status.url, else {url, label, open}: open is true only when the
                 composition is serving (Ready, or Degraded), the address is not stale, and it is https; the detail page's rule
-    headline    one sentence for the phase, in English. Never a time: "usually 1-3 minutes" is a hint a page may add, not data.
+    headlineKey, headlineParams, headline
+                a catalog key (app.compositions.rollout.<headlineKey>), its parameters, and the English literal beside it as the fallback. Never a time: "usually 1-3 minutes" is a hint a page may add, not data.
 
   The stages are core-provider's, read from its cdc code and not inferred:
     accepted    the composition has status.conditions.
@@ -82,18 +83,19 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
       { key: "ready", label: "Ready",
         state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages
+  | (if $phase == "paused" then ["paused", "Paused", {}]
+     elif $phase == "failed" then (if $override and $managedKey then ["failed-upgrade", "Upgrade failed", {}] elif $override or ($installed | not) then ["failed-install", "Installation failed", {}] else ["not-ready", "Not ready", {}] end)
+     elif $phase == "installing" then (if $managedKey then ["upgrading", "Upgrading", {}] else ["installing", "Installing", {}] end)
+     elif $phase == "submitted" then ["submitted", "Waiting for Krateo to accept it", {}]
+     elif $phase == "accepted" then ["accepted", "Accepted, installation has not started", {}]
+     elif $phase == "unknown" then ["unknown", "Ready cannot be assessed", {}]
+     elif $phase == "converging" then (if $resources != null then ["converging", "Installed, " + ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " resources ready", {ready: $resources.ready, total: $resources.total}] else ["converging-unknown", "Installed, waiting for its resources to be ready", {}] end)
+     elif $v.state == "degraded" then ["ready-degraded", "Ready, but a workload is not healthy", {}]
+     elif $v.state == "drift" then ["ready-drift", "Ready, but out of sync", {}]
+     else ["ready", "Ready", {}] end) as $hl
   | { phase: $phase, state: $v.state, upgrade: $upgrade, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
-      headline: (if $phase == "paused" then "Paused"
-                 elif $phase == "failed" then (if $override and $managedKey then "Upgrade failed" elif $override or ($installed | not) then "Installation failed" else "Not ready" end)
-                 elif $phase == "installing" then (if $managedKey then "Upgrading" else "Installing" end)
-                 elif $phase == "submitted" then "Waiting for Krateo to accept it"
-                 elif $phase == "accepted" then "Accepted, installation has not started"
-                 elif $phase == "unknown" then "Ready cannot be assessed"
-                 elif $phase == "converging" then (if $resources != null then "Installed, " + ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " resources ready" else "Installed, waiting for its resources to be ready" end)
-                 elif $v.state == "degraded" then "Ready, but a workload is not healthy"
-                 elif $v.state == "drift" then "Ready, but out of sync"
-                 else "Ready" end) };
+      headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]) };
 def compositionFailure: . as $o | ($o | readyCondition) as $c
   | if $c == null or ($c.status // "") == "True" then null else
     ($c | compositionReasonAction // {}) as $act

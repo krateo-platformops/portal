@@ -132,6 +132,9 @@ for op in ({'phase': 'install', 'startedAt': '2026-12-14T10:00:00Z'}, {'phase': 
     r = rollout(comp([cond('Ready', 'False', 'Creating')], helmOperation=op))
     check(f'an orphaned helmOperation ({op["phase"]}, no returnedAt) is NOT installing', (r['phase'], stage_states(r)), ('accepted', ['done', 'pending', 'pending', 'pending']))
 
+for op in ({'phase': 'install', 'startedAt': 'x'}, {'phase': 'uninstall', 'startedAt': 'x'}):
+    r = rollout(comp(READY, managed=[], helmOperation=op))
+    check(f'orphaned {op["phase"]} record on a Ready composition is not installing', (r['phase'], r['upgrade']), ('ready', False))
 r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[]))
 check('installed with managed=[] (the key, not its content)', (r['phase'], stage_states(r), r['resources']),
       ('converging', ['done', 'done', 'done', 'current'], None))
@@ -176,6 +179,15 @@ check('upgrade in progress shows over Installed', (r['phase'], r['upgrade'], sta
       ('installing', True, ['done', 'current', 'done', 'pending'], 'Upgrading'))
 r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
 check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
+
+r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healthyChildrenCount=3, managedChildrenCount=5))
+check('headline key, params and English fallback', (r['headlineKey'], r['headlineParams'], r['headline']),
+      ('converging', {'ready': 3, 'total': 5}, 'Installed, 3 of 5 resources ready'))
+check('every phase has a key and a non-empty English fallback', all(x['headlineKey'] and x['headline'] for x in [rollout(comp()), rollout(comp(READY)), rollout(comp([cond('Ready', 'False', 'InstallFailing')])), rollout(comp([cond('Ready', 'True', 'ReconcilePaused')]))]), True)
+f = failure(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
+from_table = bool(f['sentence'])
+check('Unavailable (failed, not an install reason): P2 carries the reason table sentence when the table has one', (f['reason'], f['message'], from_table), ('Unavailable', 'a child failed', from_table))
+check('Unavailable: its sentence is the table\'s, not empty', from_table, True)
 
 # state agrees with the portal's one definition, for every Ready reason a page can meet
 for conds, want in [([cond('Ready', 'False', 'Degraded')], 'degraded'), ([cond('Ready', 'False', 'Creating')], 'pending'),
