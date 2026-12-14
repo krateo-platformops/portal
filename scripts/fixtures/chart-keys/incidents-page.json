@@ -64,6 +64,10 @@
     "Button/incident-rem-apply": {
       "label": "app.incidents.remediation.apply"
     },
+    "Button/incident-rem-copy-fix": {
+      "actions.copy[0].successMessage": "app.incidents.remediation.copied",
+      "label": "app.incidents.remediation.copy-fix"
+    },
     "Button/incident-rem-run-apply": {
       "label": "app.incidents.remediation.run-apply"
     },

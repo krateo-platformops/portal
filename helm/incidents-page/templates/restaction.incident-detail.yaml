@@ -169,6 +169,7 @@ spec:
     # A run the controller has not finished: no phase yet, or Running. It rejects a second one, so Run apply hides.
     | ([ $runs[] | select((.status.phase // "") == "" or .status.phase == "Running") ] | first) as $runActive
     | ($canApply and $runsOk and $runActive == null) as $canRunApply
+    | (if ($fix.apply // "") != "" then $fix.apply elif $aaOk then ($aa | { verb: $aaVerb, apiVersion, resource, namespace, name, payload } | tojson) else "" end) as $copyFix
     # Which "Next step" this state shows (nextStepKey, catalog app.incidents.next.<key>), in the order the page asks it.
     | (if $exists and $state == "Analyzing" then "analyzing"
        elif ($exists | not) or $state == "Closed" then ""
@@ -390,6 +391,10 @@ spec:
         canRunApply: $canRunApply,
         # Apply: status.howToFix.applyAction, normalized (verb as the HTTP method), for the button that sends it.
         canApplyAction: $canApplyAction,
+        # Copy fix: what goes on the clipboard while the fix is still to be applied. The apply script when there is one,
+        # else the single write the analysis proposed, as JSON.
+        canCopyFix: ($state == "Open" and $copyFix != ""),
+        copyFixText: $copyFix,
         # A stale applyAction keeps Apply visible but disabled, with the reason under it: a write to a
         # version the cluster does not serve can only fail.
         applyStale: ($aaOk and $staleCond != null),
