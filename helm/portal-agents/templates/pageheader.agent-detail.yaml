@@ -38,6 +38,7 @@ spec:
     tags: []
     allowedResources:
     - buttons
+    - dropdowns
     items:
     - resourceRefId: agent-detail-ask-agentiko
   widgetDataTemplate:
@@ -47,6 +48,12 @@ spec:
     {{/* Was paragraph.agent-detail-subtitle's `forPath: text`, lifted verbatim. */}}
     - forPath: subtitle
       expression: '${ .description // "" }'
+    {{/* Ask Agentiko always; Duplicate, Edit and the menu only for an agent that resolved: an unreadable or missing */}}
+    {{/* agent has nothing to act on. */}}
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "agent-detail-ask-agentiko" } ]
+        + (if ((.sections // {}).found // false) then [ { resourceRefId: "agent-detail-duplicate" }, { resourceRefId: "agent-detail-edit" }, { resourceRefId: "agent-detail-more" } ] else [] end) }
     {{/* Was the two Tags plus the two guards in the titleline's items template, fused into one array. */}}
     - forPath: tags
       expression: >-
@@ -59,4 +66,22 @@ spec:
       name: agent-detail-ask-agentiko
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: agent-detail-duplicate
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-duplicate
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: agent-detail-edit
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-edit
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: agent-detail-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-more
+      namespace: {{ $.Values.namespace }}
+      resource: dropdowns
       verb: GET

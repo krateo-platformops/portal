@@ -1,0 +1,76 @@
+{{/* "Delete agent…" in the ⋯ menu of /agents/{namespace}/{name}. Destructive, so the person types the agent's
+     name to confirm, and the dialog says what else is affected: the agents that delegate to this one lose a
+     tool, and its registration at the gateway is not removed (that is a platform admin's, and stays).
+
+     The dialog's words are the action's `confirmation` (frontend FE-S1, krateo-platformops/frontend#1085):
+     typed name, and `alert.items` naming each delegating agent with a link to its page, built from agent-detail
+     `.delegatedBy`. A refusal reads as one plain sentence (`plainRefusal`, FE-S2) with the server's text behind
+     Details. Drawn disabled, with the reason, when the caller's own access review said no (`.can.delete`).
+     The DELETE removes the object directly, so it is effective without a controller. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-delete
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete agent…
+    labelKey: app.agents.action.delete
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    {{/* The sentence shown while disabled; the catalog key below is chosen by agent-detail's `can` and says which. */}}
+    disabledReason: You need permission to delete agents in this namespace to delete this one.
+    clickActionId: delete
+    actions:
+      rest:
+        - id: delete
+          type: rest
+          resourceRefId: delete-agent
+          headers:
+            - 'Accept: application/json'
+          requireConfirmation: true
+          plainRefusal: true
+          successMessage: Agent deleted
+          successMessageKey: app.agents.action.deleted
+          onSuccessNavigateTo: /agents
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: actions.rest[0].confirmation
+      expression: >-
+        ${ (.name // "") as $n
+        | (.delegatedBy // []) as $by
+        | { title: ("Delete " + $n + "?"), titleKey: "app.agents.action.delete-title", titleParams: { name: $n },
+            message: "This deletes the agent. Its registration at the gateway is not removed. This cannot be undone.",
+            messageKey: "app.agents.action.delete-message",
+            okLabel: "Delete agent", okLabelKey: "app.agents.action.delete-ok",
+            typeToConfirm: { value: $n } }
+          + (if ($by | length) > 0
+             then { alert: { type: "warning",
+                             message: "Agents that delegate to this one lose that tool when it is deleted.",
+                             messageKey: "app.agents.action.delete-delegated",
+                             messageParams: { count: ($by | length) },
+                             items: [ $by[] | { label: .name, href: ("/agents/" + .namespace + "/" + .name) } ] } }
+             else {} end) }
+    - forPath: disabled
+      expression: '${ ((.can // {}).delete) == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if (((.can // {}).delete) == false) then "app.agents.action.delete-denied" else "" end }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: delete-agent
+        apiVersion: kagent.dev/v1alpha2
+        resource: agents
+        name: ${ .name }
+        namespace: ${ .namespace }
+        verb: DELETE

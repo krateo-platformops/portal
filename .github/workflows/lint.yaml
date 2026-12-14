@@ -1468,6 +1468,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-audit-copy.py
 
+      # The actions on the agent page (AGT-2): Edit, Duplicate and Delete drawn from the caller's own access reviews,
+      # the typed-name delete naming who delegates to the agent, and the one agent form in its edit and duplicate modes.
+      - name: Agent page actions, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agent-actions.py
+
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
   # papers over a missing route param with a `//` default dials a half-built path anyway: krateo-057
