@@ -388,19 +388,30 @@ spec:
         (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", state: "unknown" }
          elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
          elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
-         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
+         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end),
+        # authn reachable: what the compositions ON this cluster say (their ApiResolved condition, reason AuthnUnreachable), the one read that answers it.
+        # Not known while the cluster is Down (their statuses are old copies), when they could not be read, or when none reports ApiResolved at all.
+        (([ $cms[] | select(.apiStatus == "False" and .apiReason == "AuthnUnreachable") ]) as $ab
+         | ([ $cms[] | select(.apiStatus == "True") ] | length) as $aok
+         | if $down then { label: "authn reachable", detail: "Not checked while the cluster is Down", state: "unknown" }
+           elif $cmFailed then { label: "authn reachable", detail: "The compositions on this cluster could not be read", state: "unknown" }
+           elif ($ab | length) > 0 then { label: "authn reachable", detail: (n($ab | length; "composition cannot"; "compositions cannot") + " reach it"), state: "unmet", blueprint: ([ $ab[] | select(.cd != "") ] | first // null) }
+           elif $aok > 0 then { label: "authn reachable", detail: "Compositions here resolve their API through it", state: "met" }
+           else { label: "authn reachable", detail: "No composition here has needed it yet", state: "unknown" } end)
       ]) as $prereqRaw
     # WHERE TO FIX an unmet one, said under the fact. Only an unmet one says it: a met or unknown fact has nothing to fix
     # yet. The version is the cluster's, so this page has nothing to change for it.
     | ({ "Kubernetes 1.36 or later": "Upgrade the cluster; there is nothing to change on this page.",
          "API server reachable": "Fix it on the cluster side: the API server address and its authorized networks.",
          "Credential readable and accepted": "Use Edit credentials, or renew the Secret it names.",
-         "Blueprint charts reachable from the cluster": "Fix the chart URL on the blueprints listed below." }) as $fixAt
+         "Blueprint charts reachable from the cluster": "Fix the chart URL on the blueprints listed below.",
+         "authn reachable": "Install authn on the cluster, or make it reachable; the blueprint that needs it is linked." }) as $fixAt
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label,
                               fix: (if .state == "unmet" then ($fixAt[.label] // "") else "" end),
                               # Where to go to fix it, only where there is a place: the first blueprint whose chart the cluster cannot pull (frontend A2: linkTo).
-                              link: (if .state == "unmet" and .label == "Blueprint charts reachable from the cluster" and ($unreach | length) > 0 then ("/blueprints/" + ($unreach[0].namespace | @uri) + "/" + ($unreach[0].name | @uri)) else "" end) }
-                          | . + { detailFull: (if .fix == "" then .detail else (.detail + ". " + .fix) end) })) as $prereqs
+                              link: (if .state == "unmet" and .label == "Blueprint charts reachable from the cluster" and ($unreach | length) > 0 then ("/blueprints/" + ($unreach[0].namespace | @uri) + "/" + ($unreach[0].name | @uri))
+                                     elif .state == "unmet" and .label == "authn reachable" and .blueprint != null then ("/blueprints/" + (.blueprint.cdNs | @uri) + "/" + (.blueprint.cd | @uri)) else "" end) }
+                          | . + { detailFull: (if .fix == "" then .detail else (.detail + ". " + .fix) end) } | del(.blueprint))) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
     | (if $down then "Unknown" else null end) as $override

@@ -159,7 +159,7 @@ def comp(name, kind, blueprint, ns='krateo-system', bp_ns=None, ready='True', re
     if ready is not None:
         conds.append({'type': 'Ready', 'status': ready, 'reason': reason})
     if api:
-        conds.append({'type': 'ApiResolved', 'status': 'False', 'reason': api})
+        conds.append({'type': 'ApiResolved', 'status': 'True' if api == 'True' else 'False', 'reason': 'Resolved' if api == 'True' else api})
     labels = {'krateo.io/composition-definition-name': blueprint, 'krateo.io/composition-definition-namespace': bp_ns or ns} if label else {}
     return {'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': kind, 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': ts(created_ago), 'labels': labels},
             'status': {'conditions': conds}}
@@ -360,7 +360,7 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     by = {p['label']: p for p in out['prerequisites']}
     expect(f, 'an unusable credential points at Edit credentials', 'Edit credentials' in by['Credential readable and accepted']['fix'], True)
     out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
-    expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', ''])
+    expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', '', ''])
     lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
     expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detailFull}')
     return f
@@ -455,6 +455,30 @@ def check_the_steps_are_keyed_items(chart):
     expect(f, 'the Alert gets rowItems and NO rows (rowItems draw after rows: both would show each step twice)', ('rows' in al, len(al['rowItems'])), (False, 3))
     out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
     expect(f, 'waiting for the first probe has no steps', out['diagnosis']['rowItems'], [])
+    return f
+
+
+def check_the_authn_prerequisite(chart):
+    """CLU-2 (Cluster_Detail change 4): the authn row answers from what the compositions ON this cluster say (ApiResolved, AuthnUnreachable):
+    unmet with a link to the blueprint that needs it, met when some composition resolves its API, not known when nothing says (a Down cluster's copied
+    statuses, an unreadable list, no composition reporting ApiResolved)."""
+    f = []
+    t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)]
+    cds = [cd('payments-api', 'prod-eu', 'Healthy', kind='Api'), cd('web', 'prod-eu', 'Healthy', kind='Web')]
+    def row_of(o):
+        return {p['label']: p for p in o['prerequisites']}['authn reachable']
+    out, _ = run(chart, t, cds, {PATHS['apis']: [comp('a1', 'Api', 'payments-api', api='AuthnUnreachable')], PATHS['webs']: [comp('w1', 'Web', 'web')]}, name='prod-eu')
+    r = row_of(out)
+    expect(f, 'a composition cannot reach authn: unmet, says how many, links to its blueprint', (r['state'], r['detail'], r['link']),
+           ('unmet', '1 composition cannot reach it', '/blueprints/krateo-system/payments-api'))
+    out, _ = run(chart, t, cds, {PATHS['apis']: [comp('a1', 'Api', 'payments-api', api='True')]}, name='prod-eu')
+    expect(f, 'one resolves its API: met, no link', (row_of(out)['state'], row_of(out)['link']), ('met', ''))
+    out, _ = run(chart, t, cds, {PATHS['webs']: [comp('w1', 'Web', 'web')]}, name='prod-eu')
+    expect(f, 'none reports ApiResolved: not known', row_of(out)['state'], 'unknown')
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY, reason='Unreachable')], cds, {PATHS['apis']: [comp('a1', 'Api', 'payments-api', api='AuthnUnreachable')]})
+    expect(f, 'a Down cluster: not known, the copied statuses are not evidence', (row_of(out)['state'], row_of(out)['link']), ('unknown', ''))
+    out, _ = run(chart, t, Err(UNAVAILABLE_503), {}, name='prod-eu')
+    expect(f, 'the compositions could not be read: not known', row_of(out)['state'], 'unknown')
     return f
 
 
@@ -562,7 +586,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
     expect(f, 'pill', (out['healthLabel'], out['healthColor']), ('Healthy', 'green'))
     expect(f, 'every prerequisite is met', [(p['label'], p['state'], p['stateLabel'], p['color']) for p in out['prerequisites']],
            [('Kubernetes 1.36 or later', 'met', 'Met', 'green'), ('API server reachable', 'met', 'Met', 'green'),
-            ('Credential readable and accepted', 'met', 'Met', 'green'), ('Blueprint charts reachable from the cluster', 'met', 'Met', 'green')])
+            ('Credential readable and accepted', 'met', 'Met', 'green'), ('Blueprint charts reachable from the cluster', 'met', 'Met', 'green'), ('authn reachable', 'unknown', 'Not known', 'gray')])
     expect(f, 'the Secret version is the one the target records', out['prerequisites'][2]['detail'], 'Used for the last probe (Secret version 48213)')
     expect(f, 'subtitle: the namespace and the last probe, as a token', out['subtitle'], f'krateo-system · last probe {{ago:{ts(40)}}}')
     expect(f, 'the real statuses, newest first', [(c['name'], c['readyLabel'], c['readyColor']) for c in out['compositions']],
@@ -577,7 +601,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
     # page says no probe has run, as an INFO notice that names no failure and no one to fix it (the register
     # wizard's Verify step lands here).
     out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
-    expect(f, 'never probed: unknown, not met', [p['state'] for p in out['prerequisites']], ['unknown', 'unknown', 'unknown', 'unknown'])
+    expect(f, 'never probed: unknown, not met', [p['state'] for p in out['prerequisites']], ['unknown', 'unknown', 'unknown', 'unknown', 'unknown'])
     expect(f, 'never probed: the subtitle', out['subtitle'], 'krateo-system · not probed yet')
     dx = out['diagnosis']
     expect(f, 'never probed: an info notice that names the wait, not a failure',
@@ -606,8 +630,8 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     expect(f, 'it says it is on the blueprint, and who fixes it', ('on the blueprint, not on the cluster' in ca['description'], 'Who fixes it: an administrator.' in ca['description']), (True, True))
     chart_pre = {p['label']: p for p in out['prerequisites']}['Blueprint charts reachable from the cluster']
     expect(f, 'the unmet chart prerequisite links to the blueprint to fix (frontend A2 linkTo); a met or credential one has no link',
-           (chart_pre['link'], [p['link'] for p in out['prerequisites'] if p['label'] != 'Blueprint charts reachable from the cluster']),
-           ('/blueprints/krateo-system/payments-api', ['', '', '']))
+           (chart_pre['link'], {p['label']: p['link'] for p in out['prerequisites'] if p['label'] != 'Blueprint charts reachable from the cluster'}),
+           ('/blueprints/krateo-system/payments-api', {'Kubernetes 1.36 or later': '', 'API server reachable': '', 'Credential readable and accepted': '', 'authn reachable': '/blueprints/krateo-system/payments-api'}))
     pr = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites (link)')
     expect(f, 'the Listy draws it as a link at the row end', (pr['itemTemplate']['linkTo'], pr['itemTemplate']['linkTextKey']), ('{link}', 'app.clusters.prereq.open-blueprint'))
     expect(f, 'it names the blueprint, and only that one (Unavailable is not a chart problem)', ca['rows'][-1], 'Affected: payments-api.')
@@ -658,7 +682,7 @@ def check_the_private_chart_rule_is_gone(chart):
     priv2 = cd('pull-app', 'prod-eu', 'Healthy', kind='Pul', ready='True')
     priv2['spec']['chart']['credentials'] = {'pullSecretRef': {'name': 'ps', 'namespace': 'x'}}
     out, _ = run(chart, t, [pub, priv, priv2], {}, name='prod-eu')
-    expect(f, 'a private blueprint adds no warning row, in either credentials form', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met'])
+    expect(f, 'a private blueprint adds no warning row, in either credentials form', [p['state'] for p in out['prerequisites']], ['met', 'met', 'met', 'met', 'unknown'])
     expect(f, 'no row is about private charts', [p['label'] for p in out['prerequisites'] if 'rivate' in p['label']], [])
     rendered = json.dumps(out)
     expect(f, 'nothing in the output says a private chart cannot be pulled', ('core-provider#759' in rendered, 'rivate chart' in rendered), (False, False))
@@ -1147,7 +1171,7 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
-CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,
