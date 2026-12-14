@@ -83,7 +83,8 @@ def check_prerequisites_are_listed_as_declared_and_not_checked(chart):
     ann = {'krateo.io/requires-oasgen-provider': '>= 0.67.0',
            'krateo.io/requires-oasgen-provider-reason': 'the generated CRDs need it',
            'krateo.io/requires-keycloak-config-kog': '>= 0.16.0',
-           'krateo.io/requires-crds': 'a.example.io',     # checked on the entry page, never a component range
+           'krateo.io/requires-crd': 'a.example.io',      # checked on the entry page, never a component range
+           'krateo.io/requires-target': 'x',
            'krateo.io/maturity': 'stable', 'krateo.io/category': 'application'}
     out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
     prereq = [n for n in out['notices'] if n.get('titleKey') == 'app.marketplace.install.prereq-declared']
@@ -111,6 +112,22 @@ def check_no_declaration_is_said_and_not_guessed(chart):
         expect(f, f'notices when {label}', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
     out = formdef(chart, 'bp', {})                      # the name is in no index: nothing was read
     expect(f, 'notices for a name in no index', [n.get('titleKey') for n in out['notices']], ['app.marketplace.install.summary-blueprint'])
+    return f
+
+
+def check_what_a_composition_creates_comes_from_the_annotation(chart):
+    f = []
+    ann = {'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n1 core/Service\n'}
+    out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
+    keys = [n.get('titleKey') for n in out['notices']]
+    expect(f, 'notices with creates', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.creates', 'app.marketplace.install.prereq-none'])
+    n = out['notices'][1]
+    expect(f, 'params', n['titleParams'], {'count': 4, 'kinds': 3})
+    expect(f, 'lines', n['description'], ['1 apps/Deployment', '2 core/ConfigMap', '1 core/Service'])
+    absent = formdef(chart, 'bp', {'bp': [entry('bp', {})]})
+    expect(f, 'absent is unknown, never zero', [x.get('titleKey') for x in absent['notices']], ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
+    junk = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/creates': 'nothing here'})]})
+    expect(f, 'an unreadable value is unknown too', [x.get('titleKey') for x in junk['notices']], ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
     return f
 
 
@@ -151,7 +168,7 @@ def check_the_cluster_notices_follow_the_intro(chart):
 
 CHECKS = [check_the_summary_says_what_installing_does, check_a_controller_is_registered_not_installed,
           check_prerequisites_are_listed_as_declared_and_not_checked, check_no_declaration_is_said_and_not_guessed,
-          check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
+          check_what_a_composition_creates_comes_from_the_annotation, check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
 
 
 def main():

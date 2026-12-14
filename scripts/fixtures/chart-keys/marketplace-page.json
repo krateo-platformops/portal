@@ -1,6 +1,7 @@
 {
   "emitted": {
     "RESTAction/blueprint-install-formdef": [
+      "app.marketplace.install.creates",
       "app.marketplace.install.prereq-declared",
       "app.marketplace.install.prereq-none",
       "app.marketplace.install.summary-blueprint",
