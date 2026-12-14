@@ -212,6 +212,7 @@ spec:
              or ((.decidedAt // "") as $d | ($d != "") and (($d | rv_epoch) as $at | $at != null and $at >= $now - $window)));
       ([ $visible[] | select(rv_phase as $ph | ["Proposed", "PrOpen", "Merged", "Rejected", "Failed"] | rv_has($ph)) ] | grouped | map(row)) as $allRows
     | ([ $allRows[] | select(.phase == "Proposed" or .phase == "PrOpen") ]) as $open
+    | ([ $allRows[] | select(.phase == "Proposed") ]) as $waitingAll
     | ($allRows | fx_apply($flt)) as $matchedAll
     | ([ $allRows[] | select(inState($selState)) ]) as $inState
     | ([ $matchedAll[] | select(inState($selState)) ]) as $shown
@@ -271,7 +272,7 @@ spec:
                               href: fx_href("/reviews"; fx_set(fx_set($p; "kind"; .name); "state"; (if $dflt == "proposed" then "" else "proposed" end))) } ]) as $byKind
     | def cap($k): if length > $k then (.[0:($k - 1)] + "…") else . end;
       def numbered: .[0:8] | to_entries
-        | map(((.key + 1) | tostring) + ". \"" + (.value.title | cap(110)) + "\" (" + .value.kind + ", " + .value.phase + ")") | join(" ");
+        | map(((.key + 1) | tostring) + ". \"" + (.value.title | cap(110)) + "\" (" + .value.kind + ", " + .value.phaseLabel + ")") | join(" ");
       # The "Ask Agentiko →" prompt (button.reviews-ask-agentiko). A refused, missing or failed read
       # of the proposals is said as such — never "no open proposals", which is a claim about a list
       # nobody managed to read.
@@ -300,20 +301,20 @@ spec:
                 + " of " + (($allRows | length) | tostring) + " — " + ($shown | numbered) + "." + $lastLine
                 + " Tell me what they say about the review's suggestions: which were worth acting on, and whether any should be revisited."
               end)
-           elif ($open | length) == 0 then
-             "The nightly review has no open proposals." + $lastLine
+           elif ($waitingAll | length) == 0 then
+             "No nightly-review proposal is waiting for a decision." + $lastLine
              + (if $last == null and $rerr == "" then " Explain what the nightly review reads, and when its first proposals will appear."
                 else " Check the platform's telemetry and tell me whether that matches what you see, or whether the review missed something." end)
            elif $desc == "" then
-             "Help me work through the open nightly-review proposals: " + (($open | length) | tostring) + (if ($open | length) == 1 then " is" else " are" end)
-             + " open — " + ($open | numbered) + "." + $lastLine
+             "Help me work through the nightly-review proposals waiting for a decision: " + (($waitingAll | length) | tostring) + (if ($waitingAll | length) == 1 then " is" else " are" end)
+             + " waiting for a decision — " + ($waitingAll | numbered) + "." + $lastLine
              + " Check each against the platform's telemetry, and say which I should act on first, which to reject, and why."
            elif ($shown | length) == 0 then
-             "None of the " + (($open | length) | tostring) + " open nightly-review proposals is in the view on screen (" + $desc + ")." + $lastLine
+             "None of the " + (($waitingAll | length) | tostring) + " nightly-review proposals waiting for a decision is in the view on screen (" + $desc + ")." + $lastLine
              + " Tell me whether that filter hides anything I should look at."
            else
-             "Help me work through the open nightly-review proposals in the view on screen (" + $desc + "): "
-             + (($shown | length) | tostring) + " of " + (($open | length) | tostring) + " open — " + ($shown | numbered) + "." + $lastLine
+             "Help me work through the nightly-review proposals waiting for a decision in the view on screen (" + $desc + "): "
+             + (($shown | length) | tostring) + " of " + (($waitingAll | length) | tostring) + " waiting for a decision — " + ($shown | numbered) + "." + $lastLine
              + " Check each against the platform's telemetry, and say which I should act on first, which to reject, and why."
            end
        end) as $prompt
@@ -326,7 +327,7 @@ spec:
         open: ($open | length),
         {{/* The header's counter: what is waiting for a decision (Proposed), whatever the filters, so it says what the */}}
         {{/* first figure says when none is applied; and the oldest of them, an ISO time the browser writes as an age. */}}
-        waiting: ([ $allRows[] | select(.phase == "Proposed") ] | length),
+        waiting: ($waitingAll | length),
         oldestWaiting: $oldestWaitingAll,
         {{/* The proposals in the picked state the filters match: the table and (capped) the cards. */}}
         rows: $shown,
