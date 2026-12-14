@@ -606,7 +606,9 @@ spec:
          + " Tell me what to look at first and why, grounded in the evidence on those pages."
        end) as $prompt
     | {
-        sources: $src,
+        {{/* A STAT TILE FILTERS IN PLACE: each source says where its tile goes, this same page with ?source= set to it (the others' picks dropped), or cleared when
+             it is already the only one picked, so the tile is its own toggle. The Source select this replaces is gone; the active-filter chip still says what is filtered and clears it. */}}
+        sources: [ $src[] | . as $s | . + { active: (($flt.source // []) == [$s.key]), filterHref: fx_href("/dashboard"; fx_set($params; "source"; (if (($flt.source // []) == [$s.key]) then "" else $s.key end))) } ],
         incidents: (if ($by.incidents.on // false) then $inc else null end),
         alerts: (if ($by.alerts.on // false) then $alt else null end),
         agents: (if ($by.agents.on // false) then $agt else null end),

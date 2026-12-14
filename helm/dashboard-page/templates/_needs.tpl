@@ -35,8 +35,17 @@
 {{- define "dashboard.needsDefs" -}}
 def nd_n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
 def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and " + ((($l | length) - 3) | tostring) + " more" else "" end);
+def nd_cta($s; $cta; $count):
+  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then { cta: $cta }
+  elif $s.failed then { cta: "Open", ctaKey: "app.dashboard.needs.cta-open" }
+  elif $s.key == "incidents" then { cta: ("Open " + nd_n($count; "incident"; "incidents")), ctaKey: "app.dashboard.needs.cta-incidents", ctaParams: { count: $count } }
+  elif $s.key == "alerts" then { cta: ("Open " + nd_n($count; "alert"; "alerts")), ctaKey: "app.dashboard.needs.cta-alerts", ctaParams: { count: $count } }
+  elif $s.key == "reviews" then { cta: ("Review " + nd_n($count; "proposal"; "proposals")), ctaKey: "app.dashboard.needs.cta-reviews", ctaParams: { count: $count } }
+  elif $s.key == "compositions" then { cta: (if $count == 1 then "Open composition" else "Open " + nd_n($count; "composition"; "compositions") end), ctaKey: "app.dashboard.needs.cta-compositions", ctaParams: { count: $count } }
+  elif $s.key == "agents" then { cta: "Open agents", ctaKey: "app.dashboard.needs.cta-agents" }
+  else { cta: $cta } end;
 def nd_card($t; $tag; $tone; $meta; $body; $s; $cta; $count):
-  { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, cta: $cta, href: $s.href, count: $count };
+  { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, href: $s.href, count: $count } + nd_cta($s; $cta; $count);
 def nd_cards($r; $s):
   if $s.failed then nd_card($s.label + " could not be read"; "Not read"; "warn"; ""; $s.err; $s; "Open"; 1)
   elif $s.key == "incidents" then
