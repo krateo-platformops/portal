@@ -169,13 +169,12 @@ check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko bu
       (btn('dashboard-returning-open', route='/compositions/alex/b')['actions']['navigate'][0]['path'], btn('dashboard-returning-ask', ask='Why is b in alex?')['intent'], btn('dashboard-returning-ask', ask='Why is b in alex?')['type'],
        parse_qs(urlparse(btn('dashboard-returning-ask', ask='Why is b in alex?')['actions']['navigate'][0]['path']).query)['ask'] == ['Why is b in alex?']),
       ('/compositions/alex/b', 'agentiko', 'default', True))
-lst0 = resolved('Listy', 'dashboard-returning-list', out)
-rows0 = lst0['dataSource']
-check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s ago token',
-      (len(rows0), rows0[0]['name'], rows0[0]['status'], rows0[0]['statusKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{ago:')),
-      (4, 'b', 'NotReady', 'app.compositions.state.failed', 'red', True, True))
-tpl = named('Listy', 'dashboard-returning-list')['spec']['widgetData']['itemTemplate']
-check('a list, not a table: it reads at any width (a table scrolled sideways on a phone and lost its last column)', (tpl['navigateTo'], tpl['secondaryTextAsTag'], named('Card', 'dashboard-returning-compositions')['spec']['widgetData']['items'][0]['resourceRefId']), ('{route}', True, 'dashboard-returning-list'))
+tbl = resolved('Table', 'dashboard-returning-table', out)
+cells = tbl['dataSource'][0]
+check('the table: a row per composition, its route, a tag with the catalog key and colour',
+      (len(tbl['dataSource']), [c['valueKey'] for c in cells], cells[3]['stringValue'], cells[3]['stringValueKey'], cells[3]['color'], tbl['rowNavigateTo']),
+      (4, ['name', 'kind', 'route', 'status', 'age'], 'NotReady', 'app.compositions.state.failed', 'red', '{route}'))
+check('the table\'s columns match its cells (route is the row link, not a column)', [c['valueKey'] for c in tbl['columns']], ['name', 'kind', 'status', 'age'])
 
 REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces': ['alex'], 'total': 3, 'rows': [
     {'method': 'PUT', 'verb': 'Update', 'kind': 'WebApp', 'group': 'composition.krateo.io', 'name': 'orders-api', 'namespace': 'alex', 'user': 'alex', 'tsMs': 1781000000000},
