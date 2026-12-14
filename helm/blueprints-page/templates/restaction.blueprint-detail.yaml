@@ -317,7 +317,18 @@ spec:
     # WHAT IT CREATES: the CompositionDefinition's status.contents in one of its states
     # (portal.blueprintContentsDefs, _blueprint-contents.tpl). $d is {} when the CD could not be
     # read, which is "Contents not available" here; "not installed" is only the marketplace's case.
-    | ($d | blueprintContents($cur)) as $contents
+    {{/* WHAT IT CREATES is only claimed when it was recorded. core-provider records `kinds` (possibly empty, which is a real
+         "creates nothing") or `unknown`; a contents object with neither is not a render result, and a definition whose chart cannot be loaded
+         (a Ready=False reason about the chart) has no render to speak of: both read "could not be read", never "creates nothing". */}}
+    | ($d.status.contents // null) as $rawCt
+    | (([ ($d.status.conditions // [])[]? | objects | select(.type == "Ready" and .status == "False") ] | first // {}) | (.reason // "")) as $readyWhy
+    | ($readyWhy | IN("ChartUnreadable", "RemoteChartUnreachable", "ChartDigestMismatch", "ChartVersionMismatch", "ChartDigestNotEnforceable", "ValuesSchemaMissing", "SchemaDefaultContradiction", "DerivedNameTooLong")) as $chartUnloadable
+    | ($d | blueprintContents($cur)) as $contents0
+    | (if $contents0.state == "empty" and ((($rawCt | type) != "object") or ($rawCt | has("kinds") | not)) then
+         { state: "none", extra: "—", kinds: [], stale: false, foot: "", title: "Contents not available.", body: "The platform did not record what this blueprint creates." }
+       elif $contents0.state == "empty" and $chartUnloadable then
+         { state: "unknown", extra: "unknown", kinds: [], stale: false, foot: "", title: "Could not be read.", body: "The platform could not load this blueprint\u0027s chart, so what it creates is not known.", hint: "The conditions say why." }
+       else $contents0 end) as $contents
     | (($d.metadata.name // "") != "") as $found
     | ((.compsError // null) | errCause) as $compsError
     | ([ $comps[] | select(.readyLabel != "Ready") ] | length) as $notReady
@@ -500,7 +511,7 @@ spec:
                 source: ("blueprint-rollout: " + $bpName + ".tested-contract") }) ]) as $evidenceRows
     | {
         askHref: $askHref,
-        verdict: { state: $vstate, createBlocked: ($vstate == "blocked"),
+        verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
                    titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,
                    descriptionKey: ({ ready: "app.blueprints.detail.verdict-meaning-ready", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
                    type: (if $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },

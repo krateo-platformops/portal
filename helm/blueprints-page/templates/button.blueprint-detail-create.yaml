@@ -20,6 +20,8 @@ spec:
     icon: fa-plus
     type: primary
     size: middle
+    disabledReason: The controller is not running, so nothing can be created from this blueprint yet.
+    disabledReasonKey: app.blueprints.detail.create-blocked-controller
     clickActionId: create
     actions:
       navigate:
@@ -30,6 +32,9 @@ spec:
     {{/* Disabled while the blueprint's controller is not running (BPD-1): the verdict card says why, in the page. */}}
     - forPath: disabled
       expression: '${ .verdict.createBlocked // false }'
+    {{/* The reason follows the verdict: the controller is down, or the platform could not serve the blueprint. */}}
+    - forPath: disabledReasonKey
+      expression: '${ if .verdict.state == "failed" then "app.blueprints.detail.create-blocked-failed" else "app.blueprints.detail.create-blocked-controller" end }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new") } ] } }'
   resourcesRefs:

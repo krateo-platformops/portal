@@ -295,6 +295,7 @@ def alert_failures(docs, filter_program, verbose):
     titles = set()
     for name, conditions, want in ALERT_CASES:
         ids, got = drawn_page(docs, filter_program, conditions)
+        ids = [i for i in ids if i != 'card-blueprint-detail-verdict']  # BPD-1: the verdict card sits between the alerts and the grid
         problem = None
         if want is None:
             if got is not None or ids.count(ALERT):
