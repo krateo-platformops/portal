@@ -341,12 +341,6 @@
       "columns[2].title": "app.dashboard.needs.column-source",
       "columns[3].title": "app.dashboard.needs.column-details"
     },
-    "Table/dashboard-returning-table": {
-      "columns[0].title": "app.dashboard.returning.column-name",
-      "columns[1].title": "app.dashboard.returning.column-kind",
-      "columns[2].title": "app.dashboard.returning.column-status",
-      "columns[3].title": "app.dashboard.returning.column-created"
-    },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",
       "columns[1].title": "app.dashboard.tenants.column-ok",
