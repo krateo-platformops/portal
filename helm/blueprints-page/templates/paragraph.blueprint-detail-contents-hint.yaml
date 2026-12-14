@@ -13,9 +13,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .contents.hint // "" }'
+    - forPath: textKey
+      expression: '${ "app.blueprints.contents.unknown-hint" }'
   resourcesRefs:
     items: []
