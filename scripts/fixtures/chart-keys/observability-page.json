@@ -3,6 +3,11 @@
   "renders": [
     {
       "emitted": {
+        "Button/component-detail-restart actions": [
+          "app.observability.component.restart",
+          "app.observability.component.restart-confirm-title-here",
+          "app.observability.components.restart-confirm-message"
+        ],
         "RESTAction/obs-components": [
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
@@ -40,6 +45,7 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
+          "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
         "Button/observability-ask-agentiko": {
@@ -305,12 +311,27 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
+          "actions.openModal[0].title": "app.observability.components.scale-title",
+          "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
+          "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
+          "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
+          "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
+          "actions.rest[1].successMessage": "app.observability.component.scaled",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "rowActions[0].label": "app.observability.components.open"
+          "rowActions[0].label": "app.observability.components.open",
+          "rowActions[1].disabledReason": "app.observability.components.no-patch",
+          "rowActions[1].label": "app.observability.component.restart",
+          "rowActions[2].disabledReason": "app.observability.components.no-patch",
+          "rowActions[2].label": "app.observability.components.scale",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch",
+          "rowActions[3].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
@@ -353,6 +374,11 @@
     },
     {
       "emitted": {
+        "Button/component-detail-restart actions": [
+          "app.observability.component.restart",
+          "app.observability.component.restart-confirm-title-here",
+          "app.observability.components.restart-confirm-message"
+        ],
         "RESTAction/obs-components": [
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
@@ -390,6 +416,7 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
+          "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
         "Button/obs-console-link": {
@@ -835,12 +862,27 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
+          "actions.openModal[0].title": "app.observability.components.scale-title",
+          "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
+          "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
+          "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
+          "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
+          "actions.rest[1].successMessage": "app.observability.component.scaled",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "rowActions[0].label": "app.observability.components.open"
+          "rowActions[0].label": "app.observability.components.open",
+          "rowActions[1].disabledReason": "app.observability.components.no-patch",
+          "rowActions[1].label": "app.observability.component.restart",
+          "rowActions[2].disabledReason": "app.observability.components.no-patch",
+          "rowActions[2].label": "app.observability.components.scale",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch",
+          "rowActions[3].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",

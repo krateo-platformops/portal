@@ -40,19 +40,101 @@ spec:
     - valueKey: drift
       title: Drift
       titleKey: app.observability.columns.drift
-    {{/* The explicit link column: a real, focusable button per row that opens the component (the whole-row click above stays
-         as a convenience). Each row action fires with the row's cells, so ${name} is this row's component. */}}
+    {{/* THE ROW MENU. Open (the explicit link, keyboard reachable), then the two day-2 changes a person with access may make to a
+         control-plane Deployment: Restart and Scale. Each change is drawn DISABLED, with its reason, on a row whose Deployment the caller
+         may not patch (`noPatch`, an access review as the caller in obs-components, failing closed), never offered and then refused.
+         Each action fires with the row's cells: ${name} is that row's Deployment. The target is one static ref whose name is a
+         sentinel that is never a Deployment; the row's name replaces it through payloadToOverride, the pattern access-requests uses. */}}
+    rowActionsDisplay: menu
+    rowActions:
+    - actionId: open-component
+      label: Open
+      labelKey: app.observability.components.open
+    - actionId: restart-component
+      label: Restart
+      labelKey: app.observability.component.restart
+      disabledWhenKey: noPatch
+      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
+      disabledReasonKey: app.observability.components.no-patch
+    - actionId: scale-component
+      label: Scale…
+      labelKey: app.observability.components.scale
+      disabledWhenKey: noPatch
+      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
+      disabledReasonKey: app.observability.components.no-patch
+    - actionId: scale-component-zero
+      label: Scale to zero…
+      labelKey: app.observability.components.scale-zero
+      danger: true
+      disabledWhenKey: noPatch
+      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
+      disabledReasonKey: app.observability.components.no-patch
     actions:
       navigate:
       - id: open-component
         type: navigate
         path: /observability/components/${name}
-    rowActionsDisplay: buttons
-    rowActions:
-    - actionId: open-component
-      label: Open
-      labelKey: app.observability.components.open
-      type: default
+      openModal:
+      - id: scale-component
+        type: openModal
+        resourceRefId: scale-form
+        title: Scale a component
+        titleKey: app.observability.components.scale-title
+        extras:
+          name: name
+      rest:
+      - id: restart-component
+        type: rest
+        resourceRefId: patch-deployment
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload: {}
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.name }'
+        - name: metadata.namespace
+          value: {{ $.Release.Namespace | quote }}
+        confirmation:
+          title: Restart ${name}?
+          titleKey: app.observability.components.restart-confirm-title
+          titleParams:
+            name: ${name}
+          message: Its pods are replaced one by one (a rolling restart). The component can be briefly unavailable while that happens.
+          messageKey: app.observability.components.restart-confirm-message
+          okLabel: Restart
+          okLabelKey: app.observability.component.restart
+        successMessage: Rollout restarted — replacement pods are starting
+        successMessageKey: app.observability.component.restarted
+        loading:
+          display: true
+      - id: scale-component-zero
+        type: rest
+        resourceRefId: patch-deployment
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            replicas: 0
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.name }'
+        - name: metadata.namespace
+          value: {{ $.Release.Namespace | quote }}
+        confirmation:
+          title: Scale ${name} to zero?
+          titleKey: app.observability.components.scale-zero-confirm-title
+          titleParams:
+            name: ${name}
+          message: No replica will run, so the component stops serving until it is scaled back up. Type its name to confirm.
+          messageKey: app.observability.components.scale-zero-confirm-message
+          okLabel: Scale to zero
+          okLabelKey: app.observability.components.scale-zero
+          typeToConfirm:
+            value: ${name}
+        successMessage: Replica count updated
+        successMessageKey: app.observability.component.scaled
+        loading:
+          display: true
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
@@ -63,9 +145,26 @@ spec:
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
             elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift: declared differs from running",stringValueKey:"app.observability.drift.drift",color:"orange"}
-            else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end) ] ] }
+            else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
+           {valueKey:"noPatch",kind:"jsonSchemaType",type:"string",stringValue:.noPatch} ] ] }
+  {{/* The rolling restart is a `kubectl rollout restart`: a timestamp patched into the pod template annotations, which only has to DIFFER from the
+       current one. It is the widget's resolution time (a payload is data); the widget refetches after the action, so a second click carries a fresh one. */}}
+  - forPath: actions.rest[0].payload
+    expression: '${ { spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": (now | todate) } } } } } }'
   apiRef:
     name: obs-components
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+    - id: patch-deployment
+      apiVersion: apps/v1
+      resource: deployments
+      name: select-a-deployment
+      namespace: {{ $.Release.Namespace }}
+      verb: PATCH
+    - id: scale-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: component-detail-scale
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

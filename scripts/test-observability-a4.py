@@ -839,7 +839,7 @@ def check_health_strip_and_drift(c, on):
     pins = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74'}, {'name': 'frontend', 'version': 'v1.8.0'}, {'name': 'core-provider', 'version': '0.43.2'}]}}
     deps = {'items': [dep('snowplow', 2, 2, 'ghcr.io/krateoplatformops/snowplow:v1.12.74'), dep('frontend', 1, 0, 'ghcr.io/krateoplatformops/frontend:1.8.1'),
                       dep('core-provider', 1, 1, 'ghcr.io/krateoplatformops/core-provider@sha256:abc'), dep('chart-inspector', 1, 1, 'ghcr.io/krateoplatformops/ci:0.6.0')]}
-    out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'installer': pins})[2]
+    out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'cd': {'status': {'apiVersion': 'composition.krateo.io/v0-3-1', 'resource': 'installers'}}, 'installer': pins})[2]
     expect(f, 'drift verdicts: in sync (v stripped), drift, no tag (digest), no pin',
            {r['name']: (r['declared'], r['running'], r['drift']) for r in out['rows']},
            {'frontend': ('1.8.0', '1.8.1', 'drift'), 'snowplow': ('1.12.74', '1.12.74', 'sync'),
@@ -852,8 +852,8 @@ def check_health_strip_and_drift(c, on):
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
     expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
            (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
-    expect(f, 'the link column: one Open action, navigating to the component', ([a['actionId'] for a in tbl['rowActions']], tbl['actions']['navigate'][0]['path']),
-           (['open-component'], '/observability/components/${name}'))
+    expect(f, 'the link: the first row action is Open, navigating to the component', (tbl['rowActions'][0]['actionId'], tbl['actions']['navigate'][0]['path']),
+           ('open-component', '/observability/components/${name}'))
     ok = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': {'items': [dep('a', 1, 1)]}})[2]['health']
     expect(f, 'all ready: neutral and plain', (ok['value'], ok['color'], ok['highlight']), ('1 / 1', '', False))
     bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {})[2]['health']
@@ -872,6 +872,52 @@ def check_health_strip_and_drift(c, on):
     for t in ('components', 'compositions', 'errors', 'availability'):
         tpl = c.get('Listy', f'obs-health-{t}')['spec']['widgetData']['itemTemplate']
         expect(f, f'{t} tile is a statistic that navigates and colours from its data', (tpl['rowVariant'], tpl['navigateTo'], tpl['color']), ('statistic', '{route}', {'value': '{color}'}))
+    return f
+
+
+def check_row_menu_access(c):
+    """OBS-1: Restart and Scale are in each row's menu, drawn DISABLED with a reason where the caller may not patch the Deployment
+    (an access review as the caller, failing closed), and scale-to-zero asks for the name. The detail page follows the same review."""
+    f = []
+    deps = {'items': [dep('snowplow', 2, 2), dep('frontend', 1, 1), dep('authn', 1, 1)]}
+    review = lambda **allowed: [{'verb': 'patch', 'group': 'apps', 'resource': 'deployments', 'namespace': 'krateo-system', 'name': n, 'allowed': a} for n, a in allowed.items()]
+    reqs, _, out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'patchAccess': review(snowplow=True, frontend=False)})
+    stage = c.get('RESTAction', 'obs-components')['spec']['api']
+    pa = next(s_ for s_ in stage if s_['name'] == 'patchAccess')
+    expect(f, 'the review asks patch on apps/deployments, per Deployment, as the caller',
+           ({k: pa['access'][k] for k in ('verb', 'group', 'resource')}, 'name' in pa['access'], 'path' in pa, 'endpointRef' in pa), ({'verb': 'patch', 'group': 'apps', 'resource': 'deployments'}, True, False, False))
+    expect(f, 'allowed: enabled; refused: disabled; not asked (no answer): disabled (fail closed)',
+           {r['name']: r['noPatch'] for r in out['rows']}, {'snowplow': 'false', 'frontend': 'true', 'authn': 'true'})
+    _, _, none = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps})
+    expect(f, 'no review answered at all: every row disabled', {r['noPatch'] for r in none['rows']}, {'true'})
+    tbl = wd(c, 'Table', 'obs-components', out)
+    acts = {a['actionId']: a for a in tbl['rowActions']}
+    expect(f, 'the row menu', (tbl['rowActionsDisplay'], list(acts)), ('menu', ['open-component', 'restart-component', 'scale-component', 'scale-component-zero']))
+    for a in ('restart-component', 'scale-component', 'scale-component-zero'):
+        expect(f, f'{a} is disabled by the row\'s noPatch, with a reason in the catalog',
+               (acts[a]['disabledWhenKey'], bool(acts[a]['disabledReason']), acts[a]['disabledReasonKey']), ('noPatch', True, 'app.observability.components.no-patch'))
+    expect(f, 'Open is never disabled', 'disabledWhenKey' in acts['open-component'], False)
+    cells = {r[0]['stringValue']: {x['valueKey']: x['stringValue'] for x in r if 'stringValue' in x} for r in tbl['dataSource']}
+    expect(f, 'the row carries noPatch as a cell', {n: v['noPatch'] for n, v in cells.items()}, {'snowplow': 'false', 'frontend': 'true', 'authn': 'true'})
+    rest = {a['id']: a for a in tbl['actions']['rest']}
+    zero, restart = rest['scale-component-zero'], rest['restart-component']
+    expect(f, 'scale to zero asks for the name and patches replicas to 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']), ('${name}', {'spec': {'replicas': 0}}))
+    expect(f, 'restart states its impact and patches a restart annotation',
+           (bool(restart['confirmation']['message']), list(restart['payload']['spec']['template']['metadata']['annotations'])), (True, ['kubectl.kubernetes.io/restartedAt']))
+    for a in rest.values():
+        expect(f, f'{a["id"]}: the target is a sentinel the row\'s name replaces',
+               ([o['name'] for o in a['payloadToOverride']], [r['name'] for r in c.get('Table', 'obs-components')['spec']['resourcesRefs']['items'] if r['id'] == a['resourceRefId']]),
+               (['metadata.name', 'metadata.namespace'], ['select-a-deployment']))
+    expect(f, 'Scale… opens the existing scale form with the row\'s name', (tbl['actions']['openModal'][0]['resourceRefId'], tbl['actions']['openModal'][0]['extras']), ('scale-form', {'name': 'name'}))
+    # the detail page
+    one = {'name': 'snowplow', 'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}
+    for allowed in (True, False):
+        _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
+        expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
+        expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
+               (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
+        b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
+        expect(f, f'detail: Restart disabled with a reason without access ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, not allowed))
     return f
 
 
@@ -1229,6 +1275,7 @@ def main():
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
+        ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),
         ('Resource usage: CPU and Memory apart, a replaced pod counted once, the window aligned', lambda: check_resource_usage(c)),
