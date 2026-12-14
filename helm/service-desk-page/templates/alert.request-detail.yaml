@@ -31,20 +31,20 @@ spec:
          behind "Details", never as the main sentence. */}}
     - forPath: titleKey
       expression: >-
-        ${ { "pending": "app.service-desk.request.pending.title", "filing": "app.service-desk.request.filing.title",
-             "unreachable-none": "app.service-desk.request.unreachable.title", "unreachable-read": "app.service-desk.request.unreachable.title",
-             "unreachable-since": "app.service-desk.request.unreachable.title", "refused": "app.service-desk.request.refused.title",
-             "stalled": "app.service-desk.request.stalled.title", "held": "app.service-desk.request.held.title",
-             "other": "app.service-desk.request.other.title" }[.alert.kind // ""] // "" }
+        ${ { "pending": "app.service-desk.request-pending.title", "filing": "app.service-desk.request-filing.title",
+             "unreachable-none": "app.service-desk.request-unreachable.title", "unreachable-read": "app.service-desk.request-unreachable.title",
+             "unreachable-since": "app.service-desk.request-unreachable.title", "refused": "app.service-desk.request-refused.title",
+             "stalled": "app.service-desk.request-stalled.title", "held": "app.service-desk.request-held.title",
+             "other": "app.service-desk.request-other.title" }[.alert.kind // ""] // "" }
     - forPath: titleParams
       expression: '${ .alert.params // {} }'
     - forPath: descriptionKey
       expression: >-
-        ${ { "pending": "app.service-desk.request.pending.body", "filing": "app.service-desk.request.filing.body",
-             "unreachable-none": "app.service-desk.request.unreachable.body-none", "unreachable-read": "app.service-desk.request.unreachable.body-read",
-             "unreachable-since": "app.service-desk.request.unreachable.body-since", "refused": "app.service-desk.request.refused.body",
-             "stalled": "app.service-desk.request.stalled.body", "held": "app.service-desk.request.held.body",
-             "other": "app.service-desk.request.other.body" }[.alert.kind // ""] // "" }
+        ${ { "pending": "app.service-desk.request-pending.body", "filing": "app.service-desk.request-filing.body",
+             "unreachable-none": "app.service-desk.request-unreachable.body-none", "unreachable-read": "app.service-desk.request-unreachable.body-read",
+             "unreachable-since": "app.service-desk.request-unreachable.body-since", "refused": "app.service-desk.request-refused.body",
+             "stalled": "app.service-desk.request-stalled.body", "held": "app.service-desk.request-held.body",
+             "other": "app.service-desk.request-other.body" }[.alert.kind // ""] // "" }
     - forPath: descriptionParams
       expression: '${ .alert.params // {} }'
     - forPath: details
