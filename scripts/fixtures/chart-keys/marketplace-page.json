@@ -1,14 +1,32 @@
 {
   "emitted": {
+    "Descriptions/descriptions-marketplace-detail-about items": [
+      "app.marketplace.detail.about-appversion",
+      "app.marketplace.detail.about-category",
+      "app.marketplace.detail.about-digest",
+      "app.marketplace.detail.about-home",
+      "app.marketplace.detail.about-keywords",
+      "app.marketplace.detail.about-latest",
+      "app.marketplace.detail.about-maintainers",
+      "app.marketplace.detail.about-maturity",
+      "app.marketplace.detail.about-package",
+      "app.marketplace.detail.about-source",
+      "app.marketplace.detail.about-source-repo",
+      "app.marketplace.detail.about-supported",
+      "app.marketplace.detail.about-type"
+    ],
     "RESTAction/marketplace-detail": [
-      "app.marketplace.detail.cert-approved-installed",
       "app.marketplace.detail.cert-approved-new",
+      "app.marketplace.detail.cert-approved-no",
+      "app.marketplace.detail.cert-approved-norecord",
+      "app.marketplace.detail.cert-approved-unreadable",
       "app.marketplace.detail.cert-approved-yes",
       "app.marketplace.detail.cert-krateo-no",
       "app.marketplace.detail.cert-krateo-yes",
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
+      "app.marketplace.detail.prereq-both",
       "app.marketplace.detail.prereq-crds",
       "app.marketplace.detail.prereq-declared",
       "app.marketplace.detail.prereq-none",
@@ -41,6 +59,12 @@
     },
     "Card/card-marketplace-detail-cert": {
       "title": "app.marketplace.detail.cert-title"
+    },
+    "Card/card-marketplace-detail-contents": {
+      "title": [
+        "app.marketplace.detail.creates-title",
+        "app.marketplace.detail.creates-title-installed"
+      ]
     },
     "Card/card-marketplace-detail-installed": {
       "title": "app.marketplace.detail.installed-title"
