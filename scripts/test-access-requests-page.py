@@ -23,7 +23,7 @@ decision is one PATCH. Each defect below is a thing a person would see or a reco
  10. Every widget resolved above validates against its CRD (--crds).
  11. DRIFT GUARD: identity-lifecycle's deciders Role grants exactly the kinds this chart installs (see the comment above IDENTITY_LIFECYCLE_FLOOR).
 
-THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0.7.1; the drift guards run at 0.8.1: the prior-trial choice came with 0.8.0, and 0.8.1 gates tabs/inputs behind the flag). A second part of the page, resolved on fixtures the same way:
+THE AGENT CLIENTS TAB (chart value agentClients.enabled; identity-lifecycle >= 0.7.1; the drift guards run at 0.10.0: the prior-trial choice came with 0.8.0, and 0.8.1 gates tabs/inputs behind the flag). A second part of the page, resolved on fixtures the same way:
  12. THE FLAG: absent, false and default render the People page BYTE FOR BYTE as before (a golden under scripts/fixtures); true adds the tabs and
      nothing else changes for People. No object of the tab exists with the flag off.
  13. WAITING is decision Pending AND phase Pending, oldest registration first; a request still Observing is counted, never listed; DECIDED is every
@@ -732,7 +732,10 @@ def check_cell_contract():
 # pairs derived from THIS chart's render. Widgets: exactly get, list, watch. restactions: exactly get. accessrequests: at least get, list, watch, patch
 # (identity-lifecycle owns that rule). The version is read from the constant; `--identity-lifecycle-version` overrides it for a local run. When the
 # version cannot be pulled (not tagged yet) the guard is SKIPPED, loudly, and is not counted as a pass.
-IDENTITY_LIFECYCLE_FLOOR = '0.8.1'
+# identity-lifecycle 0.10.0 grants the deciders Role read on inputs and segmenteds for the People search and the Decided filter, which arrive with AR-3 (portal#939).
+# Until that PR merges this page does not use them: a known, named over-grant, tolerated here and removed (the set emptied) by AR-3. A tolerated kind the Role stops granting is itself refused.
+TOLERATED_OVER_GRANTS = {('widgets.templates.krateo.io', 'inputs'), ('widgets.templates.krateo.io', 'segmenteds')}
+IDENTITY_LIFECYCLE_FLOOR = '0.10.0'
 IL_VALUES = """accessRequest:
   enabled: true
   keycloak: {url: "https://kc.example.com", realm: krateo, issuer: "https://kc.example.com/realms/krateo", clientId: il, clientSecretRef: {name: kc, key: secret}}
@@ -816,7 +819,7 @@ def check_deciders_role_matches_the_page():
     role, why = render_deciders_role(IL_VERSION)
     if role == SKIP:
         return [], f'identity-lifecycle {IL_VERSION} cannot be pulled yet ({why}); the guard did NOT run'
-    return drift(role, needed_kinds()), None
+    return drift(role, needed_kinds(), TOLERATED_OVER_GRANTS), None
 
 
 def check_drift_guard_has_teeth():
@@ -1340,7 +1343,7 @@ def check_agent_drift_guard_with_the_flag_on():
     role, why = render_deciders_role(AGENT_IL_FLOOR, AGENT_IL_VALUES)
     if role == SKIP:
         return [], f'identity-lifecycle {AGENT_IL_FLOOR} cannot be pulled yet ({why}); the guard did NOT run'
-    return drift(role, needed_kinds(CHART_ON.docs)), None
+    return drift(role, needed_kinds(CHART_ON.docs), TOLERATED_OVER_GRANTS), None
 
 
 def check_agent_drift_guard_has_teeth():
@@ -1391,7 +1394,7 @@ def render_text(chart_dir, sets=()):
         return proc.stdout
 
 
-AGENT_IL_FLOOR = '0.8.1'
+AGENT_IL_FLOOR = '0.10.0'
 AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
   enabled: true
   kog:
