@@ -163,6 +163,8 @@ spec:
             changeMeta: ("format: " + $fmt + " · " + (($content | utf8bytelength) | tostring) + " bytes"),
             changeMarkdown: (if $fmt == "markdown" then $content
                              else ($fence + (if $fmt == "diff" then "diff" else "yaml" end) + "\n" + $content + "\n" + $fence) end),
+            {{/* An invalid target (not an owner/name repository) blocks "Open change request"; an unverified one only warns. */}}
+            targetBlocked: ($tc.state == "invalid"),
             kindCheck: $kc,
             kindAlert: (if $kc.state == "notServed" then
                           ("The change is a " + $kc.gv + " " + $kc.kind + ". This cluster serves no such kind, so applying the file here would fail. The change request can still be opened for a reviewer to rework.")

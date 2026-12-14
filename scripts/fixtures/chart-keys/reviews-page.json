@@ -42,6 +42,7 @@
     },
     "Button/review-proposal-open-pr": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "disabledReason": "app.reviews.open-pr.blocked-target",
       "label": "app.reviews.open-pr.label"
     },
     "Button/review-proposal-record": {
@@ -65,6 +66,10 @@
       "label": "app.reviews.ask-agentiko.label"
     },
     "Button/reviews-run-now": {
+      "disabledReason": [
+        "app.reviews.run-now.disabled-access",
+        "app.reviews.run-now.disabled-running"
+      ],
       "label": [
         "app.reviews.run-now.label",
         "app.reviews.running"
@@ -165,7 +170,7 @@
       "text": "app.reviews.open-pr.intro"
     },
     "Paragraph/review-reject-intro": {
-      "text": "app.reviews.reject.intro"
+      "text": "app.reviews.reject.intro-final"
     },
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"

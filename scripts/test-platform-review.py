@@ -503,7 +503,12 @@ def check_run_review_now(chart):
         cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'run-now-denied')
     # No CronJob, no "Run review now" — but Ask Agentiko stays, outside that condition.
-    expect(f, 'no CronJob, no button', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}])
+    expect(f, 'no CronJob: the button is still drawn, disabled with its reason', w['reviews-header-actions']['items'],
+           [{'resourceRefId': 'reviews-ask-agentiko'}, {'resourceRefId': 'reviews-run-now'}])
+    expect(f, 'no CronJob: disabled, reason by key', (w['reviews-run-now']['disabled'], w['reviews-run-now']['disabledReasonKey']),
+           (True, 'app.reviews.run-now.disabled-access'))
+    w_ok = resolve_widgets(chart, 'platform-reviews', resolved(chart, 'platform-reviews', list_responses(cronjob=CRONJOB), {}), {}, 'run-now-enabled')
+    expect(f, 'a readable CronJob: enabled', w_ok['reviews-run-now']['disabled'], False)
     expect(f, 'no CronJob, no ref', tbi.jq(expr(t['iterator']), out), [])
     return f
 
@@ -707,7 +712,7 @@ def check_agentiko_asks(chart):
         expect(f, f'list, {label}', prompt, want)
         expect(f, f'list, {label}: no claim about proposals', 'waiting for a decision' in prompt, False)
         w = resolve_widgets(chart, 'platform-reviews', out, {}, f'ask-{label}')
-        expect(f, f'list, {label}: the button is still drawn', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}])
+        expect(f, f'list, {label}: both buttons are still drawn', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}, {'resourceRefId': 'reviews-run-now'}])
 
     # The run page: what it did, what it did not read, what it wrote.
     for ex, run_doc, want in (
@@ -861,6 +866,14 @@ def check_decisions(chart):
     row = [r for r in out['rows'] if r['name'] == ex['name']][0]
     expect(f, 'PrOpen stays in its own state', (row['phase'], row['phaseColor']), ('PrOpen', 'blue'))
 
+    # An invalid target blocks Open change request (disabled, with its reason); unverified does not.
+    inv = copy.deepcopy(base); inv['spec']['target'] = {'repo': 'not a repo', 'path': 'values.yaml'}
+    _, w_inv, _ = actions_for(chart, detail_responses(ex['name'], proposal=inv), ex)
+    expect(f, 'invalid target: Open change request disabled with its reason', (w_inv['review-proposal-open-pr']['disabled'], w_inv['review-proposal-open-pr']['disabledReasonKey']),
+           (True, 'app.reviews.open-pr.blocked-target'))
+    _, w_ok2, _ = actions_for(chart, detail_responses(ex['name']), ex)
+    expect(f, 'a valid target: enabled', w_ok2['review-proposal-open-pr']['disabled'], False)
+    expect(f, 'Reject says it is final', 'cannot be reopened' in chart.get('Paragraph', 'review-reject-intro')['spec']['widgetData']['text'], True)
     # Reject: the exact bodies, with and without a reason, and the target.
     out, w, _ = actions_for(chart, detail_responses(ex['name']), ex)
     act = w['review-reject-form']['actions']['rest'][0]
