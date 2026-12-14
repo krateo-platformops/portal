@@ -1,0 +1,44 @@
+{{/* The facts of the request, two columns, one row per fact: Username, Company (with the country), From, Asked, and, when the username's trial expired,
+     when. A row with nothing to say is left out, not shown as a dash. Labels are catalog messages (`stringValueKey`), values are the person's own data.
+     Personal or identifying data, as the Waiting table: no download control. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources: []
+    bordered: false
+    exportable: false
+    size: small
+    columns:
+    - valueKey: label
+      title: Field
+      titleKey: app.access-requests.review.column-field
+      width: 150
+    - valueKey: value
+      title: Value
+      titleKey: app.access-requests.review.column-value
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def row(l; k; v): [ { valueKey: "label", kind: "jsonSchemaType", type: "string", stringValue: l, stringValueKey: k },
+                              ({ valueKey: "value", kind: "jsonSchemaType", type: "string", stringValue: v }) ];
+         def when(l; k; v; fmt): [ { valueKey: "label", kind: "jsonSchemaType", type: "string", stringValue: l, stringValueKey: k },
+                                    ({ valueKey: "value", kind: "jsonSchemaType", type: "string", stringValue: v, format: fmt }) ];
+         ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
+         | [ row("Username"; "app.access-requests.review.field-username"; .username),
+             (if $company != "" then row("Company"; "app.access-requests.review.field-company"; $company) else empty end),
+             (if .source != "" then row("From"; "app.access-requests.review.field-from"; .source) else empty end),
+             when("Asked"; "app.access-requests.review.field-asked"; .createdAt; "ago"),
+             (if .priorExpiredAt != "" then when("Previous trial expired"; "app.access-requests.review.field-prior-expired"; .priorExpiredAt; "date") else empty end) ] }
+  resourcesRefs:
+    items: []

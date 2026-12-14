@@ -1,0 +1,25 @@
+{{/* Shown only for a request whose username had a trial that expired (view "choice"): approving it needs a choice, and the panel says so before the two
+     buttons that make it. The date is the day part of status.priorTrial.expiredAt, the one the controller wrote. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-prior
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "The previous trial expired. Choose how to approve: start a new trial, or put the tenant on the standard plan."
+    textKey: app.access-requests.review.prior-trial-note
+    type: warning
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
+  - forPath: text
+    expression: '${ "The previous trial expired on " + ((.priorExpiredAt // "") | .[0:10]) + ". Choose how to approve: start a new trial, or put the tenant on the standard plan." }'
+  resourcesRefs:
+    items: []

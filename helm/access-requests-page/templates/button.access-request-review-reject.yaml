@@ -1,0 +1,58 @@
+{{/* Reject a waiting request. Permanent from the portal until the Reopen / Delete lands: the email cannot ask again.
+     A decision is ONE write: a merge PATCH of the spec on this request, sent with the signed-in person's own credential (never a service account), with
+     Content-Type application/merge-patch+json. The access.krateo.io/decided-by and decided-value annotations are NEVER sent: identity-lifecycle's Kyverno
+     policy stamps them from the requesting user. The target is built from the read (`resourcesRefsTemplate`, the request's own name), so a PATCH with no
+     request is impossible: a request that is no longer waiting is `found: false`, and the panel does not draw this button at all.
+     The confirmation names the person (title) and says what will be created (message); its words are catalog messages with the person's name as arguments, and
+     the English beside them is built from the same read. NOT in the portal's admins-write ClusterRole, on purpose: a decision is granted by
+     identity-lifecycle's deciders list, never to every admin (the two annotations below; scripts/test-admins-write.py). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-reject
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "decide-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reject
+    labelKey: app.access-requests.actions.reject
+    type: default
+    danger: true
+    size: middle
+    clickActionId: decide
+    actions:
+      rest:
+      - id: decide
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        successMessage: Request rejected
+        successMessageKey: app.access-requests.people.rejected
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: actions.rest[0].confirmation
+    expression: >-
+      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display }, message: ("No account is created. " + .email + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: .email }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - template:
+      id: decide-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: ${ .name }
+      namespace: {{ $.Values.namespace }}
+      verb: PATCH
