@@ -1,4 +1,4 @@
-{{/* The empty registry, in place of everything below the header: what the registry is for (result.clusters-empty),
+{{/* The empty registry, in place of everything below the header: what the registry is for (result.clusters-empty-intro),
      the checklist with the exact command (markdown.clusters-empty-steps) and the button that registers, in the
      message and not only in the header. A caller who may not register sees the sentence that says so where the
      button would be (clusters-list `mayRegister`; kept when the authorizer could not say). A failed read is never
@@ -23,18 +23,18 @@ spec:
       - buttons
       - paragraphs
     items:
-      - resourceRefId: clusters-empty
+      - resourceRefId: clusters-empty-intro
       - resourceRefId: clusters-empty-steps
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "clusters-empty" }, { resourceRefId: "clusters-empty-steps" } ]
+        ${ [ { resourceRefId: "clusters-empty-intro" }, { resourceRefId: "clusters-empty-steps" } ]
         + (if .mayRegister == false then [ { resourceRefId: "clusters-empty-no-permission" } ] else [ { resourceRefId: "register-cluster" } ] end) }
   resourcesRefs:
     items:
-      - id: clusters-empty
+      - id: clusters-empty-intro
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: clusters-empty
+        name: clusters-empty-intro
         namespace: {{ $.Values.namespace }}
         resource: results
         verb: GET

@@ -8,6 +8,13 @@
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
     },
+    "Button/cluster-detail-diagnosis-ask": {
+      "label": "app.clusters.action.ask-agentiko"
+    },
+    "Button/cluster-detail-diagnosis-edit": {
+      "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
+      "label": "app.clusters.edit.button"
+    },
     "Button/cluster-detail-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
       "label": "app.clusters.edit.button"
@@ -84,6 +91,9 @@
     "Listy/clusters-cards": {
       "itemTemplate.cardCta": "app.clusters.overview.open-cluster"
     },
+    "Markdown/clusters-empty-steps": {
+      "markdown": "app.clusters.empty.steps"
+    },
     "PageHeader/clusters-page-header": {
       "subtitle": "app.clusters.header.subtitle",
       "title": "app.clusters.header.title"
@@ -92,8 +102,15 @@
       "subtitle": "app.clusters.register.subtitle",
       "title": "app.clusters.register.title"
     },
+    "Paragraph/clusters-empty-no-permission": {
+      "text": "app.clusters.empty.no-permission"
+    },
     "Paragraph/clusters-health-label": {
       "text": "app.clusters.overview.health-label"
+    },
+    "Result/clusters-empty-intro": {
+      "subTitle": "app.clusters.empty.subtitle",
+      "title": "app.clusters.empty.title"
     },
     "Segmented/clusters-view": {
       "ariaLabel": "app.clusters.view.aria",
