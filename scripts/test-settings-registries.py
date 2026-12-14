@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""
+test-settings-registries — Settings > Marketplace: the registry list, the Add page's test result, and the writes.
+
+WHAT IT GUARDS (resolved on fixtures shaped like the objects the fetcher Job writes; every resolved widget is
+validated against its CRD with --crds):
+  1. The list: the built-in registry first, from the installer's catalog (counts and index date, "Built in", no actions);
+     then each MarketplaceRegistry with listed/total, the index date, the registry's own last-fetch result, who added it,
+     and its On/Off state. A registry never fetched says so (nothing invented); a failed fetch shows the registry's words.
+  2. Row actions: Turn off only on an enabled added registry, Turn on only on a disabled one, Remove on every added one and
+     never on the built-in. Remove is a DELETE that must be confirmed by typing the registry's name; all three name a
+     sentinel ref, so a write with no row cannot happen.
+  3. The Add page's test result has four states and says which: waiting, succeeded, failed (the registry's message), and
+     unavailable (the policy that starts the fetch is off, or no such probe). Save is on only for a current success;
+     what Save creates is exactly the probe's spec; Test again raises spec.attempt.
+  4. Live fetch off (an air-gapped install) is said plainly on the tab.
+  5. The tab reads the same ConfigMap names and annotation as the portal chart's marketplace.* values.
+  6. A person is never given a Secret or `create jobs`: the editors' Role names neither.
+
+Usage: test-settings-registries.py [--crds DIR]. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(valued=('--crds',), positionals=1)
+import importlib.util
+import os
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name, file):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+tbi = _load('tbi', 'test-builder-install.py')
+expect = tbi.expect
+CHART = None
+RA = 'marketplace-registries'
+PROBE_RA = 'registry-probe'
+ANN = 'krateo.io/outcome'
+
+
+def entries(*listed, unlisted=0):
+    e = {n: [{'name': n, 'version': '1.0.0', 'annotations': {ANN: 'true'}}] for n in listed}
+    for i in range(unlisted):
+        e[f'other-{i}'] = [{'name': f'other-{i}', 'version': '1.0.0'}]
+    return e
+
+
+import json
+
+
+def cm(entries_, generated='2026-12-12T09:14:00Z'):
+    return json.dumps({'generated': generated, 'entries': entries_})
+
+
+BUILTIN = {'data': {'blueprints-index.json': cm(entries('a', 'b', unlisted=3), '2026-12-14T00:00:00Z')}}
+INDEX = {'data': {'acme.json': cm(entries('x', 'y', 'z', unlisted=2))}}
+
+
+def reg(name, url, enabled=True, status=None, by=None):
+    o = {'metadata': {'name': name, 'annotations': {'marketplace.krateo.io/created-by': by} if by else {}},
+         'spec': {'url': url, 'enabled': enabled}}
+    if status:
+        o['status'] = status
+    return o
+
+
+REGS = {'items': [
+    reg('acme', 'https://charts.acme.example/helm', status={'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z', 'entriesTotal': 5, 'indexGenerated': '2026-12-12T09:14:00Z'}, by='priya'),
+    reg('broken', 'https://broken.example', status={'ok': False, 'result': '401 Unauthorized', 'lastFetchTime': '2026-12-14T07:50:00Z'}),
+    reg('fresh', 'https://fresh.example'),
+    reg('parked', 'https://parked.example', enabled=False, status={'ok': False, 'result': 'Disabled'}),
+]}
+
+
+def rows(out):
+    doc = tbi.resolved_widget(CHART, 'Table', 'marketplace-registries', out, {}, 'marketplace-registries')
+    return [{c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']]
+
+
+def check_list():
+    f = []
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN}, {})
+    r = rows(out)
+    expect(f, 'registries in order', [x['registry']['stringValue'] for x in r], ['krateo-blueprints', 'acme', 'broken', 'fresh', 'parked'])
+    b = r[0]
+    expect(f, 'built-in: source, listed, no actions', (b['source']['stringValueKey'], b['listed']['stringValueParams'], b['actCustom']['stringValue'], b['actOff']['stringValue']),
+           ('app.settings.registries.source-builtin', {'listed': 2, 'total': 5}, 'false', 'false'))
+    a = r[1]
+    expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['source']['stringValueParams'], a['result']['stringValue'], a['result']['color']),
+           ({'listed': 3, 'total': 5}, {'name': 'priya'}, 'OK', 'green'))
+    expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['fetchedAt']['format']), ('2026-12-12T09:14:00Z', 'ago'))
+    expect(f, "broken: the registry's own words, red", (r[2]['result']['stringValue'], r[2]['result']['color']), ('401 Unauthorized', 'red'))
+    expect(f, 'fresh: never fetched, nothing invented', (r[3]['listed']['stringValueKey'], r[3]['result']['stringValueKey']),
+           ('app.settings.registries.not-fetched', 'app.settings.registries.result-waiting'))
+    expect(f, 'parked: Off, never fetched (turned off)', (r[4]['enabled']['stringValue'], r[4]['result']['stringValueKey']),
+           ('Off', 'app.settings.registries.result-off'))
+    expect(f, 'actions by row', [(x['actOff']['stringValue'], x['actOn']['stringValue'], x['actCustom']['stringValue']) for x in r],
+           [('false', 'false', 'false'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('false', 'true', 'true')])
+    out = tbi.resolve(CHART, RA, {}, {})
+    expect(f, 'prewarm: only the built-in row, no error', [x['registry']['stringValue'] for x in rows(out)], ['krateo-blueprints'])
+    return f
+
+
+def check_writes():
+    f = []
+    t = CHART.get('Table', 'marketplace-registries')['spec']
+    acts = {a['id']: a for a in t['widgetData']['actions']['rest']}
+    refs = {r['id']: r for r in t['resourcesRefs']['items']}
+    expect(f, 'remove is a DELETE of a sentinel ref', (refs[acts['registry-remove']['resourceRefId']]['verb'], refs['remove-registry']['name']), ('DELETE', 'select-a-registry'))
+    expect(f, 'remove asks for the typed name', acts['registry-remove']['confirmation'].get('typeToConfirm'), {'value': '${registryName}'})
+    expect(f, 'turn-off is a merge patch of spec.enabled', (acts['registry-turn-off']['payload'], acts['registry-turn-off']['headers']),
+           ({'spec': {'enabled': False}}, ['Content-Type: application/merge-patch+json']))
+    for aid in ('registry-turn-off', 'registry-turn-on', 'registry-remove'):
+        names = [o['name'] for o in acts[aid]['payloadToOverride']]
+        expect(f, f'{aid} takes its name from the row', names[:1], ['metadata.name'])
+    return f
+
+
+def probe(state, **kw):
+    base = {'metadata': {'name': 'acme', 'generation': 2}, 'kind': 'RegistryProbe', 'spec': {'url': 'https://charts.acme.example/helm', 'credentialsRef': {'name': 'acme-charts'}}}
+    base['status'] = kw
+    return base
+
+
+def portal(trigger=True):
+    return {'metadata': {}, 'spec': {'marketplace': {'registries': {'kyverno': {'enabled': trigger}}}}}
+
+
+PDEF = {'apiVersion': 'composition.krateo.io/v0-1-0', 'resource': 'portals'}
+
+
+def probe_out(p, trigger=True):
+    return tbi.resolve(CHART, PROBE_RA, {'probe': p, 'portalDef': PDEF, 'portal': [portal(trigger)]}, {'name': 'acme'})
+
+
+def check_probe_states():
+    f = []
+    ok = probe('s', phase='Succeeded', message='OK', observedGeneration=2, chartsFound=22, indexGenerated='2026-12-12T09:14:00Z',
+               listedCount=6, notListedCount=16, clashes=['aws-rds-postgres-stack'], listed=['redis-cache'])
+    o = probe_out(ok)
+    expect(f, 'succeeded', (o['state'], o['chartsFound'], o['listedCount'], o['clashes']), ('succeeded', 22, 6, ['aws-rds-postgres-stack']))
+    bad = probe('f', phase='Failed', message='401 Unauthorized', observedGeneration=2)
+    o2 = probe_out(bad)
+    expect(f, "failed carries the registry's words", (o2['state'], o2['message']), ('failed', '401 Unauthorized'))
+    stale = probe('s', phase='Succeeded', message='OK', observedGeneration=1, chartsFound=22)
+    expect(f, 'a success of an older spec is waiting, not a success', probe_out(stale)['state'], 'waiting')
+    expect(f, 'no status yet is waiting', probe_out(probe('n'))['state'], 'waiting')
+    expect(f, 'the policy that starts the fetch is off', probe_out(ok, trigger=False)['state'], 'unavailable')
+    o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': [portal()]}, {'name': 'acme'})
+    expect(f, 'no such probe', (o3['state'], o3['found']), ('unavailable', False))
+    # the buttons, resolved
+    def save(out):
+        return tbi.resolved_widget(CHART, 'Button', 'registry-save', out, {'name': 'acme'}, 'registry-save')['spec']['widgetData']
+    expect(f, 'Save is on for a current success only', (save(o)['disabled'], save(o2)['disabled'], save(probe_out(stale))['disabled']), (False, True, True))
+    expect(f, "Save creates exactly the probe's spec", save(o)['actions']['rest'][0]['payload'],
+           {'apiVersion': 'marketplace.krateo.io/v1alpha1', 'kind': 'MarketplaceRegistry', 'metadata': {'name': 'acme', 'namespace': 'krateo-system'},
+            'spec': {'url': 'https://charts.acme.example/helm', 'type': 'helm', 'enabled': True, 'credentialsRef': {'name': 'acme-charts'}}})
+    again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'acme'}, 'registry-test-again')['spec']['widgetData']
+    expect(f, 'Test again raises spec.attempt', again['actions']['rest'][0]['payload'], {'spec': {'attempt': 2}})
+    facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'acme'}, 'registry-test-facts')['spec']['widgetData']['items']
+    expect(f, 'facts', [(i['labelKey'], i['value']) for i in facts][:3],
+           [('app.settings.registries.test-charts', '22'), ('app.settings.registries.test-index-dated', '2026-12-12T09:14:00Z'), ('app.settings.registries.test-would-list', '6')])
+    return f
+
+
+def check_air_gap_is_said():
+    f = []
+    on = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': [{'spec': {'marketplace': {'liveIndex': True}}}]}, {})
+    off = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': [{'spec': {'marketplace': {'liveIndex': False}}}]}, {})
+    keys = []
+    for out in (on, off):
+        w = tbi.resolved_widget(CHART, 'Paragraph', 'settings-marketplace-fetching-note', out, {}, 'settings-marketplace-fetching-note')['spec']['widgetData']
+        keys.append(w['textKey'])
+    expect(f, 'live fetch on / off', keys, ['app.settings.registries.fetching-on', 'app.settings.registries.fetching-off'])
+    return f
+
+
+def check_values_match_the_portal_chart():
+    f = []
+    pv = yaml.safe_load(open(os.path.join(HERE, '..', 'helm', 'portal', 'values.yaml')))['marketplace']
+    sv = yaml.safe_load(open(os.path.join(HERE, '..', 'helm', 'settings-page', 'values.yaml')))['marketplace']
+    expect(f, 'index ConfigMap', sv['indexConfigMapName'], pv['registries']['indexConfigMapName'])
+    expect(f, 'built-in catalog ConfigMap', sv['builtinConfigMapName'], pv['configMapName'])
+    expect(f, 'listed annotation', sv['listedAnnotation'], pv['registries']['listedAnnotation'])
+    return f
+
+
+def check_editors_get_no_secret_and_no_jobs():
+    f = []
+    for d in CHART.docs:
+        if d.get('kind') == 'Role' and d['metadata']['name'].endswith('-edit-marketplace-registries'):
+            res = {(g, r) for rule in d['rules'] for g in rule['apiGroups'] for r in rule['resources']}
+            expect(f, 'editor Role resources', sorted(res), [('marketplace.krateo.io', 'marketplaceregistries'), ('marketplace.krateo.io', 'registryprobes')])
+            break
+    else:
+        f.append('no editor Role rendered')
+    return f
+
+
+CHECKS = [check_list, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
+
+
+def main():
+    global CHART
+    args = sys.argv[1:]
+    crds_dir = None
+    if '--crds' in args:
+        i = args.index('--crds')
+        crds_dir = args[i + 1]
+        del args[i:i + 2]
+    CHART = tbi.Chart(tbi.render(args[0]) if args else tbi.render_portal_and_pages())
+    failed = 0
+    for check in CHECKS:
+        try:
+            problems = check()
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError) as exc:
+            problems = [f'{type(exc).__name__}: {exc}']
+        print(f'[{"FAIL" if problems else "PASS"}] {check.__name__.replace("check_", "").replace("_", " ")}')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    total = len(CHECKS)
+    if crds_dir:
+        total += 1
+        problems = tbi.validate_resolved(crds_dir)
+        print(f'[{"FAIL" if problems else "PASS"}] {len(tbi.RESOLVED)} resolved widgets validate against their CRDs')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds)"})')
+    return failed
+
+
+if __name__ == '__main__':
+    sys.exit(main())
