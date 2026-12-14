@@ -36,13 +36,29 @@ spec:
       payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"core.krateo.io","resource":"compositiondefinitions","verb":"create","namespace":"{{ .Release.Namespace }}"}}}'
       filter: >
         {allowed: (.mayInstall.status.allowed == true), evaluated: ((.mayInstall.status // null) != null)}
+    {{/* WHETHER THE CALLER MAY LIST BLUEPRINTS AT ALL (13): the compdefs read goes through the user-access filter, which answers an empty list, not
+         an error, to a caller who may list none: "nothing installed" and "you may not list them" look the same. Blueprints live in the release
+         namespace, so the caller's own access review for `list` there tells them apart: an empty list with a refusal is "refused (denied)". */}}
+    - name: mayList
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayListError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"core.krateo.io","resource":"compositiondefinitions","verb":"list","namespace":"{{ .Release.Namespace }}"}}}'
+      filter: >
+        {allowed: (.mayList.status.allowed == true), evaluated: ((.mayList.status // null) != null)}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     ((.compdefs | if type == "array" then . else [] end) | length) as $n
     | ((.compdefsError // null) | errCause) as $err
     | ((.compdefsError // null) | if $err == "" then "" else readCauseSlug end) as $slug
     | (.mayInstall | if type == "array" then (.[0] // {}) else (. // {}) end) as $mi
-    | { state: (if $n > 0 then "list" elif $err != "" then "refused" else "empty" end),
+    | (.mayList | if type == "array" then (.[0] // {}) else (. // {}) end) as $ml
+    | (($ml.evaluated == true) and ($ml.allowed != true)) as $listDenied
+    | { state: (if $n > 0 then "list" elif $err != "" or $listDenied then "refused" else "empty" end),
         count: $n,
-        cause: $slug,
+        cause: (if $err == "" and $listDenied then "denied" else $slug end),
         mayInstall: (($mi.allowed // false) == true) }
