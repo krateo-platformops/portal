@@ -227,6 +227,11 @@ def main():
     check('a type with no rows is still not "no results" while the term matches', [i['resourceRefId'] for i in jq(pg, {'termEmpty': False, 'total': 3, 'items': []})[0]][-1], 'search-results')
     check('the results rows show the type as a pill', (row['spec']['widgetData']['itemTemplate'].get('secondaryText'), row['spec']['widgetData']['itemTemplate'].get('secondaryTextAsTag')), ('{label}', True))
 
+    inst = jq(flt, dict(base, compdefs=[{'name': 'payments-service', 'ns': 'krateo-system', 'version': '1.2.0'}], **everything))[0]['items']
+    check('an installed blueprint says its version', [(i['subtitle'], i['subtitleKey'], i['subtitleParams']) for i in inst if i['title'] == 'payments-service'],
+          [('Installed · 1.2.0', 'app.search.row.installed-version', {'version': '1.2.0'})])
+    check('the compdefs read projects the chart version', 'spec.chart.version' in [s for s in ra['spec']['api'] if s['name'] == 'compdefs'][0]['filter'], True)
+
     print(f"{'FAILED' if FAILS else 'ok'}: the search page's states and links ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
 

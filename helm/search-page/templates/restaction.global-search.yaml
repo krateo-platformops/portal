@@ -82,7 +82,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace}]'
+      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, version: ((.spec.chart.version // "") | tostring)}]'
     {{/* clusters — registered KubernetesTargets (the fleet), so search finds a spoke by name. */}}
     {{/* UAF prunes to what the caller may list; continueOnError so no-RBAC / no-spokes degrades. */}}
     - name: clusters
@@ -161,10 +161,10 @@ spec:
           + [ (.compdefs // [])[] | {
               title: (.name // ""),
               place: (.ns // ""),
-              subtitle: "Installed",
+              subtitle: (if (.version // "") != "" then "Installed · " + .version else "Installed" end),
               description: ($desc[(.name // "")] // ""),
-              subtitleKey: "app.search.row.installed",
-              subtitleParams: {},
+              subtitleKey: (if (.version // "") != "" then "app.search.row.installed-version" else "app.search.row.installed" end),
+              subtitleParams: (if (.version // "") != "" then { version: .version } else {} end),
               type: "blueprint",
               tone: "blueprint",
               installed: true,

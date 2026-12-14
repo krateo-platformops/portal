@@ -6,6 +6,7 @@
       "app.search.row.ask-install",
       "app.search.row.category",
       "app.search.row.installed",
+      "app.search.row.installed-version",
       "app.search.row.no-access",
       "app.search.row.place",
       "app.search.row.place-state",
