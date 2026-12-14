@@ -1,4 +1,4 @@
-{{/* The resource graph's card (compositions.graphDefs): a declared topology, else the references among the resources, drawn only when there is one. Drawn whole
+{{/* The resource graph's card (compositions.graphDefs): a declared topology, else the references among the resources, drawn only when there is one. The chart scrolls inside its own box with a fade when it is taller than the box
      (at most 60 nodes). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
