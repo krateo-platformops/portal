@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, copyOf]
   apiRef:
     name: agent-formdef
     namespace: {{ $.Values.namespace }}
