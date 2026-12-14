@@ -7,7 +7,7 @@ blueprint-detail computes, over the chart as rendered:
                "not declared"; no entry at all is no card (never "not declared").
   evidence     "Approved here" as the onboarding record and the rollout ConfigMap show it today: validated at the pinned digest,
                sandbox-tested at it, approved by a second person: each Met, Not met or No evidence, with the field it came from.
-               "Krateo certified" is "not available yet", flagged as new data. The panel is absent when the caller may read neither.
+               "Krateo certified" has no row until the catalog carries publisher evidence. The panel is absent when the caller may read neither.
 BLUEPRINTS_CHART=<dir> without the change is the failing control. Uses `helm` and `jq`. Exit code = failures.
 """
 if __name__ == '__main__':
@@ -132,8 +132,7 @@ def main():
     ev = run()
     check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4]), ('approved', True, ['Approved here', 'Met', 'Met', 'Met']))
     check('evidence: the contract is shown apart', row(ev, 'evidence-contract')['label'], 'Follows contract v2')
-    cert = row(ev, 'evidence-certified')
-    check('Krateo certified is not available and flagged as new data', (cert['label'], cert['sourceNew']), ('Not available yet', True))
+    check('no Krateo certified row until there is data for it', [r['titleKey'] for r in ev['evidence']['rows'] if 'certified' in r['titleKey']], [])
     moved = run(rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:other'})
     check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
     self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
