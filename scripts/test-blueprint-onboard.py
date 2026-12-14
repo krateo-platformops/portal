@@ -318,7 +318,7 @@ def main():
     cont = DOCS[('Button', 'blueprint-onboard-continue-validate')]
     check('Continue to validate opens step 2', tpl(cont, state({'name': 'blueprint-a'}, record=record()), 'actions.navigate[0].path'), '/blueprints/onboard?name=blueprint-a&step=validate')
     check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate'])
-    check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({}), 'items')][-1]),
+    check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({'name': 'blueprint-a'}), 'items')][-1]),
           ('blueprint-onboard-validate', 'blueprint-onboard-register'))
 
     # --- admin-only by RBAC, and nothing it cannot back

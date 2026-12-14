@@ -1,0 +1,17 @@
+{{/* card.blueprint-start-installed: unread. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    status: warning
+    title: The installed blueprints could not be read.
+    titleKey: app.blueprint-onboarding.start.unread
+    subTitle: Ask an administrator for access, then try again. You can still paste a chart URL below.
+    subTitleKey: app.blueprint-onboarding.start.unread-detail
+  resourcesRefs:
+    items: []

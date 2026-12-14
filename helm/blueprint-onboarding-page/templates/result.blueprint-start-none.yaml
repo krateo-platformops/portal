@@ -1,0 +1,17 @@
+{{/* card.blueprint-start-installed: none. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    status: info
+    title: Every installed blueprint is onboarded.
+    titleKey: app.blueprint-onboarding.start.none
+    subTitle: Paste a chart URL below to onboard one that is not installed.
+    subTitleKey: app.blueprint-onboarding.start.none-detail
+  resourcesRefs:
+    items: []

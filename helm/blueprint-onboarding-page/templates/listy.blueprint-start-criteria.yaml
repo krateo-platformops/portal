@@ -1,0 +1,26 @@
+{{/* card.blueprint-start-gives: the three criteria of Approved here, each with the field it is read from. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-criteria
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{title}'
+      subPrimaryText: '{detail}'
+      subSecondaryText: '{source}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .start.criteria // [] }'
+  resourcesRefs:
+    items: []

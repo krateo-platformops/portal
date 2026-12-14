@@ -1,5 +1,16 @@
 {
   "allowUnkeyed": {},
+  "emitted": {
+    "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.start.crit-sandbox",
+      "app.blueprint-onboarding.start.crit-sandbox-detail",
+      "app.blueprint-onboarding.start.crit-second",
+      "app.blueprint-onboarding.start.crit-second-detail",
+      "app.blueprint-onboarding.start.crit-validated",
+      "app.blueprint-onboarding.start.crit-validated-detail",
+      "app.blueprint-onboarding.start.not-oci"
+    ]
+  },
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -100,6 +111,13 @@
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
     },
+    "Card/blueprint-start-gives": {
+      "title": "app.blueprint-onboarding.start.gives-title"
+    },
+    "Card/blueprint-start-installed": {
+      "extra": "app.blueprint-onboarding.start.installed-count",
+      "title": "app.blueprint-onboarding.start.installed-title"
+    },
     "Descriptions/blueprint-approve-checks": {
       "title": "app.blueprint-onboarding.approve.checks-title"
     },
@@ -146,9 +164,23 @@
       "actions.rest[0].successMessage": "app.blueprint-onboarding.validate.validated",
       "buttonConfig.primary.label": "app.blueprint-onboarding.validate.submit"
     },
+    "Listy/blueprint-start-list": {
+      "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
+    },
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "Paragraph/blueprint-start-gives-note": {
+      "text": "app.blueprint-onboarding.start.gives-note"
+    },
+    "Result/blueprint-start-none": {
+      "subTitle": "app.blueprint-onboarding.start.none-detail",
+      "title": "app.blueprint-onboarding.start.none"
+    },
+    "Result/blueprint-start-unread": {
+      "subTitle": "app.blueprint-onboarding.start.unread-detail",
+      "title": "app.blueprint-onboarding.start.unread"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",

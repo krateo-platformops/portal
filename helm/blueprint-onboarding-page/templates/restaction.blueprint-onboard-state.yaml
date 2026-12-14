@@ -97,6 +97,31 @@ spec:
       continueOnError: true
       errorKey: resolveError
       payload: '${ { chart: { url: (.url | tostring), version: (.version | tostring) } } | tojson }'
+    {{/* THE START STATE (ONB-2): with no blueprint chosen (no ?name=, no ?url=), the installed blueprints that were never onboarded. Two
+         LITERAL reads as the caller, only on that route: the installed CompositionDefinitions and the onboarding records' names. Nothing
+         else is read for them; a caller refused either gets the sentence for it, not an empty "all onboarded". */}}
+    - name: startInstalled
+      dependsOn:
+        name: ""
+        iterator: '[ select((((.name // "") | tostring) == "") and (((.url // "") | tostring) == "")) | { start: true } ]'
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: startInstalledError
+      filter: '[ .startInstalled.items[]? | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), created: (.metadata.creationTimestamp // ""), url: (.spec.chart.url // ""), version: (.spec.chart.version // ""), repo: (.spec.chart.repo // ""), ready: (([ .status.conditions[]? | select(.type == "Ready") ][0].status) // "Unknown") } ]'
+    - name: startRecords
+      dependsOn:
+        name: ""
+        iterator: '[ select((((.name // "") | tostring) == "") and (((.url // "") | tostring) == "")) | { start: true } ]'
+      path: /api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: startRecordsError
+      filter: '[ .startRecords.items[]? | (.metadata.name // "") | select(startswith("blueprint-record-")) | ltrimstr("blueprint-record-") ]'
     {{/* Step 2: the pinned chart, rendered with its own defaults, only when asked (?step=validate) and registered. */}}
     - name: validate
       dependsOn:
@@ -508,7 +533,29 @@ spec:
              label: (if $cv0 == "v2" then "Switch off" else "Opt in to v2" end),
              optInPatch: { data: { "contract.version": "v2" } },
              offPatch: { data: { "contract.version": null } } }) end) as $contract
+    {{/* The start state's rows (ONB-2): installed blueprints with no onboarding record. A row is offered Onboard only when its chart is an OCI
+         reference with a plain version (the page pins by digest and puts both in the address unencoded); any other source says so, with no action. */}}
+    | ((.startInstalled | if type == "array" then . else null end)) as $inst
+    | ((.startRecords | if type == "array" then . else null end)) as $recNames
+    | ([ ($inst // [])[] | select(.name != "" and (.name as $nn | (($recNames // []) | index($nn)) == null))
+         | (.url | test("^oci://[A-Za-z0-9._/-]+$")) as $oci
+         | (.version | test("^[0-9A-Za-z][0-9A-Za-z._-]*$")) as $vok
+         | { name: .name, namespace: .namespace, version: .version, url: .url, created: .created,
+             state: (if .ready == "True" then "Ready" else "Not ready" end),
+             color: (if .ready == "True" then "green" else "orange" end),
+             onboardable: (if $oci and $vok then "true" else "false" end),
+             detail: (if $oci and $vok then "" else "Its chart is not an OCI reference, so it cannot be onboarded here yet." end),
+             detailKey: (if $oci and $vok then "" else "app.blueprint-onboarding.start.not-oci" end) } ]
+       | sort_by(.name)) as $startRows
+    | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
     | { state: $state,
+        start: { show: ($state == "form" and ((.url // "") | tostring) == "" and ((.name // "") | tostring) == ""),
+                 unread: $startUnread,
+                 rows: (if $startUnread then [] else $startRows end),
+                 count: (if $startUnread then 0 else ($startRows | length) end),
+                 criteria: [ { title: "Validated here", titleKey: "app.blueprint-onboarding.start.crit-validated", detail: "Digest pinned, chart renders, values match the schema.", detailKey: "app.blueprint-onboarding.start.crit-validated-detail", source: "blueprint-record-<name>: validated.*" },
+                             { title: "Sandbox-tested at this digest", titleKey: "app.blueprint-onboarding.start.crit-sandbox", detail: "A fresh locked-down namespace, installed and tested.", detailKey: "app.blueprint-onboarding.start.crit-sandbox-detail", source: "blueprint-rollout: last-test, tested-digest" },
+                             { title: "Approved by a second person", titleKey: "app.blueprint-onboarding.start.crit-second", detail: "Not the person who submitted this version.", detailKey: "app.blueprint-onboarding.start.crit-second-detail", source: "blueprint-record-<name>: approved.by" } ] },
         name: $name,
         nameOk: $nameOk,
         url: $url,
