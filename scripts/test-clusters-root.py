@@ -84,6 +84,7 @@ UNAVAILABLE_503 = status(503, 'ServiceUnavailable', 'upstream timeout')
 NOT_SERVED = status(404, 'NotFound', 'the server could not find the requested resource')
 DENIED = status(403, 'Forbidden', 'kubernetestargets.core.krateo.io is forbidden: User "erin" cannot list resource "kubernetestargets"')
 
+REJECTED_MSG = 'the cluster rejected the credential'
 DISCOVERY = 'target discovery failed: Get "https://10.0.0.1/version": dial tcp 10.0.0.1:443: i/o timeout'
 CREDENTIALS = 'cannot build target clients: secret "prod-kc" not found'
 
@@ -427,6 +428,15 @@ def check_search_and_routes(chart):
     expect(f, 'each card says the first step of its diagnosis ("Next:"), none for a healthy one',
            [(c['name'], c['next']) for c in out['cards']][:2],
            [('prod-us', 'Next: Check the API server address in the kubeconfig is still the cluster\'s address.'), ('prod-eu', '')])
+    cred = {c['name']: c['credentialCause'] for c in out['cards']}
+    expect(f, 'Edit credentials shows on a card only for a credential cause (the Listy reads the string "true")', (cred['prod-us'], cred['prod-eu']), ('false', 'false'))
+    ac, _ = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'})
+    expect(f, 'AuthFailed: Edit credentials; Unreachable: none', {c['name']: c['credentialCause'] for c in ac['cards']}, {'auth': 'true', 'net': 'false'})
+    lc = widget_data(chart, 'Listy', 'clusters-cards', ac, {'health': 'all'}, 'cards (edit credentials)')
+    it = lc['itemTemplate']
+    expect(f, 'the card action is Edit credentials, visible by credentialCause, and opens the edit form with the row as its route params',
+           (it['rowActions'][0]['actionId'], it['rowActions'][0]['visibleWhenKey'], lc['actions']['openDrawer'][0]['resourceRefId'], lc['actions']['openDrawer'][0]['extras']),
+           ('edit-creds', 'credentialCause', 'edit-form', {'namespace': 'namespace', 'name': 'name'}))
     cause = {r['name']: (r['cause'], r['credentialCause']) for r in out['rows']}
     expect(f, 'the cause is the one the cluster page reads (a Down cluster with the older prefix, a healthy one with none)',
            (cause['prod-us'], cause['prod-eu']), (('DiscoveryFailed', False), ('', False)))

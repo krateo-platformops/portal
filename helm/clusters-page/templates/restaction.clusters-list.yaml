@@ -445,7 +445,9 @@ spec:
           name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
           foot: .why.label,
-          next: (if .step != "" then "Next: " + .step else "" end) } ],
+          next: (if .step != "" then "Next: " + .step else "" end),
+          # "true" or "false" as TEXT: the Listy shows a row action only when the row field is the string "true".
+          credentialCause: (if .credentialCause then "true" else "false" end) } ],
         # The five clusters Down the longest: since Ready went False when the target says so, else
         # since the last probe. Each row names how long and how many compositions are on it.
         downLongest: ([ $down[] | . + { since: (if .downSince != "" then .downSince elif .probed != "" then .probed else "" end) } ]

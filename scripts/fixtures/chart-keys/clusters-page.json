@@ -127,7 +127,9 @@
       "placeholder": "app.clusters.search.placeholder"
     },
     "Listy/clusters-cards": {
-      "itemTemplate.cardCta": "app.clusters.overview.open-cluster"
+      "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
+      "itemTemplate.cardCta": "app.clusters.overview.open-cluster",
+      "itemTemplate.rowActions[0].label": "app.clusters.edit.button"
     },
     "Markdown/cluster-detail-compositions-caption": {
       "markdown": "app.clusters.detail.compositions-caption"
