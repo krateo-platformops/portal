@@ -105,7 +105,7 @@ def main():
     ids = lambda out: [i['resourceRefId'] for i in jq(expr, out)]
     chips = 'alerts-status-chips'
     cases = [
-        ('no alert at all', dict(failed=False, total=0, matched=0, q=''), [chips, 'alerts-empty-intro', 'alerts-empty-actions']),
+        ('no alert at all', dict(failed=False, total=0, matched=0, q=''), [chips, 'alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services']),
         ('no alert matches the search', dict(failed=False, total=0, matched=0, q='zzz'), [chips, 'alerts-empty']),
         ('the read failed', dict(failed=True, total=0, matched=0, q=''), [chips, 'alerts-empty']),
         ('none in this state', dict(failed=False, total=4, matched=0, q=''), [chips, 'alerts-empty']),
@@ -117,7 +117,7 @@ def main():
     if 'flexes' not in card['spec']['widgetData']['allowedResources']:
         f.append('the card does not allow flexes')
     refs = {r['id'] for r in card['spec']['resourcesRefs']['items']}
-    for i in ('alerts-empty-intro', 'alerts-empty-actions'):
+    for i in ('alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services'):
         if i not in refs:
             f.append(f'the card has no resourcesRef {i}')
 
@@ -167,6 +167,24 @@ def main():
     para = template(get(docs, 'Paragraph', 'alerts-empty')['spec']['widgetDataTemplate'][0]['expression'])
     if 'top right' in para:
         f.append('the empty paragraph still says "top right"')
+
+    # 4. The services with telemetry: the create form's own query, read only for the empty state, as the reader login.
+    svc = get(docs, 'RESTAction', 'alerts-services')
+    step = svc['spec']['api'][0]
+    form_step = next(s for s in get(docs, 'RESTAction', 'alert-formdef')['spec']['api'] if s['name'] == 'services')
+    if (step.get('path'), step.get('endpointRef')) != (form_step.get('path'), form_step.get('endpointRef')) or step.get('continueOnError') is not True:
+        f.append('alerts-services is not the create form\'s services read (same path, same endpointRef, continueOnError)')
+    row = lambda svc_, logs, spans: {'svc': svc_, 'logs': logs, 'spans': spans}
+    data = {'services': {'data': [row('frontend', '10', '5'), row('snowplow', '4210', '1980'), row("it's", '9', '9'), row('authn', '3', '0')]}}
+    out = jq(svc['spec']['filter'], data)
+    if [s['name'] for s in out['services']] != ['snowplow', 'frontend', 'authn'] or out['failed'] is not False:
+        f.append(f'alerts-services: {out}')
+    if jq(svc['spec']['filter'], {'servicesError': [{'code': 500}]}) != {'services': [], 'failed': True}:
+        f.append('alerts-services on a failed read')
+    flex = get(docs, 'Flex', 'alerts-empty-services')['spec']
+    items = template(flex['widgetDataTemplate'][0]['expression'])
+    if jq(items, {'services': []}) != [] or len(jq(items, out)) != 2:
+        f.append('alerts-empty-services draws nothing only when there is no service')
 
     for x in f:
         print(f'FAIL  {x}')
