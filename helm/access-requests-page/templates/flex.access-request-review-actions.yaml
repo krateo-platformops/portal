@@ -1,5 +1,5 @@
-{{/* The decisions the panel offers, by the request's view (restaction.access-request-review): a plain request gets Approve and Reject; one whose trial
-     expired (or that already awaits the choice) gets New trial, Standard plan and Reject. Reject is on every one, last, and is the danger button. */}}
+{{/* The approvals the panel offers, by the request's view (restaction.access-request-review): a plain request gets Approve; one whose trial
+     expired (or that already awaits the choice) gets New trial and Standard plan. Reject is not a button: it is a form under them (form.access-request-review-reject), because it takes a reason. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,8 +25,8 @@ spec:
   - forPath: items
     expression: >
       ${ if .view == "choice"
-         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" }, { resourceRefId: "access-request-review-reject" } ]
-         else [ { resourceRefId: "access-request-review-approve" }, { resourceRefId: "access-request-review-reject" } ] end }
+         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" } ]
+         else [ { resourceRefId: "access-request-review-approve" } ] end }
   resourcesRefs:
     items:
     - id: access-request-review-approve
@@ -44,12 +44,6 @@ spec:
     - id: access-request-review-standard
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-standard
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: access-request-review-reject
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-request-review-reject
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

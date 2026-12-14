@@ -14,6 +14,8 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
+    {{/* The sidebar entry's count: the RESTAction that returns {count} of what waits (restaction.access-requests-badge). */}}
+    "krateo.io/nav-badge": "access-requests-badge"
     "krateo.io/filter-keys": "{{ include "accessrequests.keyExtras" $ | replace " " "" }}"
     "krateo.io/verbose": "true"
 spec:

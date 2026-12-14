@@ -126,58 +126,6 @@ spec:
       namespace: krateo-access-requests
       verb: PATCH
 ---
-# Source: access-requests-page/templates/button.access-request-review-reject.yaml
-kind: Button
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: access-request-review-reject
-  namespace: krateo-access-requests
-  annotations:
-    "krateo.io/verbose": "true"
-    "krateo.io/admin-write-exempt": "decide-access-request"
-    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
-spec:
-  keyExtras: [reviewName, pq, status]
-  apiRef:
-    name: access-request-review
-    namespace: krateo-access-requests
-  widgetData:
-    label: Reject
-    labelKey: app.access-requests.actions.reject
-    type: default
-    danger: true
-    size: middle
-    clickActionId: decide
-    actions:
-      rest:
-      - id: decide
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Rejected
-        successMessage: Request rejected
-        successMessageKey: app.access-requests.people.rejected
-        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
-        loading:
-          display: true
-  widgetDataTemplate:
-  - forPath: actions.rest[0].confirmation
-    expression: >-
-      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display }, message: ("No account is created. " + .email + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: .email }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
-  resourcesRefs:
-    items: []
-  resourcesRefsTemplate:
-  - template:
-      id: decide-access-request
-      apiVersion: identity.krateo.io/v1alpha1
-      resource: accessrequests
-      name: ${ .name }
-      namespace: krateo-access-requests
-      verb: PATCH
----
 # Source: access-requests-page/templates/button.access-request-review-standard.yaml
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -280,6 +228,7 @@ spec:
     - descriptions
     - alerts
     - flexes
+    - forms
     items: []
   widgetDataTemplate:
   - forPath: items
@@ -288,7 +237,7 @@ spec:
          else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
-              + [ { resourceRefId: "access-request-review-actions" } ] end }
+              + [ { resourceRefId: "access-request-review-actions" }, { resourceRefId: "access-request-review-reject" } ] end }
   resourcesRefs:
     items:
     - id: access-request-review-gone
@@ -338,6 +287,12 @@ spec:
       name: access-request-review-actions
       namespace: krateo-access-requests
       resource: flexes
+      verb: GET
+    - id: access-request-review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-reject
+      namespace: krateo-access-requests
+      resource: forms
       verb: GET
 ---
 # Source: access-requests-page/templates/card.access-requests-decided.yaml
@@ -495,8 +450,8 @@ spec:
   - forPath: items
     expression: >
       ${ if .view == "choice"
-         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" }, { resourceRefId: "access-request-review-reject" } ]
-         else [ { resourceRefId: "access-request-review-approve" }, { resourceRefId: "access-request-review-reject" } ] end }
+         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" } ]
+         else [ { resourceRefId: "access-request-review-approve" } ] end }
   resourcesRefs:
     items:
     - id: access-request-review-approve
@@ -517,12 +472,6 @@ spec:
       namespace: krateo-access-requests
       resource: buttons
       verb: GET
-    - id: access-request-review-reject
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-request-review-reject
-      namespace: krateo-access-requests
-      resource: buttons
-      verb: GET
 ---
 # Source: access-requests-page/templates/flex.page-access-requests.yaml
 kind: Flex
@@ -538,6 +487,8 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
+    
+    "krateo.io/nav-badge": "access-requests-badge"
     "krateo.io/filter-keys": "pq,status"
     "krateo.io/verbose": "true"
 spec:
@@ -580,6 +531,77 @@ spec:
       namespace: krateo-access-requests
       resource: cards
       verb: GET
+---
+# Source: access-requests-page/templates/form.access-request-review-reject.yaml
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-reject
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "decide-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  keyExtras: [reviewName, pq, status]
+  apiRef:
+    name: access-request-review
+    namespace: krateo-access-requests
+  widgetData:
+    layout: vertical
+    submitActionId: reject
+    schema:
+      type: object
+      properties:
+        reason:
+          type: string
+          title: Reason (optional)
+          titleKey: app.access-requests.review.reject-reason-title
+          description: Kept on the request and shown to deciders in Decided. The person is not emailed.
+          descriptionKey: app.access-requests.review.reject-reason-description
+          maxLength: 500
+    textareas:
+    - name: reason
+      rows: 3
+    buttonConfig:
+      primary:
+        label: Reject
+        labelKey: app.access-requests.actions.reject
+    actions:
+      rest:
+      - id: reject
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        payloadToOverride:
+        - name: spec
+          value: '${ { decision: "Rejected" } + (if ((.json.reason // "") | gsub("^\\s+|\\s+$"; "") | length) > 0 then { rejectReason: (.json.reason | gsub("^\\s+|\\s+$"; "")) } else {} end) }'
+        successMessage: Request rejected
+        successMessageKey: app.access-requests.people.rejected
+        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: actions.rest[0].confirmation
+    expression: >-
+      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display },
+           message: ("No account is created. " + .email + " can't ask again until a decider reopens the request from Decided. Your name is recorded as the decider."),
+           messageKey: "app.access-requests.review.reject-reopen-message", messageParams: { email: .email },
+           okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - template:
+      id: decide-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: ${ .name }
+      namespace: krateo-access-requests
+      verb: PATCH
 ---
 # Source: access-requests-page/templates/input.access-requests-people-search.yaml
 kind: Input
@@ -832,7 +854,8 @@ spec:
           priorExpiredAt: (.status.priorTrial.expiredAt | s),
           priorResolution: (.status.priorTrial.resolution | s),
           decidedBy: (.status.decidedBy | s),
-          decidedAt: (.status.decidedAt | s) };
+          decidedAt: (.status.decidedAt | s),
+          rejectReason: ((.status.rejectReason | s) | .[0:500]) };
     ((.reviewName // "") | s) as $want
     | [ (.requests.items // [])[] | row | select($want != "" and .name == $want and (.decision == "Pending" or .awaitingChoice)) ] as $hit
     | if ($hit | length) == 0 then { found: false, view: "gone" }
@@ -842,6 +865,61 @@ spec:
           name: $r.name, display: $r.display, username: $r.username, email: $r.email, company: $r.company, country: $r.country,
           source: $r.source, createdAt: $r.createdAt, useCase: $r.useCase, priorExpiredAt: $r.priorExpiredAt }
       end
+---
+# Source: access-requests-page/templates/restaction.access-requests-badge.yaml
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests-badge
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/krateo-access-requests/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    def s: if type == "string" then . else "" end;
+    def phaseTag:
+      { Onboarded:   { color: "green",  tooltip: "" },
+        Approved:    { color: "blue",   tooltip: "" },
+        UserCreated: { color: "blue",   tooltip: "" },
+        EmailQueued: { color: "blue",   tooltip: "" },
+        Conflict:    { color: "orange", tooltip: "The username is already taken. The person has to ask again with another username." },
+        AwaitingPriorTrialChoice: { color: "orange", tooltip: "" },
+        Rejected:    { color: "gray",   tooltip: "" } };
+    def display: ([ (.spec.firstName | s), (.spec.lastName | s) ] | map(select(. != "")) | join(" ")) as $n | if $n != "" then $n elif (.spec.username | s) != "" then (.spec.username | s) else (.spec.email | s) end;
+    def row:
+      ((.spec.decision | s) | if . == "" then "Pending" else . end) as $decision
+      | ((.status.phase | s) | if . == "" or . == "Pending" then $decision else . end) as $phase
+      | ([ (.status.conditions // [])[] | select(.type == "Ready") | (.message | s) ][0] // "") as $readyMsg
+      | { name: (.metadata.name | s),
+          display: display,
+          username: (.spec.username | s),
+          firstName: (.spec.firstName | s),
+          lastName: (.spec.lastName | s),
+          email: (.spec.email | s),
+          company: (.spec.company | s),
+          country: (.spec.country | s),
+          useCase: (.spec.useCase | s),
+          source: (.spec.source | s),
+          createdAt: (.metadata.creationTimestamp | s),
+          decision: $decision,
+          phase: $phase,
+          phaseColor: (phaseTag[$phase].color // "gray"),
+          phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+          awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
+          priorExpiredAt: (.status.priorTrial.expiredAt | s),
+          priorResolution: (.status.priorTrial.resolution | s),
+          decidedBy: (.status.decidedBy | s),
+          decidedAt: (.status.decidedAt | s),
+          rejectReason: ((.status.rejectReason | s) | .[0:500]) };
+    ([ (.requests.items // [])[] | row | select(.decision == "Pending" or .awaitingChoice) ] | length) as $people
+    | 0 as $clients
+    | { count: ($people + $clients) }
 ---
 # Source: access-requests-page/templates/restaction.access-requests.yaml
 apiVersion: templates.krateo.io/v1
@@ -892,7 +970,8 @@ spec:
           priorExpiredAt: (.status.priorTrial.expiredAt | s),
           priorResolution: (.status.priorTrial.resolution | s),
           decidedBy: (.status.decidedBy | s),
-          decidedAt: (.status.decidedAt | s) };
+          decidedAt: (.status.decidedAt | s),
+          rejectReason: ((.status.rejectReason | s) | .[0:500]) };
     def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
     def attention: .phase == "Conflict";
     ((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
@@ -1018,6 +1097,10 @@ spec:
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+    - valueKey: reason
+      title: Reason
+      titleKey: app.access-requests.table.column-reason
+      width: 220
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -1078,6 +1161,7 @@ spec:
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
+            (cell("reason"; .rejectReason | dash) + (if .rejectReason != "" then { tooltip: .rejectReason } else { color: "faint" } end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
             cell("requestName"; .name),

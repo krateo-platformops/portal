@@ -68,7 +68,8 @@ def row:
       priorExpiredAt: (.status.priorTrial.expiredAt | s),
       priorResolution: (.status.priorTrial.resolution | s),
       decidedBy: (.status.decidedBy | s),
-      decidedAt: (.status.decidedAt | s) };
+      decidedAt: (.status.decidedAt | s),
+      rejectReason: ((.status.rejectReason | s) | .[0:500]) };
 {{- end -}}
 {{- define "accessrequests.filter" -}}
 {{ include "accessrequests.rowDefs" . }}
