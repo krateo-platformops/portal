@@ -210,8 +210,8 @@ def main():
     check('update actions: only with a newer version and update access', (mount({'updateAvailable': True, 'may': {'update': True}}), mount({'updateAvailable': True}), mount({'updateAvailable': True, 'may': {'update': False}}), mount({'updateAvailable': False, 'may': {'update': True}})),
           (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info'], ['descriptions-blueprint-detail-info']))
     upd = docs[('Button', 'blueprint-detail-update-latest')]
-    check('Update patches spec.chart.version to the latest, labelled with it', (jq(expr(upd, 'actions.rest[0].payload'), {'latestVersion': '1.4.0'}), jq(expr(upd, 'label'), {'latestVersion': '1.4.0'}), jq(expr(upd, 'labelParams'), {'latestVersion': '1.4.0'})),
-          ({'spec': {'chart': {'version': '1.4.0'}}}, 'Update to 1.4.0', {'version': '1.4.0'}))
+    check('Update patches spec.chart.version to the latest, labelled with it', (jq(expr(upd, 'actions.rest[0].payload'), {'latestVersion': '1.4.0'}), upd['spec']['widgetData']['label'], jq(expr(upd, 'labelParams'), {'latestVersion': '1.4.0'})),
+          ({'spec': {'chart': {'version': '1.4.0'}}}, 'Update to the latest version', {'version': '1.4.0'}))
     prev = docs[('Button', 'blueprint-detail-update-preview')]
     check('Preview opens the impact for the latest', jq(expr(prev, 'actions'), {'namespace': 'n', 'name': 'shop', 'latestVersion': '1.4.0'})['navigate'][0]['path'], '/blueprints/n/shop?to=1.4.0')
     check('the picker form and cards are gone', [k for k in (('Form', 'blueprint-update'), ('Card', 'card-blueprint-detail-update'), ('Card', 'card-blueprint-impact-picker')) if k in docs], [])
