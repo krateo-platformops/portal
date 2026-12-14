@@ -359,7 +359,8 @@ def status_cell(comp):
 
 
 _cell, _all = status_cell(_raw('a', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=2, managedChildrenCount=3))
-check('converging with counts: a meter, filled to the percent, labelled with the headline', (_cell['kind'], _cell['stringValue'], _cell['label']), ('meter', '66', 'Installed, 2 of 3 resources ready'))
+check('converging with counts: a meter, filled to the percent, labelled with the headline, its catalog key and its counts', (_cell['kind'], _cell['stringValue'], _cell['label'], _cell['labelKey'], _cell['labelParams']),
+      ('meter', '66', 'Installed, 2 of 3 resources ready', 'app.compositions.rollout.converging', {'ready': 2, 'total': 3}))
 _cell, _all = status_cell(_raw('b', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}]))
 check('converging without counts (an older core-provider): a tag, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey'], _cell['color']),
       ('tag', 'Installed, waiting for its resources to be ready', 'app.compositions.rollout.converging-unknown', 'orange'))
