@@ -21,6 +21,9 @@ spec:
     - resourceRefId: obs-state-incidents
     - resourceRefId: obs-state-components
     - resourceRefId: observability-ask-agentiko
+{{- if .Values.telemetryDocsUrl }}
+    - resourceRefId: obs-state-docs
+{{- end }}
   resourcesRefs:
     items:
     - id: obs-state-retry-telemetry
@@ -47,3 +50,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
+{{- if .Values.telemetryDocsUrl }}
+    - id: obs-state-docs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-docs
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+{{- end }}

@@ -1,0 +1,23 @@
+{{/* "Back to Observability" from the trace page's state. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-back-trace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [traceId]
+  widgetData:
+    label: Back to Observability
+    labelKey: app.observability.state.back
+    type: default
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /observability?tab=Traces
+  resourcesRefs:
+    items: []

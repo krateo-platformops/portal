@@ -991,7 +991,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
            ['projects', 'range', 'tab', 'serviceName', 'limit', 'traceService', 'traceUser', 'traceStatus', 'latencyBy',
             'status', 'componentStatus', 'q', 'view'])
     wd = btn['spec']['widgetData']
-    expect(p, 'button label and intent', (wd['label'], wd['intent']), ('Ask Agentiko →', 'agentiko'))
+    expect(p, 'button label and intent', (wd['label'], wd['intent']), ('Ask Agentiko to review platform health', 'agentiko'))
 
     # ONE entry point: in the header, first, beside "View in console" only when that exists; the
     # Errors card's own button is gone.

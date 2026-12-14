@@ -845,6 +845,55 @@ def check_state_tiles(c, on):
     return f
 
 
+def check_surface_states(c, docs):
+    """A failed or missing read on the SLOs tab, the component page and the trace page says what happened, by class (never the backend's
+    words), with Retry (that surface's own RESTAction), a way back, Incidents and Ask Agentiko; a healthy read says nothing."""
+    f = []
+    # SLOs
+    ok = {'avail': ch([{'sli_service': 'snowplow', 'availability': '0.9999', 'calls': '10', 'sli_errors': '0'}]), 'apiLat': ch([])}
+    _, _, healthy = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '1h'}, ok)
+    expect(f, 'slos: a healthy read says nothing', (healthy['failed'], healthy['state'], items(c, 'Flex', 'obs-slos-state', healthy)), (False, '', []))
+    denied = {'avail': {'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, 'apiLat': ch([])}
+    _, _, bad = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '1h'}, denied)
+    expect(f, 'slos: a refused read', (bad['failed'], bad['state'], items(c, 'Flex', 'obs-slos-state', bad)), (True, 'failed-denied', ['obs-slos-unavailable', 'obs-state-actions-slos']))
+    expect(f, 'slos: the Result names the cause by key, as a warning', (wd(c, 'Result', 'obs-slos-unavailable', bad)['subTitleKey'], wd(c, 'Result', 'obs-slos-unavailable', bad)['status']),
+           ('app.observability.slos-state.denied', 'warning'))
+    expect(f, 'slos: the tab opens with the state', static_items(c, 'Col', 'obs-tab-slos')[0], 'obs-slos-state')
+    # the component page
+    dep_ok = {'name': 'snowplow', 'dep': dep('snowplow', 1, 1), 'pods': {'items': []}, 'events': {'items': []}}
+    _, _, found = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, dep_ok)
+    expect(f, 'component: found says nothing, the page is the page', (found['state'], items(c, 'Flex', 'page-component-detail', found, {'name': 'snowplow'})),
+           ('', ['component-detail-page-header', 'component-detail-actions', 'component-detail-grid']))
+    _, _, gone = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {}, 'pods': {'items': []}, 'events': {'items': []}})
+    expect(f, 'component: a Deployment that does not exist', (gone['state'], items(c, 'Flex', 'page-component-detail', gone, {'name': 'nope'}),
+                                                             wd(c, 'Result', 'obs-component-unavailable', gone)['titleKey'], wd(c, 'Result', 'obs-component-unavailable', gone)['status']),
+           ('missing', ['obs-component-unavailable', 'obs-state-actions-component'], 'app.observability.component-state.missing-title', 'info'))
+    _, _, nope = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}, 'pods': {'items': []}, 'events': {'items': []}})
+    expect(f, 'component: a read that failed', (nope['state'], wd(c, 'Result', 'obs-component-unavailable', nope)['titleKey']), ('failed-unreachable', 'app.observability.component-state.title'))
+    # the trace page
+    tid = '4f1c' + '0' * 28
+    _, _, good = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': tid}, {'spans': ch(traces.LIST_ROWS[:1] and [{'start_us': '1', 'span_id': 'a', 'parent_id': '', 'svc': 'x', 'span': 's', 'dur_ns': '1', 'status': 'Ok', 'http': '', 'sub': '', 'msg': ''}])})
+    expect(f, 'trace: a trace with spans says nothing', good['state'], '')
+    _, _, none = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': tid}, {'spans': ch([])})
+    _, _, badid = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': 'not-a-trace'}, {})
+    _, _, down = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': tid}, {'spans': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}})
+    expect(f, 'trace: no span, not an id, a failed read', (none['state'], badid['state'], down['state']), ('missing', 'invalid', 'failed-unreachable'))
+    expect(f, 'trace: the page shows the state instead of the grid', items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), ['obs-trace-unavailable', 'obs-state-actions-trace'])
+    # the actions rows
+    expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko'])
+    expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-back-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])
+    expect(f, 'trace actions', static_items(c, 'Flex', 'obs-state-actions-trace'), ['obs-state-retry-trace', 'obs-state-back-trace', 'obs-state-incidents-trace', 'trace-detail-ask-agentiko'])
+    for k, ra in (('slos', 'obs-slo'), ('component', 'component-detail'), ('trace', 'obs-trace-detail')):
+        rb = c.get('Button', f'obs-state-retry-{k}')['spec']
+        expect(f, f'retry on {k} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
+    # the telemetry docs link only when the install names one
+    expect(f, 'no docs link without telemetryDocsUrl', [i for i in static_items(c, 'Flex', 'obs-state-actions-failed-telemetry') if i == 'obs-state-docs'], [])
+    expect(f, 'docs link on Telemetry and Traces when set', [(t, 'obs-state-docs' in static_items(docs, 'Flex', f'obs-state-actions-failed-{t}')) for t in ('telemetry', 'traces', 'reconciliation')],
+           [('telemetry', True), ('traces', True), ('reconciliation', False)])
+    expect(f, 'the docs link is the installer\'s value', docs.get('Button', 'obs-state-docs')['spec']['widgetData']['actions']['navigate'][0]['path'], 'https://docs.example/telemetry')
+    return f
+
+
 def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
@@ -1185,6 +1234,7 @@ def main():
         crds_dir = os.path.join(pinned.unpack(floor), 'templates')
     c = traces.render()
     on = traces.render(values={'observability': {'reconcileTracing': True, 'snowplowSli': True}})
+    docs = traces.render(values={'telemetryDocsUrl': 'https://docs.example/telemetry'})
     checks = [
         ('the page: header, toolbar (range | search), tabs', lambda: check_page(c, on)),
         ('filter-keys: every widget the root reaches declares them', lambda: check_filter_keys(c, on)),
@@ -1198,6 +1248,7 @@ def main():
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
+        ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),
         ('Resource usage: CPU and Memory apart, a replaced pod counted once, the window aligned', lambda: check_resource_usage(c)),

@@ -17,7 +17,9 @@ spec:
     - rows
     - collapses
     - buttons
+    - flexes
     items:
+    - resourceRefId: obs-slos-state
     - resourceRefId: obs-slo-desc
 {{- if .Values.observabilityConsoleUrl }}
     - resourceRefId: obs-slo-hyperdx-link
@@ -34,6 +36,12 @@ spec:
     - resourceRefId: obs-slo-diagnostics
   resourcesRefs:
     items:
+    - id: obs-slos-state
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slos-state
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: obs-slo-desc
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-slo-desc

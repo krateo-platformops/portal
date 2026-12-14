@@ -69,6 +69,7 @@ spec:
   {{/* or no span came back — so the button falls back to the Traces tab rather than seed a prompt */}}
   {{/* about a trace nobody read. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "obs.traces.valid" . }} {{ include "obs.traces.format" . }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     ((.traceId // "") | tostring | ascii_downcase) as $t
@@ -96,4 +97,5 @@ spec:
             + ". Where is the time going, what caused the errors, and what should I change?" end)) as $ask
     | { traceId: (if $valid then $t else "" end), valid: $valid, spans: $spans,
         truncated: $truncated, failed: $failed,
+        state: (if ($valid | not) then "invalid" elif $failed then "failed-" + (.spansError | readCauseSlug) elif ($spans | length) == 0 then "missing" else "" end),
         askHref: (if $valid and ($failed | not) and ($spans | length) > 0 then ("/observability/traces/" + $t + "?ask=" + ($ask | @uri)) else "" end) }

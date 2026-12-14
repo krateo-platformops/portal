@@ -20,6 +20,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: true
     {{/* P9: one section step across every nav-declared page root — see G10, the gap between
@@ -30,6 +33,7 @@ spec:
       - rows
       {{/* B6: the day-2 action cluster (scale, restart). */}}
       - flexes
+      - results
     items:
       - resourceRefId: component-detail-page-header
       {{/* Directly under the header, above the detail grid — a reader decides whether to ACT
@@ -37,8 +41,24 @@ spec:
            action cluster in the same place. */}}
       - resourceRefId: component-detail-actions
       - resourceRefId: component-detail-grid
+  widgetDataTemplate:
+    {{/* A Deployment that could not be read, or that does not exist, is said, with the way forward, instead of a page of empty cards. */}}
+    - forPath: items
+      expression: '${ if (.state // "") == "" then [ { resourceRefId: "component-detail-page-header" }, { resourceRefId: "component-detail-actions" }, { resourceRefId: "component-detail-grid" } ] else [ { resourceRefId: "obs-component-unavailable" }, { resourceRefId: "obs-state-actions-component" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-component-unavailable
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-component-unavailable
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: obs-state-actions-component
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-state-actions-component
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
       - id: component-detail-actions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: component-detail-actions

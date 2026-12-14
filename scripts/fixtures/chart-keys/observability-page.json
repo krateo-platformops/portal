@@ -8,10 +8,16 @@
           "title": "app.observability.slo-layout.title"
         },
         "Button/component-detail-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.check-component"
         },
         "Button/component-detail-restart": {
           "label": "app.observability.component.restart"
+        },
+        "Button/obs-state-back-component": {
+          "label": "app.observability.state.back"
+        },
+        "Button/obs-state-back-trace": {
+          "label": "app.observability.state.back"
         },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"
@@ -19,23 +25,41 @@
         "Button/obs-state-incidents": {
           "label": "app.observability.state.open-incidents"
         },
+        "Button/obs-state-incidents-component": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-incidents-slos": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-incidents-trace": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-retry-component": {
+          "label": "app.observability.state.retry"
+        },
         "Button/obs-state-retry-components": {
           "label": "app.observability.state.retry"
         },
         "Button/obs-state-retry-reconciliation": {
           "label": "app.observability.state.retry"
         },
+        "Button/obs-state-retry-slos": {
+          "label": "app.observability.state.retry"
+        },
         "Button/obs-state-retry-telemetry": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-trace": {
           "label": "app.observability.state.retry"
         },
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
         },
         "Button/observability-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/trace-detail-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.explain-trace"
         },
         "Card/card-component-detail-conditions": {
           "title": "app.observability.component.conditions"
@@ -279,6 +303,18 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Result/obs-component-unavailable": {
+          "subTitle": [
+            "app.observability.component-state.denied",
+            "app.observability.component-state.missing",
+            "app.observability.component-state.unexpected",
+            "app.observability.component-state.unreachable"
+          ],
+          "title": [
+            "app.observability.component-state.missing-title",
+            "app.observability.component-state.title"
+          ]
+        },
         "Result/obs-components-unavailable": {
           "subTitle": [
             "app.observability.components-state.denied",
@@ -295,6 +331,16 @@
           ],
           "title": "app.observability.reconciliation-state.title"
         },
+        "Result/obs-slos-unavailable": {
+          "subTitle": [
+            "app.observability.slos-state.denied",
+            "app.observability.slos-state.unexpected",
+            "app.observability.slos-state.unreachable"
+          ],
+          "title": [
+            "app.observability.slos-state.title"
+          ]
+        },
         "Result/obs-telemetry-unavailable": {
           "subTitle": [
             "app.observability.telemetry-state.denied",
@@ -302,6 +348,19 @@
             "app.observability.telemetry-state.unreachable"
           ],
           "title": "app.observability.telemetry-state.title"
+        },
+        "Result/obs-trace-unavailable": {
+          "subTitle": [
+            "app.observability.trace-state.denied",
+            "app.observability.trace-state.invalid",
+            "app.observability.trace-state.missing",
+            "app.observability.trace-state.unexpected",
+            "app.observability.trace-state.unreachable"
+          ],
+          "title": [
+            "app.observability.trace-state.missing-title",
+            "app.observability.trace-state.title"
+          ]
         },
         "Result/obs-traces-unavailable": {
           "subTitle": [
@@ -373,7 +432,7 @@
           "title": "app.observability.slo-layout.title"
         },
         "Button/component-detail-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.check-component"
         },
         "Button/component-detail-restart": {
           "label": "app.observability.component.restart"
@@ -384,11 +443,29 @@
         "Button/obs-slo-hyperdx-link": {
           "label": "app.observability.slo-hyperdx.label"
         },
+        "Button/obs-state-back-component": {
+          "label": "app.observability.state.back"
+        },
+        "Button/obs-state-back-trace": {
+          "label": "app.observability.state.back"
+        },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"
         },
         "Button/obs-state-incidents": {
           "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-incidents-component": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-incidents-slos": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-incidents-trace": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-retry-component": {
+          "label": "app.observability.state.retry"
         },
         "Button/obs-state-retry-components": {
           "label": "app.observability.state.retry"
@@ -396,17 +473,23 @@
         "Button/obs-state-retry-reconciliation": {
           "label": "app.observability.state.retry"
         },
+        "Button/obs-state-retry-slos": {
+          "label": "app.observability.state.retry"
+        },
         "Button/obs-state-retry-telemetry": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-trace": {
           "label": "app.observability.state.retry"
         },
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
         },
         "Button/observability-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/trace-detail-ask-agentiko": {
-          "label": "app.observability.ask-agentiko.label"
+          "label": "app.observability.ask-agentiko.explain-trace"
         },
         "Button/trace-detail-hyperdx-link": {
           "label": "app.observability.trace.hyperdx"
@@ -780,6 +863,18 @@
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
         },
+        "Result/obs-component-unavailable": {
+          "subTitle": [
+            "app.observability.component-state.denied",
+            "app.observability.component-state.missing",
+            "app.observability.component-state.unexpected",
+            "app.observability.component-state.unreachable"
+          ],
+          "title": [
+            "app.observability.component-state.missing-title",
+            "app.observability.component-state.title"
+          ]
+        },
         "Result/obs-components-unavailable": {
           "subTitle": [
             "app.observability.components-state.denied",
@@ -810,6 +905,16 @@
           ],
           "title": "app.observability.reconciliation-state.title"
         },
+        "Result/obs-slos-unavailable": {
+          "subTitle": [
+            "app.observability.slos-state.denied",
+            "app.observability.slos-state.unexpected",
+            "app.observability.slos-state.unreachable"
+          ],
+          "title": [
+            "app.observability.slos-state.title"
+          ]
+        },
         "Result/obs-telemetry-unavailable": {
           "subTitle": [
             "app.observability.telemetry-state.denied",
@@ -817,6 +922,19 @@
             "app.observability.telemetry-state.unreachable"
           ],
           "title": "app.observability.telemetry-state.title"
+        },
+        "Result/obs-trace-unavailable": {
+          "subTitle": [
+            "app.observability.trace-state.denied",
+            "app.observability.trace-state.invalid",
+            "app.observability.trace-state.missing",
+            "app.observability.trace-state.unexpected",
+            "app.observability.trace-state.unreachable"
+          ],
+          "title": [
+            "app.observability.trace-state.missing-title",
+            "app.observability.trace-state.title"
+          ]
         },
         "Result/obs-traces-unavailable": {
           "subTitle": [

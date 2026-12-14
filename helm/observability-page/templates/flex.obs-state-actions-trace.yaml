@@ -1,0 +1,46 @@
+{{/* The way forward under the trace state: Retry, Back to Observability, Open Incidents and Ask Agentiko (locks itself with the licence panel when Agentiko is not licensed, disabled with its reason when unreachable). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-actions-trace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [traceId]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: obs-state-retry-trace
+    - resourceRefId: obs-state-back-trace
+    - resourceRefId: obs-state-incidents-trace
+    - resourceRefId: trace-detail-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: obs-state-retry-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-trace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-back-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-back-trace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-incidents-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents-trace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: trace-detail-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: trace-detail-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

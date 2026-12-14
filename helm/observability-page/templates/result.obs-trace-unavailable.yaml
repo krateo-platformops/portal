@@ -1,0 +1,29 @@
+{{/* What the trace view says in place of itself when its read failed, or when what it names does not exist. `state` comes from obs-trace-detail: failed-denied, failed-unreachable,
+     failed-unexpected, missing, invalid. Never the backend's own words. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-trace-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [traceId]
+  apiRef:
+    name: obs-trace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: This could not be read right now
+    subTitle: Try again, or use one of the links below.
+  widgetDataTemplate:
+  - forPath: status
+    expression: '${ if (.state // "") == "missing" or (.state // "") == "invalid" then "info" else "warning" end }'
+  - forPath: titleKey
+    expression: >-
+      ${ ({ "missing": "app.observability.trace-state.missing-title", "invalid": "app.observability.trace-state.missing-title" }[.state // ""]) // "app.observability.trace-state.title" }
+  - forPath: subTitleKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.trace-state.denied", "failed-unreachable": "app.observability.trace-state.unreachable", "failed-unexpected": "app.observability.trace-state.unexpected", "missing": "app.observability.trace-state.missing", "invalid": "app.observability.trace-state.invalid" }[.state // ""] // "" }
+  resourcesRefs:
+    items: []
