@@ -96,21 +96,11 @@ def main():
           ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
-    # The fallback graph (no architecture ConfigMap): a node per managed resource, grouped by API group, no edges, exceptions only when not healthy.
-    rows = [{'kind': 'Service', 'name': 'a', 'ns': 'n', 'state': 'healthy', 'navHref': '/resources/n/core/v1/services/a'},
-            {'kind': 'Deployment', 'name': 'b', 'ns': 'n', 'state': 'failed', 'stateLabel': 'Unavailable', 'navHref': '/resources/n/apps/v1/deployments/b'},
-            {'kind': 'Secret', 'name': 'c', 'ns': 'n', 'state': 'noReadiness', 'navHref': ''}]
-    nodes = run(program(docs, 'FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'resources': rows})
-    check('graph: sorted by group, the group is the detail line', [(n['detail'], n['kind']) for n in nodes], [('apps', 'Deployment'), ('core', 'Secret'), ('core', 'Service')])
-    check('graph: states and exceptions', {n['kind']: (n['state'], n.get('exception', {}).get('label')) for n in nodes},
-          {'Deployment': ('done', 'NotReady'), 'Secret': ('unknown', None), 'Service': ('done', None)})
-    check('graph: no edges are invented', any('parentRefs' in n for n in nodes), False)
     row_expr = program(docs, 'Row', 'composition-detail-architecture-row', 'items')
     managed = lambda *r: {'detail': {'metadata': {'name': 'x'}, 'status': {'managed': list(r)}}}  # noqa: E731
     pick = lambda d: [i['resourceRefId'] for i in run(row_expr, d)]  # noqa: E731
-    check('row: with the architecture ConfigMap, the Topology card', pick(managed({'resource': 'configmaps', 'name': 'x-architecture'})), ['card-composition-detail-architecture'])
-    check('row: without it, the fallback graph', pick(managed({'resource': 'services', 'name': 'a'})), ['card-composition-detail-resources-graph'])
-    check('row: nothing managed, nothing drawn', pick(managed()), [])
+    check('row: with the architecture ConfigMap, the Topology card; without it nothing (the graph is a later change, drawn only from a topology or real references)', (pick(managed({'resource': 'configmaps', 'name': 'x-architecture'})), pick(managed({'resource': 'services', 'name': 'a'}))),
+          (['card-composition-detail-architecture'], []))
     print(f'composition upgrade: {bad} failure(s)')
     return 1 if bad else 0
 

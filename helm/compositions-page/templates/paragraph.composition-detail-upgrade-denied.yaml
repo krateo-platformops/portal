@@ -8,6 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     text: You can't approve this upgrade, because it changes the blueprint, which your access doesn't allow. Ask someone who manages blueprints.
     textKey: app.compositions.upgrade.denied
