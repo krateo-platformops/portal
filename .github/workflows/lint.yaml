@@ -1112,6 +1112,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-compositions-assessable.py
 
+      # portal.compositionRollout and portal.compositionFailure, the shared rollout projections the Compositions
+      # list, the composition page and the Dashboard bind: every phase, the failure overrides, the address rules,
+      # and the fields arriving on compositions-list items without moving the existing ones.
+      - name: composition rollout projections, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-rollout.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
