@@ -50,8 +50,6 @@ spec:
                        loading: { display: true } } ] } }
     - forPath: disabled
       expression: '${ .diagnosis.actions.recheckPending // false }'
-    - forPath: label
-      expression: '${ if (.diagnosis.actions.recheckPending // false) then "Checking…" else "Re-check now" end }'
     - forPath: labelKey
       expression: '${ if (.diagnosis.actions.recheckPending // false) then "app.clusters.diagnosis.rechecking" else "app.clusters.diagnosis.recheck" end }'
   resourcesRefs:

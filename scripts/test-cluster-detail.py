@@ -412,8 +412,8 @@ def check_recheck_now_and_open_in_compositions(chart):
             t['status']['lastProbeRequest'] = echo
         out, _ = run(chart, [t])
         b = widget_data(chart, 'Button', 'cluster-detail-diagnosis-recheck', out, ex(), f'recheck (requested {req!r}, echo {echo!r})')
-        expect(f, f'requested {req!r}, echo {echo!r}', (out['diagnosis']['actions']['recheckPending'], b['disabled'], b['label']),
-               (pending, pending, 'Checking…' if pending else 'Re-check now'))
+        expect(f, f'requested {req!r}, echo {echo!r}', (out['diagnosis']['actions']['recheckPending'], b['disabled'], b['labelKey']),
+               (pending, pending, 'app.clusters.diagnosis.rechecking' if pending else 'app.clusters.diagnosis.recheck'))
     # Who gets it: not a caller who may not patch, not a cause a probe cannot clear, not a cluster being retired.
     out, _ = run(chart, targets, cds, comps, patch=SAR_NO)
     expect(f, 'may not patch: no Re-check now', out['diagnosis']['actions']['recheck'], False)

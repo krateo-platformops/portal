@@ -588,7 +588,7 @@ def check_widgets_draw_what_the_data_says(chart):
             pass
     show = widget_data(chart, 'Markdown', 'clusters-show-all', out | {'health': 'down'}, ex | {'health': 'down'}, 'show all')
     expect(f, 'Show all: the count and the route are parameters, the text is the fallback', (show['markdownKey'], show['markdownParams'], show['markdown']),
-           ('app.clusters.list.show-all', {'count': 3, 'route': '/clusters?health=all'}, '3 clusters are hidden by this filter. [Show all](/clusters?health=all)'))
+           ('app.clusters.list.show-all', {'count': 3, 'route': '/clusters?health=all'}, 'Some clusters are hidden by this filter. [Show all](/clusters?health=all)'))
     withall = run(chart, targets, cds, comps, {})[0]
     lc = widget_data(chart, 'Card', 'clusters-list-card', withall, ex, 'list card (hidden)')
     expect(f, 'the list card ends with Show all while the state leaves clusters out', ids(lc['items']), ['clusters-cards', 'clusters-show-all'])

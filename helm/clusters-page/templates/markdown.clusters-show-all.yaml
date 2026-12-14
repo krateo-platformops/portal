@@ -1,7 +1,8 @@
 {{/* Under the list while the picked state leaves clusters out: how many, and the one link that shows them all. The tiles
      are the filter and have no "All" of their own, so this is the way back to every cluster. Counted and routed by
      clusters-list (`hidden`, `showAllRoute`, which keeps ?q and ?view); drawn only while `hidden` is above 0. The count and
-     the route are parameters of the catalog message, so the Italian text carries them too. */}}
+     the route are parameters of the catalog message, so the Italian text carries them too; the English literal beside the key is only the
+     fallback of a frontend without the entry, so it is static. */}}
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,11 +16,9 @@ spec:
     name: clusters-list
     namespace: {{ $.Values.namespace }}
   widgetData:
-    markdown: ''
+    markdown: Some clusters are hidden by this filter. [Show all](/clusters?health=all)
     markdownKey: app.clusters.list.show-all
   widgetDataTemplate:
-  - forPath: markdown
-    expression: '${ (.hidden // 0) as $n | (($n | tostring) + (if $n == 1 then " cluster is" else " clusters are" end) + " hidden by this filter. [Show all](" + (.showAllRoute // "/clusters?health=all") + ")") }'
   - forPath: markdownParams
     expression: '${ { count: (.hidden // 0), route: (.showAllRoute // "/clusters?health=all") } }'
   resourcesRefs:

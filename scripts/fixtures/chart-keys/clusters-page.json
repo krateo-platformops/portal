@@ -4,9 +4,17 @@
       "schema.properties.namespace.description": "embeds the release namespace (Blueprints can deploy only to clusters in their own namespace; Deploy to clusters uses the Helm release namespace), which a catalog string cannot carry"
     }
   },
+  "emitted": {
+    "Button/cluster-detail-diagnosis-recheck actions": [
+      "app.clusters.diagnosis.recheck-requested"
+    ]
+  },
   "fields": {
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
+    },
+    "Button/cluster-detail-compositions-open": {
+      "label": "app.clusters.detail.open-in-compositions"
     },
     "Button/cluster-detail-diagnosis-ask": {
       "label": "app.clusters.action.ask-agentiko"
@@ -14,6 +22,13 @@
     "Button/cluster-detail-diagnosis-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
       "label": "app.clusters.edit.button"
+    },
+    "Button/cluster-detail-diagnosis-recheck": {
+      "actions.rest[0].successMessage": "app.clusters.diagnosis.recheck-requested",
+      "label": [
+        "app.clusters.diagnosis.recheck",
+        "app.clusters.diagnosis.rechecking"
+      ]
     },
     "Button/cluster-detail-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
@@ -40,9 +55,6 @@
     },
     "Card/card-cluster-detail-prereqs": {
       "title": "app.clusters.detail.prerequisites-title"
-    },
-    "Card/clusters-by-health-card": {
-      "title": "app.clusters.overview.by-health-title"
     },
     "Card/clusters-down-longest-card": {
       "title": "app.clusters.overview.down-longest-title"
@@ -94,6 +106,9 @@
     "Markdown/clusters-empty-steps": {
       "markdown": "app.clusters.empty.steps"
     },
+    "Markdown/clusters-show-all": {
+      "markdown": "app.clusters.list.show-all"
+    },
     "PageHeader/clusters-page-header": {
       "subtitle": "app.clusters.header.subtitle",
       "title": "app.clusters.header.title"
@@ -104,9 +119,6 @@
     },
     "Paragraph/clusters-empty-no-permission": {
       "text": "app.clusters.empty.no-permission"
-    },
-    "Paragraph/clusters-health-label": {
-      "text": "app.clusters.overview.health-label"
     },
     "Result/clusters-empty-intro": {
       "subTitle": "app.clusters.empty.subtitle",
@@ -139,9 +151,9 @@
       "columns[0].title": "app.clusters.column.name",
       "columns[1].title": "app.clusters.column.health",
       "columns[2].title": "app.clusters.column.namespace",
-      "columns[3].title": "app.clusters.column.k8s",
+      "columns[3].title": "app.clusters.column.kubernetes",
       "columns[4].title": "app.clusters.column.blueprints",
-      "columns[5].title": "app.clusters.column.compositions",
+      "columns[5].title": "app.clusters.column.compositions-full",
       "columns[6].title": "app.clusters.column.why"
     }
   },
