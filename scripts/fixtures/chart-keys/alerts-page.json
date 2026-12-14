@@ -99,6 +99,9 @@
     "Paragraph/alerts-empty-intro": {
       "text": "app.alerts.empty.intro"
     },
+    "Paragraph/alerts-empty-services-label": {
+      "text": "app.alerts.empty.services"
+    },
     "Paragraph/alerts-range-label": {
       "text": "app.alerts.toolbar.range-label"
     },
