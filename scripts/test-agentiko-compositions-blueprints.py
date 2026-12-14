@@ -484,6 +484,10 @@ rf = named(mpage, 'Form', 'registry-new-helm')['spec']['widgetData']
 # Saving is not decided yet: the Review opens, its send button stays disabled, and the notice says why.
 check('registry wizard: review before submit, saving disabled', (rf['reviewBeforeSubmit'], rf['submitDisabled'], len(rf['notices'])), (True, True, 1))
 check('registry wizard: Repository before Access (key order)', list(rf['schema']['properties']), ['repository', 'secret'])
+check('registry wizard: name, URL, then blueprints or operators', list(rf['schema']['properties']['repository']['properties']), ['name', 'url', 'usage'])
+# The Secret carries the key a snowplow endpointRef reads (server-url), never `url`.
+reg_data = [o['value'] for o in rf['actions']['rest'][0]['payloadToOverride'] if o['name'] == 'stringData'][0]
+check('registry wizard: the Secret keeps server-url', ('"server-url"' in reg_data, '{url:' in reg_data), (True, False))
 
 # /blueprints/new, step 1 of Add new blueprint: the Marketplace's blueprints, over the same catalog.
 nbtn = named(mpage, 'Button', 'blueprint-new-ask-agentiko')
