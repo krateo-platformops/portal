@@ -1,0 +1,206 @@
+#!/bin/sh
+# Marketplace registry fetcher. Reads Helm repository indexes, records what happened on each
+# MarketplaceRegistry / RegistryProbe, and keeps the aggregated index ConfigMap the catalog reads.
+#
+#   MODE=all            every MarketplaceRegistry: fetch the enabled ones, prune the ConfigMap of the rest
+#   MODE=one  NAME=x    the MarketplaceRegistry x
+#   MODE=probe NAME=x   the RegistryProbe x (a test fetch: nothing is written to the ConfigMap)
+#
+# Environment: NAMESPACE, INDEX_CONFIGMAP, BUILTIN_CONFIGMAP, CREDENTIALS_NAMESPACE (empty = no
+# private registries), LISTED_ANNOTATION (a chart whose newest version carries it as "true" is one the
+# Marketplace lists), MAX_INDEX_BYTES.
+#
+# A registry's credentials are read from ONE Secret in CREDENTIALS_NAMESPACE, named by credentialsRef:
+# `token` (sent as a bearer token), or `username` and `password` (basic auth), and optionally
+# `certificate-authority-data` (a base64 PEM). The secret never reaches a command line or the log.
+set -eu
+
+API=marketplace.krateo.io
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+MAX_INDEX_BYTES=${MAX_INDEX_BYTES:-900000}
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+reason() {
+  case "$1" in
+    400) echo "400 Bad Request" ;; 401) echo "401 Unauthorized" ;; 403) echo "403 Forbidden" ;;
+    404) echo "404 Not Found" ;; 429) echo "429 Too Many Requests" ;;
+    500) echo "500 Internal Server Error" ;; 502) echo "502 Bad Gateway" ;;
+    503) echo "503 Service Unavailable" ;; 504) echo "504 Gateway Timeout" ;;
+    *) echo "HTTP $1" ;;
+  esac
+}
+
+# fetch URL CREDENTIALS_NAME -> $WORK/index.json (the trimmed index). Prints nothing; the outcome
+# is in FETCH_OK (true|false) and FETCH_MSG (the registry's own refusal, or OK).
+fetch() {
+  url=$1 cred=$2
+  FETCH_OK=false FETCH_MSG=""
+  : > "$WORK/curl.cfg"
+  rm -f "$WORK/ca.pem"
+  if [ -n "$cred" ]; then
+    if [ -z "$CREDENTIALS_NAMESPACE" ]; then
+      FETCH_MSG="Credentials are not enabled on this installation (marketplace.registries.credentialsNamespace is not set)."
+      return 0
+    fi
+    if ! kubectl get secret "$cred" -n "$CREDENTIALS_NAMESPACE" -o json > "$WORK/secret.json" 2> "$WORK/err"; then
+      FETCH_MSG="The Secret $cred was not found in $CREDENTIALS_NAMESPACE, or this fetcher may not read it."
+      return 0
+    fi
+    token=$(jq -r '.data.token // empty | @base64d' "$WORK/secret.json")
+    user=$(jq -r '.data.username // empty | @base64d' "$WORK/secret.json")
+    pass=$(jq -r '.data.password // empty | @base64d' "$WORK/secret.json")
+    jq -r '.data["certificate-authority-data"] // empty | @base64d' "$WORK/secret.json" > "$WORK/ca.pem"
+    [ -s "$WORK/ca.pem" ] || rm -f "$WORK/ca.pem"
+    rm -f "$WORK/secret.json"
+    if [ -n "$token" ]; then
+      printf 'header = "Authorization: Bearer %s"\n' "$token" > "$WORK/curl.cfg"
+    elif [ -n "$user" ]; then
+      printf 'user = "%s:%s"\n' "$user" "$pass" > "$WORK/curl.cfg"
+    else
+      FETCH_MSG="The Secret $cred holds neither a token nor a username and password."
+      return 0
+    fi
+  fi
+  set -- -sS -L --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
+  [ -f "$WORK/ca.pem" ] && set -- "$@" --cacert "$WORK/ca.pem"
+  if ! code=$(curl "$@" "${url%/}/index.yaml" 2> "$WORK/err"); then
+    FETCH_MSG=$(head -c 300 "$WORK/err" | tr '\n' ' ')
+    return 0
+  fi
+  case "$code" in
+    2??) ;;
+    *) FETCH_MSG=$(reason "$code"); return 0 ;;
+  esac
+  if ! yq -o=json '.' "$WORK/index.yaml" > "$WORK/raw.json" 2> "$WORK/err"; then
+    FETCH_MSG="The response is not valid YAML, so it is not a Helm index."
+    return 0
+  fi
+  if ! jq -e '(.entries | type) == "object"' "$WORK/raw.json" > /dev/null 2>&1; then
+    FETCH_MSG="The response has no entries, so it is not a Helm index."
+    return 0
+  fi
+  # Only what the catalog readers use. A chart's versions stay newest first, as the index lists them.
+  jq -c '{
+      apiVersion: (.apiVersion // "v1"),
+      generated: (.generated // ""),
+      entries: (.entries | map_values(map(
+        { name, version, appVersion, description, icon, home, keywords, sources, annotations, urls, created, type, kubeVersion }
+        | with_entries(select(.value != null)))))
+    }' "$WORK/raw.json" > "$WORK/index.json"
+  FETCH_OK=true FETCH_MSG=OK
+}
+
+# listed_count FILE: the charts whose newest version carries $LISTED_ANNOTATION = "true".
+listed_names() {
+  jq -r --arg a "$LISTED_ANNOTATION" '
+    .entries | to_entries[]
+    | select((.value[0].annotations // {})[$a] == "true") | .key' "$1"
+}
+
+patch_cm() { # JSON merge patch of the data keys
+  kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge -p "$1" > /dev/null
+}
+
+record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/index.json)
+  name=$1 gen=$2
+  if [ "$FETCH_OK" = true ]; then
+    total=$(jq '.entries | length' "$WORK/index.json")
+    generated=$(jq -r '.generated' "$WORK/index.json")
+    bytes=$(wc -c < "$WORK/index.json")
+    if [ "$bytes" -gt "$MAX_INDEX_BYTES" ]; then
+      FETCH_OK=false
+      FETCH_MSG="The index is $bytes bytes after trimming, over the $MAX_INDEX_BYTES the catalog can carry."
+    fi
+  fi
+  if [ "$FETCH_OK" = true ]; then
+    jq -n --arg t "$(now)" --arg r OK --arg g "$generated" --argjson n "$total" --argjson gen "$gen" \
+      '{status: {ok: true, result: $r, lastFetchTime: $t, entriesTotal: $n, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
+    jq -n --arg k "$name.json" --rawfile v "$WORK/index.json" '{data: {($k): $v}}' > "$WORK/cm.json"
+    patch_cm "$(cat "$WORK/cm.json")"
+  else
+    # A failed fetch keeps the last good index in the ConfigMap, and says why it is stale.
+    jq -n --arg t "$(now)" --arg r "$FETCH_MSG" --argjson gen "$gen" \
+      '{status: {ok: false, result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
+  fi
+  kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+}
+
+do_registry() { # JSON of one MarketplaceRegistry
+  obj=$1
+  name=$(printf '%s' "$obj" | jq -r '.metadata.name')
+  gen=$(printf '%s' "$obj" | jq -r '.metadata.generation // 0')
+  url=$(printf '%s' "$obj" | jq -r '.spec.url')
+  cred=$(printf '%s' "$obj" | jq -r '.spec.credentialsRef.name // ""')
+  # `// true` would turn an explicit false into true: jq's alternative operator treats false as absent.
+  enabled=$(printf '%s' "$obj" | jq -r 'if .spec.enabled == false then "false" else "true" end')
+  if [ "$enabled" != true ]; then
+    jq -n --argjson gen "$gen" '{status: {ok: false, result: "Disabled", observedGeneration: $gen}}' > "$WORK/status.json"
+    kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+    patch_cm "$(jq -n --arg k "$name.json" '{data: {($k): null}}')"
+    echo "registry $name: disabled"
+    return 0
+  fi
+  fetch "$url" "$cred"
+  record_registry "$name" "$gen"
+  echo "registry $name: $FETCH_MSG"
+}
+
+do_probe() {
+  name=$NAME
+  obj=$(kubectl get "registryprobes.$API" "$name" -n "$NAMESPACE" -o json)
+  gen=$(printf '%s' "$obj" | jq -r '.metadata.generation // 0')
+  url=$(printf '%s' "$obj" | jq -r '.spec.url')
+  cred=$(printf '%s' "$obj" | jq -r '.spec.credentialsRef.name // ""')
+  fetch "$url" "$cred"
+  if [ "$FETCH_OK" = true ]; then
+    : > "$WORK/others"
+    kubectl get configmap "$BUILTIN_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
+      | jq -r '[.data // {} | to_entries[] | select(.key | endswith("-index.json")) | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
+    kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
+      | jq -r '[.data // {} | to_entries[] | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
+    listed_names "$WORK/index.json" > "$WORK/listed"
+    jq -n --arg t "$(now)" --argjson gen "$gen" \
+      --rawfile listed "$WORK/listed" --rawfile others "$WORK/others" \
+      --slurpfile idx "$WORK/index.json" '
+      ($idx[0].entries | keys) as $names
+      | ($listed | split("\n") | map(select(. != ""))) as $l
+      | ($others | split("\n") | map(select(. != "")) | unique) as $o
+      | {status: {phase: "Succeeded", message: "OK", observedGeneration: $gen, observedAt: $t,
+          chartsFound: ($names | length), indexGenerated: ($idx[0].generated // ""),
+          listedCount: ($l | length), notListedCount: (($names | length) - ($l | length)),
+          clashes: ([$names[] | select(. as $n | $o | index($n))]),
+          listed: ($l[:20])}}' > "$WORK/status.json"
+  else
+    jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --argjson gen "$gen" \
+      '{status: {phase: "Failed", message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
+  fi
+  kubectl patch "registryprobes.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+  echo "probe $name: $FETCH_MSG"
+}
+
+case "${MODE:?MODE is required}" in
+  all)
+    kubectl get "marketplaceregistries.$API" -n "$NAMESPACE" -o json > "$WORK/list.json"
+    n=$(jq '.items | length' "$WORK/list.json")
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      do_registry "$(jq -c ".items[$i]" "$WORK/list.json")"
+      i=$((i + 1))
+    done
+    # Prune the keys of a registry that no longer exists or is disabled.
+    keep=$(jq -c '[.items[] | select(.spec.enabled != false) | .metadata.name + ".json"]' "$WORK/list.json")
+    kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json \
+      | jq -c --argjson keep "$keep" '{data: ([(.data // {}) | keys[] | select(. as $k | $keep | index($k) | not) | {key: ., value: null}] | from_entries)}' > "$WORK/prune.json"
+    if [ "$(jq '.data | length' "$WORK/prune.json")" -gt 0 ]; then patch_cm "$(cat "$WORK/prune.json")"; fi
+    ;;
+  one)
+    do_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"
+    ;;
+  probe)
+    : "${NAME:?NAME is required}"
+    do_probe
+    ;;
+  *) echo "unknown MODE" >&2; exit 2 ;;
+esac

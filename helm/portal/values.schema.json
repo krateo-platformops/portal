@@ -80,6 +80,46 @@
             "external"
           ],
           "type": "string"
+        },
+        "registries": {
+          "description": "Registries the Marketplace reads besides the built-in one. One MarketplaceRegistry object per registry (Settings > Marketplace), fetched by a Job that records the result. No schema default on any key: the installer applies schema defaults, so one here would re-assert itself over a value set through componentValues. The chart defaults live in values.yaml.",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Render the MarketplaceRegistry and RegistryProbe kinds, the fetcher CronJob, its RBAC and the aggregated index ConfigMap."
+            },
+            "indexConfigMapName": {
+              "type": "string",
+              "description": "The ConfigMap the fetcher writes: one JSON key per enabled registry, in the shape of the built-in catalog's index. The catalog RESTActions read it as the caller."
+            },
+            "fetchSchedule": {
+              "type": "string",
+              "description": "Cron schedule of the backstop fetch of every enabled registry. A create or an edit of a registry is fetched at once by the Kyverno Job, whatever this says."
+            },
+            "fetcherImage": {
+              "type": "string",
+              "description": "The image the fetcher Job runs: kubectl, curl, jq and yq. Pin by digest, and a multi-arch image: the clusters mix amd64 and arm64."
+            },
+            "credentialsNamespace": {
+              "type": "string",
+              "description": "The namespace that holds registry credentials Secrets, and nothing else. The fetcher may `get` a Secret there, by the name a registry's credentialsRef gives. Empty means no private registry: a registry that names credentials fails with that reason. The namespace is created by whoever installs the platform; this chart only grants the read."
+            },
+            "listedAnnotation": {
+              "type": "string",
+              "description": "The chart annotation (on a chart's newest version) whose value \"true\" makes the Marketplace list that chart. The fetcher uses it only to tell an admin, in the test fetch, how many charts a registry would list; the catalog readers apply their own filter."
+            },
+            "kyverno": {
+              "type": "object",
+              "description": "The Kyverno policies that start a fetch Job on a create or edit, and a test fetch.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the chart fails to render without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run."
+                }
+              }
+            }
+          }
         }
       },
       "type": "object"

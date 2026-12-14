@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""
+test-registry-fetch — the Marketplace registry fetcher script (helm/portal/files/registries/registry-fetch.sh).
+
+WHAT IT GUARDS. The script is the one place a registry's index is read and a fetch result recorded, so a wrong
+branch is a wrong "Last fetch" on Settings > Marketplace or a wrong test-fetch answer on the Add page. It is run for
+real, with `kubectl` replaced by a stub that serves fixtures and records every write, against a local HTTP server
+that plays three registries (public, behind basic auth, missing):
+  1. MODE=all: a public registry is fetched, its trimmed index patched into the ConfigMap under `<name>.json`, and
+     its status set (ok, OK, entriesTotal, indexGenerated, observedGeneration).
+  2. A registry behind credentials sends them (and only when its credentialsRef names a Secret), and a Secret that
+     is not there fails with that reason, not with a stack trace.
+  3. A registry that answers 404, or that is not a Helm index, is recorded with its own reason, keeps its last good
+     index in the ConfigMap, and does not stop the other registries.
+  4. A disabled registry is recorded "Disabled" and its ConfigMap key removed; a key of a registry that no longer
+     exists is pruned.
+  5. Credentials are not enabled (empty credentials namespace): a registry that names a Secret fails, naming why.
+  6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
+     the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
+     is Failed with the registry's own words.
+  7. A secret never appears in the script's output or in any recorded write.
+
+Usage: test-registry-fetch.py. Needs sh, curl, jq and yq. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import base64
+import http.server
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(os.path.dirname(HERE), 'helm', 'portal', 'files', 'registries', 'registry-fetch.sh')
+
+PUBLIC = """apiVersion: v1
+generated: "2026-12-12T09:14:00Z"
+entries:
+  redis-cache:
+    - {name: redis-cache, version: 0.2.0, description: Redis, annotations: {krateo.io/outcome: "true"}, digest: abc, maintainers: [{name: x}], urls: [charts/redis-cache-0.2.0.tgz]}
+    - {name: redis-cache, version: 0.1.0, annotations: {krateo.io/outcome: "true"}}
+  aws-rds-postgres-stack:
+    - {name: aws-rds-postgres-stack, version: 1.0.0, annotations: {krateo.io/outcome: "true"}}
+  some-operator:
+    - {name: some-operator, version: 3.0.0}
+"""
+SECRET_PASS = 's3cr3t-p4ss'
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path.startswith('/public/'):
+            body = PUBLIC.encode()
+        elif self.path.startswith('/private/'):
+            want = 'Basic ' + base64.b64encode(f'bob:{SECRET_PASS}'.encode()).decode()
+            if self.headers.get('Authorization') != want:
+                self.send_response(401); self.end_headers(); return
+            body = PUBLIC.encode()
+        elif self.path.startswith('/notindex/'):
+            body = b'<html>hello</html>'
+        else:
+            self.send_response(404); self.end_headers(); return
+        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers()
+        self.wfile.write(body)
+
+
+STUB = r'''#!/bin/sh
+# kubectl stub: serves $FIX/<kind>.json for get, records every patch under $FIX/log
+case "$1" in
+  get)
+    case "$2" in
+      marketplaceregistries.marketplace.krateo.io)
+        if [ -n "${3:-}" ] && [ "${3#-}" = "$3" ]; then jq -c --arg n "$3" '.items[] | select(.metadata.name == $n)' "$FIX/registries.json"; else cat "$FIX/registries.json"; fi ;;
+      registryprobes.marketplace.krateo.io) jq -c --arg n "$3" '.items[] | select(.metadata.name == $n)' "$FIX/probes.json" ;;
+      secret) [ -f "$FIX/secret-$3.json" ] && cat "$FIX/secret-$3.json" || { echo "NotFound" >&2; exit 1; } ;;
+      configmap) if [ "$3" = "$BUILTIN_CONFIGMAP" ]; then cat "$FIX/builtin.json"; else cat "$FIX/index.json"; fi ;;
+    esac ;;
+  patch)
+    shift
+    pre=""
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = "-p" ]; then body=$(printf '%s' "$2" | jq -c .); break; fi
+      pre="$pre $1"; shift
+    done
+    printf '%s -p %s\n' "${pre# }" "$body" >> "$FIX/log"
+    ;;
+esac
+'''
+
+
+def b64(s):
+    return base64.b64encode(s.encode()).decode()
+
+
+def reg(name, url, enabled=True, cred=None, gen=1):
+    spec = {'url': url, 'enabled': enabled}
+    if cred:
+        spec['credentialsRef'] = {'name': cred}
+    return {'metadata': {'name': name, 'generation': gen}, 'spec': spec}
+
+
+def run(fix, port, mode, name='', cred_ns='creds'):
+    bindir = os.path.join(fix, 'bin')
+    os.makedirs(bindir, exist_ok=True)
+    k = os.path.join(bindir, 'kubectl')
+    with open(k, 'w') as f:
+        f.write(STUB)
+    os.chmod(k, 0o755)
+    open(os.path.join(fix, 'log'), 'w').close()
+    env = dict(os.environ, PATH=bindir + os.pathsep + os.environ['PATH'], FIX=fix, MODE=mode, NAME=name,
+               NAMESPACE='krateo-system', INDEX_CONFIGMAP='idx', BUILTIN_CONFIGMAP='builtin',
+               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/outcome', TMPDIR=fix)
+    p = subprocess.run(['sh', SCRIPT], env=env, capture_output=True, text=True, timeout=120)
+    log = open(os.path.join(fix, 'log')).read().splitlines()
+    return p, log
+
+
+def writes(log):
+    """[(target, parsed patch body)] for each recorded patch."""
+    out = []
+    for line in log:
+        parts = line.split(' ')
+        body = json.loads(line[line.index(' -p ') + 4:])
+        out.append((line, body))
+    return out
+
+
+def main():
+    fails = []
+
+    def expect(ok, what):
+        print(('ok   ' if ok else 'FAIL ') + what)
+        if not ok:
+            fails.append(what)
+
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{port}'
+    fix = tempfile.mkdtemp(prefix='regfetch-')
+    try:
+        def w(name, obj):
+            json.dump(obj, open(os.path.join(fix, name), 'w'))
+
+        w('builtin.json', {'data': {'blueprints-index.json': json.dumps({'entries': {'aws-rds-postgres-stack': [{}]}})}})
+        w('index.json', {'data': {'stale.json': '{"entries":{}}', 'gone.json': '{"entries":{}}', 'broken.json': '{"entries":{"keep-me":[{}]}}'}})
+        w('secret-acme-charts.json', {'data': {'username': b64('bob'), 'password': b64(SECRET_PASS)}})
+        w('registries.json', {'items': [
+            reg('pub', base + '/public'),
+            reg('priv', base + '/private', cred='acme-charts'),
+            reg('nosecret', base + '/private', cred='missing'),
+            reg('broken', base + '/gone'),
+            reg('notindex', base + '/notindex'),
+            reg('stale', base + '/public', enabled=False),
+        ]})
+        w('probes.json', {'items': [
+            {'metadata': {'name': 'p-ok', 'generation': 2}, 'spec': {'url': base + '/public'}},
+            {'metadata': {'name': 'p-401', 'generation': 1}, 'spec': {'url': base + '/private'}},
+        ]})
+
+        p, log = run(fix, port, 'all')
+        expect(p.returncode == 0, f'MODE=all exits 0 (got {p.returncode}: {p.stderr[-300:]})')
+        ws = writes(log)
+        text = '\n'.join(log) + p.stdout + p.stderr
+
+        def status_of(name):
+            for line, body in ws:
+                if f'marketplaceregistries.marketplace.krateo.io {name} ' in line:
+                    return body['status']
+            return None
+
+        def cm_for(name):
+            for line, body in ws:
+                if line.startswith('configmap idx') and f'{name}.json' in (body.get('data') or {}):
+                    return body['data'][f'{name}.json']
+            return 'ABSENT'
+
+        s = status_of('pub')
+        expect(s and s['ok'] is True and s['result'] == 'OK' and s['entriesTotal'] == 3 and s['indexGenerated'] == '2026-12-12T09:14:00Z'
+               and s['observedGeneration'] == 1, '1. public registry: ok, OK, 3 entries, index date, observed generation')
+        idx = json.loads(cm_for('pub')) if cm_for('pub') != 'ABSENT' else {}
+        rc = idx.get('entries', {}).get('redis-cache', [{}])
+        expect(len(rc) == 2 and rc[0]['version'] == '0.2.0' and 'digest' not in rc[0] and 'maintainers' not in rc[0],
+               '1. its index is in the ConfigMap, trimmed, newest version first')
+        s = status_of('priv')
+        expect(s and s['ok'] is True and cm_for('priv') != 'ABSENT', '2. credentials from the Secret reach the registry (basic auth)')
+        s = status_of('nosecret')
+        expect(s and s['ok'] is False and 'missing' in s['result'] and 'not found' in s['result'], f'2. a missing Secret is named: {s and s["result"]}')
+        s = status_of('broken')
+        expect(s and s['ok'] is False and s['result'] == '404 Not Found', f'3. 404 is recorded as its own reason: {s and s["result"]}')
+        s = status_of('notindex')
+        expect(s and s['ok'] is False and 'not' in s['result'].lower() and 'index' in s['result'].lower(), f'3. a non-index answer is named: {s and s["result"]}')
+        expect(cm_for('broken') == 'ABSENT' and not any('"broken.json": null' in l for l in log),
+               '3. a failed fetch leaves the last good index in the ConfigMap')
+        s = status_of('stale')
+        expect(s and s['result'] == 'Disabled' and s['ok'] is False, '4. a disabled registry is recorded Disabled')
+        nulls = [b for _, b in ws if any(v is None for v in (b.get('data') or {}).values())]
+        keys = {k for b in nulls for k, v in b['data'].items() if v is None}
+        expect({'stale.json', 'gone.json'} <= keys and 'broken.json' not in keys and 'pub.json' not in keys,
+               f'4. the keys of a disabled and of a deleted registry are pruned, the others kept ({sorted(keys)})')
+        expect(SECRET_PASS not in text and 'Basic ' not in text, '7. the password is in no write and not in the output')
+
+        w('registries.json', {'items': [reg('only', base + '/private', cred='acme-charts')]})
+        p, log = run(fix, port, 'all', cred_ns='')
+        s = [b for l, b in writes(log) if 'marketplaceregistries.marketplace.krateo.io only ' in l][0]['status']
+        expect(s['ok'] is False and 'not enabled' in s['result'], f'5. no credentials namespace: the reason is named ({s["result"]})')
+
+        p, log = run(fix, port, 'probe', 'p-ok')
+        ws = writes(log)
+        st = ws[0][1]['status'] if ws else {}
+        expect(len(ws) == 1 and st.get('phase') == 'Succeeded' and st['chartsFound'] == 3 and st['listedCount'] == 2
+               and st['notListedCount'] == 1 and st['clashes'] == ['aws-rds-postgres-stack'] and st['indexGenerated'] == '2026-12-12T09:14:00Z',
+               f'6. probe: Succeeded, 3 found, 2 listed, 1 clash, nothing in the ConfigMap ({st})')
+        expect(sorted(st.get('listed', [])) == ['aws-rds-postgres-stack', 'redis-cache'], '6. probe names the charts it would list')
+        p, log = run(fix, port, 'probe', 'p-401')
+        st = writes(log)[0][1]['status']
+        expect(st['phase'] == 'Failed' and st['message'] == '401 Unauthorized', f'6. probe: a 401 is Failed with the registry\'s words ({st["message"]})')
+    finally:
+        srv.shutdown()
+        shutil.rmtree(fix, ignore_errors=True)
+    print(f'\n{len(fails)} failed')
+    return len(fails)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
