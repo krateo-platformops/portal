@@ -37,9 +37,11 @@ def entry(name, annotations=None):
             **({'annotations': annotations} if annotations is not None else {})}
 
 
-def formdef(chart, name, blueprints):
+def formdef(chart, name, blueprints, crds=None):
     resp = copy.deepcopy(tbi.MERGED)
     resp['catalog'] = tbi.snapshot_catalog(blueprints)
+    if crds is not None:
+        resp['crds'] = crds
     return tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': name})
 
 
@@ -131,6 +133,25 @@ def check_what_a_composition_creates_comes_from_the_annotation(chart):
     return f
 
 
+def check_required_crds_are_checked_as_the_caller(chart):
+    f = []
+    est = lambda n, ok: {'metadata': {'name': n}, 'status': {'conditions': [{'type': 'Established', 'status': 'True' if ok else 'False'}]}}
+    bp = {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, b.example.io'})]}
+    out = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', False)])
+    n = [x for x in out['notices'] if x.get('titleKey', '').startswith('app.marketplace.install.crds-')]
+    expect(f, 'one CRD notice, warning when one is missing', [(x['titleKey'], x['type'], x['titleParams'], x['description']) for x in n],
+           [('app.marketplace.install.crds-missing', 'warning', {'missing': 1, 'total': 2}, ['CRD a.example.io: found and Established', 'CRD b.example.io: not found here'])])
+    expect(f, 'the install is not blocked', out['schemaSpec']['required'][:2], ['name', 'namespace'])
+    ok = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', True)])
+    expect(f, 'all met', [x['titleKey'] for x in ok['notices'] if 'crds-' in x.get('titleKey', '')], ['app.marketplace.install.crds-met'])
+    expect(f, 'a declared CRD is not also "none declared"', [x['titleKey'] for x in ok['notices'] if 'prereq-none' in x.get('titleKey', '')], [])
+    it = chart.get('RESTAction', 'blueprint-install-formdef')['spec']['api']
+    cit = [x for x in it if x['name'] == 'crds'][0]['dependsOn']['iterator']
+    cat = {'entries': {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x'})]}}
+    expect(f, 'iterator keeps valid names', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'crd': 'a.example.io'}])
+    return f
+
+
 def check_a_refusal_is_one_plain_sentence(chart):
     f = []
     form = chart.get('Form', 'blueprint-install')['spec']['widgetData']['actions']['rest']
@@ -168,7 +189,7 @@ def check_the_cluster_notices_follow_the_intro(chart):
 
 CHECKS = [check_the_summary_says_what_installing_does, check_a_controller_is_registered_not_installed,
           check_prerequisites_are_listed_as_declared_and_not_checked, check_no_declaration_is_said_and_not_guessed,
-          check_what_a_composition_creates_comes_from_the_annotation, check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
+          check_what_a_composition_creates_comes_from_the_annotation, check_required_crds_are_checked_as_the_caller, check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
 
 
 def main():

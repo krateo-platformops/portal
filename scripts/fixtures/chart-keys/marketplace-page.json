@@ -1,11 +1,33 @@
 {
   "emitted": {
     "RESTAction/blueprint-install-formdef": [
+      "app.marketplace.install.cluster-left-out-",
+      "app.marketplace.install.clusters-left-out-more",
+      "app.marketplace.install.clusters-unreadable",
+      "app.marketplace.install.crds-met",
+      "app.marketplace.install.crds-missing",
       "app.marketplace.install.creates",
+      "app.marketplace.install.field-chart-name",
+      "app.marketplace.install.field-chart-source",
+      "app.marketplace.install.field-chart-url",
+      "app.marketplace.install.field-chart-version",
+      "app.marketplace.install.field-deploy-cluster",
+      "app.marketplace.install.field-deploy-cluster-desc",
+      "app.marketplace.install.field-name",
+      "app.marketplace.install.field-name-blueprint",
+      "app.marketplace.install.field-name-controller",
+      "app.marketplace.install.field-namespace",
+      "app.marketplace.install.field-namespace-blueprint",
+      "app.marketplace.install.field-namespace-controller",
+      "app.marketplace.install.field-target-cluster",
       "app.marketplace.install.prereq-declared",
       "app.marketplace.install.prereq-none",
       "app.marketplace.install.summary-blueprint",
       "app.marketplace.install.summary-controller"
+    ],
+    "RESTAction/blueprint-install-origin": [
+      "app.marketplace.install.title-install",
+      "app.marketplace.install.title-register"
     ]
   },
   "fields": {
@@ -19,7 +41,15 @@
       "title": "app.marketplace.detail.about-title"
     },
     "Form/blueprint-install": {
+      "actions.rest[0].successMessage": [
+        "app.marketplace.install.blueprint-installed",
+        "app.marketplace.install.controller-registered"
+      ],
       "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
+      "buttonConfig.primary.label": [
+        "app.marketplace.install.install-blueprint",
+        "app.marketplace.install.register-controller"
+      ],
       "buttonConfig.secondary.label": "app.marketplace.install.cancel"
     },
     "Input/marketplace-search": {
@@ -27,6 +57,11 @@
     },
     "Listy/marketplace-grid": {
       "itemTemplate.rowActions[1].label": "app.marketplace.grid.details"
+    },
+    "PageHeader/blueprint-install-page-header": {
+      "title": [
+        "app.marketplace.install.title-install"
+      ]
     },
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",

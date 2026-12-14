@@ -328,7 +328,7 @@ def check_install_leaves_out_a_target_that_is_the_hub(chart):
     want = 'self is the platform\'s own cluster: deploy here with a local blueprint.'
     out, _ = install(chart, [target('prod-eu', 'Healthy', 'v1.36.2'), hub_self])
     expect(f, 'install: not offered', name_field(out)['enum'], [HUB, 'prod-eu'])
-    expect(f, 'install: named with the reason', [n['description'] for n in notices_of(out)], [[want]])
+    expect(f, 'install: named with the reason', [(n['titleKey'], n['titleParams']['name'], n['details']) for n in notices_of(out)], [('app.marketplace.install.cluster-left-out-notready', 'self', want.rstrip('.'))])
     out, _ = install(chart, [target('self', 'Healthy', 'v1.36.2')])
     expect(f, 'older core-provider: offered, nothing named', (name_field(out)['enum'], notices_of(out)), ([HUB, 'self'], []))
     return f
@@ -403,16 +403,16 @@ def check_install_offers_the_same_list(chart):
     expect(f, 'the hub is pre-filled', out['initialValues']['deploy'], {'targetRef': {'name': HUB}})
     expect(f, 'the field says which namespace and why', f'only clusters in {NS} that can take a deployment' in field['description'], True)
     warn = notices_of(out)
-    expect(f, 'the same exclusions, named with their reasons', [(n['title'], n['description']) for n in warn], [(
-        '4 clusters are left out', [
-            'edge-milan has not been probed yet.',
-            'lab-35 runs v1.35.5, below the 1.36 floor.',
-            'lab-reason is below the 1.36 floor.',
-            'prod-us is Down: Unreachable.'])])
+    # One notice per cluster left out, each a catalog key with the cluster as its parameter and the reason behind Details.
+    expect(f, 'the same exclusions, each its own keyed notice with its reason', [(n['titleKey'], n['titleParams']['name'], n['details']) for n in warn], [
+        ('app.marketplace.install.cluster-left-out-unknown', 'edge-milan', 'edge-milan has not been probed yet'),
+        ('app.marketplace.install.cluster-left-out-below', 'lab-35', 'lab-35 runs v1.35.5, below the 1.36 floor'),
+        ('app.marketplace.install.cluster-left-out-below', 'lab-reason', 'lab-reason is below the 1.36 floor'),
+        ('app.marketplace.install.cluster-left-out-down', 'prod-us', 'prod-us is Down: Unreachable')])
     expect(f, 'and the hub word the form drops', out['hub'], HUB)
     # THE SAME LIST as Deploy to clusters, from the same definition.
     fleet_out, _ = fleet(BLUEPRINTS, fleet_targets())
-    expect(f, 'identical to Deploy to clusters', (field['enum'], warn[0]), (enum_of(fleet_out), notices_of(fleet_out)[0]))
+    expect(f, 'the same choices as Deploy to clusters', field['enum'], enum_of(fleet_out))
     return f
 
 

@@ -111,6 +111,10 @@ spec:
       expression: '${ if .noun == "controller" then "Register controller" else "Install blueprint" end }'
     - forPath: actions.rest[0].successMessage
       expression: '${ if .noun == "controller" then "Controller registered" else "Blueprint installed" end }'
+    - forPath: buttonConfig.primary.labelKey
+      expression: '${ if .noun == "controller" then "app.marketplace.install.register-controller" else "app.marketplace.install.install-blueprint" end }'
+    - forPath: actions.rest[0].successMessageKey
+      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
     - forPath: initialValues
       expression: '${ .initialValues }'
     {{/* The clusters left out, with why, and the namespace note: a warning notice (needs the Form's */}}
