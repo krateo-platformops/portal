@@ -69,6 +69,19 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: discoveryError
+    {{/* The group lists the versions of EVERY kind it holds, so each served version is asked which of them carries THIS kind: one read of its
+         resource list (`/apis/<group>/<version>`, as the caller) per version the group serves. A version counts only when it lists the
+         definition's plural. */}}
+    - name: servedRes
+      dependsOn:
+        name: discovery
+        iterator: '[ (.discovery.versions // [])[]? | objects | (.groupVersion // "") | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | { gv: . } ]'
+      path: ${ "/apis/" + .gv }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedResError
     - name: jsonschema
       path: ${ "/api/v1/namespaces/" + .namespace + "/configmaps/" + .resource + "-" + .version + "-jsonschema-configmap" }
       verb: GET
@@ -603,7 +616,8 @@ spec:
         # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
         # The versions the generated CRD stores and serves (status.managed.versionInfo, core-provider): the one stored, and the others still served.
         servedVersions: ((((($d.status.apiVersion // "") | split("/"))[1]) // "") as $curV
-          | ([ ((.discovery.versions // []) | if type == "array" then . else [] end)[] | objects | (.version // "") | select(. != "") ]) as $served
+          | (($d.status.resource // "") | tostring) as $plural
+          | ([ ((.servedRes // []) | if type == "array" then . else [.] end)[] | objects | select($plural != "" and any((.resources // [])[]?; (.name // "") == $plural)) | ((.groupVersion // "") | split("/") | .[1] // "") | select(. != "") ] | unique) as $served
           | { current: $curV,
               others: ([ $served[] | select(. != $curV) ] | join(", ")),
               held: ([ ($d.status.servedVersionsHeld // [])[]? | objects | (.version // "") | select(. != "" and . != "*") ] | unique | join(", ")),
