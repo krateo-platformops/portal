@@ -1,0 +1,31 @@
+{{/* "Open trace" in the record drawer: drawn only when the caller may open the trace page
+     (audit-record's `trace` is "open"), so it never leads to a 403. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-open-trace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open trace
+    labelKey: app.audit.records.open-trace
+    type: primary
+    size: middle
+    clickActionId: open-trace
+    actions:
+      navigate:
+        - id: open-trace
+          type: navigate
+          path: /audit
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "open-trace", type: "navigate", path: (if (.traceHref // "") != "" then .traceHref else "/audit" end) } ] } }'
+  resourcesRefs:
+    items: []

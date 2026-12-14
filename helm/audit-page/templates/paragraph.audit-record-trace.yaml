@@ -1,0 +1,26 @@
+{{/* What the record's trace is when it cannot be opened from here: kept but not the caller's to
+     open, or not kept. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-trace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No trace was kept for this record.
+    textKey: app.audit.drawer.trace-none
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if .trace == "restricted" then "A trace is kept. Traces are limited to platform admins." else "No trace was kept for this record." end }'
+  - forPath: textKey
+    expression: '${ if .trace == "restricted" then "app.audit.drawer.trace-restricted" else "app.audit.drawer.trace-none" end }'
+  resourcesRefs:
+    items: []

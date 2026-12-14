@@ -1,0 +1,52 @@
+{{/* The record drawer's data (AUD-2): the row's own values, which the table's View record action
+     passes as extras (recTime, recUser, ...), laid out as facts, plus whether the caller may open
+     the record's trace. NOTHING is read from ClickHouse: the row was already read, narrowed to the
+     caller's namespaces, by audit-records, so this adds no row and widens nothing. A hand-made
+     extra only shows the person who typed it their own text. The one decision made here is the
+     trace link: `tracePage`, the same check as audit-records' (the caller may `get` the
+     observability trace page root, run as the caller), and a trace id that is not a trace id never
+     links. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: audit-record
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" . | nindent 4 }}
+    - name: tracePage
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.traceNamespace" . }}/flexes/page-trace-detail
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      dependsOn:
+        name: allNamespaces
+      userAccessFilter:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespaceFrom: .metadata.namespace
+      filter: '((.tracePage // {}) | (.metadata.name // "")) == "page-trace-detail"'
+      continueOnError: true
+      errorKey: tracePageError
+  filter: >
+    {{ include "audit.valid" . }}
+    def s($k): ((.[$k] // "") | tostring);
+    . as $x
+    | (s("recTime")) as $time
+    | (s("recTraceId")) as $tid
+    | (s("recTraceKept") == "1") as $kept
+    | ((.tracePage == true) and $kept and ($tid | okTraceId)) as $open
+    | { found: ($time != ""),
+        facts: [ { label: "Time (UTC)", labelKey: "app.audit.table.column-time", value: $time },
+                 { label: "User", labelKey: "app.audit.table.column-user", value: s("recUser") },
+                 { label: "Action", labelKey: "app.audit.table.column-action", value: s("recAction") },
+                 { label: "Resource", labelKey: "app.audit.table.column-resource", value: s("recResource") },
+                 { label: "Name", labelKey: "app.audit.table.column-name", value: s("recName") },
+                 { label: "Namespace", labelKey: "app.audit.table.column-namespace", value: s("recNamespace") },
+                 { label: "Outcome", labelKey: "app.audit.table.column-outcome", value: (s("recOutcome") + (if s("recCode") != "" then " · " + s("recCode") else "" end)) } ],
+        trace: (if $open then "open" elif ($kept and ($tid | okTraceId)) then "restricted" else "none" end),
+        traceId: (if $open then $tid else "" end),
+        traceHref: (if $open then ("/observability/traces/" + $tid) else "" end) }

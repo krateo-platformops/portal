@@ -1,0 +1,24 @@
+{{/* The record's facts, one labelled line each (AUD-2). */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: form
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ .facts // [] }'
+  resourcesRefs:
+    items: []

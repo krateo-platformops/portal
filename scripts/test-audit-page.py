@@ -941,37 +941,90 @@ def check_columns_map_to_the_record(c):
     return p
 
 
+def drawer(c, extras, caller=ADMIN):
+    """audit-record resolved as `caller`, with the row's own values as request extras."""
+    responses, _ = served()
+    return resolve(c.get('RESTAction', 'audit-record'), extras, responses, caller)[2]
+
+
 def check_trace_link_only_when_kept(c):
     p = []
     _, out, _ = records(c, {}, ADMIN)
     rows = table(c, out, {}, 'audit-records (traces)')
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
-    trace = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: (cells(r)['trace']['stringValue'],
-             rownav.build_row_path(tbl['rowNavigateTo'], r)) for r in rows}
-    expect(p, 'kept trace: "open ↗" opens it', trace['acmp-new-alert-check/success · 200'],
-           ('open ↗', f'/observability/traces/{TRACE_KEPT_SYS}'))
-    expect(p, 'a TraceId not in otel_traces: "—", no link', trace['storefront-web/failure · 409'], ('—', None))
-    expect(p, 'written with no trace context', trace['release-tag/failure · 403'], ('no trace (producer)', None))
+    trace = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']:
+             (cells(r)['trace']['stringValue'], cells(r)['trace'].get('stringValueKey'), cells(r)['traceKept']['stringValue'],
+              cells(r)['traceId']['stringValue']) for r in rows}
+    LINKED = ('Trace linked', 'app.audit.table.trace-linked', '1')
+    NONE = ('No trace', 'app.audit.table.trace-none', '')
+    got = trace['acmp-new-alert-check/success · 200']
+    expect(p, 'a kept trace: "Trace linked", its id rides in a hidden cell', (got[:3], got[3]), (LINKED, TRACE_KEPT_SYS))
+    expect(p, 'a TraceId not in otel_traces: "No trace", no id', trace['storefront-web/failure · 409'], NONE + ('',))
+    expect(p, 'written with no trace context: "No trace"', trace['release-tag/failure · 403'][:3], NONE)
     rdc = [cells(r)['trace']['stringValue'] for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
-    expect(p, 'the rest-dynamic-controller write', rdc, ['no trace (producer)'])
+    expect(p, 'the rest-dynamic-controller write', rdc, ['No trace'])
     expect(p, 'linked count', out['counts']['linked'], 2)
-    for sentence in ['"open ↗" appears only when the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
+    for sentence in ['"Trace linked" means the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
                      'Traces are kept for 7 days, so older records have no link.',
                      'External-system writes (rest-dynamic-controller) usually have no trace yet.']:
         if sentence not in out['noteDetail']:
             p.append(f'the note detail lacks {sentence!r}: {out["noteDetail"]!r}')
-    # A reader who cannot open the trace page gets no link that would answer 403.
+    # A reader who cannot open the trace page: the same cells (a trace was kept), the note says so.
     _, out, _ = records(c, {}, TEAM_AB)
-    rows = table(c, out, {}, 'audit-records (no trace page)')
-    got = {cells(r)['name']['stringValue']: (cells(r)['trace']['stringValue'], rownav.build_row_path(tbl['rowNavigateTo'], r))
-           for r in rows if cells(r)['outcome']['stringValue'] == 'success · 201' and cells(r)['user']['stringValue'] == 'j.doe'}
-    expect(p, 'kept, but the trace page is not theirs', got.get('storefront-web'), ('kept', None))
     if 'It opens on the trace page, which your groups cannot read.' not in out['noteDetail']:
         p.append(f'no-trace-page note: {out["noteDetail"]!r}')
     # A trace kept 9 days ago is past otel_traces' 7 days: the 30d view does not link it.
     _, out, _ = records(c, {'range': '30d'}, ADMIN)
     old = [r for r in out['rows'] if r['name'] == 'last-week'][0]
     expect(p, 'a 9-day-old trace is not linked', (old['kept'], old['link']), (False, ''))
+    return p
+
+
+def check_record_drawer(c):
+    """AUD-2: the row opens a drawer (a row action, extras from the row's cells); Open trace only for
+    a caller who may open the trace page; the Table exports; no row navigates."""
+    p = []
+    tbl = c.get('Table', 'audit-records')['spec']['widgetData']
+    expect(p, 'no row navigates any more', 'rowNavigateTo' in tbl, False)
+    expect(p, 'the table exports', tbl.get('exportable'), True)
+    expect(p, 'the row action is View record', [(a['actionId'], a['label'], a['labelKey']) for a in tbl['rowActions']],
+           [('view-record', 'View record', 'app.audit.drawer.view-record')])
+    od = tbl['actions']['openDrawer'][0]
+    expect(p, 'View record opens the record card', (od['id'], od['type'], od['resourceRefId'], od['titleKey']),
+           ('view-record', 'openDrawer', 'audit-record', 'app.audit.drawer.title'))
+    _, out, _ = records(c, {}, ADMIN)
+    cell_keys = {x['valueKey'] for x in table(c, out, {}, 'audit-records (drawer)')[0]}
+    expect(p, 'every extra names a cell the row carries', sorted(set(od['extras'].values()) - cell_keys), [])
+    for widget in ('audit-record',):
+        ks = set(c.get('Card', widget)['spec']['keyExtras'])
+        expect(p, f'{widget} declares every extra the action passes', sorted(set(od['extras']) - ks), [])
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'sam', 'recAction': 'Delete', 'recResource': 'secrets', 'recName': 'db',
+           'recNamespace': 'team-a', 'recOutcome': 'denied', 'recCode': '403'}
+    out = drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)
+    expect(p, 'admin: Open trace to the trace page', (out['found'], out['trace'], out['traceHref']),
+           (True, 'open', f'/observability/traces/{TRACE_KEPT_SYS}'))
+    expect(p, 'the facts, the outcome with its code', [(f['labelKey'], f['value']) for f in out['facts']],
+           [('app.audit.table.column-time', '2026-12-14 09:30:11'), ('app.audit.table.column-user', 'sam'),
+            ('app.audit.table.column-action', 'Delete'), ('app.audit.table.column-resource', 'secrets'),
+            ('app.audit.table.column-name', 'db'), ('app.audit.table.column-namespace', 'team-a'),
+            ('app.audit.table.column-outcome', 'denied · 403')])
+    out = drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)
+    expect(p, 'a caller without the trace page: kept, not openable, no href', (out['trace'], out['traceHref'], out['traceId']),
+           ('restricted', '', ''))
+    expect(p, 'no trace kept', drawer(c, dict(row), ADMIN)['trace'], 'none')
+    expect(p, 'a trace id that is not one never links', drawer(c, dict(row, recTraceKept='1', recTraceId="x/../y"), ADMIN)['trace'], 'none')
+    expect(p, 'an empty drawer says so', drawer(c, {}, ADMIN)['found'], False)
+    card = lambda o: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-record', o, {}, 'record card')['spec']['widgetData']['items']]
+    expect(p, 'the card: facts and Open trace for admin, facts and the note for the rest',
+           (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
+            card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)), card(drawer(c, {}, ADMIN))),
+           (['audit-record-facts', 'audit-record-open-trace'], ['audit-record-facts', 'audit-record-trace'], ['audit-record-gone']))
+    note = tbi.resolved_widget(c, 'Paragraph', 'audit-record-trace', {'trace': 'restricted'}, {}, 'record trace note')['spec']['widgetData']
+    expect(p, 'the restricted note', (note['text'], note['textKey']),
+           ('A trace is kept. Traces are limited to platform admins.', 'app.audit.drawer.trace-restricted'))
+    comp = tbi.resolved_widget(c, 'Paragraph', 'audit-completeness', {}, {}, 'completeness')['spec']['widgetData']
+    expect(p, 'the completeness line carries no internal reference', ('AUDIT-5' in comp['text'] or 'installer#' in comp['text'], comp['textKey']),
+           (False, 'app.audit.records.completeness-plain'))
     return p
 
 
@@ -1170,8 +1223,8 @@ def check_records_with_no_user(c):
            ['nameless', 'storefront-web'])
     expect(p, 'their User cells', col(rows, 'user'), ['—', '—'])
     rdc = [cells(r) for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
-    expect(p, 'the rest-dynamic-controller row: no trace (producer)', [x['trace']['stringValue'] for x in rdc],
-           ['no trace (producer)'])
+    expect(p, 'the rest-dynamic-controller row: no trace', [x['trace']['stringValue'] for x in rdc],
+           ['No trace'])
     # A controller writing to an external system acts for no person: its blank user is expected
     # (installer#415). On krateo-057's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
@@ -1894,6 +1947,7 @@ def main():
         ('filter chips, counts and the header', lambda: check_filter_chips(c)),
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),
         ('64-bit integers read the same quoted or not', lambda: check_64bit_integers_quoted_or_not(c)),
+        ('the record drawer, export and trace status', lambda: check_record_drawer(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
         ('chart conventions: namespace, RBAC, endpoint, keyExtras, nav, values', lambda: check_chart_conventions(c)),
         ('A4 layout: header, toolbar (filters 18, search 6), figures, records 16 beside charts 8', lambda: check_dashboard_layout(c)),

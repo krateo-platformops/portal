@@ -273,9 +273,9 @@ spec:
              + (if $matched > 200 then "; the latest 200 are shown." else "." end))),
             (if $c.previews > 0 then (($c.previews | tostring) + (if $c.previews == 1 then " preview (a dry run) is" else " previews (dry runs) are" end) + " not shown.") else empty end),
             (if $canOpen then
-               "\"open ↗\" appears only when the request's trace was kept. In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record links" else " records link" end) + " to a trace."
+               "\"Trace linked\" means the request's trace was kept. In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record links" else " records link" end) + " to a trace."
              else
-               "In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record has" else " records have" end) + " a kept trace (\"kept\"). It opens on the trace page, which your groups cannot read."
+               "In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record has" else " records have" end) + " a kept trace (\"Trace linked\"). It opens on the trace page, which your groups cannot read."
              end),
             "Traces are kept for 7 days, so older records have no link. External-system writes (rest-dynamic-controller) usually have no trace yet.",
             (if $c.untraced > 0 then (($c.untraced | tostring) + (if $c.untraced == 1 then " record was" else " records were" end) + " written with no trace context.") else empty end),

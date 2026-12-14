@@ -1,0 +1,51 @@
+{{/* The record drawer (AUD-2): the table's View record action opens it. The whole record, then
+     what to do about its trace. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: borderless
+    allowedResources:
+    - descriptions
+    - paragraphs
+    - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" }, (if .trace == "open" then { resourceRefId: "audit-record-open-trace" } else { resourceRefId: "audit-record-trace" } end) ] end }'
+  resourcesRefs:
+    items:
+    - id: audit-record-gone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-gone
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: audit-record-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: audit-record-open-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-open-trace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: audit-record-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-trace
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

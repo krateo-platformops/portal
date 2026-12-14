@@ -1,7 +1,6 @@
 {{/* What the trail does not hold yet. Changes made with kubectl or any client that talks to the
      Kubernetes API directly never pass through snowplow, so no audit record is written for them;
-     AUDIT-5 (installer#411) brings the signal that says how complete the trail is. Until it lands
-     this sentence is the page's honest limit. */}}
+     This sentence is the page's honest limit; it names no internal reference (AUD-2). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,8 +12,8 @@ spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
   widgetData:
-    text: 'Completeness: changes made directly against the Kubernetes API, bypassing the portal, are not in this trail yet. A completeness signal comes with AUDIT-5 (installer#411).'
-    textKey: app.audit.records.completeness
+    text: 'Changes made directly against the Kubernetes API, bypassing the portal, are not in this trail.'
+    textKey: app.audit.records.completeness-plain
     type: secondary
   resourcesRefs:
     items: []

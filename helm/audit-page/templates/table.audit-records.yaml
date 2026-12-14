@@ -3,13 +3,10 @@
      Namespace · Outcome · Trace. The CSV export is the Table's own control (frontend 1.8.34,
      TableExportControl over snowplow /export): it re-dispatches this widget's read as the viewer, so
      an export holds exactly the rows the viewer may see.
-     THE TRACE COLUMN. "open ↗" where the record's TraceId is in otel_traces and the viewer may open
-     the trace page; a row click then opens /observability/traces/<id>. The id rides in a
-     `traceLink` cell no column renders, and it is empty on every other row, so those rows do not
-     navigate (Table.tsx buildRowPath returns nothing when a placeholder is empty). A kept trace the
-     viewer cannot open reads "kept"; a record its producer wrote with no trace context reads
-     "no trace (producer)"; anything else "—". A Table cell is text, a pill or a widget ref, not a
-     link, so the row is the link. */}}
+     THE TRACE COLUMN. "Trace linked" where the record's TraceId is in otel_traces (a trace was
+     kept), "No trace" anywhere else. Whether the viewer may open it is decided in the record
+     drawer (audit-record), which View record opens: the row's own values ride as request extras,
+     several in cells no column renders. The row itself does not navigate. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,7 +22,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     fitContent: true
-    allowedResources: []
+    allowedResources:
+    - cards
     bordered: false
     size: middle
     {{/* Client-side pages over the 200 rows the query returns. No `total`, so the frontend keeps
@@ -33,7 +31,12 @@ spec:
     pagination:
       pageSize: 25
       hideOnSinglePage: true
-    rowNavigateTo: /observability/traces/{traceLink}
+    exportable: true
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: view-record
+      label: View record
+      labelKey: app.audit.drawer.view-record
     columns:
     - valueKey: time
       title: Time (UTC)
@@ -60,8 +63,33 @@ spec:
       title: Trace
       titleKey: app.audit.table.column-trace
     dataSource: []
+    actions:
+      openDrawer:
+      - id: view-record
+        type: openDrawer
+        resourceRefId: audit-record
+        title: Audit record
+        titleKey: app.audit.drawer.title
+        size: default
+        extras:
+          recTime: time
+          recUser: user
+          recAction: action
+          recResource: resource
+          recName: name
+          recNamespace: namespace
+          recOutcome: outcomeText
+          recCode: code
+          recTraceKept: traceKept
+          recTraceId: traceId
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace}, {valueKey:"traceLink",kind:"jsonSchemaType",type:"string",stringValue:.link} ] ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: audit-record
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
