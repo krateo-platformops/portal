@@ -863,7 +863,8 @@ def _():
 def _():
     out = inbox(extras={'source': 'incidents'})
     got = page(out)
-    check('?source=incidents: the strip shows its tile only', [t[0] for t in got['strip']], ['Open incidents'])
+    check('?source=incidents: every tile stays, so each is a toggle (a tile filters in place)', [t[0] for t in got['strip']],
+          ['Open incidents', 'Alerts firing', 'Compositions not Ready', 'Agent gateway gaps', 'Waiting for a decision'])
     check('?source=incidents: its card only', got['titles'], ['5 open incidents'])
     check('?source=incidents: nothing else is called fine', got['quiet'], '')
     check('?source=incidents: no calm line in the body', 'dashboard-quiet' in got['body'], False)
@@ -880,7 +881,7 @@ def _():
     out = inbox(extras={'source': 'alerts,compositions', 'projects': 'krateo-system'},
                 raw={'allCompositions': {'items': COMPS057 + [unknown('broken', 'ApplyFailed', 'False')]}})
     got = page(out)
-    check('two sources: their tiles', [t[0] for t in got['strip']], ['Alerts firing', 'Compositions not Ready'])
+    check('two sources: every tile stays', len(got['strip']), 5)
     check('two sources: a chip each, removing only itself, keeping ?projects', got['chips'], [
         ('Source: Alerts', '/dashboard?projects=krateo-system&source=compositions', True),
         ('Source: Compositions', '/dashboard?projects=krateo-system&source=alerts', True),
@@ -894,7 +895,7 @@ def _():
     out = inbox(extras={'source': 'nonsense'})
     got = page(out)
     check('?source=nonsense: nothing in view, said', (got['body'], got['quiet']),
-          (['dashboard-active-filters', 'dashboard-quiet'], 'No source in this filter is in your inbox.'))
+          (['dashboard-strip', 'dashboard-active-filters', 'dashboard-quiet'], 'No source in this filter is in your inbox.'))
     check('?source=nonsense: the value is offered at 0 so it can be removed', ('nonsense', 'nonsense', 0) in got['options'], True)
 
 

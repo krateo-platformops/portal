@@ -173,6 +173,8 @@ spec:
       rowActions:
       - actionId: edit-credentials
         label: '{editLabel}'
+        labelKey: app.dashboard.needs.edit-credentials
+        type: default
       color:
         value: '{state}'
         map:
