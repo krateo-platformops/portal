@@ -22,10 +22,34 @@
       "app.clusters.diagnosis.unreachable-title",
       "app.clusters.diagnosis.version-too-old-description",
       "app.clusters.diagnosis.version-too-old-title",
-      "app.clusters.step."
+      "app.clusters.step.api-address",
+      "app.clusters.step.authorized-networks",
+      "app.clusters.step.credential-not-expired",
+      "app.clusters.step.deploy-local",
+      "app.clusters.step.externalsecret-ready",
+      "app.clusters.step.identity-rbac",
+      "app.clusters.step.key-holds-kubeconfig",
+      "app.clusters.step.read-details",
+      "app.clusters.step.remote-meant",
+      "app.clusters.step.secret-exists",
+      "app.clusters.step.secret-rotated",
+      "app.clusters.step.token-expired",
+      "app.clusters.step.upgrade"
     ],
     "RESTAction/clusters-list": [
-      "app.clusters.step."
+      "app.clusters.step.api-address",
+      "app.clusters.step.authorized-networks",
+      "app.clusters.step.credential-not-expired",
+      "app.clusters.step.deploy-local",
+      "app.clusters.step.externalsecret-ready",
+      "app.clusters.step.identity-rbac",
+      "app.clusters.step.key-holds-kubeconfig",
+      "app.clusters.step.read-details",
+      "app.clusters.step.remote-meant",
+      "app.clusters.step.secret-exists",
+      "app.clusters.step.secret-rotated",
+      "app.clusters.step.token-expired",
+      "app.clusters.step.upgrade"
     ]
   },
   "fields": {
