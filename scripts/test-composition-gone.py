@@ -251,6 +251,18 @@ def main():
     check('upgrade: on the served version is not behind', up('0.1.10')['behind'], False)
     check('upgrade: the target is the definition', up('0.1.9')['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
     check('upgrade: approved only when the definition names that very version', (up('0.1.9', cdrec(to='0.1.10'))['approved'], up('0.1.9', cdrec(to='0.1.9'))['approved'], up('0.1.9')['approved']), (True, False, False))
+    # The guards: the access review's answer (null when not evaluated) and the compositions that would move.
+    def guarded(access, fleet):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [dict(o, status={'helmChartVersion': '0.1.9'})], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
+        if access is not None:
+            data['mayApprove'] = access
+        if fleet is not None:
+            data['fleet'] = fleet
+        return jq(program, data)['upgrade']
+    check('guards: allowed, denied, not evaluated', [guarded(a, None)['mayApprove'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, None)], [True, False, None, None])
+    check('guards: the one-item array a stage may hand back is read too', guarded([{'allowed': False, 'evaluated': True}], None)['mayApprove'], False)
+    check('guards: how many move', (guarded(None, {'count': 4})['moves'], guarded(None, [{'count': 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',

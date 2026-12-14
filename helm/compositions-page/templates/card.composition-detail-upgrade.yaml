@@ -29,12 +29,18 @@ spec:
     - forPath: titleParams
       expression: '${ { target: (.upgrade.target // "") } }'
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then [ { resourceRefId: "composition-detail-upgrade-button" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) + [ { resourceRefId: "composition-detail-upgrade-button" } ] else [] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-upgrade-text
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-upgrade-text
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-upgrade-denied
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-denied
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

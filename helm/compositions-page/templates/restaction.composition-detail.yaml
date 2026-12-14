@@ -117,6 +117,40 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    {{/* THE UPGRADE APPROVAL'S GUARDS (composition detail A1). Approving an upgrade annotates the composition's DEFINITION, which moves every
+         composition of the blueprint, so the page asks (1) whether THIS caller may patch that definition: a SelfSubjectAccessReview as the caller,
+         the apiserver decides and nothing here guesses; and (2) how many compositions would move: those of this definition the caller can list,
+         found by the definition's labels. Both wait on a composition having been found with its definition's labels; with none, neither calls. */}}
+    - name: mayApprove
+      dependsOn:
+        name: found
+        iterator: '[ [ .found[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { name: $n, namespace: $ns } ][0] // empty ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayApproveError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "compositiondefinitions", verb: "patch", namespace: .namespace, name: .name}}} }'
+      filter: >
+        {allowed: (.mayApprove.status.allowed == true), evaluated: ((.mayApprove.status // null) != null)}
+    - name: fleet
+      dependsOn:
+        name: found
+        iterator: '([ .found[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { cdn: $n, cdns: $ns, av: (.apiVersion // ""), k: (.kind // "") } ][0]) as $m | if $m == null then [] else [ ((.crds // []) + (.namedkind // []))[] | select(.group == ($m.av | split("/")[0]) and .kind == $m.k) | { version: .version, plural: .plural, cdn: $m.cdn, cdns: $m.cdns } ][0:1] end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural + "?labelSelector=" + (("krateo.io/composition-definition-name=" + .cdn + ",krateo.io/composition-definition-namespace=" + .cdns) | @uri) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: fleetError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+      filter: '{count: ([ .fleet.items[]? ] | length)}'
   filter: >
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
@@ -310,6 +344,8 @@ spec:
           | ($cr.chartVersion // "") as $target
           | { installed: $inst, target: $target, policy: ($cr.policy // ""), approved: ($target != "" and ($cr.upgradeTo // "") == $target),
               behind: ($inst != "" and $target != "" and (($target | verKey) > ($inst | verKey))),
+              mayApprove: (((.mayApprove // {}) | if type == "array" then (.[0] // {}) else . end) as $m | if $m.evaluated == true then ($m.allowed == true) else null end),
+              moves: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
