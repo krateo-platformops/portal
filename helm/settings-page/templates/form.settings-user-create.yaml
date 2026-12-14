@@ -28,6 +28,14 @@ spec:
     {{/* passes the blast-radius confirm, which lists both bodies (the frontend masks a */}}
     {{/* password-format field there) — and the Group field's options name their effect. */}}
     submitActionId: submit
+    {{/* Choosing the admins group submits through `submit-admin`: the same two writes, behind a second */}}
+    {{/* confirmation that states what the group means. Every other choice keeps `submit`. The key is the */}}
+    {{/* enum option exactly as the Group field offers it. */}}
+    submitActionSelector:
+      field: group
+      default: submit
+      map:
+        "admins — FULL cluster administrator (ClusterRole/cluster-admin)": submit-admin
     buttonConfig:
       primary:
         label: Create user
@@ -108,7 +116,7 @@ spec:
           errorMessageKey: app.settings.user-create.error
           loading:
             display: true
-          ops:
+          ops: &createOps
             {{/* Secret FIRST. The User's passwordRef must resolve to something, and
                  stop-on-first-error means a failed Secret dispatches no User — better a
                  stranded Secret than a User that can never authenticate. */}}
@@ -147,6 +155,29 @@ spec:
                      sent, so the explanatory text never reaches the CR. */}}
                 - name: spec.groups
                   value: '${ ((.json.group // "none") | split(" ")[0]) as $g | if $g == "none" or $g == "" then null else [$g] end }'
+        - id: submit-admin
+          type: rest
+          resourceRefId: create-secret
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: User created — they can sign in with the username and password you set
+          successMessageKey: app.settings.user-create.success
+          errorMessage: "Create failed — a 409 means that username is already taken; pick another"
+          errorMessageKey: app.settings.user-create.error
+          loading:
+            display: true
+          confirmation:
+            title: Make this person a cluster administrator?
+            titleKey: app.settings.user-create.admin-confirm-title
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people's access. Give it only to someone who should administer the whole cluster.
+            messageKey: app.settings.user-create.admin-confirm-message
+            alert:
+              type: warning
+              message: This cannot be limited afterwards by this form. To take the access back, remove the group from the user.
+              messageKey: app.settings.user-create.admin-confirm-alert
+            okLabel: Create administrator
+            okLabelKey: app.settings.user-create.admin-confirm-ok
+          ops: *createOps
   widgetDataTemplate:
     - forPath: initialValues
       expression: '${ { group: "none — portal access only, no cluster permissions" } }'

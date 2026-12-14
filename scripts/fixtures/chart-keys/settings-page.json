@@ -167,6 +167,12 @@
     "Form/settings-user-create": {
       "actions.rest[0].errorMessage": "app.settings.user-create.error",
       "actions.rest[0].successMessage": "app.settings.user-create.success",
+      "actions.rest[1].confirmation.alert.message": "app.settings.user-create.admin-confirm-alert",
+      "actions.rest[1].confirmation.message": "app.settings.user-create.admin-confirm-message",
+      "actions.rest[1].confirmation.okLabel": "app.settings.user-create.admin-confirm-ok",
+      "actions.rest[1].confirmation.title": "app.settings.user-create.admin-confirm-title",
+      "actions.rest[1].errorMessage": "app.settings.user-create.error",
+      "actions.rest[1].successMessage": "app.settings.user-create.success",
       "buttonConfig.primary.label": "app.settings.user-create.submit",
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
       "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",

@@ -158,6 +158,28 @@ def check_username_is_a_dns_label():
     return f
 
 
+def check_admins_group_asks_a_second_confirmation():
+    """Choosing the admins group submits through `submit-admin`, the same two writes behind a confirmation
+    that states the consequence; every other option keeps `submit`, which carries no confirmation."""
+    f = []
+    w = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
+    options = w['schema']['properties']['group']['enum']
+    admins = [o for o in options if o.split(' ')[0] == 'admins']
+    expect(f, 'one admins option', len(admins), 1)
+    sel = w['submitActionSelector']
+    expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))
+    expect(f, 'only the admins option is routed away', sel['map'], {admins[0]: 'submit-admin'})
+    acts = {a['id']: a for a in w['actions']['rest']}
+    expect(f, 'both actions exist', sorted(acts), ['submit', 'submit-admin'])
+    expect(f, 'the ordinary one asks nothing extra', 'confirmation' in acts['submit'], False)
+    conf = acts['submit-admin'].get('confirmation') or {}
+    expect(f, 'the admin one is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
+    expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
+    expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
+    return f
+
+
 # The retired panel: its Card, its Table and the RESTAction both were named after.
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
@@ -219,7 +241,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
-          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page]
+          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation]
 
 
 def main():
