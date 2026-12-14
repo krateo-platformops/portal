@@ -216,7 +216,7 @@ jobs:
   # Kyverno ClusterPolicy computes the role's rules from API discovery. scripts/test-admins-read.py checks the render (the role
   # is seeded without rules, the policy writes only get/list/watch, its discovery queries drop secrets, subresources and every
   # denied group over a fixture, it fires on CRD and APIService events, Kyverno's grant is scoped to that one role, the binding
-  # targets only the group `admins`) and then proves its own checks fail on 32 mutations. The WRITE role stays
+  # targets only the group `admins`) and then proves its own checks fail on 36 mutations. The WRITE role stays
   # least-privilege and generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest

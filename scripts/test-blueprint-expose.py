@@ -203,13 +203,14 @@ def main():
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
     read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
     read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
-    read_patch = (read_rule.get('mutate', {}).get('patchStrategicMerge', {}).get('rules')) or [{}, {}]
+    read_fe = read_rule.get('mutate', {}).get('foreach') or [{}, {}]
     served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroups'), 'groups[].name')
-    served_groups = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io'}]})
+    served_groups = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'version': 'v1'}}]})
     check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
-          (read_pol is not None, 'composition.krateo.io' in (served_groups or []), read_patch[-1].get('apiGroups'), read_patch[-1].get('resources'), read_patch[-1].get('verbs')),
-          (True, True, '{{ servedGroups }}', ['*'], ['get', 'list', 'watch']))
-    check('and it is read-only', sorted({v for r in read_patch for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
+          (read_pol is not None, [g['name'] for g in served_groups or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
+           'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
+          (True, ['composition.krateo.io'], 'servedGroups', True, True))
+    check('and it is read-only', any(v in json.dumps(read_fe) for v in ('delete', 'create', 'update', 'patch')), False)
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]

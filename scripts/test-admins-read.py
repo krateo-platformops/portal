@@ -11,10 +11,10 @@ policy's own discovery queries (the jmesPath of its two apiCalls) over a fixture
   2. the rules the policy writes are exactly two, both get/list/watch: core `""` resources = the policy's
      `coreResources`, every other group = its `servedGroups`, resources `*`; no write verb ever, no `*` apiGroup, no
      literal resource or group list in the patch (nothing hand-listed);
-  3. the discovery queries, run on the fixture, drop core `secrets`, every subresource, every denied group (the five
+  3. the discovery queries, run on the fixture, drop core `secrets`, every subresource (of core and of each group: a GET-able VM console), every denied group (the five
      credential groups the owner named), and keep pods, configmaps, ExternalSecret's group, a CRD group that appears
      later, and the basic authn group (it holds a passwordRef, a REFERENCE, not the password);
-  4. the policy fires on CustomResourceDefinition AND APIService events (create, update, delete), re-runs when the
+  4. the policy fires on CustomResourceDefinition events (create, update, delete) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
      policy changes (mutateExistingOnPolicyUpdate), targets only the one ClusterRole, and never blocks a CRD write
      (failurePolicy Ignore);
   5. Kyverno's grant: read the triggers, and on clusterroles ONLY the one role by resourceNames
@@ -37,9 +37,11 @@ if __name__ == '__main__':
     _args.check(valued=('--repo',))
 import copy
 import json
+import re
 import sys
 
 import jmespath
+import yaml
 
 import _admin_reads as ar
 
@@ -66,8 +68,17 @@ API_V1 = {'kind': 'APIResourceList', 'groupVersion': 'v1', 'resources': [
     {'name': 'serviceaccounts/token', 'verbs': ['create']},
 ]}
 KEEP_CORE = ['configmaps', 'namespaces', 'pods']
-APIS = {'kind': 'APIGroupList', 'groups': [{'name': g, 'versions': [{'groupVersion': g + '/v1', 'version': 'v1'}]}
-                                          for g in DENIED_GROUPS + KEPT_GROUPS]}
+APIS = {'kind': 'APIGroupList', 'groups': [
+    {'name': g, 'preferredVersion': {'groupVersion': g + '/v1', 'version': 'v1'},
+     'versions': [{'groupVersion': g + '/v1', 'version': 'v1'}]} for g in DENIED_GROUPS + KEPT_GROUPS]}
+# /apis/<group>/<version>: a CRD group's resources, a subresource that a GET reaches (a VM console), one nobody can read.
+GROUP_RES = {'kind': 'APIResourceList', 'groupVersion': 'late.example.com/v1', 'resources': [
+    {'name': 'widgets', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
+    {'name': 'widgets/status', 'verbs': ['get', 'patch', 'update']},
+    {'name': 'widgets/console', 'verbs': ['get']},
+    {'name': 'approvals', 'verbs': ['create']},
+]}
+KEEP_GROUP_RES = ['widgets']
 
 
 def role_and_binding(docs, name):
@@ -78,6 +89,15 @@ def role_and_binding(docs, name):
 
 def policy_of(docs, name):
     return next((d for d in docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'] == name), None)
+
+
+def steps(fe):
+    """The JSON6902 patch of a foreach step, with `{{ var }}` read as the string @@var@@."""
+    try:
+        txt = re.sub(r'"?\{\{\s*([^}]*?)\s*\}\}"?', lambda m: '"@@' + m.group(1) + '@@"', fe.get('patchesJson6902', ''))
+        return yaml.safe_load(txt)
+    except Exception as e:  # noqa: BLE001
+        return f'unparseable: {e}'
 
 
 def query(rule, ctx_name, doc):
@@ -119,11 +139,10 @@ def check(docs, name):
     for a in (rule.get('match') or {}).get('any') or []:
         for k in a['resources'].get('kinds') or []:
             trig[k] = set(a['resources'].get('operations') or [])
-    for k in ('CustomResourceDefinition', 'APIService'):
-        if trig.get(k) != {'CREATE', 'UPDATE', 'DELETE'}:
-            f.append(f'the policy must fire on {k} CREATE, UPDATE and DELETE, got {sorted(trig.get(k, []))}')
-    if set(trig) - {'CustomResourceDefinition', 'APIService'}:
-        f.append(f'the policy fires on more than CRD and APIService events: {sorted(trig)}')
+    if trig.get('CustomResourceDefinition') != {'CREATE', 'UPDATE', 'DELETE'}:
+        f.append(f'the policy must fire on CustomResourceDefinition CREATE, UPDATE and DELETE, got {sorted(trig.get("CustomResourceDefinition", []))}')
+    if set(trig) - {'CustomResourceDefinition'}:
+        f.append(f'the policy fires on more than CRD events (an APIService trigger is inert under Kyverno\'s default resourceFilters): {sorted(trig)}')
     mu = rule.get('mutate') or {}
     if mu.get('mutateExistingOnPolicyUpdate') is not True:
         f.append('mutateExistingOnPolicyUpdate must be true (a deny-list change re-runs the policy)')
@@ -132,34 +151,57 @@ def check(docs, name):
         f.append(f'the policy must target only ClusterRole {name}, got {tg}')
     if spec.get('failurePolicy') != 'Ignore':
         f.append(f'failurePolicy must be Ignore (a Kyverno outage must not block a CRD write), got {spec.get("failurePolicy")}')
-    # (2) the rules the policy writes
-    patch = ((mu.get('patchStrategicMerge') or {}).get('rules')) or []
-    if len(patch) != 2:
-        f.append(f'the policy must write exactly two rules (core, other groups), got {len(patch)}')
+    # (2) the rules the policy writes: step 1 replaces `rules` with the core rule, step 2 appends one rule per group
+    fe = mu.get('foreach') or []
+    if len(fe) != 2 or any(k in mu for k in ('patchStrategicMerge', 'patchesJson6902')):
+        return f + [f'the policy must write its rules through exactly two foreach steps and no other patch, got {len(fe)}']
+    p1, p2 = steps(fe[0]), steps(fe[1])
+    written = []
+    if p1 is None or len(p1) != 1 or p1[0].get('op') != 'add' or p1[0].get('path') != '/rules' or len(p1[0].get('value') or []) != 1:
+        f.append(f'step 1 must be one `add /rules` of exactly the core rule, got {p1}')
     else:
-        core, other = patch
-        for r in patch:
-            bad = WRITE & set(r.get('verbs', []))
-            if bad:
-                f.append(f'the policy writes verb(s) {sorted(bad)} on {r.get("resources")}')
-            if r.get('verbs') != READ:
-                f.append(f'every rule must be exactly {READ}, got {r.get("verbs")}')
-            if r.get('resourceNames') or r.get('nonResourceURLs'):
-                f.append(f'rule has resourceNames or nonResourceURLs: {r}')
-        if core.get('apiGroups') != [''] or core.get('resources') != '{{ coreResources }}':
+        core = p1[0]['value'][0]
+        written.append(core)
+        if core.get('apiGroups') != [''] or core.get('resources') != '@@coreResources@@':
             f.append(f'the core rule must be apiGroups [""] with resources {{{{ coreResources }}}}, got {core}')
-        if other.get('apiGroups') != '{{ servedGroups }}' or other.get('resources') != ['*']:
-            f.append(f'the group rule must be apiGroups {{{{ servedGroups }}}} with resources ["*"], got {other}')
-        if 'secrets' in json.dumps(patch):
-            f.append('the policy patch names secrets literally (nothing may be hand-listed)')
+    if fe[0].get('list') != '`[1]`':
+        f.append(f'step 1 must run once (list `[1]`), got {fe[0].get("list")}')
+    if p2 is None or len(p2) != 1 or p2[0].get('op') != 'add' or p2[0].get('path') != '/rules/-':
+        f.append(f'step 2 must be one `add /rules/-`, got {p2}')
+    else:
+        grp = p2[0]['value']
+        written.append(grp)
+        if grp.get('apiGroups') != ['@@element.name@@'] or grp.get('resources') != '@@groupResources@@':
+            f.append(f'the group rule must be apiGroups [{{{{ element.name }}}}] with resources {{{{ groupResources }}}}, got {grp}')
+    if fe[1].get('list') != 'servedGroups':
+        f.append(f'step 2 must iterate servedGroups, got {fe[1].get("list")}')
+    for r in written:
+        bad = WRITE & set(r.get('verbs', []))
+        if bad:
+            f.append(f'the policy writes verb(s) {sorted(bad)} on {r.get("resources")}')
+        if r.get('verbs') != READ:
+            f.append(f'every rule must be exactly {READ}, got {r.get("verbs")}')
+        if r.get('resourceNames') or r.get('nonResourceURLs'):
+            f.append(f'rule has resourceNames or nonResourceURLs: {r}')
+    if 'secrets' in json.dumps(fe) or '"*"' in json.dumps(fe) or "'*'" in json.dumps(fe):
+        f.append('the policy patch names secrets or a wildcard literally (nothing may be hand-listed)')
     # (3) the discovery queries, run on the fixture
     core_out = query(rule, 'coreResources', API_V1)
     if core_out != KEEP_CORE:
         f.append(f'coreResources over the fixture must be {KEEP_CORE} (no secrets, no subresource, none without get/list), got {core_out}')
     groups_out = query(rule, 'servedGroups', APIS)
     want_groups = sorted(KEPT_GROUPS)
-    if groups_out != want_groups:
+    if [g['name'] for g in groups_out or []] != want_groups:
         f.append(f'servedGroups over the fixture must be {want_groups} (no denied credential group), got {groups_out}')
+    gctx = next((c['apiCall'] for c in fe[1].get('context') or [] if c['name'] == 'groupResources'), None)
+    if gctx is None or gctx.get('urlPath') != '/apis/{{ element.name }}/{{ element.version }}':
+        f.append(f'step 2 must read each group at /apis/<name>/<version>, got {gctx}')
+    else:
+        gout = jmespath.search(gctx['jmesPath'], GROUP_RES)
+        if gout != KEEP_GROUP_RES:
+            f.append(f'a group\'s resources over the fixture must be {KEEP_GROUP_RES} (no subresource, nothing unreadable), got {gout}')
+        if gctx.get('default') != []:
+            f.append(f'a group that cannot be read must contribute nothing (default []), got {gctx.get("default")}')
     # (5) Kyverno's grant
     if kyv is None:
         f.append(f'no ClusterRole {name}-kyverno rendered (Kyverno could not write the role)')
@@ -178,7 +220,7 @@ def check(docs, name):
                 f.append(f'Kyverno read grant is not plain get/list/watch: {r}')
         reads = {(g, x) for r in kyv.get('rules') or [] if not set(r['verbs']) & WRITE
                  for g in r['apiGroups'] for x in r['resources']}
-        for need in (('apiextensions.k8s.io', 'customresourcedefinitions'), ('apiregistration.k8s.io', 'apiservices')):
+        for need in (('apiextensions.k8s.io', 'customresourcedefinitions'),):
             if need not in reads:
                 f.append(f'Kyverno cannot read the trigger {need}')
     return f
@@ -232,28 +274,44 @@ def main():
         def pol_rule(d):
             return get(d, 'ClusterPolicy')['spec']['rules'][0]
 
-        def patch(d):
-            return pol_rule(d)['mutate']['patchStrategicMerge']['rules']
+        def fe(d, i):
+            return pol_rule(d)['mutate']['foreach'][i]
+
+        def sub(i, old, new):
+            def fn(d):
+                s = fe(d, i)['patchesJson6902']
+                assert old in s, f'mutation target {old!r} not in step {i}'
+                fe(d, i)['patchesJson6902'] = s.replace(old, new)
+            return fn
 
         def ctx(d, n):
             return next(c for c in pol_rule(d)['context'] if c['name'] == n)['apiCall']
+
+        def gctx(d):
+            return fe(d, 1)['context'][0]['apiCall']
 
         controls = {
             'seed the role with the old */* rule': lambda d: get(d, 'ClusterRole').update(
                 rules=[{'apiGroups': ['*'], 'resources': ['*'], 'verbs': READ}]),
             'seed the role with an empty rules list': lambda d: get(d, 'ClusterRole').update(rules=[]),
-            'add a write verb (delete) to the core rule': lambda d: patch(d)[0]['verbs'].append('delete'),
-            'add a write verb (create) to the group rule': lambda d: patch(d)[1]['verbs'].append('create'),
-            'drop the watch verb': lambda d: patch(d)[0]['verbs'].remove('watch'),
-            'hand-list core resources including secrets': lambda d: patch(d)[0].update(resources=['pods', 'secrets']),
-            'hand-list the groups': lambda d: patch(d)[1].update(apiGroups=['apps']),
-            'wildcard group in the group rule': lambda d: patch(d)[1].update(apiGroups=['*']),
-            'add a third rule': lambda d: patch(d).append({'apiGroups': [''], 'resources': ['pods'], 'verbs': ['patch']}),
-            'add nonResourceURLs': lambda d: patch(d)[0].update(nonResourceURLs=['/metrics']),
+            'add a write verb (delete) to the core rule': sub(0, '[get, list, watch]', '[get, list, watch, delete]'),
+            'add a write verb (create) to the group rule': sub(1, '[get, list, watch]', '[get, list, watch, create]'),
+            'drop the watch verb': sub(1, '[get, list, watch]', '[get, list]'),
+            'hand-list core resources including secrets': sub(0, '{{ coreResources }}', '[pods, secrets]'),
+            'hand-list a wildcard of resources in a group': sub(1, '{{ groupResources }}', '["*"]'),
+            'wildcard group in the group rule': sub(1, '["{{ element.name }}"]', '["*"]'),
+            'append to nothing: replace the rules with each group': sub(1, '/rules/-', '/rules'),
+            'step 1 appends: stale rules survive': sub(0, 'path: /rules', 'path: /rules/-'),
+            'add nonResourceURLs to the core rule': sub(0, 'verbs: [get, list, watch]', 'verbs: [get, list, watch]\n    nonResourceURLs: ["/metrics"]'),
             'let core secrets through the query': lambda d: ctx(d, 'coreResources').update(
                 jmesPath=ctx(d, 'coreResources')['jmesPath'].replace('"secrets"', '"x"')),
-            'let subresources through the query': lambda d: ctx(d, 'coreResources').update(
+            'let subresources through the core query': lambda d: ctx(d, 'coreResources').update(
                 jmesPath=ctx(d, 'coreResources')['jmesPath'].replace("!contains(name, '/') && ", '')),
+            'let subresources through the group query (a VM console)': lambda d: gctx(d).update(
+                jmesPath=gctx(d)['jmesPath'].replace("!contains(name, '/') && ", '')),
+            'a group query that returns every name, readable or not': lambda d: gctx(d).update(
+                jmesPath="resources[?!contains(name, '/')].name | sort(@)"),
+            'a group that cannot be read breaks the whole run': lambda d: gctx(d).pop('default'),
             'let a denied group through the query': lambda d: ctx(d, 'servedGroups').update(
                 jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace('"k8s.keycloak.org",', '')),
             'let another denied group through the query': lambda d: ctx(d, 'servedGroups').update(
@@ -261,15 +319,16 @@ def main():
             'deny a group that must stay readable': lambda d: ctx(d, 'servedGroups').update(
                 jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
             'drop the CRD trigger': lambda d: pol_rule(d)['match']['any'].pop(0),
-            'drop the APIService trigger': lambda d: pol_rule(d)['match']['any'].pop(1),
+            'add an inert APIService trigger': lambda d: pol_rule(d)['match']['any'].append(
+                {'resources': {'kinds': ['APIService'], 'operations': ['CREATE', 'UPDATE', 'DELETE']}}),
             'drop the DELETE operation': lambda d: pol_rule(d)['match']['any'][0]['resources']['operations'].remove('DELETE'),
             'trigger on every Namespace too': lambda d: pol_rule(d)['match']['any'].append(
                 {'resources': {'kinds': ['Namespace'], 'operations': ['CREATE', 'UPDATE', 'DELETE']}}),
             'no re-run on policy update': lambda d: pol_rule(d)['mutate'].update(mutateExistingOnPolicyUpdate=False),
             'target another ClusterRole': lambda d: pol_rule(d)['mutate']['targets'][0].update(name='cluster-admin'),
             'failurePolicy Fail': lambda d: get(d, 'ClusterPolicy')['spec'].update(failurePolicy='Fail'),
-            'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2].pop('resourceNames'),
-            'Kyverno may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2]['verbs'].append('delete'),
+            'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][1].pop('resourceNames'),
+            'Kyverno may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][1]['verbs'].append('delete'),
             'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append(
                 {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
             'Kyverno loses the CRD read': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].pop(0),
