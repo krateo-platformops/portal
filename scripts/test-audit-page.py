@@ -653,9 +653,12 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'no grant, Raise a request in the menu: Request access, to the service desk form',
            (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
            (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
-    expect(p, 'no grant: the records card says why once (the empty line), without the scope line',
+    expect(p, 'no grant: the records card says why once (the empty line), without the scope line, and no button to nowhere',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
+    expect(p, 'no grant, Raise a request in the menu: the empty state carries Request access too',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out_sd, {}, 'records card (no grant, menu)')['spec']['widgetData']['items']],
+           ['audit-outcome-chips', 'audit-empty', 'audit-scope-request', 'audit-completeness'])
     expect(p, 'no grant: the empty line is the note', tbi.widget(c, 'Paragraph', 'audit-empty', 'text', out, {}), NO_GRANT_NOTE)
     lister = Caller('composition-lister', [('list', 'core.krateo.io', 'compositiondefinitions', ''),
                                            ('list', 'composition.krateo.io', '*', '')])
