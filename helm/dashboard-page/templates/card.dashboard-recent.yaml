@@ -79,8 +79,6 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ [ (.rows // [])[0:5][] | { what: ((if .user != "" then .user else "controller" end) + " " + .verb + " " + (if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)), who: ((if .namespace != "" then .namespace + " · " else "" end) + (.at[0:16] | sub("T"; " ")) + " UTC"), href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
-  - forPath: footer
-    expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "All " + ((.total // 0) | tostring) + " changes →" else "All changes →" end }'
   - forPath: footerKey
     expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "app.dashboard.recent.footer-count" else "app.dashboard.recent.footer-all" end }'
   - forPath: footerParams

@@ -184,7 +184,7 @@ spec:
         type: openDrawer
         resourceRefId: edit-credentials-form
         title: Edit credentials
-        titleKey: app.clusters.edit.drawer-title
+        titleKey: app.dashboard.needs.edit-title
         extras:
           namespace: editNs
           name: editName

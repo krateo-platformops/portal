@@ -70,7 +70,14 @@
       "app.dashboard.needs.chip-all",
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
-      "app.dashboard.needs.chip-warning"
+      "app.dashboard.needs.chip-warning",
+      "app.dashboard.needs.cta-agents",
+      "app.dashboard.needs.cta-alerts",
+      "app.dashboard.needs.cta-compositions",
+      "app.dashboard.needs.cta-incidents",
+      "app.dashboard.needs.cta-open",
+      "app.dashboard.needs.cta-reviews",
+      "app.dashboard.needs.edit-credentials"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.rollout.accepted",
@@ -149,6 +156,10 @@
     "Button/dashboard-help-which": {
       "label": "app.dashboard.first-visit.help-which"
     },
+    "Button/dashboard-hidden-customize": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "label": "app.dashboard.hidden.customize"
+    },
     "Button/dashboard-returning-all": {
       "label": "app.dashboard.returning.all-compositions"
     },
@@ -215,9 +226,6 @@
       "title": "app.dashboard.tenants.title",
       "tooltip": "app.dashboard.tenants.footnote"
     },
-    "Flex/dashboard-filter-bar": {
-      "ariaLabel": "app.dashboard.filter-bar.aria"
-    },
     "Form/dashboard-customize-form": {
       "actions.rest[0].successMessage": "app.dashboard.customize.saved",
       "buttonConfig.primary.label": "app.dashboard.customize.save",
@@ -232,6 +240,15 @@
     "Listy/dashboard-blueprints": {
       "header": "app.dashboard.first-visit.blueprints-header",
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
+    },
+    "Listy/dashboard-needs-cards": {
+      "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
+    },
+    "Listy/dashboard-recent-list": {
+      "footer": [
+        "app.dashboard.recent.footer-all",
+        "app.dashboard.recent.footer-count"
+      ]
     },
     "PageHeader/dashboard-first-visit-header": {
       "subtitle": [
@@ -328,12 +345,6 @@
       "ariaLabel": "app.dashboard.needs.view-aria",
       "options[0].label": "app.dashboard.needs.view-summary",
       "options[1].label": "app.dashboard.needs.view-full-list"
-    },
-    "Select/dashboard-source": {
-      "label": "app.dashboard.source.label",
-      "panelFooter": "app.dashboard.source.panel-footer",
-      "placeholder": "app.dashboard.source.placeholder",
-      "prefix": "app.dashboard.source.prefix"
     },
     "Table/dashboard-needs-table": {
       "columns[0].title": "app.dashboard.needs.column-what",
