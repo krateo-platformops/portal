@@ -210,7 +210,7 @@ def main():
           (read_pol is not None, [g['name'] for g in served_groups or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
            'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
           (True, ['composition.krateo.io'], 'servedGroups', True, True))
-    check('and it is read-only', any(v in json.dumps(read_fe) for v in ('delete', 'create', 'update', 'patch')), False)
+    check('and it is read-only', sorted({v for s in read_fe for line in s.get('patchesJson6902', '').splitlines() if 'verbs:' in line for v in line.split('[')[1].strip(']').replace(' ', '').split(',')}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
