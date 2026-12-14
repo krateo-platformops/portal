@@ -1,5 +1,5 @@
 {{/* One row per blueprint the caller may create a composition from: its name, version and the catalog's description. A row opens the blueprint's
-     create form (createHref, /blueprints/<ns>/<name>/new). */}}
+     create form (createHref, /blueprints/<ns>/<name>/new) naming this page in ?from, so the form's Cancel returns here (portal#916). */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,6 +24,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), createHref: .createHref } ] }'
+      expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), createHref: (.createHref + "?from=" + ("/compositions" | @uri)) } ] }'
   resourcesRefs:
     items: []

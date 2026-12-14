@@ -78,7 +78,7 @@ def main():
     check('picker note: one reason each, a failed read is never none', [note({'readFailed': True, 'none': True}), note({'noNamespace': True}), note({'pending': 2}), note({'none': True})],
           ['app.compositions.picker.read-failed', 'app.compositions.picker.no-namespace', 'app.compositions.picker.pending', 'app.compositions.picker.none'])
     rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}]})
-    check('picker list: a row opens the create form', rows, [{'name': 'shop', 'description': '', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}])
+    check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here', rows, [{'name': 'shop', 'description': '', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'}])
     forced = names(dict(empty, scope='platform', scopeCounts={'platform': 4}))
     check('control: the platform scope is what suppresses the second action', 'compositions-show-platform' in names(dict(empty, scopeCounts={'platform': 4})) and 'compositions-show-platform' not in forced, True)
     print(f'compositions picker: {bad} failure(s)')
