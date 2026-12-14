@@ -32,8 +32,8 @@ spec:
       description: '{description}'
       rowActionsDisplay: menu
       rowActions:
-        {{/* The row's menu (CMP-4): Pause or Resume (Pause confirmed, as on the detail page), and Open blueprint. Pin to dashboard is DASH-4's (it owns the layout
-             read-modify-write). Delete and Edit values stay on the detail page, where Delete keeps its confirmation; Refresh only re-reads, so it is not offered.
+        {{/* The row's menu (CMP-4): Pause or Resume (Pause confirmed, as on the detail page), and Open blueprint. Pin to dashboard (DASH-4) opens a drawer with the detail page's Pin button, which owns the layout
+             read-modify-write. Delete and Edit values stay on the detail page, where Delete keeps its confirmation; Refresh only re-reads, so it is not offered.
              Each row names its own write target (apiVersion, resource, name, ns): a row whose definition reports no plural has neither action. Needs the
              row-built rest target (frontend#1142, PR #1164). */}}
         - actionId: pause
@@ -51,6 +51,10 @@ spec:
           labelKey: app.compositions.menu.open-blueprint
           icon: fa-layer-group
           visibleWhenKey: hasBlueprint
+        - actionId: pin
+          label: Pin to dashboard
+          labelKey: app.compositions.menu.pin
+          icon: fa-thumbtack
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
       navigateTo: '{route}'
@@ -112,6 +116,17 @@ spec:
           successMessageKey: app.compositions.menu.resumed
           loading:
             display: true
+      openDrawer:
+        - id: pin
+          type: openDrawer
+          resourceRefId: pin-drawer
+          title: Pin to dashboard
+          titleKey: app.compositions.menu.pin
+          {{/* The row's own name, namespace and kind (its `ns` field is the namespace) reach the drawer's widgets as extras. */}}
+          extras:
+            name: name
+            namespace: ns
+            kind: kind
       navigate:
         - id: open-blueprint
           type: navigate
@@ -122,4 +137,10 @@ spec:
   - forPath: dataSource
     expression: '${ .rows // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: pin-drawer
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-pin-drawer
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

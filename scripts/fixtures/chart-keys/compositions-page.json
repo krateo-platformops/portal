@@ -1,5 +1,14 @@
 {
   "emitted": {
+    "Button/composition-detail-pin actions": [
+      "app.compositions.detail.pin-confirm-message",
+      "app.compositions.detail.pin-confirm-ok",
+      "app.compositions.detail.pin-confirm-title",
+      "app.compositions.detail.pin-done",
+      "app.compositions.detail.unpin-confirm-message",
+      "app.compositions.detail.unpin-confirm-title",
+      "app.compositions.detail.unpin-done"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -107,6 +116,18 @@
     "Button/composition-detail-pause": {
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
     },
+    "Button/composition-detail-pin": {
+      "label": [
+        "app.compositions.detail.pin",
+        "app.compositions.detail.unpin"
+      ],
+      "tooltip": [
+        "app.compositions.detail.pin-disabled",
+        "app.compositions.detail.pin-full",
+        "app.compositions.detail.pin-unknown",
+        "app.compositions.detail.pin-unreadable"
+      ]
+    },
     "Button/composition-detail-sync": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.detail.refresh"
@@ -191,6 +212,7 @@
       "placeholder": "app.compositions.toolbar.search-placeholder-live"
     },
     "Listy/compositions-cards": {
+      "actions.openDrawer[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -199,7 +221,8 @@
       "itemTemplate.cardCta": "app.compositions.cards.open",
       "itemTemplate.rowActions[0].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[1].label": "app.compositions.menu.resume",
-      "itemTemplate.rowActions[2].label": "app.compositions.menu.open-blueprint"
+      "itemTemplate.rowActions[2].label": "app.compositions.menu.open-blueprint",
+      "itemTemplate.rowActions[3].label": "app.compositions.menu.pin"
     },
     "PageHeader/compositions-page-header": {
       "title": "app.compositions.header.title"
@@ -277,6 +300,7 @@
       "title": "app.compositions.reconcile.p95"
     },
     "Table/compositions-table": {
+      "actions.openDrawer[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -292,7 +316,8 @@
       "columns[7].title": "app.compositions.table.column-created",
       "rowActions[0].label": "app.compositions.menu.pause",
       "rowActions[1].label": "app.compositions.menu.resume",
-      "rowActions[2].label": "app.compositions.menu.open-blueprint"
+      "rowActions[2].label": "app.compositions.menu.open-blueprint",
+      "rowActions[3].label": "app.compositions.menu.pin"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",
