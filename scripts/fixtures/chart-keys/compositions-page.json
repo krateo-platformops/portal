@@ -135,6 +135,9 @@
     "Paragraph/composition-detail-access-when-ended": {
       "text": "app.compositions.access-when.ended"
     },
+    "Paragraph/composition-detail-failed-fields": {
+      "text": "app.compositions.failed-fields.line"
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
