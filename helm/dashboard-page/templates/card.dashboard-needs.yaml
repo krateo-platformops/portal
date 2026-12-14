@@ -168,17 +168,38 @@ spec:
       subSecondaryText: '{page}'
       cardCta: '{cta}'
       navigateTo: '{href}'
+      {{/* A Down cluster's card carries one action more: Edit credentials, the cluster page's own form in a drawer, for the target the row names (editNs, editName). A row without
+           `editLabel` (every other card) draws no action: a card action whose label resolves empty is not rendered. */}}
+      rowActions:
+      - actionId: edit-credentials
+        label: '{editLabel}'
       color:
         value: '{state}'
         map:
           fault: red
           warning: orange
+    actions:
+      openDrawer:
+      - id: edit-credentials
+        type: openDrawer
+        resourceRefId: edit-credentials-form
+        title: Edit credentials
+        titleKey: app.clusters.edit.drawer-title
+        extras:
+          namespace: editNs
+          name: editName
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .needs.rows // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: edit-credentials-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: cluster-detail-edit-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET
 ---
 {{/* Full list: the same items, one row each; a row opens the item's page. */}}
 kind: Table

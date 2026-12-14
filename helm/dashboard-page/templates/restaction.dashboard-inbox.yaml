@@ -503,7 +503,9 @@ spec:
                        else (if $t.class == "down" then "Went down {ago:" + $since + "}" else "Became not ready {ago:" + $since + "}" end) end) ] | join(" · ")),
              body: ($t.msg | cut(220)),
              cta: "Open cluster",
-             href: ("/clusters/" + $t.namespace + "/" + $t.name) } ]) as $clusterRows
+             href: ("/clusters/" + $t.namespace + "/" + $t.name) }
+           {{/* A Down cluster can have its credentials changed from its card (the same form as on its page): the row names the target the form is for. */}}
+           + (if $t.class == "down" then { editNs: $t.namespace, editName: $t.name } else {} end) ]) as $clusterRows
     # THE BLUEPRINT SIDE (as cluster-detail reads it): a CompositionDefinition whose Ready is False with reason
     # RemoteChartUnreachable, the cluster cannot pull its chart. The label is the reason verbatim. One row
     # for a blueprint alone; several on one cluster are one row for that cluster.

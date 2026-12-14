@@ -86,7 +86,7 @@ def nd_cards($r; $s):
   elif $s.key == "clusters" then
     ($r.clusters) as $k
     | ((if ($k.rows | length) == 0 then empty
-        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href) end),
+        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { editLabel: "Edit credentials", editLabelKey: "app.clusters.edit.button", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
        (if ($k.rows | length) > 5 then
           nd_card(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
         else empty end))

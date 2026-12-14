@@ -124,7 +124,7 @@ spec:
             and $c.chart != "") as $same
          | (if $same then ($e.description // "") else "" end) as $desc
          | { name: $c.name, ns: $c.ns, kind: $c.kind, version: $c.version, createNs: $createNs,
-             createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new") }
+             createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new?from=%2Fdashboard") }
            + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
