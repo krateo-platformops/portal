@@ -223,10 +223,27 @@ def owner_checks(docs, program, failures):
     check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
     check('found', out['state'], 'found')
     check('nothing read has no namespace link', jq(program, req())['namespaceHref'], '')
-    ask_btn = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko'][0]
-    expr = [e for e in ask_btn['spec']['widgetDataTemplate'] if e['forPath'] == 'disabled'][0]['expression'].strip()[2:-1]
-    check('Ask Agentiko is off when nothing was read', (jq(expr, {'state': 'notfound'}), jq(expr, {'state': 'found'})), (True, False))
-    check('and says why', bool(ask_btn['spec']['widgetData'].get('tooltipKey')), True)
+    header = [d for d in docs if d.get('kind') == 'PageHeader' and d['metadata']['name'] == 'resource-detail-page-header'][0]
+    hexpr = [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    ids = lambda data: [i['resourceRefId'] for i in jq(hexpr, data)]  # noqa: E731
+    check('header: read, namespaced', ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-namespace', 'resource-detail-ask-agentiko'])
+    check('header: read, cluster-scoped', ids({'state': 'found', 'namespaceHref': ''}), ['resource-detail-ask-agentiko'])
+    for st in ('notfound', 'forbidden', 'notread'):
+        check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
+    off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
+    check('the off button is disabled and says why', (off['disabled'], bool(off['tooltipKey']), 'actions' in off), (True, True, False))
+    page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
+    pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
+    for st in ('notfound', 'forbidden', 'notread'):
+        check(f'page: {st} -> its own Result and the way back, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}', 'resource-detail-back'])
+    check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
+          ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
+    check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
+    results = sorted(d['metadata']['name'] for d in docs if d.get('kind') == 'Result')
+    check('one Result per cause', results, ['resource-detail-state-forbidden', 'resource-detail-state-notfound', 'resource-detail-state-notread'])
+    refs = {r['id'] for r in page['spec']['resourcesRefs']['items']}
+    check('every widget the page can mount is declared', [i for i in ('resource-detail-state-notfound', 'resource-detail-state-forbidden', 'resource-detail-state-notread', 'resource-detail-back', 'card-resource-detail-owners') if i not in refs], [])
 
 
 def main():
@@ -235,6 +252,7 @@ def main():
     failures = []
     ask_checks(docs, program, failures)
     clear_confirm_checks(docs, failures)
+    owner_checks(docs, program, failures)
     for label, data, want in CASES:
         got = jq(program, data)
         if got.get('state') != want or got.get('subtitle') != '':

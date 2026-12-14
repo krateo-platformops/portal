@@ -1,0 +1,22 @@
+{{/* "Ask Agentiko" when nothing was read (RES-2): disabled, with the reason as its tooltip. Before, the button went to */}}
+{{/* /compositions with no question, which looked like a bug. The page mounts this one instead of */}}
+{{/* resource-detail-ask-agentiko when resource-detail `state` is not `found`. A disabled antd Button is not focusable, so the */}}
+{{/* reason is not reachable by keyboard until the frontend's disabled-with-reason capability (FE-S2) lands. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-ask-agentiko-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Ask Agentiko →
+    labelKey: app.resources.ask-agentiko.label
+    intent: agentiko
+    size: middle
+    disabled: true
+    tooltip: Nothing was read, so there is nothing to ask about.
+    tooltipKey: app.resources.ask-agentiko.nothing-read
+  resourcesRefs:
+    items: []

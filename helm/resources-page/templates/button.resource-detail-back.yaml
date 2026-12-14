@@ -1,0 +1,25 @@
+{{/* The way out of a failed read (RES-2): this generic page is the last stop of a drill-down and has no list of its own, so */}}
+{{/* the way back is Compositions, where its links come from (the same fallback the Ask button always used). The page */}}
+{{/* mounts it only when the object was not shown. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Back to Compositions
+    labelKey: app.resources.state.back
+    icon: fa-arrow-left
+    type: default
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /compositions
+  resourcesRefs:
+    items: []

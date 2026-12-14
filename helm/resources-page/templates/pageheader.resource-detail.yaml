@@ -59,6 +59,10 @@ spec:
          Ready, Healthy or Established is False) is a red NotAvailable / NotReady / ... tag by the title; an
          object whose conditions are fine, or that has none, carries no tag. Only those four types: for the
          rest a False is not a fault (Progressing=False after a rollout, ReplicaFailure=False). */}}
+    {{/* What the header offers depends on whether the object was read (RES-2): the namespace's compositions and Ask Agentiko
+         when it was; only Ask Agentiko, disabled with its reason, when it was not. */}}
+    - forPath: items
+      expression: '${ if (.state // "") == "found" then (if (.namespaceHref // "") != "" then [ { resourceRefId: "resource-detail-namespace" } ] else [] end) + [ { resourceRefId: "resource-detail-ask-agentiko" } ] else [ { resourceRefId: "resource-detail-ask-agentiko-off" } ] end }'
     - forPath: tags
       expression: '${ [ (.conditions // [])[] | select((.status // "") == "False" and ((.type // "") | IN("Available", "Ready", "Healthy", "Established"))) | { label: ("Not" + .type), color: "red" } ] | unique_by(.label) }'
   resourcesRefs:
@@ -66,6 +70,18 @@ spec:
     - id: resource-detail-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: resource-detail-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: resource-detail-ask-agentiko-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-ask-agentiko-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: resource-detail-namespace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-namespace
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

@@ -1,0 +1,31 @@
+{{/* The namespace of the object, as a way to the compositions in it (RES-2): /compositions takes `namespace` as a page filter. */}}
+{{/* The RESTAction builds the path (resource-detail `namespaceHref`), empty for a cluster-scoped kind or when nothing was read, */}}
+{{/* and the header then does not mount the button. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-namespace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Compositions in this namespace
+    labelKey: app.resources.namespace.compositions
+    type: default
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open", type: "navigate", path: (if (.namespaceHref // "") != "" then .namespaceHref else "/compositions" end) } ] } }'
+  resourcesRefs:
+    items: []

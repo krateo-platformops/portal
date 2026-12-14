@@ -1,0 +1,36 @@
+{{/* WHY NOTHING IS SHOWN (RES-2, board Resource_States): three causes, three Results, each with what happened, what it likely */}}
+{{/* means, and (in flex.page-resource-detail) a way out. Before, the only signal was the header's subtitle under a blank */}}
+{{/* title. The RESTAction decides which one (resource-detail `state`: forbidden is keyed on the 403 CODE, notread on */}}
+{{/* fetchablePath, else notfound); the page mounts exactly one, only when the object was not shown. The object's kind, */}}
+{{/* name and namespace are message parameters (titleParams/subTitleParams), so the sentence is the viewer's language and */}}
+{{/* the names are data. A Result has no button: the way out is a Button beside it. */}}
+{{- $states := list
+  (dict "id" "notfound" "status" "warning" "title" "This object was not found" "sub" "{kind} {name} could not be found. It may have been deleted or replaced, for example after a rollout.")
+  (dict "id" "forbidden" "status" "error" "title" "You are not allowed to read this object" "sub" "Your role cannot read {kind} {name}. Ask an administrator for read access.")
+  (dict "id" "notread" "status" "info" "title" "The portal does not read this kind of object" "sub" "Objects of the kind {plural} are never shown here, so there is nothing to display for {name}. Open the object that owns or uses it instead.") }}
+{{- range $s := $states }}
+---
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-state-{{ $s.id }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: {{ $s.status }}
+    title: {{ $s.title | quote }}
+    titleKey: app.resources.state.{{ $s.id }}-title
+    subTitle: {{ $s.sub | quote }}
+    subTitleKey: app.resources.state.{{ $s.id }}-sub
+  widgetDataTemplate:
+    - forPath: subTitleParams
+      expression: '${ { kind: (.stateParams.kind // ""), name: (.stateParams.name // ""), plural: (.stateParams.plural // "") } }'
+  resourcesRefs:
+    items: []
+{{- end }}
