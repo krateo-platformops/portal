@@ -183,9 +183,14 @@ REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces':
     {'method': 'POST', 'verb': 'Create', 'kind': 'StaticSite', 'group': 'composition.krateo.io', 'name': '', 'namespace': 'alex', 'user': 'sam', 'tsMs': 1779000000000},
     {'method': 'DELETE', 'verb': 'Delete', 'kind': 'ConfigMap', 'group': '', 'name': 'env', 'namespace': 'alex', 'user': '', 'tsMs': 1778000000000}]}
 lst = resolved('Listy', 'dashboard-returning-recent-list', REC)['dataSource']
-check('recent changes in plain words, never a read, who and when', [(r['what'], r['who'].split(' · ')[0]) for r in lst],
+check('recent changes in plain words, never a read, who and when', [(r['description'], r['detail'].split(' · ')[0]) for r in lst],
       [('Updated composition orders-api', 'you'), ('Created composition in alex', 'sam'), ('Deleted configmap env', 'a controller')])
-check('"when" is the browser\'s ago token', lst[0]['who'].endswith('}') and '{ago:2026-' in lst[0]['who'], True)
+check('"when" is the browser\'s ago token', lst[0]['detail'].endswith('}') and '{ago:2026-' in lst[0]['detail'], True)
+check('each sentence is a catalog key with its arguments, the English literal the fallback',
+      [(r['descriptionKey'], r['descriptionParams']['verb'], r['descriptionParams']['kind'], r['detailKey'], r['detailParams']['actor']) for r in lst],
+      [('app.dashboard.returning.change-named', 'update', 'composition', 'app.dashboard.returning.change-who', 'you'),
+       ('app.dashboard.returning.change-in', 'create', 'composition', 'app.dashboard.returning.change-who', 'user'),
+       ('app.dashboard.returning.change-named', 'delete', 'configmap', 'app.dashboard.returning.change-who', 'controller')])
 rc = lambda **d: resolved('Card', 'dashboard-returning-recent', {**REC, **d})  # noqa: E731
 check('the card is titled with the namespace they are in, or says "your namespaces"', (rc()['titleKey'], rc()['titleParams'], rc(namespaces=['a', 'b'])['titleKey'], rc(namespaces=[])['titleKey']),
       ('app.dashboard.returning.recent-title-ns', {'namespace': 'alex'}, 'app.dashboard.returning.recent-title-nss', 'app.dashboard.returning.recent-title'))
