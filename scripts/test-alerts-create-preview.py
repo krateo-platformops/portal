@@ -97,12 +97,12 @@ def main():
     # 1. The preview.
     form = get(docs, 'Form', 'alert-create')['spec']['widgetData']
     prev = form.get('preview') or {}
-    text = prev.get('text', '')
-    if not text or prev.get('textKey') != 'app.alerts.create.preview':
+    text = prev.get('sentence', '')
+    if not text or prev.get('catalogKey') != 'app.alerts.create.preview':
         f.append(f'the create form has no keyed preview: {prev}')
     outside = re.sub(r'\{thresholdType, select,(?:[^{}]|\{[^{}]*\})*\}', '{thresholdType}', text)
     fields = set(re.findall(r'\{(\w+)\}', outside))
-    if not fields <= {'where', 'thresholdType', 'threshold', 'interval'}:
+    if not fields <= {'where', 'thresholdType', 'threshold', 'interval_duration'}:
         f.append(f'the preview names fields the form does not have: {sorted(fields)}')
     detail = get(docs, 'RESTAction', 'alert-detail')['spec']['filter']
     m = re.search(r'\(\{ (above: "at least ".*?)\}\[\$tt\]\)', detail, re.S)
@@ -127,8 +127,9 @@ def main():
     if b.get('identityContext') != ['username'] or b.get('apiRef', {}).get('name') != 'obs-alerts':
         f.append(f'drafts Button: identityContext {b.get("identityContext")}, apiRef {b.get("apiRef")}')
     t = {x['forPath']: template(x['expression']) for x in b.get('widgetDataTemplate') or []}
-    if (t.get('draftsOf') or '').strip() != '.draftOwner' or b['widgetData'].get('labelKey') != 'app.alerts.header.drafts':
-        f.append(f'drafts Button: draftsOf {t.get("draftsOf")!r}, labelKey {b["widgetData"].get("labelKey")!r}')
+    d = b['widgetData'].get('drafts') or {}
+    if (t.get('drafts.owner') or '').strip() != '.draftOwner' or d.get('catalogKey') != 'app.alerts.header.drafts' or '{count}' not in d.get('label', ''):
+        f.append(f'drafts Button: owner {t.get("drafts.owner")!r}, drafts {d}')
     header = [i['resourceRefId'] for i in get(docs, 'PageHeader', 'alerts-page-header')['spec']['widgetData']['items']]
     if header[-2:] != ['alerts-drafts', 'alerts-new']:
         f.append(f'header items: {header}')

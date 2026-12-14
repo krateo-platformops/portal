@@ -56,9 +56,6 @@
     "Button/alerts-ask-agentiko": {
       "label": "app.alerts.header.ask-agentiko"
     },
-    "Button/alerts-drafts": {
-      "label": "app.alerts.header.drafts"
-    },
     "Button/alerts-empty-ask": {
       "label": "app.alerts.empty.ask"
     },
@@ -104,8 +101,7 @@
       "actions.rest[0].successMessage": "app.alerts.create.created",
       "buttonConfig.draft.label": "app.alerts.create.save-draft",
       "buttonConfig.primary.label": "app.alerts.create.submit",
-      "buttonConfig.secondary.label": "app.alerts.create.cancel",
-      "preview.text": "app.alerts.create.preview"
+      "buttonConfig.secondary.label": "app.alerts.create.cancel"
     },
     "Form/alert-edit": {
       "actions.rest[0].successMessage": "app.alerts.edit.saved",
