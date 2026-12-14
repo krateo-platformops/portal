@@ -14,8 +14,9 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
-    {{/* The sidebar entry's count: the RESTAction that returns {count} of what waits (restaction.access-requests-badge). */}}
-    "krateo.io/nav-badge": "access-requests-badge"
+    {{/* The sidebar entry's count: a REFERENCE to the RESTAction that returns {count} of what waits (restaction.access-requests-badge), as <namespace>/<name>. The
+         navigation read resolves it as the caller and passes the number as the entry's `badge` (frontend FE-D6). `krateo.io/nav-badge` is the static-integer form. */}}
+    "krateo.io/nav-badge-ref": "{{ $.Values.namespace }}/access-requests-badge"
     "krateo.io/filter-keys": "{{ include "accessrequests.keyExtras" $ | replace " " "" }}"
     "krateo.io/verbose": "true"
 spec:

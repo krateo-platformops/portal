@@ -488,7 +488,7 @@ metadata:
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
     
-    "krateo.io/nav-badge": "access-requests-badge"
+    "krateo.io/nav-badge-ref": "krateo-access-requests/access-requests-badge"
     "krateo.io/filter-keys": "pq,status"
     "krateo.io/verbose": "true"
 spec:

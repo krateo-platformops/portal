@@ -278,7 +278,7 @@ def check_sidebar_badge():
               with_prior(req('ar-92', 'd', '2026-12-03T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-04T00:00:00Z'), expired='2026-12-01T10:00:00Z')]
     clients = [acr('a', '2026-12-01T00:00:00Z'), acr('c', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
     for chart, label, want in ((CHART, 'People only', 2), (CHART_ON, 'with Agent clients', 3)):
-        expect(f, f'{label}: the page names the RESTAction that counts for its sidebar entry', chart.get('Flex', 'page-access-requests')['metadata']['annotations'].get('krateo.io/nav-badge'), 'access-requests-badge')
+        expect(f, f'{label}: the page names the RESTAction that counts for its sidebar entry', chart.get('Flex', 'page-access-requests')['metadata']['annotations'].get('krateo.io/nav-badge-ref'), f'{NS}/access-requests-badge')
         r = tbi.resolve(chart, 'access-requests-badge', {'requests': {'items': people}, 'clients': {'items': clients}}, {})
         expect(f, f'{label}: ONE number, what waits (Pending and awaiting; plus Pending clients when the tab is on), and nothing else', r, {'count': want})
         try:
@@ -836,7 +836,7 @@ def check_cell_contract():
 # version cannot be pulled (not tagged yet) the guard is SKIPPED, loudly, and is not counted as a pass.
 # identity-lifecycle 0.10.0 grants the deciders Role read on inputs and segmenteds for the People search and the Decided filter, which arrive with AR-3 (portal#939).
 # Until that PR merges this page does not use them: a known, named over-grant, tolerated here and removed (the set emptied) by AR-3. A tolerated kind the Role stops granting is itself refused.
-TOLERATED_OVER_GRANTS = {('widgets.templates.krateo.io', 'inputs'), ('widgets.templates.krateo.io', 'segmenteds')}
+TOLERATED_OVER_GRANTS = set()  # AR-3 uses inputs and segmenteds: nothing is over-granted any more
 IDENTITY_LIFECYCLE_FLOOR = '0.10.0'
 IL_VALUES = """accessRequest:
   enabled: true
