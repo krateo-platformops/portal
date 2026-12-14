@@ -4,7 +4,8 @@
       "app.blueprints.detail.versions-digest"
     ],
     "Listy/blueprints-grid dataSource": [
-      "app.blueprints.onboard.needs"
+      "app.blueprints.cert.approved",
+      "app.blueprints.cert.community"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -92,6 +93,10 @@
     ]
   },
   "fields": {
+    "Alert/blueprints-onboard-alert": {
+      "description": "app.blueprints.onboard.banner-detail",
+      "title": "app.blueprints.onboard.banner"
+    },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },
@@ -121,6 +126,9 @@
     },
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
+    },
+    "Button/blueprints-onboard-review": {
+      "label": "app.blueprints.onboard.review"
     },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"

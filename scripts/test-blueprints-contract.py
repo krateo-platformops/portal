@@ -136,16 +136,37 @@ def main():
     check('the records are read in the configured namespace', STAGES['records']['path'], '/api/v1/namespaces/krateo-blueprint-records/configmaps')
     check('the rollout ConfigMap is acmp\'s', STAGES['rollout']['path'], '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout')
 
-    # --- the tile: the stage replaces the tier tag only on the contract-filtered view
+    # --- the tile (BP-2): the tag is the certification, and the stage is the footer's second part; a caller who cannot read the records gets neither
     grid = page[('Listy', 'blueprints-grid')]
     expr = next(t['expression'] for t in grid['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
     staged = answer(CDS, {'contract': '1'}, records=recs, rollout=ro)
-    tags = {r['name']: r['tag'] for r in jq(expr, staged)}
-    check('filtered: the stage is the tag', (tags['blueprint-b'], tags['blueprint-f']), ('Stage 2 · 2 tenants', 'Stage 1 · Admins only'))
+    rows = {r['name']: r for r in jq(expr, staged)}
+    check('filtered: the certification is the tag and the stage is in the footer', (rows['blueprint-b']['tag'], rows['blueprint-b']['foot'].endswith('Stage 2 · 2 tenants'), rows['blueprint-f']['foot'].endswith('Stage 1 · Admins only')),
+          ('Community', True, True))
     plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
-    check('not filtered: an ordinary blueprint carries no tag (audit #81)', (plain['blueprint-a'], plain['blueprint-f']), ('', ''))
-    unknown = {r['name']: r['tag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
-    check('filtered but no stage known: an ordinary blueprint still carries no tag', unknown['blueprint-b'], '')
+    check('not filtered: a platform blueprint carries no certification (no data for it)', plain['blueprint-f'], '')
+    unknown = {r['name']: (r['tag'], r['foot']) for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
+    check('filtered but the records unreadable: no certification and no stage', unknown['blueprint-b'][0] == '' and ' · ' not in unknown['blueprint-b'][1], True)
+
+    # --- certification: Approved here needs all three criteria on the record and the rollout ConfigMap
+    D = 'sha256:aaa'
+    good = {'chart.digest': D, 'validated.digest': D, 'chart.by': 'ann', 'approved.by': 'bob', 'approved.digest': D}
+    def rec(name, data):
+        return {'metadata': {'name': f'blueprint-record-{name}'}, 'data': data}
+    ros = {'blueprint-b.last-test': 'Passed;x', 'blueprint-b.tested-digest': D}
+    def certs(items, rollout):
+        return {c['metadata']['name']: c['cert'] for c in answer(CDS, records={'items': items}, rollout=rollout)['cards']}
+    check('all three criteria met: Approved here (a platform blueprint has none)', certs([rec('blueprint-b', good)], ros)['blueprint-b'], 'approved')
+    check('not sandbox-tested at the digest: Community', certs([rec('blueprint-b', good)], {'blueprint-b.last-test': 'Passed;x', 'blueprint-b.tested-digest': 'sha256:other'})['blueprint-b'], 'community')
+    check('approved by the submitter: Community', certs([rec('blueprint-b', dict(good, **{'approved.by': 'ann'}))], ros)['blueprint-b'], 'community')
+    check('validated at another digest: Community', certs([rec('blueprint-b', dict(good, **{'validated.digest': 'sha256:x'}))], ros)['blueprint-b'], 'community')
+    check('no record: Community; records unreadable: no badge', (certs([], ros)['blueprint-b'], {c['cert'] for c in answer(CDS, rollout=ros)['cards']}), ('community', {''}))
+    cc = answer(CDS, records={'items': [rec('blueprint-b', good)]}, rollout=ros)
+    check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('Approved here', 1, False), ('Community', 4, False)])
+    check('the filter keeps only that level, and its chip is on, its route off', (sorted(c['metadata']['name'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['cards']),
+          [c['route'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['certChips']][0]), (['blueprint-b'], '/blueprints'))
+    check('no chips for a caller who cannot read the records', answer(CDS)['certChips'], [])
+    check('the not-onboarded count is the added blueprints with no record', answer(CDS, records={'items': [rec('blueprint-b', good)]})['notOnboarded'], 4)
 
     # --- every widget of the page declares the extra
     for kind, name in (('Listy', 'blueprints-grid'), ('Listy', 'blueprints-category-chips'), ('Button', 'blueprints-ask-agentiko')):

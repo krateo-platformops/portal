@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [contract, origin, projects, q]
+  keyExtras: [cert, contract, origin, projects, q]
   widgetData:
     hideWhenEmpty: true
     itemTemplate:

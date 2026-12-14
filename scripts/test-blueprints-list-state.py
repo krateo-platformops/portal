@@ -121,7 +121,7 @@ def main():
 
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
-    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
+    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-marketplace'])
     check('empty for anyone else: the sentence only', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
     check('refused: the sentence, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state'])
@@ -136,6 +136,11 @@ def main():
           ['app.blueprints.refused.denied', 'app.blueprints.refused.unreachable', 'app.blueprints.refused.unexpected'])
     check('refused never prints the backend text', 'message' in json.dumps(jq(ra, {'compdefs': [], 'compdefsError': [{'code': 403, 'message': 'secret text'}]})), False)
 
+    banner = docs[('Flex', 'blueprints-onboard-banner')]
+    check('banner: drawn only when some added blueprint has no record', ([i['resourceRefId'] for i in jq(expr(banner, 'items'), {'notOnboarded': 2})], jq(expr(banner, 'items'), {'notOnboarded': 0}), jq(expr(banner, 'items'), {})),
+          (['blueprints-onboard-alert', 'blueprints-onboard-review'], [], []))
+    check('banner: the count is a parameter of one catalog message', jq(expr(docs[('Alert', 'blueprints-onboard-alert')], 'titleParams'), {'notOnboarded': 2}), {'count': 2})
+
     # tiles
     grid = docs[('Listy', 'blueprints-grid')]
     rows = jq(expr(grid, 'dataSource'), {'cards': [
@@ -145,12 +150,11 @@ def main():
     check('tiles: Create only when Ready', [(r['name'], r['creatable'], r['notCreatable']) for r in rows], [('ok', 'true', 'false'), ('bad', 'false', 'true'), ('wait', 'false', 'true')])
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
     chip = jq(expr(grid, 'dataSource'), {'cards': [
-        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Not onboarded'},
-        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'stage': 'Not onboarded'},
-        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Stage 1 · Admins only'},
-        {'metadata': {'name': 'd', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': ''}]})
-    check('tiles: "Needs onboarding" only on an added blueprint with no record (ONB-2)', [(r['name'], r['tag'], r['tagKey']) for r in chip],
-          [('a', 'Needs onboarding', 'app.blueprints.onboard.needs'), ('b', '', ''), ('c', '', ''), ('d', '', '')])
+        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'approved', 'stage': 'Stage 3 · All tenants'},
+        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'community', 'stage': 'Not onboarded'},
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'cert': '', 'stage': ''}]})
+    check('tiles carry their certification and, for an admin, the stage in the footer (BP-2)', [(r['name'], r['tag'], r['tagKey'], r['foot']) for r in chip],
+          [('a', 'Approved here', 'app.blueprints.cert.approved', 'n · Stage 3 · All tenants'), ('b', 'Community', 'app.blueprints.cert.community', 'n · Not onboarded'), ('c', '', '', 'n')])
     check('tiles: a primary Create and a disabled Not ready, each on its own rows',
           [(a['label'], a.get('visibleWhenKey'), a.get('disabledWhenKey')) for a in acts], [('Create', 'creatable', None), ('Not ready', 'notCreatable', 'notCreatable')])
     check('tiles: the disabled action says why', bool(acts[1].get('disabledReason')) and bool(acts[1].get('disabledReasonKey')), True)
