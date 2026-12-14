@@ -62,7 +62,7 @@ spec:
            {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
-            elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift: declared differs from running",stringValueKey:"app.observability.drift.drift",color:"orange"}
+            elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift",stringValueKey:"app.observability.drift.drift",color:"orange"}
             else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end) ] ] }
   apiRef:
     name: obs-components
