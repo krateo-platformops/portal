@@ -399,7 +399,7 @@ spec:
                      elif $sel == "healthy" then "No cluster is Healthy."
                      else "No cluster to show." end),
         emptyText: (if $failed or ($shown | length) > 0 then ""
-                    elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. You need a Secret that holds the cluster’s kubeconfig, and Kubernetes 1.36 or later on the cluster. " + (if $mayReg then "Use Register cluster above." else "Your role may not register a cluster; ask an administrator to." end) + " Clusters you may not list are not counted here."
+                    elif $registry == 0 then "Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. Clusters you may not list are not counted here."
                     elif ($valid | not) then "The health in this page’s address is not one a cluster can have. Choose a chip above, or All to see every cluster."
                     elif $q != "" and $total == 0 then "Clear the search to see every cluster."
                     elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Choose All to see it." else "Every cluster here is Healthy. Choose All to see them." end)

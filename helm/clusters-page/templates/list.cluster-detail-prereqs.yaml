@@ -26,7 +26,7 @@ spec:
           warn: orange
         default: gray
       primaryText: '{label}'
-      subPrimaryText: '{detail}'
+      subPrimaryText: '{detailFull}'
       secondaryText: '{stateLabel}'
       secondaryTextAsTag: true
   widgetDataTemplate:

@@ -26,5 +26,10 @@ spec:
       expression: '${ if (.emptyTitle // "") != "" then .emptyTitle else "No cluster is registered yet." end }'
     - forPath: subTitle
       expression: '${ .emptyText // "" }'
+    {{/* The nothing-registered sentence has a catalog entry; the others are built in jq, with no key, and show as written. */}}
+    - forPath: titleKey
+      expression: '${ if (.registry // 0) == 0 and (.failed // false | not) then "app.clusters.empty.title" else "" end }'
+    - forPath: subTitleKey
+      expression: '${ if (.registry // 0) == 0 and (.failed // false | not) then "app.clusters.empty.subtitle" else "" end }'
   resourcesRefs:
     items: []

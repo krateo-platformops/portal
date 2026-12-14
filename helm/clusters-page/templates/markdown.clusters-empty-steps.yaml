@@ -1,0 +1,29 @@
+{{/* The three things to do before registering a first cluster, as the empty registry's checklist: the Secret (with
+     the exact command, which the Markdown draws with its own copy button), the Kubernetes version, and the
+     button that follows. The command comes from the one define (clusters.secretCommand) the register form's notice
+     uses too, passed as a parameter so the catalog text (EN, IT) never holds a copy of it. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-empty-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    markdown: |
+      **1. Create a Secret** that holds the cluster’s kubeconfig, in the namespace you will register into.
+
+      ```
+      {{ include "clusters.secretCommand" . | indent 6 | trim }}
+      ```
+
+      **2.** The cluster runs Kubernetes 1.36 or later.
+
+      **3.** Register it. The cluster’s own page shows the first probe.
+    markdownKey: app.clusters.empty.steps
+    markdownParams:
+      command: {{ include "clusters.secretCommand" . | quote }}
+  resourcesRefs:
+    items: []
