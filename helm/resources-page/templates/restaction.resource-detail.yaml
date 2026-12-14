@@ -73,8 +73,8 @@ spec:
         name: object
         iterator: |
           {{- include "portal.fetchableDefs" . | nindent 10 }}
-          [ ((.object // {}) | if type == "object" then . else {} end | .metadata.ownerReferences // [])[] | (.apiVersion // "" | tostring) | select(. != "")
-            | (if contains("/") then "/apis/" + . else "/api/" + . end) | fetchableTarget ] | unique
+          ([ ((.object // {}) | if type == "object" then . else {} end | .metadata.ownerReferences // [])[] | (.apiVersion // "" | tostring) | select(. != "") ] | unique) as $avs
+          | [ $avs[] | { path: (if contains("/") then "/apis/" + . else "/api/" + . end) } | (.path | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
