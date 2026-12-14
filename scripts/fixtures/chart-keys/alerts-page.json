@@ -185,12 +185,11 @@
     },
     "Table/obs-alerts": {
       "columns[0].title": "app.alerts.table.column-alert",
-      "columns[1].title": "app.alerts.table.column-description",
-      "columns[2].title": "app.alerts.table.column-fires-when",
-      "columns[3].title": "app.alerts.table.column-severity",
-      "columns[4].title": "app.alerts.table.column-every",
-      "columns[5].title": "app.alerts.table.column-state",
-      "columns[6].title": "app.alerts.table.column-incidents"
+      "columns[1].title": "app.alerts.table.column-fires-when",
+      "columns[2].title": "app.alerts.table.column-severity",
+      "columns[3].title": "app.alerts.table.column-every",
+      "columns[4].title": "app.alerts.table.column-state",
+      "columns[5].title": "app.alerts.table.column-incidents"
     },
     "Tabs/alert-detail-tabs": {
       "items[0].label": "app.alerts.detail.tab-manifest"

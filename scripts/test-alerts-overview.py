@@ -309,8 +309,8 @@ def check_cards():
 def check_header_and_asks():
     f = []
     hdr = w('PageHeader', 'alerts-page-header', {})
-    expect(f, 'header: no subtitle; Ask and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
-           (False, ['alerts-ask-agentiko', 'alerts-new']))
+    expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
+           (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
     ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
     path = w('Button', 'alerts-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
