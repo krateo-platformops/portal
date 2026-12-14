@@ -20,7 +20,7 @@ spec:
       errorKey: proposalsError
     {{/* The docs links the portal chart publishes (docs.platformReviewUrl). A ConfigMap, never a Secret. */}}
     - name: docs
-      path: /api/v1/namespaces/{{ $.Values.docsLinks.namespace }}/configmaps/{{ $.Values.docsLinks.name }}
+      path: /api/v1/namespaces/{{ $.Values.docsNamespace }}/configmaps/portal-docs-links
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -30,7 +30,7 @@ spec:
     ((.proposalsError // null) | if . == null then "" else tostring end) as $perr
     | (if ($perr | test("404|not found|could not find"; "i")) then "notinstalled"
        elif ($perr | test("403|forbidden"; "i")) then "denied" else "" end) as $kind
-    | ((.docs.data // {}) | .["{{ $.Values.docsLinks.key }}"] // "" | tostring) as $url
+    | ((.docs.data // {}) | .["platformReviewUrl"] // "" | tostring) as $url
     | { kind: $kind,
         {{/* A link opens only when it is an https address: a value anyone could set is never put in a href as it is. */}}
         docsUrl: (if ($url | test("^https://[^ ]+$")) then $url else "" end),
