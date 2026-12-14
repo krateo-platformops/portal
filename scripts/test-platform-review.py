@@ -861,6 +861,9 @@ def check_decisions(chart):
     row = [r for r in out['rows'] if r['name'] == ex['name']][0]
     expect(f, 'PrOpen stays in its own state', (row['phase'], row['phaseColor']), ('PrOpen', 'blue'))
 
+    wdrawer = resolve_widgets(chart, 'review-proposal', out_for_drawer := resolved(chart, 'review-proposal', detail_responses(ex['name']), ex), ex, 'open-pr-drawer')
+    expect(f, 'Open change request drawer previews the change it will commit', [i['resourceRefId'] for i in wdrawer['review-open-pr']['items']][:4],
+           ['review-open-pr-intro', 'review-open-pr-facts', 'review-open-pr-preview', 'review-proposal-change-content'])
     # Reject: the exact bodies, with and without a reason, and the target.
     out, w, _ = actions_for(chart, detail_responses(ex['name']), ex)
     act = w['review-reject-form']['actions']['rest'][0]

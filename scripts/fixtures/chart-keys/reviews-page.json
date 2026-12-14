@@ -164,6 +164,9 @@
     "Paragraph/review-open-pr-intro": {
       "text": "app.reviews.open-pr.intro"
     },
+    "Paragraph/review-open-pr-preview": {
+      "text": "app.reviews.open-pr-preview.title"
+    },
     "Paragraph/review-reject-intro": {
       "text": "app.reviews.reject.intro"
     },
