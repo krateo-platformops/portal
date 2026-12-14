@@ -326,7 +326,7 @@ def main():
     check('the only reader is the admins group, in the page namespace', [(DOCS[k]['subjects'][0]['name'], DOCS[k]['metadata']['namespace']) for k in roles], [('admins', 'krateo-blueprint-onboarding')])
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
-          ('/blueprints/onboard', ['name', 'run', 'step', 'url', 'version'], False))
+          ('/blueprints/onboard', ['name', 'repo', 'run', 'step', 'url', 'version'], False))
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])

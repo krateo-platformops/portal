@@ -10,10 +10,10 @@ metadata:
   annotations:
     "krateo.io/nav-order": "917"
     "krateo.io/nav-path": "/blueprints/onboard"
-    "krateo.io/filter-keys": "name,run,step,url,version"
+    "krateo.io/filter-keys": "name,repo,run,step,url,version"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [name, repo, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state

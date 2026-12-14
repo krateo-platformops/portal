@@ -7,6 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [name, repo, run, step, url, version]
   widgetData:
     status: info
     title: Every installed blueprint is onboarded.

@@ -32,7 +32,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [name, repo, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
@@ -71,7 +71,7 @@ spec:
   - forPath: actions.rest[0].payload
     expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace } } }'
   - forPath: actions.rest[0].payloadToOverride[0].value
-    expression: '${ ({ "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } + (if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end) + (if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)) as $data | "${ " + ($data | tojson) + " + (if .json.contractV2 == true then { \"contract.version\": \"v2\" } else {} end) }" }'
+    expression: '${ ({ "chart.url": .pin.url, "chart.version": .pin.version, "chart.digest": .pin.digest, "registered.by": .username, "chart.by": .username } + (if (.pin.repo // "") != "" then { "chart.repo": .pin.repo } else {} end) + (if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end) + (if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)) as $data | "${ " + ($data | tojson) + " + (if .json.contractV2 == true then { \"contract.version\": \"v2\" } else {} end) }" }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
