@@ -381,6 +381,8 @@ _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced',
 check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))
 _cell, _ = status_cell(_raw('h', [_c('Ready', 'True', 'ReconcilePaused'), _c('Synced', 'False', 'ReconcilePaused')]))
 check('paused: today\'s Paused pill', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Paused']))
+_cell, _ = status_cell(_raw('j', [_c('Ready', 'False', 'Degraded', 'Some parts are not ready.')], managed=[{'path': 'x'}]))
+check('degraded (Ready=False, Degraded) keeps its pill: it was ready before, it is not being rolled out', _cell['kind'], 'conditions')
 _cell, _ = status_cell(_raw('i', [_c('Ready', 'True', 'Available')], managed=[{'path': 'x'}], workloadHealthy=False))
 check('ready but a workload is unhealthy: not in progress, today\'s pills', _cell['kind'], 'conditions')
 
