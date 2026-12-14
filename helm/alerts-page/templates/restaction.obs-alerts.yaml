@@ -83,6 +83,7 @@ spec:
       filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
@@ -135,6 +136,8 @@ spec:
         # A namespace-scoped list omits .metadata.namespace per item and snowplow does not
         # backfill it, so the release namespace just listed stands in.
         routeName: (.metadata.name // ""),
+        # The rule in words, the detail page's "Fires when" (alerts.firesWhenDefs): the list's Fires when column.
+        firesWhen: firesWhenOf,
         routeNs: (.metadata.namespace // "{{ $.Release.Namespace }}"),
         description: .spec.description,
         threshold: ((.spec.threshold // 0) | tostring),

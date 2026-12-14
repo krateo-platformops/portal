@@ -1,4 +1,15 @@
 {
+  "emitted": {
+    "RESTAction/alert-detail": [
+      "app.alerts.detail.fact-checked",
+      "app.alerts.detail.fact-fires-when",
+      "app.alerts.detail.fact-firing-since",
+      "app.alerts.detail.fact-last-checked",
+      "app.alerts.detail.fact-ok-since",
+      "app.alerts.detail.fact-opens-incidents",
+      "app.alerts.detail.fact-pending-since"
+    ]
+  },
   "fields": {
     "Button/alert-detail-delete": {
       "actions.rest[0].confirmation.message": "app.alerts.detail.delete-confirm-message",
@@ -100,6 +111,12 @@
     "PageHeader/alerts-page-header": {
       "title": "app.alerts.header.title"
     },
+    "Paragraph/alert-detail-console-no-id": {
+      "text": "app.alerts.detail.console-no-id"
+    },
+    "Paragraph/alert-detail-console-no-url": {
+      "text": "app.alerts.detail.console-no-url"
+    },
     "Paragraph/alerts-empty-intro": {
       "text": "app.alerts.empty.intro"
     },
@@ -125,7 +142,7 @@
     "Table/obs-alerts": {
       "columns[0].title": "app.alerts.table.column-alert",
       "columns[1].title": "app.alerts.table.column-description",
-      "columns[2].title": "app.alerts.table.column-threshold",
+      "columns[2].title": "app.alerts.table.column-fires-when",
       "columns[3].title": "app.alerts.table.column-every",
       "columns[4].title": "app.alerts.table.column-state",
       "columns[5].title": "app.alerts.table.column-incidents"

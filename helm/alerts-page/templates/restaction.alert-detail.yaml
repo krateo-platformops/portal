@@ -102,15 +102,7 @@ spec:
           | if $local == null then ""
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end)) | todate end end end;
-    # An interval ("1h", "15m", "1d", "30s") in words: { span: "1 hour" | "15 minutes", every:
-    # "every hour" | "every 15 minutes" }. One it cannot read is said as written.
-    def intervalwords:
-      (if type == "string" then (capture("^(?<n>[0-9]+)(?<u>[smhd])$")? // null) else null end) as $m
-      | if $m == null then { span: tostring, every: ("every " + tostring) }
-        else ($m.n | tonumber) as $k | ({ s: "second", m: "minute", h: "hour", d: "day" }[$m.u]) as $unit
-        | { span: ($m.n + " " + $unit + (if $k == 1 then "" else "s" end)),
-            every: (if $k == 1 then "every " + $unit else "every " + $m.n + " " + $unit + "s" end) } end;
-    def num: if . == null then "?" else tostring end;
+    {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
     def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
@@ -202,29 +194,7 @@ spec:
     #   the rows of source (logs when omitted; an empty where is every row).
     | (($sp.interval // "") | tostring) as $interval
     | ($interval | if . == "" then null else intervalwords end) as $iw
-    | (if (.alert.metadata.name // "") == "" then ""
-       else
-         (if ($sp.source // "logs") == "traces" then "spans" else "log lines" end) as $rows
-         | ({ avg: "average", max: "maximum", min: "minimum", sum: "sum", p95: "95th percentile", increase: "increase" }[$sp.aggregation // ""]
-            // ($sp.aggregation // "value")) as $agg
-         | (if ($sp.metricRef.name // "") != "" then
-              "the " + $agg + " of " + $sp.metricRef.name
-              + (if ($sp.ratio // null) != null then " as a share" else "" end)
-              + (if (($sp.groupBy // []) | length) > 0 then " per " + ($sp.groupBy | join(", ")) else "" end)
-            elif ($sp.value // "") != "" then "the " + $agg + " of a value read from matching " + $rows
-            elif $where == "" then "the number of " + $rows
-            else "the number of matching " + $rows end) as $subject
-         | ($sp.threshold | num) as $t
-         | ($sp.thresholdType // "above") as $tt
-         | ({ above: "at least ", above_exclusive: "more than ", below: "less than ", below_or_equal: "at most ",
-              equal: "exactly ", not_equal: "anything but " }[$tt]) as $op
-         | (if $tt == "between" then "between " + $t + " and " + ($sp.thresholdMax | num)
-            elif $tt == "not_between" then "outside " + $t + " to " + ($sp.thresholdMax | num)
-            elif $op != null then $op + $t
-            else $tt + " " + $t end) as $cmp
-         | (($sp.consecutiveWindows // 1) | if . > 1 then ", " + tostring + " intervals in a row" else "" end) as $windows
-         | $subject + (if $iw == null then "" else " over " + $iw.span end) + " is " + $cmp + $windows
-       end) as $firesWhen
+    | (.alert // {} | firesWhenOf) as $firesWhen
     # OPENS INCIDENTS: alert-provider's OpensIncidents condition, in the alerts list's words.
     | ([ ($st.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}) as $oc
     | (if $oc.status == "True" then "Yes"
@@ -238,6 +208,9 @@ spec:
     # stateObservedAt and not now), and while the alert is paused (its state is frozen).
     | ({ ALERT: "Firing", PENDING: "Pending", OK: "OK" }[$state]) as $stateWord
     | (if $haid == "" or $paused or $stateWord == null then "" else (($st.stateSince // "") | isoz) end) as $since
+    # WHEN IT WAS LAST CHECKED: status.stateObservedAt, the provider's last read of HyperDX (moved by every read, unlike stateSince).
+    # Left out like the state's time: no HyperDX alert, paused (frozen), absent or unparseable; nothing stands in for it.
+    | (if $haid == "" or $paused then "" else (($st.stateObservedAt // "") | isoz) end) as $observed
     | {
         displayName: $dn,
         where: (if $where == "" then "all logs" else $where end),
@@ -273,21 +246,24 @@ spec:
         hasConsole: (($console != "") and (($haid != "") or ($hdid != ""))),
         # Autopilot seed for the detail-page "Investigate with Autopilot" button (the ask flow
         # the OLD /alerts row-click used, preserved here now the row deep-links to this page).
-        # The button navigates to a LITERAL server-built /incidents?ask= href (the seed @uri-
+        # The button navigates to a LITERAL server-built ?ask= href on THIS page (ALR-3: the answer shows where the question is, not on /incidents) (the seed @uri-
         # encoded once, here — same pattern as composition-detail's diagnoseHref; a Button
         # navigate path is used verbatim, NOT re-encoded like a Table cell, so it must be
         # pre-encoded exactly once). The raw `ask` is also emitted for any raw consumer.
         ask: ("Investigate the \"" + $dn + "\" observability alert — it is currently " + $state + "; explain what it watches, why it is in this state, and give me the concrete next steps."),
-        askHref: ("/incidents?ask=" + (("Investigate the \"" + $dn + "\" observability alert — it is currently " + $state + "; explain what it watches, why it is in this state, and give me the concrete next steps.") | @uri)),
+        askHref: ("/alerts/" + (.alert.metadata.namespace // $ns) + "/" + (.alert.metadata.name // $n) + "?ask=" + (("Investigate the \"" + $dn + "\" observability alert — it is currently " + $state + "; explain what it watches, why it is in this state, and give me the concrete next steps.") | @uri)),
         # THE DETAILS CARD (audit ALD-1): the description, a no-analysis notice, what it watches
         # (detailsMd), then the facts (Descriptions): when it fires, how often it is checked, since when
         # it is in its state, and whether it opens incidents. A fact with nothing to say is left out;
         # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
-        facts: ([ (if $firesWhen != "" then { label: "Fires when", value: $firesWhen } else empty end),
-                  (if $iw != null then { label: "Checked", value: $iw.every } else empty end),
-                  (if $since != "" then { label: ($stateWord + " since"), value: $since, format: "ago" } else empty end),
-                  (if $opensText != "" then { label: "Opens incidents", value: $opensText } else empty end) ]),
+        facts: ([ (if $firesWhen != "" then { label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } else empty end),
+                  (if $iw != null then { label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } else empty end),
+                  (if $observed != "" then { label: "Last checked", labelKey: "app.alerts.detail.fact-last-checked", value: $observed, format: "ago" } else empty end),
+                  (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },
+                                           PENDING: { label: "Pending since", labelKey: "app.alerts.detail.fact-pending-since" },
+                                           OK: { label: "OK since", labelKey: "app.alerts.detail.fact-ok-since" } }[$state] + { value: $since, format: "ago" }) else empty end),
+                  (if $opensText != "" then { label: "Opens incidents", labelKey: "app.alerts.detail.fact-opens-incidents", value: $opensText } else empty end) ]),
         runWarning: $runWarning,
         analysisWarning: $analysisWarning,
         # The Incidents tab: every unresolved incident, then the five latest ended ones, newest first
@@ -295,11 +271,14 @@ spec:
         incidents: ($open + $ended[0:5] | map({ name, namespace, cause, state, when, route,
                                                  number: (if .place == null then "" else (.place | tostring) end) })),
         incidentsTab: ("Incidents" + (if ($open | length) > 0 then " · " + ($open | length | tostring) + " open" else "" end)),
+        # Why the Console card has no HyperDX link, said instead of the card disappearing: "url" when no console address is
+        # configured, "id" when HyperDX holds no alert or dashboard for this alert; "" when there is a link.
+        consoleNone: (if $console == "" then "url" elif ($haid == "" and $hdid == "") then "id" else "" end),
         sections: {
           runWarning: ($runWarning != null),
           analysisWarning: ($analysisWarning != null),
           incident: ($rep != null),
-          console: (($console != "") and (($haid != "") or ($hdid != "")))
+          console: true
         },
         # Static GVR for the plain Alert CRD — the DELETE target for button.alert-detail-delete
         # (mirrors composition-detail's .gvr feeding composition-detail-delete). name/namespace come

@@ -45,11 +45,11 @@ spec:
       navigate:
         - id: investigate
           type: navigate
-          path: /incidents
+          path: /alerts
   widgetDataTemplate:
     {{/* Server-built /incidents?ask= href. Defensive fallback to the bare /incidents triage */}}
     {{/* page (never a 404) if askHref is somehow empty. */}}
     - forPath: actions
-      expression: '${ { navigate: [ { id: "investigate", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/incidents" end) } ] } }'
+      expression: '${ { navigate: [ { id: "investigate", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/alerts" end) } ] } }'
   resourcesRefs:
     items: []
