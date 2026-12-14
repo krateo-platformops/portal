@@ -19,9 +19,6 @@
       "app.shared.blueprint-contents.unknown-title"
     ]
   },
-  "emittedPrefixes": [
-    "app.shared."
-  ],
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -162,5 +159,8 @@
       "columns[3].title": "app.blueprints.impact.column-detail"
     }
   },
-  "keyPrefix": "app.blueprints."
+  "keyPrefix": "app.blueprints.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
