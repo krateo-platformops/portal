@@ -332,7 +332,7 @@ def check_the_diagnosis_carries_its_buttons(chart):
     ask = widget_data(chart, 'Button', 'cluster-detail-diagnosis-ask', out, ex(), 'diagnosis ask')
     expect(f, 'Ask: the Agentiko role, so the Button locks itself when it is off, and a plain navigate to the seeded page',
            (ask['intent'], ask['labelKey'], ask['actions']['navigate'][0]['path'].startswith('/clusters/krateo-system/prod-us?ask=')),
-           ('agentiko', 'app.clusters.diagnosis.ask-agentiko', True))
+           ('agentiko', 'app.clusters.action.ask-agentiko', True))
     edit = widget_data(chart, 'Button', 'cluster-detail-diagnosis-edit', out, ex(), 'diagnosis edit')
     header = chart.get('Button', 'cluster-detail-edit')['spec']
     expect(f, 'Edit: the same drawer and form as the header\'s button, as the primary',
