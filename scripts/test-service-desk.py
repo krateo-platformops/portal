@@ -877,6 +877,32 @@ def check_request_page(chart):
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
            [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
     expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
+    # Replies, by state: not enabled (kind absent), not opened yet, loading, ready with an agent and the person, refused.
+    def rep(**kw):
+        resp = {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': kw['comments']}
+        out, extras = resolve(chart, 'zendesk-request', resp, {'name': 'zr-p', 'namespace': 'acme-retail'})[0], {'name': 'zr-p', 'namespace': 'acme-retail'}
+        return out, extras
+    out, ex2 = rep(comments=Err(status(404, 'NotFound', 'the server could not find the requested resource')))
+    expect(f, 'replies: kind not served', out['replies']['state'], 'unserved')
+    out, ex2 = rep(comments=Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found')))
+    expect(f, 'replies: not opened yet, Show replies creates the object as the person', (out['replies']['state'], out['replyCreate']['name'], out['replyCreate']['requestId']), ('start', 'zr-p', 4821))
+    card = widget(chart, 'Card', 'request-replies-card', out, ex2, 'replies (start)')
+    expect(f, 'replies: start offers the button under the sentence', [i['resourceRefId'] for i in card['items']], ['request-replies-text', 'request-replies-start'])
+    btn = widget(chart, 'Button', 'request-replies-start', out, ex2, 'replies start')
+    body = btn['actions']['rest'][0]['payload']
+    expect(f, 'replies: the POST body names the configuration and the Zendesk number', (body['kind'], body['spec']['request_id'], body['spec']['configurationRef']['name']), ('ZendeskRequestComments', 4821, 'zendesk-acme'))
+    out, ex2 = rep(comments=Err(status(403, 'Forbidden', 'zendeskrequestcomments is forbidden')))
+    expect(f, 'replies: refused', out['replies']['state'], 'denied')
+    cobj = {'metadata': {'name': 'zr-p'}, 'status': {'has_more': True, 'comments': [
+        {'id': 3, 'author_id': 900, 'body': 'We rotated the pull secret.', 'public': True, 'created_at': '2026-11-14T10:00:00Z'},
+        {'id': 2, 'author_id': 5, 'body': 'internal note', 'public': False, 'created_at': '2026-11-14T09:30:00Z'},
+        {'id': 1, 'author_id': 800, 'body': 'Please look.', 'public': True, 'created_at': '2026-11-14T09:03:00Z'}]}}
+    reqo = zr('zr-p', conditions=FILED, zid=4821, zstatus='pending')
+    reqo['status']['requester_id'] = 800
+    out = resolve(chart, 'zendesk-request', {'request': reqo, 'comments': cobj}, {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
+    expect(f, 'replies: ready, newest first, the requester is You, the rest Support, internal notes left out, more said',
+           ([(i['who'], i['body']) for i in out['replies']['items']], out['replies']['hasMore']),
+           ([('Support', 'We rotated the pull secret.'), ('You', 'Please look.')], True))
     note = widget(chart, 'Button', 'request-add-note', d, ex, 'add note')
     expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled'))
     cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')

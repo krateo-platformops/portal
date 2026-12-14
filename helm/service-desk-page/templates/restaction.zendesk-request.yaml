@@ -42,6 +42,16 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: requestError
+    {{/* The request's replies, as the caller: ZendeskRequestComments of the same name, which the person creates once ("Show replies")
+         and the provider then keeps filled from Zendesk. Absent kind, absent object and refused are three different answers. */}}
+    - name: comments
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
+      path: ${ "/apis/{{ include "servicedesk.zendeskCommentsAPIVersion" . }}/namespaces/" + .namespace + "/zendeskrequestcomments/" + .name }
+      verb: GET
+      continueOnError: true
+      errorKey: commentsError
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
@@ -73,6 +83,25 @@ spec:
     | (($found | not) and ($absent | not) and (($codes | index(404)) != null or ($err | test("not found"; "i")))) as $missing
     | (($found | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
     | (if $found then ($o | requestView) else null end) as $v
+    | ((.commentsError // null) | errtext) as $cerr
+    | ((.comments // null) | if type == "array" then (.[0] // null) else . end
+       | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $cobj
+    | (($v.id // "") != "") as $hasId0
+    | ($o.status.requester_id // null) as $requester
+    | (if $found | not then { state: "none", items: [], hasMore: false }
+       elif $cobj != null then
+         ((($cobj.status.comments // null)) as $cs
+          | if $cs == null then { state: "loading", items: [], hasMore: false }
+            else { state: "ready", hasMore: (($cobj.status.has_more // false) == true),
+                   items: [ $cs[] | select((.public // true) != false)
+                            | (($requester != null and (.author_id | tostring) == ($requester | tostring))) as $mine
+                            | { who: (if $mine then "You" else "Support" end),
+                                whoKey: (if $mine then "app.service-desk.replies-you.label" else "app.service-desk.replies-agent.label" end),
+                                created: (.created_at // ""), body: ((.body // "") | tostring | cap(4000)) } ] } end)
+       elif ($cerr | test("could not find the requested resource|no matches for"; "i")) then { state: "unserved", items: [], hasMore: false }
+       elif ($cerr | test("403|forbidden"; "i")) then { state: "denied", items: [], hasMore: false }
+       elif ($cerr | test("404|not found"; "i")) then { state: (if $hasId0 then "start" else "unfiled" end), items: [], hasMore: false }
+       else { state: "unserved", items: [], hasMore: false } end) as $c_replies
     | (if $found then ((($o.metadata.annotations // {})["krateo.io/incident"] // "") | tostring | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) // "") else "" end) as $incRef
     | ($v.state // "") as $state
     | (($v.id // "") != "") as $hasId
@@ -160,6 +189,11 @@ spec:
         # The line about replies is on every request's page: replies are a later version, not a
         # state of this request.
         showReplies: $found,
+        replies: ($c_replies),
+        replyCreate: (if $found and $hasId and $c_replies.state == "start" then
+                        { apiVersion: "{{ include "servicedesk.zendeskCommentsAPIVersion" . }}", name: $n, namespace: $ns,
+                          configName: ($v.org.name // ""), configNamespace: ($v.org.namespace // ""), requestId: ($v.id | tonumber? // $v.id) }
+                      else null end),
         {{/* The journey: saved here, filed with Zendesk, and where it stands now. Times are written by the portal from the
              object (creation, Zendesk's created_at and updated_at); earlier status changes are not on the object. */}}
         timeline: (if $found then
