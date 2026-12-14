@@ -497,9 +497,6 @@ def check_row_links():
     expect(f, 'a row names its blueprint (from the labels the controller stamps), and says so only when the owner is recorded: the menu entry follows it',
            [(by[n]['hasBlueprint'], by[n]['blueprintNs'], by[n]['blueprintName']) for n in ('hub-web', 'unlabelled')],
            [(True, 'team-a', 'web-bp'), (False, '', '')])
-    down = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
-    expect(f, 'the Down cluster warning points at that cluster\'s page, in the blueprint\'s namespace', (down['show'], down['href']), (True, '/clusters/team-a/prod-us'))
-    expect(f, 'no warning, no link', fleet({'status': 'all', 'cluster': 'prod-eu'})['clusterNotice']['href'], '')
     pg = lambda ex: items(w('Flex', 'page-compositions', fleet(ex), ex))  # noqa: E731
     expect(f, 'the page mounts Open cluster under the warning only when the notice has an address', ('compositions-cluster-down-open' in pg({'status': 'all', 'cluster': 'prod-us'}), 'compositions-cluster-down-open' in pg({'status': 'all'})), (True, False))
     expect(f, 'the button goes to the notice\'s address', w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}), {'status': 'all', 'cluster': 'prod-us'})['actions']['navigate'][0]['path'], '/clusters/team-a/prod-us')
@@ -543,12 +540,15 @@ def check_cluster_filter_and_chips():
 def check_cluster_notice():
     f = []
     off = fleet()
-    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': ''})
+    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': '', 'links': []})
     expect(f, 'a Healthy cluster picked: no warning', fleet({'cluster': 'prod-eu'})['clusterNotice']['show'], False)
     one = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
-    expect(f, 'a Down cluster picked: frame 10\'s words', one,
+    expect(f, 'a Down cluster picked: frame 10\'s words', {k: one[k] for k in ('show', 'title', 'description')},
            {'show': True, 'title': 'Filtered to prod-us, which is Down',
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
+    expect(f, 'the notice links to the Down cluster\'s own page', [(l['name'], l['href'].startswith('/clusters/') and l['href'].endswith('/prod-us')) for l in one['links']], [('prod-us', True)])
+    expect(f, 'every row of a remote composition carries its cluster page', sorted({r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'prod-us'})[0].endswith('/prod-us'), True)
+    expect(f, 'a composition that runs here has no cluster page', {r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'This platform'}, {''})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
     page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))

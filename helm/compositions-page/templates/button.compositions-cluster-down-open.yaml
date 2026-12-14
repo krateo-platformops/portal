@@ -1,5 +1,5 @@
 {{/* "Open cluster", under the cluster-Down warning (CMP-4's data, CMP-2's Comp#8): the warning says statuses are stale and now says where to look. The
-     address is compositions-list's clusterNotice.href (the picked Down cluster's page, in its blueprint's namespace). Mounted by the page only when there is one. */}}
+     address is the first Down cluster's link in compositions-list's clusterNotice.links (its page, in the blueprint's namespace). Mounted by the page only when it has one. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,6 +25,6 @@ spec:
           path: /clusters
   widgetDataTemplate:
     - forPath: actions
-      expression: '${ { navigate: [ { id: "open-cluster", type: "navigate", path: (if (.clusterNotice.href // "") != "" then .clusterNotice.href else "/clusters" end) } ] } }'
+      expression: '${ { navigate: [ { id: "open-cluster", type: "navigate", path: (([ (.clusterNotice.links // [])[] | select((.href // "") != "") | .href ][0]) // "/clusters") } ] } }'
   resourcesRefs:
     items: []
