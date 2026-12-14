@@ -244,6 +244,7 @@ def main():
     al = tpl(form, s2, 'actions.rest[0].confirmation.alert')
     check('Stage 2 confirm names who is already on the list, no JSON', [i['label'] for i in al['items']], ['a'])
     check('Stage 2 confirm with nobody on the list', 'items' in tpl(form, state(rollout=PASSED), 'actions.rest[0].confirmation.alert'), False)
+    check('Stage 2 names the picked tenants in its message, from the Form\'s values', (conf2.get('messageKey'), conf2.get('messageParams')), ('app.blueprint-onboarding.expose.stage-2-confirm-message-named', {'tenants': '${tenants}'}))
     check('Stage 2 confirm is keyed', sorted(k for k in conf2 if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})

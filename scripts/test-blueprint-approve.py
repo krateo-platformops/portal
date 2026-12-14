@@ -226,6 +226,8 @@ def main():
     # --- the press asks first, in the action's own words, and lists what is approved
     conf = act.get('confirmation', {})
     check('approve confirms: what happens, that it cannot be withdrawn', (conf.get('okLabel'), 'cannot be withdrawn' in conf.get('message', ''), 'confirmAgentOnly' in act), ('Approve', True, False))
+    texpr = tpl(form, state(record=rec(metering='adapter')), 'actions.rest[0].confirmation.typeToConfirm')
+    check('approve asks for the blueprint name to be typed', texpr, {'value': NAME})
     check('approve confirm is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     alert = tpl(form, state(record=rec(metering='adapter')), 'actions.rest[0].confirmation.alert')
     check('approve confirm lists the blueprint and version, the digest, the name', [i['label'] for i in alert['items']], [f'{NAME} 1.4.2', D1[:19] + '…' + D1[-4:], f'recorded as {VIEWER}'])
