@@ -74,6 +74,24 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: compsError
+    {{/* PREREQUISITE CHECK (D3): the CustomResourceDefinitions the chart declares it needs, in */}}
+    {{/* krateo.io/requires-crds (a comma list of CRD names). One GET per name, AS THE CALLER, and a CRD counts as */}}
+    {{/* present only when it is Established. A name the caller cannot read, or that does not exist, is not in */}}
+    {{/* the answer and the page says "not found here" for it: that is all a read can tell. Ordered after */}}
+    {{/* compdefs so it never runs before the route has a name; with no name or no declaration it makes no call. */}}
+    - name: crds
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceRequiredCrds" . | nindent 10 }}
+          requiredCrds
+      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: crdsError
   {{/* NULL-SAFE. With no ?extras.name — the background prewarm resolves this RESTAction with no */}}
   {{/* route — `.entries[null]` raised "expected a string for object key but got: null" and every */}}
   {{/* widget on it failed (~670/h on krateo-057). An absent name is found: false. */}}
@@ -118,10 +136,13 @@ spec:
     | (if $inst != null and $latestVersion != "" and $instVersion != "" and (($latestVersion | withLiveVer) > ($instVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
     | (if $inst != null then ("/blueprints/" + ($inst.ns // "{{ $.Release.Namespace }}") + "/" + (if ($inst.name // "") != "" then $inst.name else $n end)) else "" end) as $blueprintHref
     | ([ $ann | to_entries[]
-         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not))
-         | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
+         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crds"))
+         | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring), state: "declared" } ]
        | sort_by(.name)) as $reqs
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
+    | ([ ((($latest.annotations // {})["krateo.io/requires-crds"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
+    | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
+          | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
     | ($listed | map(.version)) as $listedNames
     | (($listed | map(. + { listed: true }))
        + (if $inst != null and $instVersion != "" and (($listedNames | index($instVersion)) == null) then [ { version: $instVersion, digest: "", listed: false } ] else [] end)
@@ -178,9 +199,9 @@ spec:
         createHref: (if $blueprintHref == "" then "" else $blueprintHref + "/new" end),
         installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $inst != null then "app.marketplace.detail.installed-in" else "app.marketplace.detail.installed-none" end),
         installedParams: { namespace: ($inst.ns // ""), version: $instVersion },
-        prerequisites: $reqs,
-        prerequisitesKey: (if ($vers | length) == 0 then "" elif ($reqs | length) == 0 then "app.marketplace.detail.prereq-none" else "app.marketplace.detail.prereq-declared" end),
-        prerequisitesParams: { count: ($reqs | length) },
+        prerequisites: ($reqs + ([ $crdNames[] | . as $c | { name: ("CRD " + $c), range: (if (($crdsFound | index($c)) != null) then "found and Established" else "not found here" end), why: "", state: (if (($crdsFound | index($c)) != null) then "found" else "missing" end) } ])),
+        prerequisitesKey: (if ($vers | length) == 0 then "" elif ($reqs | length) > 0 then "app.marketplace.detail.prereq-declared" elif ($crdNames | length) > 0 then "app.marketplace.detail.prereq-crds" else "app.marketplace.detail.prereq-none" end),
+        prerequisitesParams: { count: (if ($reqs | length) > 0 then ($reqs | length) else ($crdNames | length) end) },
         versionRows: $versionList,
         maintainers: [ ($latest.maintainers // [])[] | objects | { text: (.name // .email // ""), note: (if (.name // "") != "" then (.email // "") else "" end) } | select(.text != "") ],
         askHref: (if ($vers | length) > 0 then

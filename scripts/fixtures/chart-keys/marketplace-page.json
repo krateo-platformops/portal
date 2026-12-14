@@ -4,6 +4,7 @@
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
+      "app.marketplace.detail.prereq-crds",
       "app.marketplace.detail.prereq-declared",
       "app.marketplace.detail.prereq-none",
       "app.marketplace.detail.version-installed",

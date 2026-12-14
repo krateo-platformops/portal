@@ -40,7 +40,7 @@ spec:
         verb: GET
       - id: list-marketplace-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-compositions
+        name: list-marketplace-detail-compositions
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
@@ -210,7 +210,7 @@ spec:
         verb: GET
       - id: list-marketplace-detail-prereqs
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-prereqs
+        name: list-marketplace-detail-prereqs
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
@@ -355,7 +355,7 @@ spec:
     items:
       - id: list-marketplace-detail-versions
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-versions
+        name: list-marketplace-detail-versions
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
@@ -364,7 +364,7 @@ spec:
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: marketplace-detail-versions
+  name: list-marketplace-detail-versions
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"

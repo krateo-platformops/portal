@@ -25,8 +25,9 @@ def comp(name, ns, status, reason):
     return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Bp', 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': '2026-01-0%dT00:00:00Z' % len(name)},
             'status': {'conditions': [{'type': 'Ready', 'status': status, 'reason': reason}]}}
 
-def detail(chart, versions, compdefs, comps='NONE', ann=None):
+def detail(chart, versions, compdefs, comps='NONE', ann=None, crds=None):
     resp = {'catalog': tbi.snapshot_catalog({'bp': [entry(v, ann) for v in versions]}), 'compdefs': {'items': compdefs}}
+    if crds is not None: resp['crds'] = crds
     if comps == 'ERROR': resp['comps'] = 'ERROR'
     elif comps != 'NONE': resp['comps'] = {'items': comps}
     return tbi.resolve(chart, 'marketplace-detail', resp, {'name': 'bp'})
@@ -54,6 +55,16 @@ def checks(chart):
     new = detail(chart, ['1.3.0'], [])
     expect('not installed', (new['installed'], new['compositionsState'], new['updateTo'], new['createHref']), (False, 'none', '', ''))
     expect('no prereqs declared', new['prerequisitesKey'], 'app.marketplace.detail.prereq-none')
+    c = detail(chart, ['1.3.0'], [], 'NONE', {'krateo.io/requires-crds': 'a.example.io, b.example.io'},
+               [{'metadata': {'name': 'a.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'True'}]}},
+                {'metadata': {'name': 'b.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'False'}]}}])
+    expect('CRD checks', [(p['name'], p['state']) for p in c['prerequisites']], [('CRD a.example.io', 'found'), ('CRD b.example.io', 'missing')])
+    expect('CRD key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-crds')
+    ra0 = chart.get('RESTAction', 'marketplace-detail')
+    cit = [s for s in ra0['spec']['api'] if s['name'] == 'crds'][0]['dependsOn']['iterator']
+    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-crds': 'a.example.io, Bad Name;x, b.example.io'})]}}
+    expect('crd iterator keeps valid names only', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'crd': 'a.example.io'}, {'crd': 'b.example.io'}])
+    expect('no declaration, no call', tbi.jq(cit, {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0')]}}}), [])
     # the step reads nothing when not installed
     ra = chart.get('RESTAction', 'marketplace-detail')
     it = [s for s in ra['spec']['api'] if s['name'] == 'comps'][0]['dependsOn']['iterator']
