@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HELM = os.path.join(HERE, '..', 'helm')
 FIXTURE = os.path.join(HELM, 'portal', 'tests', 'blueprints-catalog', 'input.default.json')
 WIDGETS = ['Button/krateo-marketplace/marketplace-ask-agentiko', 'Listy/krateo-marketplace/marketplace-category-chips',
-           'Listy/krateo-marketplace/marketplace-provider-chips', 'Listy/krateo-marketplace/marketplace-community-toggle',
+           'Listy/krateo-marketplace/marketplace-community-toggle',
            'Paragraph/krateo-marketplace/marketplace-count',
            'PageHeader/krateo-marketplace/marketplace-page-header']
 

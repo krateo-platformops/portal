@@ -23,9 +23,6 @@
     "Listy/krateo-marketplace/marketplace-community-toggle": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },
-    "Listy/krateo-marketplace/marketplace-provider-chips": {
-      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
-    },
     "PageHeader/krateo-marketplace/marketplace-page-header": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },

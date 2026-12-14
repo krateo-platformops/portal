@@ -429,7 +429,7 @@ def mark(index, certified=()):
         for v in versions:
             v.setdefault('annotations', {})['krateo.io/kind'] = 'outcome'
             if name in certified:
-                v['annotations']['krateo.io/certification'] = 'krateo-certified'
+                v['certified'] = 'true'          # a field of the CATALOG ENTRY, never a chart annotation
     return index
 mark(INDEX)
 OPS = {'entries': {'cert-manager': [{'name': 'cert-manager', 'version': '1.0.0', 'urls': ['https://charts.example/operators/cm.tgz']}]}}
@@ -615,20 +615,20 @@ check('category rule: one definition, included by both', all('def marketplaceCat
 # Type chips and category chips with counts, the keywords as one Select whose options merge the
 # keywords that pick the same charts, the order as a Select; each count is what the choice shows
 # under the OTHER filters; an old ?category=<keyword> link still filters by that keyword.
-def fxentry(name, need='', provider='', cert=False, kind='outcome'):
+def fxentry(name, need='', cert=False, kind='outcome'):
     ann = {}
     if kind: ann['krateo.io/kind'] = kind
     if need: ann['krateo.io/category'] = need
-    if provider: ann['krateo.io/provider'] = provider
-    if cert: ann['krateo.io/certification'] = 'krateo-certified'
-    return [{'name': name, 'version': '1.0.0', 'urls': [f'{BASE}/{name}-1.0.0.tgz'], 'keywords': ['x'], 'annotations': ann}]
+    e = {'name': name, 'version': '1.0.0', 'digest': 'sha256:' + name, 'urls': [f'{BASE}/{name}-1.0.0.tgz'], 'keywords': ['x'], 'annotations': ann}
+    if cert: e['certified'] = 'true'
+    return [e]
 FX = {'entries': {
-    'gcp-vm': fxentry('gcp-vm', 'virtual-machine', 'google-cloud', True),
-    'aws-vm': fxentry('aws-vm', 'virtual-machine', 'aws', True),
-    'azure-vm': fxentry('azure-vm', 'virtual-machine', 'azure'),
-    'gke': fxentry('gke', 'kubernetes-cluster', 'google-cloud', True),
-    'pg': fxentry('pg', 'database', 'aws'),
-    'single': fxentry('single', 'compute', 'aws', kind=''),          # a single-resource wrapper: not an outcome
+    'gcp-vm': fxentry('gcp-vm', 'virtual-machine', True),
+    'aws-vm': fxentry('aws-vm', 'virtual-machine', True),
+    'azure-vm': fxentry('azure-vm', 'virtual-machine'),
+    'gke': fxentry('gke', 'kubernetes-cluster', True),
+    'pg': fxentry('pg', 'database'),
+    'single': fxentry('single', 'compute', kind=''),          # a single-resource wrapper: not an outcome
     'plain': fxentry('plain', kind='')}}
 FX_OPS = {'entries': {'rds-op': [{'name': 'rds-op', 'version': '1.0.0', 'urls': ['https://charts.example/operators/rds-op.tgz'], 'keywords': ['rds']}]}}
 def fx(**extras):
@@ -650,14 +650,25 @@ def filters_checks():
           {'aws-vm': 'Krateo certified', 'azure-vm': 'Community', 'gcp-vm': 'Krateo certified', 'gke': 'Krateo certified', 'pg': 'Community'})
     check('filters: what you need chips, counted under the other filters', chips(out, 'categoryFacets'),
           [('Any', None, True), ('Virtual machine', 3, False), ('Database', 1, False), ('Kubernetes cluster', 1, False)])
-    check('filters: where chips', chips(out, 'providerFacets'), [('Any', None, True), ('Aws', 2, False), ('Google cloud', 2, False), ('Azure', 1, False)])
     check('filters: the toggle is on', [(c['label'], c['active'], qs_of(c['route'])) for c in out['communityToggle']], [('Include community', True, ('/marketplace', []))])
-    out = fx(community='1', category='virtual-machine', provider='aws')
-    check('filters: need and provider compose', [c['name'] for c in out['cards']], ['aws-vm'])
-    check('filters: a chip counts under the other filters, not its own', chips(out, 'providerFacets')[0:3], [('Any', None, False), ('Aws', 1, True), ('Google cloud', 1, False)])
+    out = fx(community='1', category='virtual-machine')
+    # CERTIFICATION: certified is a field of the catalog entry; an annotation does not certify; Approved here needs the onboarding evidence at the entry's digest.
+    ann_only = fxentry('ann-only', 'database'); ann_only[0]['annotations']['krateo.io/certification'] = 'krateo-certified'
+    check('certification: an annotation does not certify', [c['certLabel'] for c in fx(catalog={'entries': {'ann-only': ann_only}}, community='1')['cards']], ['Community'])
+    dg = 'sha256:azure-vm'
+    rec = {'name': 'blueprint-record-azure-vm', 'data': {'chart.digest': dg, 'chart.by': 'ann', 'validated.digest': dg, 'approved.by': 'bo', 'approved.digest': dg}}
+    ro = {'azure-vm.last-test': 'Passed', 'azure-vm.tested-digest': dg}
+    inst = [{'name': 'azure-vm', 'ns': 'team', 'version': '1.0.0', 'repo': '', 'url': 'oci://ghcr.io/x/charts/azure-vm'}]
+    lab = lambda **kw: {c['name']: c['certLabel'] for c in fx(community='1', **kw)['cards']}['azure-vm']
+    check('certification: Approved here from the onboarding evidence, installed', lab(records=[rec], rollout=ro, compdefs=inst), 'Approved here')
+    check('certification: not installed -> Community', lab(records=[rec], rollout=ro), 'Community')
+    check('certification: evidence at another digest -> Community', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x'}))], rollout=ro, compdefs=inst), 'Community')
+    check('certification: the evidence unreadable -> Community', lab(compdefs=inst), 'Community')
+    check('certification: Approved here is shown without Include community', 'azure-vm' in [c['name'] for c in fx(records=[rec], rollout=ro, compdefs=inst)['cards']], True)
+    check('filters: need filters the cards', [c['name'] for c in out['cards']], ['aws-vm', 'azure-vm', 'gcp-vm'])
     check('filters: a chip route keeps the other filters', qs_of(next(c['route'] for c in out['categoryFacets'] if c['label'] == 'Database')),
-          ('/marketplace', ['category=database', 'community=1', 'provider=aws']))
-    check('filters: the toggle route keeps the filters and turns it off', qs_of(out['communityToggle'][0]['route']), ('/marketplace', ['category=virtual-machine', 'provider=aws']))
+          ('/marketplace', ['category=database', 'community=1']))
+    check('filters: the toggle route keeps the filters and turns it off', qs_of(out['communityToggle'][0]['route']), ('/marketplace', ['category=virtual-machine']))
     check('filters: no outcome in the catalog -> the reason, not an empty page', (fx(catalog={'entries': {'plain': FX['entries']['plain']}})['countKey'],
           fx(catalog={'entries': {'plain': FX['entries']['plain']}})['countParams']), ('app.marketplace.grid.empty-no-outcome', {'other': 2}))
     check('filters: every outcome community and the toggle off -> says so', (fx(catalog={'entries': {'pg': FX['entries']['pg']}})['countKey'],
@@ -670,14 +681,14 @@ def filters_checks():
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the toolbar, filters left and search right',
           [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
-    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-category-chips', 'marketplace-provider-chips', 'marketplace-community-toggle'])
+    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-category-chips', 'marketplace-community-toggle'])
     check('filters: no keyword select, no type chips', [d['metadata']['name'] for d in mpage if d['metadata']['name'] in ('marketplace-keyword', 'marketplace-source-toggle')], [])
     header = named(mpage, 'PageHeader', 'marketplace-page-header')['spec']
     check('filters: no count beside the title', [t['forPath'] for t in header.get('widgetDataTemplate') or [] if t['forPath'] in ('counter', 'counterLabel')], [])
     grid_t = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
     check('grid: the tile is tinted by what you need, gray otherwise, never red',
           (grid_t['color']['value'], sorted(grid_t['color']['map']), grid_t['color']['default'], 'red' in grid_t['color']['map'].values()),
-          ('{categoryKey}', ['database', 'environment', 'kubernetes-cluster', 'storage', 'virtual-machine'], 'gray', False))
+          ('{categoryKey}', ['database', 'environment', 'kubernetes-cluster', 'network', 'storage', 'virtual-machine'], 'gray', False))
     check('grid: one verb, no Details button', [a['actionId'] for a in grid_t['rowActions']], ['install'])
     rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
     check('grid: each row carries its need as the tint key', all(r.get('categoryKey') == c.get('need', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
@@ -685,7 +696,7 @@ def filters_checks():
     check('filters: every widget over the catalog partitions by every filter',
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
-          {n: ['category', 'community', 'provider', 'q', 'sort'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-provider-chips',
+          {n: ['category', 'community', 'q', 'sort'] for n in ('marketplace-grid', 'marketplace-category-chips',
                                                                          'marketplace-community-toggle', 'marketplace-count', 'marketplace-page-header', 'marketplace-ask-agentiko')})
 
 

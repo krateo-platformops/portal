@@ -39,6 +39,23 @@ spec:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    {{/* THE ONBOARDING EVIDENCE for Approved here, read as the caller (see _approved.tpl); a caller who may not read it sees Community. */}}
+    - name: records
+      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
+    - name: rollout
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -62,6 +79,7 @@ spec:
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     # A /marketplace link with these params, each value @uri-encoded, the empty ones left out.
     def qstr($p): ([ $p | to_entries[] | select(.value != null and .value != "") | (.key + "=" + (.value | tostring | @uri)) ] | join("&")) as $s
       | (if $s == "" then "/marketplace" else "/marketplace?" + $s end);
@@ -85,6 +103,8 @@ spec:
     # withLive first: the live index's newly published blueprints join the catalog (_catalog.tpl).
     withLive
     | (.compdefs // []) as $cds
+    | (.records // []) as $recs
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     # ?category= is one of the eight categories (portal.marketplaceCategoryDefs), any case.
     # ?keyword= is one keyword, exact. AN OLD LINK — ?category=<keyword>, as Ask Agentiko and
     # global search wrote them before the categories — keeps working: a ?category= that is not one
@@ -138,19 +158,16 @@ spec:
               # link); empty strings when not installed.
               installedNs: ($match.ns // ""),
               installedName: ($match.name // ""),
-              # OUTCOME (MKT-1): a chart is a result a person shops for when its newest entry declares
-              # krateo.io/kind: outcome. Nothing is inferred from what it renders. NEED is its closed
-              # krateo.io/category (what you need: virtual-machine, database, ...), PROVIDER its
-              # krateo.io/provider when it names one, CERT its certification level: krateo-certified when
-              # krateo.io/certification says so, else community. "Approved here" is a per-registered-blueprint
-              # record and is not read by the grid.
+              # OUTCOME (MKT-1, charts PUBLISHING.md rules 17-22): a chart is a result a person shops for when its newest entry
+              # declares krateo.io/kind: outcome; nothing is inferred from what it renders. NEED is its closed krateo.io/category.
+              # CERT: krateo when the CATALOG ENTRY says certified "true" (written at each rebuild after the attestation is verified;
+              # absent is not certified; never read from an annotation), approved when the onboarding evidence says Approved here at
+              # this entry's digest (approvedHere, _approved.tpl), else community.
               outcome: (((.annotations // {})["krateo.io/kind"] // "") == "outcome"),
               need: (((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase),
               needLabel: (((.annotations // {})["krateo.io/category"] // "") | tostring | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
-              provider: (((.annotations // {})["krateo.io/provider"] // "") | tostring | ascii_downcase),
-              providerLabel: (((.annotations // {})["krateo.io/provider"] // "") | tostring | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
-              cert: (if ((.annotations // {})["krateo.io/certification"] // "") == "krateo-certified" then "krateo" else "community" end),
-              certLabel: (if ((.annotations // {})["krateo.io/certification"] // "") == "krateo-certified" then "Krateo certified" else "Community" end),
+              cert: (if ((.certified // "") | tostring) == "true" then "krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "approved" else "community" end),
+              certLabel: (if ((.certified // "") | tostring) == "true" then "Krateo certified" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" else "Community" end),
               # at-a-glance "already installed" glyph on the tile (reuses the Listy status channel);
               # empty icon when not installed -> the card renders no glyph (exception-only badge).
               installedIcon: (if $match != null then "fa-circle-check" else "" end),
@@ -170,13 +187,11 @@ spec:
     # The facets a card passes, one boolean each, so a facet's counts can leave out its own
     # selection: a chip counts the cards it would show with the OTHER filters as they are.
     | ((.community // "") == "1") as $community
-    | ((.provider // "") | tostring | ascii_downcase) as $provSel
     | (((.category // "") | tostring | ascii_downcase)) as $needSel
     | ( [ $cards[] | . + { pass: {
             outcome: .outcome,
-            cert: ($community or .cert == "krateo"),
+            cert: ($community or .cert != "community"),
             need: ($needSel == "" or $needSel == "all" or .need == $needSel),
-            provider: ($provSel == "" or $provSel == "all" or .provider == $provSel),
             q: ($ql == ""
                 or (.name | ascii_downcase | contains($ql))
                 or (.description | ascii_downcase | contains($ql))
@@ -185,12 +200,12 @@ spec:
     # rendered grid stay in sync (the head-stat reflects what is shown, never a fabricated total).
     | ( [ $faceted[] | select(.pass | all(.[]; .)) | del(.pass) ] ) as $shown
     # Every link keeps the other params (linkWith: this page's params with one replaced).
-    | {category: (if $needSel == "all" then "" else $needSel end), provider: (if $provSel == "all" then "" else $provSel end),
+    | {category: (if $needSel == "all" then "" else $needSel end),
        community: (if $community then "1" else "" end), q: $q, sort: (if $sort == "name" then "" else $sort end)} as $params
     | ([ $cards[] | select(.outcome) ]) as $outcomes
     | (($cards | length) - ($outcomes | length)) as $otherEntries
-    | ([ $outcomes[] | select(.cert != "krateo") ] | length) as $communityTotal
-    | (if $community then 0 else ([ $faceted[] | select(passBut("cert")) | select(.outcome and .cert != "krateo") ] | length) end) as $communityHidden
+    | ([ $outcomes[] | select(.cert == "community") ] | length) as $communityTotal
+    | (if $community then 0 else ([ $faceted[] | select(passBut("cert")) | select(.outcome and .cert == "community") ] | length) end) as $communityHidden
     | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" else empty end),
          (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" else empty end) ]) as $indexErrors
     | (if (.compdefsError | failed) then (.compdefsError | errCause) else "" end) as $installError
@@ -214,7 +229,6 @@ spec:
     | {
         askHref: (qstr($params) | . + (if test("\\?") then "&" else "?" end) + "ask=" + ($prompt | @uri)),
         selectedCategory: (if $needSel == "" then "all" else $needSel end),
-        selectedProvider: (if $provSel == "" then "all" else $provSel end),
         selectedSort: $sort,
         total: ($cards | length),
         count: ($shown | length),
@@ -233,14 +247,6 @@ spec:
               | map(select(.count > 0 or .active)) ) as $chips
           | if ($chips | length) == 0 then []
             else [ {key: "all", label: "Any", labelKey: "app.marketplace.grid.any", active: ($needSel == "" or $needSel == "all"), route: linkWith($params; "category"; "")} ] + $chips end ),
-        # WHERE chips: the same, over krateo.io/provider.
-        providerFacets: ( [ $faceted[] | select(passBut("provider")) ] as $base
-          | ( [ $outcomes[] | .provider | select(. != "") ] | group_by(.) | map({key: .[0], total: length}) | sort_by(-.total, .key)
-              | map(.key as $k | {key: $k, label: (([ $outcomes[] | select(.provider == $k) | .providerLabel ] | first) // $k), count: ([ $base[] | select(.provider == $k) ] | length),
-                                  active: ($k == $provSel), route: linkWith($params; "provider"; $k)})
-              | map(select(.count > 0 or .active)) ) as $chips
-          | if ($chips | length) == 0 then []
-            else [ {key: "all", label: "Any", labelKey: "app.marketplace.grid.any", active: ($provSel == "" or $provSel == "all"), route: linkWith($params; "provider"; "")} ] + $chips end ),
         # The INCLUDE COMMUNITY toggle, one chip: solid when on. Shown only when some outcome is a community one.
         communityToggle: (if $communityTotal == 0 then [] else [ { key: "community", label: "Include community", labelKey: "app.marketplace.grid.include-community", active: $community,
                            route: linkWith($params; "community"; (if $community then "" else "1" end)) } ] end),

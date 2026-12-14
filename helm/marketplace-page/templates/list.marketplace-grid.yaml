@@ -18,7 +18,7 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   {{/* `spotlight` = a global-search catalog hit's hand-off (?spotlight=<name>): the */}}
   {{/* catalog RA sorts that card first + stamps its status glyph (orange star). */}}
-  keyExtras: [category, provider, community, q, sort, spotlight]
+  keyExtras: [category, community, q, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -80,6 +80,7 @@ spec:
           kubernetes-cluster: blue
           database: violet
           storage: slate
+          network: cyan
           environment: magenta
         default: gray
       {{/* "Installed" badge (top-right of the tile) — a SUBTLE green check that appears ONLY when this */}}

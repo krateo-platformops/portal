@@ -19,19 +19,12 @@ spec:
       - listies
     items:
       - resourceRefId: marketplace-category-chips
-      - resourceRefId: marketplace-provider-chips
       - resourceRefId: marketplace-community-toggle
   resourcesRefs:
     items:
       - id: marketplace-category-chips
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-category-chips
-        namespace: {{ $.Values.namespace }}
-        resource: listies
-        verb: GET
-      - id: marketplace-provider-chips
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-provider-chips
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
