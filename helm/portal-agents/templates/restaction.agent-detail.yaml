@@ -575,6 +575,7 @@ spec:
         # clipboard for the person to send to their platform admin.
         journey: {
           awaiting: $awaiting,
+          created: ($md.creationTimestamp // ""),
           createdBy: ($ann["krateo.io/created-by"] // ""),
           registered: ( if $awaiting then "waiting" elif $regBroken then "partial" else "done" end ),
           reachable: ( if $regBroken then "blocked" else "done" end ),
