@@ -1394,6 +1394,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
+      # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
+      - name: Marketplace entry page, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-marketplace-entry.py
+
       # The Access card's gate lives in composition-detail's `access` object, so this runs that
       # filter over every state in the approved mockup, plus the gate's edges.
       - name: Composition Access card, over the chart's own jq

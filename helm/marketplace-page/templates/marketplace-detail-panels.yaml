@@ -403,6 +403,7 @@ spec:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
+    type: default
     label: Update
     labelKey: app.marketplace.detail.update-to
     size: middle
