@@ -80,28 +80,42 @@ def check_a_controller_is_registered_not_installed(chart):
     return f
 
 
-def check_prerequisites_are_listed_as_declared_and_not_checked(chart):
+def dep(name, chart_label=None, version=None):
+    labels = {'app.kubernetes.io/name': name}
+    if chart_label: labels['helm.sh/chart'] = chart_label
+    if version: labels['app.kubernetes.io/version'] = version
+    return {'metadata': {'name': name, 'namespace': 'krateo-system', 'labels': labels}}
+
+
+def prereq_notice(out):
+    return [n for n in out['notices'] if n.get('titleKey') == 'app.marketplace.install.prereq-summary']
+
+
+def formdef_c(chart, name, blueprints, components=None, crds=None, failed=False):
+    resp = copy.deepcopy(tbi.MERGED)
+    resp['catalog'] = tbi.snapshot_catalog(blueprints)
+    if crds is not None: resp['crds'] = crds
+    resp['components'] = 'ERROR' if failed else ([{'items': components}] if components is not None else None)
+    if resp['components'] is None: del resp['components']
+    return tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': name})
+
+
+def check_component_ranges_are_checked_as_the_caller(chart):
     f = []
-    ann = {'krateo.io/requires-oasgen-provider': '>= 0.67.0',
-           'krateo.io/requires-oasgen-provider-reason': 'the generated CRDs need it',
-           'krateo.io/requires-keycloak-config-kog': '>= 0.16.0',
-           'krateo.io/requires-crd': 'a.example.io',      # checked on the entry page, never a component range
-           
-           'krateo.io/maturity': 'stable', 'krateo.io/category': 'application'}
-    out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
-    prereq = [n for n in out['notices'] if n.get('titleKey') == 'app.marketplace.install.prereq-declared']
-    if len(prereq) != 1:
-        return [f'expected one prerequisites notice, got {len(prereq)}: {out["notices"]}']
-    n = prereq[0]
-    expect(f, 'count param', n['titleParams'], {'count': 2})
-    expect(f, 'lines', n['description'],
-           ['keycloak-config-kog: >= 0.16.0', 'oasgen-provider: >= 0.67.0 (the generated CRDs need it)'])
-    if 'not checked' not in n['title']:
-        f.append(f'the title does not say they are not checked: {n["title"]!r}')
-    one = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-oasgen-provider': '>= 1'})]})
-    title = [n['title'] for n in one['notices'] if 'prerequisite' in n['title']][0]
-    if not title.startswith('1 prerequisite is '):
-        f.append(f'singular wording: {title!r}')
+    ann = {'krateo.io/requires-oasgen-provider': '>= 0.67.0', 'krateo.io/requires-oasgen-provider-reason': 'the generated CRDs need it',
+           'krateo.io/requires-keycloak-config-kog': '>= 0.16.0', 'krateo.io/requires-oasgen-provider-crd': '>= 9', 'krateo.io/maturity': 'stable'}
+    deps = [dep('oasgen-provider', 'oasgen-provider-0.70.1'), dep('keycloak-config-kog', 'keycloak-config-kog-0.9.0')]
+    out = formdef_c(chart, 'bp', {'bp': [entry('bp', ann)]}, deps)
+    [n] = prereq_notice(out)
+    expect(f, 'counts', n['titleParams'], {'met': 1, 'notmet': 1, 'notfound': 0, 'unreadable': 0, 'declared': 1})
+    expect(f, 'warning when one is not met', n['type'], 'warning')
+    expect(f, 'lines say what was found', n['description'],
+           ['keycloak-config-kog: >= 0.16.0 · not met, found 0.9.0', 'oasgen-provider: >= 0.67.0 · met, found 0.70.1 (the generated CRDs need it)', 'oasgen-provider-crd: >= 9 · declared, not checked'])
+    nf = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, [])
+    expect(f, 'no Deployment -> not found here', prereq_notice(nf)[0]['titleParams']['notfound'], 1)
+    bad = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, failed=True)
+    expect(f, 'a refused list -> could not be read, info not warning', (prereq_notice(bad)[0]['titleParams']['unreadable'], prereq_notice(bad)[0]['type']), (1, 'info'))
+    expect(f, 'the install is never blocked', out['schemaSpec']['required'][:2], ['name', 'namespace'])
     return f
 
 
@@ -138,12 +152,11 @@ def check_required_crds_are_checked_as_the_caller(chart):
     est = lambda n, ok: {'metadata': {'name': n}, 'status': {'conditions': [{'type': 'Established', 'status': 'True' if ok else 'False'}]}}
     bp = {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, b.example.io'})]}
     out = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', False)])
-    n = [x for x in out['notices'] if x.get('titleKey', '').startswith('app.marketplace.install.crds-')]
-    expect(f, 'one CRD notice, warning when one is missing', [(x['titleKey'], x['type'], x['titleParams'], x['description']) for x in n],
-           [('app.marketplace.install.crds-missing', 'warning', {'missing': 1, 'total': 2}, ['CRD a.example.io: found and Established', 'CRD b.example.io: not found here'])])
-    expect(f, 'the install is not blocked', out['schemaSpec']['required'][:2], ['name', 'namespace'])
+    [n] = prereq_notice(out)
+    expect(f, 'one notice, a warning when one CRD is missing', (n['type'], n['titleParams'], n['description']),
+           ('warning', {'met': 1, 'notmet': 0, 'notfound': 1, 'unreadable': 0, 'declared': 0}, ['CRD a.example.io: found and Established', 'CRD b.example.io: not found here']))
     ok = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', True)])
-    expect(f, 'all met', [x['titleKey'] for x in ok['notices'] if 'crds-' in x.get('titleKey', '')], ['app.marketplace.install.crds-met'])
+    expect(f, 'all met is info', (prereq_notice(ok)[0]['type'], prereq_notice(ok)[0]['titleParams']['met']), ('info', 2))
     expect(f, 'a declared CRD is not also "none declared"', [x['titleKey'] for x in ok['notices'] if 'prereq-none' in x.get('titleKey', '')], [])
     it = chart.get('RESTAction', 'blueprint-install-formdef')['spec']['api']
     cit = [x for x in it if x['name'] == 'crds'][0]['dependsOn']['iterator']
@@ -188,7 +201,7 @@ def check_the_cluster_notices_follow_the_intro(chart):
 
 
 CHECKS = [check_the_summary_says_what_installing_does, check_a_controller_is_registered_not_installed,
-          check_prerequisites_are_listed_as_declared_and_not_checked, check_no_declaration_is_said_and_not_guessed,
+          check_component_ranges_are_checked_as_the_caller, check_no_declaration_is_said_and_not_guessed,
           check_what_a_composition_creates_comes_from_the_annotation, check_required_crds_are_checked_as_the_caller, check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
 
 

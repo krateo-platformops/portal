@@ -7,8 +7,6 @@
       "app.marketplace.install.cluster-left-out-unknown",
       "app.marketplace.install.clusters-left-out-more",
       "app.marketplace.install.clusters-unreadable",
-      "app.marketplace.install.crds-met",
-      "app.marketplace.install.crds-missing",
       "app.marketplace.install.creates",
       "app.marketplace.install.field-chart-name",
       "app.marketplace.install.field-chart-source",
@@ -23,8 +21,8 @@
       "app.marketplace.install.field-namespace-blueprint",
       "app.marketplace.install.field-namespace-controller",
       "app.marketplace.install.field-target-cluster",
-      "app.marketplace.install.prereq-declared",
       "app.marketplace.install.prereq-none",
+      "app.marketplace.install.prereq-summary",
       "app.marketplace.install.summary-blueprint",
       "app.marketplace.install.summary-controller"
     ],

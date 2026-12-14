@@ -42,6 +42,26 @@ spec:
     {{/* The live blueprints index (marketplace.liveIndex): the pre-fill for a card the marketplace */}}
     {{/* grid shows from it (withLive, _catalog.tpl), which neither index above carries yet. */}}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked AS THE CALLER against the Deployments a Helm install leaves (label */}}
+    {{/* app.kubernetes.io/name=<component>, version from helm.sh/chart): _required-components.tpl, the entry page's read. */}}
+    - name: components
+      dependsOn:
+        name: namespaces
+        iterator: >-
+          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceComponentDefs" . | nindent 10 }}
+          requiredComponents
+      path: ${ "/apis/apps/v1/deployments?labelSelector=app.kubernetes.io%2Fname%3D" + .component }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: componentsError
+      userAccessFilter:
+        verb: list
+        group: apps
+        resource: deployments
+        namespaceFrom: .metadata.namespace
     {{/* PREREQUISITE CHECK: the CRDs the chart declares in krateo.io/requires-crd (see _required-crds.tpl), one GET each AS THE */}}
     {{/* CALLER, present only when Established; the same read as the entry page's. No name or no declaration, no call. */}}
     - name: crds
@@ -106,6 +126,7 @@ spec:
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
@@ -181,7 +202,11 @@ spec:
     | ([ $ann | to_entries[]
          | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crd"))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
-       | sort_by(.name)) as $reqs
+       | sort_by(.name)) as $reqs0
+    | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
+    | (((.componentsError // null) | . != null and . != [] and . != "")) as $componentsFailed
+    | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not) and .name != "target") ]; $deployments; $componentsFailed)) as $checked
+    | ($reqs0 | map(. as $r | (([ $checked[] | select(.name == $r.name) ] | first) // ($r + { state: "declared", found: [] })))) as $reqs
     # WHAT ONE COMPOSITION CREATES, from krateo.io/creates (charts PUBLISHING.md rule 20): one line per kind,
     # `<count> <group>/<Kind>`, stamped at publish and never authored. ABSENT is UNKNOWN, never zero: with no
     # annotation the notice above keeps saying it is known once installed.
@@ -201,19 +226,18 @@ spec:
                    description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)
        + (if $bUrl != "" or $entry == null then []
           elif ($reqs | length) == 0 and ($crdRows | length) == 0 then [ { type: "info", title: "This blueprint declares no prerequisites.", titleKey: "app.marketplace.install.prereq-none" } ]
-          elif ($reqs | length) == 0 then []
-          else [ { type: "info",
-                   title: (($reqs | length | tostring) + (if ($reqs | length) == 1 then " prerequisite is" else " prerequisites are" end) + " declared by this blueprint. They are not checked from here."),
-                   titleKey: "app.marketplace.install.prereq-declared",
-                   titleParams: { count: ($reqs | length) },
-                   description: [ $reqs[] | .name + ": " + .range + (if .why != "" then " (" + .why + ")" else "" end) ] } ] end)
-       + (if $bUrl != "" or $entry == null or ($crdRows | length) == 0 then []
-          else ([ $crdRows[] | select(.range == "not found here") ] | length) as $miss
-            | [ { type: (if $miss > 0 then "warning" else "info" end),
-                  title: (if $miss > 0 then (($miss | tostring) + " of " + ($crdRows | length | tostring) + " required CRDs are not found here. You can still install; it will not work until they exist.") else "All required CRDs are present and Established." end),
-                  titleKey: (if $miss > 0 then "app.marketplace.install.crds-missing" else "app.marketplace.install.crds-met" end),
-                  titleParams: { missing: $miss, total: ($crdRows | length) },
-                  description: [ $crdRows[] | .name + ": " + .range ] } ] end)) as $intro
+          else ([ $reqs[] | select(.state == "met") ] | length) as $met
+            | ([ $reqs[] | select(.state == "notmet") ] | length) as $notmet
+            | (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdRows[] | select(.range == "not found here") ] | length)) as $notfound
+            | ([ $reqs[] | select(.state == "unreadable") ] | length) as $unreadable
+            | ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length) as $declared
+            | ([ $crdRows[] | select(.range != "not found here") ] | length) as $crdok
+            | [ { type: (if ($notmet + $notfound) > 0 then "warning" else "info" end),
+                  title: ("Prerequisites: " + ($met + $crdok | tostring) + " met, " + ($notmet | tostring) + " not met, " + ($notfound | tostring) + " not found here, " + ($unreadable | tostring) + " could not be read, " + ($declared | tostring) + " declared and not checked. You can still install."),
+                  titleKey: "app.marketplace.install.prereq-summary",
+                  titleParams: { met: ($met + $crdok), notmet: $notmet, notfound: $notfound, unreadable: $unreadable, declared: $declared },
+                  description: ([ $reqs[] | .name + ": " + .range + (if .state == "met" then " · met, found " + (.found | join(", ")) elif .state == "notmet" then " · not met, found " + (.found | join(", ")) elif .state == "notfound" then " · not found here" elif .state == "unreadable" then " · could not be read" elif .state == "unparsed" then " · range not understood" else " · declared, not checked" end) + (if .why != "" then " (" + .why + ")" else "" end) ]
+                                + [ $crdRows[] | .name + ": " + .range ]) } ] end)) as $intro
     # THE CLUSTERS LEFT OUT, one notice each so every sentence is a catalog key with its cluster as a parameter (a notice's
     # description lines cannot carry keys). The reason core-provider gave stays verbatim behind Details. More than eight: one
     # notice says how many more.
