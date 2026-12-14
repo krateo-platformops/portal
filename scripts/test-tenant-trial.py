@@ -95,16 +95,22 @@ def main():
                    'creditWindowEnd': 'windowEnd', 'creditSpentUsd': 'spentUsd', 'creditSpendUsd': 'spendUsd', 'creditUsedUsd': 'usedUsd', 'spendUsd': 'spendUsd',
                    'spentUsd': 'spentUsd', 'spend': 'spend'}
 
+    def credit_cm(entry):
+        """The mirrored ConfigMap's data: flat string keys, always present, "" = n/a (selfservice#151)."""
+        flat = {'metered': 'true', 'state': 'active', 'reason': '', 'allowanceUsd': '', 'windowEnd': '', 'suspendedUntil': ''}
+        flat.update({k: str(v) for k, v in entry.items()})
+        return {'data': flat}
+
     def trial(data=None, error=False):
         """The trial ConfigMap's keys go to `trialCm`; the credit keys (named as the old ConfigMap named them, so the cases below read as before) go,
-        as the tenant's credit entry, into the mirrored credit ConfigMap's `credit` key, as JSON."""
+        as the tenant's credit entry, into the mirrored credit ConfigMap's flat keys."""
         if data is None:
             return jq(ra['spec']['filter'], {'trialError': {'code': 404}})
         plain = {k: v for k, v in data.items() if k not in CREDIT_KEYS and k != 'spend'}
         entry = {CREDIT_KEYS[k]: v for k, v in data.items() if k in CREDIT_KEYS}
         cm = {'trialCm': {'data': plain}}
         if entry:
-            cm['creditCm'] = {'data': {'credit': json.dumps(entry)}}
+            cm['creditCm'] = credit_cm(entry)
         return jq(ra['spec']['filter'], cm)
 
     def rows(out, now, tz='UTC'):
@@ -156,8 +162,7 @@ def main():
     for label, extra in [
             ('creditState active', {'creditState': 'active', 'creditAllowanceUsd': '7.50'}),
             ('active with a stale reason and date', {'creditState': 'active', 'creditReason': 'monthly_limit', 'creditSuspendedUntil': '2027-01-05T00:00:00Z'}),
-            ('an empty creditState', {'creditState': ''}),
-            ('an unknown creditState', {'creditState': 'paused'})]:
+            ('an empty creditState', {'creditState': ''})]:  # an unknown state is a stated failure now: see the credit-source cases below
         check(f'{label}: nothing at all, the same result as without credit', trial({**base, **extra}), plain)
         check(f'{label}: no row beyond the countdown', len(rows(trial({**base, **extra}), '2026-12-02T10:00:00+00:00')), 1)
     check('a standard tenant without credit keys and without expiresAt: no card', trial({'plan': 'standard'}), {'trial': None})
@@ -231,16 +236,22 @@ def main():
     check('the Listy reads name, icon, colour and description from the row', (tpl['primaryText'], tpl['icon'], tpl['color'], tpl['description']),
           ('{name}', '{icon}', {'value': '{color}', 'default': 'blue'}, '{description}'))
 
-    # THE SOURCE MOVED: the child's own credit ConfigMap (mirrored from the host), not tenant-trial's credit* keys.
+    # THE SOURCE MOVED: the child's own credit ConfigMap (mirrored from the host), flat keys, not tenant-trial's credit* keys.
     path = [t for t in ra['spec']['api'] if t['name'] == 'creditCm'][0]
-    check('the credit is read from the mirrored ConfigMap of this namespace, as the caller, never a Secret', (path['verb'], path['path'].endswith('/configmaps/tenant-credit'), 'secrets' in path['path']), ('GET', True, False))
+    check('the credit is read from tenant-credit in krateo-system, as the caller, never a Secret', (path['verb'], path['path'], 'secrets' in path['path']), ('GET', '/api/v1/namespaces/krateo-system/configmaps/tenant-credit', False))
+    base = {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z'}}}
+    nocredit = {'trial': {'expiresAt': '2026-12-09T10:00:00Z', 'warnFrom': '2026-12-07T10:00:00Z', 'plan': 'trial'}}
     old = jq(ra['spec']['filter'], {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}}})
-    check('the old credit keys in tenant-trial are ignored: no credit row, and no note (nothing was refused)', old, {'trial': {'expiresAt': '2026-12-09T10:00:00Z', 'warnFrom': '2026-12-07T10:00:00Z', 'plan': 'trial'}})
-    ok = jq(ra['spec']['filter'], {'creditCm': {'data': {'credit': json.dumps({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': 40, 'windowEnd': '2027-01-01T00:00:00Z', 'spentUsd': 40})}}})
+    check('the old credit keys in tenant-trial are ignored: no credit row, no note', old, nocredit)
+    ok = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40', 'windowEnd': '2027-01-01T00:00:00Z'})})
     check('a suspended entry: the same credit shape as before, no spend', ok, {'trial': None, 'credit': {'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40.00', 'suspendedUntil': '2027-01-01T00:00:00Z'}})
-    check('an active entry: no credit row, no note', jq(ra['spec']['filter'], {'creditCm': {'data': {'credit': json.dumps({'state': 'active'})}}}), {'trial': None})
-    for label, d, note in [('absent (404)', {'creditError': {'code': 404}}, 'absent'), ('refused (403)', {'creditError': {'code': 403}}, 'refused'),
-                           ('unreadable (500)', {'creditError': {'code': 500}}, 'unreadable'), ('not JSON', {'creditCm': {'data': {'credit': '{nope'}}}, 'malformed')]:
+    ex = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.5'})})
+    check('trial_exhausted: allowance, no date', ex['credit'], {'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.50', 'suspendedUntil': None})
+    for label, d in [('an active entry', {'creditCm': credit_cm({'state': 'active'})}), ('an unmetered entry (metered false, state active, the rest empty)', {'creditCm': credit_cm({'metered': 'false'})}),
+                     ('a MISSING ConfigMap (404) means active', {'creditError': {'code': 404}}), ('no credit stage output at all', {})]:
+        check(f'{label}: no credit row and NO note', jq(ra['spec']['filter'], d), {'trial': None})
+    for label, d, note in [('refused (403)', {'creditError': {'code': 403}}, 'refused'), ('unreadable (500)', {'creditError': {'code': 500}}, 'unreadable'),
+                           ('an unknown state', {'creditCm': credit_cm({'state': 'paused'})}, 'malformed')]:
         got = jq(ra['spec']['filter'], d)
         check(f'credit {label}: no credit row, and the reason is stated', ('credit' in got, got.get('creditNote')), (False, note))
 
