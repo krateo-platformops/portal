@@ -1,13 +1,49 @@
 {
+  "emitted": {
+    "RESTAction/marketplace-detail": [
+      "app.marketplace.detail.installed-in",
+      "app.marketplace.detail.installed-none",
+      "app.marketplace.detail.installed-unknown",
+      "app.marketplace.detail.prereq-declared",
+      "app.marketplace.detail.prereq-none",
+      "app.marketplace.detail.version-installed",
+      "app.marketplace.detail.version-latest",
+      "app.marketplace.detail.version-latest-installed"
+    ]
+  },
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
     },
+    "Button/marketplace-detail-action": {
+      "label": [
+        "app.marketplace.detail.create-composition",
+        "app.marketplace.detail.install-blueprint"
+      ]
+    },
     "Button/marketplace-detail-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
     },
+    "Button/marketplace-detail-compositions-link": {
+      "label": "app.marketplace.detail.comps-all"
+    },
+    "Button/marketplace-detail-update": {
+      "label": "app.marketplace.detail.update-to"
+    },
     "Card/card-marketplace-detail-about": {
       "title": "app.marketplace.detail.about-title"
+    },
+    "Card/card-marketplace-detail-cert": {
+      "title": "app.marketplace.detail.cert-title"
+    },
+    "Card/card-marketplace-detail-installed": {
+      "title": "app.marketplace.detail.installed-title"
+    },
+    "Card/card-marketplace-detail-prereqs": {
+      "title": "app.marketplace.detail.prereq-title"
+    },
+    "Card/card-marketplace-detail-versions": {
+      "title": "app.marketplace.detail.versions-title"
     },
     "Form/blueprint-install": {
       "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
@@ -22,6 +58,33 @@
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",
       "title": "app.marketplace.header.title"
+    },
+    "Paragraph/marketplace-detail-cert-approved": {
+      "text": [
+        "app.marketplace.detail.cert-approved-installed",
+        "app.marketplace.detail.cert-approved-new"
+      ]
+    },
+    "Paragraph/marketplace-detail-cert-krateo": {
+      "text": [
+        "app.marketplace.detail.cert-krateo"
+      ]
+    },
+    "Paragraph/marketplace-detail-compositions-note": {
+      "text": [
+        "app.marketplace.detail.comps-empty",
+        "app.marketplace.detail.comps-failed"
+      ]
+    },
+    "Paragraph/marketplace-detail-installed": {
+      "text": [
+        "app.marketplace.detail.installed-none"
+      ]
+    },
+    "Paragraph/marketplace-detail-prereqs": {
+      "text": [
+        "app.marketplace.detail.prereq-none"
+      ]
     },
     "Select/marketplace-keyword": {
       "placeholder": "app.marketplace.filter.keyword-placeholder"

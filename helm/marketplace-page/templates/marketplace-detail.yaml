@@ -103,8 +103,6 @@ spec:
     | ( [ $vers[] | .version | select(. != null and . != "") ] | unique ) as $availableVersions
     | ( ($latest.annotations // {}) ) as $ann
     | ( $latest | marketplaceCategory | marketplaceCategoryLabel ) as $cat
-    # THE INSTALL'S COMPOSITIONS, newest first, each with the state every page prints
-    # (portal.compositionStateDefs). Read as the caller; a refused or failed list is said, never "none".
     | (((.compsError // null) | . != null and . != [] and . != "")) as $compsFailed
     | ([ (.comps.items // [])[]
          | ({ conditions: (.status.conditions // []), wh: .status.workloadHealthy } | compositionVerdict.state) as $state
@@ -117,17 +115,12 @@ spec:
              readyColor: $state } ] | sort_by(.created) | reverse) as $rows
     | ($inst.version // "") as $instVersion
     | ($latest.version // "") as $latestVersion
-    # An update is offered only when the registry lists a newer version than the installed one, by version
-    # number (withLiveVer), never by string.
     | (if $inst != null and $latestVersion != "" and $instVersion != "" and (($latestVersion | withLiveVer) > ($instVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
     | (if $inst != null then ("/blueprints/" + ($inst.ns // "{{ $.Release.Namespace }}") + "/" + (if ($inst.name // "") != "" then $inst.name else $n end)) else "" end) as $blueprintHref
-    # The chart's own declaration of what it needs: krateo.io/requires-<component>: <range>, with an
-    # optional ...-reason. Listed as declared and never checked from here.
     | ([ $ann | to_entries[]
          | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
        | sort_by(.name)) as $reqs
-    # The versions the registry lists, newest first, and the installed one when the registry no longer lists it.
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
     | ($listed | map(.version)) as $listedNames
     | (($listed | map(. + { listed: true }))
@@ -351,9 +344,17 @@ spec:
     alignment: top
     items:
       - resourceRefId: marketplace-detail-col-left
-        size: 24
+        size: 15
+      - resourceRefId: marketplace-detail-col-right
+        size: 9
   resourcesRefs:
     items:
+      - id: marketplace-detail-col-right
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-col-right
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
       - id: marketplace-detail-col-left
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-detail-col-left
@@ -377,11 +378,18 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-marketplace-detail-about
       {{/* "What it creates" (UX review round 3): Known once installed, else the blueprint page's states. */}}
       - resourceRefId: card-marketplace-detail-contents
+      - resourceRefId: card-marketplace-detail-prereqs
+      - resourceRefId: card-marketplace-detail-about
   resourcesRefs:
     items:
+      - id: card-marketplace-detail-prereqs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-detail-prereqs
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: card-marketplace-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-marketplace-detail-contents
@@ -391,6 +399,46 @@ spec:
       - id: card-marketplace-detail-about
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-marketplace-detail-about
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+---
+{{/* The right column: where the chart stands here, what the registry can say about its certification, its versions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-col-right
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - cards
+    items:
+      - resourceRefId: card-marketplace-detail-installed
+      - resourceRefId: card-marketplace-detail-cert
+      - resourceRefId: card-marketplace-detail-versions
+  resourcesRefs:
+    items:
+      - id: card-marketplace-detail-installed
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-detail-installed
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-marketplace-detail-cert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-detail-cert
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-marketplace-detail-versions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-detail-versions
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
@@ -414,7 +462,6 @@ spec:
     items:
       - resourceRefId: marketplace-detail-description
       - resourceRefId: descriptions-marketplace-detail-about
-      - resourceRefId: marketplace-detail-links
   resourcesRefs:
     items:
       - id: marketplace-detail-description
@@ -428,12 +475,6 @@ spec:
         name: descriptions-marketplace-detail-about
         namespace: {{ $.Values.namespace }}
         resource: descriptions
-        verb: GET
-      - id: marketplace-detail-links
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-links
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
         verb: GET
 ---
 kind: Paragraph
@@ -484,30 +525,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if .found == false then [] else [ { label: "Latest version", value: (.version // "") }, { label: "App version", value: (.appVersion // "") }, { label: "Category", value: (.category // "") }, { label: "Maturity", value: (.maturity // "") }, { label: "Krateo supported", value: (.krateoSupportedVersion // "") }, { label: "Type", value: (.type // "") }, { label: "Digest", value: ((.digest // "")[0:19]) }, { label: "Installed", value: (if .installed then ("yes" + (.installedVersion // "" | if . == "" then "" else " · v" + . end)) else "no" end) } ] | map(select(.value != "" and .value != null)) end }'
-  resourcesRefs:
-    items: []
----
-{{/* Home + sources + chart package URLs — Paragraph auto-linkifies raw URLs. */}}
-kind: Paragraph
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: marketplace-detail-links
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
-  apiRef:
-    name: marketplace-detail
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    text: ""
-    type: secondary
-  widgetDataTemplate:
-    - forPath: text
-      expression: '${ ([ (if (.home // "") != "" then ("Home   " + .home) else empty end), (if ((.sources // []) | length) > 0 then ("Sources   " + (.sources | join("   "))) else empty end), (if (.chartUrl // "") != "" then ("Package   " + .chartUrl) else empty end) ] | join("\n")) }'
+      expression: '${ if .found == false then [] else [ { label: "Latest version", value: (.version // "") }, { label: "App version", value: (.appVersion // "") }, { label: "Category", value: (.category // "") }, { label: "Maturity", value: (.maturity // "") }, { label: "Krateo supported", value: (.krateoSupportedVersion // "") }, { label: "Type", value: (.type // "") }, { label: "Home", value: (.home // ""), href: (.home // "") }, { label: "Source", value: ((.sources // [])[0] // ""), href: ((.sources // [])[0] // "") }, { label: "Package", value: (.chartUrl // ""), href: ((.chartUrl // "") | if startswith("http") then . else "" end) }, { label: "Maintainers", lines: (.maintainers // []) }, { label: "Keywords", value: (.keywordsText // "") }, { label: "Digest", value: (.digest // "") } ] | map(select((.value // "") != "" or ((.lines // []) | length) > 0)) | map(if (.href // "") == "" then del(.href) else . end) end }'
   resourcesRefs:
     items: []
 ---

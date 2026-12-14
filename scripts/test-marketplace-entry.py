@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""The Marketplace entry page (MKT-3), over the chart's OWN jq: installed here (compositions with health, update,
+Create composition), not installed, prerequisites as declared, versions as the registry lists them, and a refused
+composition list said rather than shown as none. Usage: test-marketplace-entry.py. Exit code = failed checks."""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import importlib.util, os, sys, copy
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+_s = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
+tbi = importlib.util.module_from_spec(_s); _s.loader.exec_module(tbi)
+
+BASE = 'https://krateo-blueprints.github.io/charts/blueprints'
+def entry(v, ann=None):
+    return {'name': 'bp', 'version': v, 'digest': 'sha256:' + v.replace('.', '') * 8, 'urls': [f'{BASE}/bp-{v}.tgz'],
+            'annotations': ann or {}, 'maintainers': [{'name': 'Team', 'email': 't@example.com'}]}
+def cd(version='1.3.0', ns='krateo-system'):
+    return {'metadata': {'name': 'bp', 'namespace': ns}, 'spec': {'chart': {'version': version, 'repo': 'bp', 'url': BASE}},
+            'status': {'apiVersion': 'composition.krateo.io/v' + version.replace('.', '-'), 'resource': 'bps'}}
+def proj(c):
+    return {'name': c['metadata']['name'], 'ns': c['metadata']['namespace'], 'version': c['spec']['chart']['version'], 'repo': 'bp', 'url': BASE,
+            'apiVersion': c['status']['apiVersion'], 'resource': 'bps'}
+def comp(name, ns, status, reason):
+    return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Bp', 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': '2026-01-0%dT00:00:00Z' % len(name)},
+            'status': {'conditions': [{'type': 'Ready', 'status': status, 'reason': reason}]}}
+
+def detail(chart, versions, compdefs, comps='NONE', ann=None):
+    resp = {'catalog': tbi.snapshot_catalog({'bp': [entry(v, ann) for v in versions]}), 'compdefs': {'items': compdefs}}
+    if comps == 'ERROR': resp['comps'] = 'ERROR'
+    elif comps != 'NONE': resp['comps'] = {'items': comps}
+    return tbi.resolve(chart, 'marketplace-detail', resp, {'name': 'bp'})
+
+fails = []
+def expect(what, got, want):
+    if got != want: fails.append(f'{what}: got {got!r}, want {want!r}')
+
+def checks(chart):
+    out = detail(chart, ['1.4.0', '1.3.0'], [cd()], [comp('a', 'shop', 'True', 'Available'), comp('bb', 'shop', 'False', 'ReconcileFailed')],
+                 {'krateo.io/requires-x': '>= 1', 'krateo.io/requires-x-reason': 'because'})
+    expect('installed', out['installed'], True)
+    expect('update offered', out['updateTo'], '1.4.0')
+    expect('create href', out['createHref'], '/blueprints/krateo-system/bp/new')
+    expect('compositions listed', (out['compositionsState'], out['compositionsCount']), ('listed', 2))
+    expect('health words', sorted(r['readyLabel'] for r in out['compositionRows']), ['NotReady', 'Ready'])
+    expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1', 'because')])
+    expect('versions', [(v['version'], v['note']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
+    expect('installed version not listed is still shown', [v['version'] for v in detail(chart, ['1.4.0'], [cd('1.2.0')], [])['versionRows']], ['1.4.0', '1.2.0'])
+    up = detail(chart, ['1.3.0'], [cd()], [])
+    expect('no update when current', up['updateTo'], '')
+    expect('installed, no compositions', up['compositionsState'], 'empty')
+    err = detail(chart, ['1.3.0'], [cd()], 'ERROR')
+    expect('refused list is said, not none', err['compositionsState'], 'failed')
+    new = detail(chart, ['1.3.0'], [])
+    expect('not installed', (new['installed'], new['compositionsState'], new['updateTo'], new['createHref']), (False, 'none', '', ''))
+    expect('no prereqs declared', new['prerequisitesKey'], 'app.marketplace.detail.prereq-none')
+    # the step reads nothing when not installed
+    ra = chart.get('RESTAction', 'marketplace-detail')
+    it = [s for s in ra['spec']['api'] if s['name'] == 'comps'][0]['dependsOn']['iterator']
+    expect('comps iterator empty when not installed', tbi.jq(it, {'name': 'bp', 'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0')]}) and {'entries': {'bp': [entry('1.3.0')]}}, 'compdefs': []}), [])
+    inst = tbi.jq(it, {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0')]}}, 'compdefs': [proj(cd())]})
+    expect('comps iterator when installed', inst, [{'group': 'composition.krateo.io', 'version': 'v1-3-0', 'resource': 'bps'}])
+
+chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'marketplace-page')))
+try:
+    checks(chart)
+except Exception as e:
+    fails.append(f'{type(e).__name__}: {e}')
+for f in fails: print('FAIL', f)
+print(f'{"FAIL" if fails else "PASS"}: {len(fails)} problem(s)')
+sys.exit(1 if fails else 0)
