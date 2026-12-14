@@ -66,6 +66,7 @@ spec:
              provisions: (.status.kind // .status.managed.kind // ""),
              readyState: (if $st.state == "drift" then "failed" else $st.state end),
              readyReason: $st.reason,
+             readyCode: (([ .status.conditions[]? | select(.type == "Ready") ][0].reason) // ""),
              readyIcon: {"ready": "", "failed": "fa-circle-xmark", "drift": "fa-circle-xmark", "installing": "fa-clock", "paused": "fa-circle-pause", "unobserved": "fa-clock"}[$st.state],
              readyColor: {"ready": "", "failed": "red", "drift": "red", "installing": "orange", "paused": "gray", "unobserved": "orange"}[$st.state],
              origin: (if $platform then "platform" else "added" end),
