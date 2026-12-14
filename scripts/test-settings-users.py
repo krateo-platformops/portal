@@ -80,15 +80,15 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'grants': 0, 'source': 'User CR'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
     expect(f, 'table rows', table(out, 'both read'), [
-        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false'},
-        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true'},
-        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true'},
-        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true'}])
+        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false', 'isDisabled': 'false', 'canDisable': 'false', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'}])
     return f
 
 
@@ -189,9 +189,9 @@ def check_user_row_actions():
     f = []
     wd = CHART.get('Table', RA)['spec']['widgetData']
     acts = {a['actionId']: a for a in wd['rowActions']}
-    expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'delete-user'])
+    expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'disable-user', 'enable-user', 'delete-user'])
     expect(f, 'Manage access is always offered', acts['manage-access'].get('visibleWhenKey'), None)
-    expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user')], ['hasAccount'] * 3)
+    expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user', 'disable-user', 'enable-user')], ['hasAccount'] * 3 + ['canDisable', 'isDisabled'])
     nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
     expect(f, 'navigate paths', nav, {'manage-access': '/settings/access/${user}', 'change-group': '/settings/users/${user}/group',
                                       'reset-password': '/settings/users/${user}/password'})
@@ -207,6 +207,42 @@ def check_user_row_actions():
         page = CHART.get('Flex', f'page-settings-user-{path}')
         expect(f, f'{path} page route', page['metadata']['annotations']['krateo.io/nav-path'], f'/settings/users/{{username}}/{path}')
     return f
+
+
+def check_disable_and_gates():
+    """Disable / Enable sign-in patch `spec.disabled` and say that open sessions run until they expire; a control the caller's
+    access review refuses is drawn disabled with a reason, and only on an explicit no (a probe that could not be evaluated
+    leaves it enabled)."""
+    f = []
+    wd = CHART.get('Table', RA)['spec']['widgetData']
+    rest = {a['id']: a for a in wd['actions']['rest']}
+    for aid, want in (('disable-user', True), ('enable-user', False)):
+        if rest[aid]['payload']['spec'] != {'disabled': want}:
+            f.append(f'{aid} does not patch spec.disabled to {want}')
+    if 'until they expire' not in rest['disable-user']['confirmation']['message']:
+        f.append('the disable confirmation does not say open sessions run until they expire')
+    gated = {a['actionId']: (a.get('disabledWhenKey'), bool(a.get('disabledReason')), bool(a.get('disabledReasonKey'))) for a in wd['rowActions'] if a.get('disabledWhenKey')}
+    expect(f, 'gated actions carry a reason and a key', gated, {a: (k, True, True) for a, k in (('change-group', 'cannotPatch'), ('reset-password', 'cannotReset'),
+           ('disable-user', 'cannotPatch'), ('enable-user', 'cannotPatch'), ('delete-user', 'cannotDelete'))})
+    users = {'items': [user('a', ['devs'])]}
+    users['items'][0]['spec']['disabled'] = True
+    allow = {'status': {'allowed': True}}
+    deny = {'status': {'allowed': False}}
+    for label, probes, want in (('all allowed', dict(mayPatchUser=allow, mayDeleteUser=allow, maySetPassword=allow), ('false', 'false', 'false')),
+                                ('delete denied', dict(mayPatchUser=allow, mayDeleteUser=deny, maySetPassword=allow), ('false', 'true', 'false')),
+                                ('probe not evaluated', dict(mayPatchUser='ERROR', mayDeleteUser='ERROR', maySetPassword='ERROR'), ('false', 'false', 'false')),
+                                ('all denied', dict(mayPatchUser=deny, mayDeleteUser=deny, maySetPassword=deny), ('true', 'true', 'true'))):
+        out = tbi.resolve(CHART, RA, dict({'basicUsers': users, 'grantBindings': {'items': []}}, **probes), {})
+        cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
+        expect(f, f'{label}: cannotPatch, cannotDelete, cannotReset', (cells['cannotPatch'], cells['cannotDelete'], cells['cannotReset']), want)
+    cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
+    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['source']), ('true', 'false', 'Sign-in disabled'))
+    return f
+
+
+def table_cells(out):
+    doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (cells)')
+    return doc['spec']['widgetData']['dataSource']
 
 
 def check_reset_password_never_leaks():
@@ -334,7 +370,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks]
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates]
 
 
 def main():

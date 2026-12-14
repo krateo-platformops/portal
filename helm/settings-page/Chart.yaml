@@ -23,6 +23,9 @@ annotations:
   # ColorPicker's `placeholder` (1.8.137). Installer's check-chart-requires-floors refuses a pin below it;
   # lint-pinned-crds checks it still holds.
   # The Users row Delete asks for the person's name typed (`confirmation.typeToConfirm`) and fills the row's fields into its words (`${user}`): frontend-crds >= 1.8.214 (FE-S1, frontend #1106).
+  # Disable / Enable sign-in patch `spec.disabled` of the basic User (authn#202). It needs the authn release that carries the field; on an older authn the apiserver
+  # prunes it and the row does not change. Floor: the authn release of #202 (not yet tagged when this was written). Row controls drawn disabled with a reason
+  # (`disabledWhenKey`, `disabledReason`) are frontend FE-S2 (frontend #1119), in 1.8.214.
   krateo.io/requires-frontend-crd: ">= 1.8.214"
   # 1.8.191 is the frontend that ships the app.settings.* catalog entries (frontend PR feat/i18n-batch-a-catalog): the `*Key` siblings
   # this chart carries name them, and a frontend without them shows the English literal. It also draws a labelled `oneOf` whose options
