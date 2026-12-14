@@ -517,13 +517,16 @@ spec:
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     | (($rd["chart.digest"] // "") | tostring) as $cd
     | (($rd["chart.by"] // "") | tostring) as $cby
+    | ((.rolloutError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $roCodes
+    | ((($roCodes | index(401)) != null) or (($roCodes | index(403)) != null)) as $rolloutHidden
     | (($ro[$bpName + ".last-test"] // "") | tostring) as $lt
     | (($ro[$bpName + ".tested-digest"] // "") | tostring) as $td
     | def evRow($tk; $t; $st; $dk; $d; $dp; $src; $src_new):
         { title: $t, titleKey: $tk, source: $src, sourceNew: $src_new, detail: $d, detailKey: $dk, detailParams: $dp }
         + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green" },
              not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red" },
-             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray" } }[$st]);
+             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray" },
+             hidden: { label: "Admins only", labelKey: "app.blueprints.detail.evidence-admins-only", color: "gray" } }[$st]);
       (if $recState != "found" then [ evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName; false),
                                       evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-rollout: last-test, tested-digest"; false),
                                       evRow("app.blueprints.detail.evidence-second"; "Approved here · Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
@@ -532,7 +535,8 @@ spec:
          | (if $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | .[0:10])); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | .[0:10]) }; "blueprint-record-" + $bpName + ": validated.*"; false)
             elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
             else evRow("app.blueprints.detail.evidence-validated"; "Approved here · Validated here"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
-         (if ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+         (if $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
+          elif ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           else evRow("app.blueprints.detail.evidence-sandbox"; "Approved here · Sandbox-tested at this digest"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
          ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
@@ -542,19 +546,16 @@ spec:
        end) as $approvedRows
     | ([ $approvedRows[] | select(.color == "green") ] | length) as $approvedMet
     | (($approvedMet == 3)) as $approvedHere
+    | (($rolloutHidden and ($approvedHere | not) and $recState == "found")) as $levelHidden
     {{/* KRATEO CERTIFIED (the data contract): `certified: "true"` on the CATALOG ENTRY of the installed version, written at each catalog rebuild only after
-         the attestation is verified (absent means not certified; revocation is delisting), and `krateo.io/support-until` on the chart's annotations (absent
-         means unknown, no row). The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
+         the attestation is verified (absent means not certified; revocation is delisting). A certified blueprint is supported for good: there is no support window. The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
     | (((($e.certified // "") | tostring) == "true")) as $certified
-    | (($ea["krateo.io/support-until"] // "") | tostring) as $supportUntil
     | (if $certified then [ { title: "Krateo certified", titleKey: "app.blueprints.detail.evidence-krateo", color: "green", label: "Certified", labelKey: "app.blueprints.detail.evidence-krateo-state",
                               detail: "Verified by Krateo when the catalog was built.", detailKey: "app.blueprints.detail.evidence-krateo-detail", source: "catalog entry: certified" } ]
-         + (if $supportUntil != "" then [ { title: "Support window", titleKey: "app.blueprints.detail.evidence-support", color: "green", label: ("Until " + ($supportUntil | .[0:10])), labelKey: "app.blueprints.detail.evidence-support-until", labelParams: { date: ($supportUntil | .[0:10]) },
-                                          detail: "Supported until the date the chart declares.", detailKey: "app.blueprints.detail.evidence-support-detail", source: "chart annotation: krateo.io/support-until" } ] else [] end)
        else [] end) as $krateoRows
     | ($krateoRows + [ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere or $certified then "green" else "gray" end),
-           label: (if $certified then "Krateo certified" elif $approvedHere then "Approved here" else "Community" end),
-           labelKey: (if $certified then "app.blueprints.detail.evidence-krateo" elif $approvedHere then "app.blueprints.detail.evidence-level-approved" else "app.blueprints.detail.evidence-level-community" end),
+           label: (if $certified then "Krateo certified" elif $approvedHere then "Approved here" elif $levelHidden then "Not shown to you" else "Community" end),
+           labelKey: (if $certified then "app.blueprints.detail.evidence-krateo" elif $approvedHere then "app.blueprints.detail.evidence-level-approved" elif $levelHidden then "app.blueprints.detail.evidence-level-hidden" else "app.blueprints.detail.evidence-level-community" end),
            detail: (if $recState == "none" then "Not onboarded. Onboarding is the path to Approved here." else (($approvedMet | tostring) + " of 3 criteria met.") end),
            detailKey: (if $recState == "none" then "app.blueprints.detail.evidence-level-none" else "app.blueprints.detail.evidence-level-count" end),
            detailParams: { met: $approvedMet } } ]
