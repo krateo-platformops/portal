@@ -1,6 +1,6 @@
 {{/* THE REVIEW PANEL: the drawer the Waiting table's Review action opens (side Drawer, size default). The whole request in one place, then the decisions
      that fit it. The Drawer is opened with the extra `reviewName` (the row's request); every widget below reads it and declares it in keyExtras.
-       - the person's name is the card's title; the email under it;
+       - the person's name (a strong line, their own data) and the email under it;
        - the facts (username, company and country, where it came from, when it was asked, and when a previous trial expired);
        - the use case in full (the table cut it to 200 characters);
        - for a username whose trial expired: the sentence that says a choice is part of approving;
@@ -19,8 +19,6 @@ spec:
     name: access-request-review
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Review request
-    titleKey: app.access-requests.review.drawer-title
     variant: borderless
     allowedResources:
     - paragraphs
@@ -28,12 +26,10 @@ spec:
     - flexes
     items: []
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ if .found == true then .display else "Review request" end }'
   - forPath: items
     expression: >
       ${ if .found != true then [ { resourceRefId: "access-request-review-gone" } ]
-         else [ { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
+         else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
               + [ { resourceRefId: "access-request-review-actions" } ] end }
@@ -42,6 +38,12 @@ spec:
     - id: access-request-review-gone
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-gone
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: access-request-review-name
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-name
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

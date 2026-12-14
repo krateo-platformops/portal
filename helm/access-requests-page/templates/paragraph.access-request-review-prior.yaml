@@ -19,7 +19,5 @@ spec:
   widgetDataTemplate:
   - forPath: textParams
     expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
-  - forPath: text
-    expression: '${ "The previous trial expired on " + ((.priorExpiredAt // "") | .[0:10]) + ". Choose how to approve: start a new trial, or put the tenant on the standard plan." }'
   resourcesRefs:
     items: []
