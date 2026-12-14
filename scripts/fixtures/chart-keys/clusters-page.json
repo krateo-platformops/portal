@@ -5,9 +5,6 @@
     }
   },
   "emitted": {
-    "Button/cluster-detail-diagnosis-recheck actions": [
-      "app.clusters.diagnosis.recheck-requested"
-    ],
     "RESTAction/cluster-detail": [
       "app.clusters.diagnosis.auth-failed-description",
       "app.clusters.diagnosis.auth-failed-title",

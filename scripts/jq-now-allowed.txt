@@ -45,4 +45,3 @@ Form/blueprint-register-form	stamp	registered.at and chart.at written to the onb
 Form/blueprint-approve-form	stamp	approved.at written to the onboarding record when the person presses Approve (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
-Button/cluster-detail-diagnosis-recheck	stamp	probe-requested-at annotation written to the KubernetesTarget on click (core-provider#921); written, never read back as an age

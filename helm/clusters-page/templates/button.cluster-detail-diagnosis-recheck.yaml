@@ -4,7 +4,7 @@
      the value it has probed for in `status.lastProbeRequest`, written with the probe it recorded. So the request is
      answered when the echo equals what was written: no clock comparison, and the periodic probe cannot be taken for it.
 
-     The value is the widget's resolution time (as component-detail-restart's): it only has to DIFFER from the current one.
+     The value is `{now}`, written by the browser AT CLICK TIME (frontend B6), so a second click is a new request; it only has to DIFFER from the current one.
      While the echo lags the annotation the button is disabled and says it is checking; the widget re-resolves after the
      write. The write is a merge-patch of one annotation as the caller, so the apiserver refuses it for a role that may not
      patch the target (the page also leaves the button out when the authorizer says so).
@@ -36,18 +36,17 @@ spec:
           resourceRefId: probe-target
           headers:
             - 'Content-Type: application/merge-patch+json'
+          payload:
+            apiVersion: core.krateo.io/v1alpha1
+            kind: KubernetesTarget
+          payloadToOverride:
+            - name: 'metadata.annotations["core.krateo.io/probe-requested-at"]'
+              value: '{now}'
           successMessage: Re-check requested
           successMessageKey: app.clusters.diagnosis.recheck-requested
           loading:
             display: true
   widgetDataTemplate:
-    - forPath: actions
-      expression: >-
-        ${ { rest: [ { id: "recheck", type: "rest", resourceRefId: "probe-target",
-                       headers: ["Content-Type: application/merge-patch+json"],
-                       payload: { metadata: { annotations: { "core.krateo.io/probe-requested-at": (now | todate) } } },
-                       successMessage: "Re-check requested", successMessageKey: "app.clusters.diagnosis.recheck-requested",
-                       loading: { display: true } } ] } }
     - forPath: disabled
       expression: '${ .diagnosis.actions.recheckPending // false }'
     - forPath: labelKey

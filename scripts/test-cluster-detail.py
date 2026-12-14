@@ -399,10 +399,10 @@ def check_recheck_now_and_open_in_compositions(chart):
     expect(f, 'the buttons, in order', ids(row['items']), ['cluster-detail-diagnosis-recheck', 'cluster-detail-diagnosis-ask'])
     b = widget_data(chart, 'Button', 'cluster-detail-diagnosis-recheck', out, ex(), 'recheck button')
     act = b['actions']['rest'][0]
-    expect(f, 'it merge-patches the one annotation and nothing else', (act['headers'], list(act['payload']), list(act['payload']['metadata']),
-                                                                      list(act['payload']['metadata']['annotations'])),
-           (['Content-Type: application/merge-patch+json'], ['metadata'], ['annotations'], ['core.krateo.io/probe-requested-at']))
-    expect(f, 'the value is a time, so it differs from the last one', bool(re.match(r'^\d{4}-\d\d-\d\dT', act['payload']['metadata']['annotations']['core.krateo.io/probe-requested-at'])), True)
+    expect(f, 'it merge-patches the one annotation and nothing else, written at CLICK time ({now}, frontend B6)',
+           (act['headers'], act['payloadToOverride']),
+           (['Content-Type: application/merge-patch+json'], [{'name': 'metadata.annotations["core.krateo.io/probe-requested-at"]', 'value': '{now}'}]))
+    expect(f, 'no jq time in the page: the click writes it', 'now' in json.dumps(chart.get('Button', 'cluster-detail-diagnosis-recheck')['spec'].get('widgetDataTemplate', [])), False)
     expect(f, 'idle: enabled, "Re-check now"', (b.get('disabled'), b['label'], b['labelKey']), (False, 'Re-check now', 'app.clusters.diagnosis.recheck'))
     ref = chart.get('Button', 'cluster-detail-diagnosis-recheck')['spec']['resourcesRefsTemplate']
     expect(f, 'ONE write: a PATCH of the target named by the route', [(r['template']['verb'], r['template']['resource'], r['template']['name'], r['template']['namespace']) for r in ref],
