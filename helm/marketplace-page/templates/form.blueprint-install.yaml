@@ -39,6 +39,10 @@ spec:
             - 'Content-Type: application/json'
           onSuccessNavigateTo: '${ "/blueprints/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Blueprint installed
+          {{/* The refusal in one plain sentence (MKT-2); what the platform said stays behind the form's Details. */}}
+          {{/* English only: the sentence is chosen at the moment of the refusal from the response, and a */}}
+          {{/* *Key sibling is fixed at render time, so it cannot pick between them. */}}
+          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You are not allowed to do this here. Ask an administrator for access to this namespace." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Something with this name already exists in this namespace. Choose another name." elif ((.response.code // 0) == 400 or (.response.code // 0) == 422 or (.response.reason // "") == "Invalid" or (.response.reason // "") == "BadRequest") then "The platform did not accept these values. Check the fields and try again." else "This could not be saved. Try again in a moment." end }'
           {{/* Body = metadata (name from the form, namespace fixed to the release ns) + spec */}}
           {{/* (the form values minus the synthetic name). antd registers the hidden-section */}}
           {{/* fields, so an untouched optional object rides along EMPTY (e.g. deploy.targetRef:{}), */}}
@@ -70,6 +74,10 @@ spec:
           onSuccessNavigateTo: '/blueprints/${namespace}/${name}'
           successMessage: Blueprint installed, with its status projection
           successMessageKey: app.marketplace.install.success-with-status
+          {{/* The refusal in one plain sentence (MKT-2); what the platform said stays behind the form's Details. */}}
+          {{/* English only: the sentence is chosen at the moment of the refusal from the response, and a */}}
+          {{/* *Key sibling is fixed at render time, so it cannot pick between them. */}}
+          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You are not allowed to do this here. Ask an administrator for access to this namespace." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Something with this name already exists in this namespace. Choose another name." elif ((.response.code // 0) == 400 or (.response.code // 0) == 422 or (.response.reason // "") == "Invalid" or (.response.reason // "") == "BadRequest") then "The platform did not accept these values. Check the fields and try again." else "This could not be saved. Try again in a moment." end }'
           ops:
             - resourceRefId: create-status-restaction
               payload: {}

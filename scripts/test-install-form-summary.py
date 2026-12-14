@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""The Marketplace install form says what installing does, what the chart declares it needs, and says a
+refusal in one sentence, over the chart's OWN jq.
+
+WHAT IT PINS (MKT-2):
+  - Every install form opens with a summary notice. A blueprint "registers" and creates no cloud resource;
+    a controller is "registered" and deploys. Neither states a count of resources: the index carries no
+    such list, and core-provider records it only after the install, so the summary says so.
+  - The prerequisites are the chart's own krateo.io/requires-<component> annotations, listed as declared
+    and said to be NOT checked from here; a `-reason` annotation is shown with its component and is not a
+    prerequisite of its own. A chart that declares none says that. A chart with no index entry (a builder
+    publish) says nothing about them: no declaration was read, so "none declared" would be a claim.
+  - A refusal of either writer is one plain sentence chosen from the response (forbidden, already exists,
+    not accepted, anything else), never the server's text.
+  - The target-cluster notices are still there, after the intro.
+
+A control feeds the same chart an index without annotations and must not list any prerequisite.
+Usage: test-install-form-summary.py. JQ=gojq runs the same on gojq. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import copy
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+_spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
+tbi = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tbi)
+
+
+def entry(name, annotations=None):
+    return {'name': name, 'version': '1.0.0', 'urls': [f'https://krateo-blueprints.github.io/charts/blueprints/{name}-1.0.0.tgz'],
+            **({'annotations': annotations} if annotations is not None else {})}
+
+
+def formdef(chart, name, blueprints):
+    resp = copy.deepcopy(tbi.MERGED)
+    resp['catalog'] = tbi.snapshot_catalog(blueprints)
+    return tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': name})
+
+
+def expect(f, what, got, want):
+    if got != want:
+        f.append(f'{what}: got {got!r}, want {want!r}')
+
+
+def check_the_summary_says_what_installing_does(chart):
+    f = []
+    out = formdef(chart, 'bp', {'bp': [entry('bp', {})]})
+    first = out['notices'][0]
+    expect(f, 'blueprint summary key', first.get('titleKey'), 'app.marketplace.install.summary-blueprint')
+    expect(f, 'blueprint summary tone', first.get('type'), 'info')
+    if 'no cloud resource' not in first['title']:
+        f.append(f'the blueprint summary does not say it creates no cloud resource: {first["title"]!r}')
+    for n in out['notices']:
+        if any(ch.isdigit() for ch in n['title']) and 'summary' in n.get('titleKey', ''):
+            f.append(f'the summary states a count it cannot know: {n["title"]!r}')
+    return f
+
+
+def check_a_controller_is_registered_not_installed(chart):
+    f = []
+    resp = copy.deepcopy(tbi.MERGED)
+    resp['builderCds']['items'] = resp['builderCds']['items'] + [
+        tbi.local_resource('publish-petstore', 'controller', 'compositiondefinition.yaml', '/',
+                           tbi.registration_file('petstore', 'oci://ghcr.io/krateo-blueprints/charts/petstore', '0.1.0'))]
+    resp['publishes'] = {'items': resp['builderCds']['items']}
+    out = tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': 'petstore'})
+    expect(f, 'noun', out['noun'], 'controller')
+    expect(f, 'controller summary key', out['notices'][0].get('titleKey'), 'app.marketplace.install.summary-controller')
+    for n in out['notices']:
+        if 'prerequisite' in n['title']:
+            f.append(f'a chart with no index entry says something about prerequisites: {n["title"]!r}')
+    return f
+
+
+def check_prerequisites_are_listed_as_declared_and_not_checked(chart):
+    f = []
+    ann = {'krateo.io/requires-oasgen-provider': '>= 0.67.0',
+           'krateo.io/requires-oasgen-provider-reason': 'the generated CRDs need it',
+           'krateo.io/requires-keycloak-config-kog': '>= 0.16.0',
+           'krateo.io/maturity': 'stable', 'krateo.io/category': 'application'}
+    out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
+    prereq = [n for n in out['notices'] if n.get('titleKey') == 'app.marketplace.install.prereq-declared']
+    if len(prereq) != 1:
+        return [f'expected one prerequisites notice, got {len(prereq)}: {out["notices"]}']
+    n = prereq[0]
+    expect(f, 'count param', n['titleParams'], {'count': 2})
+    expect(f, 'lines', n['description'],
+           ['keycloak-config-kog: >= 0.16.0', 'oasgen-provider: >= 0.67.0 (the generated CRDs need it)'])
+    if 'not checked' not in n['title']:
+        f.append(f'the title does not say they are not checked: {n["title"]!r}')
+    one = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-oasgen-provider': '>= 1'})]})
+    title = [n['title'] for n in one['notices'] if 'prerequisite' in n['title']][0]
+    if not title.startswith('1 prerequisite is '):
+        f.append(f'singular wording: {title!r}')
+    return f
+
+
+def check_no_declaration_is_said_and_not_guessed(chart):
+    f = []
+    for label, bps in (('annotations present, none required', {'bp': [entry('bp', {'krateo.io/maturity': 'stable'})]}),
+                       ('no annotations at all', {'bp': [entry('bp')]})):
+        out = formdef(chart, 'bp', bps)
+        keys = [n.get('titleKey') for n in out['notices']]
+        expect(f, f'notices when {label}', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
+    out = formdef(chart, 'bp', {})                      # the name is in no index: nothing was read
+    expect(f, 'notices for a name in no index', [n.get('titleKey') for n in out['notices']], ['app.marketplace.install.summary-blueprint'])
+    return f
+
+
+def check_a_refusal_is_one_plain_sentence(chart):
+    f = []
+    form = chart.get('Form', 'blueprint-install')['spec']['widgetData']['actions']['rest']
+    cases = [({'code': 403, 'reason': 'Forbidden', 'message': 'SENTINEL compositiondefinitions.core.krateo.io is forbidden: User "x" cannot create'}, 'not allowed'),
+             ({'code': 409, 'reason': 'AlreadyExists', 'message': 'SENTINEL already exists'}, 'already exists'),
+             ({'code': 422, 'reason': 'Invalid', 'message': 'SENTINEL spec.chart.url: Required value'}, 'did not accept'),
+             ({'code': 400, 'reason': 'BadRequest', 'message': 'SENTINEL'}, 'did not accept'),
+             ({'code': 500, 'reason': 'InternalError', 'message': 'SENTINEL dial tcp 10.0.0.1:443'}, 'Try again'),
+             ({'message': 'SENTINEL'}, 'Try again')]
+    for action in form:
+        expr = action['errorMessage']
+        for response, want in cases:
+            got = tbi.jq(expr[2:-1], {'json': {}, 'response': response})
+            if want not in got:
+                f.append(f'{action["id"]} {response.get("code")}: {got!r} lacks {want!r}')
+            if 'SENTINEL' in got:
+                f.append(f'{action["id"]} {response.get("code")}: the server text reached the sentence: {got!r}')
+    expect(f, 'both writers carry it', sorted(a['id'] for a in form if a.get('errorMessage')), ['submit', 'submit-projected'])
+    return f
+
+
+def check_the_cluster_notices_follow_the_intro(chart):
+    f = []
+    resp = copy.deepcopy(tbi.MERGED)
+    resp['catalog'] = tbi.snapshot_catalog({'bp': [entry('bp', {})]})
+    resp['targets'] = {'items': [{'metadata': {'name': 'edge', 'namespace': tbi.NS}, 'status': {}}]}
+    out = tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': 'bp'})
+    types = [n['type'] for n in out['notices']]
+    if 'warning' not in types:
+        f.append(f'the cluster left out is not named any more: {out["notices"]}')
+    elif types.index('warning') < 2:
+        f.append(f'the cluster notice comes before the intro: {types}')
+    return f
+
+
+CHECKS = [check_the_summary_says_what_installing_does, check_a_controller_is_registered_not_installed,
+          check_prerequisites_are_listed_as_declared_and_not_checked, check_no_declaration_is_said_and_not_guessed,
+          check_a_refusal_is_one_plain_sentence, check_the_cluster_notices_follow_the_intro]
+
+
+def main():
+    chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'marketplace-page')))
+    failed = 0
+    for check in CHECKS:
+        try:
+            problems = check(chart)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError, ValueError) as exc:
+            problems = [f'{type(exc).__name__}: {exc}']
+        print(f'[{"FAIL" if problems else "PASS"}] {check.__name__.replace("check_", "").replace("_", " ")}')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    print(f'\n{len(CHECKS) - failed} of {len(CHECKS)} checks passed ({tbi.JQ})')
+    return failed
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,4 +1,12 @@
 {
+  "emitted": {
+    "RESTAction/blueprint-install-formdef": [
+      "app.marketplace.install.prereq-declared",
+      "app.marketplace.install.prereq-none",
+      "app.marketplace.install.summary-blueprint",
+      "app.marketplace.install.summary-controller"
+    ]
+  },
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"

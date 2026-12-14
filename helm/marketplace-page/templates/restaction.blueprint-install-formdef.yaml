@@ -155,6 +155,28 @@ spec:
     # A controller's CDC also resyncs every 4h instead of the chart-global 3m: its instances change
     # rarely, so a full re-list every three minutes is near-idle churn. The cost, said in the help:
     # drift in what it renders (a hand-edited RestDefinition) waits for the resync. Each key only when the served CRD has it (an older core-provider does not).
+    # WHAT INSTALLING DOES, said before the click (MKT-2). The summary is the same for every chart: it
+    # says what the write is. How many resources of how many kinds the blueprint will create is NOT
+    # said: the index carries no such list, and core-provider records it only once the blueprint is
+    # installed, so the sentence names that instead of guessing. The prerequisites are the chart's own
+    # declaration, krateo.io/requires-<component>: <range> (with an optional ...-reason), read from the
+    # index entry and listed as declared. Nothing here checks them against the platform. A chart with
+    # no index entry (a builder publish) has no declaration to read, so it says nothing about them.
+    | ($entry.annotations // {}) as $ann
+    | ([ $ann | to_entries[]
+         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not))
+         | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
+       | sort_by(.name)) as $reqs
+    | ([ (if $noun == "controller"
+          then { type: "info", title: "Registering deploys this controller here. What it creates is known once it is registered.", titleKey: "app.marketplace.install.summary-controller" }
+          else { type: "info", title: "Installing registers this blueprint here. It creates no cloud resource; what it will create is known once it is installed.", titleKey: "app.marketplace.install.summary-blueprint" } end) ]
+       + (if $bUrl != "" or $entry == null then []
+          elif ($reqs | length) == 0 then [ { type: "info", title: "This blueprint declares no prerequisites.", titleKey: "app.marketplace.install.prereq-none" } ]
+          else [ { type: "info",
+                   title: (($reqs | length | tostring) + (if ($reqs | length) == 1 then " prerequisite is" else " prerequisites are" end) + " declared by this blueprint. They are not checked from here."),
+                   titleKey: "app.marketplace.install.prereq-declared",
+                   titleParams: { count: ($reqs | length) },
+                   description: [ $reqs[] | .name + ": " + .range + (if .why != "" then " (" + .why + ")" else "" end) ] } ] end)) as $intro
     | ($spec.properties.upgradePolicy != null) as $hasPolicy
     | (($spec.properties.controller.properties.resyncInterval? // null) != null) as $hasResync
     | (($spec.properties.deploy.properties.targetRef.properties.name? // null) != null and ($allTargets | length) > 0) as $hasTargetField
@@ -224,7 +246,7 @@ spec:
         # The hub's wording (the Form drops the deploy block when it is chosen) and the notices: the
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
-        notices: (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end),
+        notices: ($intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",
