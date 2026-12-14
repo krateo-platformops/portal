@@ -1,6 +1,6 @@
 {{/* The incident page's actions: Ask Agentiko (?ask) · Re-run analysis (spec.reanalysis, Open or */}}
 {{/* Verifying only, visible: a poor analysis is a reason to ask again, not a hidden chore) · Close */}}
-{{/* (spec.closed, hidden once Resolved or Closed), then "⋯" (incident-detail-more) holding only */}}
+{{/* (spec.closed, hidden once Closed), then "⋯" (incident-detail-more) holding only */}}
 {{/* Delete incident, which the page withholds while the alert still fires on an Open incident. None */}}
 {{/* of them is the page's primary: that is the step inside How to fix, which the "Next step" line */}}
 {{/* under the title points to. The buttons read their target from incident-detail */}}

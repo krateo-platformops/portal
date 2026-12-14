@@ -45,6 +45,12 @@ spec:
           onSuccessNavigateTo: /incidents
           loading:
             display: true
+  widgetDataTemplate:
+    {{/* The incident is data, so it sits in the confirmation's alert item, not in the translated sentence. */}}
+    - forPath: actions.rest[0].confirmation.alert
+      expression: >-
+        ${ { type: "warning", message: "Deletes:", messageKey: "app.incidents.delete.confirm-alert",
+             items: [ { label: ((.incidentGvr.name // "") + (if ((.incidentGvr.namespace // "") != "") then " · " + .incidentGvr.namespace else "" end)) } ] } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
