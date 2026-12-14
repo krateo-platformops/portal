@@ -74,10 +74,9 @@ spec.loader.exec_module(dangling)
 FIXTURES = os.path.join(HERE, 'fixtures', 'chart-keys')
 
 
-def keyed(docs, prefix, extra=()):
-    """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget. `extra` are the fixture's `emittedPrefixes`: a text a SHARED
-    template emits for two charts (the blueprint contents card) lives under one neutral prefix, so a widget may name its keys too."""
-    scheme = re.compile('^(?:' + '|'.join(re.escape(x) for x in [prefix, *extra]) + r')[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
+def keyed(docs, prefix):
+    """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget."""
+    scheme = re.compile('^' + re.escape(prefix) + r'[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
     found, problems = {}, []
     for d in docs:
         if 'widgets.templates' not in d.get('apiVersion', ''):
@@ -383,7 +382,7 @@ def lint(chart, write, catalog=None):
             print(f'FAIL {who}: helm failed to render it', file=sys.stderr)
             count += 1
             continue
-        found, problems = keyed(docs, pinned['keyPrefix'], list(pinned.get('emittedPrefixes', [])))
+        found, problems = keyed(docs, pinned['keyPrefix'])
         problems += keyable(docs, pinned.get('allowUnkeyed'))
         emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])))
         problems += emit_problems
