@@ -919,6 +919,9 @@ def _is_autopilot_entry(button_doc, rest_actions=None):
 
 AUTOPILOT_LABEL = 'Ask Agentiko →'
 AGENTIKO_INTENT = 'agentiko'
+# A button placed WITH the thing it is about may say what it will do: "Ask Agentiko to diagnose". The head is
+# fixed, the purpose is one lower-case verb phrase, and it ends without an arrow. Anything else is not canonical.
+AUTOPILOT_PURPOSE_LABEL = re.compile(r'^Ask Agentiko to [a-z][a-z -]{1,40}[a-z]$')
 
 
 def rule_autopilot_button(crs):
@@ -929,7 +932,8 @@ def rule_autopilot_button(crs):
     look was spelled out per CR — `type: primary` plus the wand icon; the role now carries it, the
     way `intent: dismiss` carries C26's. Since 2026-11-06 the agent is named Agentiko in the UI, so
     the label is "Ask Agentiko →"; the old "Ask Autopilot" spelling is still recognised as an entry
-    point, and flagged for its label. The intent is `agentiko`.)
+    point, and flagged for its label. The intent is `agentiko`. A button that sits with the thing it
+    is about may carry a purpose instead of the arrow: "Ask Agentiko to diagnose", never a link.)
 
     Recognised by what the Button does, not what it says (a `?ask=` link or an `askHref` template),
     as well as by its label — the sweep that resolved A4 the first time missed a CTA precisely
@@ -941,8 +945,8 @@ def rule_autopilot_button(crs):
             continue
         data = widget_data(doc)
         label, intent = str(data.get('label') or ''), data.get('intent')
-        if label != AUTOPILOT_LABEL:
-            out.append((fname, f'Agentiko entry point labelled "{label}" — the canonical label is "{AUTOPILOT_LABEL}"'))
+        if label != AUTOPILOT_LABEL and not AUTOPILOT_PURPOSE_LABEL.match(label):
+            out.append((fname, f'Agentiko entry point labelled "{label}" — the canonical label is "{AUTOPILOT_LABEL}" (or "Ask Agentiko to <purpose>" beside what it is about)'))
         if intent != AGENTIKO_INTENT and 'intent' not in templated_paths(doc):
             out.append((fname, f'Agentiko entry point without `intent: {AGENTIKO_INTENT}` — the role draws it filled with the Agentiko gradient and mark'))
     return out

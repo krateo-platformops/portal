@@ -243,6 +243,9 @@ def down_fleet(reason=None, msg=DISCOVERY):
     return targets, cds, comps
 
 
+KEBAB = {'CredentialsUnreadable': 'credentials-unreadable', 'AuthFailed': 'auth-failed', 'Unreachable': 'unreachable'}
+
+
 def check_each_reason(chart):
     f = []
     cases = [
@@ -263,8 +266,10 @@ def check_each_reason(chart):
         expect(f, f'{reason}: the stale line is in the text', '3 compositions on this cluster show the status copied before it went down; it may be out of date.' in dx['description'], True)
         expect(f, f'{reason}: the cause', out['cause'], reason)
         al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis ({reason})')
-        expect(f, f'{reason}: the Alert draws it', (al['type'], al['title'], al['details'], al['tag'], al['rows'] == dx['rows'], al['showIcon']),
-               (typ, title, msg, reason, True, True))
+        expect(f, f'{reason}: the Alert draws it', (al['type'], al['titleKey'], al['titleParams'], al['details'], al['tag'], al['rows'] == dx['rows'], al['showIcon']),
+               (typ, f'app.clusters.diagnosis.{KEBAB[reason]}-title', {'name': 'prod-us'}, msg, reason, True, True))
+        expect(f, f'{reason}: the description is a key with its values, the sentence stays as the literal in the data',
+               (al['descriptionKey'], al['descriptionParams']['name'], al['descriptionParams']['stale']), (f'app.clusters.diagnosis.{KEBAB[reason]}-description', 'prod-us', 3))
         page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(), f'page ({reason})')
         expect(f, f'{reason}: the page leads with the diagnosis',
                ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-diagnosis-card', 'cluster-detail-top',
@@ -332,7 +337,7 @@ def check_the_diagnosis_carries_its_buttons(chart):
     ask = widget_data(chart, 'Button', 'cluster-detail-diagnosis-ask', out, ex(), 'diagnosis ask')
     expect(f, 'Ask: the Agentiko role, so the Button locks itself when it is off, and a plain navigate to the seeded page',
            (ask['intent'], ask['labelKey'], ask['actions']['navigate'][0]['path'].startswith('/clusters/krateo-system/prod-us?ask=')),
-           ('agentiko', 'app.clusters.action.ask-agentiko', True))
+           ('agentiko', 'app.clusters.diagnosis.ask-agentiko', True))
     edit = widget_data(chart, 'Button', 'cluster-detail-diagnosis-edit', out, ex(), 'diagnosis edit')
     header = chart.get('Button', 'cluster-detail-edit')['spec']
     expect(f, 'Edit: the same drawer and form as the header\'s button, as the primary',
@@ -377,7 +382,7 @@ def check_a_target_that_is_the_hub(chart):
     expect(f, 'it says to use a local blueprint', any('local blueprint' in r for r in dx['rows']), True)
     expect(f, 'the message is the detail, the reason the tag', (dx['details'], dx['tag']), (msg, 'TargetIsHub'))
     al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='self'), 'diagnosis (TargetIsHub)')
-    expect(f, 'the Alert draws it', (al['type'], al['title'], al['tag']), ('warning', "self is this platform's own cluster", 'TargetIsHub'))
+    expect(f, 'the Alert draws it', (al['type'], al['titleKey'], al['tag']), ('warning', 'app.clusters.diagnosis.target-is-hub-title', 'TargetIsHub'))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='self'), 'page (TargetIsHub)')
     expect(f, 'the page carries the diagnosis under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-diagnosis-card'])
     out, _ = run(chart, [target('self', 'Healthy', 'v1.36.2', probed_ago=20)], [], {}, name='self')
@@ -489,7 +494,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
            (dx['show'], dx['type'], dx['title'], dx['rows'], dx['details'], dx['tag'], 'Who fixes it' in dx['description'], 'Reload this page' in dx['description']),
            (True, 'info', 'edge-milan is registered. Waiting for its first probe.', [], '', '', False, True))
     alert = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(name='edge-milan'), 'diagnosis (not probed)')
-    expect(f, 'never probed: the Alert is info', (alert['type'], alert['title']), ('info', 'edge-milan is registered. Waiting for its first probe.'))
+    expect(f, 'never probed: the Alert is info', (alert['type'], alert['titleKey'], alert['titleParams']), ('info', 'app.clusters.diagnosis.not-probed-title', {'name': 'edge-milan'}))
     # A probe that recorded anything (here a Down one with a message) is not "not probed".
     out, _ = run(chart, [target('edge-milan', 'Down', msg=DISCOVERY, probed_ago=60)], name='edge-milan')
     expect(f, 'a probed cluster is never "waiting for its first probe"', out['cause'], 'DiscoveryFailed')
