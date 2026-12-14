@@ -1280,7 +1280,7 @@ def check_agent_drift_guard_has_teeth():
     needed = needed_kinds(CHART_ON.docs)
     expect(f, 'the flag-on page needs the old kinds, plus tabs and inputs, plus agentclientrequests',
            {g: sorted(v) for g, v in sorted(needed.items())},
-           {'widgets.templates.krateo.io': ['buttons', 'cards', 'flexes', 'inputs', 'pageheaders', 'paragraphs', 'tables', 'tabs'], 'templates.krateo.io': ['restactions'],
+           {'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'inputs', 'pageheaders', 'paragraphs', 'tables', 'tabs'], 'templates.krateo.io': ['restactions'],
             'identity.krateo.io': ['accessrequests', 'agentclientrequests']})
     good = {'rules': [
         {'apiGroups': ['widgets.templates.krateo.io'], 'resources': sorted(needed['widgets.templates.krateo.io']), 'verbs': ['get', 'list', 'watch']},
