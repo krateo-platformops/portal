@@ -56,7 +56,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "reviews-page-header" } ]
+        ${ [ { resourceRefId: (if (.installed != false) and (.denied != true) then "reviews-page-header" else "reviews-page-header-plain" end) } ]
         + [ { resourceRefId: "reviews-status" } ]
         + (if (.installed != false) and (.denied != true) then
              [ { resourceRefId: "reviews-toolbar" } ]
@@ -68,6 +68,12 @@ spec:
     - id: reviews-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: reviews-page-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: reviews-page-header-plain
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-page-header-plain
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET

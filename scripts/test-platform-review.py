@@ -73,7 +73,7 @@ counts = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(counts)
 
 NS = tbi.NS
-RAS = ('platform-reviews', 'review-proposal', 'review-run', 'review-run-state')
+RAS = ('platform-reviews', 'review-proposal', 'review-run', 'review-run-state', 'review-status-actions')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -410,12 +410,25 @@ def check_banner_and_empty_states(chart):
     expect(f, 'not installed', out['banner']['title'], 'The nightly review is not installed on this cluster')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'not-installed')
     expect(f, 'not installed: no filter bar, no overview', [i['resourceRefId'] for i in w['page-reviews']['items']],
-           ['reviews-page-header', 'reviews-status'])
+           ['reviews-page-header-plain', 'reviews-status'])
     rs = resolved(chart, 'review-run-state', list_responses(
         proposals='ERROR:the server could not find the requested resource (404)', runs='ERROR:404 not found', apis=APIS), {})
     expect(f, 'review-run-state: not installed says the same', (rs['installed'], rs['banner']['title']), (False, 'The nightly review is not installed on this cluster'))
     wst = resolve_widgets(chart, 'review-run-state', rs, {}, 'status-not-installed')
-    expect(f, 'the status container holds the banner', [i['resourceRefId'] for i in wst['reviews-status']['items']], ['reviews-banner'])
+    expect(f, 'the status container holds the banner and the actions', [i['resourceRefId'] for i in wst['reviews-status']['items']], ['reviews-banner', 'reviews-status-actions'])
+    sa_resp = dict(proposals='ERROR:the server could not find the requested resource (404)', runs='ERROR:404 not found', apis=APIS)
+    sa = resolved(chart, 'review-status-actions', list_responses(docs={'data': {'platformReviewUrl': 'https://docs.example.test/review'}}, **sa_resp), {})
+    wsa = resolve_widgets(chart, 'review-status-actions', sa, {}, 'status-actions')
+    expect(f, 'not installed: copy a request for the admin, and the docs link when there is an https one',
+           ([i['resourceRefId'] for i in wsa['reviews-status-actions']['items']], wsa['reviews-copy-request']['actions']['copy'][0]['text'].startswith('Please install the nightly review'),
+            wsa['reviews-docs-link']['actions']['navigate'][0]['path']),
+           (['reviews-copy-request', 'reviews-docs-link'], True, 'https://docs.example.test/review'))
+    sa2 = resolved(chart, 'review-status-actions', list_responses(docs={'data': {'platformReviewUrl': 'javascript:alert(1)'}}, **sa_resp), {})
+    expect(f, 'a docs value that is not https is never a link', (sa2['docsUrl'], [i['resourceRefId'] for i in resolve_widgets(chart, 'review-status-actions', sa2, {}, 'status-actions-2')['reviews-status-actions']['items']]), ('', ['reviews-copy-request']))
+    sa3 = resolved(chart, 'review-status-actions', list_responses(docs='ERROR:404 not found', **sa_resp), {})
+    expect(f, 'no docs ConfigMap: no link, the copy stays', sa3['docsUrl'], '')
+    sa4 = resolved(chart, 'review-status-actions', list_responses(proposals='ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)'), {})
+    expect(f, 'refused: the request asks for read access', (sa4['kind'], 'read access' in sa4['adminRequest']), ('denied', True))
     rs_ok = resolved(chart, 'review-run-state', list_responses(runs={'items': [RUNS[0]]}), {})
     expect(f, 'a completed latest run: nothing to say, the container is empty', (rs_ok['banner'], resolve_widgets(chart, 'review-run-state', rs_ok, {}, 'status-ok')['reviews-status']['items']), (None, []))
     out = resolved(chart, 'platform-reviews', list_responses(

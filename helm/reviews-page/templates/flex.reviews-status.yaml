@@ -17,11 +17,13 @@ spec:
   widgetData:
     allowedResources:
     - alerts
+    - flexes
     vertical: true
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.banner // null) != null then [ { resourceRefId: "reviews-banner" } ] else [] end }'
+      expression: '${ (if (.banner // null) != null then [ { resourceRefId: "reviews-banner" } ] else [] end)
+                   + (if ((.banner.kind // "") | IN("notinstalled", "denied")) then [ { resourceRefId: "reviews-status-actions" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: reviews-banner
@@ -29,4 +31,10 @@ spec:
       name: reviews-banner
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: reviews-status-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-status-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

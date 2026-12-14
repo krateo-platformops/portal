@@ -11,3 +11,12 @@ namespace: krateo-reviews
 # @schema
 readerGroups:
   - admins
+
+# @schema
+# description: Where the portal chart publishes the documentation links the installer declares (componentValues.portal.docs.*). The Platform review page reads the ConfigMap by this name and shows its docs link only when the key holds an https address. The ConfigMap, its namespace and its key are the portal chart's; a missing one simply means no link.
+# type: object
+# @schema
+docsLinks:
+  namespace: krateo-system
+  name: portal-docs-links
+  key: platformReviewUrl
