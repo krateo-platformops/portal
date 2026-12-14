@@ -235,8 +235,8 @@ all_routed = dict(GATEWAY, routes={'items': [route('authn-agent.krateo-system', 
 out = jq(lst, {'agents': {'items': [shipped('authn-agent', 'authn-agent'), shipped('helper', 'agents-bundle')]},
                'models': MODELS, 'servers': {'items': []}, 'group': 'all', **all_routed})
 cards = {c['title']: c for c in out['cards']}
-check('card, owner is the agent itself -> not said', cards['authn-agent']['foot'], '')
-check('card, owner is another composition -> said', cards['helper']['foot'], 'owner agents-bundle')
+check('card, owner is the agent itself -> not said', cards['authn-agent']['text'], '')
+check('card, owner is another composition -> said', cards['helper']['text'], 'owner agents-bundle')
 check('card, body -> the whole description (the card clamps it)', cards['authn-agent']['body'], LONG)
 check('table, role -> still cut for the column', out['rows'][0]['role'].endswith('…'), True)
 
@@ -250,9 +250,9 @@ for name, ra, ke in (('agents-ask-agentiko', 'agents-list', ['projects', 'kind',
     check(f'{name} -> keyExtras', b['spec'].get('keyExtras'), ke)
     check(f'{name} -> label, intent', (b['spec']['widgetData']['label'], b['spec']['widgetData']['intent']),
           ('Ask Agentiko →', 'agentiko'))
-check('/agents header -> Add policy, Ask, New agent',
+check('/agents header -> Ask, New agent (Add policy is on the Policies tab)',
       [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agents-page-header')['spec']['widgetData']['items']],
-      ['agents-policy-new-header', 'agents-ask-agentiko', 'agents-new'])
+      ['agents-ask-agentiko', 'agents-new'])
 check('agent header -> the button',
       [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agent-detail-page-header')['spec']['widgetData']['items']],
       ['agent-detail-ask-agentiko'])

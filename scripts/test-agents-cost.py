@@ -250,7 +250,7 @@ def check_widgets():
     ex = {'range': '3d', 'kind': 'Agent', 'q': 'a b', 'group': 'all', 'from': '1', 'to': '2'}
     chips = resolve(responses([row('a')]), ex)['rangeChips']
     expect(f, 'a range chip keeps the filters and the tab, and drops a picked range', [(c['label'], c['active'], c['route']) for c in chips if c['label'] in ('1h', '3d')],
-           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=3d')])
+           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=Spend&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=Spend&range=3d')])
     return f
 
 
