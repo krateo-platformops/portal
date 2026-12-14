@@ -39,7 +39,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "resource-detail-page-header" } ]
         + (if (.state // "found") != "found"
-           then [ { resourceRefId: ("resource-detail-state-" + .state) }, { resourceRefId: "resource-detail-back" } ]
+           then [ { resourceRefId: ("resource-detail-state-" + .state) } ]
            else (if (.createPending // false) then [ { resourceRefId: "resource-detail-create-pending-block" } ] else [] end)
              + (if ((.conditionsCount // 0) > 0) then [ { resourceRefId: "card-resource-detail-conditions" } ] else [] end)
              + (if ((.owners // []) | length) > 0 then [ { resourceRefId: "card-resource-detail-owners" } ] else [] end)
@@ -70,7 +70,7 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    {{- range $id, $res := dict "resource-detail-state-notfound" "results" "resource-detail-state-forbidden" "results" "resource-detail-state-notread" "results" "resource-detail-back" "buttons" "card-resource-detail-owners" "cards" }}
+    {{- range $id, $res := dict "resource-detail-state-notfound" "results" "resource-detail-state-forbidden" "results" "resource-detail-state-notread" "results" "card-resource-detail-owners" "cards" }}
     - id: {{ $id }}
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: {{ $id }}
