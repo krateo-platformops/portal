@@ -183,6 +183,7 @@ check('a helmOperation record alone does not make a Ready composition installing
 r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healthyChildrenCount=3, managedChildrenCount=5))
 check('headline key, params and English fallback', (r['headlineKey'], r['headlineParams'], r['headline']),
       ('app.compositions.rollout.converging', {'ready': 3, 'total': 5}, 'Installed, 3 of 5 resources ready'))
+check('compact label for a narrow cell', (r['compactKey'], r['compact']), ('app.compositions.rollout.compact-converging', '3 of 5 ready'))
 check('every phase has a key and a non-empty English fallback', all(x['headlineKey'] and x['headline'] for x in [rollout(comp()), rollout(comp(READY)), rollout(comp([cond('Ready', 'False', 'InstallFailing')])), rollout(comp([cond('Ready', 'True', 'ReconcilePaused')]))]), True)
 f = failure(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
 from_table = bool(f['sentence'])

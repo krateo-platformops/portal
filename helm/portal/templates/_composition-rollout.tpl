@@ -18,6 +18,7 @@
     lagging     {kind, name, ready, desired} or null: passed through from $res
     address     null unless the composition publishes status.url, else {url, label, open}: open is true only when the
                 composition is serving (Ready, or Degraded), the address is not stale, and it is https; the detail page's rule
+    compactKey, compact   the same, shortened for a narrow cell ("2 of 3 ready"); the headline's own key and literal for a phase with nothing shorter
     headlineKey, headlineParams, headline
                 a catalog key (app.compositions.rollout.*), its parameters, and the English literal beside it as the fallback. Never a time: "usually 1-3 minutes" is a hint a page may add, not data.
 
@@ -93,9 +94,16 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $v.state == "degraded" then ["app.compositions.rollout.ready-degraded", "Ready, but a workload is not healthy", {}]
      elif $v.state == "drift" then ["app.compositions.rollout.ready-drift", "Ready, but out of sync", {}]
      else ["app.compositions.rollout.ready", "Ready", {}] end) as $hl
+  | (if $hl[0] == "app.compositions.rollout.converging" then ["app.compositions.rollout.compact-converging", ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " ready"]
+     elif $hl[0] == "app.compositions.rollout.converging-unknown" then ["app.compositions.rollout.compact-converging-unknown", "Waiting for resources"]
+     elif $hl[0] == "app.compositions.rollout.installing" then ["app.compositions.rollout.compact-installing", "Installing"]
+     elif $hl[0] == "app.compositions.rollout.upgrading" then ["app.compositions.rollout.compact-upgrading", "Upgrading"]
+     elif $hl[0] == "app.compositions.rollout.submitted" then ["app.compositions.rollout.compact-submitted", "Waiting"]
+     elif $hl[0] == "app.compositions.rollout.accepted" then ["app.compositions.rollout.compact-accepted", "Accepted"]
+     else [$hl[0], $hl[1]] end) as $cp
   | { phase: $phase, state: $v.state, upgrade: $upgrade, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
-      headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]) };
+      headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]), compactKey: ($cp[0]), compact: ($cp[1]) };
 def compositionFailure: . as $o | ($o | readyCondition) as $c
   | if $c == null or ($c.status // "") == "True" then null else
     ($c | compositionReasonAction // {}) as $act

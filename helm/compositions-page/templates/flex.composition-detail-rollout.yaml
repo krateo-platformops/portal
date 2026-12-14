@@ -17,14 +17,21 @@ spec:
     vertical: true
     gap: small
     allowedResources:
+      - paragraphs
       - steps
       - progresses
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-rollout-steps" } ] + (if .rollout.resources != null then [ { resourceRefId: "composition-detail-rollout-resources" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-rollout-headline" }, { resourceRefId: "composition-detail-rollout-steps" } ] + (if .rollout.resources != null then [ { resourceRefId: "composition-detail-rollout-resources" } ] else [] end) }'
   resourcesRefs:
     items:
+      - id: composition-detail-rollout-headline
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-headline
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: composition-detail-rollout-steps
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-rollout-steps

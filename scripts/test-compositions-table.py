@@ -359,23 +359,24 @@ def status_cell(comp):
 
 
 _cell, _all = status_cell(_raw('a', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=2, managedChildrenCount=3))
-check('converging with counts: a meter, filled to the percent, labelled with the headline, its catalog key and its counts', (_cell['kind'], _cell['stringValue'], _cell['label'], _cell['labelKey'], _cell['labelParams']),
-      ('meter', '66', 'Installed, 2 of 3 resources ready', 'app.compositions.rollout.converging', {'ready': 2, 'total': 3}))
+check('converging with counts: a meter, filled to the percent, with the COMPACT label (a narrow cell), its catalog key and counts, and the full headline on hover', (_cell['kind'], _cell['stringValue'], _cell['label'], _cell['labelKey'], _cell['labelParams'], _cell['tooltip']),
+      ('meter', '66', '2 of 3 ready', 'app.compositions.rollout.compact-converging', {'ready': 2, 'total': 3}, 'Installed, 2 of 3 resources ready'))
 _cell, _all = status_cell(_raw('b', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}]))
 check('converging without counts (an older core-provider): a tag, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey'], _cell['color']),
-      ('tag', 'Installed, waiting for its resources to be ready', 'app.compositions.rollout.converging-unknown', 'orange'))
+      ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown', 'orange'))
 check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route'], columns)
 _cell, _ = status_cell(_raw('c', [_c('Ready', 'False', 'HelmOperationInProgress', 'installing')]))
 check('installing: a tag with the catalog key and its params', (_cell['kind'], _cell['stringValueKey'], _cell['stringValueParams'], _cell['stringValue']),
-      ('tag', 'app.compositions.rollout.installing', {}, 'Installing'))
+      ('tag', 'app.compositions.rollout.compact-installing', {}, 'Installing'))
 _cell, _ = status_cell(_raw('d', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], healthyChildrenCount=0, managedChildrenCount=4))
-check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (_cell['kind'], _cell['stringValue'], _cell['label']), ('meter', '0', 'Installed, 0 of 4 resources ready'))
+check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (_cell['kind'], _cell['stringValue'], _cell['label']), ('meter', '0', '0 of 4 ready'))
 _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], managedChildrenCount=4))
-check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Installed, waiting for its resources to be ready', 'app.compositions.rollout.converging-unknown'))
+check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
 check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
       ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
+check('the NotReady reason line is capped for a narrow cell', len(status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText']) <= 100, True)
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
 check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))

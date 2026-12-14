@@ -7,6 +7,12 @@
     ],
     "RESTAction/composition-detail": [
       "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
       "app.compositions.rollout.converging",
       "app.compositions.rollout.converging-unknown",
       "app.compositions.rollout.failed-install",
@@ -28,6 +34,12 @@
     "RESTAction/composition-resources": [
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
       "app.compositions.rollout.converging",
       "app.compositions.rollout.converging-unknown",
       "app.compositions.rollout.failed-install",
@@ -45,6 +57,10 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading"
+    ],
+    "Steps/composition-detail-rollout-steps items": [
+      "app.compositions.rollout.lagging",
+      "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
@@ -179,6 +195,11 @@
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
     },
+    "Paragraph/composition-detail-rollout-headline": {
+      "text": [
+        "app.compositions.rollout.ready"
+      ]
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
@@ -196,12 +217,6 @@
     },
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
-    },
-    "Progress/composition-detail-rollout-resources": {
-      "description": [
-        "app.compositions.rollout.lagging"
-      ],
-      "label": "app.compositions.rollout.resources-ready"
     },
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle",

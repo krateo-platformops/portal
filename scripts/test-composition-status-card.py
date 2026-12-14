@@ -198,24 +198,35 @@ def main():
     check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
     steps = program(docs, 'Steps', 'composition-detail-rollout-steps', 'items')
     cur = program(docs, 'Steps', 'composition-detail-rollout-steps', 'current')
-    STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'current'},
-              {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'pending'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'pending'}]
-    check('steps: the first three stages, each with its state and catalog key', [(i['title'], i['titleKey'], i['status']) for i in run(steps, {'rollout': {'stages': STAGES}})],
-          [('Accepted', 'k.a', 'finish'), ('Installing', 'k.i', 'process'), ('Installed', 'k.n', 'wait')])
-    check('steps: the current one is the first not done', run(cur, {'rollout': {'stages': STAGES}}), 1)
-    FAILED = [dict(STAGES[0]), dict(STAGES[1], state='failed'), STAGES[2], STAGES[3]]
-    check('steps: a failed stage is an error step', [i['status'] for i in run(steps, {'rollout': {'stages': FAILED}})], ['finish', 'error', 'wait'])
-    check('steps: all three done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 3)
+    STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
+              {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
+    LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
+    check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
+          ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),
+          ([('Accepted', 'finish'), ('Installing', 'finish'), ('Installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', {'ready': 2, 'total': 3},
+           'deployment/web: 0 of 2 replicas available', 'app.compositions.rollout.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': None}})
+    check('steps: no lagging workload, no line under the fourth', ('description' in got[3], 'descriptionKey' in got[3]), (False, False))
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
+    check('steps: counts not known: the fourth is plain Ready, never 0 of M', (got[3]['title'], got[3]['titleKey'], 'titleParams' in got[3]), ('Ready', 'k.r', False))
+    check('steps: the current one is the first not done', run(cur, {'rollout': {'stages': STAGES}}), 3)
+    FAILED = [dict(STAGES[0]), dict(STAGES[1], state='failed'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
+    check('steps: a failed stage is an error step', [i['status'] for i in run(steps, {'rollout': {'stages': FAILED, 'resources': None}})], ['finish', 'error', 'wait', 'wait'])
+    check('steps: all done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 4)
     bar = lambda path, data: run(program(docs, 'Progress', 'composition-detail-rollout-resources', path), data)  # noqa: E731
-    roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}}}
-    check('bar: the percent, and the words as catalog parameters', (bar('percent', roll), bar('labelParams', roll), bar('status', roll)), (66, {'ready': 2, 'total': 3}, 'active'))
-    check('bar: the lagging workload', (bar('descriptionKey', roll), bar('descriptionParams', roll)),
-          ('app.compositions.rollout.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
-    check('bar: no lagging line when nothing lags', (bar('descriptionKey', {'rollout': {'lagging': None}}), bar('descriptionParams', {'rollout': {'lagging': None}})), ('', {}))
-    check('bar: a failed rollout is an exception bar', bar('status', {'rollout': {'phase': 'failed'}}), 'exception')
+    roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
+    check('bar: the percent, active while converging, an exception when failed', (bar('percent', roll), bar('status', roll), bar('status', {'rollout': {'phase': 'failed'}})), (66, 'active', 'exception'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
-    check('the block mounts the bar only when the counts are known', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-steps', 'composition-detail-rollout-resources'], ['composition-detail-rollout-steps']))
+    check('the block: the calm headline, the steps, and the bar only when the counts are known', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
+          (['composition-detail-rollout-headline', 'composition-detail-rollout-steps', 'composition-detail-rollout-resources'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
+    hl = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', path), data)  # noqa: E731
+    check('headline: a catalog message with its counts, in the secondary tone', (hl('textKey', {'rollout': {'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'headlineParams': {'ready': 1, 'total': 2}}}),
+          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging', {'ready': 1, 'total': 2}, 'secondary'))
+    # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
+    ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
+    check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
+    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['failure', 'ready-failure'])
     check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
 
     print(f'composition status card: {bad} failure(s)')

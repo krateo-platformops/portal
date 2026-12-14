@@ -8,6 +8,12 @@
     ],
     "RESTAction/compositions-list": [
       "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
       "app.compositions.rollout.converging",
       "app.compositions.rollout.converging-unknown",
       "app.compositions.rollout.failed-install",
