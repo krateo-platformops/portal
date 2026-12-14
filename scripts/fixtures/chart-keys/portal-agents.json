@@ -87,9 +87,6 @@
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
     },
-    "Button/agent-detail-copy-request": {
-      "label": "app.agents.journey.copy-request"
-    },
     "Button/agent-detail-delete": {
       "actions.rest[0].successMessage": "app.agents.action.deleted",
       "disabledReason": [

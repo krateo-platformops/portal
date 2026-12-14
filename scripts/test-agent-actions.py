@@ -215,7 +215,7 @@ check('edit form: an emptied tools list is sent as an empty list', payload['decl
 check('edit form: the payload carries only what the form edits', sorted(payload), ['declarative', 'description'])
 check('edit form: it is a merge patch', 'application/merge-patch+json' in form['headers'][0], True)
 create = named(docs, 'Form', 'agent-create')
-check('create form: ?copyOf partitions its cache', create['spec']['keyExtras'], ['copyOf'])
+check('create form: ?copyOf partitions its cache', create['spec']['keyExtras'], ['name', 'namespace', 'copyOf'])
 
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')

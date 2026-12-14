@@ -8,8 +8,8 @@
      Every state is computed in restaction.agent-detail (.journey): the widget places it. Waiting is
      `process`, not `error`: nothing has failed. A HALF-done registration (a route without an Allow rule, or
      the reverse) stays `error` and carries the finding's own sentence. The "Copy request for your platform
-     admin" button sits under the second step, where the wait is; it is the only action, because registering
-     is not something this portal can do (the gateway policy lives in a chart it cannot write).
+     admin" button (a clipboard copy of .journey.request) is a follow-up once the frontend's copy action ships;
+     registering is not something this portal can do (the gateway policy lives in a chart it cannot write).
 
      Age is not drawn here: snowplow caches this result and an age computed here would freeze. The
      Identity card's Created row is written by the browser and says it. */}}
@@ -29,8 +29,6 @@ spec:
     orientation: vertical
     size: small
     current: 1
-    allowedResources:
-    - buttons
     items: []
   widgetDataTemplate:
     - forPath: current
@@ -45,21 +43,14 @@ spec:
               then { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "process",
                      description: "Waiting. A platform admin adds the agent's route and an Allow rule in the gateway policy. Until then every call to it is refused.",
                      descriptionKey: "app.agents.journey.registered-waiting",
-                     resourceRefId: "agent-detail-copy-request" }
+                     }
               elif ($j.registered // "") == "partial"
               then { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "error",
-                     description: ((.registration // {}).detail // ""),
-                     resourceRefId: "agent-detail-copy-request" }
+                     description: ((.registration // {}).detail // "") }
               else { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "finish" } end ),
             { title: "Reachable", titleKey: "app.agents.journey.reachable",
               status: ( if ($j.reachable // "") == "done" then "finish" else "wait" end ),
               description: ( if ($j.reachable // "") == "done" then "" else "Checked automatically once it is registered." end ),
               descriptionKey: ( if ($j.reachable // "") == "done" then "" else "app.agents.journey.reachable-pending" end ) } ] }
   resourcesRefs:
-    items:
-    - id: agent-detail-copy-request
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agent-detail-copy-request
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
+    items: []
