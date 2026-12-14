@@ -199,7 +199,8 @@ spec:
     - id: edit-credentials-form
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: cluster-detail-edit-form
-      namespace: {{ $.Values.namespace }}
+      {{/* the Clusters page's own namespace (its chart installs its widgets there), not this chart's */}}
+      namespace: {{ $.Values.inboxPages.clusters.namespace }}
       resource: forms
       verb: GET
 ---

@@ -1351,10 +1351,10 @@ def _():
     drawer = nc['actions']['openDrawer'][0]
     check('down: the action opens the cluster form with the row\'s namespace and name as extras',
           (nc['itemTemplate']['rowActions'][0]['actionId'], nc['itemTemplate']['rowActions'][0]['label'], drawer['id'], drawer['extras'],
-           [(r['id'], r['name'], r['resource']) for r in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['resourcesRefs']['items']]),
-          ('edit-credentials', '{editLabel}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'forms')]))
+           [(r['id'], r['name'], r['namespace'], r['resource']) for r in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['resourcesRefs']['items']]),
+          ('edit-credentials', '{editLabel}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'krateo-clusters', 'forms')]))
     check('the form it opens exists in the clusters-page chart, bound to namespace and name',
-          (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras']), ['namespace', 'name'])
+          (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras'], named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['metadata']['namespace']), (['namespace', 'name'], 'krateo-clusters'))
     tile = [t for t in page(out)['strip'] if t[0] == 'Clusters needing attention']
     check('down: the tile', tile, [('Clusters needing attention', '1', 'of 3 clusters', 'red')])
     check('down: the prompt names it', 'Cluster prod-us is Down' in page(out)['ask'][1], True)
