@@ -69,6 +69,10 @@ spec:
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+    - valueKey: reason
+      title: Reason
+      titleKey: app.access-requests.table.column-reason
+      width: 220
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -129,6 +133,7 @@ spec:
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
+            (cell("reason"; .rejectReason | dash) + (if .rejectReason != "" then { tooltip: .rejectReason } else { color: "faint" } end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
             cell("requestName"; .name),

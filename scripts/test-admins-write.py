@@ -114,7 +114,7 @@ def check_exemptions(writes):
     for kind, table, item, plural in (('Button', 'access-request-review-approve', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-new-trial', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-standard', 'decide-access-request', 'accessrequests'),
-                                      ('Button', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Form', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
                                       ('Table', 'access-requests-decided', 'reopen-access-request', 'accessrequests'),
                                       ('Table', 'agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
         label = f'{table}: '

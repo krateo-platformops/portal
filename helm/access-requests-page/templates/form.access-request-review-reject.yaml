@@ -1,0 +1,75 @@
+{{/* REJECT, with an optional reason: a Form under the approvals in the review panel (a Form, not a button, because it takes text). Submitting it is ONE merge PATCH of
+     {"spec":{"decision":"Rejected","rejectReason":"..."}} on this request, with the signed-in person's own credential and Content-Type application/merge-patch+json; the reason is
+     omitted when empty (identity-lifecycle#89: `spec.rejectReason`, optional, at most 500 characters, plain text, accepted only in the same update as decision Rejected, from a decider).
+     Rejections send NO email: the reason is shown to deciders only, in the Decided table's Reason column (status.rejectReason). The submit asks for a named confirmation first, and
+     says a rejection is undone only by Reopen on the Decided row. The target is built from the read, as the approvals' is.
+     NOT in the portal's admins-write ClusterRole, on purpose (the two annotations below). Needs the deciders Role to read `forms` (identity-lifecycle follow-up to #91). */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-reject
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "decide-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: reject
+    schema:
+      type: object
+      properties:
+        reason:
+          type: string
+          title: Reason (optional)
+          titleKey: app.access-requests.review.reject-reason-title
+          description: Kept on the request and shown to deciders in Decided. The person is not emailed.
+          descriptionKey: app.access-requests.review.reject-reason-description
+          maxLength: 500
+    textareas:
+    - name: reason
+      rows: 3
+    buttonConfig:
+      primary:
+        label: Reject
+        labelKey: app.access-requests.actions.reject
+    actions:
+      rest:
+      - id: reject
+        type: rest
+        resourceRefId: decide-access-request
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            decision: Rejected
+        payloadToOverride:
+        - name: spec
+          value: '${ { decision: "Rejected" } + (if ((.json.reason // "") | gsub("^\\s+|\\s+$"; "") | length) > 0 then { rejectReason: (.json.reason | gsub("^\\s+|\\s+$"; "")) } else {} end) }'
+        successMessage: Request rejected
+        successMessageKey: app.access-requests.people.rejected
+        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: actions.rest[0].confirmation
+    expression: >-
+      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display },
+           message: ("No account is created. " + .email + " can't ask again until a decider reopens the request from Decided. Your name is recorded as the decider."),
+           messageKey: "app.access-requests.review.reject-reopen-message", messageParams: { email: .email },
+           okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - template:
+      id: decide-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: ${ .name }
+      namespace: {{ $.Values.namespace }}
+      verb: PATCH
