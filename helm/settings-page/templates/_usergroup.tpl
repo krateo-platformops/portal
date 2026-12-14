@@ -9,8 +9,8 @@
 - {{ include "settings.userGroup.devsLabel" . | quote }}
 - {{ include "settings.userGroup.adminsLabel" . | quote }}
 {{- end }}
-{{/* The PATCH of the chosen group onto the User CR named by the (hidden) username field. `none` removes
-     the key (a merge-patch null), exactly as the create form omits it. */}}
+{{/* The PATCH of the chosen group onto the User CR named by the (hidden) username field. The groups the form does not offer (`otherGroups`) are kept; `none` with no other
+     group removes the key (a merge-patch null), exactly as the create form omits it. */}}
 {{- define "settings.userGroup.ops" -}}
 - resourceRefId: patch-user
   payload:
@@ -20,5 +20,5 @@
     - { name: metadata.name,      value: '${ .json.username }' }
     - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
     - name: spec.groups
-      value: '${ ((.json.group // "none") | split(" ")[0]) as $g | if $g == "none" or $g == "" then null else [$g] end }'
+      value: '${ ((.json.group // "none") | split(" ")[0]) as $g | ((.json.otherGroups // []) + (if $g == "none" or $g == "" then [] else [$g] end)) as $all | if ($all | length) == 0 then null else $all end }'
 {{- end }}

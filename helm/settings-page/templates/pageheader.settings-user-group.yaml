@@ -14,7 +14,7 @@ spec:
   widgetData:
     title: "Change group for {user}"
     titleKey: app.settings.user-group.title
-    subtitle: "Sets the one group this account belongs to. It takes effect the next time they sign in."
+    subtitle: "Sets the account's Krateo group: none, devs or admins. Any other group it belongs to is kept. It takes effect the next time they sign in."
     subtitleKey: app.settings.user-group.subtitle
   widgetDataTemplate:
     - forPath: titleParams

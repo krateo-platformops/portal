@@ -24,7 +24,7 @@ spec:
       default: submit
       map:
         {{ include "settings.userGroup.adminsLabel" . | quote }}: submit-admin
-    propertiesToHide: [username]
+    propertiesToHide: [username, otherGroups]
     buttonConfig:
       primary:
         label: Change group
@@ -39,6 +39,10 @@ spec:
       properties:
         username:
           type: string
+        otherGroups:
+          type: array
+          items:
+            type: string
         group:
           type: string
           title: Group
@@ -95,7 +99,7 @@ spec:
 {{ include "settings.userGroup.ops" . | indent 12 }}
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { username: .username, group: (if .group == "admins" then {{ include "settings.userGroup.adminsLabel" . | quote }} elif .group == "devs" then {{ include "settings.userGroup.devsLabel" . | quote }} else {{ include "settings.userGroup.noneLabel" . | quote }} end) } }'
+      expression: '${ { username: .username, otherGroups: (.otherGroups // []), group: (if .group == "admins" then {{ include "settings.userGroup.adminsLabel" . | quote }} elif .group == "devs" then {{ include "settings.userGroup.devsLabel" . | quote }} else {{ include "settings.userGroup.noneLabel" . | quote }} end) } }'
   resourcesRefs:
     items:
       - id: patch-user

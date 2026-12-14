@@ -35,7 +35,10 @@ spec:
       username: $u,
       found: ($a.name != null),
       displayName: (if ($a.displayName // "") != "" then $a.displayName else $u end),
-      group: (($a.groups // []) | first // "none"),
+      {{/* The Krateo group the form edits (admins wins over devs), and every OTHER group the account has, which a
+           change must keep: the groups array is written whole. */}}
+      group: (if (($a.groups // []) | index("admins")) != null then "admins" elif (($a.groups // []) | index("devs")) != null then "devs" else "none" end),
+      otherGroups: [ ($a.groups // [])[] | select(. != "admins" and . != "devs") ],
       secretName: ($a.secretName // ""),
       secretKey: ($a.secretKey // "password")
     }
