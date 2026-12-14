@@ -298,7 +298,7 @@ def check_how_to_fix(chart):
            f'Apply will **delete** `alerts/{ALERT}` in `{NS}`.\n\n**Last run:** not applied yet\n\n' + fenced['apply'])
     expect(f, 'verify: its last run, then its script', md[2], '**Last run:** never\n\n' + fenced['verify'])
     expect(f, 'rollback: its script alone', md[3], fenced['rollback'])
-    expect(f, 'apply step: the text, then its action', ids(w['incident-rem-step-1']['items']), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'apply step: the text, then its action', ids(w['incident-rem-step-1']['items']), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     expect(f, 'other steps: the text alone', [ids(w[f'incident-rem-step-{i}']['items']) for i in (0, 2, 3)],
            [[f'incident-rem-step-md-{i}'] for i in (0, 2, 3)])
     expect(f, 'no Show script widgets', [d['metadata']['name'] for d in chart.docs

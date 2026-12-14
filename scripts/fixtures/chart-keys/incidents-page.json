@@ -192,6 +192,7 @@
       "columns[3].title": "app.incidents.evidence.column-namespace"
     },
     "Table/incidents-table": {
+      "columns[0].title": "app.incidents.table.column-severity",
       "columns[1].title": "app.incidents.table.column-incident",
       "columns[2].title": "app.incidents.table.column-root-cause",
       "columns[3].title": "app.incidents.table.column-category",

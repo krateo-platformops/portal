@@ -353,7 +353,9 @@ spec:
                | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), since: $t, live: false } else null end)
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
-        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ { label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") } ] end),
+        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ { label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") } ]
+                                                 # Severity beside the state, when the incident carries one (a planned status.severity); nothing otherwise.
+                                                 + (((($st.severity // "") | tostring | ascii_downcase) as $sv | { critical: { label: "Critical", color: "red" }, high: { label: "High", color: "orange" }, medium: { label: "Medium", color: "gold" }, low: { label: "Low", color: "gray" } }[$sv]) as $sevTag | if $sevTag == null then [] else [ $sevTag ] end) end),
         # A FLAGGED PRECONDITION, said as a muted note with its reason on hover (PageHeader `note`,
         # audit INC-7), while the incident is Open or Verifying: there it changes what to do next. On a
         # Resolved or Closed incident the precondition no longer matters, so nothing is said: an empty

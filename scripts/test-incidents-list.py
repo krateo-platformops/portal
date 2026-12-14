@@ -552,6 +552,30 @@ def check_cards_and_table():
     return f
 
 
+def check_severity_is_text_and_absent_when_unknown():
+    """INC-3: severity (a planned status.severity from the observability provider) is a text tag in the table's first
+    column, in words and colour; an incident that carries none shows nothing there, never a guess."""
+    f = []
+    def with_sev(name, sev):
+        i = incident(name, 'Open', '2026-11-08T10:00:00Z', alert='disk', cause='x')
+        if sev is not None:
+            i['status']['severity'] = sev
+        return i
+    out = resolve(responses(incidents={'items': [with_sev('a', 'critical'), with_sev('b', 'High'), with_sev('c', 'MEDIUM'),
+                                                 with_sev('d', 'low'), with_sev('e', None), with_sev('f', 'urgent')]}), {'view': 'table'})
+    table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
+    expect(f, 'the column says Severity', (table['columns'][0]['title'], table['columns'][0]['titleKey']),
+           ('Severity', 'app.incidents.table.column-severity'))
+    got = []
+    for row in table['dataSource']:
+        cells = {c['valueKey']: c for c in row}
+        got.append((cells['sev']['kind'], cells['sev']['stringValue'], cells['sev'].get('color')))
+    expect(f, 'words and colours, nothing for none or an unknown value', sorted(got),
+           sorted([('tag', 'Critical', 'red'), ('tag', 'High', 'orange'), ('tag', 'Medium', 'gold'), ('tag', 'Low', 'gray'),
+                   ('jsonSchemaType', '', None), ('jsonSchemaType', '', None)]))
+    return f
+
+
 def check_awaiting():
     f = []
     alerts = [alert('disk-free', 'ClickHouse disk below 20% free', opens=('False', 'AggregatedValue', AGG), typ='Metric'),
@@ -765,7 +789,7 @@ def check_ordinal():
 
 
 CHECKS = [check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
-          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_display_names, check_filter_keys]
+          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_display_names, check_filter_keys]
 
 
 def main():

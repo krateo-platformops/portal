@@ -1,5 +1,5 @@
 {{/* The full table (?view=table) — one row per Incident in the picked state, off incidents-list: */}}
-{{/* severity dot, title, root cause, category, target, state, age. The root cause tells apart */}}
+{{/* severity (a text tag when the incident carries one), title, root cause, category, target, state, age. The root cause tells apart */}}
 {{/* incidents of one alert that are open at once. Row click → the incident detail page; the */}}
 {{/* {namespace}/{name} placeholders fill from hidden cells. */}}
 kind: Table
@@ -26,7 +26,8 @@ spec:
       defaultPageSize: 15
     columns:
     - valueKey: sev
-      title: ' '
+      title: Severity
+      titleKey: app.incidents.table.column-severity
     - valueKey: title
       title: Incident
       titleKey: app.incidents.table.column-incident
@@ -50,7 +51,7 @@ spec:
   {{/* The title and the root cause can be long sentences; each is capped at ~110 chars so they do */}}
   {{/* not crush the trailing columns (the Table columns carry no width knobs). */}}
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | [ {valueKey:"sev",kind:"jsonSchemaType",type:"string",stringValue:"●",color:(.sevColor // "gray")}, {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:((.title // "") | if length > 110 then (.[0:109] + "…") else . end)}, {valueKey:"cause",kind:"jsonSchemaType",type:"string",stringValue:((.cause // "—") | if length > 110 then (.[0:109] + "…") else . end)}, {valueKey:"category",kind:"jsonSchemaType",type:"string",stringValue:(if (.category // "") == "" then "—" else .category end)}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:(if (.target // "") == "" then "—" else .target end)}, {valueKey:"state",kind:"tag",stringValue:(.state // "Analyzing"),color:({ Open: "red", Verifying: "orange", Resolved: "green" }[.state // ""] // "gray")}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:(.age // ""),format:"relative"}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")} ] ] }'
+    expression: '${ [ (.rows // [])[] | [ (if (.severity // "") == "" then {valueKey:"sev",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"sev",kind:"tag",stringValue:.severity,color:(.severityColor // "gray")} end), {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:((.title // "") | if length > 110 then (.[0:109] + "…") else . end)}, {valueKey:"cause",kind:"jsonSchemaType",type:"string",stringValue:((.cause // "—") | if length > 110 then (.[0:109] + "…") else . end)}, {valueKey:"category",kind:"jsonSchemaType",type:"string",stringValue:(if (.category // "") == "" then "—" else .category end)}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:(if (.target // "") == "" then "—" else .target end)}, {valueKey:"state",kind:"tag",stringValue:(.state // "Analyzing"),color:({ Open: "red", Verifying: "orange", Resolved: "green" }[.state // ""] // "gray")}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:(.age // ""),format:"relative"}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")} ] ] }'
   apiRef:
     name: incidents-list
     namespace: {{ $.Values.namespace }}
