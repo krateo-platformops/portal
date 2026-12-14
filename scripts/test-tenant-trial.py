@@ -202,6 +202,12 @@ def main():
     check('monthly_limit without a date: an orange row that names no time', [(r['name'], r['color'], r['description']) for r in got], [(
         'Monthly LLM credit used up', 'orange',
         "The $40.00 monthly allowance is used up. Until it renews Agentiko can't answer. Contact your platform admin to upgrade.")])
+    check('...and its wording is the catalog\'s, the literal beside it the fallback, no date invented',
+          [(r['descriptionKey'], r['descriptionParams']) for r in got], [('app.dashboard.trial.monthly-used-up', {'hasAmount': 'yes', 'amount': '$40.00', 'admin': 'no'})])
+    admin_nodate = dict(nodate, admin=True)
+    check('...for an admin the key says so and the literal drops the contact sentence',
+          [(r['descriptionParams']['admin'], r['description']) for r in rows(admin_nodate, '2026-12-24T00:00:00+00:00')],
+          [('yes', "The $40.00 monthly allowance is used up. Until it renews Agentiko can't answer.")])
     check('monthly_limit with a date that is not a time: no date', trial({'creditState': 'suspended', 'creditReason': 'monthly_limit',
           'creditSuspendedUntil': 'soon'})['credit']['suspendedUntil'], None)
     check('a trial_exhausted with a stray date sends none', trial({**base, 'creditState': 'suspended', 'creditReason': 'trial_exhausted',
