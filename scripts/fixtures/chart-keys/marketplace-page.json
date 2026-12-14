@@ -40,10 +40,8 @@
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
-      "app.marketplace.detail.prereq-both",
-      "app.marketplace.detail.prereq-crds",
-      "app.marketplace.detail.prereq-declared",
       "app.marketplace.detail.prereq-none",
+      "app.marketplace.detail.prereq-summary",
       "app.marketplace.detail.version-installed",
       "app.marketplace.detail.version-latest",
       "app.marketplace.detail.version-latest-installed"

@@ -93,6 +93,27 @@ spec:
       continueOnError: true
       errorKey: rolloutError
       filter: '(.rollout.data // {})'
+    {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked as the caller against the Deployments a Helm install leaves */}}
+    {{/* (label app.kubernetes.io/name=<component>, version from helm.sh/chart): see _required-components.tpl. One list per declared */}}
+    {{/* component, narrowed per namespace by the user access filter; a refused or failed list reads "could not be read". */}}
+    - name: components
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceComponentDefs" . | nindent 10 }}
+          requiredComponents
+      path: ${ "/apis/apps/v1/deployments?labelSelector=app.kubernetes.io%2Fname%3D" + .component }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: componentsError
+      userAccessFilter:
+        verb: list
+        group: apps
+        resource: deployments
+        namespaceFrom: .metadata.namespace
     {{/* PREREQUISITE CHECK (D3): the CustomResourceDefinitions the chart declares it needs, in */}}
     {{/* krateo.io/requires-crd (a comma list of CRD names). One GET per name, AS THE CALLER, and a CRD counts as */}}
     {{/* present only when it is Established. A name the caller cannot read, or that does not exist, is not in */}}
@@ -133,6 +154,7 @@ spec:
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     withLive
     | ((.name // "") | tostring) as $n
     | ( ((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse ) as $vers
@@ -158,7 +180,11 @@ spec:
     | ([ $ann | to_entries[]
          | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crd"))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring), state: "declared" } ]
-       | sort_by(.name)) as $reqs
+       | sort_by(.name)) as $reqs0
+    | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
+    | (((.componentsError // null) | . != null and . != [] and . != "")) as $componentsFailed
+    | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not) and .name != "target") ]; $deployments; $componentsFailed)) as $checked
+    | ($reqs0 | map(. as $r | (([ $checked[] | select(.name == $r.name) ] | first) // $r))) as $reqs
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
     | ([ ((($latest.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
     | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
@@ -230,9 +256,9 @@ spec:
         createHref: (if $blueprintHref == "" then "" else $blueprintHref + "/new" end),
         installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $inst != null then "app.marketplace.detail.installed-in" else "app.marketplace.detail.installed-none" end),
         installedParams: { namespace: ($inst.ns // ""), version: $instVersion },
-        prerequisites: ($reqs + ([ $crdNames[] | . as $c | { name: ("CRD " + $c), range: (if (($crdsFound | index($c)) != null) then "found and Established" else "not found here" end), why: "", state: (if (($crdsFound | index($c)) != null) then "found" else "missing" end) } ])),
-        prerequisitesKey: (if ($vers | length) == 0 then "" elif ($reqs | length) > 0 and ($crdNames | length) > 0 then "app.marketplace.detail.prereq-both" elif ($reqs | length) > 0 then "app.marketplace.detail.prereq-declared" elif ($crdNames | length) > 0 then "app.marketplace.detail.prereq-crds" else "app.marketplace.detail.prereq-none" end),
-        prerequisitesParams: { count: (if ($reqs | length) > 0 then ($reqs | length) else ($crdNames | length) end), ranges: ($reqs | length), crds: ($crdNames | length) },
+        prerequisites: ([ $reqs[] | . + { range: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end) } ] + ([ $crdNames[] | . as $c | { name: ("CRD " + $c), range: (if (($crdsFound | index($c)) != null) then "found and Established" else "not found here" end), why: "", state: (if (($crdsFound | index($c)) != null) then "found" else "missing" end) } ])),
+        prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length)) == 0 then "app.marketplace.detail.prereq-none" else "app.marketplace.detail.prereq-summary" end),
+        prerequisitesParams: { met: ([ $reqs[] | select(.state == "met") ] | length), notmet: ([ $reqs[] | select(.state == "notmet") ] | length), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ($crdNames | map(select(. as $c | ($crdsFound | index($c)) == null)) | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: ($crdNames | map(select(. as $c | ($crdsFound | index($c)) != null)) | length) },
         versionRows: $versionList,
         maintainers: [ ($latest.maintainers // [])[] | objects | { text: (.name // .email // ""), note: (if (.name // "") != "" then (.email // "") else "" end) } | select(.text != "") ],
         askHref: (if ($vers | length) > 0 then
