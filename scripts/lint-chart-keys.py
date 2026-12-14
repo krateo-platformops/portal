@@ -50,6 +50,11 @@ THE RULES, over the rendered chart:
      (per render, like `fields`). A key added to or dropped from an expression is a reviewed change. A resource
      whose expressions hold no key is not listed.
 
+  8. SHARED KEYS. The text of a helper COPIED into several charts (a COPIED FROM header, scripts/test-copied-helpers.py) has ONE set of
+     catalog keys under a neutral prefix, not one per chart. A fixture lists such a prefix in `sharedPrefixes` (e.g. ["app.shared."]); a
+     widget's key, a computed key in its expression and an emitted key may then live under it as well as under `keyPrefix`. A prefix
+     that is neither is still refused.
+
 NOT CHECKED HERE by default: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is
 another repository; a key with no entry shows its literal, which is the designed rollout state. `--catalog DIR` (the
 frontend's ui/src/i18n, or a directory holding en.json and it.json) checks it for the keys of rule 7: every emitted
@@ -74,9 +79,10 @@ spec.loader.exec_module(dangling)
 FIXTURES = os.path.join(HERE, 'fixtures', 'chart-keys')
 
 
-def keyed(docs, prefix):
-    """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget."""
-    scheme = re.compile('^' + re.escape(prefix) + r'[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
+def keyed(docs, prefix, shared=()):
+    """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget. `shared`: further prefixes a widget's key may
+    live under (the fixture's `sharedPrefixes`): the text of a helper COPIED into several charts has one set of keys, not one per chart."""
+    scheme = re.compile('^(?:' + '|'.join(re.escape(x) for x in [prefix] + list(shared)) + r')[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
     found, problems = {}, []
     for d in docs:
         if 'widgets.templates' not in d.get('apiVersion', ''):
@@ -288,6 +294,8 @@ def controls():
     assert compare(keyed(doc({'label': 'L', 'labelKey': 'app.x.y.w'}), P)[0], ok), 'a changed key must be reported'
     assert keyed(doc({'label': 'L', 'labelKey': 'Customize'}), P)[1] == [], 'a non-catalog value is not a key'
     assert keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P)[1], 'a key outside the prefix must be reported'
+    assert keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P, ['app.page.'])[1] == [], 'a shared prefix is allowed for a widget key'
+    assert keyed(doc({'label': 'L', 'labelKey': 'app.other.y.z'}), P, ['app.page.'])[1], 'a prefix that is neither the chart\'s nor shared must still be reported'
     assert keyed(doc({'label': 'L', 'labelKey': 'app.x.y.z'}, [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed field must be reported'
     assert keyed(doc({'valueKey': 'n', 'value': 'x'}), P)[0] == {}, 'a data path named *Key is not a message key'
     form = lambda ss, **wd: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Form', 'metadata': {'name': 'f'},
@@ -382,9 +390,9 @@ def lint(chart, write, catalog=None):
             print(f'FAIL {who}: helm failed to render it', file=sys.stderr)
             count += 1
             continue
-        found, problems = keyed(docs, pinned['keyPrefix'])
+        found, problems = keyed(docs, pinned['keyPrefix'], pinned.get('sharedPrefixes', []))
         problems += keyable(docs, pinned.get('allowUnkeyed'))
-        emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])))
+        emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])) + list(pinned.get('sharedPrefixes', [])))
         problems += emit_problems
         if write:
             out_renders.append({**render, 'fields': found, **({'emitted': emits} if emits else {})})
@@ -406,6 +414,8 @@ def lint(chart, write, catalog=None):
             body['allowUnkeyed'] = pinned['allowUnkeyed']
         if 'emittedPrefixes' in pinned:
             body['emittedPrefixes'] = pinned['emittedPrefixes']
+        if 'sharedPrefixes' in pinned:
+            body['sharedPrefixes'] = pinned['sharedPrefixes']
         if 'renders' in pinned:
             body['renders'] = out_renders
         else:
