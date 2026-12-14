@@ -198,7 +198,11 @@ check('not shared, unreadable or empty is a note, never an empty week', ([i['res
 # the audit read leaves reads out, and says which namespaces it read
 RECENT_RA = named('RESTAction', 'dashboard-recent-changes')['spec']
 path = next(s for s in RECENT_RA['api'] if s['name'] == 'recent')['path']
-check('the audit query leaves reads (GET, HEAD) out', 'http.request.method' in path.replace('%27', "'").replace('%5B', '[').replace('%5D', ']') or "NOT%20IN%20(%27GET%27" in path, True)
+from urllib.parse import unquote
+for who, el in (('an admin (every namespace)', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': True, 'acc': []}), ('a person granted one namespace', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': False, 'acc': ['alex']})):
+    q = unquote(jq(unwrap(path), el))
+    check(f'the audit query leaves reads (GET, HEAD) out for {who}', "LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')" in q, True)
+    check(f'and narrows to the namespaces granted, or to none for {who}', ("LogAttributes['k8s.namespace.name'] IN ('alex')" in q), not el['all'])
 rec = jq(RECENT_RA['filter'], {'allNamespaces': False, 'namespaces': ['alex'], 'recent': {'data': []}})
 check('the read says the namespaces it was made in', rec.get('namespaces'), ['alex'])
 
