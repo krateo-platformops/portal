@@ -137,9 +137,14 @@ spec:
     # THE ONBOARDING RECORDS (Blueprint Builder only): which blueprints were approved here. Known only when
     # the records were READ (no error, a list): a failed or refused read is not "nobody approved", so with it
     # no registered blueprint is called "to onboard" and none is called approved.
+    {{- if eq $key "blueprint" }}
     | ((.blueprintRecords // null) | if type == "array" then . else null end) as $recs
     | (($recs != null) and ((.blueprintRecordsError // null) == null)) as $recsKnown
     | ([ ($recs // [])[] | select(.approved == true) | .name ]) as $approvedNames
+    {{- else }}
+    | false as $recsKnown
+    | [] as $approvedNames
+    {{- end }}
     | (if $cfg.key == "portal" then
          # builder-prs lists every builder's change requests. The Portal Builder's are its page
          # publishes, and the change requests from before claims that did not go to a blueprints

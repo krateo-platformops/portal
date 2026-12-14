@@ -396,7 +396,8 @@ ALIGNED = [
     ('Card', 'blueprint-builder-list-card', 'controller-builder-list-card',
      {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)'}),
     ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts', {}),
-    ('Table', 'blueprint-builder-table', 'controller-builder-table', {}),
+    ('Table', 'blueprint-builder-table', 'controller-builder-table',
+     {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
     ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header', {}),
     ('Button', 'blueprint-builder-ask', 'controller-builder-ask', {}),
     ('Button', 'blueprint-builder-compose', 'controller-builder-compose', {}),
@@ -416,6 +417,10 @@ def check_mirrors_the_blueprint_builder():
             for s in (sa, sb):
                 s['widgetData'].pop('items', None)
                 s.pop('resourcesRefs', None)
+        if 'rows' in allowed:
+            for s_ in (sa, sb):
+                for k_ in ('rowActions', 'actions', 'columns', 'rowActionsDisplay'):
+                    s_['widgetData'].pop(k_, None)
         expect(f, f'{kind} {ctl} is {bp} with its strings changed', json.dumps(sb, sort_keys=True), json.dumps(sa, sort_keys=True))
         if 'annotations' not in allowed:
             expect(f, f'{kind} {ctl}: same annotations', sorted(b['metadata'].get('annotations', {})), sorted(a['metadata'].get('annotations', {})))
