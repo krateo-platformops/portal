@@ -386,6 +386,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # No chart renders a mapping with a repeated key (PyYAML's safe_load, which every test here parses with, keeps the last one silently;
+      # js-yaml and the screenshot harness refuse it). Same render sweep as the YAML 1.1 boolean lint, with a control.
+      - name: No rendered chart repeats a mapping key
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-duplicate-keys.py
+
       # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
       # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
       - name: Every defaulted namespace has exactly one owner
