@@ -185,7 +185,11 @@ spec:
        elif $where == "" then "**Watches:** all " + ($signal | ascii_downcase)
        else (if ($where | test("```")) then "````" else "```" end) as $fence
             | "**Watches:** " + ($signal | ascii_downcase) + " where\n\n" + $fence + "sql\n" + $where + "\n" + $fence end) as $watches
-    | ([ ($sp.description // ""), $notice, $watches ] | map(select(. != "")) | join("\n\n")) as $detailsMd
+    | ([ ($sp.description // ""), $notice ] | map(select(. != "")) | join("\n\n")) as $detailsMd
+    # WHAT IT WATCHES as a fact (its label is a catalog key; the value is the signal and the condition as written):
+    | (if ($sp.metricRef.name // "") != "" then "the metric " + $sp.metricRef.name
+       elif $where == "" then "all " + ($signal | ascii_downcase)
+       else ($signal | ascii_downcase) + " where " + $where end) as $watchesText
     # WHEN IT FIRES, the rule in words ("the number of matching log lines over 5 minutes is at least 1"):
     # - thresholdType is HyperDX's doesExceedThreshold: `above` is value >= threshold, so it reads
     #   "at least", never "above" or "more than"; between/not_between name thresholdMax too.
@@ -257,7 +261,8 @@ spec:
         # it is in its state, and whether it opens incidents. A fact with nothing to say is left out;
         # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
-        facts: ([ (if $firesWhen != "" then { label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } else empty end),
+        facts: ([ { label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText },
+                  (if $firesWhen != "" then { label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } else empty end),
                   (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
                   (if $iw != null then { label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } else empty end),
                   (if $observed != "" then { label: "Last checked", labelKey: "app.alerts.detail.fact-last-checked", value: $observed, format: "ago" } else empty end),
@@ -271,6 +276,7 @@ spec:
         # within each; # is the incident's number among the alert's incidents.
         incidents: ($open + $ended[0:5] | map({ name, namespace, cause, state, when, route,
                                                  number: (if .place == null then "" else (.place | tostring) end) })),
+        incidentsOpen: ($open | length),
         incidentsTab: ("Incidents" + (if ($open | length) > 0 then " · " + ($open | length | tostring) + " open" else "" end)),
         # Why the Console card has no HyperDX link, said instead of the card disappearing: "url" when no console address is
         # configured, "id" when HyperDX holds no alert or dashboard for this alert; "" when there is a link.

@@ -172,6 +172,16 @@ spec:
                     elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since " + (.okSince | utcstamp)
                     else "" end) as $s
                    | ([ $s, (if .interval != "" then "every " + .interval else empty end) ] | map(select(. != "")) | join(" · ")))
+        # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
+        | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: .stateKey, paused: (.paused | tostring) }
+        | .detail = .foot | .detailKey = "app.alerts.cards.foot"
+        | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
+                                         elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
+                            since: (if .stateKey == "alert" then .stateSinceUtc elif .stateKey == "ok" then (.okSince | utcstamp) else "" end),
+                            sep: (if .foot != "" and .interval != "" and (.foot | startswith("every") | not) then "yes" else "no" end),
+                            interval: (if .interval == "" then "none" else .interval end) }
+        | .tooltip = (if (.openIncidents // 0) == 1 then "1 unresolved incident" elif (.openIncidents // 0) > 1 then (.openIncidents | tostring) + " unresolved incidents" else "" end)
+        | (if (.openIncidents // 0) > 0 then (.tooltipKey = "app.alerts.cards.unresolved" | .tooltipParams = { count: .openIncidents }) else . end)
         | .incidentIcon = (if (.openIncidents // 0) > 0 then "fa-triangle-exclamation" else "" end)
         | .incidentTip = (if (.openIncidents // 0) == 1 then "1 unresolved incident" elif (.openIncidents // 0) > 1 then (.openIncidents | tostring) + " unresolved incidents" else "" end)
         | .stateKey as $sk | .order = (($keys | index($sk)) // 9) ]
@@ -184,15 +194,15 @@ spec:
     | ($keys | map(. as $k | { key: $k, value: ([ $rows[] | select(.stateKey == $k) ] | length) }) | from_entries + { all: ($rows | length) }) as $counts
     | ([ $rows[] | select((.openIncidents // 0) > 0) ]) as $withOpen
     # Each tile routes as its chip does (href, every other param kept).
-    | [ { title: "Firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), tone: "alert", route: href("alert"; $range; $tableView) },
-        { title: "Not evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
-        { title: "Pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), tone: "pending", route: href("pending"; $range; $tableView) },
-        { title: "OK", value: ($counts.ok | tostring), caption: "", tone: "ok", route: href("ok"; $range; $tableView) },
-        (if $incidentsFailed then { title: "With unresolved incidents", value: "", caption: "the incidents could not be read", tone: "unread", route: "" }
-         else { title: "With unresolved incidents", value: ($withOpen | length | tostring),
-                caption: (([ $withOpen[] | .openIncidents ] | add // 0) as $n | if $n == 0 then "" else ($n | tostring) + " not resolved" end), tone: "incident",
-                route: href("open-incidents"; $range; $tableView) } end) ]
-      | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . end)
+    | [ { title: "Firing", titleKey: "app.alerts.state.firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
+        { title: "Not evaluated", titleKey: "app.alerts.state.not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
+        { title: "Pending", titleKey: "app.alerts.state.pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
+        { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: "", detail: "", tone: "ok", route: href("ok"; $range; $tableView) },
+        (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
+         else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
+                caption: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
+                route: href("open-incidents"; $range; $tableView) }) end) ]
+      | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.alerts.stats.detail-unread", tone: "unread", route: "" } else (if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved
     # incidents in their colour and highlighted above 0 only; OK is neutral.
       | map(tilePaint({ alert: "red", "not-evaluated": "orange", pending: "blue", incident: "red" }; {})) as $stats
@@ -249,15 +259,16 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: (([ ($keys[] | { key: ., label: $stateNames[.] }), { key: "all", label: "All" } ]
-                 | map({ label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
+        chips: (([ ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }), { key: "all", label: "All", labelKey: "app.alerts.state.all" } ]
+                 | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
-                   else [ { label: "With unresolved incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
+                   else [ { label: "With unresolved incidents", labelKey: "app.alerts.stats.title-open-incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
         byState: (if $failed then [] else [ $keys[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ] end),
         bySignal: (if $failed then [] else def signalName: if . == "" then "Unknown" else ({ logs: "Logs", metric: "Metric", traces: "Traces", logvalue: "LogValue", tracevalue: "TraceValue" }[ascii_downcase] // .) end; [ $rows | map(. + { signal: (.type | signalName) }) | group_by(.signal)[] | { signal: .[0].signal, count: length } ] | sort_by(-.count, .signal) end),
         incidentTrend: (if $incidentsFailed then [] else $incidentTrend end),
         trendUnit: $b.unit,
         rangeText: $rangeText,
+        rangeKey: ({ "24h": "app.alerts.cards.range-24h", "7d": "app.alerts.cards.range-7d", "30d": "app.alerts.cards.range-30d" }[$range]),
         topIncidents: (if $incidentsFailed then [] else $topIncidents end),
         incidentsFailed: $incidentsFailed,
         failed: $failed,

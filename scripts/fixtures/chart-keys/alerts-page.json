@@ -8,7 +8,33 @@
       "app.alerts.detail.fact-ok-since",
       "app.alerts.detail.fact-opens-incidents",
       "app.alerts.detail.fact-pending-since",
-      "app.alerts.detail.fact-severity"
+      "app.alerts.detail.fact-severity",
+      "app.alerts.detail.fact-watches"
+    ],
+    "RESTAction/obs-alerts": [
+      "app.alerts.cards.foot",
+      "app.alerts.cards.range-24h",
+      "app.alerts.cards.range-30d",
+      "app.alerts.cards.range-7d",
+      "app.alerts.cards.state",
+      "app.alerts.cards.unresolved",
+      "app.alerts.state.all",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending",
+      "app.alerts.stats.detail-incidents-unread",
+      "app.alerts.stats.detail-not-evaluated",
+      "app.alerts.stats.detail-not-resolved",
+      "app.alerts.stats.detail-of-total",
+      "app.alerts.stats.detail-pending",
+      "app.alerts.stats.detail-unread",
+      "app.alerts.stats.title-open-incidents"
+    ],
+    "Tabs/alert-detail-tabs items": [
+      "app.alerts.detail.tab-incidents",
+      "app.alerts.detail.tab-incidents-open",
+      "app.alerts.detail.tab-manifest"
     ]
   },
   "fields": {
@@ -20,6 +46,9 @@
         "app.alerts.detail.signal-note-where"
       ],
       "title": "app.alerts.detail.signal-note-title"
+    },
+    "BarChart/alerts-incident-trend": {
+      "axis.y.title": "app.alerts.cards.incident-trend-axis"
     },
     "Button/alert-detail-delete": {
       "actions.rest[0].confirmation.message": "app.alerts.detail.delete-confirm-message",
@@ -80,12 +109,18 @@
       "title": "app.alerts.cards.by-state"
     },
     "Card/alerts-incident-trend-card": {
+      "extra": [
+        "app.alerts.cards.range-7d"
+      ],
       "title": "app.alerts.cards.incident-trend"
     },
     "Card/alerts-list-card": {
       "title": "app.alerts.cards.list"
     },
     "Card/alerts-top-incidents-card": {
+      "extra": [
+        "app.alerts.cards.range-7d"
+      ],
       "title": "app.alerts.cards.top-incidents"
     },
     "Card/card-alert-detail-console": {

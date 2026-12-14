@@ -179,6 +179,20 @@ def main():
     if ['severity'] not in layout:
         f.append(f'the create form does not place severity: {layout}')
 
+    # 6. What it watches is a fact with a keyed label (not words inside the markdown), and the tabs carry keys.
+    wf = [x for x in page(alert(specs[0])).get('facts', []) if x['label'] == 'Watches']
+    if len(wf) != 1 or wf[0].get('labelKey') != 'app.alerts.detail.fact-watches' or wf[0]['value'] != "logs where ServiceName = 'snowplow'":
+        f.append(f'the Watches fact: {wf}')
+    if 'Watches' in page(alert(specs[0])).get('detailsMd', ''):
+        f.append('the markdown still says Watches')
+    tabs = template(get(docs, 'Tabs', 'alert-detail-tabs')['spec']['widgetDataTemplate'][0]['expression'])
+    for n_open, key in [(0, 'app.alerts.detail.tab-incidents'), (2, 'app.alerts.detail.tab-incidents-open')]:
+        items = jq(tabs, {'sections': {'incident': True}, 'incidentsTab': 'Incidents', 'incidentsOpen': n_open})
+        if items[0].get('labelKey') != key or items[0].get('labelParams') != {'count': n_open} or items[-1].get('labelKey') != 'app.alerts.detail.tab-manifest':
+            f.append(f'tabs with {n_open} open: {items}')
+    if page(alert(specs[0])).get('incidentsOpen') != 0:
+        f.append('incidentsOpen')
+
     for x in f:
         print(f'FAIL  {x}')
     print(f'{"PASS" if not f else "FAIL"}: one sentence in the list and the detail; last checked; the Console says why; Ask stays on the alert ({len(f)} failure(s))')

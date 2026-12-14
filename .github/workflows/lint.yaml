@@ -1726,6 +1726,7 @@ jobs:
           python3 scripts/test-alerts-create-preview.py
           python3 scripts/test-alert-detail-facts.py
           python3 scripts/test-alert-signal.py
+          python3 scripts/test-alerts-list-keys.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
