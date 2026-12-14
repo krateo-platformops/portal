@@ -1,6 +1,6 @@
 {{/* THE RETURNING PAGE, for a person who owns compositions and is not a platform admin: placed by the page root INSTEAD of the operator dashboard (the inbox's
-     sources, its donut and tiles are the platform's, not theirs). The header says how their compositions are; the trial banner and the guide with the first
-     composition's card follow while the person has not hidden the guide; one line says which composition needs them and what the platform said; then their
+     sources, its donut and tiles are the platform's, not theirs). The header says how their compositions are; the trial banner and one line that says which composition needs them and
+     what the platform said (the most urgent thing comes first); then, while the person has not hidden it, the guide with the first composition's card; then their
      compositions, their recent changes and the blueprints to create from. A platform admin keeps the operator dashboard. A section the person hid stays hidden (`guide`).
      identityContext: [username], as dashboard-layout. */}}
 kind: Flex
@@ -28,7 +28,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-returning-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention" }, { resourceRefId: "dashboard-returning-main" } ] }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-returning-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-returning-attention" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + [ { resourceRefId: "dashboard-returning-main" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-returning-header
