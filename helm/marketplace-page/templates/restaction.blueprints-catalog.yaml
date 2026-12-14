@@ -242,7 +242,7 @@ spec:
         # shows under the other filters. Empty when no outcome carries one, and the Listy hides the row.
         categoryFacets: ( [ $faceted[] | select(passBut("need")) ] as $base
           | ( [ $outcomes[] | .need | select(. != "") ] | group_by(.) | map({key: .[0], total: length}) | sort_by(-.total, .key)
-              | map(.key as $k | {key: $k, label: (([ $outcomes[] | select(.need == $k) | .needLabel ] | first) // $k), count: ([ $base[] | select(.need == $k) ] | length),
+              | map(.key as $k | {key: $k, label: (([ $outcomes[] | select(.need == $k) | .needLabel ] | first) // $k), labelKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment" }[$k] // null), count: ([ $base[] | select(.need == $k) ] | length),
                                   active: ($k == $needSel), route: linkWith($params; "category"; $k)})
               | map(select(.count > 0 or .active)) ) as $chips
           | if ($chips | length) == 0 then []

@@ -17,6 +17,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What it creates
+    titleKey: app.marketplace.detail.creates-title
     extra: ""
     items:
       - resourceRefId: paragraph-marketplace-detail-contents-title-none
@@ -25,8 +26,10 @@ spec:
     {{/* The list is read from the INSTALLED blueprint, so when that is not the version this page */}}
     {{/* is about, the title says whose it is: "What the installed 0.1.0 creates" on a page for */}}
     {{/* 0.1.1 (UX audit MKT-1). The same version, or not installed: "What it creates". */}}
-    - forPath: title
-      expression: '${ if (.installed == true) and ((.installedVersion // "") != "") and ((.installedVersion // "") != (.version // "")) then ("What the installed " + .installedVersion + " creates") else "What it creates" end }'
+    - forPath: titleKey
+      expression: '${ if (.installed == true) and ((.installedVersion // "") != "") and ((.installedVersion // "") != (.version // "")) then "app.marketplace.detail.creates-title-installed" else "app.marketplace.detail.creates-title" end }'
+    - forPath: titleParams
+      expression: '${ { version: (.installedVersion // "") } }'
     - forPath: extra
       expression: '${ .contents.extra // "—" }'
     - forPath: items
