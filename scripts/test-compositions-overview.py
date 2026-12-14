@@ -442,8 +442,8 @@ def placed(name, kind, cd, cd_ns='team-a', **kw):
 # Three blueprints, three placements: the hub (no targetRef), prod-eu (Healthy) and prod-us (Down),
 # plus edge (its target is not listable by the caller) and a CD in a namespace the caller cannot list.
 # A second prod-us in another namespace is Healthy, to show the target is read in the CD's namespace.
-CDS = [{'name': 'web-bp', 'ns': 'team-a', 'target': ''}, {'name': 'pay-bp', 'ns': 'team-a', 'target': 'prod-eu'},
-       {'name': 'led-bp', 'ns': 'team-a', 'target': 'prod-us'}, {'name': 'edge-bp', 'ns': 'team-a', 'target': 'edge-milan'}]
+CDS = [{'name': 'web-bp', 'ns': 'team-a', 'target': '', 'plural': 'webapps'}, {'name': 'pay-bp', 'ns': 'team-a', 'target': 'prod-eu', 'plural': 'paymentsapis'},
+       {'name': 'led-bp', 'ns': 'team-a', 'target': 'prod-us', 'plural': 'paymentsapis'}, {'name': 'edge-bp', 'ns': 'team-a', 'target': 'edge-milan'}]
 TARGETS = [{'name': 'prod-eu', 'ns': 'team-a', 'conn': 'Healthy'}, {'name': 'prod-us', 'ns': 'team-a', 'conn': 'Down'},
            {'name': 'prod-us', 'ns': 'other', 'conn': 'Healthy'}]
 FLEET = [placed('hub-web', 'WebApp', 'web-bp'), placed('eu-pay', 'PaymentsApi', 'pay-bp'),
@@ -502,8 +502,31 @@ def check_row_links():
     expect(f, 'the button goes to the notice\'s address', w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}), {'status': 'all', 'cluster': 'prod-us'})['actions']['navigate'][0]['path'], '/clusters/team-a/prod-us')
     cards = w('Listy', 'compositions-cards', fleet())
     expect(f, 'the card menu: Open blueprint, shown for a row that has one, to /blueprints/<ns>/<name> filled from the row',
-           ([(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions']], cards['actions']['navigate'][0]['path']),
+           ([(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions'] if a['actionId'] == 'open-blueprint'], cards['actions']['navigate'][0]['path']),
            ([('open-blueprint', 'hasBlueprint')], '/blueprints/${blueprintNs}/${blueprintName}'))
+    rest = {a['id']: a for a in cards['actions']['rest']}
+    expect(f, 'the menu: Pause on a running row, Resume on a paused one', [(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions'] if a['actionId'] in rest],
+           [('pause', 'canPause'), ('resume', 'canResume')])
+    expect(f, 'each action patches the ROW\'s own object (target from the row\'s apiVersion, resource, name, ns), merge-patch, no declared ref',
+           [(a['target'], a['headers'], a.get('resourceRefId')) for a in rest.values()],
+           [({'verb': 'PATCH', 'apiVersion': '${apiVersion}', 'resource': '${resource}', 'name': '${name}', 'namespace': '${ns}'}, ['Content-Type: application/merge-patch+json'], None)] * 2)
+    expect(f, 'Pause is confirmed and names the composition; Resume is not (as on the detail page)',
+           ('confirmation' in rest['pause'], rest['pause']['confirmation']['titleParams'], 'confirmation' in rest['resume']), (True, {'name': '${name}'}, False))
+    expect(f, 'the annotation each one writes (the one the detail page writes)', [a['payload']['metadata']['annotations']['krateo.io/paused'] for a in rest.values()], ['true', 'false'])
+    return f
+
+
+def check_row_write_target():
+    f = []
+    by = {r['name']: r for r in fleet()['rows']}
+    expect(f, 'a row carries its own write target: apiVersion, the plural its definition reports, name, namespace',
+           (by['hub-web']['apiVersion'].startswith('composition.krateo.io/'), by['hub-web']['resource'], by['hub-web']['name'], by['hub-web']['ns']), (True, 'webapps', 'hub-web', 'team-a'))
+    expect(f, 'Pause is offered on a running row that has a target, Resume on a paused one, never both',
+           [(by[n]['canPause'], by[n]['canResume']) for n in ('hub-web',)], [(True, False)])
+    expect(f, 'a row whose definition reports no plural, or has no definition, gets neither: the target is never guessed',
+           [(by[n]['resource'], by[n]['canPause'], by[n]['canResume']) for n in ('edge-1', 'unlabelled')], [('', False, False)] * 2)
+    paused = {r['name']: r for r in resolve({'status': 'all'}, [placed('stopped', 'WebApp', 'web-bp', ready='False', reason='ReconcilePaused')], cds=CDS, targets=TARGETS)['rows']}
+    expect(f, 'a paused row offers Resume only', (paused['stopped']['canPause'], paused['stopped']['canResume']), (False, True))
     return f
 
 
@@ -553,7 +576,7 @@ def check_cluster_notice():
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
     page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))
     expect(f, 'the page draws the warning under the match count, above the list', items(page),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-filter-count', 'compositions-cluster-down', 'compositions-main'])
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-filter-count', 'compositions-cluster-down', 'compositions-cluster-down-open', 'compositions-main'])
     expect(f, 'and not otherwise', 'compositions-cluster-down' in items(w('Flex', 'page-compositions', fleet())), False)
     alert = w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))
     expect(f, 'the Alert is a warning with the computed words', (alert['type'], alert['title'], alert['description']),
@@ -703,7 +726,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

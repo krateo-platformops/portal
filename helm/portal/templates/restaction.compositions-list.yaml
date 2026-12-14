@@ -45,7 +45,7 @@ spec:
       group: core.krateo.io
       resource: compositiondefinitions
       namespaceFrom: .metadata.namespace
-    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), plural: (.status.resource // \"\")}]"
     continueOnError: true
     errorKey: cdsError
   {{/* `targets`: the KubernetesTargets the CALLER may list (a namespaced Role on kubernetestargets in the */}}
@@ -195,6 +195,7 @@ spec:
          exactly as before. A status that is not a current reading (statusUntrusted) reads Unknown. */}}
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
+    | ((.cds | lst) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $cdPlural
     | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
@@ -364,7 +365,12 @@ spec:
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
                   routeNs: .ns, routeName: .name, route: compRoute,
-                  hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // "") } ],
+                  hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""),
+                  {{/* THE ROW'S OWN WRITE TARGET, for a row action that patches the composition (Pause, Resume): its apiVersion, the plural its CompositionDefinition reports
+                       (status.resource), its name and namespace. A row whose definition the caller cannot list has no plural and so no action: the target is never guessed. */}}
+                  apiVersion: (.av // ""), resource: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end),
+                  canPause: ((.railState != "paused") and (.av // "") != "" and (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) != ""),
+                  canResume: ((.railState == "paused") and (.av // "") != "" and (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // "") } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
