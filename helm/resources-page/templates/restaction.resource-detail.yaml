@@ -92,7 +92,7 @@ spec:
           {{- include "portal.fetchableDefs" . | nindent 10 }}
           (.namespace // "") as $ns | (.name // "") as $nm | (.plural // "") as $pl
           | (([ (.disco.resources // [])[] | select((.name // "") == $pl) ][0].namespaced) != false) as $nsd
-          | [ select($ns != "" and $nm != "" and $pl != "" and $nsd) | ("/api/v1/namespaces/" + $ns + "/events") | fetchableTarget ]
+          | [ select($ns != "" and $nm != "" and $pl != "" and $nsd) | { path: ("/api/v1/namespaces/" + $ns + "/events") } | (.path | fetchableTarget) ]
       path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
