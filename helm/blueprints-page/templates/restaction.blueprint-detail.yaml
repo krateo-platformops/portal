@@ -543,6 +543,9 @@ spec:
         # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
         inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length) },
         about: { rows: $aboutRows, show: ($entry != null) },
+        # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
+        onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
+                   href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
         evidence: { show: ($recState != "unreadable"), rows: $evidenceRows, level: (if $approvedHere then "approved" else "community" end) },
         digest: (if $cd != "" then $cd else "" end),
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.

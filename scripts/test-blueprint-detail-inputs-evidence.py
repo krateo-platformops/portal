@@ -142,6 +142,23 @@ def main():
     denied = run(record=None, recordError=[{'code': 403, 'message': 'forbidden'}], rollout={})
     check('a caller refused the record sees no panel', denied['evidence']['show'], False)
 
+    # Onboard entry (ONB-2): only for a caller who may install, on a blueprint with no record and an OCI chart
+    def oci(out_kwargs):
+        d = cd(HEALTHY)
+        d['spec']['chart'] = {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}
+        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}, 'rollout': {}}
+        data.update(out_kwargs)
+        return jq(ra, data)
+    notfound = [{'code': 404, 'message': 'not found'}]
+    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': {'allowed': True, 'evaluated': True}})['onboard']['show'],
+          oci({'recordError': notfound})['onboard']['href']), (True, '/blueprints/onboard?name=shop&url=oci%3A%2F%2Fghcr.io%2Fo%2Fcharts%2Fshop&version=1.3.0'))
+    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': {'allowed': False, 'evaluated': True}})['onboard']['show'], False)
+    check('onboard: not once there is a record', oci({'record': REC})['onboard']['show'], False)
+    check('onboard: not when the record could not be read', oci({'recordError': [{'code': 403}]})['onboard']['show'], False)
+    check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
+    ob = docs[('Button', 'blueprint-detail-onboard')]
+    check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
+
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)

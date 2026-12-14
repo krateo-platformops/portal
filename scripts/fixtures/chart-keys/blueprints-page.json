@@ -3,6 +3,9 @@
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.versions-digest"
     ],
+    "Listy/blueprints-grid dataSource": [
+      "app.blueprints.onboard.needs"
+    ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
       "app.blueprints.detail.about-appversion-none",
@@ -109,6 +112,9 @@
     },
     "Button/blueprint-detail-marketplace": {
       "label": "app.blueprints.detail.view-marketplace"
+    },
+    "Button/blueprint-detail-onboard": {
+      "label": "app.blueprints.onboard.button"
     },
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
