@@ -154,16 +154,17 @@ def main():
     check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
-        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable'},
-        {'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ControllerNotRunning'},
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'False'},
+        {'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ControllerNotRunning', 'readyCodeStatus': 'False'},
         {'metadata': {'name': 'i', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing', 'readyCode': 'Creating'},
         {'metadata': {'name': 'u', 'namespace': 'n'}, 'version': '1', 'readyState': 'unobserved', 'readyCode': 'NotObserved'},
         {'metadata': {'name': 'p', 'namespace': 'n'}, 'version': '1', 'readyState': 'paused', 'readyCode': 'ReconcilePaused'},
         {'metadata': {'name': 'o', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'SomethingNew2028'},
-        {'metadata': {'name': 'r', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'readyCode': 'Available'}]})
+        {'metadata': {'name': 'r', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'readyCode': 'Available', 'readyCodeStatus': 'True'},
+        {'metadata': {'name': 'x', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'True'}]})
     flags = ['nrChart', 'nrController', 'nrInstalling', 'nrUnobserved', 'nrPaused', 'nrOther']
-    check('each not-ready tile lands in exactly one reason class by its Ready reason code; Ready in none', {r['name']: [f for f in flags if r[f] == 'true'] for r in cls_rows},
-          {'c': ['nrChart'], 'k': ['nrController'], 'i': ['nrInstalling'], 'u': ['nrUnobserved'], 'p': ['nrPaused'], 'o': ['nrOther'], 'r': []})
+    check('each not-ready tile lands in exactly one reason class by its Ready reason code and status (a chart code under Ready/True is not a chart failure); Ready in none', {r['name']: [f for f in flags if r[f] == 'true'] for r in cls_rows},
+          {'c': ['nrChart'], 'k': ['nrController'], 'i': ['nrInstalling'], 'u': ['nrUnobserved'], 'p': ['nrPaused'], 'o': ['nrOther'], 'r': [], 'x': ['nrOther']})
     keys = {a['visibleWhenKey']: a['disabledReasonKey'] for a in acts[1:]}
     check('one disabled action per class, each with its own catalog key (Italian works); an unknown code keeps the general sentence', keys,
           {'nrChart': 'app.blueprints.notready.reason-chart', 'nrController': 'app.blueprints.notready.reason-controller', 'nrInstalling': 'app.blueprints.notready.reason-installing',
