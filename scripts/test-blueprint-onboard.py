@@ -145,10 +145,10 @@ def main():
     for label, url in (('uppercase', 'oci://r.example.com/charts/Blueprint_A'), ('underscore', 'oci://r.example.com/charts/blueprint_a')):
         s = state({'url': url, 'version': '1.0.0'}, resolve=OK)
         check(f'a name that is not lowercase DNS-style ({label}) is refused', (s['state'], at(s, 'failure', 'title')), ('failed', 'The chart name is not a valid blueprint name'))
-    s = state({'url': 'https://charts.example.com/blueprint-a', 'version': '1.0.0'})
-    check('only OCI charts: refused, with the reason (their digest pins the version)', (s['state'], at(s, 'failure', 'title'), at(s, 'failure', 'summary')),
-          ('failed', 'Only OCI charts can be registered', 'Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.'))
-    for kind, u in (('a .tgz', 'https://charts.example.com/blueprint-a-1.0.0.tgz'), ('a helm repo', 'https://charts.example.com')):
+    s = state({'url': 'http://charts.example.com/blueprint-a', 'version': '1.0.0'})
+    check('only OCI and https Helm-repository charts: http is refused, with the reason', (s['state'], at(s, 'failure', 'title'), at(s, 'failure', 'summary')),
+          ('failed', 'Only OCI and https Helm-repository charts can be registered', 'Only an OCI chart (oci://) or a Helm-repository chart (https://<host>/<path>/<chart name>, not a .tgz) can be registered: their digest pins the version.'))
+    for kind, u in (('a .tgz', 'https://charts.example.com/blueprint-a-1.0.0.tgz'), ('a host with no chart path', 'https://charts.example.com')):
         check(f'{kind} is never sent to the render service', jq(STAGES['resolve']['dependsOn']['iterator'], {'url': u, 'version': '1.0.0'}), [])
     check('a version is needed', state({'url': URL, 'version': ''})['failure']['title'], 'A chart URL and a version are needed')
 
@@ -177,7 +177,7 @@ def main():
     it = STAGES['resolve']['dependsOn']['iterator']
     check('resolve runs for a typed OCI chart with no record', jq(it, {'url': URL, 'version': '0.3.1'}), [{'url': URL, 'version': '0.3.1'}])
     check('resolve does not run when a record exists', jq(it, {'url': URL, 'version': '0.3.1', 'record': record()}), [])
-    for label, d in (('not OCI', {'url': 'https://x/y', 'version': '1'}), ('no version', {'url': URL}), ('a version with a space', {'url': URL, 'version': '1 2'}), ('nothing', {})):
+    for label, d in (('not OCI or https', {'url': 'http://x/y', 'version': '1'}), ('no version', {'url': URL}), ('a version with a space', {'url': URL, 'version': '1 2'}), ('nothing', {})):
         check(f'resolve does not run: {label}', jq(it, d), [])
     check('the render service is called by its shared endpoint, as a POST of the chart', (STAGES['resolve']['endpointRef']['name'], STAGES['resolve']['path'], STAGES['resolve']['verb']), ('blueprint-render-endpoint', '/render', 'POST'))
     check('resolve keeps going past a failure', STAGES['resolve'].get('continueOnError'), True)
@@ -326,7 +326,7 @@ def main():
     check('the only reader is the admins group, in the page namespace', [(DOCS[k]['subjects'][0]['name'], DOCS[k]['metadata']['namespace']) for k in roles], [('admins', 'krateo-blueprint-onboarding')])
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
-          ('/blueprints/onboard', ['name', 'repo', 'run', 'step', 'url', 'version'], False))
+          ('/blueprints/onboard', ['name', 'run', 'step', 'url', 'version'], False))
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])

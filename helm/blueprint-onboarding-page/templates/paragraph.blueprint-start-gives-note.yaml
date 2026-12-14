@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, repo, run, step, url, version]
+  keyExtras: [name, run, step, url, version]
   widgetData:
     text: Onboarding earns Approved here, which is what lets you raise the blueprint to your tenants. A badge is shown only when every criterion is met; everything else reads Community.
     textKey: app.blueprint-onboarding.start.gives-note

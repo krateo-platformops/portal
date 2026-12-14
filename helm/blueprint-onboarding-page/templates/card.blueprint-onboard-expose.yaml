@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, repo, run, step, url, version]
+  keyExtras: [name, run, step, url, version]
   widgetData:
     {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
          step on screen twice (audit #89). */}}

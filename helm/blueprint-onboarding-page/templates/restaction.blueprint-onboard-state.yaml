@@ -89,7 +89,7 @@ spec:
       dependsOn:
         name: record
         iterator: >-
-          [ select(((((.url // "") | tostring) | test("^oci://[^ ]+$")) or ((((.url // "") | tostring) | test("^https://[^ ]+$")) and (((.repo // "") | tostring) | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")))) and (((.version // "") | tostring) | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and ((.record // null) == null)) ]
+          [ select((((.url // "") | tostring) | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and ((((.url // "") | tostring) | endswith(".tgz")) | not) and (((.version // "") | tostring) | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and ((.record // null) == null)) ]
       endpointRef:
         name: blueprint-render-endpoint
         namespace: {{ .Release.Namespace }}
@@ -99,7 +99,7 @@ spec:
         - 'Content-Type: application/json'
       continueOnError: true
       errorKey: resolveError
-      payload: '${ { chart: ({ url: (.url | tostring), version: (.version | tostring) } + (if ((.repo // "") | tostring) != "" and ((.url | tostring) | startswith("https://")) then { repo: (.repo | tostring) } else {} end)) } | tojson }'
+      payload: '${ (.url | tostring) as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: (.version | tostring) } else { url: $u, version: (.version | tostring) } end) } | tojson }'
     {{/* THE START STATE (ONB-2): with no blueprint chosen (no ?name=, no ?url=), the installed blueprints that were never onboarded. Two
          LITERAL reads as the caller, only on that route: the installed CompositionDefinitions and the onboarding records' names. Nothing
          else is read for them; a caller refused either gets the sentence for it, not an empty "all onboarded". */}}
@@ -132,8 +132,8 @@ spec:
         iterator: >-
           [ . as $d | select((($d.step // "") | tostring) == "validate" and ($d.record // null) != null)
             | ($d.record.data // {}) as $r
-            | select(((($r["chart.url"] // "") | test("^oci://[^ ]+$")) or ((($r["chart.url"] // "") | test("^https://[^ ]+$")) and (($r["chart.repo"] // "") != ""))) and (($r["chart.version"] // "") != ""))
-            | { url: $r["chart.url"], version: $r["chart.version"] } + (if ($r["chart.repo"] // "") != "" then { repo: $r["chart.repo"] } else {} end) ]
+            | select((($r["chart.url"] // "") | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and (($r["chart.version"] // "") != ""))
+            | { url: $r["chart.url"], version: $r["chart.version"] } ]
       endpointRef:
         name: blueprint-render-endpoint
         namespace: {{ .Release.Namespace }}
@@ -143,7 +143,7 @@ spec:
         - 'Content-Type: application/json'
       continueOnError: true
       errorKey: validateError
-      payload: '${ { chart: ({ url: .url, version: .version } + (if (.repo // "") != "" then { repo: .repo } else {} end)) } | tojson }'
+      payload: '${ .url as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: .version } else { url: $u, version: .version } end) } | tojson }'
     {{/* Step 4: the sandbox test's result, read by LITERAL core paths so the admin read role is derived from them. Only when asked (?step=approve) and
          registered. A 404 is "no test yet", not a failure. */}}
     - name: rollout
@@ -223,7 +223,7 @@ spec:
          It means "proven" ONLY next to a tested-digest equal to the digest asked about. state: off (the record has not opted in), proven, failed (the key is empty for this digest), never (absent, or for another digest), unknown (the rollout ConfigMap could not be read). */}}
     def proofOf($d; $ro; $name; $unreadAny):
       (($d["contract.version"] // "") | str) as $v
-      | (($d["chart.digest"] // "") | str) as $cd
+      | ((($d["chart.digest"] // $d["chart.archiveDigest"] // "")) | str) as $cd
       | (($ro[$name + ".tested-digest"] // "") | str) as $td
       | ($ro | has($name + ".tested-contract")) as $has
       | (($ro[$name + ".tested-contract"] // "") | str) as $tc
@@ -294,15 +294,14 @@ spec:
         else "[" + ([ [ $ms[] | select(type == "object") ] | sort_by(.name | tostring)[] | "{\"name\":" + (.name | tojson) + ",\"unit\":" + (.unit | tojson) + ",\"kind\":" + (.kind | tojson) + "}" ] | join(",")) + "]" end;
     ((.url // "") | tostring) as $url
     | ((.version // "") | tostring) as $ver
-    | ((.repo // "") | tostring) as $repoIn
-    | (($url | test("^https://[^ ]+$")) and ($repoIn | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))) as $isRepo
-    | ((.name // "") | tostring | if . != "" then . else (if $isRepo then $repoIn else ($url | split("/") | (last // "") | split(":") | (.[0] // "")) end) end) as $name
+    | (($url | test("^https://[^/ ]+/[^ ]*[^/ ]$")) and ($url | endswith(".tgz") | not)) as $isRepo
+    | ((.name // "") | tostring | if . != "" then . else ($url | rtrimstr("/") | split("/") | (last // "") | split(":") | (.[0] // "")) end) as $name
     | ($name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200)) as $nameOk
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
     | (if $svcErr != "" then $svcErr else failedSay(.resolveError; "The chart service") end) as $err
-    | (if $isRepo then (($r.archiveDigest // "") | str) else (($r.digest // "") | str) end) as $digest
+    | (if $isRepo then (($r.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($r.digest // "") | str) end) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | (($r.annotations // {}) | if type == "object" then . else {} end) as $ann
     | ($ann["krateo.io/metering"] // null) as $metRaw
@@ -321,8 +320,8 @@ spec:
        | ((.validate // null) | if type == "object" then . else {} end) as $v
        | (($v.error // "") | str) as $vsvc
        | (if $vsvc != "" then $vsvc else failedSay(.validateError; "The chart service") end) as $verr
-       | (($rd["chart.repo"] // "") | str) as $rrepo
-       | (if $rrepo != "" then (($v.archiveDigest // "") | str) else (($v.digest // "") | str) end) as $vdig
+       | ((($rd["chart.url"] // "") | str) | startswith("https://")) as $rrepo
+       | (if $rrepo then (($v.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($v.digest // "") | str) end) as $vdig
        | ((($rd["chart.digest"] // $rd["chart.archiveDigest"] // "")) | str) as $pinned
        | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr
        | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
@@ -349,7 +348,7 @@ spec:
          | (cm("rollout") | (.data // {})) as $ro
          | (cm("approverSettings") | (.data // {})) as $set
          | (($d["chart.version"] // "") | str) as $cv
-         | (($d["chart.digest"] // "") | str) as $cd
+         | ((($d["chart.digest"] // $d["chart.archiveDigest"] // "")) | str) as $cd
          | (($d["chart.by"] // "") | str) as $cby
          | (($d["chart.metering"] // "") | str | if . == "" then "host" else . end) as $cm
          | (($d["validated.version"] // "") | str) as $vv
@@ -447,7 +446,7 @@ spec:
     | (if ((.step // "") | tostring) != "sandbox" or $rec == null then null else
         (($rec.data // {}) as $d
          | (($d["chart.version"] // "") | str) as $cv
-         | (($d["chart.digest"] // "") | str) as $cd
+         | ((($d["chart.digest"] // $d["chart.archiveDigest"] // "")) | str) as $cd
          | (cm("rollout") | (.data // {})) as $ro
          | (cm("approverSettings") | (.data // {})) as $set
          | ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end) as $mine
@@ -549,10 +548,9 @@ spec:
          | (.repo | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) as $repoOk
          | ((.url | test("^https://[A-Za-z0-9._~:/-]+$")) and $repoOk and $vok) as $repoPinnable
          | ($ociUrl or $repoPinnable) as $oci
-         | { name: .name, namespace: .namespace, version: .version, url: .url, created: .created,
+         | { name: .name, namespace: .namespace, version: .version, url: (if $repoPinnable then ((.url | rtrimstr("/")) + "/" + .repo) else .url end), created: .created,
              state: (if .ready == "True" then "Ready" else "Not ready" end),
              color: (if .ready == "True" then "green" else "orange" end),
-             repo: (if $repoPinnable then .repo else "" end),
              onboardable: (if $oci and $vok then "true" else "false" end),
              detail: (if $oci and $vok then "" else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
              detailKey: (if $oci and $vok then "" else "app.blueprint-onboarding.start.not-oci" end) } ]
@@ -576,15 +574,15 @@ spec:
         validation: (if $rec == null or (((.step // "") | tostring) != "validate") then null else $validation end),
         failure: (if $state != "failed" then null
                   elif $url == "" or $ver == "" then { title: "A chart URL and a version are needed", summary: "Type both, then register again.", detail: "", private: false }
-                  elif $notOci then { title: "Only OCI charts can be registered", summary: "Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.", detail: $url, private: false }
+                  elif $notOci then { title: "Only OCI and https Helm-repository charts can be registered", summary: "Only an OCI chart (oci://) or a Helm-repository chart (https://<host>/<path>/<chart name>, not a .tgz) can be registered: their digest pins the version.", detail: $url, private: false }
                   elif ($nameOk | not) then { title: "The chart name is not a valid blueprint name", summary: "The blueprint is named after the last part of the URL, which must be a lowercase name (letters, digits and dashes).", detail: $name, private: false }
                   elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
                                         else { title: "The chart could not be resolved", summary: "Nothing was registered. Check the URL and the version, then register again.", detail: $err, private: false } end)
                   elif $digest != "" and $refuse != null then { title: $refuse.title, summary: $refuse.message, detail: "", private: false }
                   else { title: "The chart has no digest to pin", summary: (if $isRepo then "The render service did not return the chart archive's digest, so it cannot be pinned. Nothing was registered." else "The render service did not return the chart's digest, so it cannot be pinned. Nothing was registered." end), detail: "", private: false } end),
-        pin: ((if $state == "resolved" then { url: $url, version: $ver, repo: (if $isRepo then $repoIn else "" end), digest: $digest, metering: (if $metRaw == null then "" else $metRaw end), usage: usageString($vals) }
-              elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), repo: (($rec.data["chart.repo"] // "") | str), digest: ((($rec.data["chart.digest"] // $rec.data["chart.archiveDigest"] // "")) | str) }
-              else null end) | if type == "object" then with_entries(select(.key != "repo" or .value != "")) else . end),
+        pin: ((if $state == "resolved" then { url: $url, version: $ver, digest: $digest, metering: (if $metRaw == null then "" else $metRaw end), usage: usageString($vals) }
+              elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), digest: ((($rec.data["chart.digest"] // $rec.data["chart.archiveDigest"] // "")) | str) }
+              else null end) | if type == "object" then . else . end),
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
         approval: $approval,
         sandbox: $sandbox,
