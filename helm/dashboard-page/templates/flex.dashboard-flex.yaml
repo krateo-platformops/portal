@@ -41,6 +41,7 @@ metadata:
     "krateo.io/nav-group-key": "app.portal.nav-group.operations"
     "krateo.io/nav-icon": "fa-gauge"
     "krateo.io/nav-home": "true"
+    "krateo.io/no-page-header": "the page opens on the header of whichever page the reader gets (the first visit, the returning page, the operator dashboard), chosen in the root's template, and the lint cannot follow the choice; scripts/test-dashboard-layout.py checks each branch opens on a PageHeader"
     "krateo.io/nav-label": "Dashboard"
     "krateo.io/nav-label-key": "app.dashboard.nav.label"
     "krateo.io/nav-order": "1"
