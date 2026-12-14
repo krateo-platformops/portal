@@ -19,7 +19,7 @@ spec:
     angleField: count
     colorField: state
     colorMap:
-      Proposed: violet
+      Waiting for a decision: violet
       Change request open: blue
       Merged: green
       Rejected: gray
