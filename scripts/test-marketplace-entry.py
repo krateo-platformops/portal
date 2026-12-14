@@ -25,9 +25,10 @@ def comp(name, ns, status, reason):
     return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Bp', 'metadata': {'name': name, 'namespace': ns, 'creationTimestamp': '2026-01-0%dT00:00:00Z' % len(name)},
             'status': {'conditions': [{'type': 'Ready', 'status': status, 'reason': reason}]}}
 
-def detail(chart, versions, compdefs, comps='NONE', ann=None, crds=None, records=None, rollout=None, certified=False):
+def detail(chart, versions, compdefs, comps='NONE', ann=None, crds=None, records=None, rollout=None, certified=False, components=None):
     resp = {'catalog': tbi.snapshot_catalog({'bp': [dict(entry(v, ann), **({'certified': 'true'} if certified else {})) for v in versions]}), 'compdefs': {'items': compdefs}}
     if crds is not None: resp['crds'] = crds
+    if components is not None: resp['components'] = components
     if records is not None: resp['records'] = {'items': records}
     if rollout is not None: resp['rollout'] = {'data': rollout}
     if comps == 'ERROR': resp['comps'] = 'ERROR'
@@ -46,7 +47,7 @@ def checks(chart):
     expect('create href', out['createHref'], '/blueprints/krateo-system/bp/new')
     expect('compositions listed', (out['compositionsState'], out['compositionsCount']), ('listed', 2))
     expect('health words', sorted(r['readyLabel'] for r in out['compositionRows']), ['NotReady', 'Ready'])
-    expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1', 'because')])
+    expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1 · not found here', 'because')])
     expect('versions', [(v['version'], v['note']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
     expect('installed version not listed is still shown', [v['version'] for v in detail(chart, ['1.4.0'], [cd('1.2.0')], [])['versionRows']], ['1.4.0', '1.2.0'])
     up = detail(chart, ['1.3.0'], [cd()], [])
@@ -61,7 +62,7 @@ def checks(chart):
                [{'metadata': {'name': 'a.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'True'}]}},
                 {'metadata': {'name': 'b.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'False'}]}}])
     expect('CRD checks', [(p['name'], p['state']) for p in c['prerequisites']], [('CRD a.example.io', 'found'), ('CRD b.example.io', 'missing')])
-    expect('CRD key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-crds')
+    expect('summary key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-summary')
     ra0 = chart.get('RESTAction', 'marketplace-detail')
     cit = [s for s in ra0['spec']['api'] if s['name'] == 'crds'][0]['dependsOn']['iterator']
     cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x, b.example.io'})]}}
@@ -84,7 +85,36 @@ def checks(chart):
     resp_err = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0')]}), 'compdefs': {'items': [cd()]}, 'records': 'ERROR', 'rollout': 'ERROR'}, {'name': 'bp'})
     expect('not approved: unreadable', resp_err['certApprovedKey'], 'app.marketplace.detail.cert-approved-unreadable')
     both = detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-crd': 'a.example.io', 'krateo.io/requires-x': '>= 1'}, crds=[])
-    expect('ranges and CRDs together', (both['prerequisitesKey'], both['prerequisitesParams']), ('app.marketplace.detail.prereq-both', {'count': 1, 'ranges': 1, 'crds': 1}))
+    expect('ranges and CRDs together', (both['prerequisitesKey'], both['prerequisitesParams']), ('app.marketplace.detail.prereq-summary', {'met': 0, 'notmet': 0, 'notfound': 2, 'unreadable': 0, 'declared': 0, 'ok': 0}))
+    # COMPONENT RANGES, from the Deployments the caller may list (helm.sh/chart, app.kubernetes.io/name and version)
+    def dep(name, chart_label=None, version=None):
+        labels = {'app.kubernetes.io/name': name}
+        if chart_label: labels['helm.sh/chart'] = chart_label
+        if version: labels['app.kubernetes.io/version'] = version
+        return {'metadata': {'name': name, 'namespace': 'krateo-system', 'labels': labels}}
+    def comp_state(range_, deployments, failed=False, name='oasgen-provider'):
+        resp = {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0', {f'krateo.io/requires-{name}': range_})]}), 'compdefs': {'items': []}}
+        resp['components'] = 'ERROR' if failed else [{'items': deployments}]
+        r = tbi.resolve(chart, 'marketplace-detail', resp, {'name': 'bp'})
+        row = [p for p in r['prerequisites'] if p['name'] == name][0]
+        return row['state'], row.get('found'), row['range']
+    st = lambda *a, **k: comp_state(*a, **k)[:2]
+    expect('component met by helm.sh/chart', st('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.70.1')]), ('met', ['0.70.1']))
+    expect('component met by app.kubernetes.io/version', st('>= 0.67.0', [dep('oasgen-provider', None, 'v0.68.0')]), ('met', ['v0.68.0']))
+    expect('component not met shows the found version', st('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.62.0')]), ('notmet', ['0.62.0']))
+    expect('a range with two bounds and an exclusion', st('>= 1.11.0, < 2.0.0', [dep('oasgen-provider', 'oasgen-provider-2.1.0')]), ('notmet', ['2.1.0']))
+    expect('an exclusion is respected', st('>= 0.62.0, != 0.66.0', [dep('oasgen-provider', 'oasgen-provider-0.66.0')]), ('notmet', ['0.66.0']))
+    expect('met by any of several versions', st('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.60.0'), dep('oasgen-provider', 'oasgen-provider-0.70.0')])[0], 'met')
+    expect('no Deployment of that name -> not found here', st('>= 0.67.0', [dep('something-else', 'x-1.0.0')]), ('notfound', []))
+    expect('a refused list -> could not be read', st('>= 0.67.0', [], failed=True)[0], 'unreadable')
+    expect('a refused list with a match elsewhere still reads the match', st('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.70.1')], failed=False)[0], 'met')
+    expect('a range this does not read', st('~> 1.2', [dep('oasgen-provider', 'oasgen-provider-0.70.1')])[0], 'unparsed')
+    expect('a CRD-pack version is left as declared', [p['state'] for p in detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-oasgen-provider-crd': '>= 1'})['prerequisites']], ['declared'])
+    expect('the shown row says what was found', comp_state('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.62.0')])[2], '>= 0.67.0 · not met, found 0.62.0')
+    ra = chart.get('RESTAction', 'marketplace-detail')
+    cit = [x for x in ra['spec']['api'] if x['name'] == 'components'][0]['dependsOn']['iterator']
+    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-oasgen-provider': '>= 1', 'krateo.io/requires-oasgen-provider-crd': '>= 1', 'krateo.io/requires-target': 'x', 'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-Bad_Name': '1'})]}}
+    expect('the component iterator keeps real components only', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'component': 'oasgen-provider'}])
     sr = detail(chart, ['1.3.0'], [], ann={'krateo.io/source-repo': 'krateo-blueprints/krateo-aws-blueprint'})
     expect('source repository link', (sr['sourceRepo'], sr['sourceRepoUrl']), ('krateo-blueprints/krateo-aws-blueprint', 'https://github.com/krateo-blueprints/krateo-aws-blueprint'))
     expect('not installed: the way is explained', detail(chart, ['1.3.0'], [], records=[rec], rollout=ro)['certApprovedKey'], 'app.marketplace.detail.cert-approved-new')

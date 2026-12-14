@@ -1,0 +1,56 @@
+{{/*
+  portal.marketplaceComponentDefs — checks the COMPONENT RANGES a chart declares (`krateo.io/requires-<component>: <range>`,
+  charts PUBLISHING.md rule 21) against what is running, as the CALLER, from the one source every Helm install leaves and
+  that needs no Secret and no installer object:
+
+    Helm stamps each object it installs with the label `helm.sh/chart: <chart>-<version>`, and charts usually carry
+    `app.kubernetes.io/name` and `app.kubernetes.io/version`. A component is a chart whose Deployments carry
+    `app.kubernetes.io/name=<component>`. The caller lists Deployments with that selector (a userAccessFilter list, so only
+    namespaces the caller may read are returned) and the version is read from `helm.sh/chart` (the part after the chart
+    name), else from `app.kubernetes.io/version`.
+
+  The four answers, per requirement:
+    met          a Deployment of the component runs a version that satisfies the range
+    notmet       the component is found but no version found satisfies the range (the versions found are listed)
+    notfound     no Deployment the caller may read carries the component's name
+    unreadable   the list failed or was refused, and nothing was found
+    unparsed     the range is not one this reads (operators: >= > <= < = != , comma-separated)
+  A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared.
+
+  requiredComponents      the iterator: [{component}] for each valid requirement of the newest entry (needs withLive).
+  componentRows($reqs; $deps; $failed)   $reqs [{name, range, why}], $deps the Deployments listed, $failed true when the read failed.
+  Defs only, no single quote and no `#`.
+*/}}
+{{- define "portal.marketplaceComponentDefs" -}}
+def csv: tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0) | (. + [0, 0, 0])[0:3];
+def cOne($v): (([ capture("^(?<op>>=|<=|!=|==|=|>|<)?\\s*(?<r>v?[0-9][0-9A-Za-z.+-]*)$") ] | first) // null) as $c
+  | if $c == null then null
+    else ($v | csv) as $a | ($c.r | csv) as $b | ($c.op // "=") as $op
+      | (if $op == ">=" then $a >= $b elif $op == "<=" then $a <= $b elif $op == ">" then $a > $b elif $op == "<" then $a < $b elif $op == "!=" then $a != $b else $a == $b end) end;
+def cSatisfies($v; $range): ($range | tostring | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $parts
+  | ([ $parts[] | cOne($v) ]) as $r
+  | if ($parts | length) == 0 or any($r[]; . == null) then null else all($r[]; .) end;
+def helmVersion: (.metadata.labels // {}) as $l
+  | (([ ($l["helm.sh/chart"] // "") | tostring | capture("-(?<v>v?[0-9]+\\.[0-9]+\\.[0-9]+[^ ]*)$").v ] | first) // "") as $fromChart
+  | if $fromChart != "" then $fromChart else (($l["app.kubernetes.io/version"] // "") | tostring) end;
+def requiredComponents:
+  withLive
+  | ((.name // "") | tostring) as $n
+  | (if $n == "" then [] else (((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ]) end) as $vers
+  | ($vers | sort_by(.version // "" | withLiveVer) | reverse | .[0] // {}) as $latest
+  | [ (($latest.annotations // {}) | to_entries[]
+       | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and ((.key | endswith("-crd")) | not) and (.key != "krateo.io/requires-target"))
+       | (.key | sub("^krateo.io/requires-"; "")) | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | { component: . }) ];
+def componentRows($reqs; $deps; $failed):
+  [ $reqs[] | . as $r
+    | ([ ($deps // [])[] | objects | select(((.metadata.labels // {})["app.kubernetes.io/name"] // "") == $r.name) | helmVersion | select(. != "") ] | unique) as $found
+    | ([ ($deps // [])[] | objects | select(((.metadata.labels // {})["app.kubernetes.io/name"] // "") == $r.name) ] | length) as $matches
+    | ([ $found[] | cSatisfies(.; $r.range) ]) as $sat
+    | (if any($sat[]; . == true) then "met"
+       elif ($matches == 0 and $failed) then "unreadable"
+       elif $matches == 0 then "notfound"
+       elif ($found | length) > 0 and all($sat[]; . == null) then "unparsed"
+       elif ($found | length) == 0 then "notfound"
+       else "notmet" end) as $state
+    | $r + { state: $state, found: $found } ];
+{{- end -}}
