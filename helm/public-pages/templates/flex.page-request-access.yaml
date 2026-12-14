@@ -30,6 +30,7 @@ spec:
     items:
       - resourceRefId: request-access-trail
       - resourceRefId: request-access-card
+      - resourceRefId: request-access-resend-card
       {{/* Under the card, and still there when the form's Result replaces the form (mockup 1.4). */}}
       - resourceRefId: request-access-sign-in
   resourcesRefs:
@@ -39,6 +40,12 @@ spec:
         name: request-access-trail
         namespace: {{ .Values.namespace }}
         resource: steps
+        verb: GET
+      - id: request-access-resend-card
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-resend-card
+        namespace: {{ .Values.namespace }}
+        resource: cards
         verb: GET
       - id: request-access-card
         apiVersion: widgets.templates.krateo.io/v1beta1

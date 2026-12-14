@@ -77,6 +77,20 @@
       "title": "app.public.request-access-confirm.title",
       "validationMessages[0].requiredMessage": "app.public.request-access-confirm.username-required"
     },
+    "Form/request-access-resend": {
+      "buttonConfig.primary.label": "app.public.resend.button",
+      "notice": "app.public.resend.notice",
+      "stringSchema.properties.email.title": "app.public.request-access-fields.email-title",
+      "submitPost.otherwise.alert.description": "app.public.resend.failed-text",
+      "submitPost.otherwise.alert.title": "app.public.resend.failed-title",
+      "submitPost.responses[0].result.subtitle": "app.public.resend.sent-text",
+      "submitPost.responses[0].result.title": "app.public.resend.sent-title",
+      "submitPost.responses[1].fieldErrors.message": "app.public.resend.email-required",
+      "submitPost.responses[2].alert.description": "app.public.resend.rate-limited-text",
+      "submitPost.responses[2].alert.title": "app.public.request-access.rate-limited-title",
+      "title": "app.public.resend.title",
+      "validationMessages[0].requiredMessage": "app.public.resend.email-required"
+    },
     "Markdown/request-access-sign-in": {
       "markdown": "app.public.request-access.sign-in"
     },

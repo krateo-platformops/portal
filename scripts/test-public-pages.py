@@ -293,7 +293,8 @@ def check_forms_post_only_to_the_intake(chart):
     f = []
     want = {'request-access': {'submit': INTAKE + 'requests', 'checks': [], 'extras': None, 'root': 'page-request-access'},
             'request-access-confirm': {'submit': INTAKE + 'confirmations', 'checks': [INTAKE + 'username-checks'],
-                                       'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'}}
+                                       'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'},
+            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access'}}
     got = forms(chart)
     if sorted(got) != sorted(want):
         return [f'forms {sorted(got)}, want {sorted(want)}']
@@ -472,6 +473,14 @@ def check_no_dead_ends_and_a_trail(chart):
     filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
     if {(a['kind'], a['href']) for a in filed.get('extra', [])} != {('button', '/login')}:
         f.append(f'"filed" actions: {filed.get("extra")}')
+    rs = chart.get('Form', 'request-access-resend')['spec']['widgetData']['submitPost']
+    sent202 = [r for r in rs['responses'] if r['when'].get('status') == [202]][0]['result']
+    if 'pending' not in sent202['title'] or 'sent a new link' not in sent202['title']:
+        f.append(f'resend 202 must not say the address is known: {sent202["title"]!r}')
+    if sorted(s for r in rs['responses'] for s in r['when'].get('status', [])) != [202, 400, 429] or 'alert' not in rs['otherwise']:
+        f.append('resend: 202, 400 and 429 are mapped and anything else falls to an alert')
+    if 'retryAfterDescription' not in [r for r in rs['responses'] if r['when'].get('status') == [429]][0]['alert']:
+        f.append('resend 429 does not show the wait')
     expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
     for r in expired:
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:

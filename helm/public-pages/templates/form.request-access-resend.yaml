@@ -1,0 +1,75 @@
+{{/* "Nothing arrived?": asks for a new confirmation link (SH-P1). POSTs the address to the intake's /resend
+     (identity-lifecycle, anonymous). The intake answers 202 whether or not a request is pending for that address, so the page says
+     exactly that and no more ("If a request is pending, we've sent a new link"): never that the address is known. A resend replaces
+     the old link; at most 3 per request and at least `resendIntervalSeconds` (60) apart, enforced by the intake, which answers 429
+     (with Retry-After) past it. The 202 replaces this form with its Result, so there is no second press without a reload; the wait
+     shown on a refusal is the intake's own. Showing the wait BEFORE the first press, and a disabled button for it, would need the
+     intake's config (GET /request-access/api/v1/config) read by the page, which no widget can do yet. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-access-resend
+  namespace: {{ .Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: "Nothing arrived?"
+    titleKey: app.public.resend.title
+    notice: "Check your spam folder, then ask for a new link. The new link replaces the old one."
+    noticeKey: app.public.resend.notice
+    noticeVariant: text
+    layout: vertical
+    size: large
+    requiredMark: hidden
+    buttonConfig:
+      primary:
+        label: "Send a new link"
+        labelKey: app.public.resend.button
+        block: true
+        size: large
+      secondary:
+        hidden: true
+    stringSchema: |-
+      {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": { "type": "string", "title": "Email", "titleKey": "app.public.request-access-fields.email-title" }
+        }
+      }
+    validationMessages:
+      - { name: email, requiredMessage: "Enter a valid email address, like jane@example.com.", requiredMessageKey: app.public.resend.email-required }
+    submitPost:
+      path: /request-access/api/v1/resend
+      responses:
+        - when: { status: [202] }
+          result:
+            status: info
+            icon: fa-envelope
+            title: "If a request is pending, we’ve sent a new link"
+            titleKey: app.public.resend.sent-title
+            subtitle: "The old link no longer works. Check your inbox, and your spam folder."
+            subtitleKey: app.public.resend.sent-text
+        - when: { status: [400] }
+          fieldErrors:
+            names: [email]
+            message: "Enter a valid email address, like jane@example.com."
+            messageKey: app.public.resend.email-required
+        - when: { status: [429] }
+          alert:
+            type: warning
+            title: "Too many requests"
+            titleKey: app.public.request-access.rate-limited-title
+            description: "A new link was sent recently, or this request has used all its resends. Wait a little, then try again."
+            descriptionKey: app.public.resend.rate-limited-text
+            retryAfterDescription: "A new link was sent recently, or this request has used all its resends. Try again in {retryAfter}."
+      otherwise:
+        alert:
+          type: error
+          title: "We couldn’t send a new link"
+          titleKey: app.public.resend.failed-title
+          description: "Something went wrong on our side. Try again later."
+          descriptionKey: app.public.resend.failed-text
+  resourcesRefs:
+    items: []
