@@ -269,8 +269,8 @@ def wire_body(action, ref_payload, row_values):
 RV = 'access-request-review'
 REVIEW_BUTTONS = ('approve', 'new-trial', 'standard', 'reject')
 DRAWER_WIDGETS = [('Card', 'access-request-review'), ('Paragraph', 'access-request-review-gone'), ('Paragraph', 'access-request-review-name'), ('Paragraph', 'access-request-review-email'),
-                  ('Table', 'access-request-review-facts'), ('Paragraph', 'access-request-review-use-case-title'), ('Paragraph', 'access-request-review-use-case'),
-                  ('Paragraph', 'access-request-review-prior'), ('Flex', 'access-request-review-actions')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS]
+                  ('Descriptions', 'access-request-review-facts'), ('Paragraph', 'access-request-review-use-case-title'), ('Paragraph', 'access-request-review-use-case'),
+                  ('Alert', 'access-request-review-prior'), ('Flex', 'access-request-review-actions')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS]
 
 
 def button_action(key):
@@ -363,23 +363,22 @@ def check_review_panel_content():
     allowed = set(CHART.get('Card', 'access-request-review')['spec']['widgetData']['allowedResources'])
     refs = {r['id']: r['resource'] for r in CHART.get('Card', 'access-request-review')['spec']['resourcesRefs']['items']}
     expect(f, 'every item the card can show is a ref of an allowed kind', sorted({refs[i] for i in refs} - allowed), [])
-    facts = lambda rv: tbi.resolved_widget(CHART, 'Table', 'access-request-review-facts', rv, {'reviewName': 'x'}, 'review facts')['spec']['widgetData']['dataSource']
-    rows = [(by_key(r)['label']['stringValue'], by_key(r)['label']['stringValueKey'], by_key(r)['value']['stringValue'], by_key(r)['value'].get('format')) for r in facts(plain)]
-    expect(f, 'the facts of a plain request, each label a catalog message', rows,
+    facts = lambda rv: tbi.resolved_widget(CHART, 'Descriptions', 'access-request-review-facts', rv, {'reviewName': 'x'}, 'review facts')['spec']['widgetData']['items']
+    expect(f, 'the facts of a plain request, each label a catalog message', [(r['label'], r['labelKey'], r['value'], r.get('format')) for r in facts(plain)],
            [('Username', 'app.access-requests.review.field-username', 'jdoe', None),
             ('Company', 'app.access-requests.review.field-company', 'Example Logistics · DE', None),
             ('From', 'app.access-requests.review.field-from', 'agentiko.eu', None),
             ('Asked', 'app.access-requests.review.field-asked', '2026-12-02T09:14:00Z', 'ago')])
-    expect(f, 'an expired trial adds when, as a date', [(r[0], r[3]) for r in [(by_key(x)['label']['stringValue'], None, None, by_key(x)['value'].get('format')) for x in facts(choice)]][-1], ('Previous trial expired', 'date'))
+    expect(f, 'an expired trial adds when, as a date', (facts(choice)[-1]['label'], facts(choice)[-1]['format']), ('Previous trial expired', 'date'))
     bare = review_of([req('ar-41', 'bare', '2026-12-01T00:00:00Z', company='', country='', source='')], 'ar-41')
-    expect(f, 'a fact with nothing to say is left out, not shown as a dash', [by_key(r)['label']['stringValue'] for r in facts(bare)], ['Username', 'Asked'])
+    expect(f, 'a fact with nothing to say is left out, not shown as a dash', [r['label'] for r in facts(bare)], ['Username', 'Asked'])
     uc = lambda rv: tbi.resolved_widget(CHART, 'Paragraph', 'access-request-review-use-case', rv, {'reviewName': 'x'}, 'use case')['spec']['widgetData']['text']
     expect(f, 'the use case is shown in full (the list cut it to 200 characters)', uc(plain), ITEMS[2]['spec']['useCase'])
     long_text = 'x' * 600
     expect(f, 'even when long', len(uc(review_of([req('ar-42', 'long', '2026-12-01T00:00:00Z', use_case=long_text)], 'ar-42'))), 600)
     expect(f, 'no use case is a dash', uc(review_of([req('ar-43', 'none', '2026-12-01T00:00:00Z', use_case='')], 'ar-43')), '—')
-    note = tbi.resolved_widget(CHART, 'Paragraph', 'access-request-review-prior', choice, {'reviewName': 'x'}, 'prior note')['spec']['widgetData']
-    expect(f, 'the choice sentence is a catalog message that takes the day the trial expired as its argument', (note['textParams'], note['textKey'], note['type']),
+    note = tbi.resolved_widget(CHART, 'Alert', 'access-request-review-prior', choice, {'reviewName': 'x'}, 'prior note')['spec']['widgetData']
+    expect(f, 'the choice sentence is a catalog message that takes the day the trial expired as its argument', (note['titleParams'], note['titleKey'], note['type']),
            ({'date': '2026-12-01'}, 'app.access-requests.review.prior-trial-note', 'warning'))
     flex = lambda rv: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Flex', 'access-request-review-actions', rv, {'reviewName': 'x'}, 'review actions')['spec']['widgetData']['items']]
     expect(f, 'a plain request is decided with Approve or Reject', flex(plain), ['access-request-review-approve', 'access-request-review-reject'])
@@ -609,7 +608,7 @@ def check_prior_trial_choice():
 
 
 EXPECTED_KINDS = {
-    'widgets.templates.krateo.io': ['buttons', 'cards', 'flexes', 'pageheaders', 'paragraphs', 'tables'],
+    'widgets.templates.krateo.io': ['alerts', 'buttons', 'cards', 'descriptions', 'flexes', 'pageheaders', 'paragraphs', 'tables'],
     'templates.krateo.io': ['restactions'],
     'identity.krateo.io': ['accessrequests'],
 }

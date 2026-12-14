@@ -1,0 +1,31 @@
+{{/* The facts of the request as label/value rows: Username, Company (with the country), From, Asked, and, when the username's trial expired, when. A row with
+     nothing to say is left out, not shown as a dash. Labels are catalog messages (`labelKey`), values are the person's own data, shown as text.
+     Needs the deciders Role to read `descriptions` (identity-lifecycle#90). */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: form
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: >
+      ${ ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
+         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: .username },
+             (if $company != "" then { label: "Company", labelKey: "app.access-requests.review.field-company", value: $company } else empty end),
+             (if .source != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
+             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: .createdAt, format: "ago" },
+             (if .priorExpiredAt != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
+  resourcesRefs:
+    items: []

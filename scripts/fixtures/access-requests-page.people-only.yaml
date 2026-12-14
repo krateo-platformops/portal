@@ -1,4 +1,28 @@
 ---
+# Source: access-requests-page/templates/alert.access-request-review-prior.yaml
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-prior
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName]
+  apiRef:
+    name: access-request-review
+    namespace: krateo-access-requests
+  widgetData:
+    title: "The previous trial expired. Choose how to approve: start a new trial, or put the tenant on the standard plan."
+    titleKey: app.access-requests.review.prior-trial-note
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
+  resourcesRefs:
+    items: []
+---
 # Source: access-requests-page/templates/button.access-request-review-approve.yaml
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -249,21 +273,18 @@ spec:
     name: access-request-review
     namespace: krateo-access-requests
   widgetData:
-    title: Review request
-    titleKey: app.access-requests.review.drawer-title
     variant: borderless
     allowedResources:
     - paragraphs
-    - tables
+    - descriptions
+    - alerts
     - flexes
     items: []
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ if .found == true then .display else "Review request" end }'
   - forPath: items
     expression: >
       ${ if .found != true then [ { resourceRefId: "access-request-review-gone" } ]
-         else [ { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
+         else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
               + [ { resourceRefId: "access-request-review-actions" } ] end }
@@ -272,6 +293,12 @@ spec:
     - id: access-request-review-gone
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-gone
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-request-review-name
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-name
       namespace: krateo-access-requests
       resource: paragraphs
       verb: GET
@@ -285,7 +312,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-facts
       namespace: krateo-access-requests
-      resource: tables
+      resource: descriptions
       verb: GET
     - id: access-request-review-use-case-title
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -303,7 +330,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-prior
       namespace: krateo-access-requests
-      resource: paragraphs
+      resource: alerts
       verb: GET
     - id: access-request-review-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -388,6 +415,36 @@ spec:
       namespace: krateo-access-requests
       resource: paragraphs
       verb: GET
+---
+# Source: access-requests-page/templates/descriptions.access-request-review-facts.yaml
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-facts
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName]
+  apiRef:
+    name: access-request-review
+    namespace: krateo-access-requests
+  widgetData:
+    variant: form
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: >
+      ${ ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
+         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: .username },
+             (if $company != "" then { label: "Company", labelKey: "app.access-requests.review.field-company", value: $company } else empty end),
+             (if .source != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
+             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: .createdAt, format: "ago" },
+             (if .priorExpiredAt != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
+  resourcesRefs:
+    items: []
 ---
 # Source: access-requests-page/templates/flex.access-request-review-actions.yaml
 kind: Flex
@@ -556,11 +613,11 @@ spec:
   resourcesRefs:
     items: []
 ---
-# Source: access-requests-page/templates/paragraph.access-request-review-prior.yaml
+# Source: access-requests-page/templates/paragraph.access-request-review-name.yaml
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: access-request-review-prior
+  name: access-request-review-name
   namespace: krateo-access-requests
   annotations:
     "krateo.io/verbose": "true"
@@ -570,14 +627,12 @@ spec:
     name: access-request-review
     namespace: krateo-access-requests
   widgetData:
-    text: "The previous trial expired. Choose how to approve: start a new trial, or put the tenant on the standard plan."
-    textKey: app.access-requests.review.prior-trial-note
-    type: warning
+    text: ""
+    strong: true
+    level: 4
   widgetDataTemplate:
-  - forPath: textParams
-    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
   - forPath: text
-    expression: '${ "The previous trial expired on " + ((.priorExpiredAt // "") | .[0:10]) + ". Choose how to approve: start a new trial, or put the tenant on the standard plan." }'
+    expression: '${ .display // "" }'
   resourcesRefs:
     items: []
 ---
@@ -750,49 +805,6 @@ spec:
     | ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
     | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
         askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
----
-# Source: access-requests-page/templates/table.access-request-review-facts.yaml
-kind: Table
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: access-request-review-facts
-  namespace: krateo-access-requests
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [reviewName]
-  apiRef:
-    name: access-request-review
-    namespace: krateo-access-requests
-  widgetData:
-    allowedResources: []
-    bordered: false
-    exportable: false
-    size: small
-    columns:
-    - valueKey: label
-      title: Field
-      titleKey: app.access-requests.review.column-field
-      width: 150
-    - valueKey: value
-      title: Value
-      titleKey: app.access-requests.review.column-value
-    dataSource: []
-  widgetDataTemplate:
-  - forPath: dataSource
-    expression: >
-      ${ def row(l; k; v): [ { valueKey: "label", kind: "jsonSchemaType", type: "string", stringValue: l, stringValueKey: k },
-                              ({ valueKey: "value", kind: "jsonSchemaType", type: "string", stringValue: v }) ];
-         def when(l; k; v; fmt): [ { valueKey: "label", kind: "jsonSchemaType", type: "string", stringValue: l, stringValueKey: k },
-                                    ({ valueKey: "value", kind: "jsonSchemaType", type: "string", stringValue: v, format: fmt }) ];
-         ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
-         | [ row("Username"; "app.access-requests.review.field-username"; .username),
-             (if $company != "" then row("Company"; "app.access-requests.review.field-company"; $company) else empty end),
-             (if .source != "" then row("From"; "app.access-requests.review.field-from"; .source) else empty end),
-             when("Asked"; "app.access-requests.review.field-asked"; .createdAt; "ago"),
-             (if .priorExpiredAt != "" then when("Previous trial expired"; "app.access-requests.review.field-prior-expired"; .priorExpiredAt; "date") else empty end) ] }
-  resourcesRefs:
-    items: []
 ---
 # Source: access-requests-page/templates/table.access-requests-decided.yaml
 kind: Table

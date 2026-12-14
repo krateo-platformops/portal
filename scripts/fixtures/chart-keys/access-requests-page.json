@@ -23,7 +23,7 @@
           "app.access-requests.review.standard-message",
           "app.access-requests.review.standard-title"
         ],
-        "Table/access-request-review-facts dataSource": [
+        "Descriptions/access-request-review-facts items": [
           "app.access-requests.review.field-asked",
           "app.access-requests.review.field-company",
           "app.access-requests.review.field-from",
@@ -36,6 +36,9 @@
         ]
       },
       "fields": {
+        "Alert/access-request-review-prior": {
+          "title": "app.access-requests.review.prior-trial-note"
+        },
         "Button/access-request-review-approve": {
           "actions.rest[0].successMessage": "app.access-requests.people.approved",
           "label": "app.access-requests.actions.approve"
@@ -73,18 +76,11 @@
         "Paragraph/access-request-review-gone": {
           "text": "app.access-requests.review.gone"
         },
-        "Paragraph/access-request-review-prior": {
-          "text": "app.access-requests.review.prior-trial-note"
-        },
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.people.none-waiting"
-        },
-        "Table/access-request-review-facts": {
-          "columns[0].title": "app.access-requests.review.column-field",
-          "columns[1].title": "app.access-requests.review.column-value"
         },
         "Table/access-requests-decided": {
           "columns[0].title": "app.access-requests.table.column-username",
@@ -131,7 +127,7 @@
           "app.access-requests.review.standard-message",
           "app.access-requests.review.standard-title"
         ],
-        "Table/access-request-review-facts dataSource": [
+        "Descriptions/access-request-review-facts items": [
           "app.access-requests.review.field-asked",
           "app.access-requests.review.field-company",
           "app.access-requests.review.field-from",
@@ -144,6 +140,9 @@
         ]
       },
       "fields": {
+        "Alert/access-request-review-prior": {
+          "title": "app.access-requests.review.prior-trial-note"
+        },
         "Button/access-request-review-approve": {
           "actions.rest[0].successMessage": "app.access-requests.people.approved",
           "label": "app.access-requests.actions.approve"
@@ -192,18 +191,11 @@
         "Paragraph/access-request-review-gone": {
           "text": "app.access-requests.review.gone"
         },
-        "Paragraph/access-request-review-prior": {
-          "text": "app.access-requests.review.prior-trial-note"
-        },
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.people.none-waiting"
-        },
-        "Table/access-request-review-facts": {
-          "columns[0].title": "app.access-requests.review.column-field",
-          "columns[1].title": "app.access-requests.review.column-value"
         },
         "Table/access-requests-decided": {
           "columns[0].title": "app.access-requests.table.column-username",

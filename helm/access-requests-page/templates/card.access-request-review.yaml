@@ -22,7 +22,8 @@ spec:
     variant: borderless
     allowedResources:
     - paragraphs
-    - tables
+    - descriptions
+    - alerts
     - flexes
     items: []
   widgetDataTemplate:
@@ -57,7 +58,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-facts
       namespace: {{ $.Values.namespace }}
-      resource: tables
+      resource: descriptions
       verb: GET
     - id: access-request-review-use-case-title
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -75,7 +76,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-prior
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: alerts
       verb: GET
     - id: access-request-review-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
