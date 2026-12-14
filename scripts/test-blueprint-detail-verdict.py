@@ -159,6 +159,17 @@ def main():
     check('compositions card: no bar for none', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
+    # --- the roll-up caption: the catalog message `rollup-label` ("{ready} Ready, {other} not ready") must be given both numbers ---
+    import re
+    bar = docs[('Progress', 'blueprint-detail-compositions-rollup')]
+    message = '{ready} Ready, {other} not ready'   # the EN catalog entry of app.blueprints.detail.rollup-label (frontend)
+    check('roll-up: the bar names that key', bar['spec']['widgetData']['labelKey'], 'app.blueprints.detail.rollup-label')
+    for label, comps_in, want in (('1 ready, 1 drifting', [comp('a', 'True'), comp('b', 'True', 'False')], '1 Ready, 1 not ready'),
+                                  ('all ready', [comp('a', 'True'), comp('b', 'True')], '2 Ready, 0 not ready')):
+        params = jq(expr(bar, 'labelParams'), run(HEALTHY, comps_in))
+        filled = re.sub(r'\{(\w+)\}', lambda m: str(params.get(m.group(1), m.group(0))), message)
+        check(f'roll-up caption, {label}: every placeholder gets its number', filled, want)
+
     # --- "What it creates" claims only what was recorded ---
     def contents(conds, ct):
         d = cd(conds)
