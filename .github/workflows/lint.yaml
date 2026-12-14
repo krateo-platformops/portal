@@ -97,6 +97,10 @@ jobs:
       # It needs sh, curl, jq and yq (all on the runner image).
       - name: registry fetcher script
         run: python3 scripts/test-registry-fetch.py
+
+      # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
+      - name: registries catalog read
+        run: python3 scripts/test-registries-catalog.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -593,6 +597,9 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
+          # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
+          python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that

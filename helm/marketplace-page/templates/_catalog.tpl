@@ -166,3 +166,88 @@ def withLive:
       | .value = (($lv + ((($cur[$k] // []) | if type == "array" then . else [] end) | map(select(type == "object") | select(.version as $v | ($lv | any(.[]; .version == $v)) | not))))
                   | sort_by(.version | withLiveVer) | reverse))))) ;
 {{- end -}}
+
+{{/*
+  portal.registriesEnabled — "true" when the blueprint RESTActions also read the registries an admin added in Settings >
+  Marketplace (marketplace.registries.enabled, on by default), and only where the live index is read at all: an air-gapped
+  installation (liveIndex false, or source=external) reads the in-cluster snapshot alone, and a registry added there has no
+  effect. Empty otherwise, so it reads as a template condition.
+*/}}
+{{- define "portal.registriesEnabled" -}}
+{{- $r := ((.Values.marketplace | default dict).registries | default dict) -}}
+{{- if and (include "portal.catalogLiveEnabled" .) $r.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+  portal.registriesSteps — the two api steps that read the registries as the CALLER: `registryList` (the MarketplaceRegistry
+  objects: name, address, enabled, the fetcher's last result) and `registryIndex` (the fetcher's aggregated ConfigMap, one JSON
+  key `<name>.json` per enabled registry). Neither is a Secret: the fetcher Job reads a registry's credentials, the RESTAction never
+  does. Both continueOnError, so a cluster without the kinds, or a caller who may not read them, gets exactly today's catalog.
+  Renders nothing when portal.registriesEnabled is empty.
+
+  args: the root context ($)
+*/}}
+{{- define "portal.registriesSteps" -}}
+{{- if include "portal.registriesEnabled" . -}}
+{{- $r := .Values.marketplace.registries }}
+- name: registryList
+  path: /apis/marketplace.krateo.io/v1alpha1/namespaces/{{ .Release.Namespace }}/marketplaceregistries
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: registryListError
+- name: registryIndex
+  path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/{{ $r.indexConfigMapName }}
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  filter: '.registryIndex.data // {}'
+  continueOnError: true
+  errorKey: registryIndexError
+{{- end }}
+{{- end -}}
+
+{{/*
+  portal.registriesDefs — jq defs for the head of a blueprint RESTAction's filter that has the registriesSteps beside its catalog
+  step. Defs only (each ends in `;`), no comments, so it sits in a literal (|) or a folded (>) filter alike.
+
+    withRegistries   the input with, for each ENABLED registry whose last fetch left an index:
+                     - the charts the catalog does not already carry added to .catalog.entries, each version stamped
+                       `registry: <name>` and `repoBase: <address>` (the address, no trailing slash: core-provider fetches
+                       <chart.url>/index.yaml), newest first like every other entry;
+                     - `.registries`, one object per registry, ENABLED OR NOT, so the page can say where entries went:
+                       { name, enabled, ok, result, lastFetch, total (charts in its index), listed (charts the Marketplace lists:
+                       newest version carries the listed annotation as "true"), added (charts it contributed), clashes (charts
+                       it has that the catalog already carries: the catalog's copy stays, the registry's is not added) }.
+                     The built-in registry is not in `.registries`: it is the catalog itself. "From N registries" is
+                     1 + the enabled ones with ok. A chart name two registries carry is one entry (the first, in registry order,
+                     wins): the same-name question is open (Marketplace > open questions), so nothing is silently merged.
+    With no registryList step, or one that is unreadable, the input is unchanged and `.registries` is [].
+*/}}
+{{- define "portal.registriesDefs" -}}
+def regListed: ((.[0].annotations // {})["{{ (((.Values.marketplace | default dict).registries) | default dict).listedAnnotation | default "krateo.io/outcome" }}"] // "") == "true";
+def withRegistries:
+  (((.registryList // {}) | if type == "object" then (.items // []) else [] end) | if type == "array" then . else [] end) as $regs
+  | ((.registryIndex // {}) | if type == "object" then . else {} end) as $idx
+  | ((.catalog // {}) | if type == "object" then . else {} end) as $cat
+  | ((($cat.entries // {}) | if type == "object" then . else {} end)) as $cur
+  | ([ $regs[] | select(type == "object") | (.metadata.name // "") as $n | select($n != "")
+       | (($idx[$n + ".json"] // "") | if type == "string" then (fromjson? // {}) else {} end) as $i
+       | ((($i.entries // {}) | if type == "object" then . else {} end)) as $e
+       | { name: $n, enabled: (.spec.enabled != false), ok: (.status.ok == true), result: (.status.result // ""),
+           lastFetch: (.status.lastFetchTime // ""), url: ((.spec.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
+  | (reduce $rs[] as $r ({ add: {}, per: [] };
+      . as $a
+      | ([ $r.entries | keys[] ] ) as $names
+      | (if $r.enabled then [ $names[] | . as $k | select((($cur | has($k)) or ($a.add | has($k))) | not) ] else [] end) as $take
+      | .add += ($r.entries | with_entries(select(.key as $k | $take | index($k))
+            | .value |= (map(select(type == "object") | . + { registry: $r.name, repoBase: $r.url }) | sort_by(.version | withLiveVer) | reverse)))
+      | .per += [ { name: $r.name, enabled: $r.enabled, ok: $r.ok, result: $r.result, lastFetch: $r.lastFetch,
+                    total: ($names | length),
+                    listed: ([ $r.entries | to_entries[] | select(.value | regListed) ] | length),
+                    added: ($take | length),
+                    clashes: (if $r.enabled then [ $names[] | . as $k | select($cur | has($k)) ] else [] end) } ])) as $acc
+  | .catalog = ($cat | .entries = ($cur + $acc.add))
+  | .registries = $acc.per ;
+{{- end -}}
