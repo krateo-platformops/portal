@@ -157,6 +157,11 @@
       "title": "app.compositions.relations.title",
       "tooltip": "app.compositions.relations.tooltip"
     },
+    "Card/card-composition-detail-resources-graph": {
+      "collapseLabel": "app.compositions.topology.collapse",
+      "expandLabel": "app.compositions.topology.expand",
+      "title": "app.compositions.resources-graph.title"
+    },
     "Card/card-composition-detail-spec": {
       "collapseLabel": "app.compositions.spec.collapse",
       "expandLabel": "app.compositions.spec.expand",
@@ -213,6 +218,9 @@
     },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
+    },
+    "Paragraph/composition-detail-resources-graph-note": {
+      "text": "app.compositions.resources-graph.note"
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [

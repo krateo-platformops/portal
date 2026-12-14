@@ -27,12 +27,18 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ ((.detail.metadata.name // "") + "-architecture") as $cm | if any((.detail.status.managed // [])[]; .resource == "configmaps" and .name == $cm) then [ {resourceRefId: "card-composition-detail-architecture", size: 24} ] else [] end }'
+      expression: '${ ((.detail.metadata.name // "") + "-architecture") as $cm | if any((.detail.status.managed // [])[]; .resource == "configmaps" and .name == $cm) then [ {resourceRefId: "card-composition-detail-architecture", size: 24} ] elif ((.detail.status.managed // []) | length) > 0 then [ {resourceRefId: "card-composition-detail-resources-graph", size: 24} ] else [] end }'
   resourcesRefs:
     items:
       - id: card-composition-detail-architecture
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-composition-detail-architecture
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-resources-graph
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-resources-graph
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
