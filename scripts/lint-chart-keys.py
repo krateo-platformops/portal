@@ -17,6 +17,8 @@ A chart is added to this lint by adding its fixture and nothing else (`--write <
 review it). lint.yaml runs the lint once for every fixture.
 
 THE RULES, over the rendered chart:
+  0. `catalogKey` (Form.preview, Button.drafts: the widget resolves it itself) is a keyed field too: pinned like the others, on the fixture's prefix
+     and scheme, with an English `sentence` or `label` beside it, and (with --catalog) present in the frontend catalog in English and Italian.
   1. Every `<field>Key` in a widget's widgetData names a key that starts with the fixture's keyPrefix and follows the
      frontend's scheme `app.<area>.<component>.<purpose>` (lowercase, kebab inside a segment), and the literal
      `<field>` is still beside it.
@@ -95,6 +97,14 @@ def keyed(docs, prefix):
                             problems.append(f'{who} {path}{k}: not valid JSON, so its keys cannot be read')
                         else:
                             walk(schema, f'{path}{k}.')
+                    elif k == 'catalogKey' and isinstance(v, str) and v.startswith('app.'):
+                        # Form.preview and Button.drafts name their catalog message by `catalogKey`, beside the English `sentence` or `label`
+                        # (the sibling-key rule does not apply to them: the widget resolves it). Pinned like any keyed field.
+                        found.setdefault(who, {})[path + k] = v
+                        if not scheme.match(v):
+                            problems.append(f'{who} {path}{k}: {v!r} is not {prefix}<component>.<purpose>')
+                        if not any(isinstance(node.get(lit), str) for lit in ('sentence', 'label')):
+                            problems.append(f'{who} {path}{k}: no English `sentence` or `label` beside it as its fallback')
                     elif k.endswith('Key') and len(k) > 3 and isinstance(v, str) and k[:-3] in node and v.startswith('app.'):
                         field = path + k[:-3]
                         found.setdefault(who, {})[field] = v
@@ -290,6 +300,15 @@ def controls():
     assert keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P)[1], 'a key outside the prefix must be reported'
     assert keyed(doc({'label': 'L', 'labelKey': 'app.x.y.z'}, [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed field must be reported'
     assert keyed(doc({'valueKey': 'n', 'value': 'x'}), P)[0] == {}, 'a data path named *Key is not a message key'
+    cat = lambda wd: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Form', 'metadata': {'name': 'f'}, 'spec': {'widgetData': wd}}]
+    pv = {'preview': {'sentence': 'S {a}', 'catalogKey': 'app.x.y.z'}}
+    assert keyed(cat(pv), P) == ({'Form/f': {'preview.catalogKey': 'app.x.y.z'}}, []), 'a catalogKey is a keyed field'
+    assert compare(keyed(cat({'preview': {'sentence': 'S {a}'}}), P)[0], {'Form/f': {'preview.catalogKey': 'app.x.y.z'}}), 'a dropped catalogKey must be reported'
+    assert keyed(cat({'preview': {'sentence': 'S', 'catalogKey': 'app.page.y.z'}}), P)[1], 'a catalogKey off the prefix must be reported'
+    assert keyed(cat({'drafts': {'owner': 'o', 'catalogKey': 'app.x.y.z'}}), P)[1], 'a catalogKey with no English fallback must be reported'
+    assert keyed(cat({'drafts': {'owner': 'o', 'label': 'L ({count})', 'catalogKey': 'app.x.y.z'}}), P)[1] == [], 'label is the fallback of drafts'
+    assert catalog_findings({'Form/f': ['app.x.y.z']}, ({}, {'app.x.y.z': 'a'})), 'a catalogKey missing from a catalog must be reported'
+    assert catalog_findings({'Form/f': ['app.x.y.z']}, ({'app.x.y.z': 'a'}, {'app.x.y.z': 'b'})) == [], 'a catalogKey in both catalogs is fine'
     form = lambda ss, **wd: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Form', 'metadata': {'name': 'f'},
                               'spec': {'widgetData': {'stringSchema': json.dumps(ss), **wd}}}]
     ssk = {'properties': {'a': {'title': 'A', 'titleKey': 'app.x.y.z'}}}
@@ -396,6 +415,8 @@ def lint(chart, write, catalog=None):
         problems += compare_lists(emits, render.get('emitted', {}))
         if catalog:
             problems += catalog_findings(emits, catalog)
+            # A `catalogKey` is the only text path of its widget (the widget resolves it), so it must be in the catalog now.
+            problems += catalog_findings({w: [v for p, v in f.items() if p.endswith('catalogKey')] for w, f in found.items()}, catalog)
         for p in problems:
             print(f'FAIL {who}: {p}')
         print(f'lint-chart-keys {who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {len(problems)} finding(s)')
