@@ -321,7 +321,9 @@ def check_narrowing():
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('compositions-scope-group', 18, 24), ('compositions-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items(w('Flex', 'compositions-search-wrap', resolve({}))), ['compositions-search'])
     search = w('Input', 'compositions-search', resolve({}))
-    expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
+    expect(f, 'the search writes ?q= at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
+    expect(f, 'and as you type (commitWhileTyping); the placeholder no longer says press Enter', (search['commitWhileTyping'], 'Enter' in search['placeholder'], search['placeholderKey']),
+           (True, False, 'app.compositions.toolbar.search-placeholder-live'))
     out = resolve({'q': 'PUB-0', 'status': 'all'})
     expect(f, 'Observability\'s by-kind link (?q=): name or kind, any case; a removable chip',
            (len(out['filtered']), [c['label'] for c in out['chips']]), (10, ['Search: PUB-0', 'Clear all']))
