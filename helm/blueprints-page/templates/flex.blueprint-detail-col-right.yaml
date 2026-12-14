@@ -26,20 +26,15 @@ spec:
     items:
       - resourceRefId: card-blueprint-detail-evidence
       - resourceRefId: card-blueprint-detail-info
-      - resourceRefId: card-blueprint-detail-update
-      - resourceRefId: card-blueprint-impact-picker
       - resourceRefId: card-blueprint-detail-conditions
       - resourceRefId: card-blueprint-detail-about
-  {{/* Evidence leads for a caller who may read it; Versions (the Details card) with the update flow beside it for one who may update;
+  {{/* Evidence leads for a caller who may read it; Versions (the Details card, which carries the update actions);
        then the conditions and, with a catalog entry, About (BPD-2). */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-info" } ]
-        + (if .may.update == false then []
-           else [ { resourceRefId: "card-blueprint-detail-update" } ]
-           + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end)
         + [ { resourceRefId: "card-blueprint-detail-conditions" } ]
         + (if (.about.show // false) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end) }
   resourcesRefs:
@@ -65,18 +60,6 @@ spec:
       - id: card-blueprint-detail-about
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-about
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: card-blueprint-detail-update
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-update
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: card-blueprint-impact-picker
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-impact-picker
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

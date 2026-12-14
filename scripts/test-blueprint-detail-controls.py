@@ -145,7 +145,7 @@ def main():
 
     # 1. Each probe asks about its control's own request.
     delete = get(docs, 'Button', 'blueprint-detail-delete')['spec']['resourcesRefsTemplate'][0]['template']
-    update = get(docs, 'Form', 'blueprint-update')['spec']['resourcesRefsTemplate'][0]['template']
+    update = get(docs, 'Button', 'blueprint-detail-update-latest')['spec']['resourcesRefsTemplate'][0]['template']
     fleet = get(docs, 'Form', 'fleet-rollout')['spec']['resourcesRefs']['items'][0]
     gvr = {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'keystone',
            'namespace': 'krateo-bp-x'}       # blueprint-detail's `gvr`, for the page `item` names
@@ -190,13 +190,13 @@ def main():
                 f.append(f'menu, may={out["may"]}: {got_m} != {want_m}')
         got_r = [i['resourceRefId'] for i in jq(right, out)]
         # BPD-1: the right column is the conditions and the Versions card for EVERY reader; the update flow follows `may`.
-        want_r = ['card-blueprint-detail-info'] + (['card-blueprint-detail-update', 'card-blueprint-impact-picker'] if update_ok else []) + ['card-blueprint-detail-conditions']
+        want_r = ['card-blueprint-detail-info'] + [] + ['card-blueprint-detail-conditions']
         if got_r != want_r:
             f.append(f'right column, may={out["may"]}: {got_r} != {want_r}')
     for label, out in [('no may', dict(base)), ('may with nulls', dict(base, may={'fleet': None, 'uninstall': None, 'update': None}))]:
         if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']:
             f.append(f'menu, {label}: {jq(menu, out)} — every control must stay')
-        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-info', 'card-blueprint-detail-update', 'card-blueprint-impact-picker', 'card-blueprint-detail-conditions']:
+        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-info', 'card-blueprint-detail-conditions']:
             f.append(f'right column, {label}: {jq(right, out)} — the conditions, Versions, then the update flow, must stay')
 
     f.extend(confirmation_failures(docs, ra))
