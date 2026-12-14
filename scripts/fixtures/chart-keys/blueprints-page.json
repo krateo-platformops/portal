@@ -1,9 +1,11 @@
 {
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.detail.versions-current",
       "app.blueprints.detail.versions-digest",
-      "app.blueprints.detail.versions-served",
-      "app.blueprints.detail.versions-stored"
+      "app.blueprints.detail.versions-held",
+      "app.blueprints.detail.versions-pending",
+      "app.blueprints.detail.versions-served"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -27,6 +29,9 @@
       "app.blueprints.detail.evidence-contract-not-followed-detail",
       "app.blueprints.detail.evidence-contract-v2",
       "app.blueprints.detail.evidence-contract-v2-detail",
+      "app.blueprints.detail.evidence-krateo",
+      "app.blueprints.detail.evidence-krateo-detail",
+      "app.blueprints.detail.evidence-krateo-state",
       "app.blueprints.detail.evidence-level",
       "app.blueprints.detail.evidence-level-approved",
       "app.blueprints.detail.evidence-level-community",
@@ -44,6 +49,9 @@
       "app.blueprints.detail.evidence-second-met",
       "app.blueprints.detail.evidence-second-none",
       "app.blueprints.detail.evidence-second-not",
+      "app.blueprints.detail.evidence-support",
+      "app.blueprints.detail.evidence-support-detail",
+      "app.blueprints.detail.evidence-support-until",
       "app.blueprints.detail.evidence-validated",
       "app.blueprints.detail.evidence-validated-met",
       "app.blueprints.detail.evidence-validated-moved",
@@ -65,6 +73,8 @@
       "app.blueprints.detail.fact-controller-idle",
       "app.blueprints.detail.fact-controller-idle-detail",
       "app.blueprints.detail.fact-controller-pods",
+      "app.blueprints.detail.fact-controller-pool-pods",
+      "app.blueprints.detail.fact-controller-remote",
       "app.blueprints.detail.fact-controller-running",
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",

@@ -172,16 +172,21 @@ def main():
     check('required follows the parent object list; a deeper object is one row', (rws['db.size']['required'], rws['db.name']['required'], rws['l1.l2.l3.l4']['type']), ('\u2713', '', 'object'))
 
     # --- served versions (item 5) ---
-    def with_versions(vi):
+    def with_versions(served, held=(), pending=()):
         d = cd(HEALTHY)
-        d['status']['managed'] = {'versionInfo': vi}
-        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}})
-    sv = with_versions([{'version': 'v1-3-0', 'served': True, 'stored': True}, {'version': 'v1-2-1', 'served': True, 'stored': False}, {'version': 'v1-1-0', 'served': False, 'stored': False}])['servedVersions']
-    check('served versions: the stored one, and the others still served', (sv['stored'], sv['others']), ('v1-3-0', 'v1-2-1'))
-    check('no versionInfo: no rows', with_versions([])['servedVersions'], {'stored': '', 'others': ''})
+        d['status']['servedVersionsHeld'] = [{'version': v, 'reason': 'instances=3'} for v in held]
+        d['status']['servedVersionsPendingPrune'] = [{'version': v, 'eligibleSince': '2026-12-01T00:00:00Z'} for v in pending]
+        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'discovery': {'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in served]},
+                       'catalog': {'entries': {}}, 'comps': {'items': []}})
+    sv = with_versions(['v1-3-0', 'v1-2-1', 'v1-1-0'], held=['v1-2-1', '*'], pending=['v1-1-0'])['servedVersions']
+    check('served versions from API discovery: current (the definition\u0027s), the others, held, pending', (sv['current'], sv['others'], sv['held'], sv['pending']), ('v1-3-0', 'v1-2-1, v1-1-0', 'v1-2-1', 'v1-1-0'))
+    check('no discovery: only the current version', with_versions([])['servedVersions'], {'current': 'v1-3-0', 'others': '', 'held': '', 'pending': ''})
+    dstep = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'discovery')
+    check('discovery is one group path, read as the caller, only for a plain group', (dstep['path'], 'endpointRef' in dstep, jq(dstep['dependsOn']['iterator'], {'compdef': cd(HEALTHY)}), jq(dstep['dependsOn']['iterator'], {'compdef': {'status': {'apiVersion': '../x/v1'}}})),
+          ('${ "/apis/" + .group }', False, [{'group': 'composition.krateo.io'}], []))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
-    labels = [r['label'] for r in jq(expr(infod, 'items'), with_versions([{'version': 'v1-3-0', 'served': True, 'stored': True}, {'version': 'v1-2-1', 'served': True}]) | {'chart': 'shop'})]
-    check('the Versions card shows Stored version and Also served', [l for l in labels if l in ('Stored version', 'Also served')], ['Stored version', 'Also served'])
+    labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
+    check('the Versions card shows the version rows', [l for l in labels if l in ('Current version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['Current version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
@@ -199,6 +204,26 @@ def main():
     c0 = pods(0, 1)
     check('controller down with pods: "0 of 1 pods ready on <cluster>", keyed', (c0['detail'], c0['detailKey'], c0['detailParams']), ('0 of 1 pods ready on aks-dev-we.', 'app.blueprints.detail.fact-controller-pods', {'ready': 0, 'desired': 1, 'cluster': 'aks-dev-we'}))
     check('no Deployment read: no pods line (the fact stays as it was)', 'detailKey' not in next(f for f in run(HEALTHY)['facts'] if f['title'] == 'Controller'), True)
+
+    pool = json.loads(json.dumps(local)); pool['status']['controller'].update({'mode': 'Pool', 'pool': 'p1'})
+    rem = json.loads(json.dumps(local)); rem['status']['target'] = {'mode': 'Remote'}; rem['spec']['deploy'] = {'targetRef': {'name': 'aks-eu'}}
+    def ctl(d, dep=None):
+        out = jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}, **({'ctrlDeploy': dep} if dep else {})})
+        return next(f for f in out['facts'] if f['title'] == 'Controller')
+    dep = {'kind': 'Deployment', 'spec': {'replicas': 2}, 'status': {'readyReplicas': 2}}
+    check('pool: the shared pool is named and the pods counted', (ctl(pool, dep)['detailKey'], ctl(pool, dep)['detailParams']), ('app.blueprints.detail.fact-controller-pool-pods', {'ready': 2, 'desired': 2, 'pool': 'p1'}))
+    check('remote: names the target, no Deployment is read', (ctl(rem, dep)['detailKey'], ctl(rem)['detailParams']), ('app.blueprints.detail.fact-controller-remote', {'cluster': 'aks-eu'}))
+    check('scale to zero: 0 of 0 is not a problem, the idle tile stays', ctl(json.loads(json.dumps(cd([c('Ready', 'True', 'ScaledToZero'), c('ControllerActive', 'False', 'ScaledToZero')])) ))['textKey'], 'app.blueprints.detail.fact-controller-idle')
+
+    # --- Krateo certified (the catalog contract): certified:"true" on the entry; support-until; absent means not certified / unknown ---
+    cert_entry = dict(ENTRY, certified='true', annotations=dict(ENTRY['annotations'], **{'krateo.io/support-until': '2027-06-30'}))
+    kc = run(entry=cert_entry)
+    check('certified: the Krateo certified and Support window rows lead the panel', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-support', 'evidence-level'], 'certified'))
+    check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
+    check('certified without support-until: no support row (unknown)', [r['titleKey'].rsplit('.', 1)[1] for r in run(entry=dict(ENTRY, certified='true'))['evidence']['rows']][:2], ['evidence-krateo', 'evidence-level'])
+    check('certified: "false" or another value is not certified', run(entry=dict(ENTRY, certified='false'))['evidence']['level'], 'approved')
+    nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
+    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-support', 'evidence-contract']))
 
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),

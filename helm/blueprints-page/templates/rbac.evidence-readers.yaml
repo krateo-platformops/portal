@@ -1,0 +1,67 @@
+{{/* WHO MAY SEE A BLUEPRINT'S CERTIFICATION EVIDENCE (decided: everyone who can see a blueprint sees its evidence).
+
+     The evidence panel reads, as the caller, the blueprint's own onboarding record (`blueprint-record-<name>`, in the records namespace) and
+     acmp's `blueprint-rollout` ConfigMap (the sandbox test result: `<name>.last-test`, `<name>.tested-digest`, `<name>.tested-contract`).
+     This grants the page's reader groups exactly that, and nothing else:
+
+       records namespace  `get` and `list` on configmaps. The namespace holds the onboarding records only (acmp's blueprint-rollout chart creates it for
+                          them), which is why a namespace-wide read is acceptable: a record carries who validated and approved a chart, its digest and its
+                          pinned source. `list` is what the /blueprints list needs to tell an onboarded blueprint from one that is not.
+       krateo-system      `get` on the ConfigMap `blueprint-rollout` BY NAME. It also carries each blueprint's rollout stage and tenants, so this is the one
+                          wider thing a reader sees; the alternative was to show a sandbox criterion nobody can verify.
+
+     No write verb anywhere. Off until the records namespace exists (a Role in a namespace that does not exist fails the install): the installer turns
+     it on with blueprint-rollout. The groups are `readerGroups`, the same ones that see /blueprints. */}}
+{{- if .Values.onboarding.grantEvidenceRead }}
+{{- range $g := .Values.readerGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-read-blueprint-records
+  namespace: {{ $.Values.onboarding.recordsNamespace }}
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-read-blueprint-records
+  namespace: {{ $.Values.onboarding.recordsNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-read-blueprint-records
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-read-blueprint-rollout
+  namespace: krateo-system
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["blueprint-rollout"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-read-blueprint-rollout
+  namespace: krateo-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-read-blueprint-rollout
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- end }}

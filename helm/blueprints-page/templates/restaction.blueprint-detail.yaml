@@ -56,6 +56,19 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: ctrlDeployError
+    {{/* THE SERVED VERSIONS of the generated kind: API discovery of its group (`/apis/<group>`, readable by any signed-in caller; no cluster-scoped
+         CRD read). `versions[]` are the served ones; the definition's status.apiVersion marks the current one, and its servedVersionsHeld and
+         servedVersionsPendingPrune say which are kept and which wait to be removed. */}}
+    - name: discovery
+      dependsOn:
+        name: compdef
+        iterator: '[ .compdef | objects | ((.status.apiVersion // "") | split("/")) as $p | select(($p | length) == 2 and ($p[0] | test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"))) | { group: $p[0] } ]'
+      path: ${ "/apis/" + .group }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: discoveryError
     - name: jsonschema
       path: ${ "/api/v1/namespaces/" + .namespace + "/configmaps/" + .resource + "-" + .version + "-jsonschema-configmap" }
       verb: GET
@@ -428,8 +441,14 @@ spec:
     {{/* "1 of 1 pods ready on <cluster>": from the controller Deployment read above (status.readyReplicas of spec.replicas), for the cluster the definition's target names. */}}
     | ((.ctrlDeploy // null) | if type == "object" and .kind == "Deployment" then . else null end) as $cdep
     | (($d.spec.deploy.targetRef.name // "") as $tn | if $tn == "" then hubLabel else $tn end) as $ctrlCluster
-    | (if $cdep == null then {} else (($cdep.spec.replicas // 1) as $want | (($cdep.status.readyReplicas // 0) as $have
-        | { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready on " + $ctrlCluster + "."), detailKey: "app.blueprints.detail.fact-controller-pods", detailParams: { ready: $have, desired: $want, cluster: $ctrlCluster } })) end) as $podsLine
+    | (($d.status.controller.mode // "") == "Pool") as $ctrlPool
+    | (($d.status.controller.pool // "") | tostring) as $ctrlPoolName
+    | (($d.status.target.mode // "") == "Remote") as $ctrlRemote
+    | (if $ctrlRemote then { detail: ("Runs on " + $ctrlCluster + ", a remote cluster."), detailKey: "app.blueprints.detail.fact-controller-remote", detailParams: { cluster: $ctrlCluster } }
+       elif $cdep == null then {}
+       else (($cdep.spec.replicas // 1) as $want | (($cdep.status.readyReplicas // 0) as $have
+         | if $ctrlPool then { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready in the shared pool " + (if $ctrlPoolName != "" then $ctrlPoolName else "of this Kind" end) + "."), detailKey: "app.blueprints.detail.fact-controller-pool-pods", detailParams: { ready: $have, desired: $want, pool: (if $ctrlPoolName != "" then $ctrlPoolName else "-" end) } }
+           else { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready on " + $ctrlCluster + "."), detailKey: "app.blueprints.detail.fact-controller-pods", detailParams: { ready: $have, desired: $want, cluster: $ctrlCluster } } end)) end) as $podsLine
     | ($cl | length) as $nConds
     | ($comps | length) as $nComps
     | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
@@ -523,7 +542,17 @@ spec:
        end) as $approvedRows
     | ([ $approvedRows[] | select(.color == "green") ] | length) as $approvedMet
     | (($approvedMet == 3)) as $approvedHere
-    | ([ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere then "green" else "gray" end),
+    {{/* KRATEO CERTIFIED (the data contract): `certified: "true"` on the CATALOG ENTRY of the installed version, written at each catalog rebuild only after
+         the attestation is verified (absent means not certified; revocation is delisting), and `krateo.io/support-until` on the chart's annotations (absent
+         means unknown, no row). The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
+    | (((($e.certified // "") | tostring) == "true")) as $certified
+    | (($ea["krateo.io/support-until"] // "") | tostring) as $supportUntil
+    | (if $certified then [ { title: "Krateo certified", titleKey: "app.blueprints.detail.evidence-krateo", color: "green", label: "Certified", labelKey: "app.blueprints.detail.evidence-krateo-state",
+                              detail: "Verified by Krateo when the catalog was built.", detailKey: "app.blueprints.detail.evidence-krateo-detail", source: "catalog entry: certified" } ]
+         + (if $supportUntil != "" then [ { title: "Support window", titleKey: "app.blueprints.detail.evidence-support", color: "green", label: ("Until " + ($supportUntil | .[0:10])), labelKey: "app.blueprints.detail.evidence-support-until", labelParams: { date: ($supportUntil | .[0:10]) },
+                                          detail: "Supported until the date the chart declares.", detailKey: "app.blueprints.detail.evidence-support-detail", source: "chart annotation: krateo.io/support-until" } ] else [] end)
+       else [] end) as $krateoRows
+    | ($krateoRows + [ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere then "green" else "gray" end),
            label: (if $approvedHere then "Approved here" else "Community" end),
            labelKey: (if $approvedHere then "app.blueprints.detail.evidence-level-approved" else "app.blueprints.detail.evidence-level-community" end),
            detail: (if $recState == "none" then "Not onboarded. Onboarding is the path to Approved here." else (($approvedMet | tostring) + " of 3 criteria met.") end),
@@ -572,15 +601,19 @@ spec:
                           fold: (if ($attention | length) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
         # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
         # The versions the generated CRD stores and serves (status.managed.versionInfo, core-provider): the one stored, and the others still served.
-        servedVersions: (([ ($d.status.managed.versionInfo // [])[]? | objects | select((.version // "") != "") ]) as $vi
-          | { stored: ([ $vi[] | select(.stored == true) | .version ] | join(", ")),
-              others: ([ $vi[] | select(.served == true and (.stored != true)) | .version ] | join(", ")) }),
+        servedVersions: ((((($d.status.apiVersion // "") | split("/"))[1]) // "") as $curV
+          | ([ ((.discovery.versions // []) | if type == "array" then . else [] end)[] | objects | (.version // "") | select(. != "") ]) as $served
+          | { current: $curV,
+              others: ([ $served[] | select(. != $curV) ] | join(", ")),
+              held: ([ ($d.status.servedVersionsHeld // [])[]? | objects | (.version // "") | select(. != "" and . != "*") ] | unique | join(", ")),
+              pending: ([ ($d.status.servedVersionsPendingPrune // [])[]? | objects | (.version // "") | select(. != "") ] | unique | join(", ")) }),
         inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length) },
         about: { rows: $aboutRows, show: ($entry != null) },
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
         evidence: { show: ($recState != "unreadable"), rows: $evidenceRows, level: (if $approvedHere then "approved" else "community" end) },
+        evidence: { show: ($recState != "unreadable" or $certified), rows: (if $recState == "unreadable" then ($krateoRows + [ $evidenceRows[-1] ]) else $evidenceRows end), level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
         digest: (if $cd != "" then $cd else "" end),
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
