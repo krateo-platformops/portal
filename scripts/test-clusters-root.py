@@ -454,16 +454,14 @@ def check_empty_registry(chart):
     page = widget_data(chart, 'Flex', 'page-clusters', out, {}, 'page (nothing registered)')
     expect(f, 'page: header, then the checklist', ids(page['items']), ['clusters-page-header', 'clusters-empty-checklist'])
     res = widget_data(chart, 'Result', 'clusters-empty', out, {}, 'empty')
-    expect(f, 'result: info, titled, with the text, and the catalog keys for both',
-           (res['status'], res['title'], res['subTitle'] == out['emptyText'], res['titleKey'], res['subTitleKey']),
+    expect(f, 'result (the one built in jq): info, titled, with the text', (res['status'], res['title'], res['subTitle'] == out['emptyText']), ('info', 'No cluster is registered yet.', True))
+    intro = widget_data(chart, 'Result', 'clusters-empty-intro', out, {}, 'empty intro')
+    expect(f, 'intro (static, keyed): the same title and sentence, with the catalog keys',
+           (intro['status'], intro['title'], intro['subTitle'] == out['emptyText'], intro['titleKey'], intro['subTitleKey']),
            ('info', 'No cluster is registered yet.', True, 'app.clusters.empty.title', 'app.clusters.empty.subtitle'))
-    # The other empty cases are built in jq, have no catalog entry and carry no key.
-    only = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
-    res = widget_data(chart, 'Result', 'clusters-empty', only, {'health': 'down'}, 'empty (chip)')
-    expect(f, 'a chip with none: no catalog key', (res['titleKey'], res['subTitleKey']), ('', ''))
     # The checklist: the sentence, the steps with the exact command, and the button inside the message.
     card = widget_data(chart, 'Card', 'clusters-empty-checklist', out, {}, 'checklist')
-    expect(f, 'checklist: the sentence, the steps, then the button', ids(card['items']), ['clusters-empty', 'clusters-empty-steps', 'register-cluster'])
+    expect(f, 'checklist: the sentence, the steps, then the button', ids(card['items']), ['clusters-empty-intro', 'clusters-empty-steps', 'register-cluster'])
     steps = widget_data(chart, 'Markdown', 'clusters-empty-steps', out, {}, 'steps')
     cmd = steps['markdownParams']['command']
     expect(f, 'the steps carry the exact command, from the one define, as a parameter and in the fallback text',
@@ -654,9 +652,9 @@ def check_register_follows_the_authorizer(chart):
         expect(f, f'{label}: mayRegister', out['mayRegister'], may)
         hdr = widget_data(chart, 'PageHeader', 'clusters-page-header', out, {}, f'header ({label})')
         expect(f, f'{label}: the header\'s actions', ids(hdr['items']), want)
-    for label, register, want in (('nowhere to register', (), ['clusters-empty', 'clusters-empty-steps', 'clusters-empty-no-permission']),
-                                  ('may register', ('krateo-system',), ['clusters-empty', 'clusters-empty-steps', 'register-cluster']),
-                                  ('the authorizer could not say', Err(UNAVAILABLE_503), ['clusters-empty', 'clusters-empty-steps', 'register-cluster'])):
+    for label, register, want in (('nowhere to register', (), ['clusters-empty-intro', 'clusters-empty-steps', 'clusters-empty-no-permission']),
+                                  ('may register', ('krateo-system',), ['clusters-empty-intro', 'clusters-empty-steps', 'register-cluster']),
+                                  ('the authorizer could not say', Err(UNAVAILABLE_503), ['clusters-empty-intro', 'clusters-empty-steps', 'register-cluster'])):
         out, _ = run(chart, [], [], {}, register=register)
         card = widget_data(chart, 'Card', 'clusters-empty-checklist', out, {}, f'checklist ({label})')
         expect(f, f'{label} and nothing registered: the checklist ends in the button, or in the sentence that says there is none', ids(card['items']), want)
