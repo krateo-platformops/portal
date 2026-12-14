@@ -548,7 +548,12 @@ managed = [
 found_in = {'found': {'items': [{'metadata': {'name': 'alerts-page', 'namespace': 'krateo-system'},
                                  'status': {'managed': managed, 'workloadHealthy': True}}]},
             'extras': {'name': 'alerts-page', 'namespace': 'krateo-system'}}
-found_rows = jq(found_prog, found_in)
+found_all = jq(found_prog, found_in)
+# One _meta row per composition rides beside the managed rows (the rollout reads the composition's trimmed status from it); the
+# managed rows are what the rest of this test is about.
+found_rows = [r for r in found_all if not r.get('_meta')]
+check('found: exactly one _meta row, carrying the composition and its status', [(r['_cn'], r['_cns'], r['_st']['workloadHealthy'], 'managed' in r['_st']) for r in found_all if r.get('_meta')],
+      [('alerts-page', 'krateo-system', True, True)])
 check('found: child namespaces come from the path, not the composition',
       [(r['_name'], r['_rns'], r['_grp']) for r in found_rows],
       [('admins-read', 'krateo-alerts', 'rbac.authorization.k8s.io'),
@@ -691,7 +696,7 @@ found_new = jq(found_prog, {'found': {'items': [{'metadata': {'name': 'ca', 'nam
     {'apiVersion': 'v1', 'resource': 'configmaps', 'name': 'cm', 'namespace': 'team-a', 'path': '/api/v1/configmaps/cm'}]}}]},
     'extras': {'name': 'ca', 'namespace': 'krateo-system'}})
 check('found: a cluster-scoped child is fetched where core-provider recorded it; a namespaced one in its own namespace',
-      [(r['_name'], r['_getpath'], r['_rns'], r.get('_gvpath')) for r in found_new],
+      [(r['_name'], r['_getpath'], r['_rns'], r.get('_gvpath')) for r in found_new if not r.get('_meta')],
       [('krateo-internal-ca', '/apis/trust.cert-manager.io/v1alpha1/bundles/krateo-internal-ca', '', '/apis/trust.cert-manager.io/v1alpha1'),
        ('cm', '/api/v1/namespaces/team-a/configmaps/cm', 'team-a', '')])
 
@@ -708,7 +713,7 @@ check('the composition: Unknown (ZeroEvidence), its message', (out.get('composit
 found_paused = jq(found_prog, {'found': {'items': [{'metadata': {'name': 'p', 'namespace': 'ns'}, 'status': {
     'conditions': PAUSED + [{'type': 'Healthy', 'status': 'True'}], 'managed': [{'path': '/api/v1/namespaces/ns/configmaps/x'}]}}]},
     'extras': {'name': 'p', 'namespace': 'ns'}})
-check('found: the composition\'s Ready and Synced ride on its rows, nothing else', [c['type'] for c in found_paused[0].get('_conds', [])], ['Ready', 'Synced'])
+check('found: the composition\'s Ready and Synced ride on its rows, nothing else', [c['type'] for c in [r for r in found_paused if not r.get('_meta')][0].get('_conds', [])], ['Ready', 'Synced'])
 
 # ---------------------------------------------------------------------------------------------
 # THE JOIN IS BY KIND TOO. Children of different kinds may share a name and a namespace (a StatefulSet and its
@@ -801,7 +806,7 @@ stage_resources = next(st for st in named(docs, 'composition-resources')['spec']
 check('found: every row names the composition it belongs to (apiVersion and kind)',
       [(r.get('_capi'), r.get('_ckind')) for r in jq(found_prog, {'found': {'items': [{'apiVersion': 'composition.krateo.io/v0-2-0', 'kind': 'Vcluster',
           'metadata': {'name': 'redi', 'namespace': 'ns'}, 'status': {'managed': [{'path': '/api/v1/namespaces/ns/configmaps/x'}]}}]},
-          'extras': {'name': 'redi', 'namespace': 'ns'}})], [('composition.krateo.io/v0-2-0', 'Vcluster')])
+          'extras': {'name': 'redi', 'namespace': 'ns'}})], [('composition.krateo.io/v0-2-0', 'Vcluster')] * 2)  # its managed row, and its _meta row
 # The stages that fetch read the same choice: only the picked composition's children are fetched.
 fetch_in = {'name': 'redi', 'namespace': 'ns', 'found': inner_rows + outer_rows}
 check('resources: only the chosen composition\'s children are fetched',
@@ -889,8 +894,38 @@ _found_del = {'found': {'items': [{'metadata': {'name': 'p', 'namespace': 'ns', 
                                   {'metadata': {'name': 'q', 'namespace': 'ns'},
                                    'status': {'managed': [{'path': '/api/v1/namespaces/ns/configmaps/c'}]}}]}}
 check('found step: the composition being deleted is carried as _cdel',
-      [r.get('_cdel') for n in ('p', 'q') for r in jq(next(st for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found')['filter'], {**_found_del, 'extras': {'name': n, 'namespace': 'ns'}})],
+      [r.get('_cdel') for n in ('p', 'q') for r in [x for x in jq(next(st for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found')['filter'], {**_found_del, 'extras': {'name': n, 'namespace': 'ns'}}) if not x.get('_meta')]],
       [True, False])
+
+# ---------------------------------------------------------------------------------------------
+# THE ROLLOUT (portal.compositionRollout, portal.compositionFailure), resource-aware: this RA's final filter folds its own
+# counts into the shared projection, and the first workload still short of its replicas is its `lagging`.
+def meta(**status):
+    return {'_meta': True, '_cn': 'comp', '_cns': 'ns', '_capi': '', '_ckind': '', '_st': status}
+
+
+def web(name, ready, desired, kind='deployments'):
+    return {**child(name, kind, 'apps'), '_conds': []}, live(name, KIND_OF[kind], 'apps/v1', counts={'replicas': desired, 'readyReplicas': ready})
+
+
+(_d_found, _d_live), (_s_found, _s_live) = web('web', 0, 2), web('db', 1, 1, 'statefulsets')
+_creating = conds(('Ready', 'False', 'Creating'))
+_roll = jq(prog, {'found': [meta(conditions=_creating, managed=[{'path': 'x'}]), _d_found, _s_found], 'resources': [_d_live, _s_live], 'name': 'comp', 'namespace': 'ns'})
+check('rollout: converging 1 of 2 from the resources this RA checked', (_roll['rollout']['phase'], _roll['rollout']['resources'], _roll['rollout']['percent']), ('converging', {'ready': 1, 'total': 2}, 50))
+check('rollout: lagging is the first workload short of its replicas', _roll['rollout']['lagging'], {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2})
+check('rollout: a row carries its workload counts only for a workload', sorted((r['name'], r['workload']) for r in _roll['resources'] if r['workload'] is not None),
+      [('db', {'ready': 1, 'desired': 1}), ('web', {'ready': 0, 'desired': 2})])
+_roll = jq(prog, {'found': [meta(conditions=_creating, managed=[{'path': 'x'}]), _d_found], 'resources': [{**_d_live, 'counts': {'replicas': 2, 'readyReplicas': 2}}], 'name': 'comp', 'namespace': 'ns'})
+check('rollout: no workload short, no lagging', _roll['rollout']['lagging'], None)
+# A composition with NO managed entries yet (just created, or managed=[]) has no rows, and is still read from its _meta row.
+for label, st, want in [('no status.managed key (installing)', {'conditions': conds(('Ready', 'False', 'HelmOperationInProgress'))}, ('installing', None)),
+                        ('managed=[] (installed, nothing to count)', {'conditions': _creating, 'managed': []}, ('converging', None)),
+                        ('accepted, not installing', {'conditions': _creating}, ('accepted', None))]:
+    _roll = jq(prog, {'found': [meta(**st)], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
+    check(f'rollout: {label}', (_roll['rollout']['phase'], _roll['rollout']['resources']), want)
+_roll = jq(prog, {'found': [meta(conditions=conds(('Ready', 'False', 'Unavailable')), managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
+check('rollout: a failed reason carries the reason table sentence in failure', (_roll['failure']['reason'], bool(_roll['failure']['sentence'])), ('Unavailable', True))
+check('rollout: no composition read, none made up', jq(prog, {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'})['rollout'], None)
 with open(os.path.join(CHART, 'templates', 'restaction.composition-resources.yaml'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
 

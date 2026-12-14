@@ -12,15 +12,16 @@
     phase       submitted | accepted | installing | converging | ready | failed | paused | unknown
     state       the portal's one composition state (portal.compositionStateDefs): healthy, failed, degraded, ...
     upgrade     true when an install or upgrade is in progress, or failed, on a composition that was installed before
-    stages      [{key, label, state}] accepted, installing, installed, ready; state is done | current | pending | failed
+    stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed
     resources   {ready, total} or null: $res when given, else status.healthyChildrenCount over status.managedChildrenCount
                 when core-provider writes both (core-provider#917), else null. A count is never made up.
     percent     0..100 or null: 100 once Ready, else resources.ready over resources.total, null when not known
     lagging     {kind, name, ready, desired} or null: passed through from $res
     address     null unless the composition publishes status.url, else {url, label, open}: open is true only when the
                 composition is serving (Ready, or Degraded), the address is not stale, and it is https; the detail page's rule
+    compactKey, compact   the same, shortened for a narrow cell ("2 of 3 ready"); the headline's own key and literal for a phase with nothing shorter
     headlineKey, headlineParams, headline
-                a catalog key (app.compositions.rollout.<headlineKey>), its parameters, and the English literal beside it as the fallback. Never a time: "usually 1-3 minutes" is a hint a page may add, not data.
+                a catalog key (app.compositions.rollout.*), its parameters, and the English literal beside it as the fallback. Never a time: "usually 1-3 minutes" is a hint a page may add, not data.
 
   The stages are core-provider's, read from its cdc code and not inferred:
     accepted    the composition has status.conditions.
@@ -77,26 +78,33 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | (if $phase == "ready" then 100 elif $resources != null and $resources.total > 0 then ([100, ($resources.ready * 100 / $resources.total | floor)] | min) else null end) as $percent
   | (if (($res | type) == "object") and (($res.lagging | type) == "object") then ($res.lagging | {kind, name, ready, desired}) else null end) as $lagging
   | (if $failed and ($override or ($installed | not)) then "installing" elif $failed then "ready" else "" end) as $failedAt
-  | [ { key: "accepted", label: "Accepted", state: (if $accepted then "done" else "current" end) },
-      { key: "installing", label: "Installing",
+  | [ { key: "accepted", label: "Accepted", labelKey: "app.compositions.rollout.stage-accepted", state: (if $accepted then "done" else "current" end) },
+      { key: "installing", label: "Installing", labelKey: "app.compositions.rollout.stage-installing",
         state: (if $installing and ($failedAt != "installing") then "current" elif $failedAt == "installing" then "failed" elif $installed then "done" else "pending" end) },
-      { key: "installed", label: "Installed", state: (if $installed then "done" else "pending" end) },
-      { key: "ready", label: "Ready",
+      { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed then "done" else "pending" end) },
+      { key: "ready", label: "Ready", labelKey: "app.compositions.rollout.stage-ready",
         state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages
-  | (if $phase == "paused" then ["paused", "Paused", {}]
-     elif $phase == "failed" then (if $override and $managedKey then ["failed-upgrade", "Upgrade failed", {}] elif $override or ($installed | not) then ["failed-install", "Installation failed", {}] else ["not-ready", "Not ready", {}] end)
-     elif $phase == "installing" then (if $managedKey then ["upgrading", "Upgrading", {}] else ["installing", "Installing", {}] end)
-     elif $phase == "submitted" then ["submitted", "Waiting for Krateo to accept it", {}]
-     elif $phase == "accepted" then ["accepted", "Accepted, installation has not started", {}]
-     elif $phase == "unknown" then ["unknown", "Ready cannot be assessed", {}]
-     elif $phase == "converging" then (if $resources != null then ["converging", "Installed, " + ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " resources ready", {ready: $resources.ready, total: $resources.total}] else ["converging-unknown", "Installed, waiting for its resources to be ready", {}] end)
-     elif $v.state == "degraded" then ["ready-degraded", "Ready, but a workload is not healthy", {}]
-     elif $v.state == "drift" then ["ready-drift", "Ready, but out of sync", {}]
-     else ["ready", "Ready", {}] end) as $hl
+  | (if $phase == "paused" then ["app.compositions.rollout.paused", "Paused", {}]
+     elif $phase == "failed" then (if $override and $managedKey then ["app.compositions.rollout.failed-upgrade", "Upgrade failed", {}] elif $override or ($installed | not) then ["app.compositions.rollout.failed-install", "Installation failed", {}] else ["app.compositions.rollout.not-ready", "Not ready", {}] end)
+     elif $phase == "installing" then (if $managedKey then ["app.compositions.rollout.upgrading", "Upgrading", {}] else ["app.compositions.rollout.installing", "Installing", {}] end)
+     elif $phase == "submitted" then ["app.compositions.rollout.submitted", "Waiting for Krateo to accept it", {}]
+     elif $phase == "accepted" then ["app.compositions.rollout.accepted", "Accepted, installation has not started", {}]
+     elif $phase == "unknown" then ["app.compositions.rollout.unknown", "Ready cannot be assessed", {}]
+     elif $phase == "converging" then (if $resources != null then ["app.compositions.rollout.converging", "Installed, " + ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " resources ready", {ready: $resources.ready, total: $resources.total}] else ["app.compositions.rollout.converging-unknown", "Installed, waiting for its resources to be ready", {}] end)
+     elif $v.state == "degraded" then ["app.compositions.rollout.ready-degraded", "Ready, but a workload is not healthy", {}]
+     elif $v.state == "drift" then ["app.compositions.rollout.ready-drift", "Ready, but out of sync", {}]
+     else ["app.compositions.rollout.ready", "Ready", {}] end) as $hl
+  | (if $hl[0] == "app.compositions.rollout.converging" then ["app.compositions.rollout.compact-converging", ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " ready"]
+     elif $hl[0] == "app.compositions.rollout.converging-unknown" then ["app.compositions.rollout.compact-converging-unknown", "Waiting for resources"]
+     elif $hl[0] == "app.compositions.rollout.installing" then ["app.compositions.rollout.compact-installing", "Installing"]
+     elif $hl[0] == "app.compositions.rollout.upgrading" then ["app.compositions.rollout.compact-upgrading", "Upgrading"]
+     elif $hl[0] == "app.compositions.rollout.submitted" then ["app.compositions.rollout.compact-submitted", "Waiting"]
+     elif $hl[0] == "app.compositions.rollout.accepted" then ["app.compositions.rollout.compact-accepted", "Accepted"]
+     else [$hl[0], $hl[1]] end) as $cp
   | { phase: $phase, state: $v.state, upgrade: $upgrade, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
-      headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]) };
+      headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]), compactKey: ($cp[0]), compact: ($cp[1]) };
 def compositionFailure: . as $o | ($o | readyCondition) as $c
   | if $c == null or ($c.status // "") == "True" then null else
     ($c | compositionReasonAction // {}) as $act

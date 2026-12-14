@@ -85,7 +85,12 @@ spec:
             | . as $comp
             | ($comp.metadata.name) as $cn
             | ($comp.metadata.namespace) as $cns
-            | ($comp.status.managed // [])[]
+            | ( { _meta: true, _cn: $cn, _cns: $cns, _capi: ($comp.apiVersion // ""), _ckind: ($comp.kind // ""),
+                  _st: ({ conditions: ($comp.status.conditions // []), workloadHealthy: $comp.status.workloadHealthy, url: $comp.status.url, urlLabel: $comp.status.urlLabel,
+                          unrefreshedFields: $comp.status.unrefreshedFields, installRecovery: $comp.status.installRecovery, installFailures: $comp.status.installFailures,
+                          healthyChildrenCount: $comp.status.healthyChildrenCount, managedChildrenCount: $comp.status.managedChildrenCount }
+                        + (if (($comp.status // {}) | has("managed")) then { managed: [] } else {} end)) },
+                ( ($comp.status.managed // [])[]
             | . as $m
             | ($m.path | split("/")) as $p
             | ($p[-2]) as $res | ($p[-1]) as $nm | ($p[0:-2] | join("/")) as $pre
@@ -131,7 +136,7 @@ spec:
                 _ver: (if ($p[1] // "") == "apis" then ($p[3] // "v1") else ($p[2] // "v1") end),
                 _getpath: $getpath,
                 # The group/version's discovery path (the apiresources stage), "" for the core group.
-                _gvpath: (if ($p[1] // "") == "apis" then ("/apis/" + ($p[2] // "") + "/" + ($p[3] // "")) else "" end) } ]
+                _gvpath: (if ($p[1] // "") == "apis" then ("/apis/" + ($p[2] // "") + "/" + ($p[3] // "")) else "" end) }) ) ]
     {{/* THE KIND EACH CHILD IS SERVED AS, from the apiserver's discovery of its group/version
          (/apis/<group>/<version>: .resources[] with .name, the plural, and .kind). status.managed
          names a child by its plural only, and a child that was not fetched (missing, refused) has no
@@ -217,6 +222,10 @@ spec:
         elif (.ogen | type) == "number" then .ogen != $gen
         else false end;
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "compositions.pickComposition" . | nindent 4 }}
     {{/* The group of an apiVersion: "v1" is the core group. */}}
     def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
@@ -465,6 +474,11 @@ spec:
               kind: (if (($obj.rkind) // "") != "" then $obj.rkind else ($served[$m._grp + "|" + $m._kind] // $kindMap[$m._kind] // $m._kind) end),
               name: $m._name,
               ns: $m._rns,
+              {{/* A workload's replicas, for the rollout's lagging line (portal.compositionRollout): the ready and desired counts of a
+                   fetched Deployment, StatefulSet or DaemonSet, as workloadReady below reads them. null for any other row. */}}
+              workload: (if $found and $g == "apps" and (["deployments", "statefulsets", "daemonsets"] | any(. == $k))
+                         then (if $n.desiredNumberScheduled != null then {ready: ($n.numberReady // 0), desired: $n.desiredNumberScheduled} else {ready: ($n.readyReplicas // 0), desired: ($n.replicas // 1)} end)
+                         else null end),
               state: $v.s,
               {{/* The class this row is COUNTED in (core-provider's verdict); `state` is what it shows. */}}
               countedAs: ($v.c // $v.s),
@@ -528,7 +542,16 @@ spec:
     | ({ conditions: ($managed[0]._conds // []), wh: $managed[0]._wh } | compositionVerdict) as $cv
     | ([ ($managed[0]._conds // [])[] | select(.reason == "ReconcilePaused" or .reason == "ReconcileGracefullyPaused") | .lastTransitionTime // empty ] | min) as $pausedAt
     | ([ ($managed[0]._conds // [])[] | select(.type == "Ready") ][0] // {}) as $cready
+    {{/* THE ROLLOUT, resource-aware (portal.compositionRollout, portal.compositionFailure): the composition's own trimmed status rides on
+         the _meta row `found` emits (so a composition with no managed entries yet is still read), and this page's own figures are
+         the resources: how many of the checked ones are healthy, and the first workload still short of its replicas. No count when
+         nothing was checked. */}}
+    | (metaOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))) as $meta
+    | ((first($rows[] | select(.workload != null and .workload.ready < .workload.desired) | {kind, name, ready: .workload.ready, desired: .workload.desired})) // null) as $lagging
+    | (if $meta == null then null else ({status: $meta._st} | compositionRollout(if $total > 0 then {ready: $healthy, total: $total, lagging: $lagging} else null end)) end) as $rollout
     | {
+        rollout: $rollout,
+        failure: (if $meta == null then null else ({status: $meta._st} | compositionFailure) end),
         resources: $rows,
         total: $total,
         healthyCount: $healthy,

@@ -26,6 +26,6 @@ spec:
           path: /
   widgetDataTemplate:
     - forPath: actions
-      expression: '${ { navigate: [ { id: "open", type: "navigate", path: (.access.url // "/") } ] } }'
+      expression: '${ { navigate: [ { id: "open", type: "navigate", path: (.rollout.address.url // "/") } ] } }'
   resourcesRefs:
     items: []

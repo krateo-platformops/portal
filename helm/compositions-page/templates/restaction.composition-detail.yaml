@@ -119,6 +119,12 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
   filter: >
     {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{/* GONE, UNREADABLE, OR NEITHER. Both reads carry continueOnError, so a read that failed and a
          read that found nothing both used to arrive as an empty `found`: a deleted composition and one
          the caller may not read were one page, with every widget on its default. Now the errorKeys
@@ -273,6 +279,11 @@ spec:
         gone: ($missing and ($readFailed | not)),
         unreadable: ($missing and $readFailed),
         detail: $d,
+        {{/* THE SHARED ROLLOUT PROJECTIONS (portal.compositionRollout, portal.compositionFailure): the page header's address reads
+             rollout.address and the Status card's failure lines read failure. Resources are not read here (composition-resources
+             carries the resource-aware rollout), so no count is made up: only what the list-side fields say. */}}
+        rollout: ($d | compositionRollout(null)),
+        failure: ($d | compositionFailure),
         conditions: (($d.status.conditions // []) + (if $d.status.workloadHealthy == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: ($d.status.healthMessage // "")}] else [] end)),
         workloadHealthy: $d.status.workloadHealthy,
         healthMessage: ($d.status.healthMessage // ""),

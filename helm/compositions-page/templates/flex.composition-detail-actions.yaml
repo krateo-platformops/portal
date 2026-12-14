@@ -10,6 +10,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: false
     gap: small
@@ -23,8 +26,27 @@ spec:
       - resourceRefId: composition-detail-diagnose
       - resourceRefId: composition-detail-edit
       - resourceRefId: composition-detail-more
+  {{/* THE ADDRESS, IN THE HEADER, ONCE (portal.compositionRollout: address). A composition that publishes status.url gets its Open button
+       first in the row, only when the address may be opened (serving, not stale, https); the Access card keeps the address as text, with
+       its explanation when it cannot be opened, and no second Open button. A label the blueprint names (status.urlLabel) is the button's
+       word; none reads "Open", a catalog message. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.rollout.address.open // false) then [ { resourceRefId: (if (.rollout.address.label // "Open") == "Open" then "composition-detail-access-open-default" else "composition-detail-access-open" end) } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-edit" }, { resourceRefId: "composition-detail-more" } ] }'
   resourcesRefs:
     items:
+      - id: composition-detail-access-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-access-open-default
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-open-default
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: composition-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-diagnose
