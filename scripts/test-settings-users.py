@@ -133,9 +133,10 @@ def check_note_above_the_table():
     card = CHART.get('Card', 'settings-users-card')['spec']
     refs = {r['id']: r for r in card['resourcesRefs']['items']}
     items = [i['resourceRefId'] for i in card['widgetData']['items']]
-    expect(f, 'note sits right above the table',
-           items[items.index('settings-users-note') + 1:][:1] if 'settings-users-note' in items else [],
-           ['settings-users'])
+    # The note, then the unread-list slot (empty unless a read failed), then the table.
+    expect(f, 'note sits above the table, the unread-list slot between them',
+           items[items.index('settings-users-note') + 1:][:2] if 'settings-users-note' in items else [],
+           ['settings-users-unread-slot', 'settings-users'])
     expect(f, 'note ref', {k: (refs.get('settings-users-note') or {}).get(k) for k in ('name', 'resource')},
            {'name': 'settings-users-note', 'resource': 'paragraphs'})
     if 'paragraphs' not in card['widgetData']['allowedResources']:
@@ -265,6 +266,14 @@ def check_unread_lists_are_said():
     return f
 
 
+def grant_responses(role):
+    """The two raw reads access-grants makes, for one managed grant of user x in team-a whose Role is `role`."""
+    binding = {'metadata': {'name': role['name'], 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'x'}},
+               'roleRef': {'kind': 'Role', 'name': role['name']}, 'subjects': [{'kind': 'User', 'name': 'x'}]}
+    raw_role = {'metadata': {'name': role['name'], 'namespace': 'team-a'}, 'rules': role['rules']}
+    return {'bindings': {'items': [binding]}, 'roles': {'items': [raw_role]}}
+
+
 def check_access_page_is_navigable():
     """SET-3: the Access page has a way back to Users, a title that names the person, the capability preview in keyed plain
     words, a Change action for the grant in the active namespace, and a page that patches that grant's Role."""
@@ -282,13 +291,13 @@ def check_access_page_is_navigable():
     expect(f, 'every capability is keyed', [k for k in keys if not k.startswith('app.settings.preview.cap-')], [])
     title = widget_doc('Paragraph', 'access-detail-title', prev, {'username': 'cyberjoker'})['spec']['widgetData']
     expect(f, 'title', (title['textKey'], title['textParams']), ('app.settings.access.title', {'user': 'cyberjoker'}))
-    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': verbs}]}
+    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': []}]}
     for verbs, want in ((['get', 'list', 'watch'], 'viewer'), (['get', 'list', 'watch', 'create', 'update', 'patch'], 'operator'), (['*'], 'editor'), (['get', 'delete'], 'custom')):
         role['rules'][0]['verbs'] = verbs
-        binding = {'subject': 'x', 'namespace': 'team-a', 'roleName': role['name'], 'bindingName': role['name'], 'subjectKind': 'User', 'subjectName': 'x'}
-        out = tbi.resolve(CHART, 'access-grants', {'bindings': [binding], 'roles': [role]}, {'username': 'x', 'ns': 'team-a'})
+        resp = grant_responses(role)
+        out = tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'})
         expect(f, f'preset of {verbs}', out['currentPreset'], want)
-    actions = widget_doc('Flex', 'access-grants-actions', tbi.resolve(CHART, 'access-grants', {'bindings': [binding], 'roles': [role]}, {'username': 'x', 'ns': 'team-a'}))
+    actions = widget_doc('Flex', 'access-grants-actions', tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'}))
     expect(f, 'Change sits beside Revoke', [i['resourceRefId'] for i in actions['spec']['widgetData']['items']], ['access-change', 'access-revoke'])
     form = CHART.get('Form', 'access-change')['spec']['widgetData']
     op = form['actions']['rest'][0]
