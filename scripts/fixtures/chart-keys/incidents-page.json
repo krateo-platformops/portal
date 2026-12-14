@@ -55,7 +55,7 @@
       "label": "app.incidents.detail.reanalyze"
     },
     "Button/incident-raise-ticket": {
-      "label": "app.incidents.tickets.raise"
+      "label": "app.incidents.tickets.raise-request"
     },
     "Button/incident-rem-applied": {
       "actions.rest[0].successMessage": "app.incidents.remediation.recorded",
@@ -84,7 +84,7 @@
       "title": "app.incidents.view.summary"
     },
     "Card/incident-tickets-card": {
-      "title": "app.incidents.tickets.title"
+      "title": "app.incidents.tickets.requests-title"
     },
     "Card/incident-why-card": {
       "title": "app.incidents.detail.reasoning"
@@ -115,6 +115,10 @@
     "Input/incidents-search": {
       "placeholder": "app.incidents.toolbar.search-placeholder"
     },
+    "Listy/incidents-awaiting": {
+      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
+      "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
+    },
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"
     },
@@ -144,6 +148,12 @@
     },
     "Markdown/incident-next-step-verifying": {
       "markdown": "app.incidents.next.verifying"
+    },
+    "Markdown/incident-ticket-proposal-text": {
+      "markdown": [
+        "app.incidents.tickets.proposal-customer",
+        "app.incidents.tickets.proposal-krateo"
+      ]
     },
     "PageHeader/incidents-page-header": {
       "title": "app.incidents.header.title"

@@ -572,12 +572,25 @@ def check_awaiting():
            'Investigate the "Image pull failing" observability alert — it is firing but has no open incident. '
            'Run a root-cause analysis and give me the concrete next steps.')
     lst = widget_data('Listy', 'incidents-awaiting', out)
-    expect(f, 'the list: alert, why, opens Agentiko on it',
+    expect(f, 'the list: alert, why, a row opens the alert\'s page',
            ([(a['name'], a['detail']) for a in lst['dataSource']], lst['itemTemplate']['navigateTo'], lst['header']),
-           ([(a['name'], a['detail']) for a in out['awaiting']], '{askHref}', ''))
-    expect(f, 'the list: the action reads the item label, which names its catalog key',
-           (lst['itemTemplate']['secondaryText'], [(a['label'], a['labelKey']) for a in out['awaiting']]),
-           ('{label}', [('Investigate →', 'app.incidents.awaiting.action-investigate')] * len(out['awaiting'])))
+           ([(a['name'], a['detail']) for a in out['awaiting']], '{alertRoute}', ''))
+    import re
+    expect(f, 'each row names its alert\'s page, /alerts/<namespace>/<name>',
+           sorted(bool(re.fullmatch(r'/alerts/[^/]+/' + x['metadata']['name'], a['alertRoute'])) for a, x in
+                  zip(sorted(out['awaiting'], key=lambda r: r['alertRoute']), sorted([x for x in alerts if x['metadata']['name'] != 'muted'], key=lambda x: '/' + x['metadata']['name']))),
+           [True] * len(out['awaiting']))
+    tpl = lst['itemTemplate']
+    expect(f, 'two buttons, Open alert first, neither primary',
+           (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type']) for r in tpl['rowActions']], 'secondaryText' in tpl),
+           ('buttons', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default'),
+                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default')], False))
+    expect(f, 'Open alert needs no Agentiko, Investigate opens the rail',
+           [(n['id'], n['path']) for n in lst['actions']['navigate']],
+           [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
+    expect(f, 'every row carries the label key Investigate shows',
+           [(a['label'], a['labelKey']) for a in out['awaiting']],
+           [('Investigate →', 'app.incidents.awaiting.action-investigate')] * len(out['awaiting']))
     return f
 
 
