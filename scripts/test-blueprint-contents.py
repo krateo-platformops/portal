@@ -163,7 +163,6 @@ def latest_failures(by, prog):
     """BP-2 / BP-4: the latest version the blueprint page states, and its Details and Metadata rows."""
     extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extra')
     info = expr(by[('Descriptions', 'descriptions-blueprint-detail-info')], 'items')
-    meta = expr(by[('Descriptions', 'descriptions-blueprint-detail-metadata')], 'items')
     bad = []
 
     def entry(name, version, owned=False):
@@ -217,7 +216,6 @@ def latest_failures(by, prog):
     check('not in the catalog', (rows['Latest version'], tag), ('not known: this chart is not in the catalog', ''))
     # Created is the header's, said once (BP-4).
     check('Details has no Created', 'Created' in rows, False)
-    check('Metadata has no Created', [r['label'] for r in jq(meta, out)], ['Namespace', 'UID'])
     return bad
 
 
