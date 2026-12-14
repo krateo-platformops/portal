@@ -86,7 +86,7 @@ spec:
     | ([ (if ((.traceService // "") | tostring | okService) then empty else "service" end),
          (if ((.traceUser // "") | tostring | okUser) then empty else "user" end),
          (if ((.traceStatus // "") | tostring | okStatus) then empty else "status" end) ]) as $rejected
-    | (.spansError != null or ((.spans | objects | .exception) != null)) as $failed
+    | (.spansError != null or (((.spans | objects | .exception) // null) != null)) as $failed
     | [ ((.spans.data) // [])[]
         | { tsMs: (.ts_ms | tonumber? // 0), service: (.svc // ""), span: (.span // ""),
             durationNs: (.dur_ns | tonumber? // 0), user: (.sub // ""), status: (.status // ""),
