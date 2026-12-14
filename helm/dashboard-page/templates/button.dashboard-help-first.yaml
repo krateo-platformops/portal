@@ -14,6 +14,7 @@ spec:
     label: Help me fill in my first composition
     labelKey: app.dashboard.first-visit.help-first
     intent: agentiko
+    type: default
     block: true
     size: middle
     clickActionId: ask

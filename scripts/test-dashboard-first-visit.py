@@ -202,6 +202,7 @@ check('the header says where what they create lives: the one namespace they may 
 h = head(BP + [dict(BP[0], name='x', createNs='beta')])
 check('several namespaces: all named', (h['subtitleKey'], h['subtitleParams']['namespaces']), ('app.dashboard.first-visit.subtitle-nss', 'alex, beta'))
 check('none: it says nothing about a namespace, never a guess', (head([])['subtitleKey'], head([])['subtitleParams']['namespace']), ('app.dashboard.first-visit.subtitle', ''))
+check('the header\'s Ask Agentiko is secondary, so Create composition is the one primary', named('Button', 'dashboard-ask-agentiko')['spec']['widgetData']['type'], 'default')
 check('the header offers Ask Agentiko and Create composition', [i['resourceRefId'] for i in named('PageHeader', 'dashboard-first-visit-header')['spec']['widgetData']['items']], ['dashboard-ask-agentiko', 'new-composition'])
 
 empty = lambda **d: resolved('Result', 'dashboard-first-visit-empty-result', d)  # noqa: E731
@@ -213,7 +214,7 @@ for k in ('which', 'diff', 'first'):
     w = named('Button', f'dashboard-help-{k}')['spec']['widgetData']
     path = w['actions']['navigate'][0]['path']
     q = parse_qs(urlparse(path).query)
-    check(f'help {k}: an Agentiko button (locked where Agentiko is off), a plain navigate that seeds the question', (w['intent'], urlparse(path).path, q['ask'] == [w['label']]), ('agentiko', '/dashboard', True))
+    check(f'help {k}: a SECONDARY Agentiko button (type default: outlined; locked where Agentiko is off), a plain navigate that seeds the question', (w['intent'], w['type'], urlparse(path).path, q['ask'] == [w['label']]), ('agentiko', 'default', '/dashboard', True))
 check('the help card holds its text and the three questions', [i['resourceRefId'] for i in named('Card', 'dashboard-help')['spec']['widgetData']['items']],
       ['dashboard-help-text', 'dashboard-help-which', 'dashboard-help-diff', 'dashboard-help-first'])
 sc = lambda **d: resolved('Paragraph', 'dashboard-scope-create', d)  # noqa: E731
