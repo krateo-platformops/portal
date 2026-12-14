@@ -8,9 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     text: {{ (dig "publicRequestAddress" "" $.Values.AsMap) | default "/request-access" | quote }}
     code: true

@@ -17,9 +17,7 @@ metadata:
     "krateo.io/admin-write-exempt": "reopen-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role (delete on accessrequests), never to every admin"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}
@@ -125,7 +123,7 @@ spec:
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
-            cell("decision"; .decision),
+            (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),

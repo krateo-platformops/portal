@@ -8,9 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     text: "Nothing is waiting for a decision. People ask for access at this address:"
     textKey: app.access-requests.empty.next-step

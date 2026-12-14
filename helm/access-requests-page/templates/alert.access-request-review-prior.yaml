@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  keyExtras: [reviewName, {{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-request-review
     namespace: {{ $.Values.namespace }}

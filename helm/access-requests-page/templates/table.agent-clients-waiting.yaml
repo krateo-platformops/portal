@@ -22,7 +22,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-agent-client-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: agent-client-requests
     namespace: {{ $.Values.namespace }}

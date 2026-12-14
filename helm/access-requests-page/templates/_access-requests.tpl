@@ -72,11 +72,24 @@ def row:
 {{- end -}}
 {{- define "accessrequests.filter" -}}
 {{ include "accessrequests.rowDefs" . }}
-[ (.requests.items // [])[] | row ] as $all
+def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
+def attention: .phase == "Conflict";
+((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
+| ($pqRaw | ascii_downcase) as $pq
+| ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
+| [ (.requests.items // [])[] | row ] as $every
+| ($every | map(select($pq == "" or (needle | contains($pq))))) as $all
 | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
-| ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
-| ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+| ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
+| ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and attention)))) as $decided
+| ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
 | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
+    filtered: ($pq != "" or $status != "all"),
+    searching: ($pq != ""),
+    searchQuery: $pqRaw,
+    statusFilter: $status,
+    statusCounts: { all: ($decidedAll | length), approved: ($decidedAll | map(select(.decision == "Approved")) | length),
+                    rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(attention)) | length) },
     askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
 {{- end -}}
 {{/*
@@ -87,6 +100,12 @@ def row:
      (an older values file, a componentValues that never names it), so it is read with `dig`, never as `.Values.agentClients.enabled`. */}}
 {{- define "accessrequests.agentClients" -}}
 {{- if (dig "agentClients" "enabled" false $.Values.AsMap) -}}true{{- end -}}
+{{- end -}}
+{{/* The URL params this page's widgets receive, as a keyExtras list body (and the page root's krateo.io/filter-keys, comma-joined by the caller): `pq` is the People
+     search, `status` the Decided filter, and `q` the Agent clients search when that tab is on. Every widget reachable from the page declares all of them: snowplow
+     declines to cache a widget that receives an extra it does not declare. */}}
+{{- define "accessrequests.keyExtras" -}}
+pq, status{{ if include "accessrequests.agentClients" $ }}, q{{ end }}
 {{- end -}}
 {{/* The refusal of an agent client decision, the same shape as the People one: identity-lifecycle's Kyverno policy
      `identity-lifecycle-agent-client-request-decided-by` answers a refused write with HTTP 400, no reason, and

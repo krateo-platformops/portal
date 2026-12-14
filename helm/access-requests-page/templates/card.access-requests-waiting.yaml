@@ -8,9 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}
@@ -29,7 +27,7 @@ spec:
   - forPath: titleParams
     expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
-    expression: '${ if (.waitingCount // 0) == 0 then [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" } ] else [ { resourceRefId: "access-requests-waiting" } ] end }'
+    expression: '${ if (.waitingCount // 0) == 0 then (if (.searching // false) then [ { resourceRefId: "access-requests-none-matching" } ] else [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" } ] end) else [ { resourceRefId: "access-requests-waiting" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-waiting
@@ -47,6 +45,12 @@ spec:
     - id: access-requests-request-address
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-request-address
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-none-matching
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-none-matching
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

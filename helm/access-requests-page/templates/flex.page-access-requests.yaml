@@ -14,20 +14,17 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
-{{- if include "accessrequests.agentClients" $ }}
-    "krateo.io/filter-keys": "q"
-{{- end }}
+    "krateo.io/filter-keys": "{{ include "accessrequests.keyExtras" $ | replace " " "" }}"
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     allowedResources:
     - pageheaders
 {{- if include "accessrequests.agentClients" $ }}
     - tabs
 {{- else }}
+    - inputs
     - cards
 {{- end }}
     vertical: true
@@ -37,6 +34,7 @@ spec:
 {{- if include "accessrequests.agentClients" $ }}
     - resourceRefId: access-requests-tabs
 {{- else }}
+    - resourceRefId: access-requests-people-search
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
 {{- end }}
@@ -56,6 +54,12 @@ spec:
       resource: tabs
       verb: GET
 {{- else }}
+    - id: access-requests-people-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-people-search
+      namespace: {{ $.Values.namespace }}
+      resource: inputs
+      verb: GET
     - id: access-requests-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-waiting-card

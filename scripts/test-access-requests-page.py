@@ -217,6 +217,87 @@ def check_no_download_on_personal_tables():
     return f
 
 
+def check_search_and_status_filter():
+    f = []
+    people = [req('ar-60', 'dana', '2026-12-01T00:00:00Z', first='Dana', last='Whitfield', email='dana@northwind.example', company='Northwind'),
+              req('ar-61', 'tomas', '2026-12-02T00:00:00Z', first='Tomas', last='Aguilar', email='t@helios.example', company='Helios Energy'),
+              req('ar-62', 'ok', '2026-11-01T00:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-11-02T00:00:00Z', first='Okay', last='Person', company='Northwind'),
+              req('ar-63', 'bad', '2026-11-03T00:00:00Z', 'Rejected', 'Rejected', 'admin', '2026-11-04T00:00:00Z', first='Bad', last='Actor', company='Spam Inc'),
+              req('ar-64', 'clash', '2026-11-05T00:00:00Z', 'Approved', 'Conflict', 'admin', '2026-11-06T00:00:00Z', first='Cleo', last='Clash', company='Helios Energy')]
+    out = lambda **x: tbi.resolve(CHART, RA, {'requests': {'items': people}}, x)
+    expect(f, 'no search: everything', ([r['name'] for r in out()['waiting']], [r['name'] for r in out()['decided']]), (['ar-60', 'ar-61'], ['ar-64', 'ar-63', 'ar-62']))
+    o = out(pq='NORTHWIND')
+    expect(f, 'a search is a case-insensitive substring of name, username, email or company, on BOTH lists', ([r['name'] for r in o['waiting']], [r['name'] for r in o['decided']]), (['ar-60'], ['ar-62']))
+    expect(f, 'by email, by username, by a name', [[r['name'] for r in out(pq=q)['waiting']] for q in ('helios', 'tomas', 'whitf')], [['ar-61'], ['ar-61'], ['ar-60']])
+    expect(f, 'surrounding spaces are ignored', [r['name'] for r in out(pq='  dana ')['waiting']], ['ar-60'])
+    expect(f, 'the flags say a search is on, and the counts follow it', (o['searching'], o['filtered'], o['waitingCount'], o['statusCounts']['all']), (True, True, 1, 1))
+    expect(f, 'no personal field is a search key: the phone is not matched', [r['name'] for r in out(pq=PHONE)['waiting']], [])
+    st = lambda v: [r['name'] for r in out(status=v)['decided']]
+    expect(f, 'the status filter: approved, rejected, needs attention (a Conflict), all', [st('approved'), st('rejected'), st('attention'), st('all')],
+           [['ar-64', 'ar-62'], ['ar-63'], ['ar-64'], ['ar-64', 'ar-63', 'ar-62']])
+    expect(f, 'an unknown status is all', st('nonsense'), st('all'))
+    expect(f, 'the filter never touches Waiting', [r['name'] for r in out(status='rejected')['waiting']], [r['name'] for r in out()['waiting']])
+    c = out()['statusCounts']
+    expect(f, 'the chips count the decided requests the SEARCH leaves, whatever the status', (c, out(status='rejected')['statusCounts']), ({'all': 3, 'approved': 2, 'rejected': 1, 'attention': 1},) * 2)
+    from urllib.parse import unquote
+    expect(f, 'the seed names no search and no person', [m for m in ('Dana', 'northwind') if m in unquote(out(pq='northwind')['askHref'])], [])
+    expect(f, 'the seed counts all of them', unquote(out(pq='northwind')['askHref']).startswith('/access-requests?ask=Access requests: 2 waiting for a decision, 3 decided.'), True)
+    # the widgets
+    seg = tbi.resolved_widget(CHART, 'Segmented', 'access-requests-decided-filter', out(), {}, 'decided filter')['spec']['widgetData']
+    expect(f, 'the filter: one param, All the default, four options with their counts', (seg['queryParam'], seg['defaultValue'], [(o_['value'], o_['labelParams']['count']) for o_ in seg['options']]),
+           ('status', 'all', [('all', 3), ('approved', 2), ('rejected', 1), ('attention', 1)]))
+    expect(f, 'every option label is a catalog message with the English beside', all(o_.get('label') and o_.get('labelKey') for o_ in seg['options']), True)
+    inp = CHART.get('Input', 'access-requests-people-search')['spec']['widgetData']
+    expect(f, 'the search writes ?pq=, not the Agent clients\' ?q=', (inp['name'], inp['queryParam']), ('pq', 'pq'))
+    card = lambda o_: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', o_, {}, 'waiting card')['spec']['widgetData']['items']]
+    expect(f, 'a search with no waiting match says so; it does not say nobody asked', card(out(pq='nobody-like-this')), ['access-requests-none-matching'])
+    expect(f, 'no one waiting and no search is the next-step empty state', card(out_of([])), ['access-requests-none-waiting', 'access-requests-request-address'])
+    # every widget reachable declares the page's params, flag off too
+    page = {d['metadata']['name']: d for d in CHART.docs if d['apiVersion'].startswith('widgets.templates.krateo.io/')}
+    expect(f, 'the page names its params', CHART.get('Flex', 'page-access-requests')['metadata']['annotations'].get('krateo.io/filter-keys'), 'pq,status')
+    seen, todo = set(), ['page-access-requests']
+    while todo:
+        n = todo.pop()
+        if n in seen:
+            continue
+        seen.add(n)
+        keys = page[n]['spec'].get('keyExtras') or []
+        for want in ('pq', 'status'):
+            if want not in keys:
+                f.append(f'{page[n]["kind"]} {n} is reachable from the page and does not declare the extra {want}')
+        for ref in (page[n]['spec'].get('resourcesRefs') or {}).get('items') or []:
+            if ref['apiVersion'].startswith('widgets.templates.krateo.io/'):
+                todo.append(ref['name'])
+    expect(f, 'the walk reached every widget', sorted(seen), sorted(page))
+    return f
+
+
+def check_tab_counts():
+    f = []
+    people = [req('ar-70', 'a', '2026-12-01T00:00:00Z'), req('ar-71', 'b', '2026-12-02T00:00:00Z'), req('ar-72', 'c', '2026-11-01T00:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-11-02T00:00:00Z'),
+              with_prior(req('ar-73', 'd', '2026-12-03T00:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-04T00:00:00Z'), expired='2026-12-01T10:00:00Z')]
+    clients = [acr('aaaaaaaa11111111', '2026-12-01T00:00:00Z'), acr('bbbbbbbb22222222', '2026-12-02T00:00:00Z'), acr('cccccccc33333333', '2026-12-03T00:00:00Z', 'Approved', 'Enabled')]
+    ra = CHART_ON.get('RESTAction', 'access-requests-counts')
+    expect(f, 'the People read is the caller\'s own and fails the RESTAction when refused; the Agent clients read does not',
+           [(s_['name'], bool(s_.get('continueOnError')), [k for k in ('endpointRef', 'userAccessFilter') if k in s_]) for s_ in ra['spec']['api']], [('requests', False, []), ('clients', True, [])])
+    r = tbi.resolve(CHART_ON, 'access-requests-counts', {'requests': {'items': people}, 'clients': {'items': clients}}, {})
+    expect(f, 'People waiting counts Pending and awaiting; Agent clients counts Pending decision AND phase', r, {'peopleWaiting': 3, 'clientsWaiting': 2})
+    expect(f, 'where the clients kind is not served the People count still draws', tbi.resolve(CHART_ON, 'access-requests-counts', {'requests': {'items': people}, 'clients': 'ERROR'}, {}),
+           {'peopleWaiting': 3, 'clientsWaiting': 0})
+    try:
+        tbi.resolve(CHART_ON, 'access-requests-counts', {'requests': 'ERROR', 'clients': {'items': []}}, {})
+        f.append('a denied People read resolved to a count instead of failing the RESTAction')
+    except RuntimeError:
+        pass
+    expect(f, 'no row, name or email leaves the counts read', sorted(r), ['clientsWaiting', 'peopleWaiting'])
+    tabs = tbi.resolved_widget(CHART_ON, 'Tabs', 'access-requests-tabs', r, {}, 'tabs')['spec']['widgetData']['items']
+    expect(f, 'the tab LABEL stays the plain name (it keys the open tab); the TITLE carries the count, as a catalog message',
+           [(i['label'], i['title'], i['titleKey'], i['titleParams']) for i in tabs],
+           [('People', 'People ({count})', 'app.access-requests.tabs.people-count', {'count': 3}),
+            ('Agent clients', 'Agent clients ({count})', 'app.access-requests.tabs.agent-clients-count', {'count': 2})])
+    return f
+
+
 def check_status_tag_colours():
     f = []
     out = out_of(ITEMS)
@@ -237,7 +318,9 @@ def check_status_tag_colours():
 def check_empty_and_denied():
     f = []
     out = out_of([])
-    expect(f, 'an empty list is two empty lists and two zeros', {k: v for k, v in out.items() if k != 'askHref'}, {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0})
+    expect(f, 'an empty list is two empty lists and two zeros', {k: v for k, v in out.items() if k != 'askHref'},
+           {'waiting': [], 'decided': [], 'waitingCount': 0, 'decidedCount': 0, 'filtered': False, 'searching': False, 'searchQuery': '', 'statusFilter': 'all',
+            'statusCounts': {'all': 0, 'approved': 0, 'rejected': 0, 'attention': 0}})
     expect(f, 'no rows in either table', (cells('access-requests-waiting', out), cells('access-requests-decided', out)), ([], []))
     card = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out, {}, 'waiting card, empty')['spec']['widgetData']
     expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count'], card.get('extra')),
@@ -495,8 +578,8 @@ def check_words_are_the_mockups():
     expect(f, 'the sidebar entry, in Administration',
            {k: ann[k] for k in ('krateo.io/nav-group', 'krateo.io/nav-label', 'krateo.io/nav-path')},
            {'krateo.io/nav-group': 'Administration', 'krateo.io/nav-label': 'Access requests', 'krateo.io/nav-path': '/access-requests'})
-    expect(f, 'the page order: header, Waiting, Decided', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
-           ['access-requests-page-header', 'access-requests-waiting-card', 'access-requests-decided-card'])
+    expect(f, 'the page order: header, search, Waiting, Decided', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
+           ['access-requests-page-header', 'access-requests-people-search', 'access-requests-waiting-card', 'access-requests-decided-card'])
     return f
 
 
@@ -906,11 +989,11 @@ def check_flag_off_is_the_page_as_before():
     off = {d['metadata']['name'] for d in CHART.docs}
     expect(f, 'the flag adds the tab\'s objects and removes none', sorted(off - on), [])
     expect(f, 'the objects the flag adds', sorted(on - off),
-           sorted(['access-requests-tabs', 'access-requests-tab-people', 'access-requests-tab-agent-clients', ARA, 'agent-clients-search', 'agent-clients-waiting',
+           sorted(['access-requests-tabs', 'access-requests-tab-people', 'access-requests-counts', 'access-requests-tab-agent-clients', ARA, 'agent-clients-search', 'agent-clients-waiting',
                    'agent-clients-decided', 'agent-clients-waiting-card', 'agent-clients-decided-card', 'agent-clients-none-waiting', 'agent-clients-none-decided',
                    'agent-clients-observing']))
     expect(f, 'with the flag off there is no object of the tab',
-           sorted(n for n in off if 'agent-client' in n or n in ('access-requests-tabs', 'access-requests-tab-people')), [])
+           sorted(n for n in off if 'agent-client' in n or n in ('access-requests-tabs', 'access-requests-tab-people', 'access-requests-counts')), [])
     return f
 
 
@@ -926,15 +1009,16 @@ def check_flag_on_page_has_two_tabs():
            [('People', 'access-requests-tab-people'), ('Agent clients', 'access-requests-tab-agent-clients')])
     expect(f, 'People holds today\'s two cards',
            [i['resourceRefId'] for i in CHART_ON.get('Flex', 'access-requests-tab-people')['spec']['widgetData']['items']],
-           ['access-requests-waiting-card', 'access-requests-decided-card'])
+           ['access-requests-people-search', 'access-requests-waiting-card', 'access-requests-decided-card'])
     expect(f, 'Agent clients: the search, then Waiting and Decided',
            [i['resourceRefId'] for i in CHART_ON.get('Flex', 'access-requests-tab-agent-clients')['spec']['widgetData']['items']],
            ['agent-clients-search', 'agent-clients-waiting-card', 'agent-clients-decided-card'])
     # People is unchanged: the same RESTAction, the same columns, the same actions
     for kind, name in (('Table', 'access-requests-waiting'), ('Table', 'access-requests-decided')):
         a, b = copy.deepcopy(CHART.get(kind, name)['spec']), copy.deepcopy(CHART_ON.get(kind, name)['spec'])
+        a.pop('keyExtras', None)
         b.pop('keyExtras', None)
-        expect(f, f'{name}: the People table is the same with the flag on (but for the search extra)', b, a)
+        expect(f, f'{name}: the People table is the same with the flag on (but for the search extra it declares)', b, a)
     # Every widget reachable from the root declares the search extra: snowplow declines to cache one that receives an extra it does not declare (F6)
     ann = root['metadata']['annotations']
     expect(f, 'the root names the URL param its search writes', ann.get('krateo.io/filter-keys'), 'q')
@@ -1365,7 +1449,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
-          check_status_tag_colours, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
+          check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
@@ -1439,6 +1523,10 @@ def main():
             for kind, name in DRAWER_WIDGETS:
                 if CHART.get(kind, name)['spec'].get('widgetDataTemplate'):
                     tbi.resolved_widget(CHART, kind, name, rv, {'reviewName': rv.get('name', '')}, f'{kind} {name} (review, view {rv["view"]})')
+        for o_ in (out, out_of(ITEMS, {'pq': 'jdoe', 'status': 'approved'})):
+            for kind, name in (('Segmented', 'access-requests-decided-filter'), ('Card', 'access-requests-decided-card')):
+                tbi.resolved_widget(CHART, kind, name, o_, {}, f'{kind} {name} (filters)')
+        tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out_of([], {'pq': 'zz'}), {}, 'waiting card (search, none)')
         # The Agent clients tab, flag on: every static widget, then the data widgets with rows, with no row, and under a search.
         for d in CHART_ON.docs:
             if d['apiVersion'].startswith('widgets.templates.krateo.io/') and not d['spec'].get('widgetDataTemplate'):
