@@ -117,6 +117,29 @@ spec:
       continueOnError: true
       errorKey: {{ $lv.next }}Error
 {{- end }}
+    {{/* 3b) THE OWNING COMPOSITION when the object itself was not read (RES-2, board Resource_States "Open the owning composition"):
+         without the object there are no ownerReferences, so the compositions of the route's namespace are listed AS THE CALLER (the
+         CompositionDefinitions it may list, then one namespaced LIST per generated kind, each continueOnError) and the one whose
+         status.managed names this resource is the owner. Exactly one match is offered; none, several, or a refused list say nothing
+         (no guess). Only the compositions' name, namespace, kind and apiVersion leave the step. */}}
+    {{- include "portal.crdsStage" . | nindent 4 }}
+    - name: ownerComps
+      dependsOn:
+        name: crds
+        iterator: '(.namespace // "") as $ns | [ (.crds // [])[] | select($ns != "") | { version: .version, plural: .plural, ns: $ns } ]'
+      path: ${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.ns) + "/" + (.plural) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: ownerCompsError
+      filter: >
+        (.group // "") as $g | (.plural // "") as $pl | (.name // "") as $nm | (.namespace // "") as $ns
+        | (if $ns == "" then ("/" + $pl + "/" + $nm) else ("/namespaces/" + $ns + "/" + $pl + "/" + $nm) end) as $suffix
+        | (if ($g == "" or $g == "core") then "/api/" else ("/apis/" + $g + "/") end) as $prefix
+        | [ .ownerComps.items[]?
+            | select(any((.status.managed // [])[]?; ((.path // "") | tostring) as $p | ($p | startswith($prefix)) and ($p | endswith($suffix))))
+            | { name: (.metadata.name // ""), ns: (.metadata.namespace // ""), av: (.apiVersion // ""), kind: (.kind // "") } ]
     {{/* 4) EVENTS about this object (RES-3): the events of its namespace as the CALLER (an apiserver refusal lands in eventsError and
          the page says so, it is not "no events"), narrowed to the object below. The list is read per namespace, not with a field
          selector: snowplow's list dispatch does not guarantee query-parameter passthrough. Namespaced kinds only; `events` is on
@@ -202,6 +225,11 @@ spec:
                  | (if $p2 == null then null else ($p2 | firstref) end) as $r2
                  | (if $r2 == null then null else link($r2; ($p2.metadata.namespace // "")) | .label = "→ " + .label end) as $l3
                  | $direct + [ $l2, $l3 | select(. != null) ]),
+        # THE OWNING COMPOSITION of an object that was not shown: exactly one composition of the namespace manages it (see ownerComps).
+        owningComposition: (([ (.ownerComps // empty) | [ . ] | flatten | .[] | objects ]) as $m
+                            | if (($o.metadata.name // "") == "") and ($m | length) == 1 and (($m[0].name // "") != "")
+                              then { label: ($m[0].kind + " " + $m[0].name), href: ("/compositions/" + ($m[0].ns | @uri) + "/" + ($m[0].name | @uri) + "?apiVersion=" + ($m[0].av | @uri) + "&kind=" + ($m[0].kind | @uri)) }
+                              else null end),
         # THE EVENTS of this object, newest first, at most ten: the namespace's events narrowed by the involved object's kind and
         # name (and uid when both carry one). `eventsState`: read (a list, possibly empty), denied (a 403 code) or unread.
         events: (([ (.events // empty) | [ . ] | flatten | .[] | objects | (.items // [])[] ]) as $all

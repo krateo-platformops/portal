@@ -31,6 +31,9 @@
     "Button/resource-detail-namespace": {
       "label": "app.resources.namespace.compositions"
     },
+    "Button/resource-detail-owning-composition": {
+      "label": "app.resources.state.open-owner"
+    },
     "Card/card-resource-detail-conditions": {
       "title": "app.resources.conditions.header"
     },

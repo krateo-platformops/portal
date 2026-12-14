@@ -233,8 +233,22 @@ def owner_checks(docs, program, failures):
            ('\u2192 WebApp web1', '/compositions/team-alpha/web1?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp')])
     check('an owner that could not be read ends the chain', [o['label'] for o in jq(program, {**chain, 'owner1': []})['owners']], ['ReplicaSet rs1'])
     rsteps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
-    check('the chain steps run in order', [(a['name'], a['dependsOn']['name']) for a in rsteps if a['name'].startswith('owner')],
+    check('the chain steps run in order', [(a['name'], a['dependsOn']['name']) for a in rsteps if a['name'].startswith('owner') and a['name'] != 'ownerComps'],
           [('ownerDisco', 'object'), ('owner1', 'ownerDisco'), ('ownerDisco1', 'owner1'), ('owner2', 'ownerDisco1'), ('ownerDisco2', 'owner2')])
+    # The owning composition of an object that was not read: exactly one composition managing it.
+    sec = req(group='', version='v1', plural='secrets', name='some-secret', namespace='team-a')
+    comp = lambda n, paths: {'name': n, 'ns': 'team-a', 'av': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp'}  # noqa: E731
+    one = jq(program, {**sec, 'ownerComps': [[comp('web1', [])]]})['owningComposition']
+    check('exactly one match is offered', (one or {}).get('href'), '/compositions/team-a/web1?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp')
+    check('two matches, none, or a read object: nothing', [jq(program, {**sec, 'ownerComps': [[comp('a', []), comp('b', [])]]})['owningComposition'], jq(program, {**sec, 'ownerComps': []})['owningComposition'], jq(program, {**found(), 'ownerComps': [[comp('a', [])]]})['owningComposition']], [None, None, None])
+    rs = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    oc = next(a for a in rs if a['name'] == 'ownerComps')
+    m = lambda items, **ex: jq(oc['filter'], {**{'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a'}, **ex, 'ownerComps': {'items': items}})  # noqa: E731
+    item = lambda n, path: {'metadata': {'name': n, 'namespace': 'team-a'}, 'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'status': {'managed': [{'path': path}]}}  # noqa: E731
+    check('the step keeps the composition that manages the resource', [c['name'] for c in m([item('web1', '/api/v1/namespaces/team-a/secrets/some-secret'), item('web2', '/api/v1/namespaces/team-a/secrets/other'), item('web3', '/api/v1/namespaces/team-b/secrets/some-secret')])], ['web1'])
+    check('and matches the group', [c['name'] for c in m([item('w', '/apis/apps/v1/namespaces/team-a/secrets/some-secret')])], [])
+    check('the step reads as the caller (no userAccessFilter bypass) and only after crds', (oc['dependsOn']['name'], 'endpointRef' in oc), ('crds', False))
+    check('the namespaced list is the caller\'s own read', oc['path'].startswith('${ "/apis/composition.krateo.io/"') and '/namespaces/' in oc['path'], True)
     check('the namespace links to Compositions', out['namespaceHref'], '/compositions?namespace=team-alpha')
     check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
     check('found', out['state'], 'found')
@@ -254,6 +268,8 @@ def owner_checks(docs, program, failures):
     pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
     for st in ('notfound', 'forbidden', 'notread'):
         check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}'])
+    check('page: not read, with an owning composition, offers it', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-owning-composition'])
+    check('page: not read, no owning composition, says nothing more', pids({'state': 'notread', 'owningComposition': None}), ['resource-detail-page-header', 'resource-detail-state-notread'])
     check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
           ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
     check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
