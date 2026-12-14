@@ -868,6 +868,7 @@ def check_decisions(chart):
 
     # An invalid target blocks Open change request (disabled, with its reason); unverified does not.
     inv = copy.deepcopy(base); inv['spec']['target'] = {'repo': 'not a repo', 'path': 'values.yaml'}
+    inv.setdefault('status', {})['conditions'] = [{'type': 'TargetResolved', 'status': 'False', 'reason': 'InvalidRepo', 'message': 'not an owner/name repository'}]
     _, w_inv, _ = actions_for(chart, detail_responses(ex['name'], proposal=inv), ex)
     expect(f, 'invalid target: Open change request disabled with its reason', (w_inv['review-proposal-open-pr']['disabled'], w_inv['review-proposal-open-pr']['disabledReasonKey']),
            (True, 'app.reviews.open-pr.blocked-target'))
