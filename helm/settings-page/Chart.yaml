@@ -22,7 +22,8 @@ annotations:
   # ThemePreview widgets, a Form that holds Rows, `confirmation.changes` (all 1.8.135) and the
   # ColorPicker's `placeholder` (1.8.137). Installer's check-chart-requires-floors refuses a pin below it;
   # lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.137"
+  # The Users row Delete asks for the person's name typed (`confirmation.typeToConfirm`) and fills the row's fields into its words (`${user}`): frontend-crds >= 1.8.214 (FE-S1, frontend #1106).
+  krateo.io/requires-frontend-crd: ">= 1.8.214"
   # 1.8.191 is the frontend that ships the app.settings.* catalog entries (frontend PR feat/i18n-batch-a-catalog): the `*Key` siblings
   # this chart carries name them, and a frontend without them shows the English literal. It also draws a labelled `oneOf` whose options
   # each carry a `description` as radio cards (frontend #977): the Access grant's Capability preset says what viewer, operator, editor
