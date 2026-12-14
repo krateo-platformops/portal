@@ -36,6 +36,6 @@ spec:
     - forPath: disabledReasonKey
       expression: '${ if .verdict.state == "failed" then "app.blueprints.detail.create-blocked-failed" else "app.blueprints.detail.create-blocked-controller" end }'
     - forPath: actions
-      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new") } ] } }'
+      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new?from=" + (("/blueprints/" + (.namespace) + "/" + (.name)) | @uri)) } ] } }'
   resourcesRefs:
     items: []
