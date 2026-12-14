@@ -16,22 +16,6 @@
       "app.marketplace.detail.about-type"
     ],
     "RESTAction/marketplace-detail": [
-      "app.blueprints.contents.empty-body",
-      "app.blueprints.contents.empty-title",
-      "app.blueprints.contents.extra-from",
-      "app.blueprints.contents.extra-kinds",
-      "app.blueprints.contents.extra-not-installed",
-      "app.blueprints.contents.extra-unknown",
-      "app.blueprints.contents.foot-complete",
-      "app.blueprints.contents.foot-omitted",
-      "app.blueprints.contents.foot-stale",
-      "app.blueprints.contents.none-body",
-      "app.blueprints.contents.none-title",
-      "app.blueprints.contents.not-installed-body",
-      "app.blueprints.contents.not-installed-title",
-      "app.blueprints.contents.unknown-body",
-      "app.blueprints.contents.unknown-hint",
-      "app.blueprints.contents.unknown-title",
       "app.marketplace.detail.cert-approved-new",
       "app.marketplace.detail.cert-approved-no",
       "app.marketplace.detail.cert-approved-norecord",
@@ -46,12 +30,25 @@
       "app.marketplace.detail.prereq-summary",
       "app.marketplace.detail.version-installed",
       "app.marketplace.detail.version-latest",
-      "app.marketplace.detail.version-latest-installed"
+      "app.marketplace.detail.version-latest-installed",
+      "app.shared.blueprint-contents.empty-body",
+      "app.shared.blueprint-contents.empty-title",
+      "app.shared.blueprint-contents.extra-from",
+      "app.shared.blueprint-contents.extra-kinds",
+      "app.shared.blueprint-contents.extra-not-installed",
+      "app.shared.blueprint-contents.extra-unknown",
+      "app.shared.blueprint-contents.foot-complete",
+      "app.shared.blueprint-contents.foot-omitted",
+      "app.shared.blueprint-contents.foot-stale",
+      "app.shared.blueprint-contents.none-body",
+      "app.shared.blueprint-contents.none-title",
+      "app.shared.blueprint-contents.not-installed-body",
+      "app.shared.blueprint-contents.not-installed-title",
+      "app.shared.blueprint-contents.unknown-body",
+      "app.shared.blueprint-contents.unknown-hint",
+      "app.shared.blueprint-contents.unknown-title"
     ]
   },
-  "emittedPrefixes": [
-    "app.blueprints."
-  ],
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
@@ -79,10 +76,10 @@
     },
     "Card/card-marketplace-detail-contents": {
       "extra": [
-        "app.marketplace.contents.extra-from",
-        "app.marketplace.contents.extra-kinds",
-        "app.marketplace.contents.extra-not-installed",
-        "app.marketplace.contents.extra-unknown"
+        "app.shared.blueprint-contents.extra-from",
+        "app.shared.blueprint-contents.extra-kinds",
+        "app.shared.blueprint-contents.extra-not-installed",
+        "app.shared.blueprint-contents.extra-unknown"
       ],
       "title": [
         "app.marketplace.detail.creates-title",
@@ -130,34 +127,34 @@
     },
     "Paragraph/marketplace-detail-contents-body": {
       "text": [
-        "app.marketplace.contents.empty-body",
-        "app.marketplace.contents.none-body",
-        "app.marketplace.contents.not-installed-body",
-        "app.marketplace.contents.unknown-body"
+        "app.shared.blueprint-contents.empty-body",
+        "app.shared.blueprint-contents.none-body",
+        "app.shared.blueprint-contents.not-installed-body",
+        "app.shared.blueprint-contents.unknown-body"
       ]
     },
     "Paragraph/marketplace-detail-contents-foot": {
       "text": [
-        "app.marketplace.contents.foot-complete",
-        "app.marketplace.contents.foot-omitted",
-        "app.marketplace.contents.foot-stale"
+        "app.shared.blueprint-contents.foot-complete",
+        "app.shared.blueprint-contents.foot-omitted",
+        "app.shared.blueprint-contents.foot-stale"
       ]
     },
     "Paragraph/marketplace-detail-contents-hint": {
       "text": [
-        "app.marketplace.contents.unknown-hint"
+        "app.shared.blueprint-contents.unknown-hint"
       ]
     },
     "Paragraph/marketplace-detail-contents-title-none": {
       "text": [
-        "app.marketplace.contents.empty-title",
-        "app.marketplace.contents.none-title",
-        "app.marketplace.contents.not-installed-title"
+        "app.shared.blueprint-contents.empty-title",
+        "app.shared.blueprint-contents.none-title",
+        "app.shared.blueprint-contents.not-installed-title"
       ]
     },
     "Paragraph/marketplace-detail-contents-title-unknown": {
       "text": [
-        "app.marketplace.contents.unknown-title"
+        "app.shared.blueprint-contents.unknown-title"
       ]
     },
     "Paragraph/marketplace-detail-creates-foot": {
@@ -177,5 +174,8 @@
       "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
-  "keyPrefix": "app.marketplace."
+  "keyPrefix": "app.marketplace.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

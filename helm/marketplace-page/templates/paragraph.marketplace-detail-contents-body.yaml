@@ -17,7 +17,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.marketplace.contents.not-installed-body" elif $s == "unknown" then "app.marketplace.contents.unknown-body" elif $s == "empty" then "app.marketplace.contents.empty-body" else "app.marketplace.contents.none-body" end }'
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.shared.blueprint-contents.not-installed-body" elif $s == "unknown" then "app.shared.blueprint-contents.unknown-body" elif $s == "empty" then "app.shared.blueprint-contents.empty-body" else "app.shared.blueprint-contents.none-body" end }'
     - forPath: textParams
       expression: '${ .contents.bodyParams // {} }'
   resourcesRefs:

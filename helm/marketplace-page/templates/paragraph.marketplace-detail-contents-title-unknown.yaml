@@ -18,6 +18,6 @@ spec:
     strong: true
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.marketplace.contents.unknown-title" }'
+      expression: '${ "app.shared.blueprint-contents.unknown-title" }'
   resourcesRefs:
     items: []
