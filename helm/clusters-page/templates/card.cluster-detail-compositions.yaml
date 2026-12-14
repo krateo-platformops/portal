@@ -29,6 +29,8 @@ spec:
     items:
       - resourceRefId: cluster-detail-compositions
   widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "cluster-detail-compositions" } ] + (if ((.compositionsCaption.total // 0) > 0) then [ { resourceRefId: "cluster-detail-compositions-caption" } ] else [] end) }'
     - forPath: headerLeft
       expression: '${ .compositionsHead // "" }'
     - forPath: extra
@@ -40,6 +42,12 @@ spec:
         name: cluster-detail-compositions-open
         namespace: {{ $.Values.namespace }}
         resource: buttons
+        verb: GET
+      - id: cluster-detail-compositions-caption
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-compositions-caption
+        namespace: {{ $.Values.namespace }}
+        resource: markdowns
         verb: GET
       - id: cluster-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1

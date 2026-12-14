@@ -573,7 +573,7 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'card: with ?view=table, the table', ids(ctable['items']), ['clusters-table'])
     empty = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
     cempty = widget_data(chart, 'Card', 'clusters-list-card', empty, {}, 'list card (empty chip)')
-    expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty'])
+    expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty', 'clusters-show-all'])
     main = widget_data(chart, 'Row', 'clusters-main', out, ex, 'main (a cluster is Down)')
     expect(f, 'main: the clusters and the Down-longest card, two thirds and one', [(i['resourceRefId'], i['size']) for i in main['items']],
            [('clusters-list-card', 16), ('clusters-down-longest-card', 8)])
@@ -586,9 +586,10 @@ def check_widgets_draw_what_the_data_says(chart):
             expect(f, f'{gone} is gone', True, False)
         except (LookupError, KeyError):
             pass
-    show = widget_data(chart, 'Markdown', 'clusters-show-all', out | {'health': 'down'}, ex | {'health': 'down'}, 'show all')
+    downv = run(chart, targets, cds, comps, {'health': 'down'})[0]
+    show = widget_data(chart, 'Markdown', 'clusters-show-all', downv, ex | {'health': 'down'}, 'show all')
     expect(f, 'Show all: the count and the route are parameters, the text is the fallback', (show['markdownKey'], show['markdownParams'], show['markdown']),
-           ('app.clusters.list.show-all', {'count': 3, 'route': '/clusters?health=all'}, 'Some clusters are hidden by this filter. [Show all](/clusters?health=all)'))
+           ('app.clusters.list.show-all', {'count': 4, 'route': '/clusters?health=all'}, 'Some clusters are hidden by this filter. [Show all](/clusters?health=all)'))
     withall = run(chart, targets, cds, comps, {})[0]
     lc = widget_data(chart, 'Card', 'clusters-list-card', withall, ex, 'list card (hidden)')
     expect(f, 'the list card ends with Show all while the state leaves clusters out', ids(lc['items']), ['clusters-cards', 'clusters-show-all'])

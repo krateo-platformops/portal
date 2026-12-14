@@ -483,6 +483,8 @@ spec:
                            elif ($cmRows | length) > 100 then ("The 100 newest of " + ($cmRows | length | tostring) + ", read from this platform as you.")
                            else (n($cmRows | length; "composition"; "compositions") + ", read from this platform as you.") end),
         compositions: $cmRows[0:100],
+        # The caption under the compositions table: how many are shown of how many there are, and the cap.
+        compositionsCaption: { shown: ($cmRows[0:100] | length), total: ($cmRows | length), max: 100 },
         stale: ($down and ($cmRows | length) > 0),
         may: { edit: (shown(.mayPatch) and ($deleting | not)), retire: (shown(.mayDelete) and ($deleting | not)) },
         # A target being deleted: core-provider's finalizer is removing the credential copies it made on the cluster.

@@ -383,7 +383,7 @@ def check_the_first_step_is_the_one_the_card_says(chart):
     t = [target('self', 'Healthy', 'v1.36.2', probed_ago=20, ready='False', reason='TargetIsHub', msg='x')]
     out, _ = run(chart, t, [], {}, name='self')
     expect(f, 'TargetIsHub: the local blueprint first, then the remote case', [r[:38] for r in out['diagnosis']['rows']],
-           ['Deploy here with a local blueprint: le', 'If a remote cluster was meant, edit the '])
+           ['Deploy here with a local blueprint: le', 'If a remote cluster was meant, edit th'])
     return f
 
 
@@ -430,6 +430,14 @@ def check_recheck_now_and_open_in_compositions(chart):
     out, _ = run(chart, targets, cds, comps)
     o = widget_data(chart, 'Button', 'cluster-detail-compositions-open', out, ex(), 'open in compositions')
     expect(f, 'it opens Compositions on this cluster, every scope and status', o['actions']['navigate'][0]['path'], '/compositions?cluster=prod-us&scope=all&status=all')
+    cap = widget_data(chart, 'Markdown', 'cluster-detail-compositions-caption', out, ex(), 'caption')
+    expect(f, 'the caption says how many of how many are shown, and the cap, as parameters of a catalog message',
+           (cap['markdownKey'], cap['markdownParams']), ('app.clusters.detail.compositions-caption', {'shown': 3, 'total': 3, 'max': 100}))
+    card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(), 'compositions card')
+    expect(f, 'the card ends with the caption while something is listed', ids(card['items']), ['cluster-detail-compositions', 'cluster-detail-compositions-caption'])
+    out2, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
+    card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out2, ex(name='prod-eu'), 'compositions card (none)')
+    expect(f, 'with none listed there is no caption', ids(card['items']), ['cluster-detail-compositions'])
     expect(f, 'the card carries it in its header', chart.get('Card', 'card-cluster-detail-compositions')['spec']['widgetData']['extraRefId'], 'cluster-detail-compositions-open')
     return f
 
@@ -1043,7 +1051,7 @@ def check_rbac_is_the_callers(chart):
         for r in (spec.get('resourcesRefs') or {}).get('items', []) + [t['template'] for t in spec.get('resourcesRefsTemplate') or []]:
             if r.get('verb') in ('POST', 'PUT', 'PATCH', 'DELETE'):
                 writes.append((d['metadata']['name'], r['verb'], r.get('resource')))
-    expect(f, 'every write of the chart', sorted(writes), [('cluster-detail-edit-form', 'PATCH', 'kubernetestargets'),
+    expect(f, 'every write of the chart', sorted(writes), [('cluster-detail-diagnosis-recheck', 'PATCH', 'kubernetestargets'), ('cluster-detail-edit-form', 'PATCH', 'kubernetestargets'),
                                                           ('cluster-detail-retire-form', 'DELETE', 'kubernetestargets'),
                                                           ('register-cluster', 'POST', 'kubernetestargets')])
     return f

@@ -129,6 +129,9 @@
     "Listy/clusters-cards": {
       "itemTemplate.cardCta": "app.clusters.overview.open-cluster"
     },
+    "Markdown/cluster-detail-compositions-caption": {
+      "markdown": "app.clusters.detail.compositions-caption"
+    },
     "Markdown/clusters-empty-steps": {
       "markdown": "app.clusters.empty.steps"
     },
