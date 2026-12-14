@@ -134,6 +134,18 @@ def main():
                                                       ('2026-12-09T09:59:59+00:00', 'America/Los_Angeles'), ('2026-12-09T10:00:01+00:00', 'America/Los_Angeles')]],
         ['orange', 'red', 'orange', 'red'])
 
+    # The reader: a platform admin is never told to contact the platform admin (DASH-3, OPS-Dashboard-5).
+    adm = jq(ra['spec']['filter'], {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}}, 'admin': [{'allowed': True}]})
+    notadm = jq(ra['spec']['filter'], {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}}, 'admin': [{'allowed': False}], 'adminError': {'code': 403}})
+    check('an admin: the result says so, and only then', (adm.get('admin'), 'admin' in notadm, 'admin' in out), (True, False, False))
+    ended_admin = rows(adm, '2026-12-16T10:00:00+00:00')[0]['description']
+    check('an admin, ended: one plain sentence, no "contact your platform admin"', ended_admin, 'It ended on 2026-12-09 10:00 UTC.')
+    check('a member, ended: still told whom to ask', rows(notadm, '2026-12-16T10:00:00+00:00')[0]['description'], RED[3])
+    cred = {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}}}
+    check('credit used up: an admin is not told to contact the admin, a member is',
+          ['Contact your platform admin' in r['description'] for r in (rows(jq(ra['spec']['filter'], dict(cred, admin=[{'allowed': True}])), '2026-12-01T00:00:00+00:00')[1:] + rows(jq(ra['spec']['filter'], cred), '2026-12-01T00:00:00+00:00')[1:])],
+          [False, True])
+
     # LLM credit (selfservice #27): the same ConfigMap's credit keys. State, reason, allowance and dates; never spend.
     base = {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}
     plain = trial(base)
