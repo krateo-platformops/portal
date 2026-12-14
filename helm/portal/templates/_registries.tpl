@@ -30,6 +30,7 @@
 - {name: BUILTIN_CONFIGMAP, value: {{ ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") | quote }}}
 - {name: CREDENTIALS_NAMESPACE, value: {{ ($r.credentialsNamespace | default "") | quote }}}
 - {name: LISTED_ANNOTATION, value: {{ $r.listedAnnotation | quote }}}
+- {name: CREDENTIALS_CONFIGMAP, value: {{ $r.credentialsListConfigMapName | quote }}}
 {{- end -}}
 
 {{/* registries.envCel — the same entries as CEL map literals, for the Kyverno policy. */}}
@@ -39,5 +40,6 @@
 {"name": dyn("INDEX_CONFIGMAP"), "value": dyn({{ $r.indexConfigMapName | quote }})},
 {"name": dyn("BUILTIN_CONFIGMAP"), "value": dyn({{ ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") | quote }})},
 {"name": dyn("CREDENTIALS_NAMESPACE"), "value": dyn({{ ($r.credentialsNamespace | default "") | quote }})},
-{"name": dyn("LISTED_ANNOTATION"), "value": dyn({{ $r.listedAnnotation | quote }})}
+{"name": dyn("LISTED_ANNOTATION"), "value": dyn({{ $r.listedAnnotation | quote }})},
+{"name": dyn("CREDENTIALS_CONFIGMAP"), "value": dyn({{ $r.credentialsListConfigMapName | quote }})}
 {{- end -}}

@@ -18,6 +18,8 @@ that plays three registries (public, behind basic auth, missing):
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
+  8. MODE=all publishes the NAMES of the labelled credential Secrets (sorted, nothing else) to the credentials ConfigMap, and an
+     empty list when credentials are not enabled.
   7. A secret never appears in the script's output or in any recorded write.
 
 Usage: test-registry-fetch.py. Needs sh, curl, jq and yq. Exit code = failed checks.
@@ -80,6 +82,7 @@ case "$1" in
       marketplaceregistries.marketplace.krateo.io)
         if [ -n "${3:-}" ] && [ "${3#-}" = "$3" ]; then jq -c --arg n "$3" '.items[] | select(.metadata.name == $n)' "$FIX/registries.json"; else cat "$FIX/registries.json"; fi ;;
       registryprobes.marketplace.krateo.io) jq -c --arg n "$3" '.items[] | select(.metadata.name == $n)' "$FIX/probes.json" ;;
+      secrets) cat "$FIX/names" ;;
       secret) [ -f "$FIX/secret-$3.json" ] && cat "$FIX/secret-$3.json" || { echo "NotFound" >&2; exit 1; } ;;
       configmap) if [ "$3" = "$BUILTIN_CONFIGMAP" ]; then cat "$FIX/builtin.json"; else cat "$FIX/index.json"; fi ;;
     esac ;;
@@ -117,7 +120,7 @@ def run(fix, port, mode, name='', cred_ns='creds'):
     open(os.path.join(fix, 'log'), 'w').close()
     env = dict(os.environ, PATH=bindir + os.pathsep + os.environ['PATH'], FIX=fix, MODE=mode, NAME=name,
                NAMESPACE='krateo-system', INDEX_CONFIGMAP='idx', BUILTIN_CONFIGMAP='builtin',
-               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/outcome', TMPDIR=fix)
+               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/outcome', CREDENTIALS_CONFIGMAP='credlist', TMPDIR=fix)
     p = subprocess.run(['sh', SCRIPT], env=env, capture_output=True, text=True, timeout=120)
     log = open(os.path.join(fix, 'log')).read().splitlines()
     return p, log
@@ -153,6 +156,7 @@ def main():
         w('builtin.json', {'data': {'blueprints-index.json': json.dumps({'entries': {'aws-rds-postgres-stack': [{}]}})}})
         w('index.json', {'data': {'stale.json': '{"entries":{}}', 'gone.json': '{"entries":{}}', 'broken.json': '{"entries":{"keep-me":[{}]}}'}})
         w('secret-acme-charts.json', {'data': {'username': b64('bob'), 'password': b64(SECRET_PASS)}})
+        open(os.path.join(fix, 'names'), 'w').write('zeta-cred\nacme-charts\n')
         w('registries.json', {'items': [
             reg('pub', base + '/public'),
             reg('priv', base + '/private', cred='acme-charts'),
@@ -206,10 +210,13 @@ def main():
         keys = {k for b in nulls for k, v in b['data'].items() if v is None}
         expect({'stale.json', 'gone.json'} <= keys and 'broken.json' not in keys and 'pub.json' not in keys,
                f'4. the keys of a disabled and of a deleted registry are pruned, the others kept ({sorted(keys)})')
+        names = [b for l, b in ws if l.startswith('configmap credlist')]
+        expect(names == [{'data': {'names': '["acme-charts","zeta-cred"]'}}], f'8. credential names published, sorted, names only ({names})')
         expect(SECRET_PASS not in text and 'Basic ' not in text, '7. the password is in no write and not in the output')
 
         w('registries.json', {'items': [reg('only', base + '/private', cred='acme-charts')]})
         p, log = run(fix, port, 'all', cred_ns='')
+        expect([b for l, b in writes(log) if l.startswith('configmap credlist')] == [{'data': {'names': '[]'}}], '8. no credentials namespace: an empty list')
         s = [b for l, b in writes(log) if 'marketplaceregistries.marketplace.krateo.io only ' in l][0]['status']
         expect(s['ok'] is False and 'not enabled' in s['result'], f'5. no credentials namespace: the reason is named ({s["result"]})')
 

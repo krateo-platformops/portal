@@ -17,6 +17,11 @@ rules:
 - apiGroups: [marketplace.krateo.io]
   resources: [registryprobes]
   verbs: [get, list, create, update, patch, delete]
+{{/* The names of the credential Secrets the Add page offers (a ConfigMap the fetcher writes: names only, never a Secret). */}}
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $.Values.marketplace.credentialsListConfigMapName | quote }}]
+  verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

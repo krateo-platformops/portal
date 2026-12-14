@@ -6,7 +6,7 @@
 #   MODE=one  NAME=x    the MarketplaceRegistry x
 #   MODE=probe NAME=x   the RegistryProbe x (a test fetch: nothing is written to the ConfigMap)
 #
-# Environment: NAMESPACE, INDEX_CONFIGMAP, BUILTIN_CONFIGMAP, CREDENTIALS_NAMESPACE (empty = no
+# Environment: NAMESPACE, INDEX_CONFIGMAP, CREDENTIALS_CONFIGMAP, BUILTIN_CONFIGMAP, CREDENTIALS_NAMESPACE (empty = no
 # private registries), LISTED_ANNOTATION (a chart whose newest version carries it as "true" is one the
 # Marketplace lists), MAX_INDEX_BYTES.
 #
@@ -180,8 +180,25 @@ do_probe() {
   echo "probe $name: $FETCH_MSG"
 }
 
+# The NAMES of the Secrets labelled krateo.io/registry-credentials=true in the credentials namespace, for the Add page's picker.
+# jsonpath on metadata.name: no Secret data is parsed, kept or written. Without a credentials namespace the list is empty.
+publish_credential_names() {
+  [ -n "${CREDENTIALS_CONFIGMAP:-}" ] || return 0
+  names='[]'
+  if [ -n "$CREDENTIALS_NAMESPACE" ]; then
+    if kubectl get secrets -n "$CREDENTIALS_NAMESPACE" -l krateo.io/registry-credentials=true -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' > "$WORK/names" 2> "$WORK/err"; then
+      names=$(jq -R -s -c 'split("\n") | map(select(. != "")) | sort' "$WORK/names")
+    else
+      echo "credential names: $(head -c 200 "$WORK/err")" >&2
+      return 0
+    fi
+  fi
+  kubectl patch configmap "$CREDENTIALS_CONFIGMAP" -n "$NAMESPACE" --type merge -p "$(jq -n -c --arg n "$names" '{data: {names: $n}}')" > /dev/null
+}
+
 case "${MODE:?MODE is required}" in
   all)
+    publish_credential_names
     kubectl get "marketplaceregistries.$API" -n "$NAMESPACE" -o json > "$WORK/list.json"
     n=$(jq '.items | length' "$WORK/list.json")
     i=0

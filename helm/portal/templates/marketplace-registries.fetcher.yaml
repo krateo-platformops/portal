@@ -43,6 +43,16 @@ metadata:
     helm.sh/resource-policy: keep
 data: {}
 ---
+{{/* The names of the credential Secrets an admin may pick on the Add page: written by the fetcher, only names. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $r.credentialsListConfigMapName }}
+  namespace: {{ $ns }}
+  annotations:
+    helm.sh/resource-policy: keep
+data: {}
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -58,6 +68,10 @@ rules:
 - apiGroups: [""]
   resources: [configmaps]
   resourceNames: [{{ $r.indexConfigMapName | quote }}]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $r.credentialsListConfigMapName | quote }}]
   verbs: [get, patch]
 - apiGroups: [""]
   resources: [configmaps]
@@ -80,7 +94,8 @@ subjects:
 {{- if $credNs }}
 ---
 {{/* The credentials namespace holds registry Secrets and nothing else, so `get secrets` there reads only those. The */}}
-{{/* fetcher names the Secret a registry's credentialsRef gives; it has no `list`. */}}
+{{/* fetcher names the Secret a registry's credentialsRef gives, and LISTS the namespace once a run to publish the NAMES of the */}}
+{{/* Secrets labelled krateo.io/registry-credentials=true (jsonpath on metadata.name: no data leaves the Job). */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -89,7 +104,7 @@ metadata:
 rules:
 - apiGroups: [""]
   resources: [secrets]
-  verbs: [get]
+  verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

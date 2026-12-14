@@ -30,6 +30,11 @@ marketplace:
   # @schema
   indexConfigMapName: marketplace-registries-index
   # @schema
+  # description: The ConfigMap the fetcher writes with the names of the credential Secrets (the portal chart's marketplace.registries.credentialsListConfigMapName). The Add registry page offers them.
+  # type: string
+  # @schema
+  credentialsListConfigMapName: marketplace-registry-credentials
+  # @schema
   # description: The installer's catalog ConfigMap the built-in registry's counts come from (the portal chart's marketplace.configMapName).
   # type: string
   # @schema

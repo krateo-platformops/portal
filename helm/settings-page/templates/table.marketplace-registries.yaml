@@ -138,8 +138,13 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: Its blueprints leave the Marketplace. Nothing installed is removed or changed; blueprints that came from this registry keep running and read "not in the catalog". The credentials Secret is not deleted.
-          messageKey: app.settings.registries.remove-message
+          message: Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted.
+          messageKey: app.settings.registries.remove-message-affected
+          messageParams:
+            state: ${affectedState}
+            blueprints: ${affectedBlueprints}
+            compositions: ${affectedCompositions}
+            names: ${affectedNames}
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -176,7 +181,11 @@ spec:
             cell("registryName"; $r.name),
             cell("actCustom"; (if $r.builtin then "false" else "true" end)),
             cell("actOff"; (if ($r.builtin | not) and $r.enabled then "true" else "false" end)),
-            cell("actOn"; (if ($r.builtin | not) and ($r.enabled | not) then "true" else "false" end))
+            cell("actOn"; (if ($r.builtin | not) and ($r.enabled | not) then "true" else "false" end)),
+            cell("affectedState"; $r.affected.state),
+            cell("affectedBlueprints"; ($r.affected.blueprints | tostring)),
+            cell("affectedCompositions"; ($r.affected.compositions | tostring)),
+            cell("affectedNames"; $r.affected.names)
          ] ] }
   resourcesRefs:
     items:

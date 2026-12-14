@@ -39,6 +39,10 @@
               "description": "Its address, shown in the list."
             }
           }
+        },
+        "credentialsListConfigMapName": {
+          "type": "string",
+          "description": "The ConfigMap the fetcher writes with the names of the credential Secrets (the portal chart's marketplace.registries.credentialsListConfigMapName)."
         }
       }
     },

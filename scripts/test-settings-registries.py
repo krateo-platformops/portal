@@ -104,6 +104,21 @@ def check_list():
            ('Off', 'app.settings.registries.result-off'))
     expect(f, 'actions by row', [(x['actOff']['stringValue'], x['actOn']['stringValue'], x['actCustom']['stringValue']) for x in r],
            [('false', 'false', 'false'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('false', 'true', 'true')])
+    cd = lambda n, url, kind: {'metadata': {'name': n}, 'spec': {'chart': {'url': url}}, 'status': {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': kind, 'resource': kind.lower() + 's'}}
+    cds = {'items': [cd('pg', 'https://charts.acme.example/helm/', 'Pg'), cd('web', 'https://charts.acme.example/helm', 'Web'), cd('other', 'https://elsewhere.example', 'Other')]}
+    comps = {'items': [{'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Pg'}, {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Pg'},
+                       {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Other'}]}
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': cds, 'comps': comps}, {})
+    r2 = rows(out)
+    expect(f, 'remove panel: the blueprints installed from acme, with their composition counts',
+           (r2[1]['affectedState']['stringValue'], r2[1]['affectedBlueprints']['stringValue'], r2[1]['affectedCompositions']['stringValue'], r2[1]['affectedNames']['stringValue']),
+           ('ok', '2', '2', 'pg (2), web (0)'))
+    expect(f, 'remove panel: a registry nothing came from says so', r2[2]['affectedState']['stringValue'], 'none')
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': 'ERROR'}, {})
+    expect(f, 'remove panel: definitions that cannot be read are "unread", not a guess', rows(out)[1]['affectedState']['stringValue'], 'unread')
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': cds, 'comps': 'ERROR'}, {})
+    expect(f, 'remove panel: compositions that cannot be counted give names only',
+           (rows(out)[1]['affectedState']['stringValue'], rows(out)[1]['affectedNames']['stringValue']), ('nocount', 'pg, web'))
     out = tbi.resolve(CHART, RA, {}, {})
     expect(f, 'prewarm: only the built-in row, no error', [x['registry']['stringValue'] for x in rows(out)], ['krateo-blueprints'])
     return f
@@ -171,6 +186,23 @@ def check_probe_states():
     return f
 
 
+def check_credentials_picker():
+    f = []
+    ra = 'registry-credentials'
+    out = tbi.resolve(CHART, ra, {'credentials': {'data': {'names': '["acme-charts","zeta"]'}}}, {})
+    expect(f, 'names only, as the fetcher wrote them', out, {'names': ['acme-charts', 'zeta']})
+    for resp, want in (({'credentials': 'ERROR'}, []), ({}, []), ({'credentials': {'data': {'names': 'not json'}}}, [])):
+        expect(f, f'unreadable or empty gives no names ({resp})', tbi.resolve(CHART, ra, resp, {})['names'], want)
+    form = lambda o: tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', o, {}, 'marketplace-registry-test-form')['spec']['widgetData']['schema']['properties']['credentials']
+    pick = form({'names': ['acme-charts']})
+    expect(f, 'with names the field is a Select of them plus - for public', pick.get('enum'), ['-', 'acme-charts'])
+    text = form({'names': []})
+    expect(f, 'with none it stays a text field', ('enum' in text, text.get('pattern') is not None), (False, True))
+    ra_doc = CHART.get('RESTAction', ra)
+    expect(f, 'no step reads a Secret', [st['path'] for st in ra_doc['spec']['api'] if 'secrets' in st['path']], [])
+    return f
+
+
 def check_air_gap_is_said():
     f = []
     on = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': [{'spec': {'marketplace': {'liveIndex': True}}}]}, {})
@@ -189,6 +221,7 @@ def check_values_match_the_portal_chart():
     sv = yaml.safe_load(open(os.path.join(HERE, '..', 'helm', 'settings-page', 'values.yaml')))['marketplace']
     expect(f, 'index ConfigMap', sv['indexConfigMapName'], pv['registries']['indexConfigMapName'])
     expect(f, 'built-in catalog ConfigMap', sv['builtinConfigMapName'], pv['configMapName'])
+    expect(f, 'credentials list ConfigMap', sv['credentialsListConfigMapName'], pv['registries']['credentialsListConfigMapName'])
     expect(f, 'listed annotation', sv['listedAnnotation'], pv['registries']['listedAnnotation'])
     return f
 
@@ -205,7 +238,7 @@ def check_editors_get_no_secret_and_no_jobs():
     return f
 
 
-CHECKS = [check_list, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
+CHECKS = [check_list, check_credentials_picker, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
 
 
 def main():
