@@ -22,10 +22,9 @@ spec:
     layout: vertical
     size: large
     requiredMark: hidden
-    {{/* The intake allows a resend at least `resendIntervalSeconds` after the last (60 by default); the bar waits that long after a send, and a 429's
-         Retry-After starts the same wait (frontend submitCooldown). */}}
-    submitCooldown:
-      seconds: 60
+    {{/* No cooldown literal here: a copied default would silently diverge when an install changes the intake's `resendIntervalSeconds`. Until the page can read
+         GET /request-access/api/v1/config (lane-fe-text's B9 `publicSource`), the wait comes only from the intake's own 429 and its Retry-After (frontend
+         submitCooldown honours it). With B9, `submitCooldown.seconds` is bound to `resendIntervalSeconds`. */}}
     buttonConfig:
       primary:
         label: "Send a new link"
