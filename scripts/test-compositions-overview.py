@@ -208,7 +208,7 @@ def check_stats_and_empty():
     # state in place of the five zero figures and the two empty panels. It is never drawn for a quiet scope that HAS compositions.
     none = resolve({}, [])
     expect(f, 'none in the scope: header, scope, then one empty state; no figures, no list, no charts', items(w('Flex', 'page-compositions', none)),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state'])
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state', 'compositions-empty-actions'])
     expect(f, 'some in the scope, all quiet: the figures and the row stay', items(w('Flex', 'page-compositions', resolve({}, quiet)))[2:],
            ['compositions-stats', 'compositions-main'])
     expect(f, 'a failed read is not "no compositions": the warning in the list card stays', items(w('Flex', 'page-compositions', resolve({}, [], err={'message': 'forbidden'})))[2:],
