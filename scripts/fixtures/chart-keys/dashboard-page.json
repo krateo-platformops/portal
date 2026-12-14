@@ -299,7 +299,7 @@
       "text": [
         "app.dashboard.recent.note-empty",
         "app.dashboard.recent.note-failed",
-        "app.dashboard.recent.note-not-shared"
+        "app.dashboard.returning.recent-no-access"
       ]
     },
     "Paragraph/dashboard-scope-create": {

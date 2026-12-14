@@ -12,9 +12,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: No changes in the last 7 days.
+    textKey: app.dashboard.recent.note-empty
     type: secondary
   widgetDataTemplate:
   - forPath: textKey
-    expression: '${ if .scope == "none" then "app.dashboard.recent.note-not-shared" elif .failed then "app.dashboard.recent.note-failed" else "app.dashboard.recent.note-empty" end }'
+    expression: '${ if .scope == "none" then "app.dashboard.returning.recent-no-access" elif .failed then "app.dashboard.recent.note-failed" else "app.dashboard.recent.note-empty" end }'
   resourcesRefs:
     items: []

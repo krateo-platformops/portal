@@ -141,6 +141,15 @@ check('a failed read says so', ret([], allCompositionsError=[{'code': 500}])['re
 check('the platform\'s words come from P2: the chart\'s last error when the install is failing',
       ret([comp('f', [cond('Ready', 'False', 'InstallFailing', 'x')], '2026-12-14T10:00:00Z', installRecovery={'count': 3}, installFailures={'count': 3, 'lastError': 'values do not match'})])['attention']['text'], 'values do not match')
 
+
+# the banner waits where the first-composition card already says it
+RET_ROOT = lambda owned, guide: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning', {'available': True, 'owned': owned, 'sections': [{'id': 'guide', 'visible': guide}]})['items']]  # noqa: E731
+check('one composition, guide shown: the first-composition card is the "needs you" surface, so no banner',
+      RET_ROOT(1, True), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-returning-main'])
+check('the guide hidden: the banner shows', RET_ROOT(1, False), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-returning-attention', 'dashboard-returning-main'])
+check('more than the first composition, guide shown: the banner shows above the guide', RET_ROOT(3, True),
+      ['dashboard-returning-header', 'dashboard-trial', 'dashboard-returning-attention', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-returning-main'])
+
 # --- 3. the widgets ------------------------------------------------------------------------------------------------
 hdr = lambda **d: resolved('PageHeader', 'dashboard-returning-header', d)  # noqa: E731
 check('the header: all ready; some need them; some on their way',
@@ -179,6 +188,10 @@ check('"when" is the browser\'s ago token', lst[0]['who'].endswith('}') and '{ag
 rc = lambda **d: resolved('Card', 'dashboard-returning-recent', {**REC, **d})  # noqa: E731
 check('the card is titled with the namespace they are in, or says "your namespaces"', (rc()['titleKey'], rc()['titleParams'], rc(namespaces=['a', 'b'])['titleKey'], rc(namespaces=[])['titleKey']),
       ('app.dashboard.returning.recent-title-ns', {'namespace': 'alex'}, 'app.dashboard.returning.recent-title-nss', 'app.dashboard.returning.recent-title'))
+nt = lambda **d: resolved('Paragraph', 'dashboard-returning-recent-note', {**REC, **d})  # noqa: E731
+check('NO ACCESS to the trail (no grant in any of their namespaces) is said apart from NO CHANGES in the week, and from a failed read',
+      (nt(scope='none', rows=[])['textKey'], nt(rows=[])['textKey'], nt(failed=True)['textKey']),
+      ('app.dashboard.returning.recent-no-access', 'app.dashboard.recent.note-empty', 'app.dashboard.recent.note-failed'))
 check('not shared, unreadable or empty is a note, never an empty week', ([i['resourceRefId'] for i in rc(scope='none')['items']], [i['resourceRefId'] for i in rc(failed=True)['items']], [i['resourceRefId'] for i in rc(rows=[])['items']], [i['resourceRefId'] for i in rc()['items']]),
       (['dashboard-returning-recent-note'] * 3, ['dashboard-returning-recent-list']) if False else (['dashboard-returning-recent-note'], ['dashboard-returning-recent-note'], ['dashboard-returning-recent-note'], ['dashboard-returning-recent-list']))
 

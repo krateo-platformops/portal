@@ -1,4 +1,4 @@
-{{/* "RECENT CHANGES IN <NAMESPACE>": a basic user's changes are THEIR namespaces' (the audit read's own access rule: the namespaces where the caller may `list` auditrecords, which an access grant in a namespace gives, settings-page), in plain words ("Updated composition orders-api") and never a read. Not shared, unreadable or empty is said, never an empty week. */}}
+{{/* "RECENT CHANGES IN <NAMESPACE>": a basic user's changes are THEIR namespaces' (the audit read's own access rule: the namespaces where the caller may `list` auditrecords, which an access grant in a namespace gives, settings-page), in plain words ("Updated composition orders-api") and never a read. Not shared (the caller has no `auditrecords` grant in any of their namespaces: no ACCESS, said so, never a blank), unreadable and empty (no changes in the last 7 days) are three different notes. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
