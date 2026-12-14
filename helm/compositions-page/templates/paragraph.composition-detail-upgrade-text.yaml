@@ -1,0 +1,22 @@
+{{/* What the upgrade signal means for this composition, by its blueprint's upgrade policy (and whether an upgrade is already asked for). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-text
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.upgrade.pending // "") != "" then "app.compositions.upgrade.pending" elif (.upgrade.policy // "") == "Automatic" then "app.compositions.upgrade.automatic" elif (.upgrade.policy // "") == "Manual" then "app.compositions.upgrade.manual" else "app.compositions.upgrade.available" end }'
+    - forPath: textParams
+      expression: '${ { installed: (.upgrade.installed // ""), latest: (.upgrade.latest // ""), pending: (.upgrade.pending // "") } }'
+  resourcesRefs:
+    items: []

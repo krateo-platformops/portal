@@ -1,0 +1,46 @@
+{{/* THE UPGRADE SIGNAL (composition detail redesign A1): the blueprint has a newer version than the one this composition runs.
+     Drawn by page-composition-detail only when composition-detail says `upgrade.behind` (the installed chart version, status.helmChartVersion,
+     is older by version number than the newest the catalog holds for the definition's chart). Not drawn when the catalog cannot be read
+     or does not hold the chart: the latest version is then not known, and nothing here says "up to date" or "behind". Under a Manual
+     upgrade policy the card carries the action; under Automatic the platform moves the composition on its own, so the card says so and has no action. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-upgrade
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Update available
+    titleKey: app.compositions.upgrade.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: composition-detail-upgrade-text
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { latest: (.upgrade.latest // "") } }'
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.pending // "") == "" and (.upgrade.policy // "") != "Automatic") then [ { resourceRefId: "composition-detail-upgrade-button" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-upgrade-text
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-text
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-upgrade-button
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-button
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -1,5 +1,8 @@
 {
   "emitted": {
+    "Button/composition-detail-upgrade-button actions": [
+      "app.compositions.upgrade.requested"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -120,6 +123,10 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.detail.refresh"
     },
+    "Button/composition-detail-upgrade-button": {
+      "actions.rest[0].successMessage": "app.compositions.upgrade.requested",
+      "label": "app.compositions.upgrade.button"
+    },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
     },
@@ -157,6 +164,9 @@
     },
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
+    },
+    "Card/card-composition-detail-upgrade": {
+      "title": "app.compositions.upgrade.title"
     },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
@@ -217,6 +227,14 @@
     "Paragraph/composition-detail-status-no-signal": {
       "text": [
         "app.compositions.status.no-signal"
+      ]
+    },
+    "Paragraph/composition-detail-upgrade-text": {
+      "text": [
+        "app.compositions.upgrade.automatic",
+        "app.compositions.upgrade.available",
+        "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.pending"
       ]
     },
     "Paragraph/composition-detail-values-differ": {

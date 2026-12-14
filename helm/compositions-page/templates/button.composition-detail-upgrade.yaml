@@ -1,0 +1,52 @@
+{{/* "Upgrade to <latest>": writes the annotation krateo.io/upgrade-to-version on the composition, which is how a composition under a
+     Manual upgrade policy is moved to a newer version of its blueprint. The target is the composition itself (composition-detail's .gvr);
+     whether this caller may patch it is the apiserver's answer, shown as the action's refusal, never decided here. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-button
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Upgrade
+    labelKey: app.compositions.upgrade.button
+    icon: fa-arrow-up
+    type: primary
+    size: middle
+    clickActionId: upgrade-composition
+    actions:
+      rest:
+        - id: upgrade-composition
+          type: rest
+          resourceRefId: upgrade-composition-target
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Upgrade requested
+          successMessageKey: app.compositions.upgrade.requested
+          payload:
+            metadata:
+              annotations:
+                krateo.io/upgrade-to-version: ""
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { latest: (.upgrade.latest // "") } }'
+    - forPath: actions
+      expression: '${ { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade requested", successMessageKey: "app.compositions.upgrade.requested", payload: { metadata: { annotations: { "krateo.io/upgrade-to-version": (.upgrade.latest // "") } } }, loading: { display: true } } ] } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: upgrade-composition-target
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: PATCH

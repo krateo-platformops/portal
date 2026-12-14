@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""The composition detail upgrade signal's widgets (DET-2), over the chart's OWN jq.
+
+The page mounts the upgrade card only when composition-detail says `upgrade.behind`. The card's text is chosen by the definition's upgrade
+policy (and whether an upgrade is already asked for); the action, a merge-patch of krateo.io/upgrade-to-version to the latest version, is
+there only under a Manual policy with nothing pending. A control re-runs the page expression with the flag forced on and requires the
+card to appear, so the not-behind cases are known to look at the flag.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+CHART = os.path.join(REPO, 'helm', 'compositions-page')
+JQ = os.environ.get('JQ', 'jq')
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', CHART, copy], check=True)
+        chart = os.path.join(copy, 'Chart.yaml')
+        with open(chart, encoding='utf-8') as handle:
+            text = handle.read().replace('CHART_VERSION', '0.0.0')
+        with open(chart, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=True).stdout
+    return [d for d in yaml.safe_load_all(out) if d]
+
+
+def program(docs, kind, name, path):
+    doc = next(d for d in docs if d.get('kind') == kind and d['metadata']['name'] == name)
+    expr = next(t['expression'] for t in doc['spec']['widgetDataTemplate'] if t['forPath'] == path)
+    return expr.strip().removeprefix('${').removesuffix('}').strip()
+
+
+def run(prog, data):
+    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(f'jq failed: {proc.stderr.strip()}')
+    return json.loads(proc.stdout)
+
+
+
+def main():
+    docs = render()
+    bad = 0
+
+    def check(what, got, want):
+        nonlocal bad
+        if got != want:
+            bad += 1
+            print(f'FAIL {what}: got {got!r}, want {want!r}')
+    page = program(docs, 'Flex', 'page-composition-detail', 'items')
+    base = {'placement': {'show': False}, 'access': {'visible': False}}
+    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'latest': '1.4.0', 'policy': 'Manual', 'pending': '', 'behind': True}, **k))  # noqa: E731
+    ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
+    check('page: behind, the card follows the status row', ids(up()), ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-upgrade', 'composition-detail-tabs'])
+    check('page: not behind, no card', 'composition-detail-upgrade' in ids(up(behind=False)), False)
+    check('page: no upgrade object (catalog unread), no card', 'composition-detail-upgrade' in ids(base), False)
+    card_items = program(docs, 'Card', 'card-composition-detail-upgrade', 'items')
+    cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
+    check('card: Manual with nothing pending carries the action', cids(up()), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
+    check('card: Automatic says so and has no action', cids(up(policy='Automatic')), ['composition-detail-upgrade-text'])
+    check('card: already asked for, no second action', cids(up(pending='1.4.0')), ['composition-detail-upgrade-text'])
+    check('card: no policy known still offers the action', cids(up(policy='')), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
+    check('card title carries the latest version', run(program(docs, 'Card', 'card-composition-detail-upgrade', 'titleParams'), up()), {'latest': '1.4.0'})
+    key = lambda data: run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textKey'), data)  # noqa: E731
+    check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='')), key(up(pending='1.4.0'))],
+          ['app.compositions.upgrade.manual', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.available', 'app.compositions.upgrade.pending'])
+    check('text params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'latest': '1.4.0', 'pending': ''})
+    act = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]
+    check('button: merge-patches the annotation to the latest version', (act['payload'], act['headers']),
+          ({'metadata': {'annotations': {'krateo.io/upgrade-to-version': '1.4.0'}}}, ['Content-Type: application/merge-patch+json']))
+    btn = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'composition-detail-upgrade-button')
+    check('button: the target is the composition, verb PATCH', btn['spec']['resourcesRefsTemplate'][0]['template']['verb'], 'PATCH')
+    forced = ids(dict(up(behind=False), upgrade={'behind': True}))
+    check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
+    print(f'composition upgrade: {bad} failure(s)')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
