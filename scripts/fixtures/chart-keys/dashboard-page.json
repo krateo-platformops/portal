@@ -166,7 +166,8 @@
         "app.dashboard.first-visit.subtitle",
         "app.dashboard.first-visit.subtitle-ns",
         "app.dashboard.first-visit.subtitle-nss"
-      ]
+      ],
+      "title": "app.dashboard.first-visit.title"
     },
     "PageHeader/dashboard-page-header": {
       "subtitle": "app.dashboard.header.subtitle"

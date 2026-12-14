@@ -198,6 +198,7 @@ check('the card links to the row\'s own page and carries a catalog key for its c
 
 head = lambda bps: resolved('PageHeader', 'dashboard-first-visit-header', {'blueprints': bps})  # noqa: E731
 h = head(BP)
+check('the title is the catalog\'s, its {displayName} left for the header to fill (the message escapes the braces)', (h['title'], h['titleKey']), ('Welcome, {displayName}', 'app.dashboard.first-visit.title'))
 check('the header says where what they create lives: the one namespace they may create in', (h['title'], h['subtitleKey'], h['subtitleParams']['namespace']), ('Welcome, {displayName}', 'app.dashboard.first-visit.subtitle-ns', 'alex'))
 h = head(BP + [dict(BP[0], name='x', createNs='beta')])
 check('several namespaces: all named', (h['subtitleKey'], h['subtitleParams']['namespaces']), ('app.dashboard.first-visit.subtitle-nss', 'alex, beta'))
