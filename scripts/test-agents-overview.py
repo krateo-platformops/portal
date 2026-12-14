@@ -787,7 +787,7 @@ def check_filter_keys():
         usage.add(n)
         for d in widgets[n]:
             stack += [r['name'] for r in ((d['spec'].get('resourcesRefs') or {}).get('items') or [])]
-    usage |= {'page-agents', 'agents-page-header', 'agents-ask-agentiko', 'agents-new', 'agents-main'}
+    usage |= {'page-agents', 'agents-page-header', 'agents-ask-agentiko', 'agents-new', 'agents-main', 'agents-read-failed'}
     expect(f, 'the Token usage tab names the day picker too', CH.get('Col', 'agents-tab-usage')['metadata']['annotations'].get('krateo.io/filter-keys'),
            ','.join(KX + ['from', 'to']))
     for n in sorted(seen):

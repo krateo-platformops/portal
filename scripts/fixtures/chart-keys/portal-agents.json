@@ -129,6 +129,10 @@
       "description": "app.agents.policy-create.alert-body",
       "title": "app.agents.policy-create.alert-title"
     },
+    "Alert/agents-read-failed": {
+      "description": "app.agents.read-failed.text",
+      "title": "app.agents.read-failed.title"
+    },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
     },
@@ -300,6 +304,7 @@
       "title": "app.agents.create.title"
     },
     "PageHeader/agents-page-header": {
+      "subtitle": "app.agents.header.subtitle",
       "title": "app.agents.header.title"
     },
     "PageHeader/agents-policies-page-header": {
