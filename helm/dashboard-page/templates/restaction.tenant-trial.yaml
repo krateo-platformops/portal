@@ -37,7 +37,7 @@ spec:
        entry: the parent keeps, in the tenant's host namespace, a ConfigMap holding ONLY this tenant's entry and vcluster `fromHost` mirrors it read-only
        into the child as `tenant-credit` in krateo-system (selfservice#151). Flat string keys, always present, "" = n/a: metered ("true"/"false"), state
        (active | suspended), reason (trial_exhausted | monthly_limit, only while suspended), allowanceUsd, windowEnd (RFC 3339), suspendedUntil (only
-       suspended + monthly_limit). A MISSING ConfigMap (404) means active: no credit row and no note. No cross-cluster call, no Secret. */}}
+       suspended + monthly_limit; never filled from windowEnd: an empty one is shown as no resume date, not an invented one). A MISSING ConfigMap (404) means active: no credit row and no note. No cross-cluster call, no Secret. */}}
   - name: creditCm
     path: /api/v1/namespaces/krateo-system/configmaps/tenant-credit
     verb: GET
@@ -72,7 +72,7 @@ spec:
            state: "suspended",
            reason: ($e.reason // ""),
            allowanceUsd: ($e.allowanceUsd | usd),
-           suspendedUntil: (if $e.reason == "monthly_limit" then (($e.suspendedUntil | instant) // ($e.windowEnd | instant)) else null end)
+           suspendedUntil: (if $e.reason == "monthly_limit" then ($e.suspendedUntil | instant) else null end)
          }
        end) as $credit
     | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end)

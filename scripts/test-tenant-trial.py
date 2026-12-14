@@ -200,8 +200,8 @@ def main():
         check(f'monthly_limit {label}: only the credit row (no countdown for a standard plan)', len(got), 1)
         row = got[0] if got else {}
         check(f'monthly_limit {label}: name, icon, colour, text', (row.get('name'), row.get('icon'), row.get('color'), row.get('description')), want)
-    check('monthly_limit with only creditWindowEnd: the window end is the resume time',
-          trial({'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditWindowEnd': U})['credit']['suspendedUntil'], U)
+    check('monthly_limit with only a windowEnd: NO resume date (suspendedUntil is the writer\'s to set, and is never filled from another field)',
+          trial({'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditWindowEnd': U})['credit']['suspendedUntil'], None)
     nodate = trial({'plan': 'standard', 'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditAllowanceUsd': '40.00'})
     got = rows(nodate, '2026-12-24T00:00:00+00:00')
     check('monthly_limit without a date: an orange row that names no time', [(r['name'], r['color'], r['description']) for r in got], [(
@@ -243,8 +243,10 @@ def main():
     nocredit = {'trial': {'expiresAt': '2026-12-09T10:00:00Z', 'warnFrom': '2026-12-07T10:00:00Z', 'plan': 'trial'}}
     old = jq(ra['spec']['filter'], {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}}})
     check('the old credit keys in tenant-trial are ignored: no credit row, no note', old, nocredit)
-    ok = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40', 'windowEnd': '2027-01-01T00:00:00Z'})})
-    check('a suspended entry: the same credit shape as before, no spend', ok, {'trial': None, 'credit': {'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40.00', 'suspendedUntil': '2027-01-01T00:00:00Z'}})
+    ok = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40', 'windowEnd': '2027-01-01T00:00:00Z', 'suspendedUntil': '2027-01-05T00:00:00Z'})})
+    check('a suspended entry: the same credit shape as before, no spend', ok, {'trial': None, 'credit': {'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40.00', 'suspendedUntil': '2027-01-05T00:00:00Z'}})
+    nodate = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40', 'windowEnd': '2027-01-01T00:00:00Z'})})
+    check('a monthly_limit entry whose suspendedUntil is empty: the row, with no resume date and no note', (nodate['credit']['suspendedUntil'], 'creditNote' in nodate), (None, False))
     ex = jq(ra['spec']['filter'], {'creditCm': credit_cm({'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.5'})})
     check('trial_exhausted: allowance, no date', ex['credit'], {'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.50', 'suspendedUntil': None})
     for label, d in [('an active entry', {'creditCm': credit_cm({'state': 'active'})}), ('an unmetered entry (metered false, state active, the rest empty)', {'creditCm': credit_cm({'metered': 'false'})}),
