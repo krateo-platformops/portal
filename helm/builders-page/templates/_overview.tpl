@@ -56,7 +56,6 @@ blueprint:
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
-    - { title: To install, states: [action], tone: action, caption: "merged, not installed yet" }
     - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
     - { title: Change request open, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
@@ -136,4 +135,19 @@ apiRef:
       | select((.metadata.name // "") | startswith("blueprint-record-"))
       | { name: (.metadata.name | sub("^blueprint-record-"; "")),
           approved: (((.data["approved.digest"] // "") | tostring) != "") } ]
+{{- end -}}
+
+{{/* The shared docs links the portal chart publishes (ConfigMap `portal-docs-links`, the installer sets docs.*): the Blueprint Builder's
+     first-use state links `builderGuideUrl` from it. Read as the CALLER (every signed-in person may get it by name); continueOnError, so a
+     missing ConfigMap or a refusal is "no link", never an error. Only the one key is kept, and the RESTAction draws it only when it starts
+     with http:// or https://. */}}
+{{- define "builders.docsLinksApi" -}}
+- name: docsLinks
+  path: /api/v1/namespaces/{{ .Values.docsNamespace }}/configmaps/portal-docs-links
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: docsLinksError
+  filter: '{ builderGuideUrl: ((.docsLinks.data.builderGuideUrl // "") | tostring) }'
 {{- end -}}

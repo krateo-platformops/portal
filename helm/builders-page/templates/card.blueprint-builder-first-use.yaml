@@ -1,6 +1,6 @@
 {{/* THE BLUEPRINT BUILDER'S FIRST-USE STATE (BLD-2, board BuildersHub): nothing built yet and no draft, so instead of "Nothing has */}}
 {{/* been built" the card says how a blueprint gets from the builder to tenants in three steps, and links the builder guide when */}}
-{{/* one is configured (`builderGuideUrl`; empty = no link, never a dead one). card.builder-list-card mounts it in place of the */}}
+{{/* one is configured (`builderGuideUrl` of the shared `portal-docs-links` ConfigMap; empty = no link, never a dead one). card.builder-list-card mounts it in place of the */}}
 {{/* empty line when the overview counts nothing at all, with no search and no failed read. */}}
 ---
 kind: Card
@@ -24,11 +24,11 @@ spec:
       - resourceRefId: blueprint-builder-first-use-steps
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "blueprint-builder-first-use-steps" } ] + (if (.guideUrl // "") != "" then [ { resourceRefId: "blueprint-builder-guide" } ] else [] end) }'
+    expression: '${ [ { resourceRefId: "blueprint-builder-first-use-steps" } ] + (if (.guideUrl // "") != "" then [ { resourceRefId: "blueprint-builder-docs-link" } ] else [] end) }'
   resourcesRefs:
     items:
       {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-first-use-steps" "resource" "steps") | nindent 6 }}
-      {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-guide" "resource" "buttons") | nindent 6 }}
+      {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-docs-link" "resource" "buttons") | nindent 6 }}
 ---
 kind: Steps
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -38,8 +38,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
-    orientation: horizontal
+    orientation: vertical
     size: small
     current: 0
     items:
@@ -52,7 +53,7 @@ spec:
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: blueprint-builder-guide
+  name: blueprint-builder-docs-link
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"

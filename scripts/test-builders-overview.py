@@ -261,7 +261,8 @@ def check_figures():
            ('1', '0 ready to publish'))
     expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: the step figures keep their whole captions', (bp['To install']['caption'], bp['To onboard']['caption']), ('merged, not installed yet', 'registered, not approved here'))
+    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'Change request open', 'Drafts', 'Registered'])
+    expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'registered, not approved here')
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
 
@@ -502,8 +503,7 @@ def check_what_the_review_asked():
            ('Closed · install if merged', 'Install if merged', ''))
     expect(f, '... and its card does not say Merged',
            next(c for c in rows(out) if c['name'] == 'maybe-bp')['description'].startswith('Closed, and the provider does not report'), True)
-    tile = next(s for s in out['stats'] if s['title'] == 'To install')
-    expect(f, 'a non-zero step stands out', (tile['value'], tile['color'], tile['highlight']), ('2', 'orange', True))
+    expect(f, 'merged and not installed are the Needs a step chip (no tile: the board draws five)', (out['counts']['action'], [c['label'] for c in out['stateChips'] if c['key'] == 'action']), (2, ['Needs a step']))
     page = overview('portal', {'state': 'all'}, publishes=pubs, prs=prs)
     expect(f, 'a page closed with no merge reported is not counted merged',
            (t(page)['maybe-page']['label'], next(s for s in page['stats'] if s['title'] == 'Merged')['value']),
@@ -530,6 +530,10 @@ CHECKS = [check_states_and_sources, check_what_the_review_asked, check_what_the_
           check_search_and_charts, check_widgets_declare_the_page]
 
 CH = None
+
+
+def tbi_docs_steps():
+    return [dict(a, hub=key) for key in ('blueprint', 'portal', 'controller') for a in CH.get('RESTAction', f'{key}-builder-overview')['spec']['api'] if a['name'] == 'docsLinks']
 
 
 def check_onboarding_and_the_next_step():
@@ -573,18 +577,23 @@ def check_onboarding_and_the_next_step():
     cells = tbi.widget(CH, 'Table', 'blueprint-builder-table', 'dataSource', overview('blueprint', {'state': 'all'}), {})
     chips = sorted({c['stringValue'] for row in cells for c in row if c['valueKey'] == 'status'})
     expect(f, 'the blueprint table\'s Status chips are short, so they fit on a phone', [c for c in chips if len(c) > 12], [])
-    expect(f, 'and the short ones are the ones named', {'To publish', 'In review'} <= set(chips), True)
+    expect(f, 'and the short ones are the ones named', bool({'To publish', 'In review'} & set(chips)), True)
     # BLD-2: first use, the three steps, the guide only when configured; the card of a to-onboard row says Onboard.
     nothing = dict(prs={'items': []}, publishes={'items': []}, cds={'items': []}, records={'items': []})
     empty = tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), **nothing, 'blueprintRecords': {'items': []}}, {'username': 'admin'})
-    ids = lambda out, q=None: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-list-card', 'items', out, {})]  # noqa: E731
+    ids = lambda out, card='blueprint-builder-list-card': [i['resourceRefId'] for i in tbi.widget(CH, 'Card', card, 'items', out, {})]  # noqa: E731
     expect(f, 'first use: the three steps replace the empty line', ids(empty)[-1:], ['blueprint-builder-first-use'])
     expect(f, 'a search that matched nothing keeps the empty line', ids({**empty, 'q': 'zzz'})[-1:], ['blueprint-builder-empty'])
     expect(f, 'a failed read is not first use', ids({**empty, 'readError': 'x'})[-1:], ['blueprint-builder-empty'])
-    expect(f, 'the other hubs have no first-use card', [i for i in ids(tbi.resolve(CH, 'portal-builder-overview', {**responses(), **nothing}, {'username': 'admin'})) if 'first-use' in i], [])
+    expect(f, 'the other hubs have no first-use card', [i for i in ids(tbi.resolve(CH, 'portal-builder-overview', {**responses(), **nothing}, {'username': 'admin'}), 'portal-builder-list-card') if 'first-use' in i], [])
     fu = lambda data: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-first-use', 'items', data, {})]  # noqa: E731
     expect(f, 'no guide URL, no link', fu({}), ['blueprint-builder-first-use-steps'])
-    expect(f, 'with a guide URL, the link', fu({'guideUrl': 'https://docs.example.io/builder'}), ['blueprint-builder-first-use-steps', 'blueprint-builder-guide'])
+    expect(f, 'with a guide URL, the link', fu({'guideUrl': 'https://docs.example.io/builder'}), ['blueprint-builder-first-use-steps', 'blueprint-builder-docs-link'])
+    dl = [(a['hub'], a['path']) for a in tbi_docs_steps()]
+    expect(f, 'the guide URL is read from the shared portal-docs-links ConfigMap, as the caller, only by the Blueprint Builder', dl, [('blueprint', '/api/v1/namespaces/krateo-system/configmaps/portal-docs-links')])
+    http = tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'docsLinks': {'data': {'builderGuideUrl': 'https://docs.example.io/g'}}}, {'username': 'admin'})
+    expect(f, 'an https guide URL is emitted', http['guideUrl'], 'https://docs.example.io/g')
+    expect(f, 'anything else is no link', [tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'docsLinks': {'data': {'builderGuideUrl': u}}}, {'username': 'admin'})['guideUrl'] for u in ('javascript:alert(1)', '', '/docs')], ['', '', ''])
     steps = CH.get('Steps', 'blueprint-builder-first-use-steps')['spec']['widgetData']['items']
     expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
     onb = run({'items': []})

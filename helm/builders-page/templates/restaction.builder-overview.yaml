@@ -53,6 +53,7 @@ spec:
     {{- include (printf "builders.%sApi" $b.source) $ | nindent 4 }}
     {{- if eq $key "blueprint" }}
     {{- include "builders.blueprintRecordsApi" $ | nindent 4 }}
+    {{- include "builders.docsLinksApi" $ | nindent 4 }}
     {{- end }}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
@@ -287,7 +288,7 @@ spec:
       .
     | {
         builder: $cfg.key,
-        guideUrl: {{ ($.Values.builderGuideUrl | default "") | quote }},
+        guideUrl: ({{ if eq $key "blueprint" }}((.docsLinks // {}) | if type == "object" then (.builderGuideUrl // "") else "" end) | tostring | if test("^https?://") then . else "" end{{ else }}""{{ end }}),
         state: $state,
         stateValid: $stateValid,
         range: $range,

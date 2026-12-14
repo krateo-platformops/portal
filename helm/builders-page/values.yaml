@@ -35,7 +35,7 @@ marketplace:
   liveIndex: true
 
 # @schema
-# description: The URL of the builder guide the Blueprint Builder's first-use state links. Empty: no link is shown. The installer declares it as componentValues['portal'].docs.builderGuideUrl.
+# description: The namespace of the ConfigMap `portal-docs-links` (the portal's release namespace), whose key `builderGuideUrl` the Blueprint Builder's first-use state links when it starts with http:// or https://. Must match the portal chart's release namespace.
 # type: string
 # @schema
-builderGuideUrl: ""
+docsNamespace: krateo-system

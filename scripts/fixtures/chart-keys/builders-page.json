@@ -6,6 +6,9 @@
     "Button/blueprint-builder-compose": {
       "label": "app.builders.blueprint.compose"
     },
+    "Button/blueprint-builder-docs-link": {
+      "label": "app.builders.first-use.guide"
+    },
     "Button/controller-builder-ask": {
       "label": "app.builders.action.ask-agentiko"
     },
@@ -24,6 +27,9 @@
     "Card/blueprint-builder-drafts-card": {
       "headerLeft": "app.builders.drafts.subtitle",
       "title": "app.builders.drafts.title"
+    },
+    "Card/blueprint-builder-first-use": {
+      "title": "app.builders.first-use.title"
     },
     "Card/blueprint-builder-good-card": {
       "title": "app.builders.good.title"
@@ -207,6 +213,17 @@
     "Segmented/portal-builder-range": {
       "ariaLabel": "app.builders.range.aria"
     },
+    "Steps/blueprint-builder-first-use-steps": {
+      "items[0].description": "app.builders.first-use.compose-description",
+      "items[0].eyebrow": "app.builders.first-use.step-1",
+      "items[0].title": "app.builders.first-use.compose",
+      "items[1].description": "app.builders.first-use.publish-description",
+      "items[1].eyebrow": "app.builders.first-use.step-2",
+      "items[1].title": "app.builders.first-use.publish",
+      "items[2].description": "app.builders.first-use.onboard-description",
+      "items[2].eyebrow": "app.builders.first-use.step-3",
+      "items[2].title": "app.builders.first-use.onboard"
+    },
     "Table/blueprint-builder-deliverables": {
       "columns[0].title": "app.builders.column.blueprint",
       "columns[1].title": "app.builders.column.change-request",
@@ -220,13 +237,10 @@
     },
     "Table/blueprint-builder-table": {
       "columns[1].title": "app.builders.column.status",
-      "columns[2].title": "app.builders.column.why",
-      "columns[3].title": "app.builders.column.details",
-      "columns[4].title": "app.builders.column.certification-path",
-      "columns[5].title": "app.builders.column.next-step",
-      "columns[6].title": "app.builders.column.ref",
-      "columns[7].title": "app.builders.column.updated",
-      "columns[8].title": "app.builders.column.merged",
+      "columns[2].title": "app.builders.column.details",
+      "columns[3].title": "app.builders.column.certification-path",
+      "columns[4].title": "app.builders.column.next-step",
+      "columns[5].title": "app.builders.column.updated",
       "rowActions[0].label": "app.builders.step.resume",
       "rowActions[1].label": "app.builders.step.publish",
       "rowActions[2].label": "app.builders.step.install",
