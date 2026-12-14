@@ -1,0 +1,62 @@
+{{/* The signal of ONE alert over the last 24 hours, with its threshold (ALR-3, design caption 3 of the alert page): the count the alert
+     compares, per evaluation window, read from the same ClickHouse the Observability pages read (clickhouse-portal-endpoint, the
+     read-only reader), after the alert itself, both as the caller. Only a count alert whose `where` has the plain shape of
+     _signal.tpl is read; the `where` is a SQL fragment, and a query is never built from one of any other shape.
+
+     OUTPUT  available  true when a series is drawn
+             reason     "" or why not: "metric", "interval", "where" (see _signal.tpl), "failed" (ClickHouse unreadable), "empty"
+             data       [{ t (epoch second of a bucket), v (count), series, slot }], every bucket of the 24 hours, 0 for a quiet one,
+                        the one that holds now `partial`
+             threshold  the alert's threshold, for the dashed line
+             max        a round top for the y axis */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: alert-signal
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: alert
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      path: ${ "/apis/observability.krateo.io/v1alpha1/namespaces/" + .namespace + "/alerts/" + .name }
+      verb: GET
+      continueOnError: true
+      errorKey: alertError
+    - name: series
+      dependsOn:
+        name: alert
+        iterator: |
+          {{- include "alerts.signalDefs" . | nindent 10 }}
+          [ signalPlan | select(.ok) | { q: .q } ]
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: ${ "/?query=" + (.q | @uri) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: seriesError
+  filter: |
+    {{- include "alerts.signalDefs" . | nindent 4 }}
+    . as $in
+    | signalPlan as $plan
+    | ($plan.bucket) as $b
+    | (($in.alert.spec.threshold // null) | if type == "number" then . else null end) as $threshold
+    | ((($in.seriesError // null) != null) or ($plan.ok and (($in.series // null) == null))) as $failed
+    | (reduce (($in.series.data // [])[]) as $r ({}; .[($r.t | tostring)] = (($r.n // 0) | tonumber? // 0))) as $at
+    | (now | floor) as $now
+    | ((($now / $b) | floor) * $b) as $last
+    | ([ range(0; ((86400 / $b) | floor)) as $i | ($last - (((86400 / $b) | floor) - 1 - $i) * $b) as $t
+         | { t: $t, v: ($at[$t | tostring] // 0), series: "Matching", slot: (if $t == $last then "partial" else "ok" end) } ]) as $data
+    | ([ $data[] | .v ] + [ $threshold // 0 ] | max) as $top
+    | { available: ($plan.ok and ($failed | not)),
+        reason: (if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end),
+        data: (if $plan.ok and ($failed | not) then $data else [] end),
+        threshold: $threshold,
+        bucket: $b,
+        max: (if $top <= 0 then 1 else ($top * 1.15 | ceil) end) }

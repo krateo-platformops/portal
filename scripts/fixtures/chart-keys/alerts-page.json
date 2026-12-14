@@ -11,6 +11,15 @@
     ]
   },
   "fields": {
+    "Alert/alert-detail-signal-note": {
+      "description": [
+        "app.alerts.detail.signal-note-failed",
+        "app.alerts.detail.signal-note-interval",
+        "app.alerts.detail.signal-note-metric",
+        "app.alerts.detail.signal-note-where"
+      ],
+      "title": "app.alerts.detail.signal-note-title"
+    },
     "Button/alert-detail-delete": {
       "actions.rest[0].confirmation.message": "app.alerts.detail.delete-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.alerts.detail.delete-confirm-ok",
@@ -83,6 +92,9 @@
     },
     "Card/card-alert-detail-console": {
       "title": "app.alerts.detail.console-title"
+    },
+    "Card/card-alert-detail-signal": {
+      "title": "app.alerts.detail.signal-title"
     },
     "Dropdown/alert-detail-more": {
       "ariaLabel": "app.alerts.detail.more-aria"
