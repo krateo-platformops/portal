@@ -189,17 +189,29 @@ spec:
       errorKey: pagesError
       {{/* A builder preview draft is never a page root, wherever it was listed from: see */}}
       {{/* "AND NO PREVIEW DRAFT" in the header. */}}
-    {{/* THE GROUP ORDER IS STATED (values `nav.groupOrder`), not an accident of each page's nav-order number. The items sort by
-     (group position, nav-order): a group not named there (a page added with a new group) goes after the named ones, in its own nav-order;
-     an entry with no group (a hidden route, no heading) after those. That keeps each group's entries together, which the Menu needs to
-     draw one heading per group, and a new page can no longer land inside another group by picking a number. (No `#` comments inside
-     the filter: it is a folded scalar and a comment would swallow the rest.) */}}
-  filter: >
+      filter: >
         [ .pages.items[]?
           | select(((.metadata.labels // {})["krateo.io/purpose"] // "") != "preview-draft")
           | { metadata: { name: .metadata.name,
                           namespace: .metadata.namespace,
                           annotations: (.metadata.annotations // {}) } } ]
+    {{/* SIDEBAR BADGES (`krateo.io/nav-badge-ref: <namespace>/<restaction-name>`): a page root names a RESTAction that returns `{count}`.
+         Each distinct reference is fetched by its apiserver path, which snowplow resolves IN-PROCESS AS THE CALLER (resolve_inprocess: a
+         single-CR GET of a RESTAction under the caller's identity and the dispatch RBAC gate), so a person who may not run it gets no badge.
+         continueOnError: a refused or failed read costs that badge, never the sidebar. The iterator yields nothing for a root with no
+         reference (zero requests) and never an element without a namespace and a name, so the path is never half-built. A fixed number
+         is the static `krateo.io/nav-badge` annotation. */}}
+    - name: badges
+      dependsOn:
+        name: pages
+        iterator: >-
+          [ ((.pages // [])[] | ((.metadata.annotations // {})["krateo.io/nav-badge-ref"] // "") | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) | split("/") | { ns: .[0], name: .[1] }) ] | unique
+      path: ${ "/apis/templates.krateo.io/v1/namespaces/" + .ns + "/restactions/" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: badgesError
   {{/* LINK-ONLY ENTRIES (`krateo.io/nav-link-only: "true"`) — an entry that is a LINK, not a page.
 
        Every other root here is both at once: its `nav-path` becomes the route AND the sidebar
@@ -231,10 +243,18 @@ spec:
 
        `nav-alias` is suppressed for a link-only root: an alias adds route-only paths to the same
        CONTENT, and a link-only root has none. */}}
+  {{/* THE GROUP ORDER IS STATED (values `nav.groupOrder`), not an accident of each page's nav-order number. The items sort by
+     (group position, nav-order): a group not named there (a page added with a new group) goes after the named ones, in its own nav-order;
+     an entry with no group (a hidden route, no heading) after those. That keeps each group's entries together, which the Menu needs to
+     draw one heading per group, and a new page can no longer land inside another group by picking a number. (No `#` comments inside
+     the filter: it is a folded scalar and a comment would swallow the rest.) */}}
   filter: >
     [ (.pages // [])[]
       | select(((.metadata.annotations // {})["krateo.io/nav-path"] // "") != "")
     ] as $roots
+    | ( [ ((.badges // []) | if type == "array" then . else [.] end)[] | select(type == "object")
+          | { key: ((.metadata.namespace // "") + "/" + (.metadata.name // "")), value: (.status.count // null) }
+          | select((.value | type) == "number" and .value >= 0) ] | from_entries ) as $counts
     | ( [ $roots[]
       | (.metadata.annotations // {}) as $a
       | (.metadata.name) as $root
@@ -250,6 +270,9 @@ spec:
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
           + (if $a["krateo.io/nav-label"] and $a["krateo.io/nav-label-key"] then { labelKey: $a["krateo.io/nav-label-key"] } else {} end)
           + (if $a["krateo.io/nav-icon"]  then { icon:  $a["krateo.io/nav-icon"]  } else {} end)
+          + ( ( if ($a["krateo.io/nav-badge-ref"] // "") != "" then ($counts[$a["krateo.io/nav-badge-ref"]] // null)
+                else (try (($a["krateo.io/nav-badge"] // "") | tonumber) catch null) end ) as $b
+              | if ($b | type) == "number" and $b >= 0 then { badge: $b } else {} end )
           + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end)
           + (if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"] then { groupKey: $a["krateo.io/nav-group-key"] } else {} end) ),
         ( if $linkOnly then empty

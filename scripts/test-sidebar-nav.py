@@ -209,6 +209,37 @@ for _d in tbi.render_portal_and_pages():
         _orders.setdefault(_a.get('krateo.io/nav-order'), []).append(_d['metadata']['name'])
 check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
 
+
+# --- sidebar badges: nav-badge-ref names a RESTAction returning {count}; nav-badge is a fixed number ---------------------
+steps = {x['name']: x for x in ra['spec']['api']}
+check('the pages step keeps its own filter, and the RESTAction has exactly one top-level filter',
+      ('filter' in steps['pages'], isinstance(ra['spec']['filter'], str)), (True, True))
+badge_step = steps['badges']
+check('the badges step depends on pages, and is the caller\'s (no endpointRef, no userAccessFilter)',
+      (badge_step['dependsOn']['name'], 'endpointRef' in badge_step, 'userAccessFilter' in badge_step, badge_step['continueOnError']), ('pages', False, False, True))
+it = badge_step['dependsOn']['iterator']
+def iterate(pages):
+    return json.loads(subprocess.run([JQ, '-c', it], input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
+ref = lambda v: {'metadata': {'annotations': {'krateo.io/nav-badge-ref': v}}}
+check('the iterator: one element per distinct well-formed reference, none for the rest',
+      iterate([ref('krateo-access/access-requests-badge'), ref('krateo-access/access-requests-badge'), ref('no-slash'), ref('A/b'), {'metadata': {}}, ref('')]),
+      [{'ns': 'krateo-access', 'name': 'access-requests-badge'}])
+def badges(roots, resolved):
+    out = run_on({'pages': roots, 'badges': resolved})
+    return {i['path']: i.get('badge') for i in out['items']}
+B = page('page-b', 'krateo-b', path='/b', label='B', badge_ref='krateo-access/access-requests-badge')
+S = page('page-s', 'krateo-s', path='/s', label='S', badge='3')
+N = page('page-n', 'krateo-n', path='/n', label='N')
+env = lambda n, c: {'metadata': {'name': 'access-requests-badge', 'namespace': 'krateo-access'}, 'status': ({'count': c} if c is not None else {})}
+check('a referenced RESTAction\'s count becomes the item\'s badge', badges([B, N], [env(0, 5)]), {'/b': 5, '/n': None})
+check('a single resolved object (one iteration) works as a list does', badges([B], env(0, 2)), {'/b': 2})
+check('a refused or failed read (nothing resolved) means no badge, not an error', badges([B], []), {'/b': None})
+check('a result with no count, or a count that is not a number, means no badge', (badges([B], [env(0, None)]), badges([B], [{'metadata': env(0, 1)['metadata'], 'status': {'count': 'many'}}])), ({'/b': None}, {'/b': None}))
+check('a fixed number is the static annotation', badges([S], []), {'/s': 3})
+check('a zero is a badge too (the frontend decides to hide it)', badges([B], [env(0, 0)]), {'/b': 0})
+check('control: a filter that drops the badge is caught', badges([B], [env(0, 5)]) == {'/b': 5} and
+      run_on({'pages': [B], 'badges': [env(0, 5)]}, expr.replace('{ badge: $b }', '{}'))['items'][0].get('badge') is None, '')
+
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):
     """path -> groupKey, for the items that carry one."""
