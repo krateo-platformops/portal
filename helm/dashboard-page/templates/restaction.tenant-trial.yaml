@@ -6,12 +6,11 @@
 {{/* No ConfigMap = not a trial: the step's error is kept under `trialError`, the filter */}}
 {{/* returns {trial: null} and the card hides itself. */}}
 {{/* */}}
-{{/* LLM CREDIT (selfservice #27): the same ConfigMap may carry `creditState` (active | suspended), `creditReason` */}}
-{{/* (trial_exhausted | monthly_limit), `creditAllowanceUsd`, `creditWindowEnd` and `creditSuspendedUntil`. ONLY while */}}
-{{/* `creditState` is `suspended` the result gains a `credit` key {state, reason, allowanceUsd, suspendedUntil}; */}}
-{{/* otherwise the result is exactly what it was before credit existed. State, reason, allowance and dates, never */}}
-{{/* spend. A standard tenant has no `expiresAt`: `trial` is null and `credit` alone shows the card. The Agentiko */}}
-{{/* rail reads this same RESTAction (frontend `api.TENANT_CREDIT`). */}}
+{{/* LLM CREDIT: read from the tenant's own credit ConfigMap (stage creditCm, below), not from this ConfigMap: tenant-trial keeps only `expiresAt` and */}}
+{{/* `plan`. ONLY while the entry's `state` is `suspended` the result gains a `credit` key {state, reason, allowanceUsd, suspendedUntil}; otherwise */}}
+{{/* the result is exactly what it was before credit existed, plus `creditNote` (absent | refused | unreadable | malformed) when the read failed, so a */}}
+{{/* missing credit row has a stated reason. State, reason, allowance and dates, never spend. A standard tenant has no `expiresAt`: `trial` is null */}}
+{{/* and `credit` alone shows the card. The Agentiko rail reads this same RESTAction (frontend `api.TENANT_CREDIT`). */}}
 {{/* */}}
 {{/* THE CLOCK IS THE BROWSER'S. The card names `expiresAt` as a {ago:<ISO>} token ("Trial ends in 3 days") and decides */}}
 {{/* the rest from two instants this result sends, never from `now`: `expiresAt` (ended from then on) and `warnFrom`, */}}
@@ -34,6 +33,15 @@ spec:
     verb: GET
     continueOnError: true
     errorKey: trialError
+  {{/* THE LLM CREDIT is no longer read from tenant-trial's credit* keys (that ConfigMap keeps only expiresAt and plan). It is the tenant's own credit
+       entry, which the parent keeps in this tenant's host namespace and vcluster `fromHost` mirrors read-only into the child: a ConfigMap holding ONLY
+       this tenant's entry, as JSON in one data key (the llm-credit-state entry: state, reason, allowanceUsd, windowEnd, suspendedUntil). No cross-cluster
+       call and no Secret. PLACEHOLDER NAMES until acmp sends the exact object: ConfigMap `tenant-credit`, key `credit`. */}}
+  - name: creditCm
+    path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/tenant-credit
+    verb: GET
+    continueOnError: true
+    errorKey: creditError
   filter: |
     def usd: (tonumber? // null) | if . == null or . < 0 then null
       else (. * 100 | round) as $c
@@ -52,12 +60,22 @@ spec:
              }
            end
        end) as $trial
-    | (if $d.creditState != "suspended" then null
+    | ((.creditCm.data // {}).credit // "") as $craw
+    | (if ($craw | type) == "string" and $craw != "" then (try ($craw | fromjson) catch null) else null end) as $ce
+    | (if ($ce | type) == "object" then $ce else null end) as $e
+    | ((.creditError // []) | if type == "array" then . else [.] end | map(select(type == "object") | .code) | .[0]) as $ecode
+    | (if $e != null then null
+       elif $craw != "" then "malformed"
+       elif $ecode == 403 then "refused"
+       elif $ecode == 404 then "absent"
+       elif $ecode != null then "unreadable"
+       else null end) as $creditNote
+    | (if $e == null or $e.state != "suspended" then null
        else {
            state: "suspended",
-           reason: ($d.creditReason // ""),
-           allowanceUsd: ($d.creditAllowanceUsd | usd),
-           suspendedUntil: (if $d.creditReason == "monthly_limit" then (($d.creditSuspendedUntil | instant) // ($d.creditWindowEnd | instant)) else null end)
+           reason: ($e.reason // ""),
+           allowanceUsd: ($e.allowanceUsd | usd),
+           suspendedUntil: (if $e.reason == "monthly_limit" then (($e.suspendedUntil | instant) // ($e.windowEnd | instant)) else null end)
          }
        end) as $credit
-    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end)
+    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end)
