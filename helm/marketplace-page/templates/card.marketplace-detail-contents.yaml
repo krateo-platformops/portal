@@ -33,10 +33,23 @@ spec:
       expression: >-
         ${ (.contents.state // "none") as $s
         | if $s == "known" then [ { resourceRefId: "list-marketplace-detail-contents" }, { resourceRefId: "paragraph-marketplace-detail-contents-foot" } ]
+        elif (.createsKnown // false) then [ { resourceRefId: "list-marketplace-detail-creates" }, { resourceRefId: "paragraph-marketplace-detail-creates-foot" } ]
         elif $s == "unknown" then [ { resourceRefId: "paragraph-marketplace-detail-contents-title-unknown" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" }, { resourceRefId: "paragraph-marketplace-detail-contents-hint" } ]
         else [ { resourceRefId: "paragraph-marketplace-detail-contents-title-none" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" } ] end }
   resourcesRefs:
     items:
+      - id: list-marketplace-detail-creates
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-detail-creates
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: paragraph-marketplace-detail-creates-foot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-creates-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: list-marketplace-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-marketplace-detail-contents
