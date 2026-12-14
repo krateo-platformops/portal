@@ -64,10 +64,12 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: objectError
-    {{/* 3) The kinds that OWN the object (metadata.ownerReferences), resolved to a plural so each can be a link:
-         discovery of each owner's group/version (the APIResourceList carries kind and plural). Nothing is read for an
-         object with no owner. Discovery paths name no resource, so fetchablePath accepts them (no Secret can be
-         reached); continueOnError: an owner whose discovery fails is shown without a link, never as an error. */}}
+    {{/* 3) THE OWNER CHAIN (RES-2): the kinds that own the object (metadata.ownerReferences), then each owner read as an object to
+         find ITS owner, up to three levels (a ReplicaSet, its Deployment, its Composition). Per level a discovery step resolves
+         the owner's group/version to a plural (so each can be a link) and a read step fetches the owner. Discovery paths name no
+         resource, and the reads go through fetchableTarget like every data-driven step, so a Secret can never be named; each
+         step is continueOnError: an owner that cannot be resolved or read ends the chain there, it is never an error. Nothing is
+         read for an object with no owner. */}}
     - name: ownerDisco
       dependsOn:
         name: object
@@ -81,6 +83,40 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: ownerDiscoError
+{{- range $i, $lv := list (dict "get" "owner1" "from" "object" "disco" (list "ownerDisco") "next" "ownerDisco1") (dict "get" "owner2" "from" "owner1" "disco" (list "ownerDisco" "ownerDisco1") "next" "ownerDisco2") }}
+    - name: {{ $lv.get }}
+      dependsOn:
+        name: {{ if eq $lv.get "owner1" }}ownerDisco{{ else }}ownerDisco1{{ end }}
+        iterator: |
+          {{- include "portal.fetchableDefs" $ | nindent 10 }}
+          ([ {{ range $j, $d := $lv.disco }}{{ if $j }}, {{ end }}(.{{ $d }} // empty){{ end }} | [ . ] | flatten | .[] | objects | select(.kind == "APIResourceList") ]) as $lists
+          | ([ (.{{ $lv.from }} // empty) | [ . ] | flatten | .[] | objects | select((.metadata.name // "") != "") ]) as $objs
+          | [ $objs[] | . as $o | (.metadata.ownerReferences // [])[] | (.apiVersion // "" | tostring) as $av | (.kind // "") as $k | (.name // "") as $nm
+              | ([ $lists[] | select(.groupVersion == $av) | .resources[]? | select((.kind // "") == $k and ((.name // "") | contains("/") | not)) ] | first) as $r
+              | select($r != null and $nm != "" and ($r.namespaced == false or ($o.metadata.namespace // "") != ""))
+              | ($av | if contains("/") then "/apis/" + . else "/api/" + . end) as $base
+              | { path: (if $r.namespaced == false then $base + "/" + $r.name + "/" + $nm else $base + "/namespaces/" + $o.metadata.namespace + "/" + $r.name + "/" + $nm end) }
+              | (.path | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" $ }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: {{ $lv.get }}Error
+    - name: {{ $lv.next }}
+      dependsOn:
+        name: {{ $lv.get }}
+        iterator: |
+          {{- include "portal.fetchableDefs" $ | nindent 10 }}
+          ([ (.{{ $lv.get }} // empty) | [ . ] | flatten | .[] | objects | (.metadata.ownerReferences // [])[] | (.apiVersion // "" | tostring) | select(. != "") ] | unique) as $avs
+          | [ $avs[] | { path: (if contains("/") then "/apis/" + . else "/api/" + . end) } | (.path | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" $ }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: {{ $lv.next }}Error
+{{- end }}
     {{/* 4) EVENTS about this object (RES-3): the events of its namespace as the CALLER (an apiserver refusal lands in eventsError and
          the page says so, it is not "no events"), narrowed to the object below. The list is read per namespace, not with a field
          selector: snowplow's list dispatch does not guarantee query-parameter passthrough. Namespaced kinds only; `events` is on
@@ -141,20 +177,31 @@ spec:
                 elif (((if ($g == "" or $g == "core") then "/api/" else "/apis/" + $g + "/" end) + (.version // "v1") + "/" + $pl) | fetchablePath | not) then "notread"
                 else "notfound" end),
         stateParams: { kind: $kind, name: (.name // ""), namespace: (.namespace // ""), plural: $pl },
-        namespaceHref: (if $nsd and (($o.metadata.namespace // (.namespace // "")) != "") and (($o.metadata.name // "") != "") then ("/compositions?namespace=" + (($o.metadata.namespace // (.namespace // "")) | @uri)) else "" end),
-        # THE OWNERS the object names (ownerReferences), each a link when its plural is known: a composition to its page,
-        # any other kind to this page for the owner (the namespace of the object: owners of a namespaced object live in
-        # it, and a cluster-scoped owner is linked with the `cluster` namespace the route uses).
-        owners: (([ (.ownerDisco // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIResourceList") ]) as $lists
-                 | [ ($o.metadata.ownerReferences // [])[] | select((.kind // "") != "" and (.name // "") != "")
-                     | (.apiVersion // "") as $av | ($av | if contains("/") then split("/") else ["", .] end) as $gv
-                     | (.kind // "") as $k | (.name // "") as $nm
+        namespaceHref: (if $nsd and (($o.metadata.namespace // (.namespace // "")) != "") then ("/compositions?namespace=" + (($o.metadata.namespace // (.namespace // "")) | @uri)) else "" end),
+        # THE OWNERS the object names (ownerReferences), each a link when its plural is known: a composition to its page, any
+        # other kind to this resource page. Then the chain above the FIRST owner, up to two more levels (ownerDisco1/owner1,
+        # ownerDisco2/owner2): the owner's own owner, and its owner. An ancestor's label starts with an arrow (→, owned by the row above), so no text needs translating.
+        owners: (([ ((.ownerDisco // empty), (.ownerDisco1 // empty), (.ownerDisco2 // empty)) | [ . ] | flatten | .[] | objects | select(.kind == "APIResourceList") ]) as $lists
+                 | ([ (.owner1 // empty) | [ . ] | flatten | .[] | objects | select((.metadata.name // "") != "") ]) as $o1
+                 | ([ (.owner2 // empty) | [ . ] | flatten | .[] | objects | select((.metadata.name // "") != "") ]) as $o2
+                 | def link($ref; $ns):
+                     ($ref.apiVersion // "") as $av | ($av | if contains("/") then split("/") else ["", .] end) as $gv
+                     | ($ref.kind // "") as $k | ($ref.name // "") as $nm
                      | ([ $lists[] | select(.groupVersion == $av) | .resources[]? | select((.kind // "") == $k and ((.name // "") | contains("/") | not)) ] | first) as $r
-                     | ($r.namespaced) as $ons
                      | { kind: $k, name: $nm, label: ($k + " " + $nm),
                          href: (if $r == null then ""
-                                elif $gv[0] == "composition.krateo.io" then ("/compositions/" + (($o.metadata.namespace // "") | @uri) + "/" + ($nm | @uri) + "?apiVersion=" + ($av | @uri) + "&kind=" + ($k | @uri))
-                                else ("/resources/" + (if $ons == false then "cluster" else (($o.metadata.namespace // "") | @uri) end) + "/" + (if $gv[0] == "" then "core" else ($gv[0] | @uri) end) + "/" + ($gv[1] | @uri) + "/" + ($r.name | @uri) + "/" + ($nm | @uri)) end) } ]),
+                                elif $gv[0] == "composition.krateo.io" then ("/compositions/" + ($ns | @uri) + "/" + ($nm | @uri) + "?apiVersion=" + ($av | @uri) + "&kind=" + ($k | @uri))
+                                else ("/resources/" + (if $r.namespaced == false then "cluster" else ($ns | @uri) end) + "/" + (if $gv[0] == "" then "core" else ($gv[0] | @uri) end) + "/" + ($gv[1] | @uri) + "/" + ($r.name | @uri) + "/" + ($nm | @uri)) end) };
+                   def firstref: ((.metadata.ownerReferences // []) | (map(select(.controller == true)) + .) | first // null);
+                   def ownerobj($objs; $ref): ([ $objs[] | select(.kind == $ref.kind and .metadata.name == $ref.name) ] | first // null);
+                 ([ ($o.metadata.ownerReferences // [])[] | select((.kind // "") != "" and (.name // "") != "") | link(.; ($o.metadata.namespace // "")) ]) as $direct
+                 | (($o | firstref) as $r0 | if $r0 == null then null else ownerobj($o1; $r0) end) as $p1
+                 | (if $p1 == null then null else ($p1 | firstref) end) as $r1
+                 | (if $r1 == null then null else link($r1; ($p1.metadata.namespace // "")) | .label = "→ " + .label end) as $l2
+                 | (if $r1 == null then null else ownerobj($o2; $r1) end) as $p2
+                 | (if $p2 == null then null else ($p2 | firstref) end) as $r2
+                 | (if $r2 == null then null else link($r2; ($p2.metadata.namespace // "")) | .label = "→ " + .label end) as $l3
+                 | $direct + [ $l2, $l3 | select(. != null) ]),
         # THE EVENTS of this object, newest first, at most ten: the namespace's events narrowed by the involved object's kind and
         # name (and uid when both carry one). `eventsState`: read (a list, possibly empty), denied (a 403 code) or unread.
         events: (([ (.events // empty) | [ . ] | flatten | .[] | objects | (.items // [])[] ]) as $all

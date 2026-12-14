@@ -55,6 +55,13 @@
       "subTitle": "app.resources.state.notread-sub",
       "title": "app.resources.state.notread-title"
     },
+    "Table/resource-detail-conditions": {
+      "columns[0].title": "app.resources.conditions.type",
+      "columns[1].title": "app.resources.conditions.status",
+      "columns[2].title": "app.resources.conditions.reason",
+      "columns[3].title": "app.resources.conditions.message",
+      "columns[4].title": "app.resources.conditions.since"
+    },
     "Table/table-resource-detail-events": {
       "columns[0].title": "app.resources.events.when",
       "columns[1].title": "app.resources.events.type",

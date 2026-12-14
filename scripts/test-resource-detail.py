@@ -219,17 +219,34 @@ def owner_checks(docs, program, failures):
            ('Unlisted x', '')])
     check('no owners, no list', jq(program, found())['owners'], [])
     check('an owner whose discovery failed is a label without a link', [o['href'] for o in jq(program, {**owned, 'ownerDisco': []})['owners']], ['', '', '', ''])
+    # The chain above the first owner (ReplicaSet -> Deployment -> WebApp, two more levels).
+    chain = found()
+    chain['object']['metadata']['ownerReferences'] = [{'apiVersion': 'apps/v1', 'kind': 'ReplicaSet', 'name': 'rs1', 'controller': True}]
+    gv = lambda g, res: {'kind': 'APIResourceList', 'groupVersion': g, 'resources': res}  # noqa: E731
+    chain['ownerDisco'] = [gv('apps/v1', [{'name': 'replicasets', 'kind': 'ReplicaSet', 'namespaced': True}, {'name': 'deployments', 'kind': 'Deployment', 'namespaced': True}])]
+    chain['owner1'] = [{'kind': 'ReplicaSet', 'metadata': {'name': 'rs1', 'namespace': 'team-alpha', 'ownerReferences': [{'apiVersion': 'apps/v1', 'kind': 'Deployment', 'name': 'dep1', 'controller': True}]}}]
+    chain['ownerDisco1'] = []
+    chain['owner2'] = [{'kind': 'Deployment', 'metadata': {'name': 'dep1', 'namespace': 'team-alpha', 'ownerReferences': [{'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'name': 'web1'}]}}]
+    chain['ownerDisco2'] = [gv('composition.krateo.io/v1-4-2', [{'name': 'webapps', 'kind': 'WebApp', 'namespaced': True}])]
+    check('the chain above the first owner', [(o['label'], o['href']) for o in jq(program, chain)['owners']],
+          [('ReplicaSet rs1', '/resources/team-alpha/apps/v1/replicasets/rs1'), ('\u2192 Deployment dep1', '/resources/team-alpha/apps/v1/deployments/dep1'),
+           ('\u2192 WebApp web1', '/compositions/team-alpha/web1?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp')])
+    check('an owner that could not be read ends the chain', [o['label'] for o in jq(program, {**chain, 'owner1': []})['owners']], ['ReplicaSet rs1'])
+    rsteps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    check('the chain steps run in order', [(a['name'], a['dependsOn']['name']) for a in rsteps if a['name'].startswith('owner')],
+          [('ownerDisco', 'object'), ('owner1', 'ownerDisco'), ('ownerDisco1', 'owner1'), ('owner2', 'ownerDisco1'), ('ownerDisco2', 'owner2')])
     check('the namespace links to Compositions', out['namespaceHref'], '/compositions?namespace=team-alpha')
     check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
     check('found', out['state'], 'found')
-    check('nothing read has no namespace link', jq(program, req())['namespaceHref'], '')
+    check('nothing read still links the route\'s namespace', jq(program, req())['namespaceHref'], '/compositions?namespace=other-team')
     header = [d for d in docs if d.get('kind') == 'PageHeader' and d['metadata']['name'] == 'resource-detail-page-header'][0]
     hexpr = [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     ids = lambda data: [i['resourceRefId'] for i in jq(hexpr, data)]  # noqa: E731
     check('header: read, namespaced', ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-namespace', 'resource-detail-ask-agentiko'])
     check('header: read, cluster-scoped', ids({'state': 'found', 'namespaceHref': ''}), ['resource-detail-ask-agentiko'])
     for st in ('notfound', 'forbidden', 'notread'):
-        check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
+        check(f'header: {st} -> Ask Agentiko is the disabled one, the namespace is the way out', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-namespace', 'resource-detail-ask-agentiko-off'])
+        check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
     check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
@@ -275,8 +292,11 @@ def events_checks(docs, program, failures):
     check('page: events present', pids({'state': 'found', 'events': [{}]})[-2:], ['card-resource-detail-events', 'card-resource-detail-manifest'])
     check('page: denied says so', pids({'state': 'found', 'eventsState': 'denied'})[-2:], ['alert-resource-detail-events-note', 'card-resource-detail-manifest'])
     check('page: none, nothing', 'card-resource-detail-events' in pids({'state': 'found', 'eventsState': 'read'}) or 'alert-resource-detail-events-note' in pids({'state': 'found', 'eventsState': 'read'}), False)
-    cond = [d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'resource-detail-conditions'][0]['spec']['widgetData']['itemTemplate']
-    check('the conditions list shows reason with message and a relative since', (cond['subPrimaryText'], cond['subSecondaryText'], cond['formats']), ('{detail}', '{since}', {'subSecondaryText': 'relative'}))
+    table = [d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'resource-detail-conditions'][0]['spec']
+    check('the conditions table has the five columns of the board', [c['valueKey'] for c in table['widgetData']['columns']], ['type', 'status', 'reason', 'message', 'since'])
+    cexpr = [e for e in table['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression'].strip()[2:-1]
+    crow = jq(cexpr, {'conditions': [{'type': 'Available', 'status': 'False', 'reason': 'R', 'message': 'M', 'since': '2026-12-13T09:18:00Z', 'state': 'failed'}]})
+    check('a row: message, and since as a relative time', ([c['stringValue'] for c in crow[0]], crow[0][4].get('format')), (['Available', 'False', 'R', 'M', '2026-12-13T09:18:00Z'], 'relative'))
     steps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
     check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
 
