@@ -61,7 +61,7 @@ def main():
             print(f'FAIL {what}: got {got!r}, want {want!r}')
     page = program(docs, 'Flex', 'page-composition-detail', 'items')
     base = {'placement': {'show': False}, 'access': {'visible': False}}
-    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'policy': 'Manual', 'approved': False, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
+    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'policy': 'Manual', 'approved': False, 'mayApprove': True, 'moves': 3, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
     ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
     check('page: behind, the card follows the status row', ids(up()), ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-upgrade', 'composition-detail-tabs'])
     check('page: not behind, no card', 'composition-detail-upgrade' in ids(up(behind=False)), False)
@@ -84,6 +84,16 @@ def main():
     btn = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'composition-detail-upgrade-button')
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
+    # THE GUARDS: the approval moves every composition of the blueprint.
+    check('card: a caller who may not patch the definition sees the reason above a disabled button', cids(up(mayApprove=False)), ['composition-detail-upgrade-text', 'composition-detail-upgrade-denied', 'composition-detail-upgrade-button'])
+    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), (['composition-detail-upgrade-text', 'composition-detail-upgrade-button'],) * 2)
+    dis = lambda data: run(program(docs, 'Button', 'composition-detail-upgrade-button', 'disabled'), data)  # noqa: E731
+    check('button: disabled only on an explicit no from the access review', (dis(up(mayApprove=False)), dis(up(mayApprove=True)), dis(up(mayApprove=None))), (True, False, False))
+    conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']
+    check('confirmation: the blueprint is typed, and the dialog names it, the version and how many move',
+          (conf['typeToConfirm'], conf['titleParams'], conf['messageParams']), ({'value': 'bp'}, {'blueprint': 'bp', 'target': '1.4.0'}, {'blueprint': 'bp', 'target': '1.4.0', 'count': 3}))
+    check('confirmation: the words are catalog keys', (conf['titleKey'], conf['messageKey'], conf['okLabelKey']),
+          ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
     # The fallback graph (no architecture ConfigMap): a node per managed resource, grouped by API group, no edges, exceptions only when not healthy.
