@@ -32,6 +32,17 @@ spec:
       subSecondaryText: '{target}'
       description: '{body}'
       cardCta: '{cta}'
+      rowActions:
+      - actionId: open-pr
+        label: Open change request
+        labelKey: app.reviews.open-pr.label
+        type: primary
+        visibleWhenKey: canDecide
+      - actionId: reject
+        label: Reject
+        labelKey: app.reviews.reject.label
+        type: default
+        visibleWhenKey: canDecide
       navigateTo: '/reviews/proposals/{name}'
       color:
         value: '{phase}'
@@ -42,9 +53,39 @@ spec:
           Rejected: gray
           Failed: red
         default: gray
+    actions:
+      openDrawer:
+      - id: open-pr
+        type: openDrawer
+        resourceRefId: review-open-pr
+        title: Open a change request
+        titleKey: app.reviews.open-pr.drawer-title
+        size: large
+        extras:
+          name: name
+      - id: reject
+        type: openDrawer
+        resourceRefId: review-reject
+        title: Reject this proposal
+        titleKey: app.reviews.reject.drawer-title
+        size: default
+        extras:
+          name: name
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .cards // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: review-open-pr
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-open-pr
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-reject
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

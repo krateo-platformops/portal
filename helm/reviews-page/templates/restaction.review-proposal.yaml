@@ -151,10 +151,13 @@ spec:
                   elif $ph == "Superseded" then "Superseded before a decision"
                   else "Not decided" end) }
             ] + (if $claim != null then [
-              { label: "Change request", value: ($claimName + " · branch " + ($claim.spec.branch // $branch)
-                  + (if $pr == null then " · not opened yet"
-                     else " · #" + (($pr.status.number // 0) | tostring) + " " + ($pr.status.state // "pending")
-                          + (if ($pr.status.html_url // "") != "" then " · " + $pr.status.html_url else "" end) end)) } ] else [] end)
+              {{/* The change request is a link (href: the pull request's page, opened in a new tab) and says in words where it is. */}}
+              { label: "Change request",
+                value: (if $pr == null then ($claimName + " · branch " + ($claim.spec.branch // $branch) + " · not opened yet")
+                        else ("Change request #" + (($pr.status.number // 0) | tostring) + (if $repo != "" then " in " + $repo else "" end)
+                              + " · " + ({ "open": "waiting for its merge", "merged": "merged", "closed": "closed without merging" }[($pr.status.state // "")] // "being opened")
+                              + " · branch " + ($claim.spec.branch // $branch)) end) }
+              + (if $pr != null and (($pr.status.html_url // "") | startswith("https://")) then { href: $pr.status.html_url } else {} end) ] else [] end)
                + (if ($p.status.error // "") != "" then [ { label: "Error", value: $p.status.error } ] else [] end)),
             format: $fmt,
             changeMeta: ("format: " + $fmt + " · " + (($content | utf8bytelength) | tostring) + " bytes"),
