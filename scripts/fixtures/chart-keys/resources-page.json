@@ -15,8 +15,8 @@
       "label": "app.resources.ask-agentiko.label"
     },
     "Button/resource-detail-ask-agentiko-off": {
-      "label": "app.resources.ask-agentiko.label",
-      "tooltip": "app.resources.ask-agentiko.nothing-read"
+      "disabledReason": "app.resources.ask-agentiko.nothing-read",
+      "label": "app.resources.ask-agentiko.label"
     },
     "Button/resource-detail-back": {
       "label": "app.resources.state.back"
