@@ -49,6 +49,7 @@
       "app.agents.chip.registered",
       "app.agents.chip.specialists",
       "app.agents.chip.summary",
+      "app.agents.header.subtitle",
       "app.agents.stat.agents",
       "app.agents.stat.agents-detail",
       "app.agents.stat.attention-detail",
@@ -300,6 +301,7 @@
       "title": "app.agents.create.title"
     },
     "PageHeader/agents-page-header": {
+      "subtitle": [],
       "title": "app.agents.header.title"
     },
     "PageHeader/agents-policies-page-header": {
@@ -343,6 +345,11 @@
     },
     "Paragraph/agents-topology-title": {
       "text": "app.agents.topology.heading"
+    },
+    "PieChart/agents-health": {
+      "legendLabels[0].label": "app.agents.health.healthy",
+      "legendLabels[1].label": "app.agents.health.awaiting",
+      "legendLabels[2].label": "app.agents.health.attention"
     },
     "Select/agents-kind": {
       "label": "app.agents.filter.kind-label",
