@@ -1,19 +1,19 @@
-{{/* Host for the gateway-registration Alert. A Card, and the reason is a CRD fact rather than a */}}
-{{/* preference: `alerts` is absent from the flexes v1beta1 widgetData.allowedResources enum (checked */}}
-{{/* on krateo-057 — the enum is barcharts…yamlviewers, no alerts), so page-agent-detail cannot host */}}
-{{/* the Alert directly, while cards v1beta1 declares no allowedResources at all and Card.tsx renders */}}
-{{/* every items[] child through WidgetRenderer with no kind check. Same construction as */}}
-{{/* agent-create-gateway-card, which used to host the sibling pre-flight warning on /agents/new. */}}
+{{/* Host for the registration journey (steps.agent-detail-journey): Created, Registered at the gateway, */}}
+{{/* Reachable, with the Copy request button under the middle step. A Card, and the reason is a CRD fact */}}
+{{/* rather than a preference: `steps` is absent from the flexes v1beta1 widgetData.allowedResources enum, */}}
+{{/* so page-agent-detail cannot host it directly, while cards v1beta1 declares no allowedResources at all */}}
+{{/* and Card.tsx renders every items[] child through WidgetRenderer with no kind check. */}}
 {{/* */}}
-{{/* `borderless`, unlike every other card on this page: the Alert inside already draws its own red */}}
-{{/* panel, and an outlined card around it renders a box in a box. The eyebrow title is what keeps it */}}
-{{/* reading as a section of the page rather than a floating toast. */}}
+{{/* It stands where the red gateway alert stood and under the same gate (sections.registration, true only */}}
+{{/* for a PROVEN break), so a registered agent's page is unchanged. A new agent is in this state until a */}}
+{{/* platform admin registers it, which is expected, not a fault: the journey says so, and a half-done */}}
+{{/* registration is the only step drawn as an error. */}}
 {{/* */}}
-{{/* No apiRef — this Card is pure structure; the Alert under it resolves everything. It still declares */}}
-{{/* keyExtras, because the F6 guard keys on the extras a widget RECEIVES, not on whether it uses them: */}}
-{{/* a widget on /agents/{namespace}/{name} that does not declare them is served but never cached */}}
-{{/* (scripts/lint-keyextras.py fails the build on exactly this, as it did for the first draft of this */}}
-{{/* file). Same as its sibling card-agent-detail-identity. */}}
+{{/* `borderless`, unlike every other card on this page: the eyebrow title keeps it reading as a section of */}}
+{{/* the page. */}}
+{{/* */}}
+{{/* No apiRef: this Card is pure structure. It still declares keyExtras, because the F6 guard keys on the */}}
+{{/* extras a widget RECEIVES, not on whether it uses them (scripts/lint-keyextras.py). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,12 +25,12 @@ spec:
   {{/* F6 (snowplow#130): the route params this widget's resolution varies by. */}}
   keyExtras: [name, namespace]
   widgetData:
-    title: Reachability
-    titleKey: app.agents.detail.reachability-title
+    title: Getting this agent ready
+    titleKey: app.agents.journey.title
     titleVariant: eyebrow
     variant: borderless
     items:
-      - resourceRefId: agent-detail-registration
+      - resourceRefId: agent-detail-journey
       - resourceRefId: agent-detail-registration-technical
   resourcesRefs:
     items:
@@ -40,9 +40,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: collapses
         verb: GET
-      - id: agent-detail-registration
+      - id: agent-detail-journey
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: agent-detail-registration
+        name: agent-detail-journey
         namespace: {{ $.Values.namespace }}
-        resource: alerts
+        resource: steps
         verb: GET

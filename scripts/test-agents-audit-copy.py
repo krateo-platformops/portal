@@ -211,8 +211,37 @@ out = jq(det, dict(base, **good))
 check('detail (registered): no alert', out['registration']['broken'], False)
 check('detail (registered): Identity keeps "Reachable at"', 'Reachable at' in rows(out), True)
 card = named(docs, 'Card', 'card-agent-detail-registration')['spec']['widgetData']
-check('detail: the alert is followed by the collapsed technical panel', [i['resourceRefId'] for i in card['items']],
-      ['agent-detail-registration', 'agent-detail-registration-technical'])
+check('detail: the journey is followed by the collapsed technical panel', [i['resourceRefId'] for i in card['items']],
+      ['agent-detail-journey', 'agent-detail-registration-technical'])
+check('detail: the red registration alert is gone', has(docs, 'Alert', 'agent-detail-registration'), False)
+
+# --- The registration journey (AGT-1): Created / Registered at the gateway / Reachable --------------------------
+journey = named(docs, 'Steps', 'agent-detail-journey')
+steps = lambda o: jq(template(journey, 'items'), o)
+cur = lambda o: jq(template(journey, 'current'), o)
+for label, gw, want_reg, want_status in (
+        ('no route, no Allow', cases['no route, no Allow'], 'waiting', 'process'),
+        ('route, no Allow', cases['route, no Allow'], 'partial', 'error'),
+        ('Allow, no route', cases['Allow, no route'], 'partial', 'error')):
+    out = jq(det, dict(base, **gw))
+    check(f'journey ({label}): registered is {want_reg}', out['journey']['registered'], want_reg)
+    check(f'journey ({label}): awaiting only when the gateway holds nothing', out['journey']['awaiting'], want_reg == 'waiting')
+    items = steps(out)
+    check(f'journey ({label}): three steps, in order', [i['title'] for i in items], ['Created', 'Registered at the gateway', 'Reachable'])
+    check(f'journey ({label}): Created is done, the middle step is {want_status}, Reachable waits', [i['status'] for i in items], ['finish', want_status, 'wait'])
+    check(f'journey ({label}): the copy button sits under the middle step', items[1].get('resourceRefId'), 'agent-detail-copy-request')
+    check(f'journey ({label}): the wait is neither red nor a header pill in a warning colour', (out['statusLabel'], out['statusColor']) == ('Awaiting registration', 'gray') if want_reg == 'waiting' else out['statusColor'] != 'gray', True)
+    check(f'journey ({label}): the request names the agent, its host and who acts', all(w in out['journey']['request'] for w in ('"k8s-agent"', 'x-kagent-host: k8s-agent.krateo-system', 'agent-card', 'extraSubAgents')), True)
+out = jq(det, dict(base, **good))
+check('journey (registered): both gateway steps are done', (out['journey']['registered'], out['journey']['reachable']), ('done', 'done'))
+check('journey (registered): the header says Ready, not Awaiting registration', out['statusLabel'], 'Ready')
+check('journey (registered): no step carries the copy button', [i.get('resourceRefId') for i in steps(out)], [None, None, None])
+btn = named(docs, 'Button', 'agent-detail-copy-request')
+check('journey: the copy button copies the request built server-side',
+      jq(template(btn, 'actions'), {'journey': {'request': 'ask'}}), {'copy': [{'id': 'copy-request', 'type': 'copy', 'text': 'ask'}]})
+form = named(docs, 'Form', 'agent-create')['spec']['widgetData']['actions']['rest'][0]
+check('create: success lands on the new agent page, not the inventory',
+      jq(form['onSuccessNavigateTo'][2:-1], {'json': {'metadata': {'namespace': 'krateo-agents', 'name': 'my-agent'}}}), '/agents/krateo-agents/my-agent')
 check('detail: the technical panel starts closed', named(docs, 'Collapse', 'agent-detail-registration-technical')['spec']['widgetData']['defaultActiveKey'], [])
 
 # --- Topology: informational, a name, no jargon -------------------------------------------------------

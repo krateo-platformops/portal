@@ -1,0 +1,65 @@
+{{/* "Getting <agent> ready": the three things that happen to a new agent, in order. Created (always done:
+     the page exists because the Agent does), Registered at the gateway (a platform admin's step), Reachable
+     (follows from it). Until the second is done every call to the agent is refused, and nothing on this page
+     said so in a way a person who has just pressed Create could act on: the red alert named a fault, but
+     this is the normal state of a new agent. It replaces that alert in card-agent-detail-registration and is
+     rendered by the same gate (sections.registration), so a registered agent's page does not change.
+
+     Every state is computed in restaction.agent-detail (.journey): the widget places it. Waiting is
+     `process`, not `error`: nothing has failed. A HALF-done registration (a route without an Allow rule, or
+     the reverse) stays `error` and carries the finding's own sentence. The "Copy request for your platform
+     admin" button sits under the second step, where the wait is; it is the only action, because registering
+     is not something this portal can do (the gateway policy lives in a chart it cannot write).
+
+     Age is not drawn here: snowplow caches this result and an age computed here would freeze. The
+     Identity card's Created row is written by the browser and says it. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-journey
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: vertical
+    size: small
+    current: 1
+    allowedResources:
+    - buttons
+    items: []
+  widgetDataTemplate:
+    - forPath: current
+      expression: '${ if ((.journey // {}).registered // "") == "done" then 2 else 1 end }'
+    - forPath: items
+      expression: >-
+        ${ (.journey // {}) as $j
+        | (.namespace // "") as $ns
+        | [ { title: "Created", titleKey: "app.agents.journey.created", status: "finish",
+              description: ("In namespace " + $ns + "."), descriptionKey: "app.agents.journey.created-detail", descriptionParams: { namespace: $ns } },
+            ( if ($j.registered // "") == "waiting"
+              then { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "process",
+                     description: "Waiting. A platform admin adds the agent's route and an Allow rule in the gateway policy. Until then every call to it is refused.",
+                     descriptionKey: "app.agents.journey.registered-waiting",
+                     resourceRefId: "agent-detail-copy-request" }
+              elif ($j.registered // "") == "partial"
+              then { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "error",
+                     description: ((.registration // {}).detail // ""),
+                     resourceRefId: "agent-detail-copy-request" }
+              else { title: "Registered at the gateway", titleKey: "app.agents.journey.registered", status: "finish" } end ),
+            { title: "Reachable", titleKey: "app.agents.journey.reachable",
+              status: ( if ($j.reachable // "") == "done" then "finish" else "wait" end ),
+              description: ( if ($j.reachable // "") == "done" then "" else "Checked automatically once it is registered." end ),
+              descriptionKey: ( if ($j.reachable // "") == "done" then "" else "app.agents.journey.reachable-pending" end ) } ] }
+  resourcesRefs:
+    items:
+    - id: agent-detail-copy-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-copy-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

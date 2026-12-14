@@ -1,0 +1,34 @@
+{{/* "Copy request for your platform admin": puts a ready-made, plain-text request on the clipboard, so the
+     person who created the agent does not have to work out what to ask for. The text is built in
+     restaction.agent-detail (.journey.request) from the agent's own name and namespace: the header the
+     gateway routes on and the two Allow rules (calls, agent card) it needs.
+
+     The `copy` action is the frontend's (FE-D5, krateo-platformops/frontend#1092). It has no server side:
+     the portal does not write the gateway policy and does not send the request anywhere. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-copy-request
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy request for your platform admin
+    labelKey: app.agents.journey.copy-request
+    size: small
+    clickActionId: copy-request
+    actions:
+      copy:
+        - id: copy-request
+          type: copy
+          text: ""
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { copy: [ { id: "copy-request", type: "copy", text: ((.journey // {}).request // "") } ] } }'
+  resourcesRefs:
+    items: []
