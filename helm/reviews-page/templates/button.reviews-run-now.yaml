@@ -47,7 +47,7 @@ spec:
          would run beside it. The state is read when the page is fetched; a successful write
          refetches the page. The English label stays the literal beside the computed key. */}}
     - forPath: labelKey
-      expression: '${ if (.running // false) then "app.reviews.running" else "app.reviews.run-now.label" end }'
+      expression: '${ if (.running // false) then "app.reviews.run-now.running" else "app.reviews.run-now.label" end }'
     - forPath: disabled
       expression: '${ (.running // false) }'
     - forPath: actions
