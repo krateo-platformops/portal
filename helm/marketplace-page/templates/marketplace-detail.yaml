@@ -183,7 +183,7 @@ spec:
        | sort_by(.name)) as $reqs0
     | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
     | (((.componentsError // null) | . != null and . != [] and . != "")) as $componentsFailed
-    | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not) and .name != "target") ]; $deployments; $componentsFailed)) as $checked
+    | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not)) ]; $deployments; $componentsFailed)) as $checked
     | ($reqs0 | map(. as $r | (([ $checked[] | select(.name == $r.name) ] | first) // $r))) as $reqs
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
     | ([ ((($latest.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames

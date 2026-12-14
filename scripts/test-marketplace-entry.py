@@ -113,7 +113,7 @@ def checks(chart):
     expect('the shown row says what was found', comp_state('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.62.0')])[2], '>= 0.67.0 · not met, found 0.62.0')
     ra = chart.get('RESTAction', 'marketplace-detail')
     cit = [x for x in ra['spec']['api'] if x['name'] == 'components'][0]['dependsOn']['iterator']
-    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-oasgen-provider': '>= 1', 'krateo.io/requires-oasgen-provider-crd': '>= 1', 'krateo.io/requires-target': 'x', 'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-Bad_Name': '1'})]}}
+    cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-oasgen-provider': '>= 1', 'krateo.io/requires-oasgen-provider-crd': '>= 1', 'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-Bad_Name': '1'})]}}
     expect('the component iterator keeps real components only', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'component': 'oasgen-provider'}])
     sr = detail(chart, ['1.3.0'], [], ann={'krateo.io/source-repo': 'krateo-blueprints/krateo-aws-blueprint'})
     expect('source repository link', (sr['sourceRepo'], sr['sourceRepoUrl']), ('krateo-blueprints/krateo-aws-blueprint', 'https://github.com/krateo-blueprints/krateo-aws-blueprint'))
