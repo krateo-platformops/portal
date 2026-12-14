@@ -15,7 +15,8 @@
     notfound     no Deployment the caller may read carries the component's name
     unreadable   the list failed or was refused, and nothing was found
     unparsed     the range is not one this reads (operators: >= > <= < = != , comma-separated)
-  A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared.
+  A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared. Any other `requires-<x>` is a
+  component: an unknown name simply reads "not found here" (the vocabulary is the publishing rules', never this file's).
 
   requiredComponents      the iterator: [{component}] for each valid requirement of the newest entry (needs withLive).
   componentRows($reqs; $deps; $failed)   $reqs [{name, range, why}], $deps the Deployments listed, $failed true when the read failed.
@@ -39,7 +40,7 @@ def requiredComponents:
   | (if $n == "" then [] else (((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ]) end) as $vers
   | ($vers | sort_by(.version // "" | withLiveVer) | reverse | .[0] // {}) as $latest
   | [ (($latest.annotations // {}) | to_entries[]
-       | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and ((.key | endswith("-crd")) | not) and (.key != "krateo.io/requires-target"))
+       | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and ((.key | endswith("-crd")) | not))
        | (.key | sub("^krateo.io/requires-"; "")) | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | { component: . }) ];
 def componentRows($reqs; $deps; $failed):
   [ $reqs[] | . as $r
