@@ -1018,7 +1018,15 @@ def check_record_drawer(c):
     expect(p, 'the card: facts and Open trace for admin, facts and the note for the rest',
            (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
             card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)), card(drawer(c, {}, ADMIN))),
-           (['audit-record-facts', 'audit-record-open-trace'], ['audit-record-facts', 'audit-record-trace'], ['audit-record-gone']))
+           (['audit-record-facts', 'audit-record-open-trace', 'audit-record-copy'], ['audit-record-facts', 'audit-record-trace', 'audit-record-copy'], ['audit-record-gone']))
+    withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
+    expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
+    expect(p, 'Copy record: the facts, a line each', drawer(c, row, ADMIN)['copyText'].split('\n')[:3],
+           ['Time (UTC): 2026-12-14 09:30:11', 'User: sam', 'Action: Delete'])
+    cp = tbi.resolved_widget(c, 'Button', 'audit-record-copy', drawer(c, row, ADMIN), {}, 'copy record')['spec']['widgetData']
+    expect(p, 'Copy record fires the copy action with that text and sends nothing',
+           (cp['clickActionId'], cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text'].startswith('Time (UTC): '), list(cp['actions'])),
+           ('copy-record', 'copy', True, ['copy']))
     note = tbi.resolved_widget(c, 'Paragraph', 'audit-record-trace', {'trace': 'restricted'}, {}, 'record trace note')['spec']['widgetData']
     expect(p, 'the restricted note', (note['text'], note['textKey']),
            ('A trace is kept. Traces are limited to platform admins.', 'app.audit.drawer.trace-restricted'))

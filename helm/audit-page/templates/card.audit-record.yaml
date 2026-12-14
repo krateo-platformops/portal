@@ -9,7 +9,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recGroup, recTraceKept, recTraceId]
   apiRef:
     name: audit-record
     namespace: {{ $.Values.namespace }}
@@ -22,7 +22,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" }, (if .trace == "open" then { resourceRefId: "audit-record-open-trace" } else { resourceRefId: "audit-record-trace" } end) ] end }'
+    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" }, (if .trace == "open" then { resourceRefId: "audit-record-open-trace" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end }'
   resourcesRefs:
     items:
     - id: audit-record-gone
@@ -40,6 +40,12 @@ spec:
     - id: audit-record-open-trace
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-record-open-trace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: audit-record-copy
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-copy
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

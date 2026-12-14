@@ -80,11 +80,12 @@ spec:
           recNamespace: namespace
           recOutcome: outcomeText
           recCode: code
+          recGroup: group
           recTraceKept: traceKept
           recTraceId: traceId
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"group",kind:"jsonSchemaType",type:"string",stringValue:.group}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
   resourcesRefs:
     items:
     - id: audit-record

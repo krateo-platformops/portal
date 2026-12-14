@@ -39,14 +39,17 @@ spec:
     | (s("recTraceId")) as $tid
     | (s("recTraceKept") == "1") as $kept
     | ((.tracePage == true) and $kept and ($tid | okTraceId)) as $open
-    | { found: ($time != ""),
-        facts: [ { label: "Time (UTC)", labelKey: "app.audit.table.column-time", value: $time },
+    | ([ { label: "Time (UTC)", labelKey: "app.audit.table.column-time", value: $time },
                  { label: "User", labelKey: "app.audit.table.column-user", value: s("recUser") },
                  { label: "Action", labelKey: "app.audit.table.column-action", value: s("recAction") },
                  { label: "Resource", labelKey: "app.audit.table.column-resource", value: s("recResource") },
+                 (if s("recGroup") != "" then { label: "API group", labelKey: "app.audit.drawer.field-group", value: s("recGroup") } else empty end),
                  { label: "Name", labelKey: "app.audit.table.column-name", value: s("recName") },
                  { label: "Namespace", labelKey: "app.audit.table.column-namespace", value: s("recNamespace") },
-                 { label: "Outcome", labelKey: "app.audit.table.column-outcome", value: (s("recOutcome") + (if s("recCode") != "" then " · " + s("recCode") else "" end)) } ],
+                 { label: "Outcome", labelKey: "app.audit.table.column-outcome", value: (s("recOutcome") + (if s("recCode") != "" then " · " + s("recCode") else "" end)) } ]) as $facts
+    | { found: ($time != ""),
+        facts: $facts,
+        copyText: ($facts | map(.label + ": " + .value) | join("\n")),
         trace: (if $open then "open" elif ($kept and ($tid | okTraceId)) then "restricted" else "none" end),
         traceId: (if $open then $tid else "" end),
         traceHref: (if $open then ("/observability/traces/" + $tid) else "" end) }
