@@ -414,8 +414,7 @@ spec:
     | ($cl | length) as $nConds
     | ($comps | length) as $nComps
     | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
-<<<<<<< HEAD
-    | ([ $comps[] | select(.readyColor | IN("failed", "degraded", "drift")) ] | length) as $nBad
+    | ([ $comps[] | select(.readyColor | compositionNeedsAttention) ] | length) as $nBad
     {{/* INPUTS (BPD-2): the top-level properties of the version's values.schema.json (the ConfigMap this page already reads),
          name, type, default, whether required, and the author's description. */}}
     | (((.jsonschema // {}) | if type == "object" then (.data["values.schema.json"]? // null) else null end) | if type == "string" and . != "" then (try fromjson catch null) else null end) as $vs
@@ -509,9 +508,6 @@ spec:
                 detail: (if $v2 then "Proven for this digest. Separate from certification." else "Adherence is optional; this is not a criterion." end),
                 detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-none-detail" end),
                 source: ("blueprint-rollout: " + $bpName + ".tested-contract") }) ]) as $evidenceRows
-=======
-    | ([ $comps[] | select(.readyColor | compositionNeedsAttention) ] | length) as $nBad
->>>>>>> 988ca8f31b6b5f8af90b5e5e6a412ed3ddb1bc5e
     | {
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
