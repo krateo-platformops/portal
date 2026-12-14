@@ -1,0 +1,72 @@
+{{/* /blueprints/new — step 1 of Add new blueprint: choose the Marketplace blueprint to install.
+     Top to bottom: the header (Ask Agentiko), the three steps (Blueprint, Configure, Review) with
+     Blueprint current, the count and the search on one row, one card per Marketplace blueprint,
+     and a footer pointing to the Marketplace (operators, categories, details) with Cancel.
+     WHY A PAGE OF ITS OWN. Installing a blueprint started on the Marketplace, so the reader left
+     Blueprints and the step had no name. Here the reader stays under Blueprints (the route's first
+     segment selects the menu item), the step is named, and the list holds the Marketplace's
+     blueprints (blueprints-catalog `.cards`, source "blueprint"). Step 2 is the existing install
+     form, at /blueprints/new/{name} (page-blueprint-install, whose old route
+     /marketplace/{name}/install stays an alias). It mirrors Create composition
+     (compositions-page page-composition-new).
+     ROUTING. `/blueprints/new` is a static segment, so it outranks /blueprints/{namespace}/{name}.
+     The page lives in this chart because the catalog and the install form are here.
+     krateo.io/filter-keys names the URL params this page's widgets receive (lint-keyextras). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-blueprint-new
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "914"
+    "krateo.io/nav-path": "/blueprints/new"
+    "krateo.io/filter-keys": "q"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - steps
+    - flexes
+    - listies
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: blueprint-new-page-header
+    - resourceRefId: blueprint-new-steps
+    - resourceRefId: blueprint-new-toolbar
+    - resourceRefId: blueprint-new-grid
+    - resourceRefId: blueprint-new-footer
+  resourcesRefs:
+    items:
+    - id: blueprint-new-page-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-page-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: blueprint-new-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-steps
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET
+    - id: blueprint-new-toolbar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-toolbar
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-new-grid
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-grid
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprint-new-footer
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-footer
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

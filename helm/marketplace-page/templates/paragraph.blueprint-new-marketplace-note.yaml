@@ -1,0 +1,23 @@
+{{/* /blueprints/new footer: where the rest of the catalog is. With operators in it, says how many,
+     since this page lists blueprints only; without, points to the Marketplace for the details. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-marketplace-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* Every extra blueprints-catalog reads: its other filters are unset on this page. */}}
+  keyExtras: [category, keyword, q, source, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ ([ (.cards // [])[] | select(.source == "operator") ] | length) as $n | if $n == 0 then "Each chart''s details, versions and contents are on the Marketplace." elif $n == 1 then "Looking for an operator? The 1 operator is on the Marketplace." else "Looking for an operator? The " + ($n | tostring) + " operators are on the Marketplace." end }'
+  resourcesRefs:
+    items: []

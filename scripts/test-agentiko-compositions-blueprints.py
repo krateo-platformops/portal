@@ -329,7 +329,8 @@ button_check('blueprints button', named(bpage, 'Button', 'blueprints-ask-agentik
 grid = [d for d in bpage if d.get('metadata', {}).get('name') == 'blueprints-grid' and d.get('kind') != 'RESTAction'][0]
 check('blueprints button: keyExtras = the grid\'s', named(bpage, 'Button', 'blueprints-ask-agentiko')['spec']['keyExtras'],
       grid['spec']['keyExtras'])
-check('blueprints header: the button alone', items_of(named(bpage, 'PageHeader', 'blueprints-page-header')), ['blueprints-ask-agentiko'])
+check('blueprints header: Ask Agentiko, then Add new blueprint', items_of(named(bpage, 'PageHeader', 'blueprints-page-header')), ['blueprints-ask-agentiko', 'blueprints-add'])
+check('blueprints header: Add new blueprint opens /blueprints/new', named(bpage, 'Button', 'blueprints-add')['spec']['widgetData']['actions']['navigate'][0]['path'], '/blueprints/new')
 chipw = named(bpage, 'Listy', 'blueprints-category-chips')
 check('origin chips: read blueprints-cards', (chipw['spec'].get('apiRef', {}).get('name'), jq(expr_of(chipw, 'dataSource'), {'origins': [{'label': 'All', 'count': 2}]})),
       ('blueprints-cards', [{'label': 'All', 'count': 2}]))
@@ -470,6 +471,43 @@ mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')
 button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
 check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
+
+# /blueprints/new, step 1 of Add new blueprint: the Marketplace's blueprints, over the same catalog.
+nbtn = named(mpage, 'Button', 'blueprint-new-ask-agentiko')
+check('blueprints/new button: reopens /blueprints/new with the Marketplace prompt',
+      ask(jq(expr_of(nbtn, 'actions'), out)['navigate'][0]['path']), ('/blueprints/new', ask(out['askHref'])[1]))
+check('blueprints/new button: keeps ?q', ask(jq(expr_of(nbtn, 'actions'), run_cat(q='redis'))['navigate'][0]['path'])[0], '/blueprints/new?q=redis')
+check('blueprints/new button: no link -> /blueprints/new', jq(expr_of(nbtn, 'actions'), {})['navigate'][0]['path'], '/blueprints/new')
+ngrid = named(mpage, 'Listy', 'blueprint-new-grid')
+rows = jq(expr_of(ngrid, 'dataSource'), out)
+check('blueprints/new grid: the blueprints only', sorted(r['name'] for r in rows), sorted(c['name'] for c in out['cards'] if c['source'] == 'blueprint'))
+check('blueprints/new grid: Select opens step 2 and comes back here',
+      (ngrid['spec']['widgetData']['actions']['navigate'][0]['path'], ngrid['spec']['widgetData']['itemTemplate']['navigateTo']),
+      ('/blueprints/new/${name}?from=%2Fblueprints%2Fnew', '/blueprints/new/{name}?from=%2Fblueprints%2Fnew'))
+count = named(mpage, 'Paragraph', 'blueprint-new-count')
+nbp = len([c for c in out['cards'] if c['source'] == 'blueprint'])
+check('blueprints/new count', jq(expr_of(count, 'text'), out), f'{nbp} blueprints in the Marketplace.')
+check('blueprints/new count: none match', jq(expr_of(count, 'text'), dict(run_cat(q='zzz'), q='zzz')), 'No blueprint matches "zzz".')
+note = named(mpage, 'Paragraph', 'blueprint-new-marketplace-note')
+check('blueprints/new note: the operators are on the Marketplace', jq(expr_of(note, 'text'), out), 'Looking for an operator? The 1 operator is on the Marketplace.')
+check('blueprints/new note: no operator', jq(expr_of(note, 'text'), {'cards': []}), "Each chart's details, versions and contents are on the Marketplace.")
+# Step 2, the install form: its new route, the old one an alias, Review before Install, and Cancel back.
+ipage = named(mpage, 'Flex', 'page-blueprint-install')['metadata']['annotations']
+check('install: /blueprints/new/{name}, /marketplace/{name}/install an alias',
+      (ipage['krateo.io/nav-path'], ipage['krateo.io/nav-alias']), ('/blueprints/new/{name}', '/marketplace/{name}/install'))
+iform = named(mpage, 'Form', 'blueprint-install')
+check('install: Review before Install', iform['spec']['widgetData'].get('reviewBeforeSubmit'), True)
+cancel = expr_of(iform, 'buttonConfig.secondary.navigateTo')
+check('install: Cancel -> ?from under /blueprints or /marketplace, else the Marketplace',
+      [jq(cancel, {'from': f}) for f in ('/blueprints/new', '/marketplace/redis', '/blueprints', 'https://evil.example', '//evil.example', '/compositions', None)],
+      ['/blueprints/new', '/marketplace/redis', '/blueprints', '/marketplace', '/marketplace', '/marketplace', '/marketplace'])
+isteps = named(mpage, 'Steps', 'blueprint-install-steps')
+check('install steps: Blueprint is titled with the chart, Change blueprint back to step 1',
+      jq(expr_of(isteps, 'items'), {'name': 'redis'})[0], {'title': 'redis', 'eyebrow': 'Step 1', 'link': {'label': 'Change blueprint', 'navigateTo': '/blueprints/new'}})
+check('install steps: no chart -> Blueprint · Selected', jq(expr_of(isteps, 'items'), {})[0], {'title': 'Blueprint', 'eyebrow': 'Step 1', 'description': 'Selected'})
+check('wizard steps: the bars header on both pages', [named(mpage, 'Steps', n)['spec']['widgetData'].get('variant') for n in ('blueprint-new-steps', 'blueprint-install-steps')], ['bars', 'bars'])
+check('install steps: Configure current, Review while the Form reviews',
+      (isteps['spec']['widgetData']['current'], isteps['spec']['widgetData']['reviewCurrent']), (1, 2))
 
 d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'ns': 'team-alpha', 'version': '1.1.0', 'repo': 'redis', 'url': BASE}]})
 href, prompt = ask(d['askHref'])
@@ -690,7 +728,10 @@ def filters_checks():
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
           {n: ['category', 'keyword', 'q', 'sort', 'source'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-source-toggle',
-                                                                     'marketplace-keyword', 'marketplace-page-header', 'marketplace-ask-agentiko')})
+                                                                     'marketplace-keyword', 'marketplace-page-header', 'marketplace-ask-agentiko',
+                                                                     # /blueprints/new reads the same catalog (its other filters unset).
+                                                                     'blueprint-new-ask-agentiko', 'blueprint-new-grid', 'blueprint-new-count',
+                                                                     'blueprint-new-marketplace-note')})
 
 
 # Run as one unit: on code without the filters a missing key is one failure, not a traceback.

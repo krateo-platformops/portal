@@ -1,0 +1,22 @@
+{{/* /blueprints/new footer: the whole catalog, on the Marketplace. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-marketplace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    label: Browse the Marketplace
+    type: link
+    size: middle
+    clickActionId: marketplace
+    actions:
+      navigate:
+        - id: marketplace
+          type: navigate
+          path: /marketplace
+  resourcesRefs:
+    items: []

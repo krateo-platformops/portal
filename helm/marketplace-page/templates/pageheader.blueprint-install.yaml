@@ -15,7 +15,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  keyExtras: [from, name]
   apiRef:
     name: blueprint-install-origin
     namespace: {{ $.Values.namespace }}

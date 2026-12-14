@@ -1,0 +1,29 @@
+{{/* The Add new blueprint steps on /blueprints/new, with Blueprint current. Step 2's page
+     (steps.blueprint-install) draws the same three with Blueprint done, so the reader sees one
+     wizard across the two routes, as Create composition does. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    current: 0
+    {{/* The wizard header (frontend Steps `variant: bars`): one column per step under a bar that */}}
+    {{/* says done, current or to come. Needs the frontend-crds floor that has it (Chart.yaml). */}}
+    variant: bars
+    items:
+      - title: Blueprint
+        eyebrow: Step 1
+        description: Choose one
+      - title: Configure
+        eyebrow: Step 2
+        description: Set parameters
+      - title: Review
+        eyebrow: Step 3
+        description: Review & install
+  resourcesRefs:
+    items: []
