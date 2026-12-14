@@ -470,7 +470,20 @@ check('marketplace: installed list refused -> not "0 installed"', ('0 are instal
 mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')
 button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
-check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
+check('marketplace header: Ask Agentiko, then Add new registry', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko', 'marketplace-add-registry'])
+check('marketplace header: Add new registry opens /marketplace/registries/new', named(mpage, 'Button', 'marketplace-add-registry')['spec']['widgetData']['actions']['navigate'][0]['path'], '/marketplace/registries/new')
+# Add new registry: step 1 picks the kind (a Helm repository), step 2 is its form, step 3 the form's Review.
+check('registry wizard: step 1 route', named(mpage, 'Flex', 'page-registry-new')['metadata']['annotations']['krateo.io/nav-path'], '/marketplace/registries/new')
+check('registry wizard: step 2 route', named(mpage, 'Flex', 'page-registry-new-helm')['metadata']['annotations']['krateo.io/nav-path'], '/marketplace/registries/new/helm')
+check('registry wizard: Select opens the Helm form', named(mpage, 'Listy', 'registry-new-sources')['spec']['widgetData']['actions']['navigate'][0]['path'], '/marketplace/registries/new/${kind}')
+for steps, current in (('registry-new-steps', 0), ('registry-new-helm-steps', 1)):
+    sd = named(mpage, 'Steps', steps)['spec']['widgetData']
+    check(f'registry wizard: {steps} are bars, step {current + 1} current', (sd['variant'], sd['current'], len(sd['items'])), ('bars', current, 3))
+check('registry wizard: Change source goes back to step 1', named(mpage, 'Steps', 'registry-new-helm-steps')['spec']['widgetData']['items'][0]['link']['navigateTo'], '/marketplace/registries/new')
+rf = named(mpage, 'Form', 'registry-new-helm')['spec']['widgetData']
+# Saving is not decided yet: the Review opens, its send button stays disabled, and the notice says why.
+check('registry wizard: review before submit, saving disabled', (rf['reviewBeforeSubmit'], rf['submitDisabled'], len(rf['notices'])), (True, True, 1))
+check('registry wizard: Repository before Access (key order)', list(rf['schema']['properties']), ['repository', 'secret'])
 
 # /blueprints/new, step 1 of Add new blueprint: the Marketplace's blueprints, over the same catalog.
 nbtn = named(mpage, 'Button', 'blueprint-new-ask-agentiko')

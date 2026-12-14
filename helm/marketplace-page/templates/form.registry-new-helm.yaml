@@ -1,0 +1,100 @@
+{{/* Add new registry, Helm repository: its name, its address and, for a private one, a username and
+     password; then the Review (reviewBeforeSubmit), where the password is confirmed as set, never
+     shown.
+     NOT SAVED YET. Where an added registry is kept, and how the Marketplace reads it, is still to be
+     decided, so the primary button is disabled (submitDisabled) and the notice says so. The action
+     below is the likely shape (one labelled Secret per registry in the release namespace, the
+     credentials in it) so the form is complete; it cannot run while submitDisabled is true. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-helm
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    layout: vertical
+    reviewBeforeSubmit: true
+    submitActionId: submit
+    submitDisabled: true
+    notices:
+      - type: info
+        title: Adding registries is not available yet
+        description:
+          - You can fill in and review the registry, but it cannot be saved yet. Its charts will join the Marketplace once saving is available.
+    buttonConfig:
+      primary:
+        label: Add registry
+      secondary:
+        label: Cancel
+        navigateTo: /marketplace/registries/new
+    {{/* Two sections, Repository and Access: name and URL sit together under Repository (top-level */}}
+    {{/* they would split into "Name and location", which speaks of a namespace this has not, and */}}
+    {{/* "General"). */}}
+    schema:
+      type: object
+      {{/* The Review's eyebrow; without it the Form names the payload's kind (Secret). */}}
+      title: Helm repository
+      required: [repository]
+      properties:
+        repository:
+          type: object
+          title: Repository
+          description: What the Marketplace calls it and where its index is.
+          required: [name, url]
+          properties:
+            name:
+              type: string
+              title: Name
+              description: How the Marketplace names this registry, like team-charts.
+              {{/* A DNS-1123 label: it names the Secret the registry would be kept in. */}}
+              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              maxLength: 63
+            url:
+              type: string
+              title: Repository URL
+              description: The address that serves index.yaml, like https://charts.example.com.
+              pattern: "^https://[^\\s]+$"
+        {{/* Keys, not titles, decide the order: the apiserver stores an object's keys sorted, so the */}}
+        {{/* sections and fields are named to sort as they should read (repository < secret, */}}
+        {{/* login < password). */}}
+        secret:
+          type: object
+          title: Access
+          description: Leave empty for a public repository.
+          properties:
+            login:
+              type: string
+              title: Username
+            password:
+              type: string
+              format: password
+              writeOnly: true
+              title: Password
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: create-registry-secret
+          headers:
+            - 'Content-Type: application/json'
+          onSuccessNavigateTo: /marketplace
+          successMessage: Registry added
+          payload:
+            apiVersion: v1
+            kind: Secret
+            type: Opaque
+          payloadToOverride:
+            - { name: metadata.name, value: '${ "marketplace-registry-" + .json.repository.name }' }
+            - { name: metadata.namespace, value: '{{ $.Values.namespace }}' }
+            - { name: metadata.labels, value: '${ {"krateo.io/marketplace-registry": "helm"} }' }
+            - name: stringData
+              value: '${ {url: .json.repository.url} + (if ((.json.secret.login // "") != "") then {username: .json.secret.login, password: (.json.secret.password // "")} else {} end) }'
+  resourcesRefs:
+    items:
+      - id: create-registry-secret
+        apiVersion: v1
+        resource: secrets
+        namespace: {{ $.Values.namespace }}
+        verb: POST

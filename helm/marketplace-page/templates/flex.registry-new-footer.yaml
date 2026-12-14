@@ -1,0 +1,34 @@
+{{/* /marketplace/registries/new: what the Marketplace cannot add yet (OCI), and Cancel. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-footer
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    justify: space-between
+    align: center
+    wrap: true
+    gap: middle
+    items:
+    - resourceRefId: registry-new-note
+    - resourceRefId: registry-new-cancel
+  resourcesRefs:
+    items:
+    - id: registry-new-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: registry-new-cancel
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-cancel
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

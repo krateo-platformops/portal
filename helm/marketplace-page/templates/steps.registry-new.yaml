@@ -1,0 +1,27 @@
+{{/* The Add new registry steps on /marketplace/registries/new, with Source current. Step 2's page
+     (steps.registry-new-helm) draws the same three with Source done, so the reader sees one wizard
+     across the two routes, as Add new blueprint does. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    current: 0
+    {{/* Needs the frontend-crds floor that has `variant: bars` and step `link` (Chart.yaml). */}}
+    variant: bars
+    items:
+      - title: Source
+        eyebrow: Step 1
+        description: Choose the kind
+      - title: Configure
+        eyebrow: Step 2
+        description: Address and access
+      - title: Review
+        eyebrow: Step 3
+        description: Review & add
+  resourcesRefs:
+    items: []
