@@ -306,21 +306,21 @@ def check_the_diagnosis_carries_its_buttons(chart):
         targets, cds, comps = down_fleet(reason=reason, msg=msg)
         out, _ = run(chart, targets, cds, comps, patch=patch)
         what = f'{reason}, patch {"refused" if patch is SAR_NO else "allowed or unknown"}'
-        expect(f, f'{what}: the actions', out['diagnosis']['actions'], {'edit': want_edit, 'ask': want_ask})
+        expect(f, f'{what}: the actions (Edit, Ask)', {k: v for k, v in out['diagnosis']['actions'].items() if k in ('edit', 'ask')}, {'edit': want_edit, 'ask': want_ask})
         card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(), f'diagnosis card ({what})')
         expect(f, f'{what}: the card is the alert, then its actions', ids(card['items']), ['cluster-detail-diagnosis', 'cluster-detail-diagnosis-actions'])
         row = widget_data(chart, 'Flex', 'cluster-detail-diagnosis-actions', out, ex(), f'diagnosis actions ({what})')
-        want = (['cluster-detail-diagnosis-edit'] if want_edit else []) + ['cluster-detail-diagnosis-ask']
+        want = (['cluster-detail-diagnosis-edit'] if want_edit else []) + (['cluster-detail-diagnosis-recheck'] if out['diagnosis']['actions']['recheck'] else []) + ['cluster-detail-diagnosis-ask']
         expect(f, f'{what}: the buttons', ids(row['items']), want)
     # The Down cause no one can name asks Agentiko; it has no sentence about it any more.
     out, _ = run(chart, *down_fleet(reason='Down', msg='the cluster is down'))
     expect(f, 'no row says, in words, "Ask Agentiko to diagnose it."', any('Ask Agentiko' in r for r in out['diagnosis']['rows']), False)
     # Edit credentials is the credential's, never the version's or the network's.
     out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, reason='VersionTooOld', msg='below')], name='lab-35')
-    expect(f, 'VersionTooOld: Ask yes, Edit credentials no', out['diagnosis']['actions'], {'edit': False, 'ask': True})
+    expect(f, 'VersionTooOld: Ask yes, Edit credentials no', {k: v for k, v in out['diagnosis']['actions'].items() if k in ('edit', 'ask')}, {'edit': False, 'ask': True})
     # Waiting for the first probe is not a fault: no buttons, the card is the alert alone.
     out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
-    expect(f, 'not probed yet: no buttons', out['diagnosis']['actions'], {'edit': False, 'ask': False})
+    expect(f, 'not probed yet: no buttons', {k: v for k, v in out['diagnosis']['actions'].items() if k in ('edit', 'ask', 'recheck')}, {'edit': False, 'ask': False, 'recheck': False})
     card = widget_data(chart, 'Card', 'cluster-detail-diagnosis-card', out, ex(name='edge-milan'), 'diagnosis card (not probed)')
     expect(f, 'not probed yet: the card is the alert alone', ids(card['items']), ['cluster-detail-diagnosis'])
     # A cluster being retired cannot have its credentials edited.
@@ -360,6 +360,72 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', ''])
     lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
     expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detailFull}')
+    return f
+
+
+def check_the_first_step_is_the_one_the_card_says(chart):
+    """CLU-2: the cluster's card on /clusters says the first step of the diagnosis, and it is the SAME sentence the cluster
+    page leads its steps with: both read one define (clusters.diagnosisDefs), so they cannot drift."""
+    f = []
+    for reason, msg in (('CredentialsUnreadable', CREDENTIALS), ('AuthFailed', REJECTED), ('Unreachable', DISCOVERY)):
+        out, _ = run(chart, *down_fleet(reason=reason, msg=msg))
+        steps = out['diagnosis']['rows']
+        step = steps[0]
+        expect(f, f'{reason}: the page leads with a step, then the others', (len(steps) >= 2, step in steps), (True, True))
+    # The page's first step is the define's, from the cause alone.
+    out, _ = run(chart, [target('t', 'Down', 'v1.36.0', msg='something else', reason='SomethingNew')], name='t')
+    expect(f, 'an unrecognised Down: the one step is to read the message', out['diagnosis']['rows'], ['Read the message under Details.'])
+    t = [target('self', 'Healthy', 'v1.36.2', probed_ago=20, ready='False', reason='TargetIsHub', msg='x')]
+    out, _ = run(chart, t, [], {}, name='self')
+    expect(f, 'TargetIsHub: the local blueprint first, then the remote case', [r[:38] for r in out['diagnosis']['rows']],
+           ['Deploy here with a local blueprint: le', 'If a remote cluster was meant, edit the '])
+    return f
+
+
+def check_recheck_now_and_open_in_compositions(chart):
+    """CLU-2: Re-check now writes ONE annotation (core.krateo.io/probe-requested-at, core-provider#921) as the caller and is
+    disabled while the echo (status.lastProbeRequest) lags it; "Open in Compositions" keeps the cluster filter."""
+    f = []
+    targets, cds, comps = down_fleet(reason='Unreachable')
+    out, _ = run(chart, targets, cds, comps)
+    expect(f, 'a fault a fix can clear, a caller who may patch: Re-check now, between Edit and Ask', out['diagnosis']['actions'],
+           {'edit': False, 'ask': True, 'recheck': True, 'recheckPending': False})
+    row = widget_data(chart, 'Flex', 'cluster-detail-diagnosis-actions', out, ex(), 'actions (recheck)')
+    expect(f, 'the buttons, in order', ids(row['items']), ['cluster-detail-diagnosis-recheck', 'cluster-detail-diagnosis-ask'])
+    b = widget_data(chart, 'Button', 'cluster-detail-diagnosis-recheck', out, ex(), 'recheck button')
+    act = b['actions']['rest'][0]
+    expect(f, 'it merge-patches the one annotation and nothing else', (act['headers'], list(act['payload']), list(act['payload']['metadata']),
+                                                                      list(act['payload']['metadata']['annotations'])),
+           (['Content-Type: application/merge-patch+json'], ['metadata'], ['annotations'], ['core.krateo.io/probe-requested-at']))
+    expect(f, 'the value is a time, so it differs from the last one', bool(re.match(r'^\d{4}-\d\d-\d\dT', act['payload']['metadata']['annotations']['core.krateo.io/probe-requested-at'])), True)
+    expect(f, 'idle: enabled, "Re-check now"', (b.get('disabled'), b['label'], b['labelKey']), (False, 'Re-check now', 'app.clusters.diagnosis.recheck'))
+    ref = chart.get('Button', 'cluster-detail-diagnosis-recheck')['spec']['resourcesRefsTemplate']
+    expect(f, 'ONE write: a PATCH of the target named by the route', [(r['template']['verb'], r['template']['resource'], r['template']['name'], r['template']['namespace']) for r in ref],
+           [('PATCH', 'kubernetestargets', '${ .name }', '${ .namespace }')])
+    # The echo lags: requested, not yet answered -> disabled; answered -> enabled again; never requested -> enabled.
+    for req, echo, pending in (('2026-12-14T10:00:00Z', '', True), ('2026-12-14T10:00:00Z', '2026-12-14T09:00:00Z', True),
+                               ('2026-12-14T10:00:00Z', '2026-12-14T10:00:00Z', False), ('', '', False)):
+        t = target('prod-us', 'Down', 'v1.36.1', probed_ago=60, msg=DISCOVERY, reason='Unreachable')
+        ann = {'core.krateo.io/probe-requested-at': req} if req else {}
+        t['metadata']['annotations'] = ann
+        if echo:
+            t['status']['lastProbeRequest'] = echo
+        out, _ = run(chart, [t])
+        b = widget_data(chart, 'Button', 'cluster-detail-diagnosis-recheck', out, ex(), f'recheck (requested {req!r}, echo {echo!r})')
+        expect(f, f'requested {req!r}, echo {echo!r}', (out['diagnosis']['actions']['recheckPending'], b['disabled'], b['label']),
+               (pending, pending, 'Checking…' if pending else 'Re-check now'))
+    # Who gets it: not a caller who may not patch, not a cause a probe cannot clear, not a cluster being retired.
+    out, _ = run(chart, targets, cds, comps, patch=SAR_NO)
+    expect(f, 'may not patch: no Re-check now', out['diagnosis']['actions']['recheck'], False)
+    out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, reason='VersionTooOld', msg='below')], name='lab-35')
+    expect(f, 'below 1.36: a probe does not clear it', out['diagnosis']['actions']['recheck'], False)
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY, reason='Unreachable', deleting=True)])
+    expect(f, 'being retired: none', out['diagnosis']['actions']['recheck'], False)
+    # Open in Compositions.
+    out, _ = run(chart, targets, cds, comps)
+    o = widget_data(chart, 'Button', 'cluster-detail-compositions-open', out, ex(), 'open in compositions')
+    expect(f, 'it opens Compositions on this cluster, every scope and status', o['actions']['navigate'][0]['path'], '/compositions?cluster=prod-us&scope=all&status=all')
+    expect(f, 'the card carries it in its header', chart.get('Card', 'card-cluster-detail-compositions')['spec']['widgetData']['extraRefId'], 'cluster-detail-compositions-open')
     return f
 
 
@@ -1046,7 +1112,7 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
-CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

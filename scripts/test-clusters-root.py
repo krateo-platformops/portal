@@ -281,35 +281,35 @@ def check_mixed_health(chart):
     # does not show, by the namespace rule, so the warning names it.
     expect(f, 'a blueprint naming a cluster its own namespace does not hold is evidence',
            (out['partial']['show'], 'prod-eu (team-payments)' in out['partial']['description']), (True, True))
-    # The chips.
-    expect(f, 'chips: label, count, selected',
-           [(c['label'], c['count'], c['active']) for c in out['chips']],
-           [('Needs attention', 2, False), ('Down', 1, False), ('Unknown', 1, False), ('Healthy', 3, False), ('All', 5, True)])
-    expect(f, 'chip routes leave the default (Needs attention) out of the URL',
-           [c['route'] for c in out['chips']],
-           ['/clusters', '/clusters?health=down', '/clusters?health=unknown', '/clusters?health=healthy', '/clusters?health=all'])
+    # There are no chips: the five figures are the filter. Under ?health=all none is the picked one.
+    expect(f, 'the health states are the figures, none picked under All',
+           [(t['title'], t['value'], t['selected']) for t in out['stats']],
+           [('Needs attention', '2', False), ('Down', '1', False), ('Unknown', '1', False), ('Healthy', '3', False), ('Compositions remote', '11', False)])
+    expect(f, 'tile routes leave the default (Needs attention) out of the URL, Compositions remote is plain',
+           [t['route'] for t in out['stats']],
+           ['/clusters', '/clusters?health=down', '/clusters?health=unknown', '/clusters?health=healthy', ''])
+    expect(f, 'no chips and no By health in the data any more', ('chips' in out, 'byHealth' in out), (False, False))
     # The default is Needs attention: Down and Unknown, nothing Healthy.
     dflt, _ = run(chart, targets, cds, comps)
     expect(f, 'no ?health= -> Needs attention', (dflt['health'], [r['name'] for r in dflt['rows']], dflt['matched']),
            ('attention', ['prod-us', 'edge-milan'], 2))
-    expect(f, 'the selected chip is Needs attention', [c['label'] for c in dflt['chips'] if c['active']], ['Needs attention'])
+    expect(f, 'the picked tile is Needs attention, and is outlined whatever its colour',
+           [(t['title'], t['selected'], t['highlight']) for t in dflt['stats']],
+           [('Needs attention', True, True), ('Down', False, True), ('Unknown', False, False), ('Healthy', False, False), ('Compositions remote', False, True)])
+    expect(f, 'the clusters it leaves out, and the one route that shows them all', (dflt['hidden'], dflt['showAllRoute']), (3, '/clusters?health=all'))
+    o, _ = run(chart, targets, cds, comps, {'health': 'all'})
+    expect(f, 'under All nothing is left out', o['hidden'], 0)
     for h, want in (('down', ['prod-us']), ('unknown', ['edge-milan']), ('healthy', ['lab-35', 'prod-eu', 'staging'])):
         o, _ = run(chart, targets, cds, comps, {'health': h})
         expect(f, f'?health={h}', [r['name'] for r in o['rows']], want)
     # The figures.
-    stats = {s['title']: s for s in out['stats']}
     expect(f, 'figures: value and caption',
            [(s['title'], s['value'], s['caption']) for s in out['stats']],
-           [('Clusters', '5', 'in 2 namespaces'), ('Healthy', '3', 'oldest probe {ago:' + ts(60) + '}'), ('Down', '1', 'prod-us'),
-            ('Unknown', '1', 'never probed'), ('Compositions remote', '11', '3 on a Down cluster')])
+           [('Needs attention', '2', 'Down or Unknown'), ('Down', '1', 'prod-us'), ('Unknown', '1', 'never probed'),
+            ('Healthy', '3', 'oldest probe {ago:' + ts(60) + '}'), ('Compositions remote', '11', '3 on a Down cluster')])
     expect(f, 'figures: colour and highlight above 0 only (Down red, Compositions remote orange)',
            [(s['title'], s['color'], s['highlight']) for s in out['stats']],
-           [('Clusters', '', False), ('Healthy', '', False), ('Down', 'red', True), ('Unknown', '', False), ('Compositions remote', 'orange', True)])
-    expect(f, 'figure routes: a state opens its chip, Compositions remote is plain',
-           [s['route'] for s in out['stats']],
-           ['/clusters?health=all', '/clusters?health=healthy', '/clusters?health=down', '/clusters?health=unknown', ''])
-    expect(f, 'By health leaves out a state with none', out['byHealth'],
-           [{'health': 'Healthy', 'count': 3}, {'health': 'Down', 'count': 1}, {'health': 'Unknown', 'count': 1}])
+           [('Needs attention', '', False), ('Down', 'red', True), ('Unknown', '', False), ('Healthy', '', False), ('Compositions remote', 'orange', True)])
     expect(f, 'Down longest: how long, and how many compositions are on it', out['downLongest'],
            [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it'}])
     # Nothing down: zeros are neutral and plain, the figure says none.
@@ -407,10 +407,8 @@ def check_search_and_routes(chart):
     targets, cds, comps = fleet()
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': ' PROD '})
     expect(f, 'search is case-insensitive over name, narrows the whole page', [r['name'] for r in out['rows']], ['prod-us', 'prod-eu'])
-    expect(f, 'search narrows the chips', [(c['label'], c['count']) for c in out['chips']],
-           [('Needs attention', 1), ('Down', 1), ('Unknown', 0), ('Healthy', 1), ('All', 2)])
-    expect(f, 'search narrows the figures', [s['value'] for s in out['stats']][:4], ['2', '1', '1', '0'])
-    expect(f, 'routes keep the search (trimmed)', out['chips'][1]['route'], '/clusters?health=down&q=PROD')
+    expect(f, 'search narrows the figures', [s['value'] for s in out['stats']][:4], ['1', '1', '0', '1'])
+    expect(f, 'routes keep the search (trimmed)', out['stats'][1]['route'], '/clusters?health=down&q=PROD')
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': 'team-payments'})
     expect(f, 'search matches the namespace', [r['name'] for r in out['rows']], ['edge-milan', 'staging'])
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': 'Below 1.36'})
@@ -419,13 +417,19 @@ def check_search_and_routes(chart):
     expect(f, 'a search that matches nothing says so', (out['matched'], out['emptyTitle'], out['emptyText']),
            (0, 'No cluster matches "nothing like it".', 'Clear the search to see every cluster.'))
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'view': 'table', 'q': 'prod'})
-    expect(f, 'routes keep the table view', out['chips'][0]['route'], '/clusters?view=table&q=prod')
-    expect(f, 'routes keep the cards view, with a health', out['chips'][1]['route'], '/clusters?health=down&view=table&q=prod')
+    expect(f, 'routes keep the table view', out['stats'][0]['route'], '/clusters?view=table&q=prod')
+    expect(f, 'routes keep the cards view, with a health', out['stats'][1]['route'], '/clusters?health=down&view=table&q=prod')
     expect(f, 'the view is echoed', out['view'], 'table')
     expect(f, 'one card per cluster: where it is, and the why',
            [(c['name'], c['label'], c['meta'], c['foot'], c['tone'], c['href']) for c in out['cards']][:2],
            [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/krateo-system/prod-us'),
             ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed {ago:' + ts(40) + '}', 'healthy', '/clusters/krateo-system/prod-eu')])
+    expect(f, 'each card says the first step of its diagnosis ("Next:"), none for a healthy one',
+           [(c['name'], c['next']) for c in out['cards']][:2],
+           [('prod-us', 'Next: Check the API server address in the kubeconfig is still the cluster\'s address.'), ('prod-eu', '')])
+    cause = {r['name']: (r['cause'], r['credentialCause']) for r in out['rows']}
+    expect(f, 'the cause is the one the cluster page reads (a Down cluster with the older prefix, a healthy one with none)',
+           (cause['prod-us'], cause['prod-eu']), (('DiscoveryFailed', False), ('', False)))
     out, _ = run(chart, targets, cds, comps, {'health': 'nope'})
     expect(f, 'a ?health= that is not one', (out['healthValid'], out['matched'], out['emptyTitle']),
            (False, 0, 'That is not a health state'))
@@ -572,13 +576,28 @@ def check_widgets_draw_what_the_data_says(chart):
     empty = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
     cempty = widget_data(chart, 'Card', 'clusters-list-card', empty, {}, 'list card (empty chip)')
     expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty'])
-    side = widget_data(chart, 'Flex', 'clusters-side', out, ex, 'side (a cluster is Down)')
-    expect(f, 'side: Down longest, then By health', ids(side['items']), ['clusters-down-longest-card', 'clusters-by-health-card'])
+    main = widget_data(chart, 'Row', 'clusters-main', out, ex, 'main (a cluster is Down)')
+    expect(f, 'main: the clusters and the Down-longest card, two thirds and one', [(i['resourceRefId'], i['size']) for i in main['items']],
+           [('clusters-list-card', 16), ('clusters-down-longest-card', 8)])
     calm = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, ex)[0]
-    side = widget_data(chart, 'Flex', 'clusters-side', calm, ex, 'side (nothing Down)')
-    expect(f, 'side: nothing Down, no Down-longest card', ids(side['items']), ['clusters-by-health-card'])
+    main = widget_data(chart, 'Row', 'clusters-main', calm, ex, 'main (nothing Down)')
+    expect(f, 'main: nothing Down, the clusters take the whole width', [(i['resourceRefId'], i['size']) for i in main['items']], [('clusters-list-card', 24)])
+    for gone in ('clusters-by-health-card', 'clusters-side', 'clusters-health-chips', 'clusters-health-group'):
+        try:
+            chart.get({'clusters-by-health-card': 'Card', 'clusters-side': 'Flex', 'clusters-health-chips': 'Listy', 'clusters-health-group': 'Flex'}[gone], gone)
+            expect(f, f'{gone} is gone', True, False)
+        except (LookupError, KeyError):
+            pass
+    show = widget_data(chart, 'Markdown', 'clusters-show-all', out | {'health': 'down'}, ex | {'health': 'down'}, 'show all')
+    expect(f, 'Show all: the count and the route are parameters, the text is the fallback', (show['markdownKey'], show['markdownParams'], show['markdown']),
+           ('app.clusters.show-all', {'count': 3, 'route': '/clusters?health=all'}, '3 clusters are hidden by this filter. [Show all](/clusters?health=all)'))
+    withall = run(chart, targets, cds, comps, {})[0]
+    lc = widget_data(chart, 'Card', 'clusters-list-card', withall, ex, 'list card (hidden)')
+    expect(f, 'the list card ends with Show all while the state leaves clusters out', ids(lc['items']), ['clusters-cards', 'clusters-show-all'])
+    lc = widget_data(chart, 'Card', 'clusters-list-card', run(chart, targets, cds, comps, {'health': 'all'})[0], ex, 'list card (all)')
+    expect(f, 'under All no Show all', ids(lc['items']), ['clusters-cards'])
     tbl = widget_data(chart, 'Table', 'clusters-table', out, ex, 'table')
-    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Health', 'Namespace', 'K8s', 'Blueprints', 'Compos.', 'Why'])
+    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Health', 'Namespace', 'Kubernetes', 'Blueprints', 'Compositions', 'Why'])
     first = {c['valueKey']: c for c in tbl['dataSource'][0]}
     expect(f, 'table: the Down row', (first['name']['stringValue'], first['health']['stringValue'], first['health']['color'],
                                       first['namespace']['stringValue'], first['version']['stringValue'],
@@ -595,15 +614,9 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'table: a row opens the cluster by namespace and name', tbl['rowNavigateTo'], '/clusters/{namespace}/{name}')
     expect(f, 'table: every row carries both route params as cells, so the placeholders resolve',
            [r for r in tbl['dataSource'] if not {'name', 'namespace'} <= {c['valueKey'] for c in r}], [])
-    chips = widget_data(chart, 'Listy', 'clusters-health-chips', out, ex, 'chips')
-    expect(f, 'chips: five, All selected', [(c['label'], c['active']) for c in chips['dataSource']],
-           [('Needs attention', False), ('Down', False), ('Unknown', False), ('Healthy', False), ('All', True)])
     stats = widget_data(chart, 'Listy', 'clusters-stats', out, ex, 'stats')
-    expect(f, 'stats: five tiles', [s['title'] for s in stats['dataSource']],
-           ['Clusters', 'Healthy', 'Down', 'Unknown', 'Compositions remote'])
-    pie = widget_data(chart, 'PieChart', 'clusters-by-health', out, ex, 'by health')
-    expect(f, 'by health: colours are the pills\'', (pie['colorMap'], pie['data'][0]),
-           ({'Healthy': 'green', 'Down': 'red', 'Unknown': 'gray'}, {'health': 'Healthy', 'count': 3}))
+    expect(f, 'stats: five tiles, the health states first', [s['title'] for s in stats['dataSource']],
+           ['Needs attention', 'Down', 'Unknown', 'Healthy', 'Compositions remote'])
     dl = widget_data(chart, 'Listy', 'clusters-down-longest', out, ex, 'down longest')
     expect(f, 'down longest: a row', [(d['name'], d['href']) for d in dl['dataSource']], [('prod-us', '/clusters/krateo-system/prod-us')])
     cards = widget_data(chart, 'Listy', 'clusters-cards', out, ex, 'cards')
