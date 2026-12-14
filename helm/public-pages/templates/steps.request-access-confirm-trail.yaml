@@ -1,0 +1,23 @@
+{{/* The three-step trail of the public request flow (SH-P1): Your details, Confirm your email, Approval. It tells the
+     person there are two more steps after this one and who acts in each. The steps are the flow the chart already
+     implements; this page is step 2. Static on purpose: a page-level widget cannot follow the form's own result state. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-access-confirm-trail
+  namespace: {{ .Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    current: 1
+    size: small
+    items:
+      - title: Your details
+        titleKey: app.public.trail.details
+      - title: Confirm your email
+        titleKey: app.public.trail.confirm
+      - title: Approval
+        titleKey: app.public.trail.approval
+  resourcesRefs:
+    items: []

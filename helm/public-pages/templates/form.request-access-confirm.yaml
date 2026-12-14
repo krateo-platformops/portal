@@ -99,6 +99,7 @@ spec:
               titleKey: app.public.request-access-confirm.link-expired-title
               extra:
                 - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
+                - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
           {{/* 400 {rule}: the rules live only in the intake; the page maps each to its copy (F4–F7). */}}
           - when: { status: [400] }
             validateStatus: error
@@ -138,6 +139,7 @@ spec:
           titleKey: app.public.request-access-confirm.link-expired-title
           extra:
             - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
+            - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
       responses:
         - when: { status: [200], bodyField: status, equals: [filed] }
           result:
@@ -146,6 +148,9 @@ spec:
             titleKey: app.public.request-access-confirm.filed-title
             subtitle: "Your username will be {body.username}. We’ll email you when it’s approved."
             subtitleKey: app.public.request-access-confirm.filed-text
+            {{/* No dead end: the approval email is the way to set a password; until then, back to sign in. */}}
+            extra:
+              - { kind: button, label: "Back to sign in", labelKey: app.public.inbox.back-to-sign-in, href: /login }
         {{/* Taken between the check and the submit: a field error, the link still works (2.3). */}}
         - when: { status: [200], bodyField: status, equals: [unavailable] }
           fieldErrors:
@@ -159,6 +164,7 @@ spec:
             titleKey: app.public.request-access-confirm.link-expired-title
             extra:
               - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
+              - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
         {{/* Three taken names: the link is spent. No request-again button — the address can ask
              again only once this link has expired. */}}
         - when: { status: [200], bodyField: status, equals: [limit] }

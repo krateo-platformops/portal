@@ -87,7 +87,7 @@ def plural_of(doc):
     """The plural a ref names this object by: lower-case kind + the CRD's plural rule. Widget kinds
     are checked against their CRD's real plural with --crds; here every kind the chart renders is
     listed, so a new kind fails loudly instead of being guessed."""
-    return {'Flex': 'flexes', 'Card': 'cards', 'Form': 'forms', 'Markdown': 'markdowns',
+    return {'Flex': 'flexes', 'Card': 'cards', 'Form': 'forms', 'Markdown': 'markdowns', 'Steps': 'steps',
             'RESTAction': 'restactions'}[doc['kind']]
 
 
@@ -451,6 +451,34 @@ def check_newsletter_shows_no_optional_mark(chart):
     return f
 
 
+def check_no_dead_ends_and_a_trail(chart):
+    """SH-P1: both pages carry the three-step trail (this page is step 1 or 2), and no result state is a dead end:
+    "Check your inbox" and "with an administrator" both offer Back to sign in, "Check your inbox" also a different email,
+    and an expired link also Sign in."""
+    f = []
+    for page, trail, cur in (('page-request-access', 'request-access-trail', 0), ('page-request-access-confirm', 'request-access-confirm-trail', 1)):
+        root = chart.get('Flex', page)['spec']['widgetData']
+        if root['items'][0].get('resourceRefId') != trail:
+            f.append(f'{page}: the trail is not the first item ({root["items"][0]})')
+        w = chart.get('Steps', trail)['spec']['widgetData']
+        if (w['current'], [i['title'] for i in w['items']]) != (cur, ['Your details', 'Confirm your email', 'Approval']):
+            f.append(f'{trail}: wrong steps or current step ({w["current"]})')
+    form = chart.get('Form', 'request-access')['spec']['widgetData']
+    sent = [r for r in form['submitPost']['responses'] if r['when'].get('status') == [202]][0]['result']
+    hrefs = {(a['kind'], a['href']) for a in sent.get('extra', [])}
+    if hrefs != {('button', '/login'), ('link', '/public/request-access')}:
+        f.append(f'"Check your inbox" actions: {hrefs}')
+    conf = chart.get('Form', 'request-access-confirm')['spec']['widgetData']['submitPost']
+    filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
+    if {(a['kind'], a['href']) for a in filed.get('extra', [])} != {('button', '/login')}:
+        f.append(f'"filed" actions: {filed.get("extra")}')
+    expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
+    for r in expired:
+        if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
+            f.append(f'an expired link has no Sign in: {r.get("extra")}')
+    return f
+
+
 def check_country_carries_the_localization_marker(chart):
     """The country names are localized in the browser from the ISO code only when the property says so."""
     f = []
@@ -540,7 +568,7 @@ CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
-          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
+          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark, check_no_dead_ends_and_a_trail,
           check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable]
 
 

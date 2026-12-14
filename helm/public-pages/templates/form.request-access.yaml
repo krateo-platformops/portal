@@ -68,6 +68,10 @@ spec:
     title: "Request access"
     titleKey: app.public.request-access.title
     layout: vertical
+    {{/* One line before submit saying what happens next (SH-P1). */}}
+    notice: "What happens next: you confirm your email, then an administrator reviews your request."
+    noticeKey: app.public.inbox.what-next
+    noticeVariant: text
     size: large
     {{/* Fields not marked "(optional)" are required (mockup screen 1): antd's own
          requiredMark="optional". It also keeps the optional phone and newsletter fields in
@@ -166,6 +170,11 @@ spec:
             titleKey: app.public.request-access.sent-title
             subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in."
             subtitleKey: app.public.request-access.sent-text
+            {{/* No dead end: back to sign in, or start again with another address (the form opens empty; a resend needs
+                 a new intake endpoint, tracked separately). */}}
+            extra:
+              - { kind: button, label: "Back to sign in", labelKey: app.public.inbox.back-to-sign-in, href: /login }
+              - { kind: link, text: "If the address was wrong,", textKey: app.public.inbox.wrong-address-text, label: "use a different email", labelKey: app.public.inbox.different-email, href: /public/request-access }
         {{/* 400 {fields}: each named field gets its own message, inline under it (mockup 1.2). */}}
         - when: { status: [400] }
           fieldErrors:

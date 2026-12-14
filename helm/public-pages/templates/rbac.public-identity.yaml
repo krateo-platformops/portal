@@ -60,6 +60,15 @@ rules:
   - get
   resourceNames:
   - request-access-sign-in
+- apiGroups:
+  - widgets.templates.krateo.io
+  resources:
+  - steps
+  verbs:
+  - get
+  resourceNames:
+  - request-access-trail
+  - request-access-confirm-trail
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

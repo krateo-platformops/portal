@@ -10,6 +10,7 @@
       "checkboxes[0].link.text": "app.public.request-access.privacy-link",
       "checkboxes[0].requiredMessage": "app.public.request-access.consent-required",
       "fieldHelp[0].text": "app.public.request-access.phone-help",
+      "notice": "app.public.inbox.what-next",
       "stringSchema.properties.company.title": "app.public.request-access-fields.company-title",
       "stringSchema.properties.consentNewsletter.title": "app.public.request-access-fields.consent-newsletter-title",
       "stringSchema.properties.consentProcessing.title": "app.public.request-access-fields.consent-processing-title",
@@ -21,6 +22,9 @@
       "stringSchema.properties.useCase.title": "app.public.request-access-fields.use-case-title",
       "submitPost.otherwise.alert.description": "app.public.request-access.failed-text",
       "submitPost.otherwise.alert.title": "app.public.request-access.failed-title",
+      "submitPost.responses[0].result.extra[0].label": "app.public.inbox.back-to-sign-in",
+      "submitPost.responses[0].result.extra[1].label": "app.public.inbox.different-email",
+      "submitPost.responses[0].result.extra[1].text": "app.public.inbox.wrong-address-text",
       "submitPost.responses[0].result.subtitle": "app.public.request-access.sent-text",
       "submitPost.responses[0].result.title": "app.public.request-access.sent-title",
       "submitPost.responses[1].fieldErrors.message": "app.public.request-access.field-invalid",
@@ -40,6 +44,8 @@
       "fieldChecks[0].answers[1].message": "app.public.request-access-confirm.username-taken",
       "fieldChecks[0].answers[2].message": "app.public.request-access-confirm.check-limit",
       "fieldChecks[0].answers[3].result.extra[0].label": "app.public.request-access-confirm.link-expired-action",
+      "fieldChecks[0].answers[3].result.extra[1].label": "app.public.request-access-confirm.tries-sign-in-label",
+      "fieldChecks[0].answers[3].result.extra[1].text": "app.public.request-access-confirm.tries-sign-in-text",
       "fieldChecks[0].answers[3].result.title": "app.public.request-access-confirm.link-expired-title",
       "fieldChecks[0].answers[4].message": "app.public.request-access-confirm.username-invalid",
       "fieldChecks[0].answers[5].message": "app.public.request-access-confirm.check-rate-limited",
@@ -50,11 +56,16 @@
       "submitPost.otherwise.alert.description": "app.public.request-access-confirm.send-failed-text",
       "submitPost.otherwise.alert.title": "app.public.request-access-confirm.send-failed-title",
       "submitPost.requiresExtras.result.extra[0].label": "app.public.request-access-confirm.link-expired-action",
+      "submitPost.requiresExtras.result.extra[1].label": "app.public.request-access-confirm.tries-sign-in-label",
+      "submitPost.requiresExtras.result.extra[1].text": "app.public.request-access-confirm.tries-sign-in-text",
       "submitPost.requiresExtras.result.title": "app.public.request-access-confirm.link-expired-title",
+      "submitPost.responses[0].result.extra[0].label": "app.public.inbox.back-to-sign-in",
       "submitPost.responses[0].result.subtitle": "app.public.request-access-confirm.filed-text",
       "submitPost.responses[0].result.title": "app.public.request-access-confirm.filed-title",
       "submitPost.responses[1].fieldErrors.message": "app.public.request-access-confirm.username-taken",
       "submitPost.responses[2].result.extra[0].label": "app.public.request-access-confirm.link-expired-action",
+      "submitPost.responses[2].result.extra[1].label": "app.public.request-access-confirm.tries-sign-in-label",
+      "submitPost.responses[2].result.extra[1].text": "app.public.request-access-confirm.tries-sign-in-text",
       "submitPost.responses[2].result.title": "app.public.request-access-confirm.link-expired-title",
       "submitPost.responses[3].result.extra[0].label": "app.public.request-access-confirm.tries-sign-in-label",
       "submitPost.responses[3].result.extra[0].text": "app.public.request-access-confirm.tries-sign-in-text",
@@ -68,6 +79,16 @@
     },
     "Markdown/request-access-sign-in": {
       "markdown": "app.public.request-access.sign-in"
+    },
+    "Steps/request-access-confirm-trail": {
+      "items[0].title": "app.public.trail.details",
+      "items[1].title": "app.public.trail.confirm",
+      "items[2].title": "app.public.trail.approval"
+    },
+    "Steps/request-access-trail": {
+      "items[0].title": "app.public.trail.details",
+      "items[1].title": "app.public.trail.confirm",
+      "items[2].title": "app.public.trail.approval"
     }
   },
   "keyPrefix": "app.public."

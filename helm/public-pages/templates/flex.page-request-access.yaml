@@ -19,6 +19,7 @@ metadata:
 spec:
   widgetData:
     allowedResources:
+      - steps
       - cards
       - markdowns
     vertical: true
@@ -27,11 +28,18 @@ spec:
          its own width (a capped Card fills its container up to maxWidth). */}}
     align: center
     items:
+      - resourceRefId: request-access-trail
       - resourceRefId: request-access-card
       {{/* Under the card, and still there when the form's Result replaces the form (mockup 1.4). */}}
       - resourceRefId: request-access-sign-in
   resourcesRefs:
     items:
+      - id: request-access-trail
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-trail
+        namespace: {{ .Values.namespace }}
+        resource: steps
+        verb: GET
       - id: request-access-card
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: request-access-card
