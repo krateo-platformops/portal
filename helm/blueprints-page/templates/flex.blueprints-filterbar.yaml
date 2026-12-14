@@ -14,6 +14,7 @@ spec:
     allowedResources:
     - listies
     - inputs
+    - paragraphs
     {{/* #86 §0.4 Release C (fedepini via DevTools): `justify: center` was the wrong tool — it treats the */}}
     {{/* chips-group + search as ONE block and centres THAT, so the (narrower) search box floats mid-row */}}
     {{/* instead of pinning right. Back to `space-between` (chips left, search right); keep the wider */}}
@@ -25,6 +26,14 @@ spec:
     items:
     - resourceRefId: blueprints-category-chips
     - resourceRefId: blueprints-search
+  {{/* The groups (BP-2): certification (only for a caller who may read the records), Source, Optional. */}}
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if ((.certChips // []) | length) > 0 then [ { resourceRefId: "blueprints-category-chips" } ] else [] end) + [ { resourceRefId: "blueprints-filter-source-label" }, { resourceRefId: "blueprints-source-chips" }, { resourceRefId: "blueprints-filter-optional-label" }, { resourceRefId: "blueprints-contract-chip" }, { resourceRefId: "blueprints-search" } ] }'
   resourcesRefs:
     items:
     - id: blueprints-category-chips
@@ -32,6 +41,30 @@ spec:
       name: blueprints-category-chips
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: blueprints-source-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-source-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprints-contract-chip
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-contract-chip
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprints-filter-source-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-source-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprints-filter-optional-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-optional-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: blueprints-search
       apiVersion: widgets.templates.krateo.io/v1beta1

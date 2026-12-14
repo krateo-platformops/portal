@@ -5,7 +5,9 @@
     ],
     "Listy/blueprints-grid dataSource": [
       "app.blueprints.cert.approved",
-      "app.blueprints.cert.community"
+      "app.blueprints.cert.community",
+      "app.blueprints.tile.creates-more",
+      "app.blueprints.tile.creates-one"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -204,6 +206,12 @@
     },
     "Paragraph/blueprint-impact-hint": {
       "text": "app.blueprints.update.impact-hint"
+    },
+    "Paragraph/blueprints-filter-optional-label": {
+      "text": "app.blueprints.filter.optional"
+    },
+    "Paragraph/blueprints-filter-source-label": {
+      "text": "app.blueprints.filter.source"
     },
     "Progress/blueprint-detail-compositions-rollup": {
       "label": "app.blueprints.detail.rollup-label"

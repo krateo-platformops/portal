@@ -28,6 +28,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ (.origins // []) + (.certChips // []) + (if (.contractChip // null) != null then [ .contractChip ] else [] end) }'
+      expression: '${ .certChips // [] }'
   resourcesRefs:
     items: []

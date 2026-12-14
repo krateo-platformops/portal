@@ -116,9 +116,9 @@ def main():
     check('the chip counts the cards under the chosen origin', both['contractChip']['count'], 1)
     check('its route keeps origin, q and projects', both['contractChip']['route'], '/blueprints?origin=platform&q=blue&projects=krateo-system')
     rts = {o['label']: o['route'] for o in out['origins']}
-    check('the origin chips keep the contract flag', rts, {'All': '/blueprints?contract=1', 'Platform': '/blueprints?origin=platform&contract=1', 'Added': '/blueprints?origin=added&contract=1'})
-    check('the origin counts follow the contract filter', {o['label']: o['count'] for o in out['origins']}, {'All': 4, 'Platform': 1, 'Added': 3})
-    check('without the filter the origin counts are the whole set', {o['label']: o['count'] for o in answer(CDS)['origins']}, {'All': 6, 'Platform': 1, 'Added': 5})
+    check('the origin chips keep the contract flag', rts, {'Any': '/blueprints?contract=1', 'Krateo platform': '/blueprints?origin=platform&contract=1', 'Added by your team': '/blueprints?origin=added&contract=1'})
+    check('the origin counts follow the contract filter', {o['label']: o['count'] for o in out['origins']}, {'Any': 4, 'Krateo platform': 1, 'Added by your team': 3})
+    check('without the filter the origin counts are the whole set', {o['label']: o['count'] for o in answer(CDS)['origins']}, {'Any': 6, 'Krateo platform': 1, 'Added by your team': 5})
     ask = urllib.parse.urlparse(out['askHref'])
     q = urllib.parse.parse_qs(ask.query)
     check('Ask Agentiko keeps the contract filter and says it', (q.get('contract'), 'has a blueprint contract' in q['ask'][0]), (['1'], True))
@@ -141,11 +141,11 @@ def main():
     expr = next(t['expression'] for t in grid['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
     staged = answer(CDS, {'contract': '1'}, records=recs, rollout=ro)
     rows = {r['name']: r for r in jq(expr, staged)}
-    check('filtered: the certification is the tag and the stage is in the footer', (rows['blueprint-b']['tag'], rows['blueprint-b']['foot'].endswith('Stage 2 · 2 tenants'), rows['blueprint-f']['foot'].endswith('Stage 1 · Admins only')),
+    check('filtered: the certification is the tag and the stage is in the footer', (rows['blueprint-b']['tag'], rows['blueprint-b']['detail'].endswith('Stage 2 · 2 tenants'), rows['blueprint-f']['detail'].endswith('Stage 1 · Admins only')),
           ('Community', True, True))
     plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
     check('not filtered: a platform blueprint carries no certification (no data for it)', plain['blueprint-f'], '')
-    unknown = {r['name']: (r['tag'], r['foot']) for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
+    unknown = {r['name']: (r['tag'], r['detail']) for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
     check('filtered but the records unreadable: no certification and no stage', unknown['blueprint-b'][0] == '' and ' · ' not in unknown['blueprint-b'][1], True)
 
     # --- certification: Approved here needs all three criteria on the record and the rollout ConfigMap
@@ -162,7 +162,7 @@ def main():
     check('validated at another digest: Community', certs([rec('blueprint-b', dict(good, **{'validated.digest': 'sha256:x'}))], ros)['blueprint-b'], 'community')
     check('no record: Community; records unreadable: no badge', (certs([], ros)['blueprint-b'], {c['cert'] for c in answer(CDS, rollout=ros)['cards']}), ('community', {''}))
     cc = answer(CDS, records={'items': [rec('blueprint-b', good)]}, rollout=ros)
-    check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('Approved here', 1, False), ('Community', 4, False)])
+    check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('All', 6, True), ('Approved here', 1, False), ('Community', 4, False)])
     check('the filter keeps only that level, and its chip is on, its route off', (sorted(c['metadata']['name'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['cards']),
           [c['route'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['certChips']][0]), (['blueprint-b'], '/blueprints'))
     check('no chips for a caller who cannot read the records', answer(CDS)['certChips'], [])
@@ -171,9 +171,12 @@ def main():
     # --- every widget of the page declares the extra
     for kind, name in (('Listy', 'blueprints-grid'), ('Listy', 'blueprints-category-chips'), ('Button', 'blueprints-ask-agentiko')):
         check(f'{kind} {name} declares contract', 'contract' in page[(kind, name)]['spec']['keyExtras'], True)
-    chips = page[('Listy', 'blueprints-category-chips')]
-    cexpr = next(t['expression'] for t in chips['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
-    check('the contract chip comes after the origin chips', [c['label'] for c in jq(cexpr, out)], ['All', 'Platform', 'Added', 'Has a blueprint contract'])
+    def dsrc(name):
+        w = page[('Listy', name)]
+        return next(t['expression'] for t in w['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
+    check('the groups: certification, Source, Optional (the contract chip alone)', ([c['label'] for c in jq(dsrc('blueprints-source-chips'), out)], [c['label'] for c in jq(dsrc('blueprints-contract-chip'), out)]),
+          (['Any', 'Krateo platform', 'Added by your team'], ['Follows the platform contract']))
+    check('the certification group is empty for a caller who cannot read the records', jq(dsrc('blueprints-category-chips'), out), [])
 
     for f in failures:
         print('FAIL', f)

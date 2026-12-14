@@ -1,12 +1,17 @@
 {
   "emitted": {
     "RESTAction/blueprints-cards": [
+      "app.blueprints.cert.all",
       "app.blueprints.cert.approved",
       "app.blueprints.cert.community",
-      "app.blueprints.origin.added",
-      "app.blueprints.origin.all",
-      "app.blueprints.origin.contract",
-      "app.blueprints.origin.platform"
+      "app.blueprints.contract.follows",
+      "app.blueprints.source.added",
+      "app.blueprints.source.any",
+      "app.blueprints.source.platform",
+      "app.blueprints.stage.admins-line",
+      "app.blueprints.stage.all-line",
+      "app.blueprints.stage.none-line",
+      "app.blueprints.stage.selected-line"
     ],
     "RESTAction/compositions-list": [
       "app.compositions.rollout.accepted",
