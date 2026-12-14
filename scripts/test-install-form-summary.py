@@ -84,7 +84,7 @@ def check_prerequisites_are_listed_as_declared_and_not_checked(chart):
            'krateo.io/requires-oasgen-provider-reason': 'the generated CRDs need it',
            'krateo.io/requires-keycloak-config-kog': '>= 0.16.0',
            'krateo.io/requires-crd': 'a.example.io',      # checked on the entry page, never a component range
-           'krateo.io/requires-target': 'x',
+           
            'krateo.io/maturity': 'stable', 'krateo.io/category': 'application'}
     out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
     prereq = [n for n in out['notices'] if n.get('titleKey') == 'app.marketplace.install.prereq-declared']
