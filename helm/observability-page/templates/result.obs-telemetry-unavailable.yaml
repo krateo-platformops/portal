@@ -16,11 +16,11 @@ spec:
   widgetData:
     status: warning
     title: Telemetry can't be read right now
-    titleKey: app.observability.state.telemetry.title
+    titleKey: app.observability.telemetry-state.title
     subTitle: This tab could not be read.
   widgetDataTemplate:
   - forPath: subTitleKey
     expression: >-
-      ${ { "denied": "app.observability.state.telemetry.denied", "unreachable": "app.observability.state.telemetry.unreachable", "unexpected": "app.observability.state.telemetry.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }
+      ${ { "denied": "app.observability.telemetry-state.denied", "unreachable": "app.observability.telemetry-state.unreachable", "unexpected": "app.observability.telemetry-state.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }
   resourcesRefs:
     items: []

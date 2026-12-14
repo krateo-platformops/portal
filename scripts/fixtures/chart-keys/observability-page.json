@@ -13,6 +13,24 @@
         "Button/component-detail-restart": {
           "label": "app.observability.component.restart"
         },
+        "Button/obs-state-components": {
+          "label": "app.observability.state.open-components"
+        },
+        "Button/obs-state-incidents": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-retry-components": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-reconciliation": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-telemetry": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-traces": {
+          "label": "app.observability.state.retry"
+        },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.label"
         },
@@ -261,6 +279,38 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Result/obs-components-unavailable": {
+          "subTitle": [
+            "app.observability.components-state.denied",
+            "app.observability.components-state.unexpected",
+            "app.observability.components-state.unreachable"
+          ],
+          "title": "app.observability.components-state.title"
+        },
+        "Result/obs-reconciliation-unavailable": {
+          "subTitle": [
+            "app.observability.reconciliation-state.denied",
+            "app.observability.reconciliation-state.unexpected",
+            "app.observability.reconciliation-state.unreachable"
+          ],
+          "title": "app.observability.reconciliation-state.title"
+        },
+        "Result/obs-telemetry-unavailable": {
+          "subTitle": [
+            "app.observability.telemetry-state.denied",
+            "app.observability.telemetry-state.unexpected",
+            "app.observability.telemetry-state.unreachable"
+          ],
+          "title": "app.observability.telemetry-state.title"
+        },
+        "Result/obs-traces-unavailable": {
+          "subTitle": [
+            "app.observability.traces-state.denied",
+            "app.observability.traces-state.unexpected",
+            "app.observability.traces-state.unreachable"
+          ],
+          "title": "app.observability.traces-state.title"
+        },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
         },
@@ -333,6 +383,24 @@
         },
         "Button/obs-slo-hyperdx-link": {
           "label": "app.observability.slo-hyperdx.label"
+        },
+        "Button/obs-state-components": {
+          "label": "app.observability.state.open-components"
+        },
+        "Button/obs-state-incidents": {
+          "label": "app.observability.state.open-incidents"
+        },
+        "Button/obs-state-retry-components": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-reconciliation": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-telemetry": {
+          "label": "app.observability.state.retry"
+        },
+        "Button/obs-state-retry-traces": {
+          "label": "app.observability.state.retry"
         },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.label"
@@ -712,6 +780,14 @@
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
         },
+        "Result/obs-components-unavailable": {
+          "subTitle": [
+            "app.observability.components-state.denied",
+            "app.observability.components-state.unexpected",
+            "app.observability.components-state.unreachable"
+          ],
+          "title": "app.observability.components-state.title"
+        },
         "Result/obs-latency-controller-message": {
           "subTitle": [
             "app.observability.latency-controller.message-failed-denied",
@@ -725,6 +801,30 @@
             "app.observability.latency-controller.title-unavailable",
             "app.observability.latency-controller.title-untagged"
           ]
+        },
+        "Result/obs-reconciliation-unavailable": {
+          "subTitle": [
+            "app.observability.reconciliation-state.denied",
+            "app.observability.reconciliation-state.unexpected",
+            "app.observability.reconciliation-state.unreachable"
+          ],
+          "title": "app.observability.reconciliation-state.title"
+        },
+        "Result/obs-telemetry-unavailable": {
+          "subTitle": [
+            "app.observability.telemetry-state.denied",
+            "app.observability.telemetry-state.unexpected",
+            "app.observability.telemetry-state.unreachable"
+          ],
+          "title": "app.observability.telemetry-state.title"
+        },
+        "Result/obs-traces-unavailable": {
+          "subTitle": [
+            "app.observability.traces-state.denied",
+            "app.observability.traces-state.unexpected",
+            "app.observability.traces-state.unreachable"
+          ],
+          "title": "app.observability.traces-state.title"
         },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"

@@ -16,7 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Retry
-    labelKey: app.common.action.retry
+    labelKey: app.observability.state.retry
     type: primary
     size: middle
     icon: fa-rotate-right

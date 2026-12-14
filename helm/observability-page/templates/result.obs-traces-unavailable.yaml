@@ -16,11 +16,11 @@ spec:
   widgetData:
     status: warning
     title: Traces can't be read right now
-    titleKey: app.observability.state.traces.title
+    titleKey: app.observability.traces-state.title
     subTitle: This tab could not be read.
   widgetDataTemplate:
   - forPath: subTitleKey
     expression: >-
-      ${ { "denied": "app.observability.state.traces.denied", "unreachable": "app.observability.state.traces.unreachable", "unexpected": "app.observability.state.traces.unexpected" }[(.causeKind // "")] // "" }
+      ${ { "denied": "app.observability.traces-state.denied", "unreachable": "app.observability.traces-state.unreachable", "unexpected": "app.observability.traces-state.unexpected" }[(.causeKind // "")] // "" }
   resourcesRefs:
     items: []
