@@ -494,6 +494,7 @@ ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sco
             "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
+            "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
@@ -1027,6 +1028,25 @@ def check_record_drawer(c):
     expect(p, 'Copy record fires the copy action with that text and sends nothing',
            (cp['clickActionId'], cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text'].startswith('Time (UTC): '), list(cp['actions'])),
            ('copy-record', 'copy', True, ['copy']))
+    # The Reason: closed sets only. A snowplow refusal maps its denial_reason; an apiserver failure composes
+    # status_reason + action + resource + namespace; anything outside the sets shows no reason.
+    r = drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['reason']
+    expect(p, 'a denial reason maps to its keyed sentence', (r['key'], r['text']),
+           ('app.audit.drawer.reason-denial-rbac-not-allowed', 'Your permissions do not allow this.'))
+    r = drawer(c, dict(row, recStatus='Forbidden'), ADMIN)['reason']
+    expect(p, 'a Forbidden status composes the action, resource and namespace', (r['key'], r['text'], r['params']),
+           ('app.audit.drawer.reason-status-forbidden', 'Forbidden: you cannot delete secrets in team-a.',
+            {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}))
+    expect(p, 'Forbidden on a cluster-scoped object drops the namespace',
+           drawer(c, dict(row, recStatus='Forbidden', recNamespace=''), ADMIN)['reason']['text'], 'Forbidden: you cannot delete secrets.')
+    expect(p, 'a status outside the set is the plain failure sentence, never echoed',
+           drawer(c, dict(row, recStatus='<b>Teapot</b>'), ADMIN)['reason']['text'], 'The request failed.')
+    expect(p, 'a denial value outside the set shows no reason', drawer(c, dict(row, recDenial='<b>x</b>'), ADMIN)['reason']['key'], '')
+    expect(p, 'no reason on a record that has none', drawer(c, row, ADMIN)['reason']['key'], '')
+    expect(p, 'the reason rides in Copy record', 'Reason: Your permissions do not allow this.' in drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['copyText'], True)
+    expect(p, 'the card draws the reason between the facts and the trace',
+           card(drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)),
+           ['audit-record-facts', 'audit-record-reason', 'audit-record-trace', 'audit-record-copy'])
     note = tbi.resolved_widget(c, 'Paragraph', 'audit-record-trace', {'trace': 'restricted'}, {}, 'record trace note')['spec']['widgetData']
     expect(p, 'the restricted note', (note['text'], note['textKey']),
            ('A trace is kept. Traces are limited to platform admins.', 'app.audit.drawer.trace-restricted'))

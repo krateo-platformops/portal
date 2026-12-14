@@ -1,0 +1,28 @@
+{{/* Why the record was refused or failed, in one plain sentence (AUD-2). It comes from two closed
+     sets (audit-record's `reason`): the platform's own denial reasons and the apiserver's failure
+     reasons. Never the raw server text. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-reason
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: warning
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .reason.text }'
+  - forPath: textKey
+    expression: '${ .reason.key }'
+  - forPath: textParams
+    expression: '${ .reason.params }'
+  resourcesRefs:
+    items: []
