@@ -32,7 +32,7 @@ spec:
     - resourceRefId: obs-traces-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-traces-status-chips" } ] + (if .failed then [ { resourceRefId: "obs-traces-unavailable" }, { resourceRefId: "obs-state-actions-failed" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "obs-traces-status-chips" } ] + (if .failed then [ { resourceRefId: "obs-traces-unavailable" }, { resourceRefId: "obs-state-actions-failed-traces" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-traces-view-chips
@@ -77,9 +77,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: results
       verb: GET
-    - id: obs-state-actions-failed
+    - id: obs-state-actions-failed-traces
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-actions-failed
+      name: obs-state-actions-failed-traces
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET

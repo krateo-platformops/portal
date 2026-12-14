@@ -36,7 +36,7 @@ spec:
   - forPath: title
     expression: '${ if .view == "table" then "Error & warning stream" else "Recurring errors" end }'
   - forPath: items
-    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed then [ { resourceRefId: "obs-telemetry-unavailable" }, { resourceRefId: "obs-state-actions-failed" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" }, { resourceRefId: "obs-state-actions-empty" } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
+    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed then [ { resourceRefId: "obs-telemetry-unavailable" }, { resourceRefId: "obs-state-actions-failed-telemetry" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" }, { resourceRefId: "obs-state-actions-empty" } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
   resourcesRefs:
     items:
     - id: obs-tel-view-chips
@@ -81,9 +81,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: results
       verb: GET
-    - id: obs-state-actions-failed
+    - id: obs-state-actions-failed-telemetry
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-actions-failed
+      name: obs-state-actions-failed-telemetry
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET

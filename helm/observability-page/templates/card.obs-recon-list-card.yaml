@@ -31,7 +31,7 @@ spec:
     - resourceRefId: obs-recon-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-recon-state-chips" } ] + (if (.note // "") != "" then [ { resourceRefId: "obs-recon-note" } ] else [] end) + (if .failed then [ { resourceRefId: "obs-reconciliation-unavailable" }, { resourceRefId: "obs-state-actions-failed" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-recon-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-recon-table" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-recon-cards" }, { resourceRefId: "obs-recon-more" } ] else [ { resourceRefId: "obs-recon-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "obs-recon-state-chips" } ] + (if (.note // "") != "" then [ { resourceRefId: "obs-recon-note" } ] else [] end) + (if .failed then [ { resourceRefId: "obs-reconciliation-unavailable" }, { resourceRefId: "obs-state-actions-failed-reconciliation" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-recon-empty" }, { resourceRefId: "obs-state-actions-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-recon-table" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-recon-cards" }, { resourceRefId: "obs-recon-more" } ] else [ { resourceRefId: "obs-recon-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-recon-view-chips
@@ -82,9 +82,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: results
       verb: GET
-    - id: obs-state-actions-failed
+    - id: obs-state-actions-failed-reconciliation
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-actions-failed
+      name: obs-state-actions-failed-reconciliation
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET

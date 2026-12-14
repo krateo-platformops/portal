@@ -220,15 +220,18 @@ def check_filter_keys(c, on):
             todo += [r['name'] for r in (by[n]['spec'].get('resourcesRefs') or {}).get('items') or [] if r.get('resource') != 'restactions']
         if chart is on and len(seen) < 170:
             f.append(f'only {len(seen)} widgets reached with every flag on')
-    # The failed state's way forward: Retry re-reads THIS tab's RESTAction; Components leaves out its own tab's link;
-    # an empty (not failed) tab has nothing to retry.
-    for tab, retry in (('Telemetry', 'telemetry'), ('Reconciliation', 'reconciliation'), ('Components', 'components'), ('Traces', 'traces')):
-        want = [f'obs-state-retry-{retry}', 'obs-state-incidents'] + ([] if tab == 'Components' else ['obs-state-components']) + ['observability-ask-agentiko']
-        expect(f, f'failed actions on {tab}', items(c, 'Flex', 'obs-state-actions-failed', {}, {'tab': tab}), want)
-        expect(f, f'empty actions on {tab}', items(c, 'Flex', 'obs-state-actions-empty', {}, {'tab': tab}), want[1:])
-        rb = c.get('Button', f'obs-state-retry-{retry}')['spec']
-        ra = {'telemetry': 'obs-error-log-digest', 'reconciliation': 'obs-reconciliation', 'components': 'obs-components', 'traces': 'obs-traces'}[retry]
-        expect(f, f'retry on {tab} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
+    # The failed state's way forward, one Flex per tab (the frontend does not send `tab` to a widget, so a widget cannot
+    # choose by the open tab): Retry re-reads THIS tab's RESTAction; Components leaves out its own tab's link; a tab
+    # that is merely empty has nothing to retry.
+    ras = {'telemetry': 'obs-error-log-digest', 'reconciliation': 'obs-reconciliation', 'components': 'obs-components', 'traces': 'obs-traces'}
+    for t, ra in ras.items():
+        want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components']) + ['observability-ask-agentiko']
+        expect(f, f'failed actions on {t}', static_items(c, 'Flex', f'obs-state-actions-failed-{t}'), want)
+        rb = c.get('Button', f'obs-state-retry-{t}')['spec']
+        expect(f, f'retry on {t} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
+    expect(f, 'empty actions', static_items(c, 'Flex', 'obs-state-actions-empty'), want[1:])
+    expect(f, 'empty actions on Components', static_items(c, 'Flex', 'obs-state-actions-empty-components'), ['obs-state-incidents', 'observability-ask-agentiko'])
+    expect(f, 'no state widget reads `tab`', [d['metadata']['name'] for d in c.docs if d['metadata']['name'].startswith('obs-state-') and '.tab' in str(d['spec'])], [])
     return f
 
 
@@ -280,7 +283,7 @@ def check_recon_figures(c, on):
     expect(f, 'a failed read: every figure orange and highlighted', set(looks(bad)), {('orange', True)})
     expect(f, 'a failed read: the line, as a warning', (items(on, 'Card', 'obs-recon-list-card', bad)[-2:],
                                                          wd(on, 'Result', 'obs-reconciliation-unavailable', bad)['status']),
-           (['obs-reconciliation-unavailable', 'obs-state-actions-failed'], 'warning'))
+           (['obs-reconciliation-unavailable', 'obs-state-actions-failed-reconciliation'], 'warning'))
     expect(f, 'a failed read: no chart', (bad['byState'], bad['byKind'], bad['byNamespace']), ([], [], []))
     _, _, part = recon_out(on, lists={PT: LISTS[PT]})
     expect(f, 'a list unread: what was read is shown, and the note says some may be missing',
@@ -527,7 +530,8 @@ def check_telemetry(c, on):
            [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 3 + [('24 h', 'window')])
     expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
-           (['obs-telemetry-unavailable', 'obs-state-actions-failed'], 'warning'))
+           (['obs-telemetry-unavailable', 'obs-state-actions-failed-telemetry'], 'warning'))
+    expect(f, 'a failed read: no side charts (an empty chart would read as no data)', items(c, 'Flex', 'obs-tel-side', down), [])
     expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
            (wd(c, 'Paragraph', 'obs-tel-empty', down)['textKey'].startswith('app.observability.tel-empty.failed-'), 'text' in wd(c, 'Paragraph', 'obs-tel-empty', down) and wd(c, 'Paragraph', 'obs-tel-empty', down)['text']),
            (True, "Telemetry isn't available on this tab."))
@@ -703,7 +707,7 @@ def check_traces(c):
            {'Error': cmap['Error'], 'OK': cmap['Ok'], 'Unset': cmap['Unset']})
     down = spans(c, rows=False)
     expect(f, 'a failed read', ({(s['value'], s['caption'], s['tone']) for s in down['stats']}, items(c, 'Card', 'obs-traces-list-card', down)),
-           ({('', 'could not be read', 'unread')}, ['obs-traces-status-chips', 'obs-traces-unavailable', 'obs-state-actions-failed']))
+           ({('', 'could not be read', 'unread')}, ['obs-traces-status-chips', 'obs-traces-unavailable', 'obs-state-actions-failed-traces']))
     expect(f, 'a failed read: orange and highlighted', set(looks(down)), {('orange', True)})
     bad = spans(c, {'traceUser': "x' OR 1=1"}, rows=[])
     expect(f, 'a refused filter: said, not counted', (bad['stats'][0]['caption'], wd(c, 'Paragraph', 'obs-traces-empty', bad)['text']),

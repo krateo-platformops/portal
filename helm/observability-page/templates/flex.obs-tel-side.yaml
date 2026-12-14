@@ -1,4 +1,5 @@
-{{/* The Telemetry charts, one third of the row, top to bottom: the errors by service (only while there
+{{/* The Telemetry charts, one third of the row (none while the read FAILED: the charts read the same store, and an empty
+     chart beside a failure reads as "no data", not as "could not be read"), top to bottom: the errors by service (only while there
      are some), the cluster resource-usage trend, and the pods with the most memory. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -23,7 +24,7 @@ spec:
     - resourceRefId: obs-resource-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-errors-by-service-card" } ] else [] end) + [ { resourceRefId: "obs-resource-trend-card" }, { resourceRefId: "obs-resource-card" } ] }'
+    expression: '${ if .failed then [] else (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-errors-by-service-card" } ] else [] end) + [ { resourceRefId: "obs-resource-trend-card" }, { resourceRefId: "obs-resource-card" } ] end }'
   resourcesRefs:
     items:
     - id: obs-errors-by-service-card
