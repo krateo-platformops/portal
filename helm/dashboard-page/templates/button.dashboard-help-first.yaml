@@ -1,0 +1,26 @@
+{{/* A starter prompt for Agentiko on the first visit: a plain navigate that opens the rail with the question already asked (the same ?ask seed the
+     dashboard's Ask Agentiko uses). It is an `intent: agentiko` button, so where Agentiko is not enabled on this platform it stays LOCKED, as every
+     Agentiko button does, and the page's job (choose a blueprint, fill in its values) does not need it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-help-first
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    label: Help me fill in the values for my first composition
+    labelKey: app.dashboard.first-visit.help-first
+    intent: agentiko
+    block: true
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /dashboard?ask=Help%20me%20fill%20in%20the%20values%20for%20my%20first%20composition
+  resourcesRefs:
+    items: []

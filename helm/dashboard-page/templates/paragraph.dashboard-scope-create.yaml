@@ -1,0 +1,22 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-scope-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Create compositions, and see, change or delete your own.
+    textKey: app.dashboard.first-visit.scope-create
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ ((.blueprints // []) | map(.createNs) | unique) as $ns | if ($ns | length) == 1 then "app.dashboard.first-visit.scope-create-ns" elif ($ns | length) > 1 then "app.dashboard.first-visit.scope-create-nss" else "app.dashboard.first-visit.scope-create" end }'
+  - forPath: textParams
+    expression: '${ ((.blueprints // []) | map(.createNs) | unique) as $ns | { namespace: ($ns[0] // ""), namespaces: ($ns | join(", ")) } }'
+  resourcesRefs:
+    items: []

@@ -12,6 +12,52 @@
       "app.dashboard.strip.title-incidents",
       "app.dashboard.strip.title-reviews"
     ],
+    "RESTAction/dashboard-guide": [
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading",
+      "app.dashboard.guide-default.eyebrow-platform",
+      "app.dashboard.guide-default.eyebrow-platform-now",
+      "app.dashboard.guide-default.eyebrow-you",
+      "app.dashboard.guide-default.eyebrow-you-now",
+      "app.dashboard.guide-default.intro-creating",
+      "app.dashboard.guide-default.intro-failed",
+      "app.dashboard.guide-default.intro-first",
+      "app.dashboard.guide-default.intro-ready",
+      "app.dashboard.guide-default.step1-desc",
+      "app.dashboard.guide-default.step1-title",
+      "app.dashboard.guide-default.step2-desc",
+      "app.dashboard.guide-default.step2-title",
+      "app.dashboard.guide-default.step3-desc",
+      "app.dashboard.guide-default.step3-title",
+      "app.dashboard.guide-default.step4-desc",
+      "app.dashboard.guide-default.step4-title",
+      "app.dashboard.guide-default.title-creating",
+      "app.dashboard.guide-default.title-failed",
+      "app.dashboard.guide-default.title-first",
+      "app.dashboard.guide-default.title-ready"
+    ],
     "RESTAction/dashboard-inbox": [
       "app.dashboard.health.detail-critical",
       "app.dashboard.health.detail-ok",
@@ -30,6 +76,9 @@
       "app.dashboard.tenants.quota-unreadable"
     ]
   },
+  "emittedPrefixes": [
+    "app.compositions."
+  ],
   "fields": {
     "Button/dashboard-ask-agentiko": {
       "label": "app.dashboard.ask-agentiko.label"
@@ -40,6 +89,18 @@
     },
     "Button/dashboard-customize-reset": {
       "label": "app.dashboard.customize.reset"
+    },
+    "Button/dashboard-guide-hide": {
+      "label": "app.dashboard.guide.hide"
+    },
+    "Button/dashboard-help-diff": {
+      "label": "app.dashboard.first-visit.help-diff"
+    },
+    "Button/dashboard-help-first": {
+      "label": "app.dashboard.first-visit.help-first"
+    },
+    "Button/dashboard-help-which": {
+      "label": "app.dashboard.first-visit.help-which"
     },
     "Button/dashboard-tenants-more": {
       "label": "app.dashboard.tenants.more"
@@ -53,6 +114,9 @@
     },
     "Card/dashboard-health": {
       "title": "app.dashboard.health.title"
+    },
+    "Card/dashboard-help": {
+      "title": "app.dashboard.first-visit.help-title"
     },
     "Card/dashboard-needs-by-source-card": {
       "title": "app.dashboard.needs.by-source-title"
@@ -70,6 +134,9 @@
         "app.dashboard.recent.extra-window"
       ],
       "title": "app.dashboard.recent.title"
+    },
+    "Card/dashboard-scope": {
+      "title": "app.dashboard.first-visit.scope-title"
     },
     "Card/dashboard-tenants-card": {
       "extra": "app.dashboard.tenants.summary",
@@ -90,9 +157,16 @@
       "stringSchema.properties.sections.items.properties.visible.title": "app.dashboard.customize-fields.section-visible-title",
       "stringSchema.properties.sections.title": "app.dashboard.customize-fields.sections-title"
     },
-    "Listy/onboarding-empty": {
-      "header": "app.dashboard.onboarding.header",
-      "itemTemplate.cardCta": "app.dashboard.onboarding.start"
+    "Listy/dashboard-blueprints": {
+      "header": "app.dashboard.first-visit.blueprints-header",
+      "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
+    },
+    "PageHeader/dashboard-first-visit-header": {
+      "subtitle": [
+        "app.dashboard.first-visit.subtitle",
+        "app.dashboard.first-visit.subtitle-ns",
+        "app.dashboard.first-visit.subtitle-nss"
+      ]
     },
     "PageHeader/dashboard-page-header": {
       "subtitle": "app.dashboard.header.subtitle"
@@ -103,11 +177,46 @@
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
     },
+    "Paragraph/dashboard-guide-heading": {
+      "text": [
+        "app.dashboard.guide-default.title-first"
+      ]
+    },
+    "Paragraph/dashboard-guide-intro": {
+      "text": [
+        "app.dashboard.guide-default.intro-first"
+      ]
+    },
+    "Paragraph/dashboard-help-text": {
+      "text": "app.dashboard.first-visit.help-text"
+    },
     "Paragraph/dashboard-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
         "app.dashboard.recent.note-failed",
         "app.dashboard.recent.note-not-shared"
+      ]
+    },
+    "Paragraph/dashboard-scope-create": {
+      "text": [
+        "app.dashboard.first-visit.scope-create",
+        "app.dashboard.first-visit.scope-create-ns",
+        "app.dashboard.first-visit.scope-create-nss"
+      ]
+    },
+    "Paragraph/dashboard-scope-managed": {
+      "text": "app.dashboard.first-visit.scope-managed"
+    },
+    "Result/dashboard-first-visit-empty-result": {
+      "subTitle": [
+        "app.dashboard.first-visit.failed-text",
+        "app.dashboard.first-visit.no-namespace-text",
+        "app.dashboard.first-visit.none-text"
+      ],
+      "title": [
+        "app.dashboard.first-visit.failed-title",
+        "app.dashboard.first-visit.no-namespace-title",
+        "app.dashboard.first-visit.none-title"
       ]
     },
     "Segmented/dashboard-needs-view": {

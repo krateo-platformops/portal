@@ -1,8 +1,13 @@
-{{/* "GET STARTED", the tenant's onboarding guide (S10): the section `guide` in the person's layout (_layout.tpl), placed
-     by the page root first, under the trial banner. This Flex places the card only when the guide could be read, has
-     something to check, and the caller is not a platform admin (approved frame 6c: `isAdmin`, from dashboard-guide's
-     shared admin access stage); otherwise it holds nothing and draws nothing. The card's header carries the progress
-     ("N of M steps"), its body the steps (steps.dashboard-guide-steps.yaml).
+{{/* "GET STARTED", the person's onboarding guide: the section `guide` of the person's layout (_layout.tpl), placed by the page root under
+     the trial banner. The card shows while the guide could be built and the caller is not a platform admin (approved frame 6c:
+     `isAdmin`, from dashboard-guide's shared admin access stage); otherwise this Flex holds nothing and draws nothing.
+
+     ONE GUIDE PER PERSON. When the platform team configures acmp's `cmp-onboarding-guide` and it has something to check, ITS steps
+     are the guide (source `acmp`). Otherwise the DEFAULT FOUR (source `default`, portal.guideSteps, P3) are: a person with no such
+     ConfigMap used to get no guide at all. The default four need the compositions the caller may see; where that read failed they
+     draw nothing rather than say "no composition yet" over a failed read.
+
+     IT STAYS until the person presses "Hide this guide" (button.dashboard-guide-hide.yaml writes the `guide` section of their layout).
      identityContext: [username], as the steps: dashboard-guide reads the caller's own guide. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -24,7 +29,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if ((.failed // false) | not) and ((.isAdmin // false) | not) and ((.counts.checkable // 0) > 0) then [ { resourceRefId: "dashboard-guide-card" } ] else [] end }'
+    expression: '${ if (.isAdmin // false) then [] elif .source == "acmp" then (if ((.counts.checkable // 0) > 0) then [ { resourceRefId: "dashboard-guide-card" } ] else [] end) elif (.compositionsFailed // false) then [] else [ { resourceRefId: "dashboard-guide-card" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-guide-card
@@ -53,15 +58,44 @@ spec:
     titleVariant: eyebrow
     variant: outlined
     extra: ""
+    extraRefId: dashboard-guide-hide
     allowedResources:
+    - paragraphs
     - steps
+    - buttons
     items:
     - resourceRefId: dashboard-guide-steps
   widgetDataTemplate:
   - forPath: extra
-    expression: '${ ((.counts.done // 0) | tostring) + " of " + ((.counts.checkable // 0) | tostring) + " steps" }'
+    expression: '${ if .source == "acmp" then (((.counts.done // 0) | tostring) + " of " + ((.counts.checkable // 0) | tostring) + " steps") else (((.defaultGuide.done // 0) | tostring) + " of " + ((.defaultGuide.total // 4) | tostring) + " done") end }'
+  - forPath: items
+    expression: '${ if .source == "acmp" then [ { resourceRefId: "dashboard-guide-steps" } ] else [ { resourceRefId: "dashboard-guide-heading" }, { resourceRefId: "dashboard-guide-intro" }, { resourceRefId: "dashboard-guide-default-steps" } ] end }'
   resourcesRefs:
     items:
+    - id: dashboard-guide-hide
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-hide
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-guide-heading
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-heading
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-guide-intro
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-intro
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-guide-default-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-default-steps
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET
     - id: dashboard-guide-steps
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-guide-steps

@@ -1,0 +1,46 @@
+{{/* "BLUEPRINTS YOU CAN USE" (P4, restaction.createable-blueprints): one card per blueprint the caller may create a composition from,
+     with what the catalog says it is (its description, when the catalog has one), its kind and version, and "Create", which opens that
+     blueprint's own create page, never the Marketplace (the Marketplace installs blueprints; a person creates a composition from one
+     that is installed). Nothing is listed that the caller may not create. */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Listy
+metadata:
+  name: dashboard-blueprints
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    bordered: false
+    header: Blueprints you can use
+    headerKey: app.dashboard.first-visit.blueprints-header
+    grid:
+      gutter: 16
+      column: 3
+      xs: 1
+      sm: 2
+      md: 2
+      lg: 3
+    dataSource: []
+    itemTemplate:
+      rowVariant: card
+      iconVariant: tile
+      icon: fa-cube
+      primaryText: '{name}'
+      description: '{description}'
+      subPrimaryText: '{meta}'
+      cardCta: Create
+      cardCtaKey: app.dashboard.first-visit.blueprint-create
+      navigateTo: '{createHref}'
+      color:
+        value: '{color}'
+        default: cyan
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), meta: ((.kind // "") + (if (.version // "") != "" then " · " + .version else "" end)), createHref: .createHref, color: "cyan" } ] }'
+  resourcesRefs:
+    items: []

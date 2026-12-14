@@ -1,0 +1,38 @@
+{{/* THE FIRST VISIT'S BODY: what a person with no composition yet can do. The blueprints they may create from beside the help and scope cards, or, when
+     there is none to offer, one card that says why: nothing is shared with them yet, no namespace lets them create in, or the list could
+     not be read (said apart: a failed read is never "nothing shared"). From restaction.createable-blueprints (P4). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - rows
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "dashboard-first-visit-columns" } ] else [ { resourceRefId: "dashboard-first-visit-empty" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-first-visit-columns
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-columns
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: dashboard-first-visit-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-empty
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

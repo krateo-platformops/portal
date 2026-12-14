@@ -1,0 +1,46 @@
+{{/* THE FIRST VISIT'S HEADER: shown instead of the dashboard header while the caller owns no composition (flex.dashboard-first-visit.yaml). It
+     greets by name, says where what they create lives, and offers Ask Agentiko and Create composition, the two actions the page's
+     job needs. The namespace comes from the blueprints the caller may create from (restaction.createable-blueprints): the one
+     namespace they may create in, or the list when there are several; with none it says nothing about one, never a guess.
+     {displayName} is the frontend's own token (the same the dashboard header uses): the platform's identity lookup gives a RESTAction
+     the username and the groups and no display name, so a first name cannot be computed here. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Welcome, {displayName}"
+    subtitle: This is your own space on the platform.
+    subtitleKey: app.dashboard.first-visit.subtitle
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: dashboard-ask-agentiko
+    - resourceRefId: new-composition
+  widgetDataTemplate:
+  - forPath: subtitleKey
+    expression: '${ ((.blueprints // []) | map(.createNs) | unique) as $ns | if ($ns | length) == 1 then "app.dashboard.first-visit.subtitle-ns" elif ($ns | length) > 1 then "app.dashboard.first-visit.subtitle-nss" else "app.dashboard.first-visit.subtitle" end }'
+  - forPath: subtitleParams
+    expression: '${ ((.blueprints // []) | map(.createNs) | unique) as $ns | { namespace: ($ns[0] // ""), namespaces: ($ns | join(", ")) } }'
+  resourcesRefs:
+    items:
+    - id: dashboard-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: new-composition
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: new-composition
+      namespace: {{ $.Release.Namespace }}
+      resource: buttons
+      verb: GET

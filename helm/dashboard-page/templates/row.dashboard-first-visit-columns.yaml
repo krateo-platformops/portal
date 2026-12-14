@@ -1,0 +1,39 @@
+{{/* The first visit's columns: the blueprints on the left two thirds, the help and scope cards on the right third (the dashboard's own row, row.dashboard-main.yaml),
+     both full width at narrow widths. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-columns
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    allowedResources:
+    - listies
+    - flexes
+    alignment: top
+    items:
+    - resourceRefId: dashboard-blueprints
+      size: 16
+      xs: 24
+      lg: 16
+    - resourceRefId: dashboard-first-visit-side
+      size: 8
+      xs: 24
+      lg: 8
+  resourcesRefs:
+    items:
+    - id: dashboard-blueprints
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-blueprints
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-first-visit-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-side
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
