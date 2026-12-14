@@ -158,6 +158,63 @@ def main():
     check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
     ob = docs[('Button', 'blueprint-detail-onboard')]
     check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
+    # --- inputs: nested objects expand, limits show (BPD-2 follow-up) ---
+    deep = {'type': 'object', 'required': ['db'], 'properties': {
+        'db': {'type': 'object', 'required': ['size'], 'properties': {
+            'size': {'type': 'integer', 'minimum': 10, 'maximum': 100, 'default': 20, 'description': 'Disk.'},
+            'name': {'type': 'string'},
+            'tls': {'type': 'object', 'properties': {'enabled': {'type': 'boolean', 'default': False}, 'min': {'type': 'integer', 'minimum': 1}}}}},
+        'days': {'type': 'integer', 'maximum': 35},
+        'l1': {'type': 'object', 'properties': {'l2': {'type': 'object', 'properties': {'l3': {'type': 'object', 'properties': {'l4': {'type': 'object', 'properties': {'x': {'type': 'string'}}}}}}}}}}}
+    rws = {r['name']: r for r in run(schema=deep)['inputsView']['rows']}
+    check('nested objects become one row per field, dotted', sorted(rws), ['days', 'db.name', 'db.size', 'db.tls.enabled', 'db.tls.min', 'l1.l2.l3.l4'])
+    check('limits: both, min only, max only', (rws['db.size']['type'], rws['db.tls.min']['type'], rws['days']['type']), ('integer, 10 to 100', 'integer, min 1', 'integer, max 35'))
+    check('required follows the parent object list; a deeper object is one row', (rws['db.size']['required'], rws['db.name']['required'], rws['l1.l2.l3.l4']['type']), ('\u2713', '', 'object'))
+
+    # --- served versions (item 5) ---
+    def with_versions(vi):
+        d = cd(HEALTHY)
+        d['status']['managed'] = {'versionInfo': vi}
+        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}})
+    sv = with_versions([{'version': 'v1-3-0', 'served': True, 'stored': True}, {'version': 'v1-2-1', 'served': True, 'stored': False}, {'version': 'v1-1-0', 'served': False, 'stored': False}])['servedVersions']
+    check('served versions: the stored one, and the others still served', (sv['stored'], sv['others']), ('v1-3-0', 'v1-2-1'))
+    check('no versionInfo: no rows', with_versions([])['servedVersions'], {'stored': '', 'others': ''})
+    infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
+    labels = [r['label'] for r in jq(expr(infod, 'items'), with_versions([{'version': 'v1-3-0', 'served': True, 'stored': True}, {'version': 'v1-2-1', 'served': True}]) | {'chart': 'shop'})]
+    check('the Versions card shows Stored version and Also served', [l for l in labels if l in ('Stored version', 'Also served')], ['Stored version', 'Also served'])
+
+    # --- controller pods (item 1) ---
+    gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
+    pit = gate['dependsOn']['iterator']
+    local = cd(HEALTHY); local['status']['controller'] = {'mode': 'Dedicated', 'namespace': 'krateo-system', 'deployment': 'shops-v1-3-0-controller'}
+    remote = json.loads(json.dumps(local)); remote['status']['target'] = {'mode': 'Remote'}
+    bad_name = json.loads(json.dumps(local)); bad_name['status']['controller']['deployment'] = '../x'
+    check('the Deployment is read only for a local target and a plain name', ([len(jq(pit, {'compdef': x})) for x in (local, remote, bad_name, cd(HEALTHY))]), [1, 0, 0, 0])
+    check('its path is the recorded namespace and Deployment, as the caller', (gate['path'], 'endpointRef' in gate), ('${ "/apis/apps/v1/namespaces/" + .namespace + "/deployments/" + .deployment }', False))
+    def pods(have, want):
+        d = json.loads(json.dumps(local)); d['spec']['deploy'] = {'targetRef': {'name': 'aks-dev-we'}}
+        dep = {'kind': 'Deployment', 'spec': {'replicas': want}, 'status': {'readyReplicas': have} if have is not None else {}}
+        out = jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}, 'ctrlDeploy': dep})
+        return next(f for f in out['facts'] if f['title'] == 'Controller')
+    c0 = pods(0, 1)
+    check('controller down with pods: "0 of 1 pods ready on <cluster>", keyed', (c0['detail'], c0['detailKey'], c0['detailParams']), ('0 of 1 pods ready on aks-dev-we.', 'app.blueprints.detail.fact-controller-pods', {'ready': 0, 'desired': 1, 'cluster': 'aks-dev-we'}))
+    check('no Deployment read: no pods line (the fact stays as it was)', 'detailKey' not in next(f for f in run(HEALTHY)['facts'] if f['title'] == 'Controller'), True)
+
+    # --- contract wording (item 9) ---
+    check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
+          ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))
+
+    # --- the one update action (item 11) ---
+    info = docs[('Card', 'card-blueprint-detail-info')]
+    mount = lambda out: [i['resourceRefId'] for i in jq(expr(info, 'items'), out)]
+    check('update actions: only with a newer version and update access', (mount({'updateAvailable': True, 'may': {'update': True}}), mount({'updateAvailable': True}), mount({'updateAvailable': True, 'may': {'update': False}}), mount({'updateAvailable': False, 'may': {'update': True}})),
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info'], ['descriptions-blueprint-detail-info']))
+    upd = docs[('Button', 'blueprint-detail-update-latest')]
+    check('Update patches spec.chart.version to the latest, labelled with it', (jq(expr(upd, 'actions.rest[0].payload'), {'latestVersion': '1.4.0'}), jq(expr(upd, 'label'), {'latestVersion': '1.4.0'}), jq(expr(upd, 'labelParams'), {'latestVersion': '1.4.0'})),
+          ({'spec': {'chart': {'version': '1.4.0'}}}, 'Update to 1.4.0', {'version': '1.4.0'}))
+    prev = docs[('Button', 'blueprint-detail-update-preview')]
+    check('Preview opens the impact for the latest', jq(expr(prev, 'actions'), {'namespace': 'n', 'name': 'shop', 'latestVersion': '1.4.0'})['navigate'][0]['path'], '/blueprints/n/shop?to=1.4.0')
+    check('the picker form and cards are gone', [k for k in (('Form', 'blueprint-update'), ('Card', 'card-blueprint-detail-update'), ('Card', 'card-blueprint-impact-picker')) if k in docs], [])
 
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])

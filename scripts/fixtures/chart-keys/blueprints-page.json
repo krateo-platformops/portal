@@ -1,7 +1,9 @@
 {
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
-      "app.blueprints.detail.versions-digest"
+      "app.blueprints.detail.versions-digest",
+      "app.blueprints.detail.versions-served",
+      "app.blueprints.detail.versions-stored"
     ],
     "Listy/blueprints-grid dataSource": [
       "app.blueprints.onboard.needs"
@@ -24,8 +26,8 @@
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
       "app.blueprints.detail.evidence-contract",
-      "app.blueprints.detail.evidence-contract-none",
-      "app.blueprints.detail.evidence-contract-none-detail",
+      "app.blueprints.detail.evidence-contract-not-followed",
+      "app.blueprints.detail.evidence-contract-not-followed-detail",
       "app.blueprints.detail.evidence-contract-v2",
       "app.blueprints.detail.evidence-contract-v2-detail",
       "app.blueprints.detail.evidence-level",
@@ -65,6 +67,7 @@
       "app.blueprints.detail.fact-controller-down",
       "app.blueprints.detail.fact-controller-idle",
       "app.blueprints.detail.fact-controller-idle-detail",
+      "app.blueprints.detail.fact-controller-pods",
       "app.blueprints.detail.fact-controller-running",
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
@@ -116,6 +119,13 @@
     "Button/blueprint-detail-onboard": {
       "label": "app.blueprints.onboard.button"
     },
+    "Button/blueprint-detail-update-latest": {
+      "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "label": "app.blueprints.update.to-latest"
+    },
+    "Button/blueprint-detail-update-preview": {
+      "label": "app.blueprints.update.preview"
+    },
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
@@ -150,14 +160,8 @@
       "extra": "app.blueprints.detail.inputs-extra",
       "title": "app.blueprints.detail.inputs-title"
     },
-    "Card/card-blueprint-detail-update": {
-      "title": "app.blueprints.update.title"
-    },
     "Card/card-blueprint-detail-verdict": {
       "title": "app.blueprints.detail.status-title"
-    },
-    "Card/card-blueprint-impact-picker": {
-      "title": "app.blueprints.update.picker-title"
     },
     "Card/create-form-card": {
       "title": "app.blueprints.create.configuration-title"
@@ -170,10 +174,6 @@
       "buttonConfig.draft.label": "app.blueprints.create.save-draft",
       "buttonConfig.primary.label": "app.blueprints.create.title",
       "buttonConfig.secondary.label": "app.blueprints.create.cancel"
-    },
-    "Form/blueprint-update": {
-      "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "buttonConfig.primary.label": "app.blueprints.update.title"
     },
     "Form/fleet-rollout": {
       "actions.rest[0].successMessage": "app.blueprints.detail.deployed",
@@ -194,8 +194,8 @@
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
     },
-    "Paragraph/blueprint-impact-hint": {
-      "text": "app.blueprints.update.impact-hint"
+    "Paragraph/blueprint-detail-update-note": {
+      "text": "app.blueprints.update.note"
     },
     "Progress/blueprint-detail-compositions-rollup": {
       "label": "app.blueprints.detail.rollup-label"
@@ -214,9 +214,6 @@
         "app.blueprints.refused.unreachable"
       ],
       "title": "app.blueprints.refused.title"
-    },
-    "Select/blueprint-impact-target": {
-      "placeholder": "app.blueprints.update.picker-placeholder"
     },
     "Steps/create-wizard": {
       "items[0].description": "app.blueprints.wizard.blueprint-selected",
