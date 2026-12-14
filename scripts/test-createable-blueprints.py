@@ -129,8 +129,10 @@ def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_err
     return jq(RA['spec']['filter'], dict_)[0], asked
 
 
-CATALOG = {'web': [{'description': 'A web app on a managed runtime'}], 'db': [{'description': 'A database'}],
-           'nodesc': [{'name': 'nodesc'}]}
+BASE = 'https://charts.example'
+CATALOG = {'web': [{'description': 'A web app on a managed runtime', 'urls': [BASE + '/web-1.0.0.tgz']}],
+           'db': [{'description': 'A database', 'urls': [BASE + '/db-1.0.0.tgz']}],
+           'nodesc': [{'name': 'nodesc', 'urls': [BASE + '/nodesc-1.0.0.tgz']}]}
 CDS = [cd('web', 'webs'), cd('db', 'dbs'), cd('queue', 'queues'), cd('nodesc', 'nodescs'), cd('fresh', '')]
 NSS = ['team-a', 'team-b', 'blueprints', 'kube-system']
 ALL_KINDS = {'webs', 'dbs', 'queues', 'nodescs'}
@@ -188,6 +190,12 @@ check('catalog unreadable: no description invented', [b for b in res['blueprints
 # the catalog name is the chart: an oci url's last segment, tag dropped
 res, _ = run([cd('shop', 'shops', repo='', url='oci://ghcr.io/org/charts/web:1.2.3')], NSS, {('shops', '')}, CATALOG)
 check('oci chart name joins the catalog', res['blueprints'][0].get('description'), 'A web app on a managed runtime')
+
+# same name, different repo: no description borrowed
+res, _ = run([cd('web', 'webs', url='https://other.example/')], NSS, {('webs', '')}, CATALOG)
+check('same name, different repo: no description', 'description' in res['blueprints'][0], False)
+res, _ = run([cd('web', 'webs', url='https://charts.example')], NSS, {('webs', '')}, CATALOG)
+check('same name, same repo (trailing slash ignored): description', res['blueprints'][0].get('description'), 'A web app on a managed runtime')
 
 # sorted by name whatever the order read
 res, _ = run(list(reversed(CDS)), NSS, {(k, '') for k in ALL_KINDS}, CATALOG)

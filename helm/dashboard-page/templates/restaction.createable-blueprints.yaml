@@ -25,8 +25,10 @@
      when it was read and is empty. A blueprint whose generated kind does not exist yet (core-provider has not finished)
      is counted in `pending`, never offered.
 
-     DESCRIPTION is the catalog index's own `.description` for the chart this blueprint was installed from (the helm
-     chart name, or the last segment of an oci:// url), or absent: never composed here. */}}
+     DESCRIPTION is the catalog index's own `.description` for the chart this blueprint was installed from, joined as
+     Marketplace's installedOf does: a helm-repo install matches on the chart name AND the repo base (the url of one of the
+     entry's versions, file name dropped), an oci:// install on the last segment of its url. A same-named chart from another
+     repo borrows nothing; absent otherwise, never composed here. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -36,7 +38,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "(.catalog.entries // {}) | with_entries(.value |= ((.[0] // {}) | {description: (.description // \"\")}))") | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "(.catalog.entries // {}) | with_entries(.value |= {description: ((.[0] // {}).description // \"\"), bases: ([ .[]? | objects | (.repoBase // ((.urls[0]? // \"\") | tostring | sub(\"/[^/]+$\"; \"\"))) | tostring | sub(\"/+$\"; \"\") | select(. != \"\") ] | unique)})") | nindent 4 }}
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -54,6 +56,8 @@ spec:
               kind: (.status.kind // ""),
               resource: (.status.resource // ""),
               version: (.spec.chart.version // ""),
+              repoBase: ((.spec.chart.url // "") | tostring | sub("/+$"; "")),
+              helmRepo: ((.spec.chart.repo // "") != ""),
               chart: ((.spec.chart.repo // "") as $r | if $r != "" then $r
                       elif ((.spec.chart.url // "") | startswith("oci://")) then ((.spec.chart.url | sub("@[^/]*$"; "") | sub("/+$"; "") | split("/") | last) | sub(":[^:/]*$"; ""))
                       else "" end) } ]
@@ -115,10 +119,13 @@ spec:
              else [ $where[] | select(.resource == $c.resource) | .namespace ] | unique end ) as $ok
          | ( if ($ok | index($c.ns)) != null then $c.ns else ($ok | sort | first // null) end ) as $createNs
          | select($createNs != null)
-         | ((($cat[$c.chart] // {}).description // "") ) as $desc
+         | ($cat[$c.chart] // {}) as $e
+         | ((if $c.helmRepo then (($e.bases // []) | index($c.repoBase)) != null else true end)
+            and $c.chart != "") as $same
+         | (if $same then ($e.description // "") else "" end) as $desc
          | { name: $c.name, ns: $c.ns, kind: $c.kind, version: $c.version, createNs: $createNs,
              createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new") }
-           + (if $desc != "" and $c.chart != "" then {description: $desc} else {} end) ]
+           + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
     | {
