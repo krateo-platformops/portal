@@ -15,6 +15,8 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
+    - forPath: text
+      expression: '${ if (.graph.notice // "") == "invalid" then ("This blueprint''s declared topology couldn''t be read: " + ({ "missing": "the topology.json key is missing", "not-json": "topology.json is not valid JSON", "shape": "topology.json does not have the shape of nodes and edges", "repeated-id": "two nodes share an id", "too-big": "it has too many nodes or edges", "unknown-node": "an edge names a node that does not exist" }[.graph.why // "shape"] // "it is not valid") + ".") elif (.graph.source // "") == "topology" then "Drawn from the topology the blueprint declares." else "Drawn from the references these resources make to each other. A reference taken from a field''s name, rather than stated, is inferred." end }'
     - forPath: textKey
       expression: '${ if (.graph.notice // "") == "invalid" then ({ "missing": "app.compositions.resources-graph.invalid-missing", "not-json": "app.compositions.resources-graph.invalid-not-json", "shape": "app.compositions.resources-graph.invalid-shape", "repeated-id": "app.compositions.resources-graph.invalid-repeated-id", "too-big": "app.compositions.resources-graph.invalid-too-big", "unknown-node": "app.compositions.resources-graph.invalid-unknown-node" }[.graph.why // "shape"] // "app.compositions.resources-graph.invalid-shape") elif (.graph.source // "") == "topology" then "app.compositions.resources-graph.declared" else "app.compositions.resources-graph.references" end }'
   resourcesRefs:
