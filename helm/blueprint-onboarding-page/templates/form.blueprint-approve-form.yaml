@@ -60,7 +60,7 @@ spec:
   - forPath: actions.rest[0].payload
     expression: '${ { data: .approval.payload } }'
   - forPath: actions.rest[0].confirmation.alert
-    expression: '${ (.approval.payload // {}) as $p | { type: "warning", message: "You are approving:", messageKey: "app.blueprint-onboarding.approve.confirm-alert", items: ([ ((.name + " " + ($p["approved.version"] // "")) | rtrimstr(" ")), ($p["approved.digest"] // ""), (if ($p["approved.by"] // "") != "" then ("recorded as " + $p["approved.by"]) else "" end) ] | map(select(. != "") | { label: . })) } }'
+    expression: '${ (.approval.payload // {}) as $p | { type: "warning", message: "You are approving:", messageKey: "app.blueprint-onboarding.approve.confirm-alert", items: ([ ((.name + " " + ($p["approved.version"] // "")) | rtrimstr(" ")), (($p["approved.digest"] // "") | if length > 24 then .[0:19] + "…" + .[-4:] else . end), (if ($p["approved.by"] // "") != "" then ("recorded as " + $p["approved.by"]) else "" end) ] | map(select(. != "") | { label: . })) } }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:
