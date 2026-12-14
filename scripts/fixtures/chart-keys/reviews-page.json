@@ -67,7 +67,7 @@
     "Button/reviews-run-now": {
       "label": [
         "app.reviews.run-now.label",
-        "app.reviews.running"
+        "app.reviews.run-now.running"
       ]
     },
     "Card/review-proposal-change": {
