@@ -35,8 +35,9 @@ spec:
         ${ (if (.diagnosis.actions.edit // false) then [ { resourceRefId: "cluster-detail-diagnosis-edit" } ] else [] end)
         + (if (.diagnosis.actions.recheck // false) then [ { resourceRefId: "cluster-detail-diagnosis-recheck" } ] else [] end)
         + (if (.diagnosis.actions.ask // false) then [ { resourceRefId: "cluster-detail-diagnosis-ask" } ] else [] end) }
-    - forPath: rows
-      expression: '${ .diagnosis.rows // [] }'
+    # The steps as keyed items (rowItems, frontend B10), never ALSO as `rows`: rowItems draw after rows, so both would show each step twice.
+    - forPath: rowItems
+      expression: '${ .diagnosis.rowItems // [] }'
     - forPath: details
       expression: '${ .diagnosis.details // "" }'
     - forPath: tag

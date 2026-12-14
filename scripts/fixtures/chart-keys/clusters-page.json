@@ -21,7 +21,11 @@
       "app.clusters.diagnosis.unreachable-description",
       "app.clusters.diagnosis.unreachable-title",
       "app.clusters.diagnosis.version-too-old-description",
-      "app.clusters.diagnosis.version-too-old-title"
+      "app.clusters.diagnosis.version-too-old-title",
+      "app.clusters.step."
+    ],
+    "RESTAction/clusters-list": [
+      "app.clusters.step."
     ]
   },
   "fields": {

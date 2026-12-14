@@ -266,7 +266,7 @@ def check_each_reason(chart):
         expect(f, f'{reason}: the stale line is in the text', '3 compositions on this cluster show the status copied before it went down; it may be out of date.' in dx['description'], True)
         expect(f, f'{reason}: the cause', out['cause'], reason)
         al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis ({reason})')
-        expect(f, f'{reason}: the Alert draws it', (al['type'], al['titleKey'], al['titleParams'], al['details'], al['tag'], al['rows'] == dx['rows'], al['showIcon']),
+        expect(f, f'{reason}: the Alert draws it', (al['type'], al['titleKey'], al['titleParams'], al['details'], al['tag'], al['rowItems'] == dx['rowItems'] and [r['text'] for r in al['rowItems']] == dx['rows'], al['showIcon']),
                (typ, f'app.clusters.diagnosis.{KEBAB[reason]}-title', {'name': 'prod-us'}, msg, reason, True, True))
         expect(f, f'{reason}: the description is a key with its values, the sentence stays as the literal in the data',
                (al['descriptionKey'], al['descriptionParams']['name'], al['descriptionParams']['stale']), (f'app.clusters.diagnosis.{KEBAB[reason]}-description', 'prod-us', 3))
@@ -437,6 +437,24 @@ def check_recheck_now_and_open_in_compositions(chart):
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out2, ex(name='prod-eu'), 'compositions card (none)')
     expect(f, 'with none listed there is no caption', ids(card['items']), ['cluster-detail-compositions'])
     expect(f, 'the card carries it in its header', chart.get('Card', 'card-cluster-detail-compositions')['spec']['widgetData']['extraRefId'], 'cluster-detail-compositions-open')
+    return f
+
+
+def check_the_steps_are_keyed_items(chart):
+    """CLU-2/B10: the diagnosis steps are keyed items with their values (Alert rowItems), one catalog key each, so Italian has them."""
+    f = []
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, reason='CredentialsUnreadable', secret='my-kc', secret_ns='team-secrets', key='kc.yaml')])
+    items = out['diagnosis']['rowItems']
+    expect(f, 'CredentialsUnreadable: three steps, each a key with its values',
+           [(i['textKey'], i['textParams']) for i in items],
+           [('app.clusters.step.secret-exists', {'ns': 'team-secrets'}), ('app.clusters.step.key-holds-kubeconfig', {'key': 'kc.yaml'}), ('app.clusters.step.externalsecret-ready', {})])
+    expect(f, 'the literal beside each key is the English sentence', items[0]['text'], 'Check the Secret exists in team-secrets.')
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY, reason='Unreachable', secret='kc')])
+    expect(f, 'Unreachable names the Secret as a value', out['diagnosis']['rowItems'][2]['textParams'], {'secret': 'team-krateo-system/kc'.replace('team-', '') if False else 'krateo-system/kc'})
+    al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), 'diagnosis alert (rowItems)')
+    expect(f, 'the Alert gets rowItems and NO rows (rowItems draw after rows: both would show each step twice)', ('rows' in al, len(al['rowItems'])), (False, 3))
+    out, _ = run(chart, [target('edge-milan', ns='krateo-system')], name='edge-milan')
+    expect(f, 'waiting for the first probe has no steps', out['diagnosis']['rowItems'], [])
     return f
 
 
@@ -1123,7 +1141,7 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
-CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

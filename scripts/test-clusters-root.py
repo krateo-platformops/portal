@@ -446,7 +446,7 @@ def check_search_and_routes(chart):
             ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed {ago:' + ts(40) + '}', 'healthy', '/clusters/krateo-system/prod-eu')])
     expect(f, 'each card says the first step of its diagnosis ("Next:"), none for a healthy one',
            [(c['name'], c['next']) for c in out['cards']][:2],
-           [('prod-us', 'Next: Check the API server address in the kubeconfig is still the cluster\'s address.'), ('prod-eu', '')])
+           [('prod-us', 'Next: Check the API server address in the kubeconfig is still the cluster’s address.'), ('prod-eu', '')])
     cred = {c['name']: c['credentialCause'] for c in out['cards']}
     expect(f, 'Edit credentials shows on a card only for a credential cause (the Listy reads the string "true")', (cred['prod-us'], cred['prod-eu']), ('false', 'false'))
     ac, _ = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'})
