@@ -20,12 +20,30 @@ spec:
     - resourceRefId: obs-state-incidents
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-state-retry" }, { resourceRefId: "obs-state-incidents" } ] + (if (.tab // "") == "Components" then [] else [ { resourceRefId: "obs-state-components" } ] end) + [ { resourceRefId: "observability-ask-agentiko" } ] }'
+    expression: '${ [ { resourceRefId: ({ "Telemetry": "obs-state-retry-telemetry", "Components": "obs-state-retry-components", "Traces": "obs-state-retry-traces" }[(.tab // "")] // "obs-state-retry-reconciliation") }, { resourceRefId: "obs-state-incidents" } ] + (if (.tab // "") == "Components" then [] else [ { resourceRefId: "obs-state-components" } ] end) + [ { resourceRefId: "observability-ask-agentiko" } ] }'
   resourcesRefs:
     items:
-    - id: obs-state-retry
+    - id: obs-state-retry-telemetry
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-retry
+      name: obs-state-retry-telemetry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-retry-reconciliation
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-reconciliation
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-retry-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-components
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-retry-traces
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-traces
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
