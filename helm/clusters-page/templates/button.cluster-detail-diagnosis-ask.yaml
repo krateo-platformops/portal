@@ -1,4 +1,4 @@
-{{/* "Ask Agentiko →" inside the diagnosis (the canonical label, design rule A4; the seed says what to diagnose): a real button where the diagnosis used to say, in words,
+{{/* "Ask Agentiko to diagnose" inside the diagnosis (design rule A4 allows a purpose beside what the button is about): a real button where the diagnosis used to say, in words,
      "Ask Agentiko to diagnose it." With Agentiko off the Button draws itself locked (intent: agentiko), so the
      sentence is never false. Same seed as the header's button (cluster-detail `.askHref`, built server-side and
      @uri-encoded); falls back to /clusters, never a 404, when it is empty. Mounted only when `.diagnosis.actions.ask`. */}}
@@ -15,8 +15,8 @@ spec:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Ask Agentiko →
-    labelKey: app.clusters.action.ask-agentiko
+    label: Ask Agentiko to diagnose
+    labelKey: app.clusters.diagnosis.ask-agentiko
     intent: agentiko
     size: middle
     clickActionId: ask

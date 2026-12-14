@@ -7,9 +7,35 @@
   "emitted": {
     "Button/cluster-detail-diagnosis-recheck actions": [
       "app.clusters.diagnosis.recheck-requested"
+    ],
+    "RESTAction/cluster-detail": [
+      "app.clusters.diagnosis.auth-failed-description",
+      "app.clusters.diagnosis.auth-failed-title",
+      "app.clusters.diagnosis.credentials-unreadable-description",
+      "app.clusters.diagnosis.credentials-unreadable-title",
+      "app.clusters.diagnosis.discovery-failed-description",
+      "app.clusters.diagnosis.discovery-failed-title",
+      "app.clusters.diagnosis.down-description",
+      "app.clusters.diagnosis.down-title",
+      "app.clusters.diagnosis.not-probed-description",
+      "app.clusters.diagnosis.not-probed-title",
+      "app.clusters.diagnosis.target-is-hub-description",
+      "app.clusters.diagnosis.target-is-hub-title",
+      "app.clusters.diagnosis.unreachable-description",
+      "app.clusters.diagnosis.unreachable-title",
+      "app.clusters.diagnosis.version-too-old-description",
+      "app.clusters.diagnosis.version-too-old-title"
     ]
   },
   "fields": {
+    "Alert/cluster-detail-diagnosis": {
+      "description": [
+        "app.clusters.diagnosis.default-description"
+      ],
+      "title": [
+        "app.clusters.diagnosis.default-title"
+      ]
+    },
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
     },
@@ -17,7 +43,7 @@
       "label": "app.clusters.detail.open-in-compositions"
     },
     "Button/cluster-detail-diagnosis-ask": {
-      "label": "app.clusters.action.ask-agentiko"
+      "label": "app.clusters.diagnosis.ask-agentiko"
     },
     "Button/cluster-detail-diagnosis-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",

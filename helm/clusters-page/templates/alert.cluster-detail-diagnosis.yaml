@@ -13,15 +13,22 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: This cluster needs attention
+    titleKey: app.clusters.diagnosis.default-title
+    description: Read the steps below.
+    descriptionKey: app.clusters.diagnosis.default-description
     type: error
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .diagnosis.type // "error" }'
-    - forPath: title
-      expression: '${ if (.diagnosis.title // "") != "" then .diagnosis.title else "This cluster needs attention" end }'
-    - forPath: description
-      expression: '${ .diagnosis.description // "" }'
+    - forPath: titleKey
+      expression: '${ if (.diagnosis.titleKey // "") != "" then .diagnosis.titleKey else "app.clusters.diagnosis.default-title" end }'
+    - forPath: titleParams
+      expression: '${ .diagnosis.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.diagnosis.descriptionKey // "") != "" then .diagnosis.descriptionKey else "app.clusters.diagnosis.default-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .diagnosis.descriptionParams // {} }'
     - forPath: rows
       expression: '${ .diagnosis.rows // [] }'
     - forPath: details

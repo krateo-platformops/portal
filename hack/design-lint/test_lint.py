@@ -301,6 +301,27 @@ def check_ask_label_sees_both_spellings():
     return []
 
 
+def check_ask_label_allows_a_purpose_only():
+    """A4 accepts "Ask Agentiko to <purpose>" (a button beside what it is about) and nothing looser.
+
+    clean.yaml holds `ok-ask-purpose` ("Ask Agentiko to diagnose"), which must stay silent; violations.yaml holds
+    `bad-ask-purpose-arrow` ("Ask Agentiko to diagnose →") and `bad-ask-purpose-loose` ("Ask Agentiko for help"),
+    which must each be reported by their own label."""
+    code, out, err = run('violations.yaml', 'autopilot-button')
+    if 'Traceback' in err:
+        return ['autopilot-button: CRASHED on the purpose labels']
+    found = []
+    for label in ('Ask Agentiko to diagnose →', 'Ask Agentiko for help'):
+        if f'labelled "{label}"' not in out:
+            found.append(f'autopilot-button: "{label}" was NOT reported')
+    if 'labelled "Ask Agentiko to diagnose"' in out:
+        found.append('autopilot-button: "Ask Agentiko to diagnose" was reported, it is allowed')
+    code, out, err = run('clean.yaml', 'autopilot-button')
+    if code != 0:
+        found.append('autopilot-button: the clean fixture (with the purpose label) is not clean')
+    return found
+
+
 def check_runtime_created_refs():
     """X13 and X5 know what is created at runtime and what an action targets, and nothing more.
 
@@ -331,6 +352,7 @@ def main():
     failures = []
     failures += check_page_discovery_guard()
     failures += check_ask_label_sees_both_spellings()
+    failures += check_ask_label_allows_a_purpose_only()
     failures += check_runtime_created_refs()
     for rule in RULES:
         if rule in CORPUS_RULES:
