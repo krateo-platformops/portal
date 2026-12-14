@@ -200,6 +200,15 @@ check('the shipped order names Support, the support group (not Platform)',
       "[\"Operations\",\"Observability\",\"Builders\",\"Administration\",\"Support\"]" in shipped_order.replace(' ', '').replace('\n', ''),
       shipped_order[shipped_order.find('groupOrder') - 80:shipped_order.find('groupOrder') + 120])
 
+
+# --- no two labelled entries share a nav-order (a tie is broken by chance, not by a decision) ---------------------
+_orders = {}
+for _d in tbi.render_portal_and_pages():
+    _a = (_d.get('metadata') or {}).get('annotations') or {}
+    if _a.get('krateo.io/nav-label') and _a.get('krateo.io/nav-path'):
+        _orders.setdefault(_a.get('krateo.io/nav-order'), []).append(_d['metadata']['name'])
+check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
+
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):
     """path -> groupKey, for the items that carry one."""
