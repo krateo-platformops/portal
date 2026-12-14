@@ -1964,6 +1964,7 @@ jobs:
       - blueprints-contract
       - values-schema
       - dashboard-guide
+      - createable-blueprints
       - blueprint-onboard
       - blueprint-approve
       - blueprint-expose
