@@ -1,7 +1,7 @@
 {{/* "Nothing arrived?": asks for a new confirmation link (SH-P1). POSTs the address to the intake's /resend
      (identity-lifecycle, anonymous). The intake answers 202 whether or not a request is pending for that address, so the page says
-     exactly that and no more ("If a request is pending, we've sent a new link"): never that the address is known. A resend replaces
-     the old link; at most 3 per request and at least `resendIntervalSeconds` (60) apart, enforced by the intake, which answers 429
+     exactly that and no more ("If a request is pending, we've sent a new link"): never that the address is known. A resend does not
+     cancel the earlier link (either works once, until one is used); at most 3 per request and at least `resendIntervalSeconds` (60) apart, enforced by the intake, which answers 429
      (with Retry-After) past it. The 202 replaces this form with its Result, so there is no second press without a reload; the wait
      shown on a refusal is the intake's own. Showing the wait BEFORE the first press, and a disabled button for it, would need the
      intake's config (GET /request-access/api/v1/config) read by the page, which no widget can do yet. */}}
@@ -16,7 +16,7 @@ spec:
   widgetData:
     title: "Nothing arrived?"
     titleKey: app.public.resend.title
-    notice: "Check your spam folder, then ask for a new link. The new link replaces the old one."
+    notice: "Check your spam folder, then ask for a new link. Your earlier link still works until you use one of them."
     noticeKey: app.public.resend.notice
     noticeVariant: text
     layout: vertical
@@ -49,7 +49,7 @@ spec:
             icon: fa-envelope
             title: "If a request is pending, we’ve sent a new link"
             titleKey: app.public.resend.sent-title
-            subtitle: "The old link no longer works. Check your inbox, and your spam folder."
+            subtitle: "Your earlier link still works until you use one of them. Check your inbox, and your spam folder."
             subtitleKey: app.public.resend.sent-text
         - when: { status: [400] }
           fieldErrors:
