@@ -177,7 +177,7 @@ ACTIONS_TPL = os.path.join('helm', 'portal', 'templates', '_reason-actions.tpl')
 # The page charts that include a generated define, each with the COPIED FROM copy it needs. A copy
 # found by its header alone (copies_of) is also rewritten; one named here is written when missing.
 COPIES = {
-    ACTIONS_TPL: [os.path.join('helm', 'blueprints-page', 'templates', '_reason-actions.tpl')],
+    ACTIONS_TPL: [os.path.join('helm', c, 'templates', '_reason-actions.tpl') for c in ('blueprints-page', 'compositions-page', 'dashboard-page')],
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
