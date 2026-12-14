@@ -581,9 +581,9 @@ def check_awaiting():
                   zip(sorted(out['awaiting'], key=lambda r: r['alertRoute']), sorted([x for x in alerts if x['metadata']['name'] != 'muted'], key=lambda x: '/' + x['metadata']['name']))),
            [True] * len(out['awaiting']))
     tpl = lst['itemTemplate']
-    expect(f, 'two buttons, Open alert first, neither primary',
+    expect(f, 'two entries in the row menu (the side card is narrow), Open alert first',
            (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type']) for r in tpl['rowActions']], 'secondaryText' in tpl),
-           ('buttons', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default'),
+           ('menu', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default'),
                         ('investigate', 'app.incidents.awaiting.action-investigate', 'default')], False))
     expect(f, 'Open alert needs no Agentiko, Investigate opens the rail',
            [(n['id'], n['path']) for n in lst['actions']['navigate']],

@@ -29,7 +29,7 @@ spec:
       subPrimaryText: '{detail}'
       navigateTo: '{alertRoute}'
       ellipsis: true
-      rowActionsDisplay: buttons
+      rowActionsDisplay: menu
       rowActions:
         - actionId: open-alert
           label: Open alert
