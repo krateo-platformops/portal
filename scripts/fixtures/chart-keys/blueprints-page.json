@@ -50,6 +50,10 @@
       "label": "app.blueprints.detail.ask-agentiko"
     },
     "Button/blueprint-detail-create": {
+      "disabledReason": [
+        "app.blueprints.detail.create-blocked-controller",
+        "app.blueprints.detail.create-blocked-failed"
+      ],
       "label": "app.blueprints.detail.create-composition"
     },
     "Button/blueprint-detail-delete": {

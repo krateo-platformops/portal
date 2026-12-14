@@ -109,7 +109,7 @@ def main():
           ('app.blueprints.detail.fact-controller-down', 'the controller has 0 of 1 replicas', 'red'))
     idle = run([c('Ready', 'True', 'ScaledToZero'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'False', 'ScaledToZero')])
     check('scaled to zero is not blocked', (idle['verdict']['state'], idle['verdict']['createBlocked']), ('ready', False))
-    check('failed Ready without a controller problem: failed, Create stays', (lambda o: (o['verdict']['state'], o['verdict']['createBlocked']))(run([c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')])), ('failed', False))
+    check('a failed Ready: Create is disabled too, it would fail', (lambda o: (o['verdict']['state'], o['verdict']['createBlocked']))(run([c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')])), ('failed', True))
     check('paused', run([c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')])['verdict']['state'], 'paused')
     check('drift', run([c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError')])['verdict']['state'], 'drift')
     check('no conditions yet: installing', run([])['verdict']['state'], 'installing')
@@ -160,6 +160,25 @@ def main():
     meta = docs[('Descriptions', 'descriptions-blueprint-detail-metadata')]
     rows = jq(expr(meta, 'items'), {'detail': {'metadata': {'namespace': 'n', 'uid': 'u', 'labels': {'krateo.io/x': 'y'}}}})
     check('internal labels are not on the page', [r['label'] for r in rows], ['Namespace', 'UID'])
+
+    # --- "What it creates" claims only what was recorded ---
+    def contents(conds, ct):
+        d = cd(conds)
+        if ct is not None:
+            d['status']['contents'] = ct
+        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}})['contents']
+    check('rendered with no resources: says so', contents(HEALTHY, {'chartVersion': '1.3.0', 'kinds': []})['state'], 'empty')
+    check('a contents object with no kinds is not a render result: not available', contents(HEALTHY, {'chartVersion': '1.3.0'})['state'], 'none')
+    unload = [c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')]
+    check('chart cannot be loaded: "could not be read", never "creates nothing"', (contents(unload, {'chartVersion': '1.3.0', 'kinds': []})['state'], contents(unload, {'chartVersion': '1.3.0', 'kinds': []})['title']), ('unknown', 'Could not be read.'))
+    check('a recorded list stays', contents(unload, {'chartVersion': '1.3.0', 'kinds': [{'kind': 'Deployment', 'apiVersion': 'apps/v1', 'count': 1}]})['state'], 'known')
+    check('no contents at all: not available', contents(HEALTHY, None)['state'], 'none')
+    check('the controller being down does not change a rendered empty list', contents([c('Ready', 'False', 'Unavailable'), c('ControllerActive', 'False', 'ControllerNotRunning')], {'chartVersion': '1.3.0', 'kinds': []})['state'], 'empty')
+    # --- Create's reason ---
+    reason = expr(create, 'disabledReasonKey')
+    check('Create explains itself: controller or failed', (jq(reason, down), jq(reason, run([c('Ready', 'False', 'ChartUnreadable')]))),
+          ('app.blueprints.detail.create-blocked-controller', 'app.blueprints.detail.create-blocked-failed'))
+    check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
