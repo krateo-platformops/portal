@@ -17,11 +17,11 @@ spec:
     split: false
     itemTemplate:
       ellipsis: true
-      primaryText: '{what}'
-      subPrimaryText: '{who}'
+      primaryText: '{description}'
+      subPrimaryText: '{detail}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ (.username // "") as $me | [ (.rows // [])[0:5][] | select(.method != "GET" and .method != "HEAD") | ({POST: "Created", PUT: "Updated", PATCH: "Updated", DELETE: "Deleted"}[.method] // .verb) as $v | (if .group == "composition.krateo.io" then "composition" else ((.kind // "") | if . == "" then "resource" else ascii_downcase end) end) as $noun | { what: ($v + " " + $noun + (if .name != "" then " " + .name else " in " + .namespace end)), who: ((if .user == $me and $me != "" then "you" elif .user != "" then .user else "a controller" end) + " · {ago:" + ((.tsMs / 1000) | floor | todate) + "}") } ] }'
+    expression: '${ (.username // "") as $me | [ (.rows // [])[0:5][] | select(.method != "GET" and .method != "HEAD") | ({POST: "Created", PUT: "Updated", PATCH: "Updated", DELETE: "Deleted"}[.method] // .verb) as $v | ({POST: "create", PUT: "update", PATCH: "update", DELETE: "delete"}[.method] // "other") as $vk | (if .group == "composition.krateo.io" then "composition" else ((.kind // "") | if . == "" then "resource" else ascii_downcase end) end) as $noun | (if .user == $me and $me != "" then "you" elif .user != "" then "user" else "controller" end) as $actor | { description: ($v + " " + $noun + (if .name != "" then " " + .name else " in " + .namespace end)), descriptionKey: (if .name != "" then "app.dashboard.returning.change-named" else "app.dashboard.returning.change-in" end), descriptionParams: { verb: $vk, kind: $noun, name: .name, namespace: .namespace, label: $v }, detail: ((if $actor == "you" then "you" elif $actor == "user" then .user else "a controller" end) + " · {ago:" + ((.tsMs / 1000) | floor | todate) + "}"), detailKey: "app.dashboard.returning.change-who", detailParams: { actor: $actor, user: .user, when: ("{ago:" + ((.tsMs / 1000) | floor | todate) + "}") } } ] }'
   resourcesRefs:
     items: []

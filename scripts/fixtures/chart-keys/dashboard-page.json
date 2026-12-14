@@ -1,6 +1,14 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Listy/dashboard-recent-list dataSource": [
+      "app.dashboard.recent.change"
+    ],
+    "Listy/dashboard-returning-recent-list dataSource": [
+      "app.dashboard.returning.change-in",
+      "app.dashboard.returning.change-named",
+      "app.dashboard.returning.change-who"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-not-checked",
       "app.dashboard.strip.detail-reviews",

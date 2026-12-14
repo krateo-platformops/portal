@@ -1032,7 +1032,8 @@ def recent_card(out):
     card = resolved('dashboard-recent', 'Card', out)
     lst = resolved('dashboard-recent-list', 'Listy', out)
     return {'extra': card['extraKey'], 'kids': [i['resourceRefId'] for i in card['items']],
-            'lines': [(r['what'], r['who']) for r in lst['dataSource']],
+            'lines': [(r['description'], r['who']) for r in lst['dataSource']],
+            'keys': [(r['descriptionKey'], r['descriptionParams']) for r in lst['dataSource']],
             'hrefs': [r['href'] for r in lst['dataSource']], 'navigateTo': lst['itemTemplate'].get('navigateTo'),
             'footer': (lst['footer'], lst['footerNavigateTo'], lst['footerKey'], lst['footerParams']),
             'note': (resolved('dashboard-recent-note', 'Paragraph', out)['textKey'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
@@ -1055,6 +1056,8 @@ def _():
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
     check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
           ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
+    check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
+          ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
     check('a line names who did it first, then the action and target; then where and when', (what, who[:len(f'{NS} · ')], who[-15:]),
           ('admin Update compositions/c0', f'{NS} · ', '11-12 23:26 UTC'))
