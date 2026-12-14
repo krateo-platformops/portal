@@ -15,7 +15,7 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Update
+    label: Update to the latest version
     labelKey: app.blueprints.update.to-latest
     labelParams: {}
     type: primary
@@ -34,8 +34,6 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ "Update to " + (.latestVersion // "") }'
     - forPath: labelParams
       expression: '${ { version: (.latestVersion // "") } }'
     - forPath: actions.rest[0].payload
