@@ -16,6 +16,7 @@ spec:
   widgetData:
     variant: architecture
     direction: TB
+    density: regular
     data: []
   widgetDataTemplate:
     - forPath: data
