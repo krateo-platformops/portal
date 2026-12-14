@@ -159,6 +159,16 @@ def resolve(chart, responses, extras=None):
             path = tbi.jq(expr(step['path']), el) if expr(step['path']) else step['path']
             if it:
                 dialled.append(path)
+            if name == 'mayPatchEach':
+                # One SelfSubjectAccessReview per cluster: `responses` maps (namespace, name) to allowed (bool), an Err, or absent (not asked).
+                ans = (responses.get('mayPatchEach') or {}).get((el['namespace'], el['name']))
+                if ans is None or isinstance(ans, Err):
+                    if isinstance(ans, Err):
+                        data.setdefault(key, []).append(ans.value)
+                    continue
+                body = {'spec': {'resourceAttributes': {'namespace': el['namespace'], 'name': el['name']}}, 'status': {'allowed': ans}}
+                collected.append([tbi.jq(step['filter'], {name: body})])
+                continue
             if name not in responses:
                 continue
             raw = responses[name]
@@ -220,11 +230,13 @@ def fleet():
     return targets, cds, comps
 
 
-def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',)):
+def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',), may_patch=None):
     # `register` is the registerNs step: the namespaces where the caller may create kubernetestargets
     # (the userAccessFilter's output), or an Err for a read that failed.
     resp = {'targets': targets, 'compdefs': cds, 'compositions': {'by_path': comps or {}},
             'registerNs': register if isinstance(register, Err) else [{'metadata': {'name': n}} for n in register]}
+    if may_patch is not None:
+        resp['mayPatchEach'] = may_patch
     if isinstance(targets, Err):
         resp['targets'] = targets
     if isinstance(cds, Err):
@@ -232,6 +244,12 @@ def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',
     if isinstance(comps, Err):
         resp['compositions'] = comps
     return resolve(chart, resp, extras)
+
+
+def dialled_reviews(chart):
+    step = [x for x in chart.get('RESTAction', 'clusters-list')['spec']['api'] if x['name'] == 'mayPatchEach'][0]
+    attrs = json.loads(tbi.jq(expr(step['payload']), {'namespace': 'n', 'name': 'x'}))['spec']['resourceAttributes']
+    return [('PATCH-review' if (attrs['verb'], step['verb']) == ('patch', 'POST') else 'wrong', attrs['resource'])]
 
 
 def row(out, name):
@@ -256,8 +274,9 @@ def check_mixed_health(chart):
     expect(f, 'composition counts', {r['name']: r['compositionCount'] for r in out['rows']},
            {'prod-us': 3, 'edge-milan': 0, 'lab-35': 0, 'prod-eu': 5, 'staging': 3})
     expect(f, 'only remote blueprints\' Kinds are read, each once',
-           sorted(dialled), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
+           sorted(d for d in dialled if 'selfsubjectaccessreviews' not in d), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
                                     ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')]))
+    expect(f, 'and one access review per cluster', len([d for d in dialled if 'selfsubjectaccessreviews' in d]), 5)
     expect(f, 'versions as the target reports them', {r['name']: r['version'] for r in out['rows']},
            {'prod-us': 'v1.36.1', 'edge-milan': '', 'lab-35': 'v1.35.5', 'prod-eu': 'v1.36.2', 'staging': 'v1.36.0'})
     expect(f, 'below 1.36 is read from the version', {r['name']: r['belowFloor'] for r in out['rows']},
@@ -432,6 +451,15 @@ def check_search_and_routes(chart):
     expect(f, 'Edit credentials shows on a card only for a credential cause (the Listy reads the string "true")', (cred['prod-us'], cred['prod-eu']), ('false', 'false'))
     ac, _ = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'})
     expect(f, 'AuthFailed: Edit credentials; Unreachable: none', {c['name']: c['credentialCause'] for c in ac['cards']}, {'auth': 'true', 'net': 'false'})
+    # The caller's own access, per cluster: a NO disables the action with its reason, a yes or an unevaluated review leaves it enabled.
+    for label, mp, want in (('refused on one', {('krateo-system', 'auth'): False, ('krateo-system', 'net'): True}, {'auth': 'true', 'net': 'false'}),
+                            ('allowed', {('krateo-system', 'auth'): True}, {'auth': 'false', 'net': 'false'}),
+                            ('the review could not be evaluated', {('krateo-system', 'auth'): Err(UNAVAILABLE_503)}, {'auth': 'false', 'net': 'false'}),
+                            ('never asked', None, {'auth': 'false', 'net': 'false'})):
+        o, d = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'}, may_patch=mp)
+        expect(f, f'Edit credentials, {label}: cannotPatch per card', {c['name']: c['cannotPatch'] for c in o['cards']}, want)
+    expect(f, 'one review per cluster, as the caller, patch on that target (the request the edit form makes)',
+           [d for d in dialled_reviews(chart)], [('PATCH-review', 'kubernetestargets')])
     lc = widget_data(chart, 'Listy', 'clusters-cards', ac, {'health': 'all'}, 'cards (edit credentials)')
     it = lc['itemTemplate']
     expect(f, 'the card action is Edit credentials, visible by credentialCause, and opens the edit form with the row as its route params',

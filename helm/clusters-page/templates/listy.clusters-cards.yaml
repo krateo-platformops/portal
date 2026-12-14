@@ -38,6 +38,9 @@ spec:
           labelKey: app.clusters.edit.button
           icon: fa-key
           visibleWhenKey: credentialCause
+          disabledWhenKey: cannotPatch
+          disabledReason: You need edit access to this cluster to change its credentials
+          disabledReasonKey: app.clusters.card.edit-denied
       color:
         value: '{tone}'
         map:

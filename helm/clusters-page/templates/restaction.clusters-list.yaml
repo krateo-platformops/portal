@@ -101,6 +101,25 @@ spec:
               ready: ($ready.status // ""),
               reason: ($ready.reason // ""),
               since: ($ready.lastTransitionTime // "") } ]
+    {{/* THE CALLER'S OWN ACCESS TO EDIT EACH CLUSTER'S CREDENTIALS: one SelfSubjectAccessReview per cluster as the caller (patch on that
+         KubernetesTarget, the request the edit form makes), so a card's Edit credentials is drawn disabled, with its reason, for a caller who
+         may not change it. A review that could not be evaluated says nothing: the action stays enabled and the apiserver decides. The
+         response echoes the target it was asked about, which is how it is matched back. */}}
+    - name: mayPatchEach
+      dependsOn:
+        name: targets
+        iterator: '[ (.targets // [])[] | { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayPatchEachError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
+      filter: >
+        { namespace: (.mayPatchEach.spec.resourceAttributes.namespace // ""), name: (.mayPatchEach.spec.resourceAttributes.name // ""),
+          evaluated: ((.mayPatchEach.status // null) != null), allowed: (.mayPatchEach.status.allowed == true) }
     {{/* THE CALLER'S OWN ACCESS TO REGISTER: the namespaces where the caller may `create` kubernetestargets
          (userAccessFilter, the request the register form makes), so the Register entry is left out only
          for a caller who may create in NONE. A read that failed says nothing: the entry stays, and the
@@ -233,6 +252,7 @@ spec:
     | ($failed and (($codes | index(404)) != null or ($tErr | test("404|not found|could not find|no matches for"; "i")))) as $absent
     | ($failed and ($absent | not) and (($codes | index(403)) != null or ($tErr | test("403|forbidden"; "i")))) as $denied
     | (.targets // [] | if type == "array" then . else [] end) as $tg
+    | ((.mayPatchEach // []) | if type == "array" then flatten else [.] end | map(select(type == "object"))) as $pAll
     | (.compdefs // [] | if type == "array" then . else [] end) as $cd
     | (.compositions // [] | if type == "array" then flatten else [] end) as $cm
     | ($cErr != "") as $cdFailed
@@ -266,6 +286,8 @@ spec:
         | ($t.msg // "") as $msg
         | diagnosisCause(($t.reason // ""); $msg; ($tconn == "Down"); $below; ($health == "unknown" and $tconn == "" and ($t.reason // "") == "" and (($t.probed // "") == ""))) as $cause
         | firstStep($cause; ($t.secretNamespace // "")) as $step
+        | ([ $pAll[] | select(.namespace == $t.namespace and .name == $name) ] | first // {}) as $pr
+        | (($pr.evaluated == true) and ($pr.allowed != true)) as $cannotPatch
         | ($cause | IN("CredentialsUnreadable", "AuthFailed")) as $credCause
         | ($t.probed // "") as $probed
         | ($t.since // "") as $since
@@ -305,6 +327,7 @@ spec:
             cause: $cause,
             step: $step,
             credentialCause: $credCause,
+            cannotPatch: $cannotPatch,
             href: ("/clusters/" + $t.namespace + "/" + $name) } ]
        | sort_by([.rank, .name, .namespace])) as $all
     # What the caller may not list leaves no trace in the list. The one evidence there is: a blueprint
@@ -447,7 +470,9 @@ spec:
           foot: .why.label,
           next: (if .step != "" then "Next: " + .step else "" end),
           # "true" or "false" as TEXT: the Listy shows a row action only when the row field is the string "true".
-          credentialCause: (if .credentialCause then "true" else "false" end) } ],
+          credentialCause: (if .credentialCause then "true" else "false" end),
+          # "true" as TEXT when the caller's review of this cluster said NO (not evaluated: false, the apiserver decides).
+          cannotPatch: (if .cannotPatch then "true" else "false" end) } ],
         # The five clusters Down the longest: since Ready went False when the target says so, else
         # since the last probe. Each row names how long and how many compositions are on it.
         downLongest: ([ $down[] | . + { since: (if .downSince != "" then .downSince elif .probed != "" then .probed else "" end) } ]

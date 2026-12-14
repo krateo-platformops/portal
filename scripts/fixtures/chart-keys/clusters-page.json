@@ -129,6 +129,7 @@
     "Listy/clusters-cards": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
       "itemTemplate.cardCta": "app.clusters.overview.open-cluster",
+      "itemTemplate.rowActions[0].disabledReason": "app.clusters.card.edit-denied",
       "itemTemplate.rowActions[0].label": "app.clusters.edit.button"
     },
     "Markdown/cluster-detail-compositions-caption": {
