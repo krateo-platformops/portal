@@ -3,7 +3,7 @@
      shown.
      NOT SAVED YET. Where an added registry is kept, and how the Marketplace reads it, is still to be
      decided, so the primary button is disabled (submitDisabled) and the notice says so. The action
-     below is the likely shape (one labelled Secret per registry in the release namespace, the
+     below is the likely shape (one labelled Secret per registry in the portal (release) namespace, the
      credentials in it) so the form is complete; it cannot run while submitDisabled is true. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -87,7 +87,7 @@ spec:
             type: Opaque
           payloadToOverride:
             - { name: metadata.name, value: '${ "marketplace-registry-" + .json.repository.name }' }
-            - { name: metadata.namespace, value: '{{ $.Values.namespace }}' }
+            - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
             - { name: metadata.labels, value: '${ {"krateo.io/marketplace-registry": "helm"} }' }
             - name: stringData
               value: '${ {url: .json.repository.url} + (if ((.json.secret.login // "") != "") then {username: .json.secret.login, password: (.json.secret.password // "")} else {} end) }'
@@ -96,5 +96,6 @@ spec:
       - id: create-registry-secret
         apiVersion: v1
         resource: secrets
-        namespace: {{ $.Values.namespace }}
+        {{/* The data's namespace (the portal's), not the page's: lint-ref-namespace. */}}
+        namespace: {{ $.Release.Namespace }}
         verb: POST
