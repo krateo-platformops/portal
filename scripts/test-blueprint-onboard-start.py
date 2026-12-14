@@ -98,7 +98,7 @@ def main():
     page = docs[('Flex', 'page-blueprint-onboard')]
     items = lambda out: [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the start page: header, rail, installed, the form, what it gives', items(state([inst('a')], [])),
-          ['blueprint-onboard-header', 'blueprint-onboard-rail', 'blueprint-start-installed', 'blueprint-onboard-register', 'blueprint-start-gives'])
+          ['blueprint-onboard-header', 'blueprint-onboard-rail', 'blueprint-start-installed', 'blueprint-start-register-label', 'blueprint-onboard-register', 'blueprint-start-gives'])
     check('with a name the page is as before', items(state([], [], {'name': 'a'}))[:3], ['blueprint-onboard-header', 'blueprint-onboard-rail', 'blueprint-onboard-register'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for i in items(state([inst('a')], []))), True)
 
@@ -109,6 +109,7 @@ def main():
     lst = docs[('Listy', 'blueprint-start-list')]['spec']['widgetData']
     check('Onboard opens the page with the chart in the address', (lst['actions']['navigate'][0]['path'], lst['itemTemplate']['rowActions'][0]['visibleWhenKey']),
           ('/blueprints/onboard?name=${name}&url=${url}&version=${version}', 'onboardable'))
+    check('the rows show Onboard as a button, not a kebab', lst['itemTemplate'].get('rowActionsDisplay'), 'buttons')
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
