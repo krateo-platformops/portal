@@ -1,7 +1,10 @@
 {
   "emitted": {
     "RESTAction/blueprint-install-formdef": [
-      "app.marketplace.install.cluster-left-out-",
+      "app.marketplace.install.cluster-left-out-below",
+      "app.marketplace.install.cluster-left-out-down",
+      "app.marketplace.install.cluster-left-out-notready",
+      "app.marketplace.install.cluster-left-out-unknown",
       "app.marketplace.install.clusters-left-out-more",
       "app.marketplace.install.clusters-unreadable",
       "app.marketplace.install.crds-met",

@@ -221,7 +221,7 @@ spec:
         (if $failed then [ { type: "warning", title: "The clusters could not be read", titleKey: "app.marketplace.install.clusters-unreadable", description: ["No cluster could be offered. Try again, or ask a platform admin whether you may list clusters."] } ] else [] end)
         + [ $c.excluded[0:8][] | { type: "warning",
               title: (.name + " is left out of the clusters you can deploy to."),
-              titleKey: ("app.marketplace.install.cluster-left-out-" + .class),
+              titleKey: ({ "down": "app.marketplace.install.cluster-left-out-down", "below": "app.marketplace.install.cluster-left-out-below", "notready": "app.marketplace.install.cluster-left-out-notready", "unknown": "app.marketplace.install.cluster-left-out-unknown" }[.class] // "app.marketplace.install.cluster-left-out-unknown"),
               titleParams: { name: .name },
               details: .text } ]
         + (($c.excluded | length) as $n | if $n > 8 then [ { type: "warning", title: (($n - 8 | tostring) + " more clusters are left out."), titleKey: "app.marketplace.install.clusters-left-out-more", titleParams: { count: ($n - 8) } } ] else [] end);

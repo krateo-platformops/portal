@@ -23,8 +23,6 @@ spec:
     title: Install blueprint
     subtitle: ""
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .title // "Install blueprint" }'
     - forPath: titleKey
       expression: '${ .titleKey // "app.marketplace.install.title-install" }'
     - forPath: titleParams

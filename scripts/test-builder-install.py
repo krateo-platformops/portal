@@ -677,6 +677,9 @@ def check_live_index_ownership_ignores_owner_case(chart):
     return f
 
 
+K = 'app.marketplace.install.'
+
+
 def check_a_controller_is_registered(chart):
     """/marketplace/<name>/install is the Register step of a Controller Builder publish (the
     controller deliverables row sends it there). For that chart the header, the button, the
@@ -693,13 +696,13 @@ def check_a_controller_is_registered(chart):
                            registration_file('aws-ec2-instance', 'oci://ghcr.io/x/charts/aws-ec2-instance', '0.1.0'))]
     for key in ('builderPrs', 'prs'):
         resp[key] = {'items': resp[key]['items'] + [pull_request('publish-petstore', 9, 'closed', True)]}
-    controller = {'noun': 'controller', 'title': 'Register petstore', 'button': 'Register controller',
-                  'success': 'Controller registered',
+    controller = {'noun': 'controller', 'title': (K + 'title-register', 'petstore'), 'button': K + 'register-controller',
+                  'success': K + 'controller-registered',
                   'name': 'Name for the registered controller',
                   'namespace': 'Namespace to register the controller in',
                   'note': 'Published by ' + pr_url('petstore', 9) + ', which merged. Register it once its release is green.'}
     def blueprint(name, note):
-        return {'noun': 'blueprint', 'title': 'Install ' + name, 'button': 'Install blueprint', 'success': 'Blueprint installed',
+        return {'noun': 'blueprint', 'title': (K + 'title-install', name), 'button': K + 'install-blueprint', 'success': K + 'blueprint-installed',
                 'name': 'Name for the installed blueprint',
                 'namespace': 'Namespace to install the blueprint into', 'note': note}
     cases = [('petstore', controller),
@@ -714,15 +717,15 @@ def check_a_controller_is_registered(chart):
         header = resolved_widget(chart, 'PageHeader', 'blueprint-install-page-header', origin, extras, f'install header ({name})')
         form = resolved_widget(chart, 'Form', 'blueprint-install', formdef, extras, f'install form ({name})')['spec']['widgetData']
         props = formdef['schemaSpec']['properties']
-        got = {'noun': formdef['noun'], 'title': header['spec']['widgetData']['title'],
-               'button': form['buttonConfig']['primary']['label'], 'success': form['actions']['rest'][0]['successMessage'],
+        got = {'noun': formdef['noun'], 'title': (header['spec']['widgetData']['titleKey'], header['spec']['widgetData']['titleParams']['name']),
+               'button': form['buttonConfig']['primary']['labelKey'], 'success': form['actions']['rest'][0]['successMessageKey'],
                'name': props['name']['description'], 'namespace': props['namespace']['description'],
                'note': origin['note'] if want['note'] is not None else None}
         expect(f, f'install page copy for {name}', got, want)
         expect(f, f'origin and formdef agree on {name}', origin['noun'], formdef['noun'])
     # The prewarm (no name, no responses) is the blueprint page.
     origin = resolve(chart, 'blueprint-install-origin', {}, {})
-    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'title', origin, {}), 'Install blueprint')
+    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'titleKey', origin, {}), K + 'title-install')
     return f
 
 
