@@ -59,6 +59,7 @@ def comp(status, reason, recovery=None, fails=None):
 BASE = ['composition-detail-status-verdict', 'list-composition-detail-rail',
         'list-composition-detail-problems', 'composition-incidents']
 RETRY, ERROR = 'composition-detail-install-retry', 'composition-detail-install-error'
+ERRL = 'composition-detail-install-error-label'
 docs = tmv.render(tmv.COMPOSITIONS)
 card = docs[('Card', 'card-composition-detail-status')]
 items, retry, error = template(card, 'items'), template(docs[('Paragraph', RETRY)], 'text'), template(docs[('Paragraph', ERROR)], 'text')
@@ -76,7 +77,7 @@ def want(extra=(), retry_text='', error_text=''):
 
 FIVE = 'Install retried 5 times, last on 23 Nov 21:59 UTC. The attempt before it failed.'
 check('failing: the retry line, then the chart’s own error', shown(comp('False', 'InstallFailing', RECOVERY, FAILS)),
-      want([RETRY, ERROR], FIVE, f'Last error: {ERR}'))
+      want([ERRL, ERROR, RETRY], FIVE, f'Last error: {ERR}'))
 check('creating, first retry, interrupted: the line alone',
       shown(comp('False', 'Creating', {**RECOVERY, 'count': 1, 'reason': 'Interrupted', 'lastAt': '2026-11-23T21:57:00Z'}, {**FAILS, 'count': 1})),
       want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC. The attempt before it was interrupted.'))

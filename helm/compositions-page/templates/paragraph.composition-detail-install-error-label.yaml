@@ -1,0 +1,16 @@
+{{/* The small heading over a failed composition's last error, verbatim (composition detail A2): what the sentence under it is. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-install-error-label
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Last error, verbatim
+    textKey: app.compositions.failed.last-error
+    type: secondary
+    strong: true
+  resourcesRefs:
+    items: []

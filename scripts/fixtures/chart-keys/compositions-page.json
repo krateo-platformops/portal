@@ -141,6 +141,10 @@
     "Card/card-composition-detail-events": {
       "title": "app.compositions.events.title"
     },
+    "Card/card-composition-detail-health": {
+      "collapseLabel": "app.compositions.conditions.collapse",
+      "expandLabel": "app.compositions.conditions.expand"
+    },
     "Card/card-composition-detail-manifest": {
       "collapseLabel": "app.compositions.manifest.collapse",
       "expandLabel": "app.compositions.manifest.expand",
@@ -218,6 +222,12 @@
     },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
+    },
+    "Paragraph/composition-detail-failure-label": {
+      "text": "app.compositions.failed.what-you-can-do"
+    },
+    "Paragraph/composition-detail-install-error-label": {
+      "text": "app.compositions.failed.last-error"
     },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": "app.compositions.resources-graph.note"
