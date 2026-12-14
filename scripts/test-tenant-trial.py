@@ -91,8 +91,20 @@ def main():
         if got != want:
             failures.append(f'{label}: got {got!r}, want {want!r}')
 
+    CREDIT_KEYS = {'creditState': 'state', 'creditReason': 'reason', 'creditAllowanceUsd': 'allowanceUsd', 'creditSuspendedUntil': 'suspendedUntil',
+                   'creditWindowEnd': 'windowEnd', 'creditSpentUsd': 'spentUsd', 'creditSpendUsd': 'spendUsd', 'creditUsedUsd': 'usedUsd', 'spendUsd': 'spendUsd',
+                   'spentUsd': 'spentUsd', 'spend': 'spend'}
+
     def trial(data=None, error=False):
-        cm = {'trialCm': {'data': data}} if data is not None else {'trialError': {'code': 404}}
+        """The trial ConfigMap's keys go to `trialCm`; the credit keys (named as the old ConfigMap named them, so the cases below read as before) go,
+        as the tenant's credit entry, into the mirrored credit ConfigMap's `credit` key, as JSON."""
+        if data is None:
+            return jq(ra['spec']['filter'], {'trialError': {'code': 404}})
+        plain = {k: v for k, v in data.items() if k not in CREDIT_KEYS and k != 'spend'}
+        entry = {CREDIT_KEYS[k]: v for k, v in data.items() if k in CREDIT_KEYS}
+        cm = {'trialCm': {'data': plain}}
+        if entry:
+            cm['creditCm'] = {'data': {'credit': json.dumps(entry)}}
         return jq(ra['spec']['filter'], cm)
 
     def rows(out, now, tz='UTC'):
@@ -141,7 +153,7 @@ def main():
     ended_admin = rows(adm, '2026-12-16T10:00:00+00:00')[0]['description']
     check('an admin, ended: one plain sentence, no "contact your platform admin"', ended_admin, 'It ended on 2026-12-09 10:00 UTC.')
     check('a member, ended: still told whom to ask', rows(notadm, '2026-12-16T10:00:00+00:00')[0]['description'], RED[3])
-    cred = {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}}}
+    cred = {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z'}}, 'creditCm': {'data': {'credit': json.dumps({'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '5'})}}}
     check('credit used up: an admin is not told to contact the admin, a member is',
           ['Contact your platform admin' in r['description'] for r in (rows(jq(ra['spec']['filter'], dict(cred, admin=[{'allowed': True}])), '2026-12-01T00:00:00+00:00')[1:] + rows(jq(ra['spec']['filter'], cred), '2026-12-01T00:00:00+00:00')[1:])],
           [False, True])
@@ -230,6 +242,19 @@ def main():
     tpl = strip['spec']['widgetData']['itemTemplate']
     check('the Listy reads name, icon, colour and description from the row', (tpl['primaryText'], tpl['icon'], tpl['color'], tpl['description']),
           ('{name}', '{icon}', {'value': '{color}', 'default': 'blue'}, '{description}'))
+
+    # THE SOURCE MOVED: the child's own credit ConfigMap (mirrored from the host), not tenant-trial's credit* keys.
+    path = [t for t in ra['spec']['api'] if t['name'] == 'creditCm'][0]
+    check('the credit is read from the mirrored ConfigMap of this namespace, as the caller, never a Secret', (path['verb'], path['path'].endswith('/configmaps/tenant-credit'), 'secrets' in path['path']), ('GET', True, False))
+    old = jq(ra['spec']['filter'], {'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}}})
+    check('the old credit keys in tenant-trial are ignored: no credit row, and no note (nothing was refused)', old, {'trial': {'expiresAt': '2026-12-09T10:00:00Z', 'warnFrom': '2026-12-07T10:00:00Z', 'plan': 'trial'}})
+    ok = jq(ra['spec']['filter'], {'creditCm': {'data': {'credit': json.dumps({'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': 40, 'windowEnd': '2027-01-01T00:00:00Z', 'spentUsd': 40})}}})
+    check('a suspended entry: the same credit shape as before, no spend', ok, {'trial': None, 'credit': {'state': 'suspended', 'reason': 'monthly_limit', 'allowanceUsd': '40.00', 'suspendedUntil': '2027-01-01T00:00:00Z'}})
+    check('an active entry: no credit row, no note', jq(ra['spec']['filter'], {'creditCm': {'data': {'credit': json.dumps({'state': 'active'})}}}), {'trial': None})
+    for label, d, note in [('absent (404)', {'creditError': {'code': 404}}, 'absent'), ('refused (403)', {'creditError': {'code': 403}}, 'refused'),
+                           ('unreadable (500)', {'creditError': {'code': 500}}, 'unreadable'), ('not JSON', {'creditCm': {'data': {'credit': '{nope'}}}, 'malformed')]:
+        got = jq(ra['spec']['filter'], d)
+        check(f'credit {label}: no credit row, and the reason is stated', ('credit' in got, got.get('creditNote')), (False, note))
 
     for line in failures:
         print(f'FAIL  {line}')
