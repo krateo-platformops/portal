@@ -48,6 +48,7 @@ _spec.loader.exec_module(tbi)
 
 NS = 'krateo-system'
 KX = ['projects', 'kind', 'status', 'owner', 'q', 'view', 'range', 'group']
+DRAWER = ['rowServer', 'rowNamespace']
 
 
 def agent(name, delegates=0, ready=True, owner='agentiko', description=None, bench=False, model='default-model-config'):
@@ -131,7 +132,7 @@ def facet(out, key):
 
 
 def tiles(listy):
-    return [(t['title'], t['value'], t['caption'], t['tone']) for t in listy['dataSource']]
+    return [(t['title'], t['value'], t.get('detail', t.get('caption')), t['tone']) for t in listy['dataSource']]
 
 
 def looks(listy):
@@ -157,11 +158,11 @@ def check_facets():
     out = resolve({})
     expect(f, 'Kind: agents and tool servers, one base set', facet(out, 'kind'), {'agent': 6, 'server': 3})
     expect(f, 'Status: by the gateway for an agent, by Accepted for a server', facet(out, 'status'),
-           {'registered': 5, 'notregistered': 1, 'accepted': 2, 'notaccepted': 1})
+           {'registered': 5, 'awaiting': 1, 'accepted': 2, 'notaccepted': 1})
     expect(f, 'Owner: the composition, else managed-by', facet(out, 'owner'), {'agentiko': 5, 'nightly-review': 1, 'kagent': 2, '—x': 1})
     out = resolve({'kind': 'server'})
     expect(f, '?kind=server: the kind counts ignore it', facet(out, 'kind'), {'agent': 6, 'server': 3})
-    expect(f, '?kind=server: the status counts apply it', facet(out, 'status'), {'registered': 0, 'notregistered': 0, 'accepted': 2, 'notaccepted': 1})
+    expect(f, '?kind=server: the status counts apply it', facet(out, 'status'), {'registered': 0, 'awaiting': 0, 'accepted': 2, 'notaccepted': 1})
     out = resolve({}, routes=False)
     expect(f, 'gateway not checked: no agent has a Status, only the servers', facet(out, 'status'), {'accepted': 2, 'notaccepted': 1})
     out = resolve({})
@@ -180,34 +181,36 @@ def check_figures():
     out = resolve({})
     expect(f, 'the five figures', tiles(w('Listy', 'agents-stats', out)), [
         ('Agents', '6', '2 orchestrators · 4 specialists', 'all'),
-        ('Ready and registered', '4', 'of 6 agents', 'ok'),
-        ('Needs attention', '3', 'unreachable, not Ready or not Accepted', 'bad'),
-        ('Gateway gaps', '1', 'not routed or not allowed', 'bad'),
-        ('Tool servers NotAccepted', '1', 'of 3 · 13 tools discovered', 'bad')])
+        ('Ready and reachable', '4', 'of 6 agents', 'ok'),
+        ('Needs attention', '2', 'cannot be called, not Ready or not Accepted', 'bad'),
+        ('Cannot be called', '0', 'the gateway refuses them', 'bad'),
+        ('Awaiting registration', '1', 'a platform admin has to register them', 'wait')])
     calm = [a for a in AGENTS if a['metadata']['name'] not in ('broken-agent', 'nightly-review-agent')]
-    expect(f, 'above 0, the three bad figures red and highlighted; Agents and Ready neutral', looks(w('Listy', 'agents-stats', out)), [
-        ('Agents', '6', '', False), ('Ready and registered', '4', '', False), ('Needs attention', '3', 'red', True),
-        ('Gateway gaps', '1', 'red', True), ('Tool servers NotAccepted', '1', 'red', True)])
+    expect(f, 'above 0, Needs attention red and highlighted; the wait is not a warning colour; Agents and Ready neutral', looks(w('Listy', 'agents-stats', out)), [
+        ('Agents', '6', '', False), ('Ready and reachable', '4', '', False), ('Needs attention', '2', 'red', True),
+        ('Cannot be called', '0', '', False), ('Awaiting registration', '1', '', False)])
     quiet = w('Listy', 'agents-stats', resolve({}, agents=calm, servers=SERVERS[:2]))
     rows = tiles(quiet)
     expect(f, 'a zero keeps its tone', [(t[0], t[1], t[3]) for t in rows[2:]],
-           [('Needs attention', '0', 'bad'), ('Gateway gaps', '0', 'bad'), ('Tool servers NotAccepted', '0', 'bad')])
+           [('Needs attention', '0', 'bad'), ('Cannot be called', '0', 'bad'), ('Awaiting registration', '0', 'wait')])
     expect(f, 'a zero is neutral and plain, never red; nothing highlighted on a quiet page', [t[2:] for t in looks(quiet)], [('', False)] * 5)
     sick = SERVERS[:2] + [server(f'down-{i}', accepted=False) for i in range(3)]
-    expect(f, 'Tool servers NotAccepted at 3: red and highlighted', looks(w('Listy', 'agents-stats', resolve({}, agents=calm, servers=sick)))[4],
-           ('Tool servers NotAccepted', '3', 'red', True))
+    expect(f, 'tool servers not Accepted are in Needs attention', tiles(w('Listy', 'agents-stats', resolve({}, agents=calm, servers=sick)))[2][1], '3')
     rows = tiles(w('Listy', 'agents-stats', resolve({}, routes=False)))
     expect(f, 'gateway not checked: "Ready", and "—" not checked in orange, never 0 gaps', (rows[1][0], rows[1][2], rows[3]),
-           ('Ready', 'of 6 agents; gateway not checked', ('Gateway gaps', '', 'not checked', 'unchecked')))
+           ('Ready', 'of 6 agents; gateway not checked', ('Cannot be called', '', 'not checked', 'unchecked')))
     expect(f, 'gateway not checked: orange and highlighted', looks(w('Listy', 'agents-stats', resolve({}, routes=False)))[3],
-           ('Gateway gaps', '', 'orange', True))
+           ('Cannot be called', '', 'orange', True))
     rows = tiles(w('Listy', 'agents-stats', resolve({}, agents_error=True)))
-    expect(f, 'a failed Agent read: "—", could not be read, orange; the servers tile still counts', rows, [
-        ('Agents', '', 'could not be read', 'unread'), ('Ready and registered', '', 'could not be read', 'unread'),
-        ('Needs attention', '', 'could not be read', 'unread'), ('Gateway gaps', '', 'could not be read', 'unread'),
-        ('Tool servers NotAccepted', '1', 'of 3 · 13 tools discovered', 'bad')])
+    expect(f, 'a failed Agent read: "—", could not be read, orange', rows, [
+        ('Agents', '', 'could not be read', 'unread'), ('Ready and reachable', '', 'could not be read', 'unread'),
+        ('Needs attention', '', 'could not be read', 'unread'), ('Cannot be called', '', 'could not be read', 'unread'),
+        ('Awaiting registration', '', 'could not be read', 'unread')])
     expect(f, 'a failed Agent read: orange and highlighted', [t[2:] for t in looks(w('Listy', 'agents-stats', resolve({}, agents_error=True)))],
-           [('orange', True)] * 4 + [('red', True)])
+           [('orange', True)] * 5)
+    stats = w('Listy', 'agents-stats', out)['dataSource']
+    expect(f, 'every figure carries a catalog key for its title and its words (the figures are translated, not literal)',
+           [(t['titleKey'].startswith('app.agents.'), t['detailKey'].startswith('app.agents.')) for t in stats], [(True, True)] * 5)
     cards_map = static('Listy', 'agents-cards')['itemTemplate']['color']['map']
     expect(f, 'the cards keep their colour map', cards_map, CARD_MAP)
     expect(f, 'the figures take colour and border from the data', from_data('agents-stats'), ({'value': '{color}'}, '{highlight}'))
@@ -237,42 +240,42 @@ def check_figure_routes():
            r['Needs attention'], '/agents?projects=p&owner=agentiko&q=agent&view=table&range=7d&group=attention')
     expect(f, 'Needs attention on the Summary: the default, no ?group',
            routes(resolve(dict(ex, view=''))).get('Needs attention'), '/agents?projects=p&owner=agentiko&q=agent&range=7d')
-    expect(f, 'Ready and registered: the new ?group=ready, the other params kept', r['Ready and registered'],
+    expect(f, 'Ready and registered: the new ?group=ready, the other params kept', r['Ready and reachable'],
            '/agents?projects=p&owner=agentiko&q=agent&view=table&range=7d&group=ready')
-    expect(f, 'Gateway gaps: the Status facet NotRegistered, the group cleared', r['Gateway gaps'],
+    expect(f, 'Gateway gaps: the Status facet NotRegistered, the group cleared', r['Cannot be called'],
            '/agents?projects=p&status=notregistered&owner=agentiko&q=agent&view=table&range=7d')
-    expect(f, 'Tool servers NotAccepted: the Status facet NotAccepted, the group cleared', r['Tool servers NotAccepted'],
-           '/agents?projects=p&status=notaccepted&owner=agentiko&q=agent&view=table&range=7d')
+    expect(f, 'Awaiting registration: its own group, the other params kept', r['Awaiting registration'],
+           '/agents?projects=p&owner=agentiko&q=agent&view=table&range=7d&group=awaiting')
     expect(f, 'Agents (a total) is not clickable', r['Agents'], '')
     # Each route lands on exactly what its tile counts.
     base = resolve({})
     want = {t['title']: t['value'] for t in base['stats']}
-    for title in ('Ready and registered', 'Needs attention', 'Gateway gaps', 'Tool servers NotAccepted'):
+    for title in ('Ready and reachable', 'Needs attention', 'Cannot be called', 'Awaiting registration'):
         q = qs(routes(base)[title])
         expect(f, f'{title}: the route lists what the tile counts',
                str(len(w('Listy', 'agents-cards', resolve(q), q)['dataSource'])), want[title])
     ready = resolve({'group': 'ready'})
     expect(f, '?group=ready: the healthy agents, orchestrators first', (ready['group'], [c['title'] for c in ready['cards']]),
            ('ready', ['agentiko', 'frontend-agent', 'helm-agent', 'k8s-agent']))
-    expect(f, '?group=ready: its chip is active', [c['label'] for c in ready['groupChips'] if c['active']], ['Ready and registered'])
+    expect(f, '?group=ready: its chip is active', [c['label'] for c in ready['groupChips'] if c['active']], ['Ready and reachable'])
     # Every state tile with a chip of its own: the same route (q, view, range and the facets kept) and the same count.
     chip = {c['label']: c for c in w('Listy', 'agents-group-chips', out, ex)['dataSource']}
     tile = {t['title']: t for t in out['stats']}
-    for title in ('Ready and registered', 'Needs attention'):
+    for title in ('Ready and reachable', 'Needs attention'):
         expect(f, f'{title}: the tile routes as its chip', tile[title]['route'], chip[title]['route'])
         expect(f, f'{title}: the chip counts what the tile counts', str(chip[title]['count']), tile[title]['value'])
-    for title in ('Ready and registered', 'Needs attention'):
+    for title in ('Ready and reachable', 'Needs attention'):
         expect(f, f'{title} (no filter): the chip counts what the tile counts',
                str({c['label']: c['count'] for c in base['groupChips']}[title]), want[title])
-    expect(f, 'gateway not checked: the chip is named as its tile, Ready', [c['label'] for c in resolve({}, routes=False)['groupChips']][1], 'Ready')
+    expect(f, 'gateway not checked: the chip is named as its tile, Ready', [c['label'] for c in resolve({}, routes=False)['groupChips']][2], 'Ready')
     calm = [a for a in AGENTS if a['metadata']['name'] not in ('broken-agent', 'nightly-review-agent')]
     zero = resolve({}, agents=calm, servers=SERVERS[:2])
-    expect(f, 'a zero tile is still clickable', (routes(zero)['Gateway gaps'], routes(zero)['Needs attention']),
+    expect(f, 'a zero tile is still clickable', (routes(zero)['Cannot be called'], routes(zero)['Needs attention']),
            ('/agents?status=notregistered', '/agents?group=attention'))
-    expect(f, 'an active tile still routes to its filter (no toggle)', routes(resolve({'group': 'ready'}))['Ready and registered'], '/agents?group=ready')
-    expect(f, 'gateway not checked: Gateway gaps is not clickable', routes(resolve({}, routes=False))['Gateway gaps'], '')
+    expect(f, 'an active tile still routes to its filter (no toggle)', routes(resolve({'group': 'ready'}))['Ready and reachable'], '/agents?group=ready')
+    expect(f, 'gateway not checked: Gateway gaps is not clickable', routes(resolve({}, routes=False))['Cannot be called'], '')
     bad = resolve({}, agents_error=True)
-    expect(f, 'a failed read is not clickable', [t['route'] for t in bad['stats'] if t['tone'] == 'unread'], [''] * 4)
+    expect(f, 'a failed read is not clickable', [t['route'] for t in bad['stats'] if t['tone'] == 'unread'], [''] * 5)
     expect(f, 'the figures Listy navigates to {route}', static('Listy', 'agents-stats')['itemTemplate'].get('navigateTo'), '{route}')
     return f
 
@@ -282,30 +285,32 @@ def check_chips_and_cards():
     out = resolve({})
     chips = [(c['label'], c['count'], c['active'], c['route']) for c in w('Listy', 'agents-group-chips', out)['dataSource']]
     expect(f, 'the group chips, Needs attention by default', chips, [
-        ('Needs attention', 3, True, '/agents'), ('Ready and registered', 4, False, '/agents?group=ready'),
+        ('Needs attention', 2, True, '/agents'), ('Awaiting registration', 1, False, '/agents?group=awaiting'), ('Ready and reachable', 4, False, '/agents?group=ready'),
         ('Orchestrators', 2, False, '/agents?group=orchestrators'),
         ('Specialists', 2, False, '/agents?group=specialists'), ('All', 9, False, '/agents?group=all')])
     cards = w('Listy', 'agents-cards', out)['dataSource']
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
            [('broken-agent', 'NotReady', 'bad', f'/agents/{NS}/broken-agent'),
-            # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
-            ('nightly-review-agent', 'Awaiting registration', 'wait', f'/agents/{NS}/nightly-review-agent'),
             ('cujbench-evidence', 'NotAccepted', 'bad', '')])
-    expect(f, 'a tool server card is inert: no page to open', (cards[2]['href'], cards[2]['cta'], cards[2]['kind']), ('', '', 'Tool server'))
-    expect(f, 'the gap is named', cards[1]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')
+    waiting = resolve({'group': 'awaiting'})['cards']
+    # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
+    expect(f, 'Awaiting registration: its own group, in words that say what to do', [(c['title'], c['tag'], c['tone'], c['bodyKey']) for c in waiting],
+           [('nightly-review-agent', 'Awaiting registration', 'wait', 'app.agents.card.fix-waiting')])
+    expect(f, 'a tool server card is inert: no page to open', (cards[1]['href'], cards[1]['cta'], cards[1]['label']), ('', '', 'Tool server'))
+    expect(f, 'the owner is in the card words, with its key', (waiting[0]['text'], waiting[0]['textKey'], waiting[0]['textParams']), ('owner nightly-review', 'app.agents.card.owner', {'owner': 'nightly-review'}))
     ex = {'group': 'orchestrators'}
     orch = w('Listy', 'agents-cards', resolve(ex), ex)['dataSource']
-    expect(f, 'Orchestrators: most delegates first, with delegates, tools and servers, green', [(c['title'], c['tag'], c['tone'], c['foot']) for c in orch],
+    expect(f, 'Orchestrators: most delegates first, with delegates, tools and servers, green', [(c['title'], c['tag'], c['tone'], c['text']) for c in orch],
            [('agentiko', 'Registered', 'ok', '9 delegates · 2 tools on 1 server'), ('frontend-agent', 'Registered', 'ok', '1 delegate · 2 tools on 1 server')])
     ex = {'group': 'all'}
     out = resolve(ex)
     expect(f, 'All: triage order, every agent and tool server in view', [c['title'] for c in w('Listy', 'agents-cards', out, ex)['dataSource']],
-           ['broken-agent', 'nightly-review-agent', 'cujbench-evidence', 'agentiko', 'frontend-agent', 'helm-agent', 'k8s-agent', 'docs', 'clickhouse'])
+           ['broken-agent', 'cujbench-evidence', 'nightly-review-agent', 'agentiko', 'frontend-agent', 'helm-agent', 'k8s-agent', 'docs', 'clickhouse'])
     expect(f, 'All: the chip routes keep it, the default is left out', [c['route'] for c in out['groupChips']][0], '/agents')
     calm = [a for a in AGENTS if a['metadata']['name'] not in ('broken-agent', 'nightly-review-agent')]
     out = resolve({}, agents=calm, servers=SERVERS[:2])
     expect(f, 'nothing needs attention: All is the default', [(c['label'], c['active'], c['route']) for c in out['groupChips']],
-           [('Needs attention', False, '/agents?group=attention'), ('Ready and registered', False, '/agents?group=ready'),
+           [('Needs attention', False, '/agents?group=attention'), ('Awaiting registration', False, '/agents?group=awaiting'), ('Ready and reachable', False, '/agents?group=ready'),
             ('Orchestrators', False, '/agents?group=orchestrators'),
             ('Specialists', False, '/agents?group=specialists'), ('All', True, '/agents')])
     ex = {'group': 'healthy'}
@@ -316,7 +321,7 @@ def check_chips_and_cards():
     expect(f, 'past 24: the cards, then a line', (len(w('Listy', 'agents-cards', out)['dataSource']), card),
            (24, ['agents-group-chips', 'agents-cards', 'agents-more']))
     expect(f, 'the line says where the rest are', w('Paragraph', 'agents-more', out)['text'],
-           '24 of 33 shown here. Full list has the 32 agents; the tool servers are on the Tool servers tab.')
+           '24 of 32 shown here. Full list has the 31 agents; the tool servers are on the Tool servers tab.')
     expect(f, 'every route keeps the project scope', [c['route'] for c in out['viewChips']], ['/agents?projects=p', '/agents?projects=p&view=table'])
     return f
 
@@ -327,7 +332,7 @@ def check_layout():
     page = CH.get('Flex', 'page-agents')['spec']['widgetData']
     expect(f, 'the page: the header, then the tabs', [i['resourceRefId'] for i in page['items']], ['agents-page-header', 'agents-main'])
     expect(f, 'the tabs', [i['label'] for i in CH.get('Tabs', 'agents-main')['spec']['widgetData']['items']],
-           ['Overview', 'Topology', 'Tool servers', 'Policies', 'Token usage', 'Request flow'])
+           ['Agents', 'Tool servers', 'Policies', 'Topology', 'Spend'])
     expect(f, 'the Overview', items('Flex', 'agents-overview', out), ['agents-toolbar', 'agents-stats', 'agents-overview-main'])
     ex = {'status': 'notaccepted'}
     expect(f, 'a filter applied: its chips under the toolbar', items('Flex', 'agents-overview', resolve(ex), ex),
@@ -384,7 +389,7 @@ def check_layout():
     for kind, name in (('Card', 'agents-health-card'), ('Card', 'agents-pattern-card'), ('Card', 'agents-models-card')):
         static(kind, name)
     hdr = CH.get('PageHeader', 'agents-page-header')['spec']['widgetData']
-    expect(f, 'the header keeps its buttons', [i['resourceRefId'] for i in hdr['items']], ['agents-policy-new-header', 'agents-ask-agentiko', 'agents-new'])
+    expect(f, 'the header keeps its buttons', [i['resourceRefId'] for i in hdr['items']], ['agents-ask-agentiko', 'agents-new'])
     gone = [d['metadata']['name'] for d in CH.docs if d['metadata'].get('name', '') in (
         'agents-strip', 'agents-calm', 'agents-groups', 'agents-view-toggle', 'agents-servers-calm', 'agents-stats-row',
         'agents-servers-head', 'agents-servers-title', 'agents-servers-subtitle', 'agents-token-charts')]
@@ -398,9 +403,9 @@ def check_search():
     out = resolve(ex)
     expect(f, 'search: name and description, any case, trimmed', [a['name'] for a in out['agentsInView']], ['helm-agent'])
     expect(f, 'the figures follow it', [t['value'] for t in out['stats']], ['1', '1', '0', '0', '0'])
-    expect(f, 'the chips follow it', [c['count'] for c in out['groupChips']], [0, 1, 0, 1, 1])
+    expect(f, 'the chips follow it', [c['count'] for c in out['groupChips']], [0, 0, 1, 0, 1, 1])
     expect(f, 'every route keeps it', [c['route'] for c in out['groupChips']],
-           ['/agents?q=%20HELM%20&group=attention', '/agents?q=%20HELM%20&group=ready', '/agents?q=%20HELM%20&group=orchestrators', '/agents?q=%20HELM%20&group=specialists', '/agents?q=%20HELM%20'])
+           ['/agents?q=%20HELM%20&group=attention', '/agents?q=%20HELM%20&group=awaiting', '/agents?q=%20HELM%20&group=ready', '/agents?q=%20HELM%20&group=orchestrators', '/agents?q=%20HELM%20&group=specialists', '/agents?q=%20HELM%20'])
     expect(f, 'nothing in attention: All is the default, with the agent', [c['title'] for c in w('Listy', 'agents-cards', out, ex)['dataSource']], ['helm-agent'])
     expect(f, 'the active search is a removable chip, then Clear all',
            [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
@@ -420,9 +425,9 @@ def check_search():
 def check_side():
     f = []
     out = resolve({})
-    expect(f, 'health: everything in view', out['byHealth'], [{'state': 'Healthy', 'count': 6}, {'state': 'Needs attention', 'count': 3}])
+    expect(f, 'health: everything in view', out['byHealth'], [{'state': 'Healthy', 'count': 6}, {'state': 'Awaiting registration', 'count': 1}, {'state': 'Needs attention', 'count': 2}])
     pie = static('PieChart', 'agents-health')
-    expect(f, 'the donut wears the cards\' colours', pie['colorMap'], {'Healthy': CARD_MAP['ok'], 'Needs attention': CARD_MAP['bad']})
+    expect(f, 'the donut wears the cards\' colours', pie['colorMap'], {'Healthy': CARD_MAP['ok'], 'Awaiting registration': 'gray', 'Needs attention': CARD_MAP['bad']})
     expect(f, 'pattern: orchestrators, specialists, bench, against every agent', [(p['name'], p['label'], p['percent'], p['tone']) for p in out['byPattern']],
            [('Orchestrators', '2', 33, 'orchestrator'), ('Specialists', '4', 67, 'specialist'), ('Bench (no composition)', '1', 17, 'bench')])
     models = [agent('a', model='m1'), agent('b', model='m1'), agent('c', model='m2')]
@@ -437,12 +442,12 @@ def check_side():
 
 def check_page_and_table():
     f = []
-    ex = {'status': 'notregistered,notaccepted', 'view': 'table'}
+    ex = {'status': 'awaiting,notaccepted', 'view': 'table'}
     out = resolve(ex)
     expect(f, '?view=table: the card holds the 12-column table', items('Card', 'agents-list-card', out, ex), ['agents-group-chips', 'agents-list'])
     names = [{c['valueKey']: c.get('stringValue') for c in r}['name'] for r in w('Table', 'agents-list', out, ex)['dataSource']]
     expect(f, '?view=table: the agents of the group the filters match', names, ['nightly-review-agent'])
-    expect(f, 'Summary keeps every filter', out['viewChips'][0]['route'], '/agents?status=notregistered%2Cnotaccepted')
+    expect(f, 'Summary keeps every filter', out['viewChips'][0]['route'], '/agents?status=awaiting%2Cnotaccepted')
     ex2 = {'view': 'table', 'group': 'orchestrators'}
     names = [{c['valueKey']: c.get('stringValue') for c in r}['name'] for r in w('Table', 'agents-list', resolve(ex2), ex2)['dataSource']]
     expect(f, '?view=table&group=orchestrators: the orchestrators', names, ['agentiko', 'frontend-agent'])
@@ -454,7 +459,7 @@ def check_page_and_table():
     params = parse_qs(path.partition('?')[2])
     expect(f, 'Ask keeps every filter', [k for k in params], ['status', 'view', 'ask'])
     expect(f, 'Ask names the view and what is wrong in it', params['ask'][0].startswith(
-        'Review the part of my agent control plane on screen (Status: NotAccepted, NotRegistered): 1 agent and 1 tool server. '
+        'Review the part of my agent control plane on screen (Status: Awaiting registration, NotAccepted): 1 agent and 1 tool server. '
         '1. nightly-review-agent cannot be reached through the gateway (not routed · no Allow rule) 2. cujbench-evidence is not Accepted (ReconcileFailed).'), True)
     expect(f, 'unfiltered Ask is unchanged', parse_qs(resolve({})['askHref'].partition('?')[2])['ask'][0].startswith('Review my agent control plane: 6 agents, 2 orchestrators.'), True)
     return f
@@ -631,7 +636,7 @@ def check_policies_tab():
     f = []
     out = policies_out({})
     expect(f, 'the tab: figures, state chips, then the role cards', (items('Col', 'agents-tab-policies', {}), items('Flex', 'agents-policies-tab', out)),
-           (['agents-policies-tab'], ['agents-policies-stats', 'agents-policies-chips', 'agents-policies-groups']))
+           (['agents-policies-tab'], ['agents-policies-toolbar', 'agents-policies-stats', 'agents-policies-chips', 'agents-policies-groups']))
     expect(f, 'the four figures', tiles(w('Listy', 'agents-policies-stats', out)), [
         ('Policies', '3', 'in 3 roles', 'all'), ('Healthy', '2', 'accepted and attached by the gateway', 'ok'),
         ('Not healthy', '1', 'a condition not True', 'bad'), ('Not attached', '1', 'no targetRef or selector: enforces nothing', 'warn')])
@@ -674,7 +679,7 @@ def check_policies_tab():
     ex = {'group': 'nothealthy'}
     out = policies_out(ex)
     expect(f, 'Not healthy: only its role card, its count follows', role_rows(out, ex), {'resiliency': (['retry'], '1 policy')})
-    expect(f, '... the tab shows the cards', items('Flex', 'agents-policies-tab', out, ex), ['agents-policies-stats', 'agents-policies-chips', 'agents-policies-groups'])
+    expect(f, '... the tab shows the cards', items('Flex', 'agents-policies-tab', out, ex), ['agents-policies-toolbar', 'agents-policies-stats', 'agents-policies-chips', 'agents-policies-groups'])
     ex = {'group': 'healthy'}
     expect(f, 'Healthy: two role cards', role_rows(policies_out(ex), ex), {'identity': (['jwt'], '1 policy'), 'cors': (['cors'], '1 policy')})
     expect(f, "another tab's value (attention) is All", policies_out({'group': 'attention'})['group'], 'all')
@@ -684,7 +689,7 @@ def check_policies_tab():
     out = policies_out(ex, pols=calm)
     expect(f, 'none matches: a line instead of the cards', (items('Flex', 'agents-policies-tab', out, ex), w('Paragraph', 'agents-policies-empty', out, ex)['text'],
            w('Paragraph', 'agents-policies-empty', out, ex)['type']),
-           (['agents-policies-stats', 'agents-policies-chips', 'agents-policies-empty'], 'Every policy is healthy.', 'secondary'))
+           (['agents-policies-toolbar', 'agents-policies-stats', 'agents-policies-chips', 'agents-policies-empty'], 'Every policy is healthy.', 'secondary'))
     expect(f, 'a zero tile is still clickable', {t['title']: t['route'] for t in out['stats']}['Not healthy'], '/agents?group=nothealthy')
     expect(f, 'every policy healthy: Not healthy and Not attached at 0, neutral and plain', looks(w('Listy', 'agents-policies-stats', out, ex))[2:],
            [('Not healthy', '0', '', False), ('Not attached', '0', '', False)])
@@ -700,7 +705,7 @@ def check_policies_tab():
            [('', 'could not be read', 'unread', '')] * 4)
     expect(f, 'a failed read: every figure orange and highlighted', [t[2:] for t in looks(w('Listy', 'agents-policies-stats', out))], [('orange', True)] * 4)
     expect(f, 'a failed read: a warning line instead of the cards', (items('Flex', 'agents-policies-tab', out), w('Paragraph', 'agents-policies-empty', out)['type']),
-           (['agents-policies-stats', 'agents-policies-chips', 'agents-policies-empty'], 'warning'))
+           (['agents-policies-toolbar', 'agents-policies-stats', 'agents-policies-chips', 'agents-policies-empty'], 'warning'))
     expect(f, 'the figures Listy navigates to {route}', static('Listy', 'agents-policies-stats')['itemTemplate'].get('navigateTo'), '{route}')
     return f
 
@@ -782,12 +787,12 @@ def check_filter_keys():
         usage.add(n)
         for d in widgets[n]:
             stack += [r['name'] for r in ((d['spec'].get('resourcesRefs') or {}).get('items') or [])]
-    usage |= {'page-agents', 'agents-page-header', 'agents-ask-agentiko', 'agents-new', 'agents-policy-new-header', 'agents-main'}
+    usage |= {'page-agents', 'agents-page-header', 'agents-ask-agentiko', 'agents-new', 'agents-main'}
     expect(f, 'the Token usage tab names the day picker too', CH.get('Col', 'agents-tab-usage')['metadata']['annotations'].get('krateo.io/filter-keys'),
            ','.join(KX + ['from', 'to']))
     for n in sorted(seen):
         for d in widgets[n]:
-            expect(f, f'{d["kind"]} {n} declares the filter keys, in order', d['spec'].get('keyExtras'), KX + (['from', 'to'] if n in usage else []))
+            expect(f, f'{d["kind"]} {n} declares the filter keys, in order', d['spec'].get('keyExtras'), KX + (['from', 'to'] if n in usage or n == 'agents-policy-new-header' else []) + (DRAWER if n.startswith('agents-server-detail') else []))
     return f
 
 

@@ -29,8 +29,8 @@ spec:
       iconVariant: tile
       primaryText: '{title}'
       secondaryText: '{tag}'
-      subPrimaryText: '{kind}'
-      subSecondaryText: '{foot}'
+      subPrimaryText: '{label}'
+      subSecondaryText: '{text}'
       description: '{body}'
       cardCta: '{cta}'
       navigateTo: '{href}'

@@ -416,35 +416,47 @@ spec:
       # Accepted), warn (orange: the agent card refused, an advisory condition), ok (green). The
       # figures use the same map, so a tile and its cards read as one.
       def agentcard:
-        ( if .awaiting then { tag: "Awaiting registration", tone: "wait" }
-          elif (.gateway // "") != "" then { tag: "Not registered at the gateway", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
-          elif (.statusLabel // "") != "" then { tag: .statusLabel, tone: (if .statusColor == "red" then "bad" else "warn" end) }
-          else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tone: "ok" } end ) as $s
-        | { title: .name, tag: $s.tag, tone: $s.tone,
-            kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
+        ( if .awaiting then { tag: "Awaiting registration", tagKey: "app.agents.chip.awaiting", tone: "wait" }
+          elif (.gateway // "") != "" then { tag: "Not registered at the gateway", tagKey: "app.agents.chip.not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
+          elif (.statusLabel // "") != "" then { tag: .statusLabel, tagKey: "", tone: (if .statusColor == "red" then "bad" else "warn" end) }
+          else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tagKey: (if $gatewayKnown then "app.agents.chip.registered" else "app.agents.chip.ready" end), tone: "ok" } end ) as $s
+        | ( { "not routed · no Allow rule": { t: "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it.", k: "app.agents.card.fix-waiting" },
+              "not routed": { t: "Not routed at the gateway: a platform admin has to add its route.", k: "app.agents.card.fix-not-routed" },
+              "no Allow rule": { t: "The gateway has a route to it but no rule allowing it: a platform admin has to add an Allow rule.", k: "app.agents.card.fix-no-allow" },
+              "calls not allowed": { t: "The gateway only lets callers read its card: a platform admin has to allow calls to it.", k: "app.agents.card.fix-calls-not-allowed" },
+              "agent card refused": { t: "The gateway allows calls but refuses its card, so an orchestrator cannot discover it: a platform admin has to allow the card.", k: "app.agents.card.fix-card-refused" } }[.gateway // ""] ) as $fix
+        | ( (if .shipper == .name then "" else .shipper end) ) as $own
+        | { title: .name, tag: $s.tag, tagKey: $s.tagKey, tone: $s.tone,
+            label: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
+            labelKey: ( if .orchestrator then (if .bench then "app.agents.card.kind-orchestrator-bench" else "app.agents.card.kind-orchestrator" end) else (if .bench then "app.agents.card.kind-specialist-bench" else "app.agents.card.kind-specialist" end) end ),
             # What is wrong and what to do, in words, when the gateway is the problem; the agent's own page is one
             # click away. Otherwise the agent's own description.
-            body: ( ( { "not routed · no Allow rule": "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it.",
-                        "not routed": "Not routed at the gateway: a platform admin has to add its route.",
-                        "no Allow rule": "The gateway has a route to it but no rule allowing it: a platform admin has to add an Allow rule.",
-                        "calls not allowed": "The gateway only lets callers read its card: a platform admin has to allow calls to it.",
-                        "agent card refused": "The gateway allows calls but refuses its card, so an orchestrator cannot discover it: a platform admin has to allow the card." }[.gateway // ""] ) as $fix
-                     | if $fix != null then $fix elif (.description // "") == "" then "No description." else .description end ),
+            body: ( if $fix != null then $fix.t elif (.description // "") == "" then "No description." else .description end ),
+            bodyKey: ( if $fix != null then $fix.k elif (.description // "") == "" then "app.agents.card.no-description" else "" end ),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
             # own name read "owner authn-agent" on authn-agent (UX audit AGT-5).
-            foot: ((if .shipper == .name then "" else "owner " + .shipper end) as $own
-                   | if (.gateway // "") != "" then $own
-                     elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
-                     else $own end),
-            cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
+            text: ( if (.gateway // "") != "" then (if $own != "" then "owner " + $own else "" end)
+                    elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
+                    else (if $own != "" then "owner " + $own else "" end) end ),
+            textKey: ( if (.gateway // "") != "" then (if $own != "" then "app.agents.card.owner" else "" end)
+                       elif (.statusLabel // "") == "" and .orchestrator then "app.agents.card.delegation"
+                       else (if $own != "" then "app.agents.card.owner" else "" end) end ),
+            textParams: ( if (.gateway // "") == "" and (.statusLabel // "") == "" and .orchestrator then { delegates: .delegates, tools: .tools, servers: .servers } else { owner: $own } end ),
+            cta: "Open agent", ctaKey: "app.agents.card.open", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
-        { title: .name, tag: (if .accepted then "Accepted" else "NotAccepted" end), tone: (if .accepted then "ok" else "bad" end),
-          kind: "Tool server",
+        { title: .name, tag: (if .accepted then "Accepted" else "NotAccepted" end), tagKey: "", tone: (if .accepted then "ok" else "bad" end),
+          label: "Tool server", labelKey: "app.agents.card.kind-server",
           body: (if .accepted then (if (.description // "") != "" then .description else n(.tools; "tool"; "tools") + " discovered" end)
                  elif .message != "" then .message else "Accepted is not True, and no message was given." end),
-          foot: ("RemoteMCPServer · " + (if .accepted then n(.tools; "tool"; "tools") + (if .owner == .name then "" else " · owner " + .owner end)
+          bodyKey: (if .accepted then (if (.description // "") != "" then "" else "app.agents.card.server-discovered" end)
+                    elif .message != "" then "" else "app.agents.card.server-no-message" end),
+          bodyParams: { count: (.tools // 0) },
+          text: ("RemoteMCPServer · " + (if .accepted then n(.tools; "tool"; "tools") + (if .owner == .name then "" else " · owner " + .owner end)
                                          else "reason " + (if .reason != "" then .reason else "none given" end) end)),
+          textKey: (if .accepted then (if .owner == .name then "app.agents.card.server-foot" else "app.agents.card.server-foot-owner" end)
+                    else (if .reason != "" then "app.agents.card.server-foot-reason" else "app.agents.card.server-foot-reason-none" end) end),
+          textParams: { count: (.tools // 0), owner: (.owner // ""), reason: (.reason // "") },
           cta: "", href: "", icon: "fa-server" };
       ( [ $members[] | select(.item == "agent") ] ) as $memberAgents
     | ( [ .rows[] | . as $r | select(any($memberAgents[]; .name == $r.name and .namespace == $r.namespace)) ] ) as $tableRows
@@ -460,14 +472,14 @@ spec:
                       + (if $ma == $m then "Full list has all " + ($m | tostring) + "."
                          else "Full list has the " + n($ma; "agent"; "agents") + "; the tool servers are on the Tool servers tab." end) ),
         # Ready and registered (named as its tile) sits before the two halves it is made of.
-        groupChips: ( [ { k: "attention", l: "Needs attention" },
-                        { k: "awaiting", l: "Awaiting registration" },
-                        { k: "ready", l: (if $gatewayKnown then "Ready and reachable" else "Ready" end) },
-                        { k: "orchestrators", l: "Orchestrators" }, { k: "specialists", l: "Specialists" }, { k: "all", l: "All" } ]
-                      | map({ label: .l, count: ($groups[.k] | length), active: (.k == $grp),
+        groupChips: ( [ { k: "attention", l: "Needs attention", lk: "app.agents.chip.needs-attention" },
+                        { k: "awaiting", l: "Awaiting registration", lk: "app.agents.chip.awaiting" },
+                        { k: "ready", l: (if $gatewayKnown then "Ready and reachable" else "Ready" end), lk: (if $gatewayKnown then "app.agents.chip.ready-reachable" else "app.agents.chip.ready" end) },
+                        { k: "orchestrators", l: "Orchestrators", lk: "app.agents.chip.orchestrators" }, { k: "specialists", l: "Specialists", lk: "app.agents.chip.specialists" }, { k: "all", l: "All", lk: "app.agents.chip.all" } ]
+                      | map({ label: .l, labelKey: .lk, count: ($groups[.k] | length), active: (.k == $grp),
                               route: grpHref(.k) }) ),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: .cardsHref },
-                     { label: "Full list", active: $tableView, route: .tableHref } ],
+        viewChips: [ { label: "Summary", labelKey: "app.agents.chip.summary", active: ($tableView | not), route: .cardsHref },
+                     { label: "Full list", labelKey: "app.agents.chip.full-list", active: $tableView, route: .tableHref } ],
         # THE FIVE FIGURES over the agents and tool servers in view. Every tile wears the colour
         # of the state it counts, zero or not (tone, mapped as the cards map it): Agents all
         # (blue), Ready and registered ok (green), Needs attention and the two gaps bad (red).
@@ -475,23 +487,25 @@ spec:
         # failed read is "—", "could not be read", in orange, on every tile that counts it.
         # A state tile opens the Overview filtered to that state (`route`, see A4 OUTPUT); the
         # total, an unchecked gateway and a failed read have route "", a plain tile.
-        stats: ( [ { title: "Agents", value: $agentN, tone: "all", needs: "agents", route: "",
-                     caption: (n($orchN; "orchestrator"; "orchestrators") + " · " + n($agentN - $orchN; "specialist"; "specialists")) },
-                   { title: (if $gatewayKnown then "Ready and reachable" else "Ready" end), value: $healthyN, tone: "ok", needs: "agents", route: grpHref("ready"),
-                     caption: ("of " + n($agentN; "agent"; "agents") + (if $gatewayKnown then "" else "; gateway not checked" end)) },
-                   { title: "Needs attention", value: $attN, tone: "bad", needs: "both", route: grpHref("attention"),
-                     caption: "cannot be called, not Ready or not Accepted" },
-                   (if $gatewayKnown then { title: "Cannot be called", value: ($s.gatewayGaps // 0), tone: "bad", needs: "agents", caption: "the gateway refuses them",
+        stats: ( [ { title: "Agents", titleKey: "app.agents.stat.agents", value: $agentN, tone: "all", needs: "agents", route: "",
+                     detail: (n($orchN; "orchestrator"; "orchestrators") + " · " + n($agentN - $orchN; "specialist"; "specialists")),
+                     detailKey: "app.agents.stat.agents-detail", detailParams: { orchestrators: $orchN, specialists: ($agentN - $orchN) } },
+                   { title: (if $gatewayKnown then "Ready and reachable" else "Ready" end), titleKey: (if $gatewayKnown then "app.agents.chip.ready-reachable" else "app.agents.chip.ready" end), value: $healthyN, tone: "ok", needs: "agents", route: grpHref("ready"),
+                     detail: ("of " + n($agentN; "agent"; "agents") + (if $gatewayKnown then "" else "; gateway not checked" end)),
+                     detailKey: (if $gatewayKnown then "app.agents.stat.ready-detail" else "app.agents.stat.ready-detail-unchecked" end), detailParams: { count: $agentN } },
+                   { title: "Needs attention", titleKey: "app.agents.chip.needs-attention", value: $attN, tone: "bad", needs: "both", route: grpHref("attention"),
+                     detail: "cannot be called, not Ready or not Accepted", detailKey: "app.agents.stat.attention-detail" },
+                   (if $gatewayKnown then { title: "Cannot be called", titleKey: "app.agents.stat.cannot-be-called", value: ($s.gatewayGaps // 0), tone: "bad", needs: "agents", detail: "the gateway refuses them", detailKey: "app.agents.stat.cannot-be-called-detail",
                              route: statusHref("notregistered") }
-                    else { title: "Cannot be called", value: "", tone: "unchecked", needs: "agents", caption: "not checked", route: "" } end),
-                   (if $gatewayKnown then { title: "Awaiting registration", value: ($s.awaiting // 0), tone: "wait", needs: "agents", caption: "a platform admin has to register them",
+                    else { title: "Cannot be called", titleKey: "app.agents.stat.cannot-be-called", value: "", tone: "unchecked", needs: "agents", detail: "not checked", detailKey: "app.agents.stat.not-checked", route: "" } end),
+                   (if $gatewayKnown then { title: "Awaiting registration", titleKey: "app.agents.chip.awaiting", value: ($s.awaiting // 0), tone: "wait", needs: "agents", detail: "a platform admin has to register them", detailKey: "app.agents.stat.awaiting-detail",
                              route: grpHref("awaiting") }
-                    else { title: "Awaiting registration", value: "", tone: "unchecked", needs: "agents", caption: "not checked", route: "" } end) ]
+                    else { title: "Awaiting registration", titleKey: "app.agents.chip.awaiting", value: "", tone: "unchecked", needs: "agents", detail: "not checked", detailKey: "app.agents.stat.not-checked", route: "" } end) ]
                    # The tool servers a person has to look at are in Needs attention and on the Tool servers tab, so they
                    # no longer take a figure of their own.
                  | map(if (.needs == "agents" and $agFailed) or (.needs == "servers" and $srvFailed) or (.needs == "both" and ($agFailed or $srvFailed))
-                       then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
-                       else { title, value: (.value | tostring), caption, tone, route } end)
+                       then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.agents.stat.unread", tone: "unread", route: "" }
+                       else { title, titleKey, value: (.value | tostring), detail, detailKey, detailParams, tone, route } end)
                  # Colour marks an exception (portal.tileDefs): Needs attention, Gateway gaps and
                  # Tool servers NotAccepted red and highlighted above 0 only; a gateway not checked
                  # is orange and highlighted; Agents and Ready are neutral.
@@ -499,7 +513,7 @@ spec:
         # THE CHARTS (agents-side): the health donut over everything in view, the agents by pattern,
         # the agents by resolved model. The token trend reads agents-token-timeseries itself.
         byHealth: (if $agFailed then [] else
-                     [ { state: "Healthy", count: ($healthyN + ($okServers | length)) }, { state: "Needs attention", count: $attN } ]
+                     [ { state: "Healthy", count: ($healthyN + ($okServers | length)) }, { state: "Awaiting registration", count: $awaitN }, { state: "Needs attention", count: $attN } ]
                      | map(select(.count > 0)) end),
         byPattern: (if $agFailed or $agentN == 0 then [] else
                       [ { name: "Orchestrators", tone: "orchestrator", count: $orchN },

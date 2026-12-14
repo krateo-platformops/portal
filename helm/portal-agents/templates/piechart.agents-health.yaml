@@ -18,6 +18,7 @@ spec:
     colorField: state
     colorMap:
       Healthy: green
+      Awaiting registration: gray
       Needs attention: red
     innerRadius: 60
     legend: true
