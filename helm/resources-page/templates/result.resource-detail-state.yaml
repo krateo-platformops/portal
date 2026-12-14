@@ -5,9 +5,9 @@
 {{/* name and namespace are message parameters (titleParams/subTitleParams), so the sentence is the viewer's language and */}}
 {{/* the names are data. A Result has no button: the way out is a Button beside it. */}}
 {{- $states := list
-  (dict "id" "notfound" "status" "warning" "title" "This object was not found" "sub" "{kind} {name} could not be found. It may have been deleted or replaced, for example after a rollout.")
-  (dict "id" "forbidden" "status" "error" "title" "You are not allowed to read this object" "sub" "Your role cannot read {kind} {name}. Ask an administrator for read access.")
-  (dict "id" "notread" "status" "info" "title" "The portal does not read this kind of object" "sub" "Objects of the kind {plural} are never shown here, so there is nothing to display for {name}. Open the object that owns or uses it instead.") }}
+  (dict "id" "notfound" "status" "warning" "title" "This object was not found" "sub" "This object could not be found. It may have been deleted or replaced, for example after a rollout.")
+  (dict "id" "forbidden" "status" "error" "title" "You are not allowed to read this object" "sub" "Your role cannot read this object. Ask an administrator for read access.")
+  (dict "id" "notread" "status" "info" "title" "The portal does not read this kind of object" "sub" "Objects of this kind are never shown here, so there is nothing to display. Open the object that owns or uses it instead.") }}
 {{- range $s := $states }}
 ---
 kind: Result

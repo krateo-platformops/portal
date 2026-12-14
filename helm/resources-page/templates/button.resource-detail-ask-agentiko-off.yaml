@@ -18,5 +18,12 @@ spec:
     disabled: true
     tooltip: Nothing was read, so there is nothing to ask about.
     tooltipKey: app.resources.ask-agentiko.nothing-read
+    {{/* A Button requires an action; a disabled one never fires it (the same shape as blueprint-approve-disabled). */}}
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /compositions
   resourcesRefs:
     items: []
