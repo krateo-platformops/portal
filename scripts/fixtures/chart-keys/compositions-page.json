@@ -118,6 +118,9 @@
       "actions.openDrawer[0].title": "app.compositions.picker.title",
       "label": "app.compositions.empty.create"
     },
+    "Button/compositions-more-link": {
+      "label": "app.compositions.more.open-full-list"
+    },
     "Button/compositions-show-platform": {
       "label": "app.compositions.empty.show-platform"
     },
@@ -161,9 +164,6 @@
     },
     "Card/compositions-by-kind-card": {
       "title": "app.compositions.cards.by-kind"
-    },
-    "Card/compositions-by-state-card": {
-      "title": "app.compositions.cards.by-state"
     },
     "Card/compositions-list-card": {
       "title": "app.compositions.cards.list"
@@ -210,6 +210,16 @@
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
+    "Paragraph/compositions-filter-count": {
+      "text": [
+        "app.compositions.filter.count"
+      ]
+    },
+    "Paragraph/compositions-more": {
+      "text": [
+        "app.compositions.more.shown"
+      ]
+    },
     "Paragraph/compositions-picker-note": {
       "text": [
         "app.compositions.picker.no-namespace",
@@ -253,7 +263,7 @@
     },
     "Table/compositions-table": {
       "columns[0].title": "app.compositions.table.column-name",
-      "columns[1].title": "app.compositions.table.column-type",
+      "columns[1].title": "app.compositions.table.column-kind",
       "columns[2].title": "app.compositions.table.column-namespace",
       "columns[3].title": "app.compositions.table.column-cluster",
       "columns[4].title": "app.compositions.status.title",

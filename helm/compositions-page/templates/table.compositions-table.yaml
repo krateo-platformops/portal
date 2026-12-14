@@ -28,8 +28,8 @@ spec:
       title: Name
       titleKey: app.compositions.table.column-name
     - valueKey: kind
-      title: Type
-      titleKey: app.compositions.table.column-type
+      title: Kind
+      titleKey: app.compositions.table.column-kind
     - valueKey: ns
       title: Namespace
       titleKey: app.compositions.table.column-namespace
