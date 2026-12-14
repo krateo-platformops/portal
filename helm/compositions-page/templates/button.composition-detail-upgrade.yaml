@@ -1,6 +1,7 @@
-{{/* "Upgrade to <latest>": writes the annotation krateo.io/upgrade-to-version on the composition, which is how a composition under a
-     Manual upgrade policy is moved to a newer version of its blueprint. The target is the composition itself (composition-detail's .gvr);
-     whether this caller may patch it is the apiserver's answer, shown as the action's refusal, never decided here. */}}
+{{/* "Approve upgrade to <version>": annotates the COMPOSITION DEFINITION krateo.io/upgrade-to-version with the version it serves, which is how core-provider
+     is told to migrate the compositions of a blueprint whose upgrade policy is Manual (MigrationApproved). It is the definition that is patched, so every
+     composition of the blueprint moves, not only this one, and the card says so. Whether this caller may patch the definition is the apiserver's answer,
+     shown as the action's refusal, never decided here. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,7 +15,7 @@ spec:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Upgrade
+    label: Approve the upgrade
     labelKey: app.compositions.upgrade.button
     icon: fa-arrow-up
     type: primary
@@ -27,8 +28,8 @@ spec:
           resourceRefId: upgrade-composition-target
           headers:
             - 'Content-Type: application/merge-patch+json'
-          successMessage: Upgrade requested
-          successMessageKey: app.compositions.upgrade.requested
+          successMessage: Upgrade approved
+          successMessageKey: app.compositions.upgrade.approved-done
           payload:
             metadata:
               annotations:
@@ -37,16 +38,16 @@ spec:
             display: true
   widgetDataTemplate:
     - forPath: labelParams
-      expression: '${ { latest: (.upgrade.latest // "") } }'
+      expression: '${ { target: (.upgrade.target // "") } }'
     - forPath: actions
-      expression: '${ { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade requested", successMessageKey: "app.compositions.upgrade.requested", payload: { metadata: { annotations: { "krateo.io/upgrade-to-version": (.upgrade.latest // "") } } }, loading: { display: true } } ] } }'
+      expression: '${ { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade approved", successMessageKey: "app.compositions.upgrade.approved-done", payload: { metadata: { annotations: { "krateo.io/upgrade-to-version": (.upgrade.target // "") } } }, loading: { display: true } } ] } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
     - template:
         id: upgrade-composition-target
-        apiVersion: ${ .gvr.apiVersion }
-        resource: ${ .gvr.resource }
-        name: ${ .gvr.name }
-        namespace: ${ .gvr.namespace }
+        apiVersion: ${ .upgrade.cd.apiVersion }
+        resource: ${ .upgrade.cd.resource }
+        name: ${ .upgrade.cd.name }
+        namespace: ${ .upgrade.cd.namespace }
         verb: PATCH

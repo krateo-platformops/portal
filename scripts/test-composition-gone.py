@@ -179,10 +179,8 @@ def main():
     # WHERE IT RUNS (remote-deploy frame 11). The cluster is the blueprint's targetRef, read in the CD's
     # namespace; only a Down cluster changes the page: the pill reads Unknown, one warning Alert appears
     # with frame 11's words and no time, and the Metadata card names the cluster.
-    def on(cds, targets, found=(live,), cdlist=(), catalog=None):
+    def on(cds, targets, found=(live,), cdlist=()):
         data = {'crds': cds, 'targets': targets, 'found': list(found), 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': list(cdlist)}
-        if catalog is not None:
-            data['catalog'] = catalog
         return jq(program, data)
 
     def labelled(cd='bp', ns='krateo-system'):
@@ -242,22 +240,18 @@ def main():
           ('href' in rowof(open_bp, 'Blueprint'), rowof(open_bp, 'Blueprint').get('href'), 'href' in rowof(down, 'Blueprint')), (True, '/blueprints/krateo-system/bp', False))
     check('cluster: the Metadata row is a link when the caller lists the target, plain text when not',
           ('href' in rowof(open_bp, 'Cluster'), 'href' in rowof(unlisted, 'Cluster'), 'href' in rowof(hub, 'Cluster')), (True, False, False))
-    # DET-2: the upgrade signal. Installed is status.helmChartVersion; latest is the newest catalog version of the definition's chart by
-    # version NUMBER; not known (empty) when the catalog holds none, which is never read as up to date.
-    def with_version(v, annotation=None):
+    # DET-2: the upgrade signal (core-provider MigrationApproved): the composition's installed chart version against the definition's
+    # spec.chart.version, compared by version NUMBER; the approval is the DEFINITION's krateo.io/upgrade-to-version.
+    def with_version(v):
         obj = labelled()
-        obj = dict(obj, status=dict(obj.get('status') or {}, helmChartVersion=v))
-        if annotation:
-            obj['metadata'] = dict(obj['metadata'], annotations={'krateo.io/upgrade-to-version': annotation})
-        return obj
-    cdrec = [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'repo': 'shop-chart', 'policy': 'Manual'}]
-    cat = {'entries': {'shop-chart': [{'version': '0.1.9'}, {'version': '0.1.10'}, {'version': '0.1.2'}]}}
-    up = lambda inst, catalog=cat, ann=None, cds_=cdrec: on([dict(base, target='')], [], [with_version(inst, ann)], cds_, catalog)['upgrade']  # noqa: E731
-    check('upgrade: behind, newest by version number (0.1.10, not 0.1.9)', (up('0.1.9')['latest'], up('0.1.9')['behind'], up('0.1.9')['policy'], up('0.1.9')['installed']), ('0.1.10', True, 'Manual', '0.1.9'))
-    check('upgrade: on the latest is not behind', up('0.1.10')['behind'], False)
-    check('upgrade: the pending annotation is reported', up('0.1.9', ann='0.1.10')['pending'], '0.1.10')
-    check('upgrade: no catalog, latest is not known and never behind', (up('0.1.9', None)['latest'], up('0.1.9', None)['behind']), ('', False))
-    check('upgrade: a definition the caller cannot list, no chart to look up', (up('0.1.9', cds_=[])['latest'], up('0.1.9', cds_=[])['behind']), ('', False))
+        return dict(obj, status=dict(obj.get('status') or {}, helmChartVersion=v))
+    cdrec = lambda target='0.1.10', policy='Manual', to='': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chartVersion': target, 'policy': policy, 'upgradeTo': to}]  # noqa: E731
+    up = lambda inst, cds_=None: on([dict(base, target='')], [], [with_version(inst)], cdrec() if cds_ is None else cds_)['upgrade']  # noqa: E731
+    check('upgrade: behind, by version number (0.1.10 is newer than 0.1.9)', (up('0.1.9')['behind'], up('0.1.9')['target'], up('0.1.9')['policy'], up('0.1.9')['installed']), (True, '0.1.10', 'Manual', '0.1.9'))
+    check('upgrade: on the served version is not behind', up('0.1.10')['behind'], False)
+    check('upgrade: the target is the definition', up('0.1.9')['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
+    check('upgrade: approved only when the definition names that very version', (up('0.1.9', cdrec(to='0.1.10'))['approved'], up('0.1.9', cdrec(to='0.1.9'))['approved'], up('0.1.9')['approved']), (True, False, False))
+    check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
            'composition-detail-pause', 'composition-detail-delete'])
