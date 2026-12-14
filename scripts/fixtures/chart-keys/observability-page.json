@@ -339,6 +339,9 @@
           "columns[2].title": "app.observability.columns.level",
           "columns[3].title": "app.observability.columns.message"
         },
+        "Table/obs-recon-table": {
+          "rowActions[0].label": "app.observability.open.composition-row"
+        },
         "Table/obs-slo-latency": {
           "columns[0].title": "app.observability.columns.objective",
           "columns[1].title": "app.observability.columns.target",
@@ -352,7 +355,8 @@
           "columns[3].title": "app.observability.columns.duration",
           "columns[4].title": "app.observability.columns.user",
           "columns[5].title": "app.observability.columns.status",
-          "columns[6].title": "app.observability.columns.trace"
+          "columns[6].title": "app.observability.columns.trace",
+          "rowActions[0].label": "app.observability.open.trace-row"
         },
         "Table/platform-pins": {
           "columns[0].title": "app.observability.columns.component",
@@ -890,12 +894,16 @@
           "columns[2].title": "app.observability.columns.level",
           "columns[3].title": "app.observability.columns.message"
         },
+        "Table/obs-recon-table": {
+          "rowActions[0].label": "app.observability.open.composition-row"
+        },
         "Table/obs-reconcile-by-composition": {
           "columns[0].title": "app.observability.columns.composition",
           "columns[1].title": "app.observability.columns.type",
           "columns[2].title": "app.observability.columns.reconciles",
           "columns[3].title": "app.observability.columns.p95",
-          "columns[4].title": "app.observability.columns.avg"
+          "columns[4].title": "app.observability.columns.avg",
+          "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-reconcile-by-controller": {
           "columns[0].title": "app.observability.columns.controller",
@@ -917,7 +925,8 @@
           "columns[3].title": "app.observability.columns.duration",
           "columns[4].title": "app.observability.columns.user",
           "columns[5].title": "app.observability.columns.status",
-          "columns[6].title": "app.observability.columns.trace"
+          "columns[6].title": "app.observability.columns.trace",
+          "rowActions[0].label": "app.observability.open.trace-row"
         },
         "Table/platform-pins": {
           "columns[0].title": "app.observability.columns.component",

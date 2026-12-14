@@ -859,7 +859,7 @@ def check_health_strip_and_drift(c, on):
     bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {})[2]['health']
     expect(f, 'unread components: orange, never 0 / 0', (bad['value'], bad['color'], bad['highlight']), ('', 'orange', True))
     r = recon_out(on)[2]['health']
-    expect(f, 'compositions tile: needing attention of all, opening that state', (r['value'], r['route'], r['color']), ('3', '/observability?status=attention&tab=Reconciliation', 'red'))
+    expect(f, 'compositions tile: NotReady of all, opening that state', (r['value'], r['route'], r['color']), ('1', '/observability?status=failed&tab=Reconciliation', 'red'))
     rb = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]['health']
     expect(f, 'unread compositions: orange, no figure', (rb['value'], rb['color']), ('', 'orange'))
     e = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {'range': '1h'}, {'digest': ch([{'service': 'snowplow', 'msg': 'x', 'occurrences': '9', 'last_ts': '2026-11-10T13:00:00Z'}]),
