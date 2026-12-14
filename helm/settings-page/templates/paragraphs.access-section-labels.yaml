@@ -21,14 +21,15 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [ns, username]
   apiRef:
-    name: access-grants
+    name: access-preview
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: persona
+    text: "Access for {user}"
+    textKey: app.settings.access.title
     level: 1
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .username // "persona" }'
+    - forPath: textParams
+      expression: '${ { user: (.displayName // .username // "") } }'
   resourcesRefs:
     items: []
 ---
@@ -47,15 +48,15 @@ spec:
     name: access-preview
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: capability preview is checked as the calling admin, not as the persona's live session
+    text: "Checked as the calling admin for user {user} and groups {groups}, in {ns}."
     type: secondary
   widgetDataTemplate:
-    - forPath: text
+    - forPath: textKey
       expression: >
-        ${ "Checked as user " + (.username // "?")
-          + (if ((.groups // []) | length) > 0
-             then " + groups [" + (.groups | join(", ")) + ", system:authenticated]"
-             else " — groups unknown (IdP-managed identity): user-only check, group-granted access may be understated" end)
-          + " · checked as the calling admin, in namespace " + (.ns // "") }
+        ${ if ((.groups // []) | length) > 0 then "app.settings.access.checked-as-groups"
+           else "app.settings.access.checked-as-user" end }
+    - forPath: textParams
+      expression: >
+        ${ { user: (.username // "?"), groups: (((.groups // []) + ["system:authenticated"]) | join(", ")), ns: (.ns // "") } }
   resourcesRefs:
     items: []

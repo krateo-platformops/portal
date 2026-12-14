@@ -88,7 +88,7 @@ def check_who_is_listed():
         {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false'},
         {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true'},
         {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true'},
-        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true'}])
+        {'user': 's6-harness', 'groups': 'Can only sign in', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true'}])
     return f
 
 
@@ -238,6 +238,66 @@ def check_user_account_and_forms():
     return f
 
 
+def widget_doc(kind, name, out, extras=None):
+    return tbi.resolved_widget(CHART, kind, name, out, extras or {}, name)
+
+
+def check_unread_lists_are_said():
+    """SET-3: a read the RESTAction could not make is said in one line above the Users table (the slot is empty when both
+    reads worked), and an account with a User CR but no group and no grant is flagged as one that can only sign in."""
+    f = []
+    cases = [('both read', {'basicUsers': USERS, 'grantBindings': GRANTS}, [], None),
+             ('accounts denied', {'basicUsers': 'ERROR', 'grantBindings': GRANTS}, ['settings-users-unread'], 'app.settings.users.unread-accounts'),
+             ('grants denied', {'basicUsers': USERS, 'grantBindings': 'ERROR'}, ['settings-users-unread'], 'app.settings.users.unread-grants'),
+             ('both denied', {'basicUsers': 'ERROR', 'grantBindings': 'ERROR'}, ['settings-users-unread'], 'app.settings.users.unread-both')]
+    for label, resp, want_items, want_key in cases:
+        out = tbi.resolve(CHART, RA, resp, {})
+        slot = widget_doc('Flex', 'settings-users-unread-slot', out)
+        expect(f, f'{label}: slot items', [i['resourceRefId'] for i in slot['spec']['widgetData']['items']], want_items)
+        if want_key:
+            para = widget_doc('Paragraph', 'settings-users-unread', out)
+            expect(f, f'{label}: line', para['spec']['widgetData']['textKey'], want_key)
+    out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
+    doc = widget_doc('Table', RA, out)
+    cells = {row[0]['stringValue'] if row[0]['valueKey'] == 'user' else None: {c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']}
+    flagged = [u for u, c in cells.items() if c['groups'].get('kind') == 'tag']
+    expect(f, 'accounts flagged as can-only-sign-in', flagged, ['s6-harness'])
+    return f
+
+
+def check_access_page_is_navigable():
+    """SET-3: the Access page has a way back to Users, a title that names the person, the capability preview in keyed plain
+    words, a Change action for the grant in the active namespace, and a page that patches that grant's Role."""
+    f = []
+    stack = CHART.get('Flex', 'access-detail-title-stack')['spec']['widgetData']['items']
+    expect(f, 'title stack', [i['resourceRefId'] for i in stack][:2], ['access-back', 'access-detail-title'])
+    back = CHART.get('Markdown', 'access-back')['spec']['widgetData']
+    if '](/settings)' not in back['markdown'] or not back.get('markdownKey'):
+        f.append('the back link does not go to /settings or is not keyed')
+    prev = tbi.resolve(CHART, 'access-preview', {'userinfo': USERS, **{f'sar_{k}': {'status': {'allowed': True}} for k in (
+        'viewCompositions', 'createCompositions', 'deleteCompositions', 'viewBlueprints', 'installBlueprints', 'viewSecrets', 'viewEvents',
+        'registerClusters', 'viewRbac', 'grantAccess')}}, {'username': 'cyberjoker', 'ns': 'team-a'})
+    expect(f, 'preview names the person', prev['displayName'], 'cyberjoker')
+    keys = [r['capabilityKey'] for r in prev['rows']]
+    expect(f, 'every capability is keyed', [k for k in keys if not k.startswith('app.settings.preview.cap-')], [])
+    title = widget_doc('Paragraph', 'access-detail-title', prev, {'username': 'cyberjoker'})['spec']['widgetData']
+    expect(f, 'title', (title['textKey'], title['textParams']), ('app.settings.access.title', {'user': 'cyberjoker'}))
+    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': verbs}]}
+    for verbs, want in ((['get', 'list', 'watch'], 'viewer'), (['get', 'list', 'watch', 'create', 'update', 'patch'], 'operator'), (['*'], 'editor'), (['get', 'delete'], 'custom')):
+        role['rules'][0]['verbs'] = verbs
+        binding = {'subject': 'x', 'namespace': 'team-a', 'roleName': role['name'], 'bindingName': role['name'], 'subjectKind': 'User', 'subjectName': 'x'}
+        out = tbi.resolve(CHART, 'access-grants', {'bindings': [binding], 'roles': [role]}, {'username': 'x', 'ns': 'team-a'})
+        expect(f, f'preset of {verbs}', out['currentPreset'], want)
+    actions = widget_doc('Flex', 'access-grants-actions', tbi.resolve(CHART, 'access-grants', {'bindings': [binding], 'roles': [role]}, {'username': 'x', 'ns': 'team-a'}))
+    expect(f, 'Change sits beside Revoke', [i['resourceRefId'] for i in actions['spec']['widgetData']['items']], ['access-change', 'access-revoke'])
+    form = CHART.get('Form', 'access-change')['spec']['widgetData']
+    op = form['actions']['rest'][0]
+    expect(f, 'change patches the Role', (op['resourceRefId'], [i['verb'] for i in CHART.get('Form', 'access-change')['spec']['resourcesRefs']['items']]), ('patch-role', ['PATCH']))
+    if 'confirmation' not in op:
+        f.append('Change carries no confirmation')
+    return f
+
+
 # The retired panel: its Card, its Table and the RESTAction both were named after.
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
@@ -300,7 +360,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms]
+          check_user_row_actions, check_user_account_and_forms,
+          check_unread_lists_are_said, check_access_page_is_navigable]
 
 
 def main():

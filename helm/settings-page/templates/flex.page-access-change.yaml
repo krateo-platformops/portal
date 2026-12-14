@@ -1,0 +1,36 @@
+{{/* Route-only page /settings/access/{username}/change (SET-3): the Change action of an existing grant.
+     Reached from the Access page's grants card; ?ns names the namespace whose grant is changed. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-access-change
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "951"
+    "krateo.io/nav-path": "/settings/access/{username}/change"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - forms
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: access-change-page-header
+      - resourceRefId: access-change-form
+  resourcesRefs:
+    items:
+      - id: access-change-page-header
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: access-change-page-header
+        namespace: {{ $.Values.namespace }}
+        resource: pageheaders
+        verb: GET
+      - id: access-change-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: access-change
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

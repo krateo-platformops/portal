@@ -67,6 +67,8 @@ spec:
     | [ $users[] | .name ] as $crNames
     | [ $grants[] | (.users // [])[] ] as $grantNames
     | {
+      unreadUsers: ((.basicUsersError // null) != null),
+      unreadGrants: ((.grantBindingsError // null) != null),
       personas: (
         ($crNames + $grantNames) | map(select(. != "")) | unique
         | map(. as $u

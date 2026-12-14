@@ -20,11 +20,13 @@ spec:
     extraRefId: settings-user-create-cta
     allowedResources:
     - paragraphs
+    - flexes
     - tables
     - buttons
     items:
     {{/* Who the table can list: an SSO identity has no User CR, so it appears once granted. */}}
     - resourceRefId: settings-users-note
+    - resourceRefId: settings-users-unread-slot
     - resourceRefId: settings-users
   resourcesRefs:
     items:
@@ -39,6 +41,12 @@ spec:
       name: settings-users-note
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: settings-users-unread-slot
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-users-unread-slot
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: settings-users
       apiVersion: widgets.templates.krateo.io/v1beta1
