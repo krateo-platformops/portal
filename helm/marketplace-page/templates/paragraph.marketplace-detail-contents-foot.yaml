@@ -17,7 +17,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.contents.stale // false) then "app.marketplace.contents.foot-stale" elif (.contents.footKey // "") == "app.marketplace.contents.foot-omitted" then "app.marketplace.contents.foot-omitted" else "app.marketplace.contents.foot-complete" end }'
+      expression: '${ if (.contents.stale // false) then "app.shared.blueprint-contents.foot-stale" elif (.contents.footKey // "") == "app.shared.blueprint-contents.foot-omitted" then "app.shared.blueprint-contents.foot-omitted" else "app.shared.blueprint-contents.foot-complete" end }'
     - forPath: textParams
       expression: '${ .contents.footParams // {} }'
     - forPath: type
