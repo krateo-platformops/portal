@@ -85,7 +85,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\")}]"
       continueOnError: true
       errorKey: cdsError
     {{- include "compositions.namedKindStage" . | nindent 4 }}
@@ -121,6 +121,19 @@ spec:
          composition of the blueprint, so the page asks (1) whether THIS caller may patch that definition: a SelfSubjectAccessReview as the caller,
          the apiserver decides and nothing here guesses; and (2) how many compositions would move: those of this definition the caller can list,
          found by the definition's labels. Both wait on a composition having been found with its definition's labels; with none, neither calls. */}}
+    {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): a SelfSubjectAccessReview as the caller on
+         the page widgets there. No answer is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. */}}
+    - name: mayMarketplace
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayMarketplaceError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"widgets.templates.krateo.io","resource":"flexes","verb":"list","namespace":"{{ $.Values.marketplacePageNamespace }}"}}}'
+      filter: >
+        {allowed: (.mayMarketplace.status.allowed == true), evaluated: ((.mayMarketplace.status // null) != null)}
     - name: mayApprove
       dependsOn:
         name: found
@@ -347,6 +360,10 @@ spec:
               mayApprove: (((.mayApprove // {}) | if type == "array" then (.[0] // {}) else . end) as $m | if $m.evaluated == true then ($m.allowed == true) else null end),
               moves: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
+        {{/* The blueprint's Marketplace entry: /marketplace/<chart>, a link only for a caller who may open the Marketplace and when the chart is a Helm-repo name. */}}
+        marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
+          | ((((.mayMarketplace // {}) | if type == "array" then (.[0] // {}) else . end).allowed) == true) as $ok
+          | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
         diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"

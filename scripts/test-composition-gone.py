@@ -263,6 +263,22 @@ def main():
     check('guards: allowed, denied, not evaluated', [guarded(a, None)['mayApprove'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, None)], [True, False, None, None])
     check('guards: the one-item array a stage may hand back is read too', guarded([{'allowed': False, 'evaluated': True}], None)['mayApprove'], False)
     check('guards: how many move', (guarded(None, {'count': 4})['moves'], guarded(None, [{'count': 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
+    # The Marketplace entry: /marketplace/<chart> for a caller who may open the Marketplace (the access review's answer); plain text otherwise.
+    def mk(access, chart='web-chart'):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob',
+                'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': chart, 'chartVersion': '1', 'policy': '', 'upgradeTo': ''}]}
+        if access is not None:
+            data['mayMarketplace'] = access
+        return jq(program, data)
+    check('marketplace: a link only when the caller may open it and the chart is a repo name', [mk(a)['marketplace']['href'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, None)] + [mk({'allowed': True, 'evaluated': True}, chart='')['marketplace']['href']],
+          ['/marketplace/web-chart', '', '', ''])
+    meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    mrow = lambda a: next((r for r in jq(meta2, mk(a)) if r['label'] == 'Marketplace'), {})  # noqa: E731
+    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow({'allowed': True, 'evaluated': True}), 'href' in mrow({'allowed': False, 'evaluated': True}), mrow(None).get('value')), (True, False, 'web-chart'))
+    stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
+    st = next(s for s in stage if s['name'] == 'mayMarketplace')
+    check('marketplace: a SelfSubjectAccessReview as the caller (no endpointRef) on the marketplace page namespace', ('endpointRef' in st, 'selfsubjectaccessreviews' in st['path'], 'krateo-marketplace' in st['payload']), (False, True, True))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
