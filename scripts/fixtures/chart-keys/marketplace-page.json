@@ -1,5 +1,13 @@
 {
   "emitted": {
+    "RESTAction/blueprints-catalog": [
+      "app.marketplace.grid.any",
+      "app.marketplace.grid.count",
+      "app.marketplace.grid.empty-community",
+      "app.marketplace.grid.empty-filters",
+      "app.marketplace.grid.empty-no-outcome",
+      "app.marketplace.grid.include-community"
+    ],
     "RESTAction/marketplace-detail": [
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-none",
@@ -53,12 +61,14 @@
     "Input/marketplace-search": {
       "placeholder": "app.marketplace.search.placeholder"
     },
-    "Listy/marketplace-grid": {
-      "itemTemplate.rowActions[1].label": "app.marketplace.grid.details"
-    },
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",
       "title": "app.marketplace.header.title"
+    },
+    "Paragraph/marketplace-count": {
+      "text": [
+        "app.marketplace.grid.count"
+      ]
     },
     "Paragraph/marketplace-detail-cert-approved": {
       "text": [
@@ -86,9 +96,6 @@
       "text": [
         "app.marketplace.detail.prereq-none"
       ]
-    },
-    "Select/marketplace-keyword": {
-      "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
   "keyPrefix": "app.marketplace."

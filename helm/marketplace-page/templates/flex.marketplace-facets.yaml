@@ -17,28 +17,27 @@ spec:
     gap: middle
     allowedResources:
       - listies
-      - selects
     items:
-      - resourceRefId: marketplace-source-toggle
       - resourceRefId: marketplace-category-chips
-      - resourceRefId: marketplace-keyword
+      - resourceRefId: marketplace-provider-chips
+      - resourceRefId: marketplace-community-toggle
   resourcesRefs:
     items:
-      - id: marketplace-source-toggle
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-source-toggle
-        namespace: {{ $.Values.namespace }}
-        resource: listies
-        verb: GET
       - id: marketplace-category-chips
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-category-chips
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
-      - id: marketplace-keyword
+      - id: marketplace-provider-chips
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-keyword
+        name: marketplace-provider-chips
         namespace: {{ $.Values.namespace }}
-        resource: selects
+        resource: listies
+        verb: GET
+      - id: marketplace-community-toggle
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-community-toggle
+        namespace: {{ $.Values.namespace }}
+        resource: listies
         verb: GET

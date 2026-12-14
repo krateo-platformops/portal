@@ -23,11 +23,13 @@ spec:
     allowedResources:
       - pageheaders
       - listies
+      - paragraphs
       - rows
       - flexes
     items:
       - resourceRefId: marketplace-page-header
       - resourceRefId: marketplace-filters-row
+      - resourceRefId: marketplace-count
       - resourceRefId: marketplace-active-search
       - resourceRefId: marketplace-grid
   resourcesRefs:
@@ -44,6 +46,12 @@ spec:
         name: marketplace-filters-row
         namespace: {{ $.Values.namespace }}
         resource: rows
+        verb: GET
+      - id: marketplace-count
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-count
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: marketplace-active-search
         apiVersion: widgets.templates.krateo.io/v1beta1
