@@ -205,6 +205,7 @@ def main():
     check('certified: the Krateo certified and Support window rows lead the panel', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-support', 'evidence-level'], 'certified'))
     check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
     check('certified without support-until: no support row (unknown)', [r['titleKey'].rsplit('.', 1)[1] for r in run(entry=dict(ENTRY, certified='true'))['evidence']['rows']][:2], ['evidence-krateo', 'evidence-level'])
+    check('the level row says Krateo certified for a certified blueprint', next(r['label'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level')), 'Krateo certified')
     check('certified: "false" or another value is not certified', run(entry=dict(ENTRY, certified='false'))['evidence']['level'], 'approved')
     nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
     check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-support', 'evidence-contract']))
