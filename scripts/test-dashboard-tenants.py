@@ -323,7 +323,7 @@ def _():
         at = items.index('dashboard-strip') if 'dashboard-strip' in items else -1
         check(f'placement, {label}: Tenants is right under the stat cards, full width', items[at + 1:at + 2], ['dashboard-tenants'])
     hidden = copy.deepcopy(default)
-    hidden['sections'][3]['visible'] = False
+    hidden['sections'][2]['visible'] = False
     check('placement: a section a person hid is not placed',
           'dashboard-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
     # A layout saved before the section existed has no entry for it: the layout RESTAction shows it.
