@@ -3,6 +3,7 @@
     "RESTAction/blueprints-cards": [
       "app.blueprints.cert.all",
       "app.blueprints.cert.approved",
+      "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
       "app.blueprints.contract.follows",
       "app.blueprints.source.added",

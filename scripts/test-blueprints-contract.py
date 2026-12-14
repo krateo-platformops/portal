@@ -75,8 +75,10 @@ def cards(*cds):
     return jq(STAGES['compdefs']['filter'], {'compdefs': {'items': list(cds)}})
 
 
-def answer(cds, extras=None, records='UNSET', rollout=None):
+def answer(cds, extras=None, records='UNSET', rollout=None, catalog=None):
     d = dict(extras or {})
+    if catalog is not None:
+        d['catalog'] = jq(STAGES['catalog']['filter'], {'catalog': {'data': {'blueprints-index.json': json.dumps({'entries': catalog})}}})
     d['compdefs'] = cards(*cds)
     if records != 'UNSET':
         d['records'] = jq(STAGES['records']['filter'], {'records': records})
@@ -148,6 +150,21 @@ def main():
     unknown = {r['name']: (r['tag'], r['detail']) for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
     check('filtered but the records unreadable: no certification and no stage', unknown['blueprint-b'][0] == '' and ' · ' not in unknown['blueprint-b'][1], True)
 
+    # --- Krateo certified and "creates" from the catalog (BP-2): certified:"true" on the entry, krateo.io/creates lines; absent means not certified / unknown
+    def with_repo(name, repo):
+        c = cd(name); c['spec']['chart']['repo'] = repo; return c
+    CAT = {'blueprint-b': [{'version': '1.0.0', 'certified': 'true', 'annotations': {'krateo.io/creates': '1 sql.cnrm.cloud.google.com/SQLInstance\n9 iam.cnrm.cloud.google.com/IAMPolicyMember'}}, {'version': '0.9.0'}],
+           'blueprint-c': [{'version': '1.0.0', 'certified': 'false'}], 'blueprint-d': [{'version': '2.0.0', 'certified': 'true'}]}
+    cds = [with_repo('blueprint-b', 'blueprint-b'), with_repo('blueprint-c', 'blueprint-c'), with_repo('blueprint-d', 'blueprint-d'), cd('blueprint-x')]
+    got = {c['metadata']['name']: c for c in answer(cds, catalog=CAT)['cards']}
+    check('certified only when the entry of the INSTALLED version says "true"; absent or other is not', {n: c['cert'] for n, c in got.items()}, {'blueprint-b': 'certified', 'blueprint-c': '', 'blueprint-d': '', 'blueprint-x': ''})
+    check('creates: the first kind and how many more, from the chart annotation', (got['blueprint-b']['createsFirst'], got['blueprint-b']['createsMore']), ('SQLInstance', 1))
+    check('creates absent: unknown, never "nothing"', (got['blueprint-c']['createsFirst'], got['blueprint-c']['createsMore']), ('', 0))
+    cc = answer(cds, catalog=CAT)['certChips']
+    check('the chips offer Krateo certified with its count, for a caller who cannot read the records too', [(c['label'], c['count']) for c in cc], [('All', 4), ('Krateo certified', 1), ('Approved here', 0), ('Community', 0)])
+    check('the filter keeps the certified', [c['metadata']['name'] for c in answer(cds, {'cert': 'certified'}, catalog=CAT)['cards']], ['blueprint-b'])
+    check('no catalog and no records: no chips', answer(cds)['certChips'], [])
+
     # --- certification: Approved here needs all three criteria on the record and the rollout ConfigMap
     D = 'sha256:aaa'
     good = {'chart.digest': D, 'validated.digest': D, 'chart.by': 'ann', 'approved.by': 'bob', 'approved.digest': D}
@@ -162,7 +179,7 @@ def main():
     check('validated at another digest: Community', certs([rec('blueprint-b', dict(good, **{'validated.digest': 'sha256:x'}))], ros)['blueprint-b'], 'community')
     check('no record: Community; records unreadable: no badge', (certs([], ros)['blueprint-b'], {c['cert'] for c in answer(CDS, rollout=ros)['cards']}), ('community', {''}))
     cc = answer(CDS, records={'items': [rec('blueprint-b', good)]}, rollout=ros)
-    check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('All', 6, True), ('Approved here', 1, False), ('Community', 4, False)])
+    check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('All', 6, True), ('Krateo certified', 0, False), ('Approved here', 1, False), ('Community', 4, False)])
     check('the filter keeps only that level, and its chip is on, its route off', (sorted(c['metadata']['name'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['cards']),
           [c['route'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['certChips']][0]), (['blueprint-b'], '/blueprints'))
     check('no chips for a caller who cannot read the records', answer(CDS)['certChips'], [])

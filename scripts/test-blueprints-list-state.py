@@ -166,6 +166,8 @@ def main():
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'SQLInstance', 'createsMore': 9, 'stageKey': 'app.blueprints.stage.selected-line', 'stageCount': 3, 'stage': 'Stage 2 · 3 tenants'},
         {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'Deployment', 'createsMore': 0, 'stageKey': '', 'stage': ''},
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'createsMore': 0, 'provisions': 'Shop', 'stageKey': '', 'stage': ''}]})
+    ct = jq(expr(grid, 'dataSource'), {'cards': [{'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'cert': 'certified'}]})
+    check('a Krateo certified tile reads so (highest evidence first)', (ct[0]['tag'], ct[0]['tagKey']), ('Krateo certified', 'app.blueprints.cert.certified'))
     check('tile outcome sentence: first kind and how many more, keyed with params (BP-2)', [(r['description'], r['descriptionKey'], r['descriptionParams']) for r in out_rows],
           [('Creates SQLInstance + 9 more kinds', 'app.blueprints.tile.creates-more', {'kind': 'SQLInstance', 'count': 9}),
            ('Creates Deployment', 'app.blueprints.tile.creates-one', {'kind': 'Deployment', 'count': 0}),

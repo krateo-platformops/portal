@@ -7,6 +7,7 @@
     ],
     "Listy/blueprints-grid dataSource": [
       "app.blueprints.cert.approved",
+      "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
       "app.blueprints.tile.creates-more",
       "app.blueprints.tile.creates-one"
