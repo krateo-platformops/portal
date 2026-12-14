@@ -182,8 +182,9 @@ def cm(layout=None, raw=None, user=USER):
 OWNED = [{'name': 'web', 'ns': 'team', 'uid': 'u1'}]
 
 
-def ra_in(layout=None, raw=None, error=None, user=USER, absent=False, owned=None, readfail=False):
-    d = {'allCompositions': OWNED if owned is None else owned}
+def ra_in(layout=None, raw=None, error=None, user=USER, absent=False, owned=None, readfail=False, admin=True):
+    # an admin by default: these cases are the operator dashboard's; the returning page is for everyone else (test-dashboard-returning.py)
+    d = {'allCompositions': OWNED if owned is None else owned, 'admin': [{'allowed': admin}]}
     if readfail:
         d['allCompositionsError'] = [{'code': 500}]
     if user is not None:
@@ -234,7 +235,7 @@ def case(label):
 def _():
     ra = named(DASH, 'RESTAction', 'dashboard-layout')
     stage = ra['spec']['api'][0]
-    check('the steps read the layout ConfigMap and the compositions the caller may see (for the first visit), nothing else', [s['name'] for s in ra['spec']['api']], ['layoutCm', 'crds', 'allCompositions'])
+    check('the steps read the layout ConfigMap and the compositions the caller may see (for the first visit) and whether they are an admin, nothing else', [s['name'] for s in ra['spec']['api']], ['layoutCm', 'crds', 'allCompositions', 'admin'])
     check('dialled as the caller: no endpointRef, no userAccessFilter', ('endpointRef' in stage, 'userAccessFilter' in stage), (False, False))
     check('a failed read never stops the page', (stage.get('continueOnError'), stage.get('errorKey')), (True, 'layoutError'))
     it = stage['dependsOn']['iterator']
@@ -457,7 +458,7 @@ def _():
                and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
     check('the readers are the root, the side column, the Customize button, the writers and the note',
           sorted(d['metadata']['name'] for d in readers),
-          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden-note', 'dashboard-side', 'page-dashboard'])
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden-note', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
     for d in readers:
         check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
               d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
@@ -634,7 +635,7 @@ def _():
             api = d['spec'].get('apiRef', {}).get('name')
             check(f'{d["metadata"]["name"]}: reads no layout without a declared identity', api in ('dashboard-layout', 'dashboard-pinned'), False)
     FC = ('dashboard-fc-meta', 'dashboard-fc-stages', 'dashboard-fc-bar', 'dashboard-fc-note', 'dashboard-fc-failure', 'dashboard-fc-failure-fallback', 'dashboard-fc-said-title', 'dashboard-fc-said', 'dashboard-fc-retry', 'dashboard-fc-address-title', 'dashboard-fc-address', 'dashboard-fc-actions', 'dashboard-fc-open', 'dashboard-fc-open-address', 'dashboard-fc-open-address-labelled', 'dashboard-fc-ask-creating', 'dashboard-fc-ask-failed')
-    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card') + tuple(n for n in FC)
+    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card') + tuple(n for n in FC) + ('dashboard-returning-all', 'dashboard-returning-ask', 'dashboard-returning-attention', 'dashboard-returning-attention-card', 'dashboard-returning-attention-text', 'dashboard-returning-header', 'dashboard-returning-open', 'dashboard-returning-recent', 'dashboard-returning-recent-list', 'dashboard-returning-side', 'dashboard-returning-table')
     declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
     reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned'))
     check('every widget that reads the layout declares identityContext: [username], and no other does', declared, reads)

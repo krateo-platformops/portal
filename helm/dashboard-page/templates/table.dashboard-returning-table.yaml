@@ -1,0 +1,39 @@
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    rowNavigateTo: '{route}'
+    columns:
+    - valueKey: name
+      title: Name
+      titleKey: app.dashboard.returning.column-name
+    - valueKey: kind
+      title: Type
+      titleKey: app.dashboard.returning.column-kind
+    - valueKey: status
+      title: Status
+      titleKey: app.dashboard.returning.column-status
+      minWidth: 150
+    - valueKey: age
+      title: Created
+      titleKey: app.dashboard.returning.column-created
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:.route}, {valueKey:"status",kind:"tag",stringValue:.status.label,stringValueKey:.status.key,stringValueParams:(.status.params // {}),color:.status.color}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:.ts,format:"relative"} ] ] }'
+  resourcesRefs:
+    items: []

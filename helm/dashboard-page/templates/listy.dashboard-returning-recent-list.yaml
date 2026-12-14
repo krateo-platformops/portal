@@ -1,0 +1,27 @@
+{{/* The caller's recent changes in plain words: what happened to what ("Updated composition orders-api"), then who and when. A read is never one; a change with no recorded name says where ("Created a composition in alex"). */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-recent-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      ellipsis: true
+      primaryText: '{what}'
+      subPrimaryText: '{who}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ (.username // "") as $me | [ (.rows // [])[0:5][] | select(.method != "GET" and .method != "HEAD") | ({POST: "Created", PUT: "Updated", PATCH: "Updated", DELETE: "Deleted"}[.method] // .verb) as $v | (if .group == "composition.krateo.io" then "composition" else ((.kind // "") | if . == "" then "resource" else ascii_downcase end) end) as $noun | { what: ($v + " " + $noun + (if .name != "" then " " + .name else " in " + .namespace end)), who: ((if .user == $me and $me != "" then "you" elif .user != "" then .user else "a controller" end) + " · {ago:" + ((.tsMs / 1000) | floor | todate) + "}") } ] }'
+  resourcesRefs:
+    items: []

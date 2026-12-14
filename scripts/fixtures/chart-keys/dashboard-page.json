@@ -72,6 +72,38 @@
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning"
     ],
+    "RESTAction/dashboard-returning": [
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading",
+      "app.compositions.state.degraded",
+      "app.compositions.state.drift",
+      "app.compositions.state.failed",
+      "app.compositions.state.healthy",
+      "app.compositions.state.paused",
+      "app.compositions.state.unknown"
+    ],
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
     ],
@@ -117,6 +149,18 @@
     "Button/dashboard-help-which": {
       "label": "app.dashboard.first-visit.help-which"
     },
+    "Button/dashboard-returning-all": {
+      "label": "app.dashboard.returning.all-compositions"
+    },
+    "Button/dashboard-returning-ask": {
+      "label": "app.dashboard.returning.ask-why"
+    },
+    "Button/dashboard-returning-blueprints": {
+      "label": "app.dashboard.returning.all-blueprints"
+    },
+    "Button/dashboard-returning-open": {
+      "label": "app.dashboard.returning.open"
+    },
     "Button/dashboard-tenants-more": {
       "label": "app.dashboard.tenants.more"
     },
@@ -149,6 +193,19 @@
         "app.dashboard.recent.extra-window"
       ],
       "title": "app.dashboard.recent.title"
+    },
+    "Card/dashboard-returning-compositions": {
+      "title": "app.dashboard.returning.compositions-title"
+    },
+    "Card/dashboard-returning-create": {
+      "title": "app.dashboard.returning.create-title"
+    },
+    "Card/dashboard-returning-recent": {
+      "title": [
+        "app.dashboard.returning.recent-title",
+        "app.dashboard.returning.recent-title-ns",
+        "app.dashboard.returning.recent-title-nss"
+      ]
     },
     "Card/dashboard-scope": {
       "title": "app.dashboard.first-visit.scope-title"
@@ -186,6 +243,14 @@
     "PageHeader/dashboard-page-header": {
       "subtitle": "app.dashboard.header.subtitle"
     },
+    "PageHeader/dashboard-returning-header": {
+      "subtitle": [
+        "app.dashboard.returning.subtitle",
+        "app.dashboard.returning.subtitle-needs",
+        "app.dashboard.returning.subtitle-progress",
+        "app.dashboard.returning.subtitle-ready"
+      ]
+    },
     "Paragraph/dashboard-capacity-over-time": {
       "text": "app.dashboard.capacity.over-time-empty"
     },
@@ -218,6 +283,19 @@
       "text": "app.dashboard.first-visit.help-text"
     },
     "Paragraph/dashboard-recent-note": {
+      "text": [
+        "app.dashboard.recent.note-empty",
+        "app.dashboard.recent.note-failed",
+        "app.dashboard.recent.note-not-shared"
+      ]
+    },
+    "Paragraph/dashboard-returning-attention-text": {
+      "text": [
+        "app.dashboard.returning.attention-bare",
+        "app.dashboard.returning.attention-text"
+      ]
+    },
+    "Paragraph/dashboard-returning-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
         "app.dashboard.recent.note-failed",
@@ -262,6 +340,12 @@
       "columns[1].title": "app.dashboard.needs.column-state",
       "columns[2].title": "app.dashboard.needs.column-source",
       "columns[3].title": "app.dashboard.needs.column-details"
+    },
+    "Table/dashboard-returning-table": {
+      "columns[0].title": "app.dashboard.returning.column-name",
+      "columns[1].title": "app.dashboard.returning.column-kind",
+      "columns[2].title": "app.dashboard.returning.column-status",
+      "columns[3].title": "app.dashboard.returning.column-created"
     },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",

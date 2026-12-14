@@ -1,0 +1,38 @@
+{{/* "CREATE FROM A BLUEPRINT": three of the blueprints the caller may create from (restaction.createable-blueprints), each opening its own create page, and the way to all of them. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Create from a blueprint
+    titleKey: app.dashboard.returning.create-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    - buttons
+    items:
+    - resourceRefId: dashboard-returning-create-list
+    - resourceRefId: dashboard-returning-blueprints
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-create-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-create-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-returning-blueprints
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-blueprints
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
