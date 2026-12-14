@@ -122,7 +122,7 @@ def main():
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
     check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
-    check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-marketplace'])
+    check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
     check('empty for anyone else: the sentence only', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
     check('refused: the sentence, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for s in (state(['a']), state([]), state([], [{'code': 403}])) for i in items(s)), True)
