@@ -14,12 +14,12 @@ spec:
   widgetData:
     title: "Change access for {user}"
     titleKey: app.settings.access-change.title
-    subtitle: "Replaces what they can do in {ns}. Other namespaces are not affected."
+    subtitle: "Replaces what they can do in {scope}. Other namespaces are not affected."
     subtitleKey: app.settings.access-change.subtitle
   widgetDataTemplate:
     - forPath: titleParams
       expression: '${ { user: (.username // "") } }'
     - forPath: subtitleParams
-      expression: '${ { ns: (.ns // "") } }'
+      expression: '${ { scope: (.ns // "") } }'
   resourcesRefs:
     items: []

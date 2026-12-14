@@ -48,7 +48,7 @@ spec:
     name: access-preview
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: "Checked as the calling admin for user {user} and groups {groups}, in {ns}."
+    text: "Checked as the calling admin for user {user} and groups {groups}, in {scope}."
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
@@ -57,6 +57,6 @@ spec:
            else "app.settings.access.checked-as-user" end }
     - forPath: textParams
       expression: >
-        ${ { user: (.username // "?"), groups: (((.groups // []) + ["system:authenticated"]) | join(", ")), ns: (.ns // "") } }
+        ${ { user: (.username // "?"), groups: (((.groups // []) + ["system:authenticated"]) | join(", ")), scope: (.ns // "") } }
   resourcesRefs:
     items: []
