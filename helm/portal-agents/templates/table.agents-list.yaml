@@ -114,38 +114,52 @@ spec:
     columns:
     - valueKey: name
       title: Agent
+      titleKey: app.agents.column.agent
     - valueKey: pattern
       title: Pattern
+      titleKey: app.agents.list-column.pattern
     - valueKey: role
       title: What it is for
+      titleKey: app.agents.column.what-for
     - valueKey: model
       title: Model
+      titleKey: app.agents.list-column.model
     - valueKey: runtime
       title: Runtime
+      titleKey: app.agents.list-column.runtime
     - valueKey: tools
       title: Tools
+      titleKey: app.agents.column.tools
     - valueKey: servers
       title: Servers
+      titleKey: app.agents.list-column.servers
     - valueKey: delegates
       title: Delegates
+      titleKey: app.agents.list-column.delegates
     - valueKey: approvals
-      title: HITL
+      title: Needs approval
+      titleKey: app.agents.list-column.needs-approval
     - valueKey: owner
       title: Owner
+      titleKey: app.agents.list-column.owner
     - valueKey: gateway
-      title: Gateway
+      title: At the gateway
+      titleKey: app.agents.list-column.at-gateway
     - valueKey: status
       title: Status
+      titleKey: app.agents.column.status
     dataSource: []
   widgetDataTemplate:
+  {{/* AGT-3: the twelve columns are FIXED. They used to be appended only when some agent had something to put in, so the */}}
+  {{/* table changed shape with the data and a person could not learn where a column was; a column with nothing to show */}}
+  {{/* now stays, empty. (Dimming an empty column needs a Table field that does not exist.) The paragraph below is the */}}
+  {{/* history of the old rule. */}}
   {{/* Pattern, Gateway and Status are each appended ONLY when some agent has something to put in */}}
   {{/* them — see the header. The three conditions are independent: a fleet where nothing delegates */}}
   {{/* loses Pattern and keeps the other two, and a fleet that is entirely Ready but partly */}}
   {{/* unregistered loses Status and keeps Gateway. Every cell is still emitted on EVERY row, because */}}
   {{/* antd renders only declared columns and a missing cell logs a console error. Owner is */}}
   {{/* unconditional: every agent has an owner, even if that owner is "Helm". */}}
-  - forPath: columns
-    expression: '${ ( [ (.rows // [])[] | select((.statusLabel // "") != "") ] | length ) as $exc | ( [ (.rows // [])[] | select(.orchestrator) ] | length ) as $orch | ( [ (.rows // [])[] | select((.gateway // "") != "") ] | length ) as $gw | [ {valueKey:"name",title:"Agent"} ] + (if $orch > 0 then [ {valueKey:"pattern",title:"Pattern"} ] else [] end) + [ {valueKey:"role",title:"What it is for"}, {valueKey:"model",title:"Model"}, {valueKey:"runtime",title:"Runtime"}, {valueKey:"tools",title:"Tools"}, {valueKey:"servers",title:"Servers"}, {valueKey:"delegates",title:"Delegates"}, {valueKey:"approvals",title:"HITL"}, {valueKey:"owner",title:"Owner"} ] + (if $gw > 0 then [ {valueKey:"gateway",title:"Gateway"} ] else [] end) + (if $exc > 0 then [ {valueKey:"status",title:"Status"} ] else [] end) }'
   - forPath: dataSource
     expression: '${ [ (.tableRows // .rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name + (if .bench then "  (bench)" else "" end))}, (if .orchestrator then {valueKey:"pattern",kind:"tag",stringValue:"orchestrator",color:"violet"} else {valueKey:"pattern",kind:"jsonSchemaType",type:"string",stringValue:""} end), {valueKey:"role",kind:"jsonSchemaType",type:"string",stringValue:(.role // "-"),color:"gray"}, {valueKey:"model",kind:"jsonSchemaType",type:"string",stringValue:((.modelConfig // "-") + " → " + (.model // "-"))}, {valueKey:"runtime",kind:"jsonSchemaType",type:"string",stringValue:(.runtime // "-"),color:"gray"}, {valueKey:"tools",kind:"jsonSchemaType",type:"string",stringValue:((.tools // 0)|tostring)}, {valueKey:"servers",kind:"jsonSchemaType",type:"string",stringValue:((.servers // 0)|tostring)}, {valueKey:"delegates",kind:"jsonSchemaType",type:"string",stringValue:((.delegates // 0)|tostring)}, {valueKey:"approvals",kind:"jsonSchemaType",type:"string",stringValue:((.approvals // 0)|tostring)}, {valueKey:"owner",kind:"jsonSchemaType",type:"string",stringValue:(.owner // "—"),color:"gray"}, (if (.gateway // "") == "" then {valueKey:"gateway",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"gateway",kind:"tag",stringValue:.gateway,color:(.gatewayColor // "red")} end), (if (.statusLabel // "") == "" then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"status",kind:"tag",stringValue:.statusLabel,color:(.statusColor // "orange")} end), {valueKey:"routeNs",kind:"jsonSchemaType",type:"string",stringValue:(.routeNs // "")}, {valueKey:"routeName",kind:"jsonSchemaType",type:"string",stringValue:(.routeName // "")} ] ] }'
   apiRef:

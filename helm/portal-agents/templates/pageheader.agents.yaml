@@ -45,11 +45,10 @@ spec:
     subtitle: Every agent you can read on this cluster, with the model it uses, the tools it may call and who it hands work to.
     allowedResources:
     - buttons
-    {{/* Right-aligned by the widget: policy first, then "Ask Agentiko →", then agent — `agents-new` */}}
-    {{/* is the page's primary, and P6 allows exactly one. The Agentiko button does not count */}}
-    {{/* against it and sits immediately left of it, as on every other header. */}}
+    {{/* Right-aligned by the widget: "Ask Agentiko →", then `agents-new`, the page's primary (P6 allows exactly one; the */}}
+    {{/* Agentiko button does not count against it). "Add policy" lives on the Policies tab, beside the warning that a policy */}}
+    {{/* made there is standalone (flex.agents-policies-toolbar). */}}
     items:
-    - resourceRefId: agents-policy-new-header
     - resourceRefId: agents-ask-agentiko
     - resourceRefId: agents-new
   widgetDataTemplate:
@@ -68,12 +67,6 @@ spec:
     - id: agents-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-ask-agentiko
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: agents-policy-new-header
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agents-policy-new-header
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

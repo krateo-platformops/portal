@@ -6,6 +6,14 @@
       "app.agents.action.delete-ok",
       "app.agents.action.delete-title"
     ],
+    "Descriptions/agents-server-detail-facts items": [
+      "app.agents.server.description",
+      "app.agents.server.details",
+      "app.agents.server.endpoint",
+      "app.agents.server.protocol",
+      "app.agents.server.state",
+      "app.agents.server.timeout"
+    ],
     "PageHeader/agent-detail-page-header tags": [
       "app.agents.journey.awaiting"
     ],
@@ -71,6 +79,10 @@
     },
     "Button/agents-policy-new-header": {
       "label": "app.agents.action.add-policy"
+    },
+    "Button/agents-topology-help": {
+      "actions.openDrawer[0].title": "app.agents.topology.help-title",
+      "label": "app.agents.topology.help"
     },
     "Card/agent-create-form-card": {
       "title": "app.agents.create.form-card-title"
@@ -221,6 +233,9 @@
     "Paragraph/agents-flow-title": {
       "text": "app.agents.flow.title"
     },
+    "Paragraph/agents-policies-standalone": {
+      "text": "app.agents.policies.standalone"
+    },
     "Paragraph/agents-servers-bindings-detail-title": {
       "text": "app.agents.servers.bindings-detail-title"
     },
@@ -287,15 +302,42 @@
       "columns[4].title": "app.agents.column.endpoint",
       "columns[5].title": "app.agents.column.route"
     },
+    "Table/agents-list": {
+      "columns[0].title": "app.agents.list-column.agent",
+      "columns[10].title": "app.agents.list-column.at-gateway",
+      "columns[11].title": "app.agents.list-column.status",
+      "columns[1].title": "app.agents.list-column.pattern",
+      "columns[2].title": "app.agents.list-column.what-for",
+      "columns[3].title": "app.agents.list-column.model",
+      "columns[4].title": "app.agents.list-column.runtime",
+      "columns[5].title": "app.agents.list-column.tools",
+      "columns[6].title": "app.agents.list-column.servers",
+      "columns[7].title": "app.agents.list-column.delegates",
+      "columns[8].title": "app.agents.list-column.needs-approval",
+      "columns[9].title": "app.agents.list-column.owner"
+    },
+    "Table/agents-server-detail-consumers": {
+      "columns[0].title": "app.agents.server.column-agent",
+      "columns[1].title": "app.agents.server.column-may-call",
+      "columns[2].title": "app.agents.server.column-needs-approval",
+      "emptyText": "app.agents.server.no-consumers"
+    },
+    "Table/agents-server-detail-tools": {
+      "columns[0].title": "app.agents.server.column-tool",
+      "columns[1].title": "app.agents.server.column-what",
+      "columns[2].title": "app.agents.server.column-used-by",
+      "emptyText": "app.agents.server.no-tools"
+    },
     "Table/agents-servers-bindings": {
       "columns[0].title": "app.agents.column.tool-server",
       "columns[1].title": "app.agents.column.agent",
       "columns[2].title": "app.agents.column.bound",
       "columns[3].title": "app.agents.column.currently-served",
-      "columns[4].title": "app.agents.column.hitl",
+      "columns[4].title": "app.agents.column.needs-approval",
       "columns[5].title": "app.agents.column.tools"
     },
     "Table/agents-servers-list": {
+      "actions.openDrawer[0].title": "app.agents.server.drawer-title",
       "columns[0].title": "app.agents.column.tool-server",
       "columns[1].title": "app.agents.column.endpoint",
       "columns[2].title": "app.agents.column.protocol",
@@ -303,15 +345,15 @@
       "columns[4].title": "app.agents.column.discovered",
       "columns[5].title": "app.agents.column.in-use",
       "columns[6].title": "app.agents.column.agents",
-      "columns[7].title": "app.agents.column.status"
+      "columns[7].title": "app.agents.column.status",
+      "rowActions[0].label": "app.agents.server.details-action"
     },
     "Tabs/agents-main": {
-      "items[0].label": "app.agents.tab.overview",
-      "items[1].label": "app.agents.tab.topology",
-      "items[2].label": "app.agents.tab.tool-servers",
-      "items[3].label": "app.agents.tab.policies",
-      "items[4].label": "app.agents.tab.token-usage",
-      "items[5].label": "app.agents.tab.request-flow"
+      "items[0].label": "app.agents.tab.agents",
+      "items[1].label": "app.agents.tab.tool-servers",
+      "items[2].label": "app.agents.tab.policies",
+      "items[3].label": "app.agents.tab.topology",
+      "items[4].label": "app.agents.tab.spend"
     }
   },
   "keyPrefix": "app.agents."

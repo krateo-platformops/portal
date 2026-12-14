@@ -268,6 +268,32 @@ spec:
                       elif ( $exc | length ) > 0 or $gw != null then "warn"
                       elif ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length ) == 0 then "warn"
                       else "ok" end ),
+              rawName: $s.metadata.name,
+              ns: $ns,
+              # THE DRAWER (?extras rowServer, rowNamespace from the tool servers table row): everything the tool
+              # server detail shows, built for the ONE picked server only, so the list rows stay small.
+              detail: ( if ((($in.rowServer // "") | tostring) == $s.metadata.name) and ((($in.rowNamespace // "") | tostring) == $ns)
+                        then ( ( [ ($s.status.conditions // [])[] | select(.type == "Accepted") | (.message // "") ] | first // "" ) as $accMsg
+                               | ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length > 0 ) as $acc
+                               | { name: $s.metadata.name, namespace: $ns,
+                                   state: ( if $acc then "Accepted" else "Not accepted" end ),
+                                   stateColor: ( if $acc then "green" else "red" end ),
+                                   endpoint: ( if $url == "" then "—" else $url end ),
+                                   protocol: ( ($s.spec.protocol // "") | if . == "" then "—" else . end ),
+                                   timeout: ( ($s.spec.timeout // "") | if . == "" then "—" else . end ),
+                                   description: ( ($s.spec.description // "") | tostring ),
+                                   reason: $accMsg,
+                                   fix: ( if ($acc | not) then "kagent does not accept this tool server, so no agent can call its tools. Check that its endpoint answers from inside the cluster and speaks MCP; kagent checks it again on its own."
+                                          elif $gw == "no gateway route" then "It is accepted, but no gateway route reaches it. A platform admin has to add one before agents can call it through the gateway."
+                                          elif $gw == "external endpoint" then "It is accepted and lives outside the cluster, so calls to it do not pass through the gateway."
+                                          else "Nothing to fix." end ),
+                                   tools: ( [ ($s.status.discoveredTools // [])[]
+                                              | { name: (.name // ""), description: ((.description // "") | tostring | .[0:200]) } as $t
+                                              | $t + { boundBy: ( if $agentsDenied then null else ( [ $cons[] | select(.bound | any(. == $t.name)) | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
+                                            | sort_by(.name) ),
+                                   consumers: ( if $agentsDenied then null
+                                                else ( [ $cons[] | { agent: .agent, namespace: .ans, tools: (.bound | length), needsApproval: (.approvals | length) } ] | sort_by(.agent) ) end ) } )
+                        else null end ),
               description: ( ($s.spec.description // "") | tostring | .[0:160] ),
               toolsN: ( ($s.status.discoveredTools // []) | length ),
               agentsN: ( if $agentsDenied then null else ( [ $cons[] | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
@@ -437,6 +463,8 @@ spec:
                   + ( if ($gwDenied or ($gwSeen and $gwOpaque)) then ["Status does not report unrouted endpoints."] else [] end )
                   | join(" ") ),
         serverCount:   ( if $serversDenied then null else ($serverRows | length) end ),
+        # The picked server's drawer content (null when no row was picked or it is not readable).
+        detail:        ( [ $serverRows[] | select(.detail != null) | .detail ] | first // null ),
         bindingCount:  ( if $agentsDenied then null else ($bindingRows | length) end ),
         # Consumed by table.agents-servers-matrix: `matrixCols` becomes its `columns`, `matrixRows`
         # its `dataSource`. Both are null-safe -- a denied read yields an EMPTY matrix and the widget

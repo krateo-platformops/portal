@@ -286,6 +286,8 @@ spec:
             gateway:      $gw,
             # An agent the gateway holds NOTHING for yet is waiting for its registration, which is the normal
             # state of a new agent: gray, not a warning colour. A half-done registration stays a fault.
+            # Waiting for registration: the gateway holds nothing for it AND it reports no problem of its own.
+            awaiting:     ( $gw == "not routed · no Allow rule" and ($exc | length) == 0 ),
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
             statusLabel: ( [ $exc[].label ] | join(" · ") ),
             statusColor: ( if ( [ $exc[] | select(.bad) ] | length ) > 0 then "red"
@@ -294,7 +296,7 @@ spec:
             item: "agent",
             shipper: ( $a | shipper ),
             f: { kind: "agent",
-                 status: ( if ($gatewayKnown | not) then "" elif $gw != "" then "notregistered" else "registered" end ),
+                 status: ( if ($gatewayKnown | not) then "" elif $gw == "not routed · no Allow rule" and ($exc | length) == 0 then "awaiting" elif $gw != "" then "notregistered" else "registered" end ),
                  owner: ( $a | shipper | gsub(","; "") ),
                  q: qmatch( ($a.metadata.name // "") + " " + (($a.spec.description // "") | tostring) ) }
           } ]
@@ -304,7 +306,7 @@ spec:
     | ( (.rows + $serverItems) ) as $items
     | ( $items | fx_apply($flt) ) as $inView
     | [ fx_facet($items; $flt; "kind"; "Kind"; { agent: "Agents", server: "Tool servers" }),
-        fx_facet($items; $flt; "status"; "Status"; { registered: "Registered", notregistered: "NotRegistered", accepted: "Accepted", notaccepted: "NotAccepted" }),
+        fx_facet($items; $flt; "status"; "Status"; { registered: "Registered", awaiting: "Awaiting registration", notregistered: "Not registered at the gateway", accepted: "Accepted", notaccepted: "NotAccepted" }),
         fx_facet($items; $flt; "owner"; "Owner"; {}) ] as $facets
     | ( [ $inView[] | select(.item == "agent") ] ) as $agentsInView
     | ( [ $inView[] | select(.item == "server") ] ) as $serversInView
@@ -322,7 +324,10 @@ spec:
             # scope: the tab lists every server and does not read the overview's facets.
             serversHref: fx_href("/agents"; [ $p[] | select(.[0] == "projects") ] + [["tab", "Tool servers"]]),
             strip: { agents: ($agentsInView | length),
-                     gatewayGaps: (if $gatewayKnown then ([ $agentsInView[] | select((.gateway // "") != "") ] | length) else null end),
+                     # Cannot be called: the gateway holds something for the agent but not all of it, or it
+                     # reports a problem of its own. An agent still waiting for registration is its own count.
+                     gatewayGaps: (if $gatewayKnown then ([ $agentsInView[] | select((.gateway // "") != "" and (.awaiting | not)) ] | length) else null end),
+                     awaiting: (if $gatewayKnown then ([ $agentsInView[] | select(.awaiting) ] | length) else null end),
                      servers: ($serversInView | length),
                      serversNotAccepted: ([ $serversInView[] | select(.accepted | not) ] | length),
                      serversAccepted: ([ $serversInView[] | select(.accepted) ] | length),
@@ -336,8 +341,9 @@ spec:
             # when the check ran), an agent whose Ready or Accepted is not True, a tool server not
             # Accepted. Then the healthy agents: orchestrators (they hand work to other agents, most
             # delegates first) and specialists.
-            attention: ( [ $agentsInView[] | select((.gateway // "") != "" or (.statusLabel // "") != "") ]
+            attention: ( [ $agentsInView[] | select(((.gateway // "") != "" and (.awaiting | not)) or (.statusLabel // "") != "") ]
                          + [ $serversInView[] | select(.accepted | not) ] ),
+            awaiting: ( [ $agentsInView[] | select(.awaiting) ] | sort_by(.name) ),
             orchestrators: ( [ $agentsInView[] | select((.gateway // "") == "" and (.statusLabel // "") == "" and .orchestrator) ] | sort_by(-.delegates, .name) ),
             specialists: ( [ $agentsInView[] | select((.gateway // "") == "" and (.statusLabel // "") == "" and (.orchestrator | not)) ] | sort_by(.name) ),
             gatewayUnknownWhy: $gatewayUnknownWhy }
@@ -377,7 +383,7 @@ spec:
             # An agent the gateway refuses IS a real failure, so it turns the subtitle red on the
             # same footing as a failed read. A merely UNCHECKED registration does not: the sentence
             # it adds is a caveat, and colouring a caveat red would train the reader past the colour.
-            subtitleType: ( if ($failed | length) > 0 or ($unreg | length) > 0 then "danger" else "secondary" end ) }
+            subtitleType: ( if ($failed | length) > 0 or ([ $unreg[] | select(.awaiting | not) ] | length) > 0 then "danger" else "secondary" end ) }
     # ── THE OVERVIEW TAB, A4 (figures, the agents on two thirds, the charts on one third) ─────────
     # The group chips (?group=) pick what the cards and the Full list show: attention (the Summary's
     # default while anything in view needs it, else all; the Full list's default is all: it shows every
@@ -388,15 +394,16 @@ spec:
     | ( .attention | length ) as $attN
     | ( if $tableView then "all" elif $attN > 0 then "attention" else "all" end ) as $grpDefault
     | ( (($in.group // "") | tostring | ascii_downcase) as $g
-        | if ($g | IN("attention", "orchestrators", "specialists", "all", "ready")) then $g else $grpDefault end ) as $grp
+        | if ($g | IN("attention", "awaiting", "orchestrators", "specialists", "all", "ready")) then $g else $grpDefault end ) as $grp
     | ( $agErr != "" ) as $agFailed
     | ( $srvErr != "" ) as $srvFailed
     | ( [ .serversInView[] | select(.accepted) ] ) as $okServers
-    | { attention: .attention, orchestrators: .orchestrators, specialists: .specialists,
-        all: (.attention + .orchestrators + .specialists + $okServers),
+    | { attention: .attention, awaiting: .awaiting, orchestrators: .orchestrators, specialists: .specialists,
+        all: (.attention + .awaiting + .orchestrators + .specialists + $okServers),
         ready: (.orchestrators + .specialists) } as $groups
     | ( $groups[$grp] ) as $members
     | ( [ .agentsInView[] | select((.gateway // "") == "" and (.statusLabel // "") == "") ] | length ) as $healthyN
+    | ( .awaiting | length ) as $awaitN
     | ( [ .agentsInView[] | select(.orchestrator) ] | length ) as $orchN
     | ( .agentsInView | length ) as $agentN
     | 24 as $cap
@@ -409,17 +416,24 @@ spec:
       # Accepted), warn (orange: the agent card refused, an advisory condition), ok (green). The
       # figures use the same map, so a tile and its cards read as one.
       def agentcard:
-        ( if (.gateway // "") != "" and .gatewayColor == "gray" then { tag: "Awaiting registration", tone: "wait" }
-          elif (.gateway // "") != "" then { tag: "NotRegistered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
+        ( if .awaiting then { tag: "Awaiting registration", tone: "wait" }
+          elif (.gateway // "") != "" then { tag: "Not registered at the gateway", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
           elif (.statusLabel // "") != "" then { tag: .statusLabel, tone: (if .statusColor == "red" then "bad" else "warn" end) }
           else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tone: "ok" } end ) as $s
         | { title: .name, tag: $s.tag, tone: $s.tone,
             kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
-            body: (if (.description // "") == "" then "No description." else .description end),
+            # What is wrong and what to do, in words, when the gateway is the problem; the agent's own page is one
+            # click away. Otherwise the agent's own description.
+            body: ( ( { "not routed · no Allow rule": "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it.",
+                        "not routed": "Not routed at the gateway: a platform admin has to add its route.",
+                        "no Allow rule": "The gateway has a route to it but no rule allowing it: a platform admin has to add an Allow rule.",
+                        "calls not allowed": "The gateway only lets callers read its card: a platform admin has to allow calls to it.",
+                        "agent card refused": "The gateway allows calls but refuses its card, so an orchestrator cannot discover it: a platform admin has to allow the card." }[.gateway // ""] ) as $fix
+                     | if $fix != null then $fix elif (.description // "") == "" then "No description." else .description end ),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
             # own name read "owner authn-agent" on authn-agent (UX audit AGT-5).
             foot: ((if .shipper == .name then "" else "owner " + .shipper end) as $own
-                   | if (.gateway // "") != "" then "Gateway: " + .gateway + (if $own != "" then " · " + $own else "" end)
+                   | if (.gateway // "") != "" then $own
                      elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
                      else $own end),
             cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
@@ -447,7 +461,8 @@ spec:
                          else "Full list has the " + n($ma; "agent"; "agents") + "; the tool servers are on the Tool servers tab." end) ),
         # Ready and registered (named as its tile) sits before the two halves it is made of.
         groupChips: ( [ { k: "attention", l: "Needs attention" },
-                        { k: "ready", l: (if $gatewayKnown then "Ready and registered" else "Ready" end) },
+                        { k: "awaiting", l: "Awaiting registration" },
+                        { k: "ready", l: (if $gatewayKnown then "Ready and reachable" else "Ready" end) },
                         { k: "orchestrators", l: "Orchestrators" }, { k: "specialists", l: "Specialists" }, { k: "all", l: "All" } ]
                       | map({ label: .l, count: ($groups[.k] | length), active: (.k == $grp),
                               route: grpHref(.k) }) ),
@@ -462,15 +477,18 @@ spec:
         # total, an unchecked gateway and a failed read have route "", a plain tile.
         stats: ( [ { title: "Agents", value: $agentN, tone: "all", needs: "agents", route: "",
                      caption: (n($orchN; "orchestrator"; "orchestrators") + " · " + n($agentN - $orchN; "specialist"; "specialists")) },
-                   { title: (if $gatewayKnown then "Ready and registered" else "Ready" end), value: $healthyN, tone: "ok", needs: "agents", route: grpHref("ready"),
+                   { title: (if $gatewayKnown then "Ready and reachable" else "Ready" end), value: $healthyN, tone: "ok", needs: "agents", route: grpHref("ready"),
                      caption: ("of " + n($agentN; "agent"; "agents") + (if $gatewayKnown then "" else "; gateway not checked" end)) },
                    { title: "Needs attention", value: $attN, tone: "bad", needs: "both", route: grpHref("attention"),
-                     caption: "unreachable, not Ready or not Accepted" },
-                   (if $gatewayKnown then { title: "Gateway gaps", value: ($s.gatewayGaps // 0), tone: "bad", needs: "agents", caption: "not routed or not allowed",
+                     caption: "cannot be called, not Ready or not Accepted" },
+                   (if $gatewayKnown then { title: "Cannot be called", value: ($s.gatewayGaps // 0), tone: "bad", needs: "agents", caption: "the gateway refuses them",
                              route: statusHref("notregistered") }
-                    else { title: "Gateway gaps", value: "", tone: "unchecked", needs: "agents", caption: "not checked", route: "" } end),
-                   { title: "Tool servers NotAccepted", value: ($s.serversNotAccepted // 0), tone: "bad", needs: "servers", route: statusHref("notaccepted"),
-                     caption: ("of " + (($s.servers // 0) | tostring) + " · " + n($s.toolsDiscovered // 0; "tool"; "tools") + " discovered") } ]
+                    else { title: "Cannot be called", value: "", tone: "unchecked", needs: "agents", caption: "not checked", route: "" } end),
+                   (if $gatewayKnown then { title: "Awaiting registration", value: ($s.awaiting // 0), tone: "wait", needs: "agents", caption: "a platform admin has to register them",
+                             route: grpHref("awaiting") }
+                    else { title: "Awaiting registration", value: "", tone: "unchecked", needs: "agents", caption: "not checked", route: "" } end) ]
+                   # The tool servers a person has to look at are in Needs attention and on the Tool servers tab, so they
+                   # no longer take a figure of their own.
                  | map(if (.needs == "agents" and $agFailed) or (.needs == "servers" and $srvFailed) or (.needs == "both" and ($agFailed or $srvFailed))
                        then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                        else { title, value: (.value | tostring), caption, tone, route } end)
