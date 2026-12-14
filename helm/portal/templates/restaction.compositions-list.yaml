@@ -293,6 +293,10 @@ spec:
            description: (if $nDown == 1 then "Statuses below were copied before the cluster went down and may be out of date." else "Statuses below were copied before the clusters went down and may be out of date." end) }
        else { show: true, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
               description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
+    {{/* Where the warning points: the first picked Down cluster's page, /clusters/<namespace>/<name>, the namespace being the blueprint's (a target resolves only there).
+         Empty when no row says which blueprint owns the cluster, never a guess. */}}
+    | ([ $all[] | select(. as $r | $r.clusterDown and ($r.cdNs // "") != "" and ($r.cluster // "") != "" and ($r.clusterHub | not) and any($selDown[]; . == $r.cluster)) ] | .[0]) as $downRow
+    | ($clusterNotice + { href: (if $clusterNotice.show and $downRow != null then ("/clusters/" + $downRow.cdNs + "/" + $downRow.cluster) else "" end) }) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
        ) as $attn
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
@@ -361,7 +365,8 @@ spec:
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
-                  routeNs: .ns, routeName: .name, route: compRoute } ],
+                  routeNs: .ns, routeName: .name, route: compRoute,
+                  hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // "") } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]

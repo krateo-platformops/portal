@@ -490,6 +490,26 @@ def check_down_cluster_is_unknown():
     return f
 
 
+def check_row_links():
+    f = []
+    out = fleet()
+    by = {r['name']: r for r in out['rows']}
+    expect(f, 'a row names its blueprint (from the labels the controller stamps), and says so only when the owner is recorded: the menu entry follows it',
+           [(by[n]['hasBlueprint'], by[n]['blueprintNs'], by[n]['blueprintName']) for n in ('hub-web', 'unlabelled')],
+           [(True, 'team-a', 'web-bp'), (False, '', '')])
+    down = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
+    expect(f, 'the Down cluster warning points at that cluster\'s page, in the blueprint\'s namespace', (down['show'], down['href']), (True, '/clusters/team-a/prod-us'))
+    expect(f, 'no warning, no link', fleet({'status': 'all', 'cluster': 'prod-eu'})['clusterNotice']['href'], '')
+    pg = lambda ex: items(w('Flex', 'page-compositions', fleet(ex), ex))  # noqa: E731
+    expect(f, 'the page mounts Open cluster under the warning only when the notice has an address', ('compositions-cluster-down-open' in pg({'status': 'all', 'cluster': 'prod-us'}), 'compositions-cluster-down-open' in pg({'status': 'all'})), (True, False))
+    expect(f, 'the button goes to the notice\'s address', w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}), {'status': 'all', 'cluster': 'prod-us'})['actions']['navigate'][0]['path'], '/clusters/team-a/prod-us')
+    cards = w('Listy', 'compositions-cards', fleet())
+    expect(f, 'the card menu: Open blueprint, shown for a row that has one, to /blueprints/<ns>/<name> filled from the row',
+           ([(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions']], cards['actions']['navigate'][0]['path']),
+           ([('open-blueprint', 'hasBlueprint')], '/blueprints/${blueprintNs}/${blueprintName}'))
+    return f
+
+
 def check_cluster_filter_and_chips():
     f = []
     names = lambda out: sorted(i['name'] for i in out['filtered'])
@@ -683,7 +703,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

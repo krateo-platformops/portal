@@ -30,6 +30,15 @@ spec:
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
       description: '{description}'
+      rowActionsDisplay: menu
+      rowActions:
+        {{/* The row's menu (CMP-4). Pause or Resume and Pin to dashboard are not here yet: Pause needs a row-built rest target (frontend#1142), Pin the
+             layout read-modify-write DASH-4 owns. Delete and Edit values stay on the detail page, where Delete keeps its confirmation; Refresh only re-reads. */}}
+        - actionId: open-blueprint
+          label: Open blueprint
+          labelKey: app.compositions.menu.open-blueprint
+          icon: fa-layer-group
+          visibleWhenKey: hasBlueprint
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
       navigateTo: '{route}'
@@ -44,6 +53,12 @@ spec:
           pending: blue
           healthy: green
         default: gray
+    actions:
+      navigate:
+        - id: open-blueprint
+          type: navigate
+          {{/* The placeholders are filled from the row; a path that starts with ${ would be jq over the widget instead. */}}
+          path: /blueprints/${blueprintNs}/${blueprintName}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
