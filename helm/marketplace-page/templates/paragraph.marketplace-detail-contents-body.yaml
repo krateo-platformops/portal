@@ -13,9 +13,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .contents.body // "" }'
+    - forPath: textKey
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.marketplace.contents.not-installed-body" elif $s == "unknown" then "app.marketplace.contents.unknown-body" elif $s == "empty" then "app.marketplace.contents.empty-body" else "app.marketplace.contents.none-body" end }'
+    - forPath: textParams
+      expression: '${ .contents.bodyParams // {} }'
   resourcesRefs:
     items: []

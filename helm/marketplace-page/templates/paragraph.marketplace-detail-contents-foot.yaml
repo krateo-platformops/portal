@@ -13,10 +13,13 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .contents.foot // "" }'
+    - forPath: textKey
+      expression: '${ if (.contents.stale // false) then "app.marketplace.contents.foot-stale" elif (.contents.footKey // "") == "app.marketplace.contents.foot-omitted" then "app.marketplace.contents.foot-omitted" else "app.marketplace.contents.foot-complete" end }'
+    - forPath: textParams
+      expression: '${ .contents.footParams // {} }'
     - forPath: type
       {{/* Orange while the list is from an older chart than the installed one (being re-read). */}}
       expression: '${ if .contents.stale == true then "warning" else "secondary" end }'
