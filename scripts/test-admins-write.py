@@ -115,6 +115,7 @@ def check_exemptions(writes):
                                       ('Button', 'access-request-review-new-trial', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-standard', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Table', 'access-requests-decided', 'reopen-access-request', 'accessrequests'),
                                       ('Table', 'agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
         label = f'{table}: '
         if ('identity.krateo.io', plural) in writes:
