@@ -219,6 +219,9 @@ def main():
     bar = lambda path, data: run(program(docs, 'Progress', 'composition-detail-rollout-resources', path), data)  # noqa: E731
     roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
     check('bar: the percent, active while converging, an exception when failed', (bar('percent', roll), bar('status', roll), bar('status', {'rollout': {'phase': 'failed'}})), (66, 'active', 'exception'))
+    check('bar: a full bar is a success bar, one tone: the active shimmer reads as a second colour at 100%', (bar('status', {'rollout': {'phase': 'ready', 'percent': 100}}), bar('status', {'rollout': {'phase': 'converging', 'percent': 99}})), ('success', 'active'))
+    edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
+    check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
     check('the block: the calm headline, the bar only when the counts are known, then the stages', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
           (['composition-detail-rollout-headline', 'composition-detail-rollout-resources', 'composition-detail-rollout-steps'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
