@@ -1,35 +1,119 @@
 {{- if .Values.adminGroupReadAccess }}
-{{/* READ-ONLY access to EVERYTHING in the cluster for the `admins` group, WITHOUT cluster-admin.
-     Decided 2026-12-11: admins read everything, Secrets included. Members of `admins` can therefore read every
-     Secret in the cluster; this is the accepted exposure, not an oversight. The grant is get/list/watch on every
-     resource of every API group, and nothing else: no write verb, no nonResourceURLs (the pages read only
-     resource paths; /apis discovery is open to every authenticated user already).
+{{- $denyGroups := .Values.adminReadDenyGroups }}
+{{- $denyCore := .Values.adminReadDenyCoreResources }}
+{{- if not $denyGroups }}{{ fail "adminGroupReadAccess needs adminReadDenyGroups (a non-empty list): the admins read role is computed as everything the cluster serves minus this list" }}{{ end }}
+{{- if not (has "secrets" ($denyCore | default list)) }}{{ fail "adminReadDenyCoreResources must list `secrets`: admins never read core Secrets" }}{{ end }}
+{{- $role := printf "%s-admins-read" .Release.Name }}
+{{/* READ-ONLY access for the `admins` group to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin.
+     Decided 2026-12-14 (reverses 2026-12-11, which let admins read Secrets): admins read every resource of every API
+     group the cluster serves, minus the deny-list in values (adminReadDenyCoreResources, adminReadDenyGroups).
+     RBAC has no deny rule, so the rules cannot be written by hand: they are COMPUTED from API discovery by the Kyverno
+     ClusterPolicy below and kept current as CRDs come and go (no roll, no polling). The role itself is seeded here
+     WITHOUT a `rules` key and the policy owns that key: helm's three-way merge leaves a field that neither the old nor
+     the new manifest sets, so a `helm upgrade` never resets what the policy computed.
+     What the policy writes, and nothing else: get/list/watch; core group = the /api/v1 resources minus subresources and
+     minus adminReadDenyCoreResources; every other group = each group /apis lists minus adminReadDenyGroups, all its
+     resources. No write verb, no nonResourceURLs (/apis discovery is open to every authenticated user already).
+     Kyverno's background controller needs three grants, in the ClusterRole below (aggregated into its own role): read
+     CRDs and APIServices (the triggers), and on THIS ClusterRole only get/update/patch/escalate. `escalate`, scoped by
+     resourceNames to this one role, is the narrowest way to let it write a role that grants more than it holds itself.
+     LIMIT: a credential written INLINE into the spec or status of any CR stays readable (only "never inline
+     credentials" fixes that), and non-core groups are granted `*` resources, so their subresources are included.
+     Kyverno must be installed (CRDs kyverno.io/v1). A trigger on APIService events only fires when Kyverno's
+     resourceFilters do not exclude `[APIService,*,*]` (its default does); CRD events always do.
      `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
      admins sign in through an identity provider runs with it off, and then the group holds only the
      page-namespace reads of each page chart: the data reads the pages make would come back forbidden, and a
      userAccessFilter stage, which narrows by what the caller may read, would come back empty ("0 of 0").
-     scripts/test-admins-read.py enforces the rule in CI: exactly get/list/watch on every resource of every group, no write verb ever,
-     and the binding targets only the group `admins` (the same literal rbac.admin-rbac.yaml and
-     rbac.admins-write.yaml bind). Independent of enableAdminUser: with both on, cluster-admin already covers this. */}}
+     scripts/test-admins-read.py enforces the rule in CI: the role is seeded with no rules, the policy computes only
+     read verbs, never core secrets or a denied group, no all-groups-all-resources wildcard, the Kyverno grant is scoped to this one role, and the
+     binding targets only the group `admins` (the same literal rbac.admin-rbac.yaml and rbac.admins-write.yaml bind).
+     Independent of enableAdminUser: with both on, cluster-admin already covers this. */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ .Release.Name }}-admins-read
-rules:
-  - apiGroups: ["*"]
-    resources: ["*"]
-    verbs: ["get", "list", "watch"]
+  name: {{ $role }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ .Release.Name }}-admins-read
+  name: {{ $role }}
 subjects:
 - kind: Group
   name: admins
   apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: ClusterRole
-  name: {{ .Release.Name }}-admins-read
+  name: {{ $role }}
   apiGroup: rbac.authorization.k8s.io
+---
+# Kyverno's background controller: read the triggers, write ONLY this role (aggregated into kyverno:background-controller).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $role }}-kyverno
+  labels:
+    rbac.kyverno.io/aggregate-to-background-controller: "true"
+rules:
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list, watch]
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [{{ $role }}]
+    verbs: [get, update, patch, escalate]
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: {{ $role }}
+  annotations:
+    policies.kyverno.io/title: Admins read everything but credentials
+    policies.kyverno.io/description: >-
+      Computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential deny-list,
+      whenever a CustomResourceDefinition or APIService changes, and when this policy changes.
+spec:
+  # A Kyverno outage must never block a CRD or APIService write.
+  failurePolicy: Ignore
+  webhookTimeoutSeconds: 10
+  rules:
+    - name: admins-read-rules
+      match:
+        any:
+          - resources:
+              kinds: [CustomResourceDefinition]
+              operations: [CREATE, UPDATE, DELETE]
+          - resources:
+              kinds: [APIService]
+              operations: [CREATE, UPDATE, DELETE]
+      context:
+        # core group: names of the /api/v1 resources, no subresource (`pods/exec`), nothing in the deny-list, readable.
+        - name: coreResources
+          apiCall:
+            urlPath: /api/v1
+            jmesPath: |-
+              resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list')) && !contains(`{{ $denyCore | toJson }}`, name)].name | sort(@)
+        # every other group the cluster serves, minus the deny-list.
+        - name: servedGroups
+          apiCall:
+            urlPath: /apis
+            jmesPath: |-
+              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].name | sort(@)
+      mutate:
+        mutateExistingOnPolicyUpdate: true
+        targets:
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            name: {{ $role }}
+        patchStrategicMerge:
+          rules:
+            - apiGroups: [""]
+              resources: "{{ "{{" }} coreResources {{ "}}" }}"
+              verbs: [get, list, watch]
+            - apiGroups: "{{ "{{" }} servedGroups {{ "}}" }}"
+              resources: ["*"]
+              verbs: [get, list, watch]
 {{- end }}

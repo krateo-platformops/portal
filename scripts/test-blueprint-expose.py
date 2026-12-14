@@ -34,6 +34,7 @@ import subprocess
 import sys
 import tempfile
 
+import jmespath
 import yaml
 
 import _admin_reads as ar
@@ -196,14 +197,19 @@ def main():
 
     # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as acmp's onboarding data names it:
     #     group composition.krateo.io, kind SelfserviceKrateo, resource selfservicekrateoes), and adminGroupReadAccess grants
-    #     get/list/watch on every resource of every group, so an admin without cluster-admin CAN list them
+    #     get/list/watch on every resource of every served group but the credential ones (computed by its Kyverno policy), so an admin without cluster-admin CAN list them
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
     check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
-    read_role = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), None)
-    covers = lambda verb: any(({'composition.krateo.io', '*'} & set(r.get('apiGroups', []))) and '*' in r.get('resources', []) and verb in r.get('verbs', []) and not r.get('resourceNames') for r in (read_role or {}).get('rules', []))  # noqa: E731
-    check('the admins read role lists composition kinds (get, list, watch), cluster-wide', (read_role is not None, covers('get'), covers('list'), covers('watch')), (True, True, True, True))
-    check('and it is read-only', sorted({v for r in (read_role or {}).get('rules', []) if {'composition.krateo.io', '*'} & set(r.get('apiGroups', [])) for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
+    read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
+    read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
+    read_patch = (read_rule.get('mutate', {}).get('patchStrategicMerge', {}).get('rules')) or [{}, {}]
+    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroups'), 'groups[].name')
+    served_groups = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io'}]})
+    check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
+          (read_pol is not None, 'composition.krateo.io' in (served_groups or []), read_patch[-1].get('apiGroups'), read_patch[-1].get('resources'), read_patch[-1].get('verbs')),
+          (True, True, '{{ servedGroups }}', ['*'], ['get', 'list', 'watch']))
+    check('and it is read-only', sorted({v for r in read_patch for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
