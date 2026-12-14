@@ -33,6 +33,6 @@ annotations:
   # PLACEHOLDER, to be set to the frontend release that ships the app.incidents.next.*, app.incidents.delete.* and
   # app.incidents.apply.refused catalog entries and app.incidents.detail.delete/deleted (frontend PR feat/inc-1-incident-next-step-keys).
   # Also needs the Button's `type: default` on the agentiko intent (frontend #1104, merged after 1.8.212).
-  # 1.8.212 is the newest tag at the time of writing, so ">= 1.8.213" is the next one, not a confirmed one.
-  krateo.io/requires-frontend: ">= 1.8.213"
+  # 1.8.212 is the newest tag at the time of writing, so ">= 1.8.214" is the next one, not a confirmed one.
+  krateo.io/requires-frontend: ">= 1.8.214"
   krateo.io/requires-frontend-reason: "the header's Next step line, the Delete incident confirmation and the refused-Apply sentence read from catalog entries a frontend before it does not have (they show the English literals); the Italian text of the incidents page's static labels (list and detail) comes with the app.incidents.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
