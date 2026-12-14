@@ -13,7 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: View run
-    labelKey: app.reviews.view-run
+    labelKey: app.reviews.run-link.view
     type: link
     icon: fa-clock-rotate-left
     clickActionId: open-run

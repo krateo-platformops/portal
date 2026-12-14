@@ -56,7 +56,7 @@
       "label": "app.reviews.replacement.label"
     },
     "Button/review-proposal-run": {
-      "label": "app.reviews.view-run"
+      "label": "app.reviews.run-link.view"
     },
     "Button/review-run-ask-agentiko": {
       "label": "app.reviews.ask-agentiko.label"
