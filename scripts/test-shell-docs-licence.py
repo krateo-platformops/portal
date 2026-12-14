@@ -76,6 +76,7 @@ check('licence: step output', (yes, no, none), ({'allowed': True, 'evaluated': T
 final = lambda d: jq(ra['filter'], d)
 check('licence: output allowed only on a yes', (final({'mayActivate': yes}), final({'mayActivate': no}), final({})),
       ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}))
+check('licence: an unevaluated review is distinguishable from a refusal (the rail hides the button only on evaluated true, allowed false)', (final({'mayActivate': no}), final({})), ({'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}))
 check('licence: a renamed config map is followed', json.loads(named(render('licence.frontendConfigMap=fe-config-vars'), 'RESTAction', 'agentiko-licence-access')['spec']['api'][0]['payload'])['spec']['resourceAttributes']['name'], 'fe-config-vars')
 
 if failures:

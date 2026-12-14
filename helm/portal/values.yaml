@@ -138,7 +138,7 @@ docs:
   builderGuideUrl: ""
 
 # @schema
-# description: The Agentiko licence: the name of the frontend's config ConfigMap (the frontend chart's `<release>-config-vars`, in this release's namespace) whose key AGENTIKO_AVAILABLE activates it. agentiko-licence-access asks, as the caller, whether they may patch it. Must match the frontend release. No schema default: the default lives here.
+# description: The Agentiko licence: the name of the frontend's config ConfigMap (the frontend chart's `<fullname>-config-vars`, in this release's namespace: `frontend-config-vars` for a release named frontend) whose key AGENTIKO_AVAILABLE activates it. agentiko-licence-access asks, as the caller, whether they may patch it. Must match the frontend release. No schema default: the default lives here.
 # type: object
 # @schema
 licence:
