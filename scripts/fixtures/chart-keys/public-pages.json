@@ -51,7 +51,7 @@
       "fieldChecks[0].answers[5].message": "app.public.request-access-confirm.check-rate-limited",
       "fieldChecks[0].otherwise.message": "app.public.request-access-confirm.check-failed",
       "fieldHelp[0].text": "app.public.request-access-confirm.username-help",
-      "notice": "app.public.request-access-confirm.notice",
+      "notice": "app.public.request-access-confirm.notice-tries",
       "stringSchema.properties.username.title": "app.public.request-access-confirm-fields.username-title",
       "submitPost.otherwise.alert.description": "app.public.request-access-confirm.send-failed-text",
       "submitPost.otherwise.alert.title": "app.public.request-access-confirm.send-failed-title",

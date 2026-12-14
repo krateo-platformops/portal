@@ -38,8 +38,10 @@ spec:
          replaces it — a separate Paragraph would stay above "This link has expired".
          `noticeVariant: text` draws it as the mockup's muted line of secondary text, not as an
          info Alert. */}}
-    notice: "Choose the username you’ll sign in with. When you confirm, your request goes to an administrator."
-    noticeKey: app.public.request-access-confirm.notice
+    {{/* The figure is the intake's own (values `confirmation.maxFinalSubmits`, identity-lifecycle README: a taken name spends one of 3 tries): said before it runs out, not only when it does. */}}
+    notice: "Choose the username you’ll sign in with. When you confirm, your request goes to an administrator. After {{ .Values.confirmation.maxFinalSubmits }} {{ if eq (int .Values.confirmation.maxFinalSubmits) 1 }}name that is{{ else }}names that are{{ end }} already taken, this link stops accepting new ones."
+    noticeKey: app.public.request-access-confirm.notice-tries
+    noticeParams: { tries: {{ .Values.confirmation.maxFinalSubmits }} }
     noticeVariant: text
     layout: vertical
     size: large

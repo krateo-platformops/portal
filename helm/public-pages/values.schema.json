@@ -81,6 +81,20 @@
       },
       "title": "requestAccess",
       "type": "object"
+    },
+    "confirmation": {
+      "title": "confirmation",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How many already-taken usernames one confirmation link accepts before it stops (identity-lifecycle `confirmation.maxFinalSubmits`, default 3). The confirm page says it before the person runs into it. Must equal the intake's own setting: the page only states it, the intake enforces it. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "maxFinalSubmits": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "maxFinalSubmits",
+          "description": "Taken usernames one link accepts."
+        }
+      }
     }
   },
   "type": "object"
