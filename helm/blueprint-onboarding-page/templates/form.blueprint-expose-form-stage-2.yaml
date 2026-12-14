@@ -2,7 +2,7 @@
      `<name>.stage` = selected and `<name>.tenants` = the comma list. RAISE-ONLY: the list written is the tenants already on it PLUS the ones picked, so no tenant
      is taken off by this form whatever it shows (taking one off is a withdraw: see _expose.tpl). Both a person's click and Agentiko's press ask first, in the rest
      action's own words (`confirmation`: the words of the one write confirmation the engine opens anyway, not a second dialog): who will see the blueprint (the
-     tenants picked, listed old to new) and that the portal cannot withdraw it. Typed-name confirmation follows FE-S1. A refusal by acmp's guard is shown from its `blueprint-rollout:` prefix on. */}}
+     tenants picked, and the ones already on the list, named in an Alert) and that the portal cannot withdraw it. Typed-name confirmation follows FE-S1. A refusal by acmp's guard is shown from its `blueprint-rollout:` prefix on. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -50,13 +50,11 @@ spec:
           messageKey: app.blueprint-onboarding.expose.stage-2-confirm-message
           okLabel: Offer to these tenants
           okLabelKey: app.blueprint-onboarding.expose.stage-2-confirm-ok
-          changes:
-          - name: tenants
-            label: Tenants
-            labelKey: app.blueprint-onboarding.expose.stage-2-confirm-tenants
   widgetDataTemplate:
   - forPath: initialValues
     expression: '${ { tenants: (.tenants // []) } }'
+  - forPath: actions.rest[0].confirmation.alert
+    expression: '${ (.tenants // []) as $t | if ($t | length) == 0 then { type: "info", message: "No tenant is on the list yet.", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-none" } else { type: "info", message: "Already on the list:", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-list", items: (($t[0:5] | map({ label: . })) + (if ($t | length) > 5 then [ { label: ("and " + (($t | length) - 5 | tostring) + " more") } ] else [] end)) } end }'
   - forPath: buttonConfig.primary.label
     expression: '${ if .stage >= 2 then "Add tenants" else "Enable Stage 2" end }'
   - forPath: actions.rest[0].payloadToOverride

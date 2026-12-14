@@ -239,8 +239,11 @@ def main():
           ('Enable Stage 2', 'Add tenants'))
     conf2 = act2.get('confirmation', {})
     check('Stage 2 always asks (never confirmAgentOnly)', 'confirmAgentOnly' in act2, False)
-    check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), [c['name'] for c in conf2.get('changes', [])], 'cannot withdraw' in conf2.get('message', '')),
-          ('Offer to these tenants', ['tenants'], True))
+    check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), 'changes' in conf2, 'cannot withdraw' in conf2.get('message', '')),
+          ('Offer to these tenants', False, True))
+    al = tpl(form, s2, 'actions.rest[0].confirmation.alert')
+    check('Stage 2 confirm names who is already on the list, no JSON', [i['label'] for i in al['items']], ['a'])
+    check('Stage 2 confirm with nobody on the list', 'items' in tpl(form, state(rollout=PASSED), 'actions.rest[0].confirmation.alert'), False)
     check('Stage 2 confirm is keyed', sorted(k for k in conf2 if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})

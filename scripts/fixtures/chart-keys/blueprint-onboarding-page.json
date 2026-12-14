@@ -3,6 +3,10 @@
   "emitted": {
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
+    ],
+    "Form/blueprint-expose-form-stage-2 actions.rest[0].confirmation.alert": [
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ]
   },
   "fields": {
@@ -134,7 +138,6 @@
       "buttonConfig.primary.label": "app.blueprint-onboarding.approve.title"
     },
     "Form/blueprint-expose-form-stage-2": {
-      "actions.rest[0].confirmation.changes[0].label": "app.blueprint-onboarding.expose.stage-2-confirm-tenants",
       "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.stage-2-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.stage-2-confirm-ok",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.stage-2-confirm-title",
