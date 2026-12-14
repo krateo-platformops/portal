@@ -48,9 +48,3 @@ sandboxDeadlineSeconds: 2700
 # type: string
 # @schema
 sandboxRequestTtl: 2 h
-
-# @schema
-# description: The name of the ConfigMap that holds the bundled blueprints catalog (the Marketplace's copy of the blueprints index), in the release namespace. The Start state and a Helm-repo chart's pin read the index's .tgz digest from it. Must match the portal chart's `marketplace.configMapName`. No schema default: the default lives here.
-# type: string
-# @schema
-catalogConfigMapName: blueprints-catalog-index

@@ -8,7 +8,7 @@
       "app.blueprint-onboarding.start.crit-second-detail",
       "app.blueprint-onboarding.start.crit-validated",
       "app.blueprint-onboarding.start.crit-validated-detail",
-      "app.blueprint-onboarding.start.no-pin"
+      "app.blueprint-onboarding.start.not-oci"
     ]
   },
   "fields": {

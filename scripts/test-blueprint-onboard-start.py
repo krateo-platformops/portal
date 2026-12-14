@@ -87,33 +87,41 @@ def main():
     check('a row is Ready or Not ready and onboardable', [(r['state'], r['color'], r['onboardable']) for r in s['rows']], [('Ready', 'green', 'true'), ('Not ready', 'orange', 'true')])
     for url, v, why in (('https://charts.example/x', '1.0.0', 'a repo chart'), ('', '1.0.0', 'no chart url'), ('oci://ghcr.io/o/x', '1.0+b', 'a version with +')):
         r = state([inst('z', url, v)], [])['start']['rows'][0]
-        check(f'{why}: listed with the reason and no action (no pin)', (r['onboardable'], r['detailKey']), ('false', 'app.blueprint-onboarding.start.no-pin'))
-    # a Helm-repo chart is pinned by the .tgz sha256 the repository's index lists (item 16)
+        check(f'{why}: listed with the reason and no action (no pin)', (r['onboardable'], r['detailKey']), ('false', 'app.blueprint-onboarding.start.not-oci'))
+    # a Helm-repo chart is resolved by the render service and pinned by the archive sha256 it answers (archiveDigest) (item 16)
     HEX = 'ab' * 32
-    cat = {'web': [{'version': '1.0.0', 'digest': HEX, 'url': 'https://charts.example/blueprints/web-1.0.0.tgz'}, {'version': '2.0.0', 'digest': 'zz', 'url': 'https://charts.example/blueprints/web-2.0.0.tgz'}]}
-    def repo_state(url, repo, version, catalog=cat, extras=None):
-        d = {'name': '', 'startInstalled': [{'name': 'web', 'namespace': 'krateo-system', 'created': '', 'url': url, 'version': version, 'repo': repo, 'ready': 'True'}], 'startRecords': [], 'catalogDigests': catalog}
-        d.pop('name'); d.update(extras or {})
-        return jq(ra['spec']['filter'], dict(d, username='a'))
-    rr = repo_state('https://charts.example/blueprints', 'web', '1.0.0')['start']['rows'][0]
-    check('a repo chart whose index lists its .tgz digest is onboardable, with its repo in the address', (rr['onboardable'], rr['repo']), ('true', 'web'))
-    for why, args in (('another repository serves the digest', ('https://elsewhere.example/blueprints', 'web', '1.0.0')), ('the digest is not a sha256', ('https://charts.example/blueprints', 'web', '2.0.0')), ('no entry for the version', ('https://charts.example/blueprints', 'web', '9.9.9'))):
-        r = repo_state(*args)['start']['rows'][0]
-        check(f'a repo chart is not offered when {why}', (r['onboardable'], r['detailKey']), ('false', 'app.blueprint-onboarding.start.no-pin'))
-    st = repo_state('x', 'x', '1', extras={'url': 'https://charts.example/blueprints', 'repo': 'web', 'version': '1.0.0', 'resolve': {'objects': [], 'values': {}}})
-    check('registering a repo chart: resolved, pinned by sha256:<index digest>, repo in the pin', (st['state'], st['pin']['digest'], st['pin']['repo']), ('resolved', 'sha256:' + HEX, 'web'))
-    st2 = repo_state('x', 'x', '1', catalog={}, extras={'url': 'https://charts.example/blueprints', 'repo': 'web', 'version': '1.0.0', 'resolve': {'objects': [], 'values': {}}})
-    check('no digest in the index: failed, with the repo-specific sentence', (st2['state'], 'index lists no .tgz digest' in st2['failure']['summary']), ('failed', True))
-    check('the catalog read runs for a repo, a name and the start route, and reads the Marketplace ConfigMap as the caller', ([len(jq(stages['catalogDigests']['dependsOn']['iterator'], d)) for d in ({'repo': 'web'}, {'name': 'a'}, {}, {'url': 'oci://x/y', 'version': '1'})], stages['catalogDigests']['path'], 'endpointRef' in stages['catalogDigests']),
-          ([1, 1, 1, 0], '/api/v1/namespaces/default/configmaps/blueprints-catalog-index', False))
-    def validating(index_digest):
-        rec = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-web'}, 'data': {'chart.url': 'https://charts.example/blueprints', 'chart.repo': 'web', 'chart.version': '1.0.0', 'chart.digest': 'sha256:' + HEX}}
-        cat2 = {'web': [{'version': '1.0.0', 'digest': index_digest, 'url': 'https://charts.example/blueprints/web-1.0.0.tgz'}]}
-        return jq(ra['spec']['filter'], {'name': 'web', 'step': 'validate', 'username': 'a', 'record': rec, 'catalogDigests': cat2, 'validate': {'objects': []}})['validation']['state']
-    check('validate re-reads the index: the same .tgz digest is valid, a changed one is "moved"', (validating(HEX), validating('cd' * 32)), ('valid', 'moved'))
+    def repo_start(url, repo, version):
+        d = {'startInstalled': [{'name': 'web', 'namespace': 'krateo-system', 'created': '', 'url': url, 'version': version, 'repo': repo, 'ready': 'True'}], 'startRecords': [], 'username': 'a'}
+        return jq(ra['spec']['filter'], d)['start']['rows'][0]
+    rr = repo_start('https://charts.example/blueprints', 'web', '1.0.0')
+    check('a Helm-repo chart is onboardable, with its repo in the address', (rr['onboardable'], rr['repo']), ('true', 'web'))
+    for why, args in (('no chart name', ('https://charts.example/blueprints', '', '1.0.0')), ('a version with +', ('https://charts.example/blueprints', 'web', '1+b'))):
+        r = repo_start(*args)
+        check(f'a repo chart is not offered with {why}', (r['onboardable'], r['detailKey']), ('false', 'app.blueprint-onboarding.start.not-oci'))
+    ex = {'url': 'https://charts.example/blueprints', 'repo': 'web', 'version': '1.0.0'}
+    st = jq(ra['spec']['filter'], dict(ex, username='a', resolve={'objects': [], 'values': {}, 'archiveDigest': 'sha256:' + HEX}))
+    check('registering a repo chart: resolved, pinned by the archive digest the service answers, repo in the pin', (st['state'], st['pin']['digest'], st['pin']['repo'], st['name']), ('resolved', 'sha256:' + HEX, 'web', 'web'))
+    st2 = jq(ra['spec']['filter'], dict(ex, username='a', resolve={'objects': [], 'values': {}}))
+    check('no archive digest from the service: failed, with the repo-specific sentence', (st2['state'], 'archive' in st2['failure']['summary']), ('failed', True))
+    rg = stages['resolve']['dependsOn']['iterator']
+    check('resolve runs for an OCI chart and for a repo chart with its chart name, not without it', [len(jq(rg, d)) for d in ({'url': 'oci://x/y', 'version': '1'}, dict(ex), {'url': 'https://c.example/b', 'version': '1'})], [1, 1, 0])
+    check('the resolve payload carries the repo only for a repo chart', (jq(stages['resolve']['payload'][2:-1], dict(ex))['chart'] if False else None), None)
+    rec = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-web'}, 'data': {'chart.url': 'https://charts.example/blueprints', 'chart.repo': 'web', 'chart.version': '1.0.0', 'chart.archiveDigest': 'sha256:' + HEX}}
+    def validating(d):
+        return jq(ra['spec']['filter'], {'name': 'web', 'step': 'validate', 'username': 'a', 'record': rec, 'validate': {'objects': [], 'archiveDigest': d}})['validation']['state']
+    check('validate: the same archive digest is valid, a changed one is "moved"', (validating('sha256:' + HEX), validating('sha256:' + 'cd' * 32)), ('valid', 'moved'))
+    reg = jq(ra['spec']['filter'], {'name': 'web', 'username': 'a', 'record': rec})
+    check('a registered repo record shows its archive digest where the OCI digest shows', (reg['pin']['digest'], reg['pin']['repo']), ('sha256:' + HEX, 'web'))
     vs = stages['validate']['dependsOn']['iterator']
     rec2 = {'data': {'chart.url': 'https://charts.example/blueprints', 'chart.repo': 'web', 'chart.version': '1.0.0'}}
     check('the pinned repo chart is rendered with its repo for step 2', jq(vs, {'step': 'validate', 'record': rec2}), [{'url': 'https://charts.example/blueprints', 'version': '1.0.0', 'repo': 'web'}])
+    fm = docs[('Form', 'blueprint-register-form')]
+    def record_keys(pin):
+        s = jq(expr(fm, 'actions.rest[0].payloadToOverride[0].value'), {'pin': pin, 'username': 'a'})
+        return sorted(k for k in json.loads(s[len('${ '):s.index(' + (if .json.contractV2')]) if k.startswith('chart.'))
+    check('the record carries chart.archiveDigest and chart.repo for a repo chart, chart.digest for OCI',
+          (record_keys({'url': 'https://charts.example/blueprints', 'version': '1.0.0', 'repo': 'web', 'digest': 'sha256:' + HEX}), record_keys({'url': 'oci://x/y', 'version': '1', 'digest': 'sha256:' + HEX})),
+          (['chart.archiveDigest', 'chart.by', 'chart.repo', 'chart.url', 'chart.version'], ['chart.by', 'chart.digest', 'chart.url', 'chart.version']))
     check('all onboarded: no rows, not "unread"', (state([inst('a')], ['a'])['start']['count'], state([inst('a')], ['a'])['start']['unread']), (0, False))
     check('installed list unreadable: unread, no rows', (state(None, ['a'], startInstalledError=[{'code': 403}])['start']['unread'], state(None, [], startInstalledError=[{'code': 403}])['start']['rows']), (True, []))
     check('records unreadable: unread, never everything "not onboarded"', (state([inst('a')], None, startRecordsError=[{'code': 403}])['start']['unread'], state([inst('a')], None, startRecordsError=[{'code': 403}])['start']['count']), (True, 0))

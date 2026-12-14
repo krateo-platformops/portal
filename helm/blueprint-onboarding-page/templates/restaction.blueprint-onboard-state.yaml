@@ -82,21 +82,9 @@ spec:
       continueOnError: true
       errorKey: recordError
     {{/* The chart is looked at only when it was typed, is an OCI reference and no record exists. */}}
-    {{/* A HELM-REPO CHART'S PIN (ONB-2): the sha256 of its .tgz as the repository's index.yaml lists it, exactly as an OCI chart is pinned by its manifest
-         digest. Read from the catalog ConfigMap the Marketplace reads (the bundled copy of the blueprints index), as the caller, only when the page is asked
-         about a repo chart (?repo=) or a registered record names one, and projected to name, version, digest and the .tgz's URL; the digest is used only when
-         that URL lies under the chart's own repository, so another repository's build is never pinned. */}}
-    - name: catalogDigests
-      dependsOn:
-        name: ""
-        iterator: '[ select((((.repo // "") | tostring) != "") or (((.name // "") | tostring) != "") or (((.url // "") | tostring) == "")) | { read: true } ]'
-      path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/{{ .Values.catalogConfigMapName }}
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: catalogDigestsError
-      filter: '(try (.catalogDigests.data["blueprints-index.json"] | fromjson | (.entries // {}) | with_entries(.value |= [ .[]? | objects | { version: ((.version // "") | tostring), digest: ((.digest // "") | tostring), url: (((.urls // [])[0]) // "" | tostring) } ])) catch {})'
+    {{/* A HELM-REPO CHART is resolved by the render service like an OCI one, and pinned by the sha256 of its .tgz archive the service answers as
+         `archiveDigest` (the same pin core-provider enforces as spec.chart.archiveDigest, and acmp's guard and the sandbox take): the record carries the
+         repository URL, the chart name, the version and chart.archiveDigest. */}}
     - name: resolve
       dependsOn:
         name: record
@@ -309,14 +297,12 @@ spec:
     | ((.repo // "") | tostring) as $repoIn
     | (($url | test("^https://[^ ]+$")) and ($repoIn | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))) as $isRepo
     | ((.name // "") | tostring | if . != "" then . else (if $isRepo then $repoIn else ($url | split("/") | (last // "") | split(":") | (.[0] // "")) end) end) as $name
-    | (.catalogDigests) as $catAll
-    | def repoDigest($c; $u; $rp; $v): (($c // {}) | (if type == "object" then . else {} end) | .[$rp] // []) | map(select(.version == $v and (.url | startswith(($u | rtrimstr("/")) + "/")) and (.digest | test("^[a-f0-9]{64}$")))) | first | if . == null then "" else ("sha256:" + .digest) end;
-      ($name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200)) as $nameOk
+    | ($name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200)) as $nameOk
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
     | (if $svcErr != "" then $svcErr else failedSay(.resolveError; "The chart service") end) as $err
-    | (if $isRepo then repoDigest(.catalogDigests; $url; $repoIn; $ver) else (($r.digest // "") | str) end) as $digest
+    | (if $isRepo then (($r.archiveDigest // "") | str) else (($r.digest // "") | str) end) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | (($r.annotations // {}) | if type == "object" then . else {} end) as $ann
     | ($ann["krateo.io/metering"] // null) as $metRaw
@@ -336,8 +322,8 @@ spec:
        | (($v.error // "") | str) as $vsvc
        | (if $vsvc != "" then $vsvc else failedSay(.validateError; "The chart service") end) as $verr
        | (($rd["chart.repo"] // "") | str) as $rrepo
-       | (if $rrepo != "" then repoDigest($catAll; (($rd["chart.url"] // "") | str); $rrepo; (($rd["chart.version"] // "") | str)) else (($v.digest // "") | str) end) as $vdig
-       | (($rd["chart.digest"] // "") | str) as $pinned
+       | (if $rrepo != "" then (($v.archiveDigest // "") | str) else (($v.digest // "") | str) end) as $vdig
+       | ((($rd["chart.digest"] // $rd["chart.archiveDigest"] // "")) | str) as $pinned
        | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr
        | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
        | {
@@ -561,15 +547,15 @@ spec:
          | (.url | test("^oci://[A-Za-z0-9._/-]+$")) as $ociUrl
          | (.version | test("^[0-9A-Za-z][0-9A-Za-z._-]*$")) as $vok
          | (.repo | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) as $repoOk
-         | ((.url | test("^https://[A-Za-z0-9._~:/-]+$")) and $repoOk and $vok and (repoDigest($catAll; .url; .repo; .version) != "")) as $repoPinnable
+         | ((.url | test("^https://[A-Za-z0-9._~:/-]+$")) and $repoOk and $vok) as $repoPinnable
          | ($ociUrl or $repoPinnable) as $oci
          | { name: .name, namespace: .namespace, version: .version, url: .url, created: .created,
              state: (if .ready == "True" then "Ready" else "Not ready" end),
              color: (if .ready == "True" then "green" else "orange" end),
              repo: (if $repoPinnable then .repo else "" end),
              onboardable: (if $oci and $vok then "true" else "false" end),
-             detail: (if $oci and $vok then "" else "The repository's index lists no .tgz digest for this chart version, so it cannot be pinned." end),
-             detailKey: (if $oci and $vok then "" else "app.blueprint-onboarding.start.no-pin" end) } ]
+             detail: (if $oci and $vok then "" else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
+             detailKey: (if $oci and $vok then "" else "app.blueprint-onboarding.start.not-oci" end) } ]
        | sort_by(.name)) as $startRows
     | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
     | { state: $state,
@@ -595,9 +581,9 @@ spec:
                   elif $err != "" then (if $private then { title: "The chart could not be resolved", summary: "Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", detail: $err, private: true }
                                         else { title: "The chart could not be resolved", summary: "Nothing was registered. Check the URL and the version, then register again.", detail: $err, private: false } end)
                   elif $digest != "" and $refuse != null then { title: $refuse.title, summary: $refuse.message, detail: "", private: false }
-                  else { title: "The chart has no digest to pin", summary: (if $isRepo then "The repository's index lists no .tgz digest for this chart version under this repository, so it cannot be pinned. Nothing was registered." else "The render service did not return the chart's digest, so it cannot be pinned. Nothing was registered." end), detail: "", private: false } end),
+                  else { title: "The chart has no digest to pin", summary: (if $isRepo then "The render service did not return the chart archive's digest, so it cannot be pinned. Nothing was registered." else "The render service did not return the chart's digest, so it cannot be pinned. Nothing was registered." end), detail: "", private: false } end),
         pin: ((if $state == "resolved" then { url: $url, version: $ver, repo: (if $isRepo then $repoIn else "" end), digest: $digest, metering: (if $metRaw == null then "" else $metRaw end), usage: usageString($vals) }
-              elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), repo: (($rec.data["chart.repo"] // "") | str), digest: (($rec.data["chart.digest"] // "") | str) }
+              elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), repo: (($rec.data["chart.repo"] // "") | str), digest: ((($rec.data["chart.digest"] // $rec.data["chart.archiveDigest"] // "")) | str) }
               else null end) | if type == "object" then with_entries(select(.key != "repo" or .value != "")) else . end),
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
         approval: $approval,

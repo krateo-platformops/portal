@@ -10,11 +10,6 @@
       "title": "approverGroups",
       "type": "array"
     },
-    "catalogConfigMapName": {
-      "description": "The name of the ConfigMap that holds the bundled blueprints catalog (the Marketplace's copy of the blueprints index), in the release namespace. The Start state and a Helm-repo chart's pin read the index's .tgz digest from it. Must match the portal chart's `marketplace.configMapName`. No schema default: the default lives in values.yaml.",
-      "title": "catalogConfigMapName",
-      "type": "string"
-    },
     "namespace": {
       "default": "krateo-blueprint-onboarding",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.",
