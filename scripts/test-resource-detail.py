@@ -263,7 +263,8 @@ def events_checks(docs, program, failures):
     out = jq(program, {**obj, 'events': {'items': [ev('orders-api', f'2026-12-13T09:{m:02d}:00Z') for m in range(10, 24)] + [ev('other', '2026-12-13T09:59:00Z'), ev('orders-api', '2026-12-13T09:58:00Z', kind='Pod'), ev('orders-api', '2026-12-13T09:57:00Z', uid='u2')]}})
     check('the object\'s own events, newest first, at most ten', ([e['ts'] for e in out['events']][:2], len(out['events'])), (['2026-12-13T09:23:00Z', '2026-12-13T09:22:00Z'], 10))
     check('read', out['eventsState'], 'read')
-    check('conditions carry message and since', [(c['message'], c['since']) for c in out['conditions']], [('Deployment does not have minimum availability.', '2026-12-13T09:18:00Z')])
+    check('conditions carry message, detail and since', [(c['message'], c['detail'], c['since']) for c in out['conditions']], [('Deployment does not have minimum availability.', 'MinimumReplicasUnavailable: Deployment does not have minimum availability.', '2026-12-13T09:18:00Z')])
+    check('a condition with no message is its reason alone', jq(program, found([{'type': 'Ready', 'status': 'True', 'reason': 'Ok'}]))['conditions'][0]['detail'], 'Ok')
     check('the created time is a token', out['subtitle'], 'namespace team-alpha · created {ago:2026-11-01T00:00:00Z}')
     check('events as a list of lists (an iterated step) read the same', len(jq(program, {**obj, 'events': [{'items': [ev('orders-api', '2026-12-13T09:10:00Z')]}]})['events']), 1)
     check('a 403 is denied, not none', (jq(program, {**obj, 'eventsError': {'code': 403}})['eventsState'], jq(program, {**obj, 'eventsError': {'code': 500}})['eventsState']), ('denied', 'unread'))
@@ -275,7 +276,7 @@ def events_checks(docs, program, failures):
     check('page: denied says so', pids({'state': 'found', 'eventsState': 'denied'})[-2:], ['alert-resource-detail-events-note', 'card-resource-detail-manifest'])
     check('page: none, nothing', 'card-resource-detail-events' in pids({'state': 'found', 'eventsState': 'read'}) or 'alert-resource-detail-events-note' in pids({'state': 'found', 'eventsState': 'read'}), False)
     cond = [d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'resource-detail-conditions'][0]['spec']['widgetData']['itemTemplate']
-    check('the conditions list shows message and a relative since', (cond['description'], cond['subSecondaryText'], cond['formats']), ('{message}', '{since}', {'subSecondaryText': 'relative'}))
+    check('the conditions list shows reason with message and a relative since', (cond['subPrimaryText'], cond['subSecondaryText'], cond['formats']), ('{detail}', '{since}', {'subSecondaryText': 'relative'}))
     steps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
     check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
 

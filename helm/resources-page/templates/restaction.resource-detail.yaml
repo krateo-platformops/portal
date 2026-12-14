@@ -171,7 +171,7 @@ spec:
             ([ (if $nsd then ("namespace " + ($o.metadata.namespace // (.namespace // ""))) else "cluster-scoped" end),
                (if ($o.metadata.creationTimestamp // "") != "" then ("created {ago:" + ($o.metadata.creationTimestamp) + "}") else empty end) ] | join(" · "))
           else "" end),
-        conditions: [ $conds[] | { type: (.type // ""), status: (.status // ""), reason: (.reason // ""), message: ((.message // "") | tostring), since: ((.lastTransitionTime // "") | tostring),
+        conditions: [ $conds[] | { type: (.type // ""), status: (.status // ""), reason: (.reason // ""), message: ((.message // "") | tostring), detail: ((.reason // "") + (if ((.message // "") | tostring) != "" then (if (.reason // "") != "" then ": " else "" end) + ((.message // "") | tostring) else "" end)), since: ((.lastTransitionTime // "") | tostring),
                                    state: (if (.status // "") == "True" then "healthy" elif (.status // "") == "False" then "failed" else "pending" end) } ],
         # THE STUCK-CREATE ANNOTATION.
         #

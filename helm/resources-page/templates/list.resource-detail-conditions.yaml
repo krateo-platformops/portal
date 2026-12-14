@@ -28,10 +28,10 @@ spec:
           failed: red
         default: gray
       primaryText: '{type}'
-      subPrimaryText: '{reason}'
-      {{/* RES-3: what the controller said (its message) and since when the condition has held (lastTransitionTime, relative with
-           the full date on hover): both are on the object already. An empty one draws nothing. */}}
-      description: '{message}'
+      {{/* RES-3: the reason and what the controller said about it (`detail`: "Reason: message", the reason alone when there is no
+           message), and since when the condition has held (lastTransitionTime, relative with the full date on hover): both are on
+           the object already. A Listy row has no description line, so the message rides on the reason's line. */}}
+      subPrimaryText: '{detail}'
       subSecondaryText: '{since}'
       formats:
         subSecondaryText: relative
