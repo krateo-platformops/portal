@@ -12,7 +12,9 @@ spec:
   keyExtras: [projects, q]
   widgetData:
     current: 0
-    size: small
+    {{/* The wizard header (frontend Steps `variant: bars`): one column per step under a bar that */}}
+    {{/* says done, current or to come. Needs the frontend-crds floor that has it (Chart.yaml). */}}
+    variant: bars
     items:
       - title: Blueprint
         eyebrow: Step 1

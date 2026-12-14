@@ -21,7 +21,9 @@ spec:
   widgetData:
     current: 1
     reviewCurrent: 2
-    size: small
+    {{/* The wizard header (frontend Steps `variant: bars`), as on /compositions/new. Needs the */}}
+    {{/* frontend-crds floor that has it and step `link` (Chart.yaml). */}}
+    variant: bars
     items:
       - title: Blueprint
         titleKey: app.blueprints.wizard.blueprint
@@ -41,9 +43,9 @@ spec:
         eyebrowKey: app.blueprints.wizard.step-3
         description: Review & create
         descriptionKey: app.blueprints.wizard.review-description
-  {{/* Step 1's description is the blueprint chosen on /compositions/new (the route's `name`), so */}}
-  {{/* the finished step says what was picked; "Selected" without one. Step 1 of the wizard is */}}
-  {{/* drawn on that page with the same three steps (compositions-page steps.composition-new). */}}
+  {{/* Step 1 is titled with the blueprint chosen on /compositions/new (the route's `name`), with */}}
+  {{/* "Change blueprint" back to that page (step `link`); "Blueprint · Selected" without one. Step */}}
+  {{/* 1 of the wizard is drawn there with the same three steps (compositions-page steps.composition-new). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { title: "Blueprint", titleKey: "app.blueprints.wizard.blueprint", eyebrow: "Step 1", eyebrowKey: "app.blueprints.wizard.step-1" } + (if (.name // "") != "" then { description: .name } else { description: "Selected", descriptionKey: "app.blueprints.wizard.blueprint-selected" } end), { title: "Configure", titleKey: "app.blueprints.wizard.configure", eyebrow: "Step 2", eyebrowKey: "app.blueprints.wizard.step-2", description: "Set parameters", descriptionKey: "app.blueprints.wizard.configure-description" }, { title: "Review", titleKey: "app.blueprints.wizard.review", eyebrow: "Step 3", eyebrowKey: "app.blueprints.wizard.step-3", description: "Review & create", descriptionKey: "app.blueprints.wizard.review-description" } ] }'
+      expression: '${ [ (if (.name // "") != "" then { title: .name, eyebrow: "Step 1", eyebrowKey: "app.blueprints.wizard.step-1", link: { label: "Change blueprint", navigateTo: "/compositions/new" } } else { title: "Blueprint", titleKey: "app.blueprints.wizard.blueprint", eyebrow: "Step 1", eyebrowKey: "app.blueprints.wizard.step-1", description: "Selected", descriptionKey: "app.blueprints.wizard.blueprint-selected" } end), { title: "Configure", titleKey: "app.blueprints.wizard.configure", eyebrow: "Step 2", eyebrowKey: "app.blueprints.wizard.step-2", description: "Set parameters", descriptionKey: "app.blueprints.wizard.configure-description" }, { title: "Review", titleKey: "app.blueprints.wizard.review", eyebrow: "Step 3", eyebrowKey: "app.blueprints.wizard.step-3", description: "Review & create", descriptionKey: "app.blueprints.wizard.review-description" } ] }'

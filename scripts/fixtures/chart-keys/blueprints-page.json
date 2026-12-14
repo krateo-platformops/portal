@@ -1,4 +1,17 @@
 {
+  "emitted": {
+    "Steps/create-wizard items": [
+      "app.blueprints.wizard.blueprint",
+      "app.blueprints.wizard.blueprint-selected",
+      "app.blueprints.wizard.configure",
+      "app.blueprints.wizard.configure-description",
+      "app.blueprints.wizard.review",
+      "app.blueprints.wizard.review-description",
+      "app.blueprints.wizard.step-1",
+      "app.blueprints.wizard.step-2",
+      "app.blueprints.wizard.step-3"
+    ]
+  },
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
