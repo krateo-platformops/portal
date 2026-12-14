@@ -7,6 +7,8 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.by-kind.count",
+      "app.compositions.cluster.this-platform",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",

@@ -73,7 +73,7 @@
       "app.compositions.table.column-namespace"
     ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.cluster.this-platform"
     ]
   },
   "fields": {

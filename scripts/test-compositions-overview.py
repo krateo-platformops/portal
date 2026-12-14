@@ -279,7 +279,7 @@ def check_charts():
     out = resolve(ex)
     kinds = w('Listy', 'compositions-by-kind', out)['dataSource']
     expect(f, 'by kind: largest first, the attention count, a row narrows to the kind in every state',
-           [(k['name'], k['count'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
+           [(k['name'], k['label'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
            [('BuilderPublish', '17', 100, 'ok', '/compositions?projects=team-a&status=all&kind=BuilderPublish'),
             ('Probe', '2', 11, 'ok', '/compositions?projects=team-a&status=all&kind=Probe'),
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
@@ -288,7 +288,7 @@ def check_charts():
            [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
             ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
-           [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
+           [(k['name'], k['label'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])
     longest = w('Listy', 'compositions-longest', out)
     lmap = longest['itemTemplate']['color'].get('map', {})
@@ -680,7 +680,7 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: the Paused figure counts it', [t['value'] for t in out['stats'] if t['title'] == 'Paused'], ['1'])
     expect(f, 'paused only: nothing has needed attention longest, the side has no such card',
            (out['longest'], items(w('Flex', 'compositions-side', out))), ([], ['compositions-by-kind-card']))
-    expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['count'], k['tone']) for k in out['byKind']],
+    expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['label'], k['tone']) for k in out['byKind']],
            [('AcmeFeedback', '1 · 1 paused', 'ok')])
     two = acme + [comp('acme-2', 'AcmeFeedback', reason='ReconcileGracefullyPaused')]
     expect(f, 'two paused: counted in the sentence', w('Paragraph', 'compositions-empty', resolve({}, two))['text'],
@@ -692,7 +692,7 @@ def check_paused_never_needs_attention():
            chips(out), [('Needs attention', 1, True), ('NotReady', 1, False), ('Paused', 1, False), ('Ready', 1, False), ('All', 3, False)])
     expect(f, 'mixed: the default list holds the NotReady one', [i['name'] for i in out['filtered']], ['orders'])
     expect(f, 'mixed: by kind, the paused one is not counted as needing attention',
-           sorted((k['name'], k['count'], k['tone']) for k in out['byKind']),
+           sorted((k['name'], k['label'], k['tone']) for k in out['byKind']),
            [('AcmeFeedback', '1 · 1 paused', 'ok'), ('BuilderPublish', '1', 'ok'), ('WebApp', '1 · 1 need attention', 'bad')])
     prompt = parse_qs(resolve({'status': 'all'}, mixed)['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'mixed, all in view: Ask Agentiko lists only the one that needs attention, not the paused one',

@@ -297,9 +297,9 @@ spec:
     | ($cf.active) as $cAct
     | ([ $all[] | select(.clusterDown) | .cluster ] | unique) as $downNames
     | ([ $cAct[] | select(. as $n | any($downNames[]; . == $n)) ]) as $selDown
-    | ([ { label: "All", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
+    | ([ { label: "All", labelKey: "app.compositions.state.all", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
        + [ $cf.values | sort_by((if .value == "This platform" then 0 else 1 end), .value)[] | . as $v
-           | { label: .label, active: .active,
+           | { label: .label, labelKey: (if .value == "This platform" then "app.compositions.cluster.this-platform" else null end), active: .active,
                route: fx_href("/compositions"; fx_set($p; "cluster"; ((if .active then ($cAct - [$v.value]) else ($cAct + [$v.value]) end) | join(",")))) } ]) as $clusterChips
     | ($selDown | join(", ")) as $downList
     | ($selDown | length) as $nDown
@@ -316,7 +316,9 @@ spec:
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
        | ($kinds | .[0].count // 1) as $max
        | [ $kinds[0:8][] | { name: .kind,
-                             count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             label: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             labelKey: "app.compositions.by-kind.count",
+                             labelParams: { total: .count, attention: .attention, paused: .paused },
                              percent: (.count * 100 / $max | floor),
                              tone: (if .attention > 0 then "bad" else "ok" end),
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind
