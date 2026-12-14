@@ -148,9 +148,6 @@ spec:
           - name: tmp
             emptyDir: {}
 {{- if (($r.kyverno | default dict).enabled) }}
-{{- if not (.Capabilities.APIVersions.Has "policies.kyverno.io/v1/GeneratingPolicy") }}
-{{- fail "marketplace.registries.kyverno.enabled needs Kyverno serving policies.kyverno.io/v1 (GeneratingPolicy): install Kyverno first, set it to false (a registry is then fetched on the schedule only and the Add page's Test fetch cannot run), or with helm template pass --api-versions policies.kyverno.io/v1/GeneratingPolicy" }}
-{{- end }}
 ---
 {{/* Kyverno's background controller creates the Jobs, so it needs `create jobs` here and nowhere else. Namespaced ClusterRole */}}
 {{/* aggregation is cluster-wide by nature of Kyverno's RBAC, so the grant is limited by the policy's own namespace match. */}}
@@ -179,6 +176,33 @@ rules:
 - apiGroups: [marketplace.krateo.io]
   resources: [registryprobes]
   verbs: [get, list, watch, delete]
+---
+{{/* Who added a registry, stamped from the admission request and never typed: the Settings list says "Added here by <name>". */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: marketplace-registry-created-by
+  annotations:
+    policies.kyverno.io/title: Stamp who added a Marketplace registry
+    policies.kyverno.io/description: >-
+      Sets the annotation marketplace.krateo.io/created-by on a new MarketplaceRegistry to the authenticated user of the request,
+      replacing any value the object carried.
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [marketplace.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [marketplaceregistries]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: {"marketplace.krateo.io/created-by": request.userInfo.username}
+            }
+          }
 {{- range $kind := list "registry" "probe" }}
 ---
 {{- $isReg := eq $kind "registry" }}

@@ -18,3 +18,39 @@ readerGroups:
 # @schema
 editorGroups:
   - admins
+
+# @schema
+# description: The Marketplace settings tab. These MUST equal the portal chart's marketplace.* (scripts/test-settings-registries.py checks it): the tab reads the same objects the catalog does. No schema default, as for readerGroups.
+# type: object
+# @schema
+marketplace:
+  # @schema
+  # description: The ConfigMap the registry fetcher writes (the portal chart's marketplace.registries.indexConfigMapName).
+  # type: string
+  # @schema
+  indexConfigMapName: marketplace-registries-index
+  # @schema
+  # description: The installer's catalog ConfigMap the built-in registry's counts come from (the portal chart's marketplace.configMapName).
+  # type: string
+  # @schema
+  builtinConfigMapName: blueprints-catalog-index
+  # @schema
+  # description: The chart annotation whose value "true" makes the Marketplace list a chart (the portal chart's marketplace.registries.listedAnnotation).
+  # type: string
+  # @schema
+  listedAnnotation: krateo.io/outcome
+  # @schema
+  # description: The built-in registry the installer sets, shown as the first row. Name and address are display data: the installer's live index is read through its own Secret.
+  # type: object
+  # @schema
+  builtinRegistry:
+    # @schema
+    # description: Name shown for the built-in registry.
+    # type: string
+    # @schema
+    name: krateo-blueprints
+    # @schema
+    # description: Its address, shown in the list.
+    # type: string
+    # @schema
+    url: https://krateo-blueprints.github.io/charts/blueprints

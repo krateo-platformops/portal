@@ -1,0 +1,194 @@
+{{/* Settings → Marketplace → Registries: one row per registry (restaction.marketplace-registries). */}}
+{{/* */}}
+{{/* ROW ACTIONS. Turn off / Turn on and Remove, on a registry added here only (`custom`): the built-in one is set by the installer, so it */}}
+{{/* has neither. Both are ONE write on the row's own MarketplaceRegistry, with the signed-in person's credential: */}}
+{{/*   - Turn off / on: a merge PATCH of {"spec":{"enabled":false|true}}; */}}
+{{/*   - Remove: a DELETE, confirmed by typing the registry's name (`typeToConfirm`, frontend 1106). */}}
+{{/* THE TARGET. All three name ONE static ref whose name is a sentinel that is never a registry (`select-a-registry`: a write with no name */}}
+{{/* must be impossible from here); the row's own name replaces it through payloadToOverride metadata.name, which the action fabric writes */}}
+{{/* into the /call URL (the same shape as access-requests-page's decision). The name rides in a cell with no column (`registryName`). */}}
+{{/* The fetcher Job reacts to the change by itself (a Kyverno policy creates it): nothing here starts a fetch. */}}
+{{/* A DELETE removes only the declaration: nothing installed is touched, and the registry's credentials Secret stays where it is. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registries
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: marketplace-registries
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    exportable: false
+    size: middle
+    rowActionsDisplay: menu
+    emptyText: No registries
+    emptyTextKey: app.settings.registries.empty
+    rowActions:
+    - actionId: registry-turn-off
+      label: Turn off
+      labelKey: app.settings.registries.turn-off
+      visibleWhenKey: actOff
+    - actionId: registry-turn-on
+      label: Turn on
+      labelKey: app.settings.registries.turn-on
+      visibleWhenKey: actOn
+    - actionId: registry-remove
+      label: Remove
+      labelKey: app.settings.registries.remove
+      danger: true
+      visibleWhenKey: actCustom
+    columns:
+    - valueKey: registry
+      title: Registry
+      titleKey: app.settings.registries.column-registry
+      minWidth: 150
+    - valueKey: source
+      title: Source
+      titleKey: app.settings.registries.column-source
+      minWidth: 150
+    - valueKey: url
+      title: URL
+      titleKey: app.settings.registries.column-url
+      minWidth: 220
+    - valueKey: type
+      title: Type
+      titleKey: app.settings.registries.column-type
+    - valueKey: listed
+      title: Listed
+      titleKey: app.settings.registries.column-listed
+    - valueKey: generated
+      title: Index dated
+      titleKey: app.settings.registries.column-index-dated
+    - valueKey: result
+      title: Last fetch
+      titleKey: app.settings.registries.column-last-fetch
+      minWidth: 170
+    - valueKey: fetchedAt
+      title: Fetched
+      titleKey: app.settings.registries.column-fetched
+    - valueKey: enabled
+      title: Enabled
+      titleKey: app.settings.registries.column-enabled
+    dataSource: []
+    actions:
+      rest:
+      - id: registry-turn-off
+        type: rest
+        resourceRefId: change-registry
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            enabled: false
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        confirmation:
+          title: Turn off this registry?
+          titleKey: app.settings.registries.turn-off-title
+          message: Its blueprints leave the Marketplace. Nothing installed is changed, and the registry stays here to turn on again.
+          messageKey: app.settings.registries.turn-off-message
+          okLabel: Turn off
+          okLabelKey: app.settings.registries.turn-off
+        successMessage: Registry turned off
+        successMessageKey: app.settings.registries.turned-off
+        errorMessage: The registry was not changed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.change-failed
+        loading:
+          display: true
+      - id: registry-turn-on
+        type: rest
+        resourceRefId: change-registry
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        payload:
+          spec:
+            enabled: true
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        successMessage: Registry turned on. It is fetched now.
+        successMessageKey: app.settings.registries.turned-on
+        errorMessage: The registry was not changed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.change-failed
+        loading:
+          display: true
+      - id: registry-remove
+        type: rest
+        resourceRefId: remove-registry
+        headers:
+        - 'Content-Type: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        confirmation:
+          title: Remove the registry ${registryName}?
+          titleKey: app.settings.registries.remove-title
+          titleParams:
+            name: ${registryName}
+          message: Its blueprints leave the Marketplace. Nothing installed is removed or changed; blueprints that came from this registry keep running and read "not in the catalog". The credentials Secret is not deleted.
+          messageKey: app.settings.registries.remove-message
+          okLabel: Remove registry
+          okLabelKey: app.settings.registries.remove-ok
+          typeToConfirm:
+            value: ${registryName}
+        successMessage: Registry removed
+        successMessageKey: app.settings.registries.removed
+        errorMessage: The registry was not removed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.remove-failed
+        loading:
+          display: true
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: >
+      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+         def keyed(k; v; key): cell(k; v) + { stringValueKey: key };
+         def faint: . + { color: "faint" };
+         [ (.rows // [])[] | . as $r | [
+            (cell("registry"; $r.name) + { tooltip: $r.name }),
+            (if $r.builtin then keyed("source"; "Built in, set by the installer"; "app.settings.registries.source-builtin")
+             elif $r.addedBy != "" then (keyed("source"; "Added here by " + $r.addedBy; "app.settings.registries.source-added-by") + { stringValueParams: { name: $r.addedBy } })
+             else keyed("source"; "Added here"; "app.settings.registries.source-added") end),
+            (cell("url"; $r.url) + { tooltip: $r.url }),
+            keyed("type"; "Helm repo"; "app.settings.registries.type-helm"),
+            (if ($r.fetched | not) then keyed("listed"; "not fetched"; "app.settings.registries.not-fetched") | faint
+             else (keyed("listed"; ($r.listed | tostring) + " of " + ($r.total | tostring); "app.settings.registries.listed-of") + { stringValueParams: { listed: $r.listed, total: $r.total } }) end),
+            (if $r.generated == "" then (cell("generated"; "—") | faint) else (cell("generated"; $r.generated) + { format: "date" }) end),
+            (if $r.builtin then (cell("result"; "—") | faint)
+             elif ($r.enabled | not) then keyed("result"; "Never fetched (turned off)"; "app.settings.registries.result-off") | faint
+             elif $r.result == "" then keyed("result"; "Waiting for the first fetch"; "app.settings.registries.result-waiting") | faint
+             elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" })
+             else ({ valueKey: "result", kind: "tag", stringValue: $r.result, color: "red", tooltip: $r.result }) end),
+            (if $r.lastFetch == "" then (cell("fetchedAt"; "—") | faint) else (cell("fetchedAt"; $r.lastFetch) + { format: "ago" }) end),
+            (if $r.enabled then keyed("enabled"; "On"; "app.settings.registries.on") else (keyed("enabled"; "Off"; "app.settings.registries.off") | faint) end),
+            cell("registryName"; $r.name),
+            cell("actCustom"; (if $r.builtin then "false" else "true" end)),
+            cell("actOff"; (if ($r.builtin | not) and $r.enabled then "true" else "false" end)),
+            cell("actOn"; (if ($r.builtin | not) and ($r.enabled | not) then "true" else "false" end))
+         ] ] }
+  resourcesRefs:
+    items:
+    - id: change-registry
+      apiVersion: marketplace.krateo.io/v1alpha1
+      resource: marketplaceregistries
+      name: select-a-registry
+      namespace: {{ .Release.Namespace }}
+      verb: PATCH
+    - id: remove-registry
+      apiVersion: marketplace.krateo.io/v1alpha1
+      resource: marketplaceregistries
+      name: select-a-registry
+      namespace: {{ .Release.Namespace }}
+      verb: DELETE

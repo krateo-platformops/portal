@@ -1,0 +1,102 @@
+{{/* Settings → Marketplace → Registries: what the registry list shows. */}}
+{{/* */}}
+{{/* ROWS. The built-in registry first (set by the installer, from its catalog ConfigMap: "Built in", no Enabled switch, no Remove), */}}
+{{/* then one row per MarketplaceRegistry. Every number is something that exists: */}}
+{{/*   listed / total   charts the Marketplace lists out of the charts in that registry's index. The registry's own index sits in */}}
+{{/*                    the aggregated ConfigMap the fetcher writes; a chart is listed when its newest version carries the listed */}}
+{{/*                    annotation as "true" (the same predicate the fetcher reports in a test fetch). */}}
+{{/*   index dated      the index's own `generated` field. */}}
+{{/*   last fetch       status.result and status.lastFetchTime, which only the fetcher Job writes. */}}
+{{/* A registry that was never fetched says so; nothing is invented. */}}
+{{/* */}}
+{{/* Reads, as the caller: the MarketplaceRegistry list, the two ConfigMaps (both readable by every signed-in person, see the */}}
+{{/* portal chart's rbac.marketplace-registries-read.yaml and rbac.catalog-index-read.yaml), and the portal composition for the */}}
+{{/* install-time live-index switch. Each read degrades alone (continueOnError). */}}
+{{- $ns := .Release.Namespace }}
+{{- $m := .Values.marketplace }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: marketplace-registries
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: regs
+      path: /apis/marketplace.krateo.io/v1alpha1/namespaces/{{ $ns }}/marketplaceregistries
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: regsError
+    - name: index
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/{{ $m.indexConfigMapName }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: indexError
+      filter: >
+        { data: (.index.data // {}) }
+    - name: builtin
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/{{ $m.builtinConfigMapName }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: builtinError
+      filter: >
+        ((.builtin.data // {})["blueprints-index.json"] // "{}" | fromjson? // {}) as $i
+        | { total: (($i.entries // {}) | length),
+            generated: ($i.generated // ""),
+            listed: ([ ($i.entries // {}) | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "true") ] | length) }
+    - name: portalDef
+      path: /apis/core.krateo.io/v1alpha1/namespaces/{{ $ns }}/compositiondefinitions/portal
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: portalDefError
+      filter: >
+        { apiVersion: (.portalDef.status.apiVersion // ""), resource: (.portalDef.status.resource // "") }
+    - name: portal
+      dependsOn:
+        name: portalDef
+        iterator: '[ .portalDef | objects | select((.apiVersion // "") | test("^[^/]+/[^/]+$")) | select((.resource // "") != "") | { resource: .resource } + ((.apiVersion | split("/")) as $p | { group: $p[0], version: $p[1] }) ]'
+      path: ${ "/apis/" + .group + "/" + .version + "/namespaces/{{ $ns }}/" + .resource + "/portal" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: portalError
+      filter: >
+        { liveIndex: (.portal.spec.marketplace.liveIndex), registries: (.portal.spec.marketplace.registries // {}) }
+  filter: >
+    ((.builtin | objects) // { total: 0, generated: "", listed: 0 }) as $b
+    | ((.index | objects | .data) // {}) as $idx
+    | ([ (.portal | if type == "array" then .[0] else . end) | objects ] | first // {}) as $p
+    | (if $p.liveIndex == false then false else true end) as $live
+    | def stats($key): ((($idx[$key] // "") | fromjson? // {}) | (.entries // {}) as $e
+        | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "true") ] | length) });
+      {
+        liveIndex: $live,
+        credentialsEnabled: (((($p.registries // {}).credentialsNamespace) // "") != ""),
+        regsError: (.regsError // null),
+        rows: (
+          [ { name: "{{ $m.builtinRegistry.name }}", builtin: true, url: "{{ $m.builtinRegistry.url }}",
+              listed: $b.listed, total: $b.total, generated: $b.generated,
+              result: "", lastFetch: "", enabled: true, addedBy: "", fetched: true } ]
+          + [ ((.regs | objects | .items) // [])[]
+              | (.metadata.name) as $n
+              | (stats($n + ".json")) as $s
+              | { name: $n, builtin: false, url: (.spec.url // ""),
+                  listed: $s.listed,
+                  total: (.status.entriesTotal // 0),
+                  generated: (.status.indexGenerated // ""),
+                  result: (.status.result // ""),
+                  lastFetch: (.status.lastFetchTime // ""),
+                  enabled: (.spec.enabled != false),
+                  addedBy: ((.metadata.annotations // {})["marketplace.krateo.io/created-by"] // ""),
+                  fetched: ((.status.lastFetchTime // "") != "") } ] )
+      }

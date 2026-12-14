@@ -115,7 +115,7 @@
               "properties": {
                 "enabled": {
                   "type": "boolean",
-                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the chart fails to render without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run."
+                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the apiserver refuses the install without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run."
                 }
               }
             }

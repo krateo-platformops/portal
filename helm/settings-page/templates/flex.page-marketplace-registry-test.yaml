@@ -1,0 +1,286 @@
+{{/* Settings → Marketplace → Add registry → Test result (route-only: /settings/marketplace/registries/test/{name}). Step two: what the */}}
+{{/* fetcher found, and Save. Save is on only for a CURRENT success: a test that failed, one still running, or one whose spec changed */}}
+{{/* since offers a re-run and no Save. The probe is read through restaction.registry-probe. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-marketplace-registry-test
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "922"
+    "krateo.io/nav-path": "/settings/marketplace/registries/test/{name}"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - alerts
+      - descriptions
+      - paragraphs
+      - flexes
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: registry-test-page-header
+      - resourceRefId: registry-test-alert
+      - resourceRefId: registry-test-facts
+      - resourceRefId: registry-test-listed
+      - resourceRefId: registry-test-actions
+  resourcesRefs:
+    items:
+      - { id: registry-test-page-header, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-page-header, namespace: {{ $.Values.namespace }}, resource: pageheaders, verb: GET }
+      - { id: registry-test-alert, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-alert, namespace: {{ $.Values.namespace }}, resource: alerts, verb: GET }
+      - { id: registry-test-facts, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-facts, namespace: {{ $.Values.namespace }}, resource: descriptions, verb: GET }
+      - { id: registry-test-listed, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-listed, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
+      - { id: registry-test-actions, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-actions, namespace: {{ $.Values.namespace }}, resource: flexes, verb: GET }
+---
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Test result
+    titleKey: app.settings.registries.test-title
+    subtitle: ""
+  widgetDataTemplate:
+  - forPath: subtitle
+    expression: '${ .url }'
+  resourcesRefs:
+    items: []
+---
+{{/* The state in one sentence, in the registry's own words when it refused. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    message: Waiting for the test
+    messageKey: app.settings.registries.test-waiting
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .state == "succeeded" then "success" elif .state == "failed" then "error" elif .state == "unavailable" then "warning" else "info" end }'
+  - forPath: message
+    expression: >
+      ${ if .state == "succeeded" then "The registry answered with a readable Helm index."
+         elif .state == "failed" then .message
+         elif .state == "unavailable" then "This test cannot run here: it is not on file, or the policy that starts a fetch is off on this installation."
+         else "Waiting for the test. It takes a few seconds; reload this page to see the result." end }
+  - forPath: messageKey
+    expression: >
+      ${ if .state == "succeeded" then "app.settings.registries.test-ok"
+         elif .state == "failed" then null
+         elif .state == "unavailable" then "app.settings.registries.test-unavailable"
+         else "app.settings.registries.test-waiting" end }
+  resourcesRefs:
+    items: []
+---
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: >
+      ${ if .state != "succeeded" then []
+         else [
+           { label: "Charts in the index", labelKey: "app.settings.registries.test-charts", value: (.chartsFound | tostring) },
+           { label: "Index dated", labelKey: "app.settings.registries.test-index-dated", value: (if .indexGenerated == "" then "—" else .indexGenerated end) },
+           { label: "Would be listed", labelKey: "app.settings.registries.test-would-list", value: (.listedCount | tostring) },
+           { label: "Not listed", labelKey: "app.settings.registries.test-not-listed", value: (.notListedCount | tostring) },
+           { label: "Name clashes", labelKey: "app.settings.registries.test-clashes", value: (if (.clashes | length) == 0 then "—" else (.clashes | join(", ")) end) }
+         ] end }
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-listed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if .state == "succeeded" and (.listed | length) > 0 then (.listed | join(", ")) else "" end }'
+  resourcesRefs:
+    items: []
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    align: center
+    gap: small
+    items:
+      - resourceRefId: registry-save
+      - resourceRefId: registry-test-again
+      - resourceRefId: registry-test-back
+  resourcesRefs:
+    items:
+      - { id: registry-save, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-save, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+      - { id: registry-test-again, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-again, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+      - { id: registry-test-back, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-back, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+---
+{{/* SAVE: creates the MarketplaceRegistry from the probe's own spec, so what is saved is exactly what was tested. Off unless the */}}
+{{/* test is a current success. The fetcher Job runs at once (Kyverno), so the new registry's first fetch needs no schedule. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-save
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Save registry
+    labelKey: app.settings.registries.save
+    type: primary
+    disabled: true
+    clickActionId: save-registry
+    actions:
+      rest:
+        - id: save-registry
+          type: rest
+          resourceRefId: create-registry
+          headers:
+            - 'Content-Type: application/json'
+          payload: {}
+          successMessage: Registry added. It is fetched now.
+          successMessageKey: app.settings.registries.saved
+          errorMessage: '${ if ((.response.code // 0) == 409) then "A registry with this name already exists." else "The registry was not saved. Open Details for the reason." end }'
+          errorMessageKey: app.settings.registries.save-failed
+          onSuccessNavigateTo: /settings?tab=marketplace
+          loading:
+            display: true
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .state != "succeeded" }'
+  - forPath: actions.rest[0].payload
+    expression: >
+      ${ { apiVersion: "marketplace.krateo.io/v1alpha1", kind: "MarketplaceRegistry",
+           metadata: { name: .name, namespace: "{{ $.Release.Namespace }}" },
+           spec: ({ url: .url, type: "helm", enabled: true } + (if .credentials != "" then { credentialsRef: { name: .credentials } } else {} end)) } }
+  resourcesRefs:
+    items:
+      - id: create-registry
+        apiVersion: marketplace.krateo.io/v1alpha1
+        resource: marketplaceregistries
+        namespace: {{ $.Release.Namespace }}
+        verb: POST
+---
+{{/* RUN AGAIN: bumps spec.attempt, which moves the probe's generation, so the policy starts a new Job. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-again
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Test again
+    labelKey: app.settings.registries.test-again
+    clickActionId: test-again
+    actions:
+      rest:
+        - id: test-again
+          type: rest
+          resourceRefId: patch-probe
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload: {}
+          successMessage: Test started
+          successMessageKey: app.settings.registries.test-started
+          errorMessage: The test could not be started. Open Details for the reason.
+          errorMessageKey: app.settings.registries.test-failed
+          loading:
+            display: true
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .found | not }'
+  - forPath: actions.rest[0].payload
+    expression: '${ { spec: { attempt: (.attempt + 1) } } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: patch-probe
+        apiVersion: marketplace.krateo.io/v1alpha1
+        resource: registryprobes
+        name: ${ .name }
+        namespace: {{ $.Release.Namespace }}
+        verb: PATCH
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Back to registries
+    labelKey: app.settings.registries.back
+    intent: dismiss
+    clickActionId: back-to-registries
+    actions:
+      navigate:
+        - id: back-to-registries
+          path: /settings?tab=marketplace
+          type: navigate
+  resourcesRefs:
+    items: []

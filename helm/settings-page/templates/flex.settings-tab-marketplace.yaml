@@ -1,0 +1,161 @@
+{{/* Settings → Marketplace tab: where the Marketplace gets its blueprints from. The registries (built in, then the ones added here), */}}
+{{/* the one sentence about the Outcomes-only filter, and what fetching does on this installation. Readable and editable by admins only, */}}
+{{/* like the Theme and Language cards (the page's own reader groups). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-tab-marketplace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - flexes
+    - tables
+    - paragraphs
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: settings-marketplace-intro-row
+    - resourceRefId: marketplace-registries
+    - resourceRefId: settings-marketplace-outcomes-note
+    - resourceRefId: settings-marketplace-fetching-note
+  resourcesRefs:
+    items:
+    - id: settings-marketplace-intro-row
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-intro-row
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: marketplace-registries
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: marketplace-registries
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: settings-marketplace-outcomes-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-outcomes-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: settings-marketplace-fetching-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-fetching-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-intro-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    justify: space-between
+    align: center
+    items:
+    - resourceRefId: settings-marketplace-intro
+    - resourceRefId: settings-registry-add-cta
+  resourcesRefs:
+    items:
+    - id: settings-marketplace-intro
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-intro
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: settings-registry-add-cta
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-registry-add-cta
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Where the Marketplace gets its blueprints from.
+    textKey: app.settings.registries.intro
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-registry-add-cta
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Add registry
+    labelKey: app.settings.registries.add
+    type: primary
+    icon: fa-plus
+    clickActionId: settings-registry-add-nav
+    actions:
+      navigate:
+        - id: settings-registry-add-nav
+          path: /settings/marketplace/registries/new
+          type: navigate
+  resourcesRefs:
+    items: []
+---
+{{/* The one place Outcomes only is explained: it applies to every registry, so it is said once, not per row. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-outcomes-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "Outcomes only: every registry is filtered the same way. A blueprint is listed only if it delivers a working result from the form, or declares and checks its prerequisites. The rest stay available to authors in the Blueprint Builder. Listed is the entries shown in the Marketplace out of the entries in the index."
+    textKey: app.settings.registries.outcomes-note
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+{{/* What fetching does HERE. `liveIndex` is an install-time setting of the portal chart, read from the portal composition, so the */}}
+{{/* page states the truth of this installation: with live fetch off (an air-gapped installation) the Marketplace reads only the */}}
+{{/* in-cluster snapshot, and a registry added here is not contacted. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-fetching-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: marketplace-registries
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Fetching
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: >
+      ${ if .liveIndex then "Live fetch is on. Enabled registries are read when this installation refreshes its catalog." else "Live fetch is off on this installation. The Marketplace reads only the in-cluster catalog snapshot, so a registry added here is not contacted and has no effect until the snapshot is rebuilt and installed." end }
+  - forPath: textKey
+    expression: >
+      ${ if .liveIndex then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end }
+  resourcesRefs:
+    items: []

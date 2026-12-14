@@ -127,7 +127,9 @@ marketplace:
       # description: Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1.
       # type: boolean
       # @schema
-      enabled: true
+      # Off by default: Kyverno is not an installer component, and a chart that renders a Kyverno kind fails on a cluster without it.
+      # Turn it on where Kyverno serves policies.kyverno.io/v1 (the install is refused by the apiserver otherwise).
+      enabled: false
 
 # NO LONGER READ BY ANYTHING — kept so installs that set it do not fail schema validation.
 #

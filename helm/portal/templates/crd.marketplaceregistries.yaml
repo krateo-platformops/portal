@@ -149,6 +149,11 @@ spec:
                       type: string
                       maxLength: 253
                       pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                attempt:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Raised to run the test again. A change of spec is what starts a new fetch Job.
             status:
               type: object
               description: Written by the registry fetcher.

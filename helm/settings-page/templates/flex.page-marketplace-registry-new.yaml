@@ -1,0 +1,132 @@
+{{/* Settings → Marketplace → Add registry (route-only, like Add user). Step one of two: name the registry and TEST it. A registry is */}}
+{{/* only saved from its test result (page-marketplace-registry-test), so a registry nobody has read is never added. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-marketplace-registry-new
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "921"
+    "krateo.io/nav-path": "/settings/marketplace/registries/new"
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - forms
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: marketplace-registry-new-page-header
+      - resourceRefId: marketplace-registry-test-form
+  resourcesRefs:
+    items:
+      - id: marketplace-registry-new-page-header
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-registry-new-page-header
+        namespace: {{ $.Values.namespace }}
+        resource: pageheaders
+        verb: GET
+      - id: marketplace-registry-test-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-registry-test-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
+---
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-new-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Add a registry
+    titleKey: app.settings.registries.add-title
+    subtitle: A Helm repository whose blueprints should appear in the Marketplace. You test it first, and save it from the test result.
+    subtitleKey: app.settings.registries.add-subtitle
+  resourcesRefs:
+    items: []
+---
+{{/* THE TEST IS A WRITE: a RegistryProbe the fetcher Job answers. The probe's name is the registry's, so the result page is */}}
+{{/* /settings/marketplace/registries/test/<name>. A probe lives an hour (the Kyverno cleanup label), after which the same name is free again. */}}
+{{/* Credentials are a REFERENCE: the name of an existing endpoint Secret in the registry credentials namespace. There is no token field, */}}
+{{/* and nothing here reads a Secret: the test reports it if the name is wrong. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-test-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    layout: vertical
+    submitActionId: test
+    buttonConfig:
+      primary:
+        label: Test fetch
+        labelKey: app.settings.registries.test-submit
+      secondary:
+        label: Cancel
+        labelKey: app.settings.registries.cancel
+        navigateTo: /settings?tab=marketplace
+    schema:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+          title: Name
+          titleKey: app.settings.registries.field-name-title
+          description: Shown on every entry from this registry. Lower-case letters, digits and dashes.
+          descriptionKey: app.settings.registries.field-name-description
+          pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          maxLength: 30
+        url:
+          type: string
+          title: URL
+          titleKey: app.settings.registries.field-url-title
+          description: The address that serves index.yaml, without the file name.
+          descriptionKey: app.settings.registries.field-url-description
+          pattern: "^https?://[^\\s]+$"
+        credentials:
+          type: string
+          title: Credentials
+          titleKey: app.settings.registries.field-credentials-title
+          description: Leave empty for a public registry. Otherwise the name of an existing endpoint Secret that holds its token, or username and password. The portal stores the name only, never a password or a token.
+          descriptionKey: app.settings.registries.field-credentials-description
+          pattern: "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+    actions:
+      rest:
+        - id: test
+          type: rest
+          resourceRefId: create-probe
+          headers:
+            - 'Content-Type: application/json'
+          payload:
+            apiVersion: marketplace.krateo.io/v1alpha1
+            kind: RegistryProbe
+          payloadToOverride:
+            - { name: metadata.name, value: '${ .json.name }' }
+            - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
+            - { name: metadata.labels, value: '${ {"cleanup.kyverno.io/ttl": "1h"} }' }
+            - { name: spec.url, value: '${ .json.url }' }
+            - name: spec.credentialsRef
+              value: '${ if ((.json.credentials // "") | length) > 0 then { name: .json.credentials } else null end }'
+          successMessage: Test started
+          successMessageKey: app.settings.registries.test-started
+          errorMessage: '${ if ((.response.code // 0) == 409) then "A test with this name is already on file. Open its result, or choose another name." else "The test could not be started. Open Details for the reason." end }'
+          errorMessageKey: app.settings.registries.test-failed
+          onSuccessNavigateTo: '${ "/settings/marketplace/registries/test/" + .json.metadata.name }'
+          loading:
+            display: true
+  resourcesRefs:
+    items:
+      - id: create-probe
+        apiVersion: marketplace.krateo.io/v1alpha1
+        resource: registryprobes
+        namespace: {{ $.Release.Namespace }}
+        verb: POST
