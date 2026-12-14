@@ -222,10 +222,16 @@
       "columns[1].title": "app.builders.column.status",
       "columns[2].title": "app.builders.column.why",
       "columns[3].title": "app.builders.column.details",
-      "columns[4].title": "app.builders.column.next-step",
-      "columns[5].title": "app.builders.column.ref",
-      "columns[6].title": "app.builders.column.updated",
-      "columns[7].title": "app.builders.column.merged"
+      "columns[4].title": "app.builders.column.certification-path",
+      "columns[5].title": "app.builders.column.next-step",
+      "columns[6].title": "app.builders.column.ref",
+      "columns[7].title": "app.builders.column.updated",
+      "columns[8].title": "app.builders.column.merged",
+      "rowActions[0].label": "app.builders.step.resume",
+      "rowActions[1].label": "app.builders.step.publish",
+      "rowActions[2].label": "app.builders.step.install",
+      "rowActions[3].label": "app.builders.step.onboard",
+      "rowActions[4].label": "app.builders.step.open-blueprint"
     },
     "Table/builder-prs": {
       "columns[0].title": "app.builders.column.change-request",

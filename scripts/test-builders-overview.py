@@ -261,7 +261,7 @@ def check_figures():
            ('1', '0 ready to publish'))
     expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: To install keeps its whole caption', bp['To install']['caption'], 'merged, not installed yet')
+    expect(f, 'blueprint: the step figure keeps its whole caption', bp['Needs a step']['caption'], 'to install or onboard')
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
 
@@ -502,7 +502,7 @@ def check_what_the_review_asked():
            ('Closed · install if merged', 'Install if merged', ''))
     expect(f, '... and its card does not say Merged',
            next(c for c in rows(out) if c['name'] == 'maybe-bp')['description'].startswith('Closed, and the provider does not report'), True)
-    tile = next(s for s in out['stats'] if s['title'] == 'To install')
+    tile = next(s for s in out['stats'] if s['title'] == 'Needs a step')
     expect(f, 'a non-zero step stands out', (tile['value'], tile['color'], tile['highlight']), ('2', 'orange', True))
     page = overview('portal', {'state': 'all'}, publishes=pubs, prs=prs)
     expect(f, 'a page closed with no merge reported is not counted merged',
@@ -528,7 +528,53 @@ def check_what_the_review_asked():
 
 CHECKS = [check_states_and_sources, check_what_the_review_asked, check_what_the_old_pages_had, check_drafts_are_the_callers, check_chips_and_routes, check_full_list_shows_all, check_figures, check_cards,
           check_search_and_charts, check_widgets_declare_the_page]
+
 CH = None
+
+
+def check_onboarding_and_the_next_step():
+    """BLD-2: a registered blueprint nobody approved here is one to onboard; the hub says its path and gives the
+    row its one next-step button. Without the records, nothing is claimed."""
+    f = []
+
+    def rec(name, approved):
+        data = {'chart.version': '0.1.0', **({'approved.digest': 'sha256:' + 'ab' * 32} if approved else {})}
+        return {'metadata': {'name': f'blueprint-record-{name}', 'namespace': 'krateo-blueprint-records'}, 'data': data}
+
+    def run(records):
+        return tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'blueprintRecords': records}, {'username': 'admin', 'state': 'all'})
+
+    # kafka-topic is the registered one in the fixtures.
+    known = by_name(run({'items': [rec('redis-cache', True)]}))
+    expect(f, 'records read, no approval: registered is to onboard, with Onboard and its route',
+           (known['kafka-topic']['label'], known['kafka-topic']['cta'], known['kafka-topic']['href']),
+           ('To onboard', 'Onboard', '/blueprints/onboard?name=kafka-topic'))
+    expect(f, 'to onboard is a step due: orange and counted as one',
+           (known['kafka-topic']['color'], run({'items': []})['counts']['action']), ('orange', 1))
+    expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Community, onboarding · certification not checked')
+    approved = by_name(run({'items': [rec('kafka-topic', True)]}))
+    expect(f, 'approved here: still registered, green, path says so, one button to open it',
+           (approved['kafka-topic']['label'], approved['kafka-topic']['color'], approved['kafka-topic']['cta'], approved['kafka-topic']['path'], approved['kafka-topic']['ns']),
+           ('Registered', 'green', 'Open blueprint', 'Approved here · certification not checked', tbi.NS))
+    # The records could not be read: no claim either way (the fixture's default has no records step at all).
+    unread = by_name(tbi.resolve(CH, 'blueprint-builder-overview', {**responses()}, {'username': 'admin', 'state': 'all'}))
+    expect(f, 'records not read: registered stays registered, path says only that',
+           (unread['kafka-topic']['label'], unread['kafka-topic']['cta'], unread['kafka-topic']['path']),
+           ('Registered', 'Open blueprint', 'Registered · certification not checked'))
+    expect(f, 'a merged row with a change request keeps the whole-row link as its step',
+           (unread['redis-cache']['cta'], unread['redis-cache']['path']), ('Open change request', 'Community'))
+    # The table: one button per row, drawn by the row's own cell.
+    w = CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']
+    expect(f, 'the blueprint table has a button per next step, each drawn by its own cell',
+           [(a['label'], a['visibleWhenKey']) for a in w['rowActions']],
+           [('Resume', 'showResume'), ('Publish', 'showPublish'), ('Install', 'showInstall'), ('Onboard', 'showOnboard'), ('Open blueprint', 'showOpenBlueprint')])
+    expect(f, 'no path starts with a placeholder (it would be read as jq over the widget, not the row)',
+           [n['path'] for n in w['actions']['navigate'] if n['path'].startswith('${')], [])
+    expect(f, 'the other hubs keep their table as it was', 'rowActions' in CH.get('Table', 'portal-builder-table')['spec']['widgetData'], False)
+    return f
+
+
+CHECKS.append(check_onboarding_and_the_next_step)
 
 
 def main():

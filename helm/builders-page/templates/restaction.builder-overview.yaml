@@ -51,6 +51,9 @@ spec:
   api:
     {{- include "builders.myDraftsApi" $ | nindent 4 }}
     {{- include (printf "builders.%sApi" $b.source) $ | nindent 4 }}
+    {{- if eq $key "blueprint" }}
+    {{- include "builders.blueprintRecordsApi" $ | nindent 4 }}
+    {{- end }}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     ({{ toJson (dict "key" $key "draftKind" $b.draftKind "route" $b.route "noun" $b.noun "live" $b.live "title" $b.title "tiles" $b.tiles "views" ($b.views | default list) "colors" (include "builders.stateColors" $ | fromYaml)) }}) as $cfg
@@ -131,6 +134,12 @@ spec:
     # change request closed while the provider cannot say whether it merged keeps its step, worded
     # "if merged", and never reads as merged.
     | (($src.rows // []) | if type == "array" then . else [] end) as $srcRows
+    # THE ONBOARDING RECORDS (Blueprint Builder only): which blueprints were approved here. Known only when
+    # the records were READ (no error, a list): a failed or refused read is not "nobody approved", so with it
+    # no registered blueprint is called "to onboard" and none is called approved.
+    | ((.blueprintRecords // null) | if type == "array" then . else null end) as $recs
+    | (($recs != null) and ((.blueprintRecordsError // null) == null)) as $recsKnown
+    | ([ ($recs // [])[] | select(.approved == true) | .name ]) as $approvedNames
     | (if $cfg.key == "portal" then
          # builder-prs lists every builder's change requests. The Portal Builder's are its page
          # publishes, and the change requests from before claims that did not go to a blueprints
@@ -162,15 +171,20 @@ spec:
            | (if .status == "Publish failed" then "failed" elif (.next // "") != "" then "action" elif .status == "Registered" then "live"
               elif .status == "Merged" or .status == "Reconciling" then "merged" elif .status == "Closed" then "closed" else "review" end) as $bk
            | ((.marketLabel // "") != "") as $inMarket
-           | { name: (.chart // ""), recordName: "", bucket: $bk,
-               label: (if $bk == "action" then (if $mergeUnknown then "Closed · install if merged" else "To install" end)
+           | (.chart // "") as $chart
+           | ($approvedNames | index($chart) != null) as $approved
+           | ($bk == "live" and $recsKnown and ($approved | not)) as $toOnboard
+           | { name: $chart, recordName: "", bucket: (if $toOnboard then "action" else $bk end),
+               label: (if $toOnboard then "To onboard"
+                       elif $bk == "action" then (if $mergeUnknown then "Closed · install if merged" else "To install" end)
                        elif .status == "In review" then "Change request open" else (.status // "") end),
                meta: ([ (if (.version // "—") != "—" then .version else empty end), (.pr // ""), (if $inMarket then "in the marketplace" else empty end) ]
                       | map(select(. != "")) | join(" · ")),
                description: (if $bk == "failed" then failedBecause("The publish failed before a change request was opened. Open it to see which file was refused.")
                              elif $bk == "action" then (if $mergeUnknown then "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page."
                                                          else "Merged. Install it, so it shows on the Blueprints page." end)
-                             elif $bk == "live" then "Registered" + (if $inMarket then ", and in the marketplace." else "." end)
+                             elif $toOnboard then "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to tenants."
+                             elif $bk == "live" then "Registered" + (if $inMarket then ", and in the marketplace." else "." end) + (if $approved then " Approved here." else "" end)
                              elif .status == "Reconciling" then "Merged. Its CompositionDefinition exists and core-provider is still reconciling it."
                              elif $bk == "merged" then "Merged."
                              elif $bk == "closed" then "Closed without merging."
@@ -180,9 +194,14 @@ spec:
                              else "Change request open, waiting for a review." end),
                reason: (.reason // ""),
                place: ((.ns // "") + "/" + (.chart // "")), at: (.age // ""), mergedAt: (.mergedAt // ""),
-               href: (if (.rowHref // "") != "" then .rowHref else (.url // "") end),
-               cta: (if $bk == "action" then "Install" elif $bk == "live" then "Open blueprint" elif $bk == "failed" then "See why"
+               href: (if $toOnboard then "/blueprints/onboard?name=" + ($chart | @uri) elif (.rowHref // "") != "" then .rowHref else (.url // "") end),
+               cta: (if $toOnboard then "Onboard" elif $bk == "action" then "Install" elif $bk == "live" then "Open blueprint" elif $bk == "failed" then "See why"
                      elif (.url // "") != "" then "Open change request" else "Open" end),
+               # THE CERTIFICATION PATH, as far as it is known: Published (a registered blueprint), Approved here (an
+               # approved onboarding record), Krateo certified (no evidence exists yet: said as "not checked", never as no).
+               path: (if $bk == "live" then (if $approved then "Approved here" elif $recsKnown then "Community, onboarding" else "Registered" end) + " · certification not checked"
+                      else "Community" end),
+               ns: (.ns // ""),
                ref: (.pr // ""), next: (.next // ""), detail: (.version // ""), draft: false } ]
        else
          [ $srcRows[]
@@ -300,7 +319,8 @@ spec:
         cardsTail: [ $first[] | select(.order >= 4) | card ],
         table: [ $shown[] | { name, label, color,
                               why: (if .bucket == "failed" then (.description // "") else "" end),
-                              meta, next, ref, at, mergedAt, href } ],
+                              meta, next, ref, at, mergedAt, href,
+                              cta: (.cta // ""), path: (.path // ""), ns: (.ns // ""), recordName: (.recordName // "") } ],
         byState: [ $order[] | { state: $names[.], count: ($counts[.] // 0) } | select(.count > 0) ],
         byStateColors: ([ $order[] | select(($counts[.] // 0) > 0) | { key: $names[.], value: $colors[.] } ] | from_entries),
         trend: $trend,

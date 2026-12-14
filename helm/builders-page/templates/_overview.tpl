@@ -55,7 +55,7 @@ blueprint:
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
-    - { title: To install, states: [action], tone: action, caption: "merged, not installed yet" }
+    - { title: Needs a step, states: [action], tone: action, caption: "to install or onboard" }
     - { title: Change request open, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
     - { title: Registered, states: [live], tone: live, caption: "market" }
@@ -113,4 +113,25 @@ apiRef:
 {{/* The table a builder's own view shows (builders.overviews views). */}}
 {{- define "builders.viewWidget" -}}
 {{- if eq . "restdefs" }}kog-restdefinitions{{ else }}{{ fail (printf "builders.viewWidget: no table for the view %q" .) }}{{ end }}
+{{- end -}}
+
+{{/* The onboarding records the Blueprint Builder hub reads to say which registered blueprints were approved
+     here (BLD-2): the ConfigMaps `blueprint-record-<name>` of the records namespace, which acmp's
+     blueprint-rollout chart creates and guards. Read as the CALLER, whole ConfigMaps never leave the
+     RESTAction: the filter keeps the name and one boolean (the record carries approved.digest, which Approve writes
+     with approved.by, at, version and metering together). continueOnError: a caller who may not list them,
+     or a namespace that is not there, is "not known", never "nobody approved" (the overview's $recsKnown). */}}
+{{- define "builders.blueprintRecordsApi" -}}
+- name: blueprintRecords
+  path: /api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: blueprintRecordsError
+  filter: >
+    [ (.blueprintRecords.items // [])[]
+      | select((.metadata.name // "") | startswith("blueprint-record-"))
+      | { name: (.metadata.name | sub("^blueprint-record-"; "")),
+          approved: (((.data["approved.digest"] // "") | tostring) != "") } ]
 {{- end -}}
