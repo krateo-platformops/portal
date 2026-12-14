@@ -16,7 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     markdown: ''
-    markdownKey: app.clusters.show-all
+    markdownKey: app.clusters.list.show-all
   widgetDataTemplate:
   - forPath: markdown
     expression: '${ (.hidden // 0) as $n | (($n | tostring) + (if $n == 1 then " cluster is" else " clusters are" end) + " hidden by this filter. [Show all](" + (.showAllRoute // "/clusters?health=all") + ")") }'
