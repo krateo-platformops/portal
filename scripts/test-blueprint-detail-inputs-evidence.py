@@ -160,14 +160,21 @@ def main():
         d = cd(HEALTHY)
         d['status']['servedVersionsHeld'] = [{'version': v, 'reason': 'instances=3'} for v in held]
         d['status']['servedVersionsPendingPrune'] = [{'version': v, 'eligibleSince': '2026-12-01T00:00:00Z'} for v in pending]
-        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'discovery': {'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in served]},
+        # the group serves every kind's versions; only the lists that carry THIS kind's plural count
+        others = [{'groupVersion': 'composition.krateo.io/v9-9-9', 'resources': [{'name': 'otherthings'}]}]
+        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'servedRes': [{'groupVersion': f'composition.krateo.io/{v}', 'resources': [{'name': 'shops'}]} for v in served] + others,
                        'catalog': {'entries': {}}, 'comps': {'items': []}})
     sv = with_versions(['v1-3-0', 'v1-2-1', 'v1-1-0'], held=['v1-2-1', '*'], pending=['v1-1-0'])['servedVersions']
-    check('served versions from API discovery: current (the definition\u0027s), the others, held, pending', (sv['current'], sv['others'], sv['held'], sv['pending']), ('v1-3-0', 'v1-2-1, v1-1-0', 'v1-2-1', 'v1-1-0'))
-    check('no discovery: only the current version', with_versions([])['servedVersions'], {'current': 'v1-3-0', 'others': '', 'held': '', 'pending': ''})
+    check('served versions from API discovery: current (the definition\u0027s), the others, held, pending', (sv['current'], sv['others'], sv['held'], sv['pending']), ('v1-3-0', 'v1-1-0, v1-2-1', 'v1-2-1', 'v1-1-0'))
+    check('a version another kind serves is not this kind\u0027s; nothing read: only the current version', (with_versions([])['servedVersions']['others'], with_versions(['v1-3-0'])['servedVersions']['others']), ('', ''))
+    dstep0 = None
     dstep = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'discovery')
     check('discovery is one group path, read as the caller, only for a plain group', (dstep['path'], 'endpointRef' in dstep, jq(dstep['dependsOn']['iterator'], {'compdef': cd(HEALTHY)}), jq(dstep['dependsOn']['iterator'], {'compdef': {'status': {'apiVersion': '../x/v1'}}})),
           ('${ "/apis/" + .group }', False, [{'group': 'composition.krateo.io'}], []))
+    rstep = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'servedRes')
+    check('each served version of the group is asked for its resource list, as the caller; a path-shaped version is never read', (rstep['path'], 'endpointRef' in rstep,
+          [x['gv'] for x in jq(rstep['dependsOn']['iterator'], {'discovery': {'versions': [{'groupVersion': 'composition.krateo.io/v1-0-0'}, {'groupVersion': '../x/v1'}, {'groupVersion': 'composition.krateo.io/v2-0-0'}]}})]),
+          ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
     check('the Versions card shows the version rows', [l for l in labels if l in ('Current version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['Current version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
