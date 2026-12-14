@@ -552,9 +552,9 @@ spec:
          + (if $supportUntil != "" then [ { title: "Support window", titleKey: "app.blueprints.detail.evidence-support", color: "green", label: ("Until " + ($supportUntil | .[0:10])), labelKey: "app.blueprints.detail.evidence-support-until", labelParams: { date: ($supportUntil | .[0:10]) },
                                           detail: "Supported until the date the chart declares.", detailKey: "app.blueprints.detail.evidence-support-detail", source: "chart annotation: krateo.io/support-until" } ] else [] end)
        else [] end) as $krateoRows
-    | ($krateoRows + [ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere then "green" else "gray" end),
-           label: (if $approvedHere then "Approved here" else "Community" end),
-           labelKey: (if $approvedHere then "app.blueprints.detail.evidence-level-approved" else "app.blueprints.detail.evidence-level-community" end),
+    | ($krateoRows + [ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere or $certified then "green" else "gray" end),
+           label: (if $certified then "Krateo certified" elif $approvedHere then "Approved here" else "Community" end),
+           labelKey: (if $certified then "app.blueprints.detail.evidence-krateo" elif $approvedHere then "app.blueprints.detail.evidence-level-approved" else "app.blueprints.detail.evidence-level-community" end),
            detail: (if $recState == "none" then "Not onboarded. Onboarding is the path to Approved here." else (($approvedMet | tostring) + " of 3 criteria met.") end),
            detailKey: (if $recState == "none" then "app.blueprints.detail.evidence-level-none" else "app.blueprints.detail.evidence-level-count" end),
            detailParams: { met: $approvedMet } } ]
