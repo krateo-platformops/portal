@@ -279,6 +279,20 @@ def main():
     stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
     st = next(s for s in stage if s['name'] == 'mayMarketplace')
     check('marketplace: a SelfSubjectAccessReview as the caller (no endpointRef) on the marketplace page namespace', ('endpointRef' in st, 'selfsubjectaccessreviews' in st['path'], 'krateo-marketplace' in st['payload']), (False, True, True))
+    # WHAT THE CHART CREATES: the annotation krateo.io/creates on the catalog entry of the version the composition runs, one "<count> <group>/<Kind>" per line.
+    def creates(ann, entries=None, installed='1.0.0'):
+        o = labelled()
+        o = dict(o, status={'helmChartVersion': installed, 'managedChildrenCount': 4})
+        cat = {'entries': {'web-chart': entries if entries is not None else [{'version': '1.0.0', 'annotations': ({'krateo.io/creates': ann} if ann is not None else {})}, {'version': '2.0.0', 'annotations': {'krateo.io/creates': '9 x/Never'}}]}}
+        d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': cat,
+             'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
+        return jq(program, d)['creates']
+    c = creates('1 apps/Deployment\n2 v1/Service\n1 sql.cnrm.cloud.google.com/SQLInstance')
+    check('creates: parsed from the entry of the version it RUNS (not the newest), with the total and how many exist now',
+          (c['known'], c['items'], c['total'], c['existing']), (True, [{'group': 'apps', 'kind': 'Deployment', 'count': 1}, {'group': 'v1', 'kind': 'Service', 'count': 2}, {'group': 'sql.cnrm.cloud.google.com', 'kind': 'SQLInstance', 'count': 1}], 4, 4))
+    check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
+    check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
+    check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',

@@ -1,5 +1,5 @@
-{{/* The fallback graph's card: the managed resources grouped by API group, for a composition with no architecture ConfigMap (the Topology
-     card is that one). Peeks like the Topology card and opens on a click. */}}
+{{/* The resource graph's card (compositions.graphDefs): a declared topology, else the references among the resources, drawn only when there is one. Peeks
+     like the Topology card and opens on a click. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,6 +9,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Resources
     titleKey: app.compositions.resources-graph.title
@@ -25,6 +28,9 @@ spec:
     items:
       - resourceRefId: flowchart-composition-detail-resources-graph
       - resourceRefId: composition-detail-resources-graph-note
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] }'
   resourcesRefs:
     items:
       - id: flowchart-composition-detail-resources-graph

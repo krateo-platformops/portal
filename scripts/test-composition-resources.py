@@ -554,6 +554,13 @@ found_all = jq(found_prog, found_in)
 found_rows = [r for r in found_all if not r.get('_meta')]
 check('found: exactly one _meta row, carrying the composition and its status', [(r['_cn'], r['_cns'], r['_st']['workloadHealthy'], 'managed' in r['_st']) for r in found_all if r.get('_meta')],
       [('alerts-page', 'krateo-system', True, True)])
+# WHEN EACH STAGE FIRST HAPPENED rides on the _meta row, from the composition's own fields (core-provider); the newer two are absent on an older composition and stay empty.
+timed_in = {'found': {'items': [{'metadata': {'name': 'a', 'namespace': 'ns', 'creationTimestamp': '2026-12-03T10:12:00Z'},
+                                 'status': {'managed': [], 'firstInstalledTime': '2026-12-03T10:17:00Z', 'firstReadyTime': '2026-12-03T10:19:00Z'}}]},
+            'extras': {'name': 'a', 'namespace': 'ns'}}
+check('found: the stage times ride on the _meta row; one core-provider has not recorded is empty, never made up',
+      [r['_st']['times'] for r in jq(found_prog, timed_in) if r.get('_meta')],
+      [{'accepted': '2026-12-03T10:12:00Z', 'installing': '', 'installed': '2026-12-03T10:17:00Z', 'ready': '2026-12-03T10:19:00Z'}])
 check('found: child namespaces come from the path, not the composition',
       [(r['_name'], r['_rns'], r['_grp']) for r in found_rows],
       [('admins-read', 'krateo-alerts', 'rbac.authorization.k8s.io'),

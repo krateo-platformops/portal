@@ -68,8 +68,10 @@
       "app.compositions.rollout.upgrading"
     ],
     "Steps/composition-detail-rollout-steps items": [
+      "app.compositions.rollout.before-tracking",
       "app.compositions.rollout.lagging",
-      "app.compositions.rollout.resources-ready"
+      "app.compositions.rollout.resources-ready",
+      "app.compositions.rollout.stage-at"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
@@ -226,6 +228,12 @@
     "Paragraph/composition-detail-access-when-ended": {
       "text": "app.compositions.access-when.ended"
     },
+    "Paragraph/composition-detail-creates": {
+      "text": [
+        "app.compositions.creates.known",
+        "app.compositions.creates.unknown"
+      ]
+    },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
     },
@@ -236,7 +244,11 @@
       "text": "app.compositions.failed.last-error"
     },
     "Paragraph/composition-detail-resources-graph-note": {
-      "text": "app.compositions.resources-graph.note"
+      "text": [
+        "app.compositions.resources-graph.declared",
+        "app.compositions.resources-graph.invalid",
+        "app.compositions.resources-graph.references"
+      ]
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [

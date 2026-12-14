@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""The composition resource graph (DET-2): drawn only when there is something true to draw, over the chart's OWN jq.
+
+compositions.graphDefs (helm/compositions-page/templates/_graph.tpl) has two sources. DECLARED: a managed ConfigMap labelled krateo.io/topology whose
+topology.yaml (JSON) names nodes and edges, resources joined to nodes by the krateo.io/topology-node annotation; invalid (not JSON, an edge to no node, a repeated
+id, over the caps) gives no graph and a notice. GENERIC: one walker finds what an object names (Ref/Refs keys, serviceName, secretName, claimName, a volume's
+configMap) and keeps an edge only when a sibling of that kind and name exists; a kind taken from a field's name is `inferred`. No edge, no graph.
+Cases: every reference shape, a reference to a sibling that does not exist (no edge), inferred versus stated, the declared path (valid and each way to be invalid),
+the caps. A control drops the sibling-exists test and requires the dangling case to FAIL, so the cases are known to look at it.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TPL = os.path.join(os.path.dirname(HERE), 'helm', 'compositions-page', 'templates', '_graph.tpl')
+JQ = os.environ.get('JQ', 'jq')
+
+
+def defs():
+    t = open(TPL, encoding='utf-8').read()
+    a = t.index('{{- define "compositions.graphDefs" -}}') + len('{{- define "compositions.graphDefs" -}}')
+    return t[a:t.index('{{- end -}}')]
+
+
+def run(prog, data, body=None):
+    p = subprocess.run([JQ, '-c', (body if body is not None else defs()) + prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        raise AssertionError(p.stderr.strip())
+    return json.loads(p.stdout)
+
+
+def obj(kind, name, ns='ns', refs=None, tnode=None, topo=None):
+    return {'rkind': kind, 'rapi': 'v1', 'rname': name, 'rns': ns, 'refs': refs or [], 'tnode': tnode, 'topo': topo}
+
+
+def row(kind, name, state='healthy', ns='ns'):
+    return {'kind': kind, 'name': name, 'ns': ns, 'state': state}
+
+
+def main():
+    bad = 0
+
+    def check(what, got, want):
+        nonlocal bad
+        if got != want:
+            bad += 1
+            print(f'FAIL {what}: got {got!r}, want {want!r}')
+    spec = {'spec': {'template': {'spec': {
+        'serviceAccountName': 'sa-x',
+        'containers': [{'env': [{'valueFrom': {'secretKeyRef': {'name': 's1', 'key': 'k'}}}, {'valueFrom': {'configMapKeyRef': {'name': 'c1', 'key': 'k'}}}],
+                        'envFrom': [{'configMapRef': {'name': 'c2'}}, {'secretRef': {'name': 's2'}}]}],
+        'volumes': [{'name': 'a', 'configMap': {'name': 'c3'}}, {'name': 'b', 'persistentVolumeClaim': {'claimName': 'p1'}}, {'name': 'c', 'secret': {'secretName': 's3'}}]}},
+        'scaleTargetRef': {'kind': 'Deployment', 'name': 'api'}, 'roleRef': {'kind': 'Role', 'name': 'r1', 'apiGroup': 'rbac'}, 'serviceName': 'svc1',
+        'providerConfigRef': {'name': 'pc'}, 'itemRefs': [{'name': 'multi1'}, {'name': 'multi2', 'kind': 'Thing'}]}}
+    got = run('refCandidates', spec)
+    key = lambda c: (c['kind'], c['name'], c['inferred'])  # noqa: E731
+    want = {('Secret', 's1', True), ('ConfigMap', 'c1', True), ('ConfigMap', 'c2', True), ('Secret', 's2', True), ('ConfigMap', 'c3', True),
+            ('PersistentVolumeClaim', 'p1', True), ('Secret', 's3', True), ('Deployment', 'api', False), ('Role', 'r1', False), ('Service', 'svc1', True),
+            ('ProviderConfig', 'pc', True), ('Item', 'multi1', True), ('Thing', 'multi2', False)}
+    check('walker: every shape; a stated kind is exact, a kind from a field name is inferred', {key(c) for c in got}, want)
+    check('walker: nothing in an object that names nothing', run('refCandidates', {'spec': {'replicas': 3, 'name': 'x'}}), [])
+    check('walker: capped at 50 per object', len(run('refCandidates', {'spec': {'items': {f'k{i}Ref': {'name': f'n{i}'} for i in range(80)}}})), 50)
+
+    dep = obj('Deployment', 'api', refs=[{'name': 'api-cfg', 'ns': '', 'kind': 'ConfigMap', 'inferred': True, 'key': 'configMap'}, {'name': 'gone', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'secretKeyRef'}])
+    cm = obj('ConfigMap', 'api-cfg')
+    g = run('graphOf(.o; .r)', {'o': [dep, cm], 'r': [row('Deployment', 'api'), row('ConfigMap', 'api-cfg')]})
+    check('refs: an edge only to a sibling that exists (the dangling Secret draws nothing), referenced to referencing, inferred kept',
+          (g['source'], [(e['from'], e['to'], e['inferred']) for e in g['edges']]), ('refs', [('g:ConfigMap/ns/api-cfg', 'g:Deployment/ns/api', True)]))
+    check('refs: only the nodes on an edge', sorted(n['name'] for n in g['nodes']), ['api', 'api-cfg'])
+    check('refs: a node says what points at it', {n['name']: n['parents'] for n in g['nodes']}, {'api': ['g:ConfigMap/ns/api-cfg'], 'api-cfg': []})
+    check('refs: no edge at all, no graph', run('graphOf(.o; .r)', {'o': [obj('Deployment', 'a', refs=[{'name': 'zz', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'k'}]), obj('Service', 'b')], 'r': []}), None)
+    check('refs: a child that is not itself is not an edge to itself', run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'x', refs=[{'name': 'x', 'ns': '', 'kind': 'ConfigMap', 'inferred': False, 'key': 'selfRef'}])], 'r': []}), None)
+    check('refs: a node carries its state, and a failed one its exception', [(n['name'], n['state'], n['exception']) for n in run('graphOf(.o; .r)', {'o': [dep, cm], 'r': [row('Deployment', 'api', 'failed'), row('ConfigMap', 'api-cfg', 'pending')]})['nodes']],
+          [('api', 'done', 'NotReady'), ('api-cfg', 'waiting', '')])
+    ctrl = defs().replace('select(.rkind == $r.kind and .rname == $r.name and', 'select(true and')
+    dangling = {'o': [obj('Deployment', 'a', refs=[{'name': 'zz', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'k'}]), obj('Service', 'b')], 'r': []}
+    if run('graphOf(.o; .r)', dangling, ctrl) == run('graphOf(.o; .r)', dangling):
+        bad += 1
+        print('FAIL control: dropping the sibling-exists test changed nothing, so the cases do not look at it')
+
+    topo = json.dumps({'nodes': [{'id': 'db', 'label': 'Database'}, {'id': 'app', 'label': 'App'}], 'edges': [{'from': 'db', 'to': 'app', 'relation': 'serves'}]})
+    objs = [obj('ConfigMap', 'topo', topo=topo), obj('SQLInstance', 'sql', tnode='db'), obj('Deployment', 'web', tnode='app'), obj('Service', 'web', tnode='app')]
+    rows = [row('SQLInstance', 'sql'), row('Deployment', 'web', 'pending'), row('Service', 'web')]
+    g = run('graphOf(.o; .r)', {'o': objs, 'r': rows})
+    check('topology: declared nodes and edges, resources joined by the annotation', (g['source'], g['notice'], [(e['from'], e['to'], e['relation'], e['inferred']) for e in g['edges']]), ('topology', '', [('t:db', 't:app', 'serves', False)]))
+    check('topology: a node is labelled, takes its worst member state, and says what is its parent', [(n['name'], n['kind'], n['state'], n['parents']) for n in g['nodes']],
+          [('Database', 'SQLInstance', 'done', []), ('App', 'Deployment', 'waiting', ['t:db'])])
+    check('topology: the declared graph wins over the references of the same objects', run('graphOf(.o; .r)', {'o': objs + [dep, cm], 'r': rows})['source'], 'topology')
+    for what, t in (('not JSON', 'nodes: [{id: a}]'), ('an edge to no node', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'zz'}]})),
+                    ('a repeated id', json.dumps({'nodes': [{'id': 'a'}, {'id': 'a'}], 'edges': []})), ('no nodes list', json.dumps({'edges': []})),
+                    ('over the node cap', json.dumps({'nodes': [{'id': f'n{i}'} for i in range(61)], 'edges': []})),
+                    ('over the edge cap', json.dumps({'nodes': [{'id': 'a'}], 'edges': [{'from': 'a', 'to': 'a'}] * 201}))):
+        g = run('graphOf(.o; .r)', {'o': [obj('ConfigMap', 'topo', topo=t)], 'r': []})
+        check(f'topology invalid ({what}): no graph and a notice, never a half-true one', (g['nodes'], g['edges'], g['notice']), ([], [], 'invalid'))
+    # The widgets over the chart's own render.
+    with tempfile.TemporaryDirectory() as tmp:
+        import shutil
+        c = os.path.join(tmp, 'c')
+        shutil.copytree(os.path.join(os.path.dirname(HERE), 'helm', 'compositions-page'), c)
+        m = os.path.join(c, 'Chart.yaml')
+        txt = open(m).read().replace('CHART_VERSION', '0.0.0')
+        open(m, 'w').write(txt)
+        docs = [d for d in yaml.safe_load_all(subprocess.run(['helm', 'template', 't', c], capture_output=True, text=True, check=True).stdout) if d]
+
+    def prog(kind, name, path):
+        d = next(x for x in docs if x.get('kind') == kind and x['metadata']['name'] == name)
+        e = next(t['expression'] for t in d['spec']['widgetDataTemplate'] if t['forPath'] == path)
+        return e.strip().removeprefix('${').removesuffix('}').strip()
+    graph = {'source': 'refs', 'notice': '', 'edges': [], 'nodes': [{'uid': 'g:a', 'kind': 'Deployment', 'name': 'api', 'namespace': 'ns', 'label': '', 'state': 'done', 'exception': 'NotReady', 'parents': ['g:b']},
+                                                          {'uid': 'g:b', 'kind': 'ConfigMap', 'name': 'cfg', 'namespace': 'ns', 'label': '', 'state': 'waiting', 'exception': '', 'parents': []}]}
+    fc = run(prog('FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'graph': graph}, body='')
+    check('flowchart: one node per graph node, its parents as parentRefs, an exception only where there is one',
+          [(n['uid'], n['kind'], n['state'], [p['uid'] for p in n['parentRefs']], n.get('exception')) for n in fc],
+          [('g:a', 'Deployment', 'done', ['g:b'], {'label': 'NotReady'}), ('g:b', 'ConfigMap', 'waiting', [], None)])
+    check('flowchart: no graph, no nodes', run(prog('FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'graph': None}, body=''), [])
+    rw = lambda g: [i['resourceRefId'] for i in run(prog('Row', 'composition-detail-graph-row', 'items'), {'graph': g}, body='')]  # noqa: E731
+    check('row: the card only with something to say (nodes, or a refused topology); a null graph draws nothing', (rw(graph), rw(None), rw({'notice': 'invalid', 'nodes': []}), rw({'notice': '', 'nodes': []})),
+          (['card-composition-detail-resources-graph'], [], ['card-composition-detail-resources-graph'], []))
+    nt = lambda g: run(prog('Paragraph', 'composition-detail-resources-graph-note', 'textKey'), {'graph': g}, body='')  # noqa: E731
+    check('note: declared, references, refused', (nt({'source': 'topology'}), nt({'source': 'refs'}), nt({'source': 'topology', 'notice': 'invalid'})),
+          ('app.compositions.resources-graph.declared', 'app.compositions.resources-graph.references', 'app.compositions.resources-graph.invalid'))
+    print(f'composition graph: {bad} failure(s)')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

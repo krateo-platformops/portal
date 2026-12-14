@@ -88,7 +88,8 @@ spec:
             | ( { _meta: true, _cn: $cn, _cns: $cns, _capi: ($comp.apiVersion // ""), _ckind: ($comp.kind // ""),
                   _st: ({ conditions: ($comp.status.conditions // []), workloadHealthy: $comp.status.workloadHealthy, url: $comp.status.url, urlLabel: $comp.status.urlLabel,
                           unrefreshedFields: $comp.status.unrefreshedFields, installRecovery: $comp.status.installRecovery, installFailures: $comp.status.installFailures,
-                          healthyChildrenCount: $comp.status.healthyChildrenCount, managedChildrenCount: $comp.status.managedChildrenCount }
+                          healthyChildrenCount: $comp.status.healthyChildrenCount, managedChildrenCount: $comp.status.managedChildrenCount,
+                          times: { accepted: ($comp.metadata.creationTimestamp // ""), installing: ($comp.status.firstInstallStartedTime // ""), installed: ($comp.status.firstInstalledTime // ""), ready: ($comp.status.firstReadyTime // "") } }
                         + (if (($comp.status // {}) | has("managed")) then { managed: [] } else {} end)) },
                 ( ($comp.status.managed // [])[]
             | . as $m
@@ -184,10 +185,16 @@ spec:
       {{/* gen/ogen and counts are what core-provider's classifyChildEval reads besides conditions and */}}
       {{/* phase: the generations for staleCondition, the replica counts for workloadReady, the Job */}}
       {{/* counts for jobReady. Each `?` keeps a kind whose spec/status is not an object from erroring. */}}
+      {{/* The graph (compositions.graphDefs, _graph.tpl): each object also says what it names (refs: the generic walker's candidates, bounded), whether it is the
+           declared topology ConfigMap (topo: its topology.yaml text) and which topology node it belongs to (tnode). */}}
       filter: >
+        {{- include "compositions.graphDefs" . | nindent 8 }}
         [ (.resources // .)
           | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")
           | { rkind: (.kind // ""), rapi: (.apiVersion // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
+              refs: refCandidates,
+              topo: (if (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true") then ((.data? // {})["topology.yaml"] // null) else null end),
+              tnode: ((.metadata.annotations? // {})["krateo.io/topology-node"] // null),
               gen: (.metadata.generation? // 0), ogen: (.status.observedGeneration? // null),
               deletionTimestamp: (.metadata.deletionTimestamp? // null),
               counts: { replicas: (.spec.replicas? // null), readyReplicas: (.status.readyReplicas? // null),
@@ -227,6 +234,7 @@ spec:
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "compositions.pickComposition" . | nindent 4 }}
+    {{- include "compositions.graphDefs" . | nindent 4 }}
     {{/* The group of an apiVersion: "v1" is the core group. */}}
     def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
     (.name) as $n | (.namespace) as $ns
@@ -549,10 +557,16 @@ spec:
     | (metaOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))) as $meta
     | ((first($rows[] | select(.workload != null and .workload.ready < .workload.desired) | {kind, name, ready: .workload.ready, desired: .workload.desired})) // null) as $lagging
     | (if $meta == null then null else ({status: $meta._st} | compositionRollout(if $total > 0 then {ready: $healthy, total: $total, lagging: $lagging} else null end)) end) as $rollout
+    {{/* WHEN EACH STAGE FIRST HAPPENED, from the composition's own fields (core-provider): Accepted is its creation time, Installing, Installed and Ready are
+         status.firstInstallStartedTime, firstInstalledTime and firstReadyTime. The first two are absent on a composition older than core-provider's tracking: the
+         stage then has no time and the page says so ("before tracking"), never an invented one. */}}
+    | (if $rollout == null then null else ($rollout | .stages |= map(. as $s | . + { at: (($meta._st.times // {})[$s.key] // "") })) end) as $rollout
     | {
         rollout: $rollout,
         failure: (if $meta == null then null else ({status: $meta._st} | compositionFailure) end),
         resources: $rows,
+        {{/* The graph, or null (nothing true to draw): see _graph.tpl. Reads only what this page already read, as the caller. */}}
+        graph: graphOf($fetched; $rows),
         total: $total,
         healthyCount: $healthy,
         unreadCount: (($rows | length) - $total),

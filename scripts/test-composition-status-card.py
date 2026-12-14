@@ -198,11 +198,29 @@ def main():
     check('card, a remote composition: no rollout block (its children are not here)', 'rollout' in ids(items, dict(base, rollout={'phase': 'installing'}, cluster={'name': 'spoke', 'hub': False})), False)
     check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:3], ['rollout', 'failure-label', 'failure'])
     check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
+    check('card, failed: what the chart creates is said; not for a Ready or converging one', ('creates' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'x'})), 'creates' in ids(items, dict(base, rollout={'phase': 'ready'})),
+          'creates' in ids(items, dict(base, rollout={'phase': 'converging'}))), (True, False, False))
+    ck = lambda d: run(program(docs, 'Paragraph', 'composition-detail-creates', 'textKey'), d)  # noqa: E731
+    cp = lambda d: run(program(docs, 'Paragraph', 'composition-detail-creates', 'textParams'), d)  # noqa: E731
+    known = {'creates': {'known': True, 'total': 3, 'existing': 1, 'items': [{'count': 1, 'group': 'apps', 'kind': 'Deployment'}, {'count': 2, 'group': '', 'kind': 'Service'}]}}
+    check('creates: known says how many, how many exist, and the list; unknown says so and is never zero', (ck(known), cp(known), ck({'creates': {'known': False}}), cp({'creates': {'known': False}})),
+          ('app.compositions.creates.known', {'total': 3, 'existing': 1, 'list': '1 apps/Deployment, 2 Service'}, 'app.compositions.creates.unknown', {}))
     steps = program(docs, 'Steps', 'composition-detail-rollout-steps', 'items')
     cur = program(docs, 'Steps', 'composition-detail-rollout-steps', 'current')
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
               {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
     LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+    # STAGE TIMES (core-provider: creationTimestamp, firstInstallStartedTime, firstInstalledTime, firstReadyTime). A stage with a time says it as a token the browser
+    # writes; a finished stage with none (a composition older than the tracking) says "before tracking", never an invented time; the first stage is always dated.
+    T = '2026-12-03T10:12:00Z'
+    timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
+    got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
+    check('stage times: a dated stage carries its time as a token', [(g.get('descriptionKey'), g.get('descriptionParams')) for g in (got[0], got[2], got[3])],
+          [('app.compositions.rollout.stage-at', {'at': '{date:' + T + '}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:17:00Z}'}), ('app.compositions.rollout.stage-at', {'at': '{date:2026-12-03T10:19:00Z}'})])
+    check('stage times: a finished stage with no time says before tracking, never a time', (got[1].get('descriptionKey'), got[1].get('description')), ('app.compositions.rollout.before-tracking', 'before tracking'))
+    check('stage times: a stage not reached has no line', 'descriptionKey' in run(steps, {'rollout': {'stages': [dict(STAGES[0], at=T), dict(STAGES[1], state='pending', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')], 'resources': None, 'lagging': None}})[1], False)
+    lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
+    check('stage times: the lagging workload line is not overwritten by a time', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
     check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
           ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),

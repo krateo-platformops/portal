@@ -1225,6 +1225,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-values.py
           python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-graph.py
 
       # A composition's conditions are coloured by what they mean (a pause is gray on both rows, a
       # converging Ready=False orange), and a paused composition's Conditions card leads with the
