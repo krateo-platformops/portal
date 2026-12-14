@@ -56,7 +56,7 @@ DISCOVERED = [{'group': 'core.krateo.io', 'kind': 'CompositionDefinition', 'plur
 RESOLVED = '/resources/krateo-system/core.krateo.io/v1alpha1/compositiondefinitions/cd1'
 BASE = ['/resources/demo-system/apps/v1/deployments/dep1',
         '/resources/demo-system/core/v1/pods/pod1',
-        '/compositions/demo-system/es1']
+        '/compositions/demo-system/es1?apiVersion=composition.krateo.io%2Fv0-1-0&kind=EventSite']
 
 # shape of `.apiresources` -> the routes the five events must produce
 CASES = {

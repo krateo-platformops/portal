@@ -5,32 +5,57 @@
 namespace: krateo-public
 
 # @schema
-# description: The request form's per-installation legal copy — who processes the requester's details, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text; the defaults are the approved copy for Krateo's own installation.
+# description: The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the form says a generic sentence (translated, with `operator` and `service` filled in). An installation whose legal text must be verbatim sets, per label, a string (`processingConsent`, `newsletterConsent`: every language) or a map of locale to text (`processingConsentI18n`, `newsletterConsentI18n`): a non-empty map wins over its string, and a set text is shown as written.
 # type: object
 # @schema
 requestAccess:
   # @schema
-  # description: The label of the REQUIRED processing-consent checkbox. Name the data controller and what the details are used for. When it contains `privacyPolicy.text`, that phrase becomes the link.
+  # description: Who processes the requester's details (the data controller), as it reads inside the consent sentence: "I agree that <operator> processes the details in this form ...". A name, or a phrase such as the default. Used only while `processingConsent` and `newsletterConsent` are not set.
   # type: string
   # @schema
-  processingConsent: "I agree that Krateo S.r.l. processes the details in this form to review my request for access to the Krateo demo control plane, to create my account if it’s approved, and to contact me about it. See the privacy policy."
+  operator: the operator of this platform
+  # @schema
+  # description: What the requester is asking access to, as it reads inside the consent sentence: "... my request for access to <service>". Used only while `processingConsent` is not set.
+  # type: string
+  # @schema
+  service: this platform
+  # @schema
+  # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. A single text for every language. Ignored while `processingConsentI18n` is set.
+  # type: string
+  # @schema
+  processingConsent: ""
+  # @schema
+  # description: The processing-consent label per language, when the installation's legal text must be verbatim in each: an object of locale to text (for example `en` and `it`). The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `processingConsent`; they are not merged.
+  # type: object
+  # @schema
+  processingConsentI18n: {}
   # @schema
   # description: The privacy policy linked from the processing-consent label.
   # type: object
   # @schema
   privacyPolicy:
     # @schema
-    # description: The phrase of `processingConsent` that becomes the link (its first occurrence). When the label does not contain it, the link follows the label.
+    # description: The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.
     # type: string
     # @schema
     text: privacy policy
+    # @schema
+    # description: The link phrase per language, matching the phrase inside each language of the consent label: an object of locale to phrase. The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `text`.
+    # type: object
+    # @schema
+    textI18n: {}
     # @schema
     # description: The privacy policy's address, an http(s) URL. Opened in a new tab.
     # type: string
     # @schema
     url: https://agentiko.eu/privacy-policy/
   # @schema
-  # description: The label of the OPTIONAL newsletter checkbox.
+  # description: The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated. A single text for every language. Ignored while `newsletterConsentI18n` is set.
   # type: string
   # @schema
-  newsletterConsent: Send me occasional news about Krateo and Agentiko. I can unsubscribe at any time.
+  newsletterConsent: ""
+  # @schema
+  # description: The newsletter label per language: an object of locale to text. The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `newsletterConsent`; they are not merged.
+  # type: object
+  # @schema
+  newsletterConsentI18n: {}

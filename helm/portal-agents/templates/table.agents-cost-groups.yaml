@@ -25,7 +25,7 @@ spec:
   - forPath: columns
     expression: '${ [ {valueKey:"name",title:"Group"}, {valueKey:"members",title:"Users"}, {valueKey:"calls",title:"Calls"}, {valueKey:"spend",title:"Spend ($)"}, {valueKey:"share",title:"Share (%)"} ] }'
   - forPath: dataSource
-    expression: '${ [ (.groups // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"members",kind:"jsonSchemaType",type:"string",stringValue:(.members // "")}, {valueKey:"calls",kind:"jsonSchemaType",type:"string",stringValue:(.calls // "")}, {valueKey:"spend",kind:"jsonSchemaType",type:"string",stringValue:(.spend // "")}, {valueKey:"share",kind:"jsonSchemaType",type:"string",stringValue:(.share // "")} ] ] }'
+    expression: '${ [ (.groups // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"members",kind:"jsonSchemaType",type:"string",stringValue:(.members // "")}, {valueKey:"calls",kind:"jsonSchemaType",type:"string",stringValue:(.calls // "")}, (if ((.spend // "") | test("^[0-9]+(\\.[0-9]+)?$")) then {valueKey:"spend",kind:"jsonSchemaType",type:"string",stringValue:.spend} else {valueKey:"spend",kind:"jsonSchemaType",type:"number"} end), (if ((.share // "") | test("^[0-9]+(\\.[0-9]+)?$")) then {valueKey:"share",kind:"jsonSchemaType",type:"string",stringValue:.share} else {valueKey:"share",kind:"jsonSchemaType",type:"number"} end) ] ] }'
   apiRef:
     name: agents-cost
     namespace: {{ $.Values.namespace }}

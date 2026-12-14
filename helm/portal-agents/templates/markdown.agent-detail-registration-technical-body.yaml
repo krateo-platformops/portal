@@ -1,0 +1,22 @@
+{{/* Body of collapse.agent-detail-registration-technical: restaction.agent-detail's .registration.technical, */}}
+{{/* computed server-side (the widget places the string and nothing else). */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-registration-technical-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): the route params this widget's resolution varies by. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    markdown: ""
+  widgetDataTemplate:
+  - forPath: markdown
+    expression: '${ (.registration // {}).technical // "" }'
+  resourcesRefs:
+    items: []

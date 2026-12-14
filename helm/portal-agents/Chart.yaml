@@ -42,12 +42,13 @@ annotations:
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
   # floor below it would let the apiserver prune them. Raised from >= 1.8.117; lint-pinned-crds checks the floor admits what the chart ships.
-  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  # 1.8.200: the token card line is a Paragraph with computed `textKey` + `textParams`; frontend-crds admits `textParams` from 1.8.200.
+  krateo.io/requires-frontend-crd: ">= 1.8.200"
   # PLACEHOLDER, to be set to the frontend release that ships the app.agents.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
-  krateo.io/requires-frontend: ">= 1.8.199"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.agents.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar entry's own name (app.agents.nav.label, the page root's krateo.io/nav-label-key) is in the catalog from 1.8.198; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
+  krateo.io/requires-frontend: ">= 1.8.206"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.agents.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar entry's own name (app.agents.nav.label, the page root's krateo.io/nav-label-key) is in the catalog from 1.8.198; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199; the reworked /agents/new, agent-detail and Topology copy (app.agents.create.intro and its siblings, app.agents.detail.technical-details, app.agents.topology.heading) is in the catalog from 1.8.206, and a frontend before it shows the English literal; 1.8.206: the token card line and the gateway notice Alert (app.agents.token-none.*, app.agents.gateway-notice.*) are named by catalog key, in the catalog from 1.8.206; below it those lines are blank or show their English literal"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"

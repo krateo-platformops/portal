@@ -370,6 +370,13 @@ def check_portal_card_is_read_from_the_portal_and_frontend_compositions():
     got = rows(read({**ALL, 'frontend': off}), 'portal')
     expect(f, 'switched', {k: got[k] for k in ('Agentiko', 'Voice input', 'Live refresh', 'Change provenance')},
            {'Agentiko': 'Off', 'Voice input': 'On', 'Live refresh': 'Off', 'Change provenance': 'Off'})
+    # Both key families, in the frontend's order: AGENTIKO_ wins when present (an empty string is present), else AUTOPILOT_.
+    fam = lambda cfg: (lambda g: (g['Agentiko'], g['Voice input']))(rows(read({**ALL, 'frontend': comp({'config': cfg})}), 'portal'))
+    expect(f, 'AGENTIKO_ keys alone', fam({'AGENTIKO_API_BASE_URL': 'https://gw.example', 'AGENTIKO_VOICE_TRANSCRIBE_URL': 'https://gw.example/stt'}), ('On', 'On'))
+    expect(f, 'AGENTIKO_AVAILABLE false switches it off', fam({'AGENTIKO_API_BASE_URL': 'https://gw.example', 'AGENTIKO_AVAILABLE': 'false'}), ('Off', 'Off'))
+    expect(f, 'AUTOPILOT_ keys alone still read', fam({'AUTOPILOT_API_BASE_URL': 'https://gw.example', 'AUTOPILOT_VOICE_TRANSCRIBE_URL': 'https://gw.example/stt'}), ('On', 'On'))
+    expect(f, 'both: AGENTIKO_ wins (an empty endpoint is present, so Off)', fam({'AGENTIKO_API_BASE_URL': '', 'AUTOPILOT_API_BASE_URL': 'https://old.example'}), ('Off', 'Off'))
+    expect(f, 'both: AGENTIKO_ available wins over AUTOPILOT_ false', fam({'AGENTIKO_AVAILABLE': 'true', 'AUTOPILOT_AVAILABLE': 'false', 'AGENTIKO_API_BASE_URL': 'https://gw.example'})[0], 'On')
     # Live refresh and provenance are ON unless switched off: an unset key is the default, on.
     got = rows(read({**ALL, 'frontend': comp({'config': {}})}), 'portal')
     expect(f, 'unset keys are the defaults', (got['Live refresh'], got['Change provenance'], got['Agentiko']), ('On', 'On', 'Off'))
@@ -732,6 +739,15 @@ def check_the_language_card_follows_the_read_and_sits_under_the_theme():
     expect(f, 'the audit link', CHART.get('Markdown', 'settings-language-audit-link')['spec']['widgetData']['markdown'], '[**Audit trail →**](/audit)')
     expect(f, 'the intro copy', CHART.get('Paragraph', 'settings-language-intro')['spec']['widgetData']['text'],
            'The language everyone on this Platform sees until they choose their own. People change theirs from the account menu. Changes are recorded in the audit trail.')
+    # One signal with the account menu: user-locale's `available` (the menu's switcher is on only when it is true).
+    intro = CHART.get('Paragraph', 'settings-language-intro')['spec']
+    expect(f, 'the intro reads the shell\'s own user-locale, as the caller (the menu\'s signal)',
+           (intro['apiRef']['name'], intro.get('identityContext')), ('user-locale', ['username']))
+    key = lambda out: tbi.resolved_widget(CHART, 'Paragraph', 'settings-language-intro', out, {}, 'language intro')['spec']['widgetData']['textKey']
+    expect(f, 'personal choice available: people change theirs from the menu', key({'state': 'ready', 'available': True}), 'app.settings.language.intro')
+    for state in ('disabled', 'unreadable', 'anonymous'):
+        expect(f, f'no personal store ({state}): the shared sentence, as the menu says it is off', key({'state': state, 'available': False}), 'app.settings.language.intro-shared')
+    expect(f, 'a read that answered nothing is the shared sentence too (the menu\'s switcher is off with no read)', key({}), 'app.settings.language.intro-shared')
     flex = CHART.get('Flex', 'settings-language-failed')['spec']
     expect(f, 'the failure is an Alert and the Theme\'s Try again', sorted(r['resource'] for r in flex['resourcesRefs']['items']), ['alerts', 'buttons'])
     expect(f, 'it says why the form is hidden', 'hidden to avoid saving over it' in CHART.get('Alert', 'settings-language-failed-alert')['spec']['widgetData']['description'], True)

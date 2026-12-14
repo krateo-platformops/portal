@@ -25,6 +25,9 @@
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning"
+    ],
+    "Table/dashboard-tenants-table dataSource": [
+      "app.dashboard.tenants.quota-unreadable"
     ]
   },
   "fields": {
@@ -37,6 +40,9 @@
     },
     "Button/dashboard-customize-reset": {
       "label": "app.dashboard.customize.reset"
+    },
+    "Button/dashboard-tenants-more": {
+      "label": "app.dashboard.tenants.more"
     },
     "Card/dashboard-capacity": {
       "extra": "app.dashboard.capacity.extra",
@@ -66,7 +72,9 @@
       "title": "app.dashboard.recent.title"
     },
     "Card/dashboard-tenants-card": {
-      "title": "app.dashboard.tenants.title"
+      "extra": "app.dashboard.tenants.summary",
+      "title": "app.dashboard.tenants.title",
+      "tooltip": "app.dashboard.tenants.footnote"
     },
     "Flex/dashboard-filter-bar": {
       "ariaLabel": "app.dashboard.filter-bar.aria"

@@ -1,6 +1,7 @@
 {{/* The object's status.conditions — a state-coloured dot + type + status/reason. Off */}}
 {{/* resource-detail. hideWhenEmpty: kinds with no conditions (ConfigMap, Service, most core */}}
-{{/* objects) render NOTHING here — the card wrapper hides too (honest graceful degradation). */}}
+{{/* objects) render NOTHING here — the page leaves the card out (card.resource-detail-conditions, which
+     carries the "Conditions" title; honest graceful degradation). */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,8 +19,6 @@ spec:
     itemLayout: horizontal
     split: false
     hideWhenEmpty: true
-    header: Conditions
-    headerKey: app.resources.conditions.header
     itemTemplate:
       iconVariant: dot
       color:

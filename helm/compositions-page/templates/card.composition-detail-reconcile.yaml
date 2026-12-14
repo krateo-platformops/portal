@@ -10,7 +10,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     title: Reconcile activity
     titleKey: app.compositions.reconcile.activity-title

@@ -137,15 +137,15 @@ def ask_checks(docs, failures):
     check('list, none registered -> says so', prompt.startswith('No cluster is registered on this platform yet.'), True)
     # A FAILED READ IS NOT AN EMPTY REGISTRY.
     failed = run(None, cds, {'targetsError': [{'code': 403, 'message': 'kubernetestargets is forbidden'}]})
-    check('list, failed read -> failed', (failed['failed'], failed['readError']), (True, 'kubernetestargets is forbidden'))
+    check('list, failed read -> failed', (failed['failed'], failed['readError']), (True, 'access was denied'))
     _, prompt = ask(failed['askHref'])
     check('list, failed read -> asks about the error', prompt,
-          'The cluster registry could not be read (kubernetestargets is forbidden). Explain what that error '
+          'The cluster registry could not be read (access was denied). Explain what that error '
           'means and what an administrator has to fix.')
     # The roll-up half failing is stated, not hidden: health then comes from the probe alone.
     _, prompt = ask(run(fleet, None, {'compdefsError': 'timeout'})['askHref'])
     check('list, compdefs failed -> stated', prompt.endswith(
-        'The blueprints that target them could not be read (timeout), so each cluster\'s health here comes '
+        'The blueprints that target them could not be read (the read timed out), so each cluster\'s health here comes '
         'from its own probe alone.'), True)
     many = [target(f'c{i}', 'Down', probe='2026-11-11T00:00:00Z') for i in range(10)]
     _, prompt = ask(run(many, [])['askHref'])

@@ -18,7 +18,6 @@ spec:
     titleKey: app.access-requests.people.waiting-title
     headerLeft: Oldest first. Match the client ID with the client_id= in the address openclaw mcp login printed. The name is whatever the client sent; it proves nothing.
     headerLeftKey: app.access-requests.clients.waiting-help
-    extra: ""
     variant: outlined
     allowedResources:
     - tables
@@ -26,8 +25,8 @@ spec:
     items:
     - resourceRefId: agent-clients-waiting
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.waitingCount // 0) | tostring }'
+  - forPath: titleParams
+    expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
     expression: '${ [ (if (.waitingCount // 0) == 0 then { resourceRefId: "agent-clients-none-waiting" } else { resourceRefId: "agent-clients-waiting" } end) ] + (if (.observingCount // 0) > 0 then [ { resourceRefId: "agent-clients-observing" } ] else [] end) }'
   resourcesRefs:

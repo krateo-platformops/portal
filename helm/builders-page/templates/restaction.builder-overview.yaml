@@ -52,13 +52,16 @@ spec:
     {{- include "builders.myDraftsApi" $ | nindent 4 }}
     {{- include (printf "builders.%sApi" $b.source) $ | nindent 4 }}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     ({{ toJson (dict "key" $key "draftKind" $b.draftKind "route" $b.route "noun" $b.noun "live" $b.live "title" $b.title "tiles" $b.tiles "views" ($b.views | default list) "colors" (include "builders.stateColors" $ | fromYaml)) }}) as $cfg
     # A FAILED READ IS NOT AN EMPTY BUILDER. continueOnError plus `// []` turns a refused or failed
     # list into zero rows; the figures say "could not be read" instead (as /incidents does). Only the
     # reads the rows come from, and never a 404: no CRD (no git-provider, no sandbox) is "none".
     | def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // .error // tojson) else tostring end;
-      ([ to_entries[] | select((.key | IN("recordsError", "publishesError", "prsError")) and .value != null)
-         | .value | errtext | select(. != "" and (test("404|not ?found"; "i") | not)) ] | unique | join("; ")) as $readErr
+      ([ to_entries[] | select((.key | IN("recordsError", "publishesError", "prsError")) and .value != null and .value != [] and .value != "")
+         | .value | select(readCauseKind != "notfound") ]) as $bad
+    | ($bad | errCause) as $readErr
+    | ($bad | errCause) as $readCause
     | ($readErr != "") as $unread
     | (
     {{- include "builders.myDraftsFilter" $ | nindent 4 }}
@@ -307,7 +310,7 @@ spec:
         waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
                   | map({ name, why: (.label + " · {age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
-                    elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + ($readErr | clean | if . == "" then "no detail given" else . end) + "). Reload the page, or ask an administrator for access."
+                    elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + $readCause + "). Reload the page, or ask an administrator for access."
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."
                     elif $counts.all == 0 then "Nothing has been built with the " + $cfg.title + " yet, and you have no draft. Start one with the button above: it is saved as you work."
                     elif $state == "attention" then "Nothing needs you: no failed publish, no step waiting, no draft. All shows every " + $cfg.noun + "."

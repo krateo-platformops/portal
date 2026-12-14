@@ -220,6 +220,7 @@ spec:
       filter: >
         {allowed: (.mayCreate.status.allowed == true), evaluated: ((.mayCreate.status // null) != null)}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{- include "portal.blueprintContentsDefs" . | nindent 4 }}
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
@@ -273,7 +274,8 @@ spec:
              ready: ([ .status.conditions[]? | select(.type == "Ready") ][0].status // "Unknown"),
              synced: ([ .status.conditions[]? | select(.type == "Synced") ][0].status // "Unknown"),
              created: (.metadata.creationTimestamp // ""),
-             navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")),
+             navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
+                       + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
              readyColor: $state }
        ] | sort_by(.created) | reverse) as $comps
@@ -288,9 +290,7 @@ spec:
     # read, which is "Contents not available" here; "not installed" is only the marketplace's case.
     | ($d | blueprintContents($cur)) as $contents
     | (($d.metadata.name // "") != "") as $found
-    | ((.compsError // null) | if . == null or . == [] or . == "" then ""
-        else ((if type == "array" then .[0] else . end) | if type == "object" then (.message // .reason // tojson) elif type == "string" then . else tojson end
-              | if length > 200 then .[0:199] + "…" else . end) end) as $compsError
+    | ((.compsError // null) | errCause) as $compsError
     | ([ $comps[] | select(.readyLabel != "Ready") ] | length) as $notReady
     | ($d.metadata.name // $n) as $bpName
     | ($d.metadata.namespace // $ns) as $bpNs

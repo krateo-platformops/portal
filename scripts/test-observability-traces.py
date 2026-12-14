@@ -674,14 +674,15 @@ def check_filter_chips_keep_the_tab_and_the_other_filters(c):
     expect(p, 'an active value outside the top 12 keeps its chip', (rare[-1]['label'], rare[-1]['active']), ('krateo-bff', True))
     bad = tbi.widget(c, 'Listy', 'obs-traces-service-chips', 'dataSource', facets, {'traceService': "x' OR 1=1"})
     expect(p, 'a refused value gets no chip', [x['label'] for x in bad], ['All', 'agentgateway', 'snowplow', 'composition-dynamic-controller'])
-    # The time range is the page's (obs-range-chips, above the tabs): it keeps the Traces filters.
-    rng = tbi.resolved_widget(c, 'Listy', 'obs-range-chips', {}, ex, 'range chips')['spec']['widgetData']['dataSource']
-    expect(p, 'range chips', [(x['label'], x['active']) for x in rng], [('1h', False), ('6h', True), ('24h', False), ('7d', False)])
-    expect(p, 'a range chip route keeps the Traces filters', rng[3]['route'], '/observability?range=7d&projects=team-a&traceUser=admin')
+    # The time range is the page's (obs-range, a Segmented above the tabs): it writes only ?range=, so the Traces
+    # filters stay on the address, and the Traces widgets are keyed on `range` to be re-read when it changes.
+    rng = c.get('Segmented', 'obs-range')['spec']['widgetData']
+    expect(p, 'range options', [o['value'] for o in rng['options']], ['1h', '6h', '24h', '7d'])
+    expect(p, 'the range writes ?range=', (rng['queryParam'], rng['defaultValue']), ('range', '24h'))
     st = tbi.resolved_widget(c, 'Listy', 'obs-traces-status-chips', {}, {'traceStatus': 'Error'}, 'status chips')['spec']['widgetData']['dataSource']
     expect(p, 'status chips', [(x['label'], x['active']) for x in st], [('All', False), ('Error', True), ('OK', False), ('Unset', False)])
     expect(p, 'a status chip route', st[2]['route'], '/observability?range=24h&traceStatus=Ok&tab=Traces')
-    for kind, name in [('Listy', 'obs-range-chips'), ('Listy', 'obs-traces-status-chips')]:
+    for kind, name in [('Listy', 'obs-traces-status-chips')]:
         tbi.resolved_widget(c, kind, name, {}, {}, f'{name} (no extras)')
     _, _, empty = resolve(c, 'obs-trace-facets', {}, {})
     tbi.resolved_widget(c, 'Listy', 'obs-traces-service-chips', empty, {}, 'service chips (ClickHouse down)')
@@ -957,11 +958,11 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                prompt.endswith('). Explain what that means and what to check.'), True)
         expect(p, f'failed ({label}): the figures do not count zero',
                [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:3], ['could not be read'] * 3)
-    # The error text, as snowplow puts it under the errorKey, is named in the prompt (cut at 300).
+    # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                        {'range': '24h', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
     expect(p, 'failed: the error is named', ask_of(timed_out['askHref']),
-           ('/observability?range=24h', 'The telemetry for this page could not be read (context deadline exceeded). '
+           ('/observability?range=24h', 'The telemetry for this page could not be read (the read timed out). '
             'Explain what that means and what to check.'))
     # And as snowplow ACTUALLY stores it: a list, one item per failure, each a message or a
     # Status-shaped object (resolve.go accumulateErrorKey). The message is quoted, not the list.
@@ -969,7 +970,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                          ('[Status]', [{'kind': 'Status', 'code': 500, 'message': 'context deadline exceeded'}])):
         listed = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                         {'range': '24h', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
-        expect(p, f'failed: errorKey {shape} -> the message, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
+        expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
     expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['1495', '10'])
 
@@ -1033,6 +1034,41 @@ def check_trace_ask_agentiko(c):
     expect(p, 'button keyExtras', btn['spec']['keyExtras'], ['traceId'])
     hdr = c.get('PageHeader', 'trace-detail-page-header')['spec']
     expect(p, 'header items', [i['resourceRefId'] for i in hdr['widgetData']['items']], ['trace-detail-ask-agentiko'])
+    return p
+
+
+def check_component_events_empty(c):
+    """Audit finding 52 — the component page's Events card never draws the list's bare antd "No data".
+
+    With events it lists them; with none it says why it is empty (a paragraph); when the events could not be
+    read it says so as a warning, never as "no events"."""
+    p = []
+    dep = {'metadata': {'name': 'snowplow', 'namespace': RELEASE_NS},
+           'spec': {'replicas': 1, 'selector': {'matchLabels': {'app': 'snowplow'}}, 'template': {'spec': {'containers': [{'image': 'x'}]}}},
+           'status': {'readyReplicas': 1}}
+    pods = {'items': []}
+    ev = {'items': [{'type': 'Warning', 'reason': 'BackOff', 'message': 'Back-off restarting failed container',
+                     'involvedObject': {'kind': 'Deployment', 'name': 'snowplow'}, 'lastTimestamp': '2026-12-13T10:00:00Z'}]}
+
+    def card(out):
+        wd = tbi.resolved_widget(c, 'Card', 'card-component-detail-events', out, {'name': 'snowplow'}, 'component events card')['spec']['widgetData']
+        return [i['resourceRefId'] for i in wd['items']]
+
+    def text(out):
+        wd = tbi.resolved_widget(c, 'Paragraph', 'component-detail-events-empty', out, {'name': 'snowplow'}, 'component events empty')['spec']['widgetData']
+        return wd['text'], wd['type']
+    _, _, some = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods, 'events': ev})
+    expect(p, 'events: the list', card(some), ['list-component-detail-events'])
+    expect(p, 'events: not flagged failed', some['eventsFailed'], False)
+    _, _, none = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods, 'events': {'items': []}})
+    expect(p, 'none: the explained paragraph, not the list', card(none), ['component-detail-events-empty'])
+    expect(p, 'none: it says why, plainly', text(none),
+           ('No recent events for this component. Kubernetes keeps events for about an hour, so a component that has been quiet for a while shows none.',
+            'secondary'))
+    _, _, unread = resolve(c, 'component-detail', {'name': 'snowplow'}, {'dep': dep, 'pods': pods})
+    expect(p, 'unread: the paragraph, flagged', (card(unread), unread['eventsFailed']), (['component-detail-events-empty'], True))
+    expect(p, 'unread: a warning that says so, never "no events"', text(unread),
+           ('The events could not be read, so none are listed here. Your account may not be allowed to list events in this namespace.', 'warning'))
     return p
 
 
@@ -1108,6 +1144,7 @@ def main():
          lambda: check_page_ask_agentiko_reads_the_digest(c, with_console)),
         ('Ask Agentiko: the trace page', lambda: check_trace_ask_agentiko(c)),
         ('Ask Agentiko: the component page', lambda: check_component_ask_agentiko(c)),
+        ('The component page Events card says why it is empty', lambda: check_component_events_empty(c)),
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored_widgets_validate(c, with_console, crds_dir)))

@@ -1,0 +1,25 @@
+{{/* ONE CALM LINE for a composition that is being created or updated, from the shared rollout projection's headline
+     (portal.compositionRollout: "Installed, 1 of 2 resources ready"): a catalog message with its counts, the tone secondary, never the
+     failure styling. The reason and the Ready message are for a composition that FAILED, and only then. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-headline
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .rollout.headlineKey // "app.compositions.rollout.ready" }'
+    - forPath: textParams
+      expression: '${ .rollout.headlineParams // {} }'
+  resourcesRefs:
+    items: []

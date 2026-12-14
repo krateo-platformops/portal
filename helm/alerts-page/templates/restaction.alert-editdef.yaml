@@ -51,6 +51,7 @@ spec:
   {{/* LITERAL block (|), NOT folded (>): the filter carries `#` comments; folding joins lines with */}}
   {{/* spaces so a `#` would swallow the jq after it. `|` preserves newlines so comments terminate. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     "v1alpha1" as $ver
     | (.name // "") as $n
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
@@ -65,7 +66,7 @@ spec:
         schemaSpec: ($spec // { type: "object",
                                 title: "The Alert schema could not be read",
                                 description: ("The alerts.observability.krateo.io definition did not answer, so there is no form to edit this Alert with. Reload the page; if it persists, the CRD is missing or your account cannot read it."
-                                              + (if (.crdError // null) == null then "" else " (" + (.crdError | if type == "array" then .[0] else . end | if type == "object" then (.message // tostring) else tostring end) + ")" end)) }),
+                                              + (if (.crdError // null) == null then "" else " (" + (.crdError | readCause) + ")" end)) }),
         propertiesToHide: [],
         # Pre-fill the form with the Alert's CURRENT spec.
         values: $curSpec,

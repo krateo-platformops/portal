@@ -73,5 +73,13 @@ for step in before['spec']['api']:
         step['filter'] = step['filter'].replace('(.extras.username)', '.username')
 posted, out = preview(before, 'admin')
 check('control: looked up by .username, the administrator has no group', out['groups'] == [] and not any(r['allowed'] for r in out['rows']), out)
+# Exception-only (P14): the table draws a Tag only for the row that is NOT allowed.
+tbl = [d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'access-preview'][0]
+tpl = [e for e in tbl['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+rows = tbi.jq(tpl.strip()[2:-1], {'available': True, 'rows': [
+    {'capability': 'View', 'scope': 'ns', 'allowed': True}, {'capability': 'Delete', 'scope': 'ns', 'allowed': False}]})
+cell = lambda row: [c for c in row if c['valueKey'] == 'allowed'][0]
+check('an allowed row is plain text, not a green tag', (cell(rows[0])['kind'], cell(rows[0])['stringValue'], 'color' in cell(rows[0])) == ('jsonSchemaType', 'Allowed', False), cell(rows[0]))
+check('only a row with no access is tagged, in red', (cell(rows[1])['kind'], cell(rows[1])['stringValue'], cell(rows[1])['color']) == ('tag', 'No access', 'red'), cell(rows[1]))
 print(f'access preview: {failures} failure(s)')
 sys.exit(failures)

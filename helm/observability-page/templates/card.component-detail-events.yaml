@@ -1,6 +1,8 @@
 {{/* "Events" card → recent k8s Events for this component (Deployment + its */}}
 {{/* ReplicaSets + its live pods), newest-first, capped at 20 by the RA. No */}}
-{{/* `extra` subtext — title alone. */}}
+{{/* `extra` subtext — title alone. When there is no event to list, or the events could not */}}
+{{/* be read, a sentence says which, in place of the list (paragraph.component-detail-events-empty): */}}
+{{/* the antd "No data" the list would draw says neither what is empty nor why. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,15 +13,30 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Events
     titleKey: app.observability.component.events
     titleVariant: eyebrow
     variant: outlined
+    allowedResources:
+      - listies
+      - paragraphs
     items:
       - resourceRefId: list-component-detail-events
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.eventsFailed // false) or ((.events // []) | length) == 0 then [ { resourceRefId: "component-detail-events-empty" } ] else [ { resourceRefId: "list-component-detail-events" } ] end }'
   resourcesRefs:
     items:
+      - id: component-detail-events-empty
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: component-detail-events-empty
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: list-component-detail-events
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-component-detail-events

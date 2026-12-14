@@ -18,9 +18,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Step 1 · Register
-    titleKey: app.blueprint-onboarding.register.card-title
-    titleVariant: eyebrow
+    {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
+         step on screen twice (audit #89). */}}
     variant: outlined
     allowedResources:
     - forms

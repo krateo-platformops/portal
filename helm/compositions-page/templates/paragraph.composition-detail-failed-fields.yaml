@@ -1,0 +1,25 @@
+{{/* "Could not compute: access.url, ..." under the Status card's verdict, only while status.failedFields
+     names a field (_failed-fields.tpl), on the hub and for a remote composition alike. The fields are
+     verbatim, as the composition's status template declares them. The English text is true without its
+     parameters; the catalog message names them. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-failed-fields
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Some status fields could not be computed.
+    textKey: app.compositions.failed-fields.line
+    type: warning
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ {{ include "portal.failedFieldsDefs" . }} { fields: ((.detail // {}) | failedFields | join(", ")) } }'
+  resourcesRefs:
+    items: []

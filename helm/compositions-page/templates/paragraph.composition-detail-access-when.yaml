@@ -1,3 +1,4 @@
+{{/* When the plan ends ("ends 17 Dec, 17:03"): a catalog message whose {when} is a browser time token, written in the viewer's zone and language. Until the deadline. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -6,15 +7,16 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: ends
+    textKey: app.compositions.access-when.ends
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .access.when // "" }'
+    - forPath: textParams
+      expression: '${ { when: (.access.whenToken // "") } }'
   resourcesRefs:
     items: []

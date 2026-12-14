@@ -14,7 +14,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     text: This composition's topology could not be read right now. It usually returns once the composition's chart has rendered again; if it does not, an administrator can check the composition's controller.
     textKey: app.compositions.topology.unavailable

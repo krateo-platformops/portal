@@ -284,6 +284,17 @@ def check_cards():
     expect(f, 'Discard asks first, then deletes the card\'s own record in the sandbox',
            (rest['requireConfirmation'], target['verb'], target['resource'], name, rest['payloadToOverride'][1]['value']),
            (True, 'DELETE', 'configmaps', 'draft-page-admin-team-costs', SANDBOX))
+    # BLD-1: every DELETE of a draft carries the same label and opens a confirmation in the action's own words.
+    for name in [d['metadata']['name'] for d in CH.docs if d['kind'] == 'Listy' and (d['metadata']['name'].startswith('my-drafts-') or d['metadata']['name'].endswith('-builder-cards-drafts'))]:
+        w = CH.get('Listy', name)['spec']['widgetData']
+        act = next(a for a in w['actions']['rest'] if a['id'] == 'discard')
+        conf = act.get('confirmation', {})
+        expect(f, f'{name}: Discard is the one label', [a['label'] for a in w['itemTemplate']['rowActions'] if a['actionId'] == 'discard'], ['Discard'])
+        expect(f, f'{name}: Discard confirms in its own words', (act['requireConfirmation'], conf.get('title'), conf.get('okLabel')),
+               (True, 'Discard this draft?', 'Discard'))
+        expect(f, f'{name}: the confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    published = CH.get('Listy', 'my-drafts-page-published')['spec']['widgetData']['actions']['rest'][0]['confirmation']['message']
+    expect(f, 'a published draft says its change request is not touched', 'change request is not touched' in published, True)
     drafts = CH.get('Listy', 'portal-builder-cards-drafts')['spec']['widgetData']
     expect(f, 'drafts can be resumed and discarded', [a['actionId'] for a in drafts['itemTemplate']['rowActions']], ['resume', 'discard'])
     # A navigate path that starts with ${ is jq over the widget, not the row: Resume must fill a
@@ -345,6 +356,16 @@ def check_search_and_charts():
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
+    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card.
+    side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
+    expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
+           ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
+    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card'), ('blueprint', None)):
+        none = overview(key, {'q': 'zzz-no-match'})
+        expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
+    expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
+           CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
+    expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)
     narrowed = overview('portal', {'q': 'calendar'})
     expect(f, 'the search narrows the trend and time to merge',
            (sum(p['v'] for p in narrowed['trend']), narrowed['ttm'], narrowed['ttmText']), (1, [], 'no merge in the last 30 days'))
@@ -394,7 +415,7 @@ def check_what_the_old_pages_had():
     """The three things the builder pages showed before the dashboards, still there."""
     f = []
     items = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', f'{key}-builder-list-card', 'items', out, {})]
-    # 1. The caller's published drafts, under the Summary, each with Remove from list.
+    # 1. The caller's published drafts, under the Summary, each with Discard (one label for the one DELETE).
     out = overview('portal', {'state': 'all'})
     expect(f, 'the caller\'s published drafts are counted', out['published'], 1)
     expect(f, 'under the Summary: the published drafts', items('portal', out)[-2:],
@@ -404,7 +425,7 @@ def check_what_the_old_pages_had():
     expect(f, 'not in the Full list', 'my-drafts-page-published' in items('portal', overview('portal', {'view': 'table'})), False)
     expect(f, 'none published: no section', items('blueprint', overview('blueprint', {'state': 'all'}))[-1], 'blueprint-builder-cards-tail')
     pub = CH.get('Listy', 'my-drafts-page-published')['spec']
-    expect(f, 'a published draft can be removed', [a['label'] for a in pub['widgetData']['itemTemplate']['rowActions']], ['Remove from list'])
+    expect(f, 'a published draft can be removed, under the label every hub uses', [a['label'] for a in pub['widgetData']['itemTemplate']['rowActions']], ['Discard'])
     expect(f, 'the published list declares the page', pub.get('keyExtras'), ['state', 'range', 'view', 'q'])
     # 2. Every RestDefinition, with why it is not Ready: the Controller Builder's own view.
     rd = overview('controller', {'view': 'restdefs', 'state': 'failed', 'range': '7d'})
@@ -494,10 +515,10 @@ def check_what_the_review_asked():
     out = overview('portal', {'state': 'all'}, publishes='ERROR')
     expect(f, 'a failed read: every figure says so, and opens nothing',
            {(s['value'], s['caption'], s['color'], s['route']) for s in out['stats']}, {('', 'could not be read', 'orange', '')})
-    expect(f, '... and readError says why', out['readError'], 'simulated 403 forbidden')
+    expect(f, '... and readError says why', out['readError'], 'access was denied')
     empty = overview('portal', {'state': 'all'}, username=None, publishes='ERROR', prs='ERROR')
     expect(f, 'nothing read: the list says it could not be read, not "nothing built"', empty['emptyText'],
-           'What the Portal Builder built could not be read (simulated 403 forbidden). Reload the page, or ask an administrator for access.')
+           'What the Portal Builder built could not be read (access was denied). Reload the page, or ask an administrator for access.')
     missing = tbi.resolve(CH, 'portal-builder-overview', {k: v for k, v in responses().items() if k != 'publishes'},
                           {'username': 'admin', 'publishesError': {'message': 'the server could not find the requested resource (404)'}})
     expect(f, 'a 404 (no git-provider) is none, not a failed read', (missing['readError'], missing['stats'][0]['caption']),

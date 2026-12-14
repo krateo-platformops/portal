@@ -20,7 +20,9 @@ spec:
          neutral: it sets scroll.x: max-content). */}}
     fitContent: true
     allowedResources: []
-    rowNavigateTo: /compositions/{namespace}/{name}
+    {{/* The route is built per row (a whole-placeholder template is used verbatim): the composition's page, with the apiVersion
+         and kind of THIS composition, since two kinds may share a namespace and name. */}}
+    rowNavigateTo: '{route}'
     bordered: false
     size: small
     columns:
@@ -42,6 +44,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ .compositions[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")}, {valueKey:"status",kind:"tag",stringValue:(.readyLabel // "Unknown"),color:(.readyColor // "gray")}, {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"} ] ] }'
+    expression: '${ [ .compositions[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")}, {valueKey:"status",kind:"tag",stringValue:(.readyLabel // "Unknown"),color:(.readyColor // "gray")}, {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"} ] ] }'
   resourcesRefs:
     items: []

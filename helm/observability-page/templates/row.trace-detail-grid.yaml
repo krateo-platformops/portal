@@ -17,8 +17,12 @@ spec:
     items:
       - resourceRefId: trace-detail-col-left
         size: 15
+        xs: 24
+        lg: 15
       - resourceRefId: trace-detail-col-right
         size: 9
+        xs: 24
+        lg: 9
   resourcesRefs:
     items:
       - id: trace-detail-col-left

@@ -12,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     text: This composition's topology is not readable with your access. An administrator can grant read access to compositions of this kind in this namespace.
     textKey: app.compositions.topology.unreadable-kind

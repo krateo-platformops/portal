@@ -10,7 +10,7 @@
      WHERE IT IS PLACED. The section `tenants` (_layout.tpl): a person may hide it in Customize; the page root places
      `dashboard-tenants` (below) full width under the stat cards.
      QUOTA CELLS are `meter` cells (frontend 1.8.181): the reading ("7.5 of 8 cores") above a thin bar filled to used/limit, neutral,
-     and orange when ANY one of the tenant's Namespaces has passed 90% of its limit (the tooltip says so). A resource with no
+     and orange when ANY one of the tenant's Namespaces has passed 90% of its limit, red when one is at it (the card's info tooltip says so). A resource with no
      quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
      THE SELECTED ROW is the tenant whose Namespaces are exactly the picker's ?projects= (`rowSelectedKey`, frontend 1.8.181). */}}
 kind: Card
@@ -34,7 +34,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "dashboard-tenants-more" } ] else [] end) + [ { resourceRefId: "dashboard-tenants-footnote" } ] elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
+    expression: '${ if .state == "rows" then [ { resourceRefId: "dashboard-tenants-table" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "dashboard-tenants-more" } ] else [] end) elif .state == "empty" or .state == "unreadable" then [ { resourceRefId: "dashboard-tenants-note" } ] else [] end }'
   resourcesRefs:
     items:
     - id: dashboard-tenants-table
@@ -48,12 +48,6 @@ spec:
       name: dashboard-tenants-more
       namespace: {{ $.Values.namespace }}
       resource: buttons
-      verb: GET
-    - id: dashboard-tenants-footnote
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-tenants-footnote
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
       verb: GET
     - id: dashboard-tenants-note
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -102,27 +96,37 @@ spec:
     - valueKey: paused
       title: Paused
       titleKey: app.dashboard.tenants.column-paused
+    {{/* CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
+         what their cells ask for, a meter asks for almost nothing (its reading is `label`, not the value), and the Tenant column
+         took nearly all the room, squeezing the readings to "12.3" and "19.4 o". */}}
     - valueKey: cpu
-      title: CPU
+      title: CPU (cores)
       titleKey: app.dashboard.tenants.column-cpu
+      width: 176
     - valueKey: memory
-      title: Memory
+      title: Memory (GiB)
       titleKey: app.dashboard.tenants.column-memory
+      width: 176
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: >-
       ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
            + (if $v == 0 then { color: "faint" } elif $mark != "" then { color: $mark } else {} end);
-         def quota($k; $c): if $c.state == "quota" and $c.pct != null
-                            then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.text,
-                                   tooltip: (($c.pct | tostring) + "% of the limit" + (if $c.hi then "; one of its Namespaces has passed 90%" else "" end)) }
-                                 + (if $c.hi then { color: "orange" } else {} end)
-                            else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.text }
-                                 + (if $c.state == "quota" then {} else { color: "faint" } end) end;
+         def pill($k; $v; $color): if $v > 0 then { valueKey: $k, kind: "tag", stringValue: ($v | tostring), color: $color } else num($k; $v; "") end;
+         def quota($k; $c):
+           if ($c.state == "used" or $c.state == "zero") and $c.pct != null
+           then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.reading, tooltip: (($c.pct | tostring) + "%") }
+                + (if $c.full then { color: "red" } elif $c.hi then { color: "orange" } else {} end)
+           elif $c.state == "used" or $c.state == "zero" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.reading }
+           elif $c.state == "unreadable" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "Quota could not be read", stringValueKey: "app.dashboard.tenants.quota-unreadable", color: "faint" }
+           else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "—", color: "faint" } end;
          [ (.rows // [])[]
-           | [ { valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name, secondaryText: (.namespaces | join(", ")) },
-               num("ok"; .ok; ""), num("warning"; .warning; "orange"), num("critical"; .critical; "red"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
+           | [ ({ valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name,
+                  secondaryText: (.namespaces[0] + (if (.namespaces | length) > 1 then " +" + (((.namespaces | length) - 1) | tostring) else "" end)),
+                  secondaryVariant: "chip" }
+                + (if (.namespaces | length) > 1 then { tooltip: (.namespaces | join(", ")) } else {} end)),
+               num("ok"; .ok; ""), pill("warning"; .warning; "orange"), pill("critical"; .critical; "red"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
                quota("cpu"; .cpu), quota("memory"; .memory),
                { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route },
                { valueKey: "selected", kind: "jsonSchemaType", type: "string", stringValue: (if .selected then "true" else "false" end) } ] ] }
@@ -143,7 +147,8 @@ spec:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: ""
+    label: "and more tenants →"
+    labelKey: app.dashboard.tenants.more
     type: link
     size: middle
     clickActionId: more
@@ -153,31 +158,10 @@ spec:
           type: navigate
           path: /dashboard
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ "and " + ((.more // 0) | tostring) + " more " + (if (.more // 0) == 1 then "tenant" else "tenants" end) + " →" }'
+    - forPath: labelParams
+      expression: '${ { count: (.more // 0) } }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "more", type: "navigate", path: (if (.moreRoute // "") != "" then .moreRoute else "/dashboard" end) } ] } }'
-  resourcesRefs:
-    items: []
----
-kind: Paragraph
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: dashboard-tenants-footnote
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [projects, source, state, view]
-  apiRef:
-    name: dashboard-tenants
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    text: ""
-    type: secondary
-  widgetDataTemplate:
-  - forPath: text
-    expression: '${ "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces, orange when any one of them has passed 90%. Tenants only: other Namespaces are in the totals above." }'
   resourcesRefs:
     items: []
 ---
@@ -254,14 +238,17 @@ spec:
     titleKey: app.dashboard.tenants.title
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: "Tenants · quota now, not over time"
+    extraKey: app.dashboard.tenants.summary
+    tooltip: "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces: orange when any one of them has passed 90%, red when a tenant is at its limit. Tenants only: other Namespaces are in the totals above."
+    tooltipKey: app.dashboard.tenants.footnote
     allowedResources:
     - cards
     items:
     - resourceRefId: dashboard-tenants-body
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ (.summary // "") }'
+  - forPath: extraParams
+    expression: '${ { count: (.total // 0) } }'
   resourcesRefs:
     items:
     - id: dashboard-tenants-body

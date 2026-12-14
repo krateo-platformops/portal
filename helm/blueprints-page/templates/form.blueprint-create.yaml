@@ -81,7 +81,7 @@ spec:
           {{/* Redirect to the NEW composition's DETAIL page (not the list). resolveJq sees the */}}
           {{/* built request body as `.json`, which carries metadata.name + metadata.namespace */}}
           {{/* (set by payloadToOverride below). */}}
-          onSuccessNavigateTo: '${ "/compositions/" + .json.metadata.namespace + "/" + .json.metadata.name }'
+          onSuccessNavigateTo: '${ "/compositions/" + .json.metadata.namespace + "/" + .json.metadata.name + (if ((.json.apiVersion // "") != "" and (.json.kind // "") != "") then "?apiVersion=" + (.json.apiVersion | @uri) + "&kind=" + (.json.kind | @uri) else "" end) }'
           successMessage: Composition created
           successMessageKey: app.blueprints.create.created
           {{/* All from {json} (the form values) — the only context payloadToOverride jq sees */}}

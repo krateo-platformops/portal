@@ -5,9 +5,9 @@
 {{/* Each row is clickable: itemTemplate.navigateTo binds the RA's per-result `link` */}}
 {{/* (compositions → /compositions/{ns}/{name}; blueprints → /marketplace/{ns}/{name}/new), */}}
 {{/* so a hit SPA-navigates to its detail/create route (the §A per-row navigate slice). */}}
-{{/* A leading dot colors by result type (composition vs blueprint) for scannability — */}}
-{{/* neutral/blue hues only (status-pill spec: green is reserved for HEALTH; a type is */}}
-{{/* not a status). The subtitle carries the type word, so no information rides on hue. */}}
+{{/* A leading dot: a composition's is its state (the Compositions cards' colours, one rule for every
+     page, portal.compositionStateDefs); every other kind's is a neutral slate. The type, the place and
+     a state that is not Ready are said in words on the description line, so no information rides on hue. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,14 +34,28 @@ spec:
     dataSource: []
     itemTemplate:
       primaryText: '{title}'
-      secondaryText: '{subtitle}'
+      {{/* The type and place ("Composition · <namespace> · NotReady") is the neutral description line, not the
+           coloured right-hand text: colour is the dot's alone, and it means what it means everywhere else. */}}
+      subPrimaryText: '{subtitle}'
       navigateTo: '{link}'
       iconVariant: dot
+      {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same
+           portal.compositionStateDefs, copied into this chart); the name is not the colour, so the dot
+           of a Degraded one is not the dot of a Ready one (audit #78). Every other kind is a neutral
+           slate: a type is not a status. */}}
       color:
-        value: '{type}'
+        value: '{tone}'
         map:
-          composition: blue
+          failed: red
+          degraded: orange
+          drift: orange
+          paused: gray
+          unknown: gray
+          pending: blue
+          healthy: green
           blueprint: slate
+          cluster: slate
+          incident: slate
         default: gray
   widgetDataTemplate:
     - forPath: dataSource

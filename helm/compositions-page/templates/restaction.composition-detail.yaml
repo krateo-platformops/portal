@@ -88,10 +88,11 @@ spec:
       filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
       continueOnError: true
       errorKey: cdsError
+    {{- include "compositions.namedKindStage" . | nindent 4 }}
     - name: found
       dependsOn:
-        name: crds
-        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ .crds | arrays | .[] | objects ] | unique_by([.version, .plural]) end'
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       {{/* One CLUSTER-SCOPE list per composition kind, as compositions-list reads them, under a */}}
       {{/* userAccessFilter: snowplow lists as its SA and keeps the items in namespaces where the CALLER */}}
       {{/* may list that kind, so a namespace-scoped tenant still resolves its own compositions (#72). */}}
@@ -113,11 +114,17 @@ spec:
       userAccessFilter:
         verb: list
         group: composition.krateo.io
-        resourcesFrom: "[ (.crds // [])[] | .plural ]"
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
   filter: >
     {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{/* GONE, UNREADABLE, OR NEITHER. Both reads carry continueOnError, so a read that failed and a
          read that found nothing both used to arrive as an empty `found`: a deleted composition and one
          the caller may not read were one page, with every widget on its default. Now the errorKeys
@@ -130,9 +137,15 @@ spec:
          A match wins over a failed read (another kind's list failing does not unfind it). With no name
          or namespace (snowplow's Phase-1 walk resolves the card with no extras) neither is true. */}}
     def failed: . != null and . != [] and . != "";
+    {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
-    | ([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns) ]) as $hits
+    {{/* WHICH COMPOSITION when two kinds share this name and namespace: the one the link names (?apiVersion and ?kind),
+         else the outermost (_composition-pick.tpl). `found` keeps every one of that name; this picks. */}}
+    | (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+                  | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                     paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits
     | ($hits[0] // {}) as $d
     | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
     | ((.crdsError | failed) or (.foundError | failed) or (((.crds // []) | length) == 0)) as $readFailed
@@ -177,10 +190,7 @@ spec:
     | (($st.urlLabel // "") | tostring) as $urlLabel
     | ((($st.expiresAt // "") | tostring | fromdateiso8601?) // null) as $end
     | (if $end == null then "" else ($st.expiresAt | tostring) end) as $endsAt
-    {{/* A plan is a person's word and goes inside a browser token ({until:<ISO>|text}), where a brace or a backslash
-         would end the text early: written with a backslash before it, as the frontend reads it. */}}
-    | def tesc: gsub("(?<c>[\\\\{}])"; "\\" + .c);
-      ($reason == "Creating") as $creating
+    | ($reason == "Creating") as $creating
     | ($reason == "ReconcilePaused" or $reason == "ReconcileGracefullyPaused") as $paused
     | ($ready.status == "True" and ($reason == "Available" or $reason == "AvailablePartialCoverage")) as $available
     {{/* DEGRADED (core-provider#828): Ready=False with reason Degraded is the chart saying some of its parts are not ready
@@ -204,8 +214,31 @@ spec:
     | (($st.unrefreshedFields // []) | if type == "array" then any(.[]; . == "url") else false end) as $urlUnrefreshed
     | ($resolveFailed or $urlUnrefreshed) as $stale
     | ($serving and ($stale | not) and ($url | startswith("https://"))) as $open
-    | (if $end == null then "" else
-         (($end | strftime("%d") | ltrimstr("0")) + " " + ($end | strftime("%b, %H:%M")) + " UTC") end) as $when
+    {{/* status.health, AN OPTIONAL STATUS CONVENTION for any composition (nothing here is specific to one blueprint): the readiness of what the
+         composition runs, as its chart reports it. Absent or `{}` means healthy: a chart emits nothing when its parts are ready. A populated
+         `{ready: false, reason, message}` says they are not. It never carries `ready: true`, so it is tested with `== false`, never by truthiness
+         (a string "false", a missing `ready` or a non-object changes nothing). It is NOT the Ready condition: Ready is the parent-side release being
+         current, health is the child's own state, so a composition can be Ready while its child is down. */}}
+    | (($st.health // {}) | if type == "object" then . else {} end) as $health
+    | ($health.ready == false) as $healthDown
+    | (($health.reason // "") | if type == "string" then . else "" end) as $healthReason
+    | (($health.message // "") | if type == "string" then . else "" end) as $healthMsg
+    {{/* THE ADDRESS'S OWN STATES come first and win: where the Ready condition, the stale address, a pause or a non-https address already say something, the card
+         says that, once. Only a card with nothing to say (the "" of the cascade below) takes the health: reason Creating is "health-creating" (an info
+         Alert), any other reason "health" (a warning). The address, its copy button and Open stay as they were: the Alert explains. */}}
+    | (if $creating then "creating"
+       elif $url == "" then ""
+       elif $paused then "paused"
+       elif $stale then "stale"
+       elif $degraded and $open then "degraded"
+       elif ($ready.status // "") == "False" and ($degraded | not) then "not-ready"
+       elif $open and $st.workloadHealthy == false then "workloads"
+       elif $open then ""
+       elif $serving then "not-https"
+       else "unconfirmed" end) as $base
+    | (if $base != "" then $base
+       elif $healthDown then (if $healthReason == "Creating" then "health-creating" else "health" end)
+       else "" end) as $mstate
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -214,22 +247,30 @@ spec:
           label: (if $urlLabel != "" then $urlLabel else "Open" end),
           url: (if $open then $url else "" end),
           plainUrl: (if $url == "" or $open or $creating then "" else $url end),
-          plan: (if $plan == "" then ""
-                 elif $endsAt == "" then ("plan: " + $plan)
-                 else ("{until:" + $endsAt + "|plan: " + ($plan | tesc) + "}{from:" + $endsAt + "|" + ((($plan[0:1] | ascii_upcase) + $plan[1:]) | tesc) + " ended}") end),
-          planColor: (if $endsAt == "" then "blue" else ("{until:" + $endsAt + "|blue}{from:" + $endsAt + "|gray}") end),
-          when: (if $when == "" then "" else ("{until:" + $endsAt + "|ends}{from:" + $endsAt + "|ended} " + $when) end),
-          note: (if $degraded and $open then (($ready.message // "") | tostring) else "" end),
-          message: (
-            if $creating then "Setting up. The link appears here when it’s ready."
-            elif $url == "" then ""
-            elif $paused then "Reconciliation is paused, so this address can’t be confirmed."
-            elif $stale then "The address couldn’t be refreshed, so this one may be out of date."
-            elif $degraded and $open then "Some parts aren’t ready, so parts of it may not respond."
-            elif ($ready.status // "") == "False" and ($degraded | not) then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
-            elif $open and $st.workloadHealthy == false then "Some workloads are unhealthy, so parts of it may not respond."
-            elif $open then ""
-            elif $serving then "This address isn’t https, so it can’t be opened from here."
+          {{/* THE PLAN AND ITS END, as data: the card says them through catalog messages (app.compositions.access-plan.*, access-when.*), in
+               the person's language, and the browser writes the date in theirs (a {moment:<ISO>} token, which a message takes as a parameter).
+               Which side of the deadline it is the browser's (the widgets carry showUntil / showFrom), so a cached card never reads "ends" after it ended. */}}
+          planName: $plan,
+          planTitle: (($plan[0:1] | ascii_upcase) + $plan[1:]),
+          whenToken: (if $endsAt == "" then "" else ("{moment:" + $endsAt + "}") end),
+          hasLabel: ($urlLabel != ""),
+          note: (if ($mstate == "health" or $mstate == "health-creating") then $healthMsg
+                 elif $degraded and $open then (($ready.message // "") | tostring) else "" end),
+          {{/* THE STATE: which of the words below the card says, as a CODE (so the page can say it in the person's language:
+               the page maps it to the catalog key app.compositions.access-message.<state>, with `reason` as its one parameter). "" is a card with
+               nothing to say, a healthy one: no label, no pill, no line. `message` is the same words in English, the fallback. */}}
+          state: $mstate,
+          messageParams: (if $mstate == "not-ready" then {reason: (if $reason == "" then "Not ready" else $reason end)} else {} end),
+          message: ($mstate | if . == "" then ""
+            elif . == "creating" then "Setting up. The link appears here when it’s ready."
+            elif . == "paused" then "Reconciliation is paused, so this address can’t be confirmed."
+            elif . == "stale" then "The address couldn’t be refreshed, so this one may be out of date."
+            elif . == "degraded" then "Some parts aren’t ready, so parts of it may not respond."
+            elif . == "not-ready" then (($reason | if . == "" then "Not ready" else . end) + ". This address won’t work until it’s back.")
+            elif . == "workloads" then "Some workloads are unhealthy, so parts of it may not respond."
+            elif . == "health-creating" then "Still setting up. Some parts may not respond yet."
+            elif . == "health" then "Its platform reports it isn’t ready, so parts of it may not respond."
+            elif . == "not-https" then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
         cluster: $cluster,
@@ -238,19 +279,26 @@ spec:
         gone: ($missing and ($readFailed | not)),
         unreadable: ($missing and $readFailed),
         detail: $d,
+        {{/* THE SHARED ROLLOUT PROJECTIONS (portal.compositionRollout, portal.compositionFailure): the page header's address reads
+             rollout.address and the Status card's failure lines read failure. Resources are not read here (composition-resources
+             carries the resource-aware rollout), so no count is made up: only what the list-side fields say. */}}
+        rollout: ($d | compositionRollout(null)),
+        failure: ($d | compositionFailure),
         conditions: (($d.status.conditions // []) + (if $d.status.workloadHealthy == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: ($d.status.healthMessage // "")}] else [] end)),
         workloadHealthy: $d.status.workloadHealthy,
         healthMessage: ($d.status.healthMessage // ""),
         gvr: {
           apiVersion: $av,
-          resource: ([ .crds[]? | select(.group == ($av | split("/")[0]) and .kind == $d.kind) ][0].plural // ""),
+          resource: ([ ((.crds // []) + (.namedkind // []))[]? | select(.group == ($av | split("/")[0]) and .kind == $d.kind) ][0].plural // ""),
           name: $cn,
           namespace: $cns
         },
         blueprintName: ($cd.name // ""),
         blueprintNamespace: ($cd.ns // ""),
         blueprintHref: (if $cd != null then ("/blueprints/" + $cd.ns + "/" + $cd.name) else "/blueprints" end),
-        diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?ask="
+        {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
+        diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"
+          + (if (($d.apiVersion // "") != "" and ($d.kind // "") != "") then "apiVersion=" + ($d.apiVersion | @uri) + "&kind=" + ($d.kind | @uri) + "&" else "" end) + "ask="
           + (("Diagnose composition \"" + $cn + "\" in namespace \"" + $cns
              + "\": is it healthy? If not, explain what is wrong from its conditions and managed"
              + " resources, and how to fix it.") | @uri))

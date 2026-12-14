@@ -1,5 +1,4 @@
 {
-  "keyPrefix": "app.blueprints.",
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -46,7 +45,6 @@
       "title": "app.blueprints.update.picker-title"
     },
     "Card/create-form-card": {
-      "extra": "app.blueprints.create.configuration-extra",
       "title": "app.blueprints.create.configuration-title"
     },
     "Dropdown/blueprint-detail-more": {
@@ -102,5 +100,6 @@
       "columns[2].title": "app.blueprints.impact.column-name",
       "columns[3].title": "app.blueprints.impact.column-detail"
     }
-  }
+  },
+  "keyPrefix": "app.blueprints."
 }

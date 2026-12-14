@@ -457,7 +457,7 @@ def check_empty_registry(chart):
 def check_a_failed_read_is_not_an_empty_registry(chart):
     f = []
     for label, err, status_, title, subtitle_has in (
-            ('503', UNAVAILABLE_503, 'error', 'The cluster registry could not be read.', 'upstream timeout'),
+            ('503', UNAVAILABLE_503, 'error', 'The cluster registry could not be read.', 'the read timed out'),
             ('404', NOT_SERVED, 'info', 'Remote clusters are not available on this platform', 'KubernetesTarget'),
             ('403', DENIED, 'warning', 'Your access to clusters could not be confirmed', 'nothing at all')):
         out, _ = run(chart, Err(err), [cd('x', 'prod-us', 'Down')], {})
@@ -472,10 +472,10 @@ def check_a_failed_read_is_not_an_empty_registry(chart):
         expect(f, f'{label}: no warning is claimed over a failed read', out['partial']['show'], False)
     out, _ = run(chart, Err(UNAVAILABLE_503), [], {})
     expect(f, 'the 503 sentence is the frame\'s', out['unavailable']['subTitle'],
-           'The request to list clusters failed (upstream timeout). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.')
+           'The request to list clusters failed (the read timed out). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.')
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'the Ask prompt asks about the error', prompt,
-           'The cluster registry could not be read (upstream timeout). Explain what that error means and what an administrator has to fix.')
+           'The cluster registry could not be read (the read timed out). Explain what that error means and what an administrator has to fix.')
     return f
 
 
@@ -531,7 +531,7 @@ def check_unread_counts_are_dashes(chart):
            ('', 'could not be read', 'orange', True))
     expect(f, 'health falls back to the probe alone', {r['name']: r['healthLabel'] for r in out['rows']}['prod-eu'], 'Healthy')
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
-    expect(f, 'the Ask prompt says the blueprints could not be read', 'could not be read (upstream timeout), so each cluster' in prompt, True)
+    expect(f, 'the Ask prompt says the blueprints could not be read', 'could not be read (the read timed out), so each cluster' in prompt, True)
     out, _ = run(chart, targets, cds, Err(UNAVAILABLE_503), {'health': 'all'})
     expect(f, 'compositions unread, blueprints read: counts stay, compositions are dashes',
            {r['name']: (r['blueprintCount'], r['compositionCount']) for r in out['rows']}['prod-eu'], (2, None))

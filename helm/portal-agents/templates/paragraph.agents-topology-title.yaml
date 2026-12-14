@@ -1,4 +1,9 @@
 {{/* Section title for the gateway-topology block of /agents. */}}
+{{/* */}}
+{{/* A NAME, not a claim. It used to read "Every hop crosses one gateway", which the page printed over */}}
+{{/* "No agent gateway is visible to you" (audit finding G12): a heading that asserts what the page cannot */}}
+{{/* show. The sentence that says what the gateway carries is the subtitle's first, and the subtitle only */}}
+{{/* makes it when a gateway was found. The key is NEW on purpose — the old key's catalog entry is the claim. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,8 +14,8 @@ metadata:
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
-    text: Every hop crosses one gateway
-    textKey: app.agents.topology.title
+    text: Gateway topology
+    textKey: app.agents.topology.heading
     strong: true
   resourcesRefs:
     items: []

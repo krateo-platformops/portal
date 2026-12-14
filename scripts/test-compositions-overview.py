@@ -204,10 +204,19 @@ def check_stats_and_empty():
     expect(f, 'quiet: the sentence in place of the cards', (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)['text']),
            (['compositions-state-chips', 'compositions-empty'],
             'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting.'))
+    # Audit #77: with no composition in the scope there is nothing to count or chart, so the page draws one explained empty
+    # state in place of the five zero figures and the two empty panels. It is never drawn for a quiet scope that HAS compositions.
+    none = resolve({}, [])
+    expect(f, 'none in the scope: header, scope, then one empty state; no figures, no list, no charts', items(w('Flex', 'page-compositions', none)),
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state'])
+    expect(f, 'some in the scope, all quiet: the figures and the row stay', items(w('Flex', 'page-compositions', resolve({}, quiet)))[2:],
+           ['compositions-stats', 'compositions-main'])
+    expect(f, 'a failed read is not "no compositions": the warning in the list card stays', items(w('Flex', 'page-compositions', resolve({}, [], err={'message': 'forbidden'})))[2:],
+           ['compositions-stats', 'compositions-main'])
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),
-           ('The compositions could not be read (compositiondefinitions is forbidden), so nothing on this page counts them.', 'warning'))
+           ('The compositions could not be read (access was denied), so nothing on this page counts them.', 'warning'))
     expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['detail'], t['color'], t['highlight']) for t in out['stats']},
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))
@@ -230,6 +239,9 @@ def check_cards():
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
     expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
+    expect(f, 'a card opens the composition of ITS kind (apiVersion and kind in the link, URL-encoded)', by['acme']['route'],
+           '/compositions/team-a/acme?apiVersion=composition.krateo.io%2Fv1-0-0&kind=AcmeFeedback')
+    expect(f, 'the card navigates to that route verbatim', w('Listy', 'compositions-cards', out)['itemTemplate']['navigateTo'], '{route}')
     many = WORK + [comp(f'down-{i:02d}', 'WebApp', ready='False', reason='Unavailable') for i in range(50)]
     out = resolve({}, many)
     expect(f, 'past 48: the first 48, and a line for the rest',
@@ -252,7 +264,8 @@ def check_charts():
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
     expect(f, 'needing attention longest: oldest first, Degraded, undated and paused left out',
            [(r['name'], r['why'], r['href']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
-           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache'), ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders')])
+           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
+            ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
            [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])

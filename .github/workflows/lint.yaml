@@ -386,6 +386,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
+      # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
+      - name: Every defaulted namespace has exactly one owner
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-namespace-owner.py
+
       # A chart that names its static text by `<field>Key` beside the English literal (X2 step 3) has a fixture in
       # scripts/fixtures/chart-keys/<chart>.json. Losing a key is silent (the widget renders English for everyone),
       # so the keyed fields are pinned. A chart joins by adding its fixture; this runs once for every fixture.
@@ -887,6 +895,28 @@ jobs:
           jq --version
           python3 scripts/test-dashboard-guide.py
 
+  # The blueprints a caller can create a composition from (P4) over the chart's own jq: the cluster-scope and per-namespace
+  # access questions, the two empty states and the catalog description, for an admin and for a basic user.
+  createable-blueprints:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Createable blueprints, over the chart's own jq, evaluated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-createable-blueprints.py
+
   # The /clusters/{namespace}/{name} detail page over the chart's own jq (the diagnosis for each Ready.reason and
   # for an older core-provider, the prerequisites, the compositions read from the hub, Retire in use and empty,
   # Edit credentials, two same-named clusters in two namespaces), every widget validated against the
@@ -1104,6 +1134,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-compositions-assessable.py
 
+      # portal.compositionRollout and portal.compositionFailure, the shared rollout projections the Compositions
+      # list, the composition page and the Dashboard bind: every phase, the failure overrides, the address rules,
+      # and the fields arriving on compositions-list items without moving the existing ones.
+      - name: composition rollout projections, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-rollout.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
@@ -1137,6 +1176,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-status-card.py
+
+      # The operations pages' design-system audit findings (update form layout, search dots, resource
+      # Conditions card, install form words, onboarding step titles, one Descriptions look, trial frame).
+      - name: Operations pages audit findings
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-operations-pages-audit.py
 
       # The composition detail page's tabs (approved redesign): the page order, the four tabs, and no
       # card lost when the grid became tabs.
@@ -1371,6 +1418,21 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-gone.py
 
+      # A link into a composition's page names its kind (?apiVersion=&kind=), and the page loads exactly that
+      # composition: two kinds may share a namespace and name. Over the chart's own jq.
+      - name: Composition links carry the kind, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-link-kind.py
+
+      # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
+      - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-nested-kind-discovery.py
+
       # The clusters pages' Ask Agentiko links. Same shape as the step above and in the same job for the
       # same reason: it needs helm and jq, and it runs the chart's OWN jq rather than a copy, so it is only a
       # gate if CI actually runs it. (It was test-cluster-compositions.py, which also pinned the readiness
@@ -1396,6 +1458,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-page.py
+
+      # The agent pages' words and order (portal design-system audit): /agents/new puts the form first and
+      # folds the registration procedure under it, /agents says each fact once, the agent page states a broken
+      # registration once in plain words, and the Topology tab does not paint an absence as an error.
+      - name: Agent pages audit copy, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-audit-copy.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
@@ -1700,6 +1771,14 @@ jobs:
           set -euo pipefail
           python3 scripts/test-observability-a4.py
 
+      # A failed read says its class, never the backend's own text (audit #29, #50): every RESTAction that
+      # names an errorKey is run against a failing read carrying sentinel text, and none may print it.
+      - name: Failed reads say their class, never the backend text
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-no-raw-error-text.py
+
       - name: Observability page widgets validate against frontend-crds at the chart's declared floor
         run: |
           set -euo pipefail
@@ -1894,6 +1973,7 @@ jobs:
       - blueprints-contract
       - values-schema
       - dashboard-guide
+      - createable-blueprints
       - blueprint-onboard
       - blueprint-approve
       - blueprint-expose

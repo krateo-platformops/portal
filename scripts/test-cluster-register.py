@@ -200,8 +200,8 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     out, _ = formdef(chart, Err(FORBIDDEN), cd_items('krateo-system'))
     w = form(chart, out, 'register (namespaces unreadable)')
     expect(f, 'unreadable: blocked, nothing guessed', (out['namespaces'], out['default'], out['blocked']), ([], '', True))
-    expect(f, 'it says the read failed (not that the caller may create nowhere), with the error',
-           (w['notices'][0]['type'], w['notices'][0]['title'], 'forbidden' in ' '.join(w['notices'][0]['description'])),
+    expect(f, 'it says the read failed (not that the caller may create nowhere), with the class of the error',
+           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(w['notices'][0]['description'])),
            ('warning', 'The namespaces you may register clusters in could not be read', True))
     # The blueprints read failing costs only the default.
     out, _ = formdef(chart, ns_items('a', 'b'), Err(FORBIDDEN))
@@ -222,10 +222,8 @@ def check_hub_cannot_be_registered(chart):
                      ('HUB', False), ('-hub', False), ('hub-', False), ('prod_eu', False), ('a', True), ('0', True), ('', False)]:
         expect(f, f'name {name!r} is {"accepted" if ok else "refused"}', rx.search(name) is not None, ok)
     expect(f, 'the field says so', 'hub' in prop['description'] and 'reserved' in prop['description'], True)
-    out, _ = formdef(chart, ns_items('krateo-system'))
-    w = form(chart, out, 'register (hub)')
-    text = ' '.join(' '.join(n.get('description') or []) for n in w['notices'])
-    expect(f, 'a notice says why: it stands for this platform when deploying to several clusters', 'The name “hub” is reserved' in text and 'this platform' in text, True)
+    expect(f, 'and says why: it stands for this platform when deploying to several clusters (the field\'s own help, not a notice above it)',
+           'this platform when deploying to several clusters' in prop['description'], True)
     return f
 
 
@@ -260,17 +258,17 @@ def check_the_notices_say_what_the_person_needs(chart):
     out, _ = formdef(chart, ns_items('krateo-system'), [])
     w = form(chart, out, 'register (notices)')
     titles = [n['title'] for n in w['notices']]
-    expect(f, 'the notices, in order (no warning when nothing is wrong)', titles,
-           ['The Secret must already exist', 'Before you register: what the cluster needs', 'Names and namespaces'])
-    blob = {n['title']: ' '.join(n['description']) for n in w['notices']}
-    expect(f, 'the Secret: its two shapes, typed, never read, ESO',
-           [s in blob['The Secret must already exist'] for s in ('full kubeconfig', 'token and a server', 'External Secrets', 'never reads', 'remote-target-credentials.md')],
-           [True] * 5)
-    pre = blob['Before you register: what the cluster needs']
-    expect(f, 'prerequisites: 1.36, the API reachable from this platform, the credential\'s RBAC, a registry the cluster can reach',
-           [s in pre for s in ('Kubernetes 1.36 or later', 'reachable from this platform', 'bind and escalate', 'remote-target-rbac.yaml', 'registry the cluster can reach')],
-           [True] * 5)
-    expect(f, 'every notice is a plain info one', [n.get('type') for n in w['notices']], [None, None, None])
+    expect(f, 'ONE notice, not three stacked above the first field (G9: about 450px before any field)', titles, ['Before you register'])
+    [n] = w['notices']
+    body = ' '.join(n['description'])
+    expect(f, 'it says what the person needs: the credential (its two shapes, typed, never read), 1.36, the API reachable, the identity\'s rights, a registry',
+           [s in body for s in ('full kubeconfig', 'token and a server', 'never reads', 'Kubernetes 1.36 or later', 'can reach', 'install CRDs', 'registry the cluster can reach')],
+           [True] * 7)
+    expect(f, 'the detail is behind the fold, and the link is there as text to copy, not in the body', (
+           [s in n['details'] for s in ('External Secrets', 'remote-target-credentials.md', 'bind and escalate', 'remote-target-rbac.yaml', 'authorized networks')],
+           'https://' in body), ([True] * 5, False))
+    expect(f, 'the reserved name and the namespace rule are the fields\' help, not said again here', ('reserved' in body, 'namespace you choose' in body), (False, False))
+    expect(f, 'a plain info notice', n.get('type'), None)
     return f
 
 

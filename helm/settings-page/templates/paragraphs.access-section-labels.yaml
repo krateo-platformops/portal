@@ -8,7 +8,7 @@
 {{/* IdP-managed (OIDC/LDAP) groups are unknowable from the cluster (user-only */}}
 {{/* check understates group-granted access). */}}
 
-{{/* H1 — the persona name, echoed server-side from the route's ?extras by */}}
+{{/* H1 (level 1: the page has no PageHeader, so this is its one h1) — the persona name, echoed server-side from the route's ?extras by */}}
 {{/* access-grants (never parsed client-side). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -25,7 +25,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: persona
-    level: 2
+    level: 1
   widgetDataTemplate:
     - forPath: text
       expression: '${ .username // "persona" }'
@@ -47,7 +47,7 @@ spec:
     name: access-preview
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: capability preview runs as the calling admin (SubjectAccessReview), not as the persona's live session
+    text: capability preview is checked as the calling admin, not as the persona's live session
     type: secondary
   widgetDataTemplate:
     - forPath: text
@@ -56,6 +56,6 @@ spec:
           + (if ((.groups // []) | length) > 0
              then " + groups [" + (.groups | join(", ")) + ", system:authenticated]"
              else " — groups unknown (IdP-managed identity): user-only check, group-granted access may be understated" end)
-          + " · run as the calling admin via SubjectAccessReview, in namespace " + (.ns // "") }
+          + " · checked as the calling admin, in namespace " + (.ns // "") }
   resourcesRefs:
     items: []

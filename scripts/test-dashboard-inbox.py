@@ -306,18 +306,35 @@ def load():
     STAGES.update({s['name']: s for s in RA['api']})
 
 
+SKIPPED = []
+ISSUED = []     # the stages the last inbox() resolve would have called (snowplow skips a stage whose iterator has no item)
+
+
 def inbox(extras=None, gates=None, raw=None, errors=None):
-    """One resolve: gates as the gate stages' filters leave them, each stage's own filter over raw."""
+    """One resolve, as snowplow runs it: each gate stage's filter over the page's root Flex (or its refusal), then each stage in
+    order: a stage whose dependsOn.iterator has no item is NOT called (no value, no error); otherwise its own filter runs over raw."""
     raw = dict(BASE_RAW, **(raw or {}))
     d = dict(extras or {})
+    ISSUED[:] = []
+    SKIPPED[:] = []
     for g in ALL_GATES:
-        d['gate' + g] = (gates or {}).get(g, True)
-        if (gates or {}).get(g, True) is not True:
+        if (gates or {}).get(g, True) is True:
+            d['gate' + g] = jq(STAGES['gate' + g]['filter'], {'gate' + g: {'metadata': {'name': 'page-' + g.lower()}}})
+        else:
             d['gate' + g + 'Error'] = [{'message': f'flexes.widgets.templates.krateo.io "page-{g.lower()}" is forbidden'}]
     for name, st in STAGES.items():
-        if name.startswith('gate') or name not in raw:
+        if name.startswith('gate'):
             continue
-        if raw[name] is None:
+        dep = st.get('dependsOn') or {}
+        # Only the gate iterators are run here: the fixtures feed the compositions' stage without a discovered kind (crds is []).
+        if dep.get('name', '').startswith('gate') and not jq(dep['iterator'], d):
+            SKIPPED.append(name)
+            continue
+        if dep.get('name') in SKIPPED:       # iterates over a stage that was not called: its value is unset, so no item
+            SKIPPED.append(name)
+            continue
+        ISSUED.append(name)
+        if name not in raw or raw[name] is None:
             continue
         d[name] = jq(st['filter'], {name: raw[name]}) if st.get('filter') else raw[name]
     for key, value in (errors or {}).items():
@@ -669,6 +686,42 @@ def _():
     check('gate closed, empty UAF read: no "no proposal waiting" claim', 'proposal' in page(out)['quiet'], False)
 
 
+# --- 3b. a stage whose page is not the caller's is never called ---------------------------------------------
+# The gates are arrays ([true] / []) that the data stages iterate over: snowplow skips a stage whose iterator has no item (no
+# request, no token read), so an API group the cluster does not serve (kagent, review, agentgateway, the gateway API) is not
+# dialled, and not answered 404, for a caller whose page for it is not installed.
+STAGES_OF_GATE = {'Incidents': ['incidents'], 'Alerts': ['alerts'], 'Reviews': ['proposals'],
+                  'Agents': ['agents', 'servers', 'routes', 'policies']}
+SHARED_STAGES = ['crds', 'definitions', 'targets']
+
+
+@case('a stage whose gate is closed is not called; with the gate open the output is unchanged')
+def _():
+    opened = page(inbox())
+    inbox()
+    every = list(ISSUED)
+    for g, stages in STAGES_OF_GATE.items():
+        out = inbox(gates={g: False})
+        check(f'gate {g} closed: its stages are not issued', [s for s in stages if s in ISSUED], [])
+        check(f'gate {g} closed: every other stage still is', sorted(set(every) - set(ISSUED)), sorted(stages))
+        check(f'gate {g} closed: no error is recorded for the stage it did not call', [k for k in out if k.endswith('Error')], [])
+    # The compositions and clusters sources share crds, definitions, targets and the compositions: called while either page is open.
+    inbox(gates={'Compositions': False})
+    check('compositions page closed, clusters open: the shared stages are issued', [s for s in SHARED_STAGES + ['allCompositions'] if s not in ISSUED], [])
+    inbox(gates={'Clusters': False})
+    check('clusters page closed, compositions open: the shared stages are issued', [s for s in SHARED_STAGES + ['allCompositions'] if s not in ISSUED], [])
+    inbox(gates={'Compositions': False, 'Clusters': False})
+    check('both closed: none of the shared stages is issued', [s for s in SHARED_STAGES + ['allCompositions'] if s in ISSUED], [])
+    inbox(gates={g: False for g in ALL_GATES})
+    check('every page closed: no data stage is issued', [s for s in ISSUED if s != 'quotas'], [])
+    check('every gate open: every stage is issued', sorted(every), sorted(n for n in STAGES if not n.startswith('gate')))
+    check('gate open: the same page as always', page(inbox()), opened)
+    check('the gates are arrays the stages iterate over (a boolean would not skip anything)',
+          sorted((n, (st.get('dependsOn') or {}).get('name')) for n, st in STAGES.items() if (st.get('dependsOn') or {}).get('iterator', '').startswith('.gate')),
+          sorted([('incidents', 'gateIncidents'), ('alerts', 'gateAlerts'), ('proposals', 'gateReviews'), ('agents', 'gateAgents'), ('servers', 'gateAgents'),
+                  ('routes', 'gateAgents'), ('policies', 'gateAgents')]))
+
+
 # What each source's clause in the prompt always says, and no other clause does.
 MARKER = {'Incidents': 'open incident', 'Alerts': 'firing (', 'Agents': 'gateway', 'Reviews': 'waiting for a decision',
           'Compositions': 'composition'}
@@ -686,6 +739,8 @@ def _():
                             'agents': ('agents.kagent.dev is forbidden', 'denied'),
                             'reviews': ('the server could not find the requested resource (get proposals.review.krateo.io)', 'unreadable, no status code'),
                             'compositions': ('context deadline exceeded', 'failed')}.items():
+        # The card and the prompt say the failure's class, never the apiserver's sentence.
+        said = {'denied': 'access was denied', 'unreadable, no status code': 'it was not found', 'failed': 'the read timed out'}[why]
         errs = {k: [{'message': msg}] for k in ERROR_KEYS[key]}
         out = inbox(raw={STAGE_OF[key]: None}, errors=errs)
         got = page(out)
@@ -695,9 +750,9 @@ def _():
         card = next((c for c in got['cards'] if c['subSecondaryText'] == labels[key]), None)
         check(f'{key} {why}: a card says it could not be read, with the error',
               card and (card['primaryText'], card['secondaryText'], card['description'], card['color']),
-              (labels[key] + ' could not be read', 'Not read', msg, 'orange'))
+              (labels[key] + ' could not be read', 'Not read', said, 'orange'))
         check(f'{key} {why}: the prompt asks about it first', got['ask'][1].startswith(
-            f'Brief me on what needs me on my platform: {labels[key]} could not be read ({msg})'), True)
+            f'Brief me on what needs me on my platform: {labels[key]} could not be read ({said})'), True)
         check(f'{key} {why}: the facet keeps it, as one item', dict((o[1], o[2]) for o in got['options']).get(key), 1)
     # With nothing else to say, a failed read still never reads as all quiet.
     quiet_raw = {'incidents': {'items': []}, 'alerts': {'items': [alert('a', 'OK')]}, 'proposals': {'items': []},
@@ -722,7 +777,7 @@ def _():
     check('no route visible: nobody is flagged', [c['primaryText'] for c in got['cards'] if 'reachable' in c['primaryText']], [])
     check('no route visible: no "registered" claim', 'registered' in got['quiet'], False)
     out = inbox(raw={'policies': None}, errors={'policiesError': ['boom']})
-    check('policies failed: the reason', out['agents']['gatewayUnknownWhy'], 'the AgentgatewayPolicy read failed — boom')
+    check('policies failed: the reason', out['agents']['gatewayUnknownWhy'], 'the AgentgatewayPolicy read failed — an unexpected error')
 
 
 # --- 5b. a feature that is not installed is not a failure ----------------------------------------------
@@ -790,7 +845,7 @@ def _():
     check('failed (403/500): the gateway tile is "not checked"', got['strip'][3], ('Agent gateway gaps', '', 'not checked', 'orange'))
     check('failed (403/500): the review tile is "could not be read"', got['strip'][4], ('Waiting for a decision', '', 'could not be read', 'orange'))
     check('failed (403/500): the gateway card says why', next(c['description'] for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked'),
-          'Whether the gateway can reach your agents could not be checked: the HTTPRoute read failed — httproutes.gateway.networking.k8s.io is forbidden.')
+          'Whether the gateway can reach your agents could not be checked: the HTTPRoute read failed — access was denied.')
     check('failed (403/500): the review card', [c['primaryText'] for c in got['cards'] if 'could not be read' in c['primaryText']], ['Platform review could not be read'])
     check('failed (403/500): the gateway is installed', out['agents']['gatewayInstalled'], True)
     # A 404 beside another failure is not proof the type is absent.
@@ -1288,7 +1343,7 @@ def _():
 def _():
     one = remote([target('prod-eu')], [placed('ledger', 'prod-eu', 'MirrorFailing', message='forbidden')])
     check('one composition: a row that opens it', [(r['title'], r['tag'], r['href'], r['cta']) for r in one['clusters']['rows']],
-          [('1 composition on prod-eu: copy to cluster failing', 'Copy to cluster failing', f'/compositions/{NS}/ledger', 'Open composition')])
+          [('1 composition on prod-eu: copy to cluster failing', 'Copy to cluster failing', f'/compositions/{NS}/ledger?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic', 'Open composition')])
     check('one composition: the sentence and the message, the last good copy as a token',
           [(r['body'], r['meta']) for r in one['clusters']['rows']],
           [('This platform cannot copy the composition to prod-eu, so this status may be out of date. forbidden', 'ledger · last copied {ago:2026-11-30T09:00:00Z}')])
@@ -1297,7 +1352,7 @@ def _():
                    placed('d', 'prod-eu', 'TargetNotSeeded'), placed('e', 'prod-us', 'MirrorFailing')])
     check('several on one cluster: ONE row for it, one for the other', [(r['title'], r['tone'], r['href']) for r in many['clusters']['rows']],
           [('4 compositions on prod-eu: blueprint not on cluster', 'warn', f'/clusters/{NS}/prod-eu'),
-           ('1 composition on prod-us: copy to cluster failing', 'bad', f'/compositions/{NS}/e')])
+           ('1 composition on prod-us: copy to cluster failing', 'bad', f'/compositions/{NS}/e?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic')])
     check('several on one cluster: the names are capped', many['clusters']['rows'][0]['meta'].startswith('a, b, c and 1 more'), True)
     mixed = remote([target('prod-eu')], [placed('a', 'prod-eu', 'TargetNotSeeded'), placed('b', 'prod-eu', 'MirrorFailing')])
     check('mixed states on one cluster: one row naming that they differ', [(r['title'], r['tag'], r['body']) for r in mixed['clusters']['rows']],
@@ -1309,7 +1364,7 @@ def _():
     check('a cluster that is not registered: the source is on though no cluster is', [s['key'] for s in gone['sources']].count('clusters'), 1)
     scoped = remote([target('prod-eu')], [placed('a', 'prod-eu', 'MirrorFailing', ns='team-a'), placed('b', 'prod-eu', 'MirrorFailing', ns='team-b')],
                     extras={'projects': 'team-a'})
-    check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a'])
+    check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic'])
     check('the scope is carried to the cluster tile\'s page', [s['href'] for s in scoped['sources'] if s['key'] == 'clusters'], ['/clusters?projects=team-a'])
 
 

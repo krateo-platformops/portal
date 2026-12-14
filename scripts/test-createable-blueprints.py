@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""The blueprints a caller can create a composition from (P4), over the chart's OWN jq.
+
+The RESTAction createable-blueprints (chart dashboard-page) answers, AS THE CALLER, which blueprints the person may
+create a composition from, plus the two empty states. This renders the chart and runs the real programs (each stage's
+filter, the two access iterators and the final filter) over fixtures, with a small stand-in for the three things
+snowplow does that jq cannot: the userAccessFilter on the namespaces read, the `access` stage answers, and the order of
+the stages. The stand-in is a table of RBAC grants per caller: (resource, namespace) pairs, namespace "" meaning
+cluster scope, as snowplow's access stage reads it.
+
+WHAT IT PINS, because each is a way the grid could lie:
+  - A platform admin (cluster-scope create) sees every blueprint with a generated kind, and is answered by the
+    cluster-scope check alone: no per-namespace check is asked for them.
+  - A basic user sees ONLY the blueprints whose kind they may create in some namespace, each with a namespace where
+    they may; the blueprint's own namespace is preferred when allowed, else the first allowed one.
+  - A blueprint the caller can see (list) but not create is excluded; one with no generated kind yet is never offered
+    and is counted as `pending`.
+  - `none` is true only when the blueprint list was READ and is empty; a failed read is `readFailed`, never `none`.
+  - `noNamespace` is true when blueprints are visible and the caller may create none of them anywhere.
+  - description comes from the catalog index when present, is omitted when absent (never invented), and a catalog that
+    could not be read leaves every description off.
+  - Every question asked of the access stage is `create` on composition.krateo.io, and the per-namespace questions
+    are only the kinds the cluster-scope check did not answer, over the namespaces the caller can create in.
+
+WHAT THIS CANNOT TEST: that snowplow evaluates the access stage and the userAccessFilter as the table says (that is
+snowplow's contract: access_stage.go, refilter.go), and what the apiserver's RBAC holds for a real person.
+Usage: test-createable-blueprints.py. Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=(), valued=())
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+JQ = os.environ.get('JQ', 'jq')
+failures = []
+
+
+def check(label, got, want):
+    if got != want:
+        failures.append(f'{label}: {got!r} != {want!r}')
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = os.path.join(tmp, 'dashboard-page')
+        shutil.copytree(os.path.join(REPO, 'helm', 'dashboard-page'), dst)
+        chart = os.path.join(dst, 'Chart.yaml')
+        text = open(chart).read().replace('CHART_VERSION', '0.0.1')
+        open(chart, 'w').write(text)
+        done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s',
+                               'templates/restaction.createable-blueprints.yaml'], capture_output=True, text=True)
+        if done.returncode != 0:
+            return None, done.stderr.strip()[:500]
+    return [d for d in yaml.safe_load_all(done.stdout) if d], ''
+
+
+def jq(program, data):
+    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
+    return [json.loads(line) for line in p.stdout.splitlines() if line.strip()]
+
+
+DOCS, ERR = render()
+if not DOCS:
+    print(f'[FAIL] the createable-blueprints RESTAction is not in the chart: {ERR.splitlines()[-1] if ERR else "no output"}')
+    sys.exit(1)
+RA = next(d for d in DOCS if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')
+STAGES = {s['name']: s for s in RA['spec']['api']}
+ORDER = [s['name'] for s in RA['spec']['api']]
+check('stage order', ORDER, ['catalog', 'compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
+for n in ('clusterAccess', 'nsAccess'):
+    a = STAGES[n]['access']
+    check(f'{n} asks create on composition.krateo.io', [a['verb'], a['group']], ['create', 'composition.krateo.io'])
+    check(f'{n} never reads the apiserver', [k for k in ('path', 'endpointRef', 'userAccessFilter') if k in STAGES[n]], [])
+check('no stage uses an endpointRef for the permission decision', [n for n in ORDER if n != 'catalog' and 'endpointRef' in STAGES[n]], [])
+check('namespaces read is an OR over the generated kinds', STAGES['namespaces']['userAccessFilter']['verb'], 'create')
+
+POSTFILTER = STAGES['catalog']['filter']
+
+
+def cd(name, resource='', ns='blueprints', repo=None, url='https://charts.example/', version='1.0.0'):
+    status = {'kind': name.title().replace('-', ''), 'resource': resource} if resource else {}
+    return {'metadata': {'name': name, 'namespace': ns},
+            'spec': {'chart': {'repo': name if repo is None else repo, 'url': url, 'version': version}}, 'status': status}
+
+
+def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False):
+    """Plays the stages in order. grants: set of (resource, namespace); namespace '' is cluster scope."""
+    asked = []
+    dict_ = {}
+    if compdefs_error:
+        dict_['compdefsError'] = {'message': 'forbidden'}
+    else:
+        dict_['compdefs'] = jq(STAGES['compdefs']['filter'], {'compdefs': {'items': cds}})[0]
+    if catalog is not None and not catalog_error:
+        cm = {'catalog': {'data': {'blueprints-index.json': json.dumps({'entries': catalog})}}}
+        # the configmap branch of the catalog step: fromjson, re-wrapped under the step name, then the post filter
+        step = POSTFILTER
+        dict_['catalog'] = jq(step, cm)[0]
+    elif catalog_error:
+        dict_['catalogError'] = {'message': 'not found'}
+    kinds = sorted({c['resource'] for c in dict_.get('compdefs', []) if c['resource']})
+    can_create_in = lambda ns: any((k, ns) in grants or (k, '') in grants for k in kinds)
+    dict_['namespaces'] = [n for n in namespaces if can_create_in(n)]
+
+    def answer(stage, rows):
+        out = []
+        for r in rows:
+            asked.append((stage, r['resource'], r.get('namespace', '')))
+            ns = r.get('namespace', '')
+            out.append({'verb': 'create', 'group': 'composition.krateo.io', 'resource': r['resource'], 'namespace': ns,
+                        'name': '', 'allowed': (r['resource'], ns) in grants if ns == '' else ((r['resource'], ns) in grants or (r['resource'], '') in grants)})
+        return out
+
+    it = jq(STAGES['clusterAccess']['dependsOn']['iterator'], dict_)[0]
+    dict_['clusterAccess'] = answer('clusterAccess', it)
+    it = jq(STAGES['nsAccess']['dependsOn']['iterator'], dict_)[0]
+    dict_['nsAccess'] = answer('nsAccess', it)
+    return jq(RA['spec']['filter'], dict_)[0], asked
+
+
+BASE = 'https://charts.example'
+CATALOG = {'web': [{'description': 'A web app on a managed runtime', 'urls': [BASE + '/web-1.0.0.tgz']}],
+           'db': [{'description': 'A database', 'urls': [BASE + '/db-1.0.0.tgz']}],
+           'nodesc': [{'name': 'nodesc', 'urls': [BASE + '/nodesc-1.0.0.tgz']}]}
+CDS = [cd('web', 'webs'), cd('db', 'dbs'), cd('queue', 'queues'), cd('nodesc', 'nodescs'), cd('fresh', '')]
+NSS = ['team-a', 'team-b', 'blueprints', 'kube-system']
+ALL_KINDS = {'webs', 'dbs', 'queues', 'nodescs'}
+
+# admin: cluster-scope create on every kind
+res, asked = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG)
+check('admin sees every blueprint with a kind', [b['name'] for b in res['blueprints']], ['db', 'nodesc', 'queue', 'web'])
+check('admin is answered at cluster scope only', sorted({a[0] for a in asked}), ['clusterAccess'])
+check('admin: own namespace preferred', {b['name']: b['createNs'] for b in res['blueprints']}, {'db': 'blueprints', 'nodesc': 'blueprints', 'queue': 'blueprints', 'web': 'blueprints'})
+check('admin: pending counts the kindless one', res['pending'], 1)
+check('admin flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, False])
+check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new')
+check('admin: shape', sorted(res['blueprints'][3]), ['createHref', 'createNs', 'description', 'kind', 'name', 'ns', 'version'])
+
+# basic user: may create webs in team-a and dbs in team-b; sees queue but may not create it
+res, asked = run(CDS, NSS, {('webs', 'team-a'), ('dbs', 'team-b')}, CATALOG)
+check('basic sees only createable', [(b['name'], b['createNs']) for b in res['blueprints']], [('db', 'team-b'), ('web', 'team-a')])
+check('basic: visible-not-createable excluded', 'queue' in [b['name'] for b in res['blueprints']], False)
+check('basic: no cluster grants, so namespace checks asked', 'nsAccess' in {a[0] for a in asked}, True)
+check('basic: namespace checks only over their namespaces', sorted({a[2] for a in asked if a[0] == 'nsAccess'}), ['team-a', 'team-b'])
+check('basic flags', [res['none'], res['noNamespace']], [False, False])
+
+# a kind allowed in the blueprint's own namespace uses it
+res, _ = run(CDS, NSS, {('webs', 'team-a'), ('webs', 'blueprints')}, CATALOG)
+check('own namespace preferred when allowed', res['blueprints'][0]['createNs'], 'blueprints')
+
+# noNamespace: blueprints visible, nothing creatable anywhere
+res, asked = run(CDS, NSS, set(), CATALOG)
+check('noNamespace: nothing offered', res['blueprints'], [])
+check('noNamespace: flags', [res['none'], res['noNamespace'], res['readFailed']], [False, True, False])
+check('noNamespace: no per-namespace question when there is no namespace', [a for a in asked if a[0] == 'nsAccess'], [])
+
+# none: the list was read and is empty
+res, _ = run([], NSS, set(), CATALOG)
+check('none: flags', [res['none'], res['noNamespace'], res['readFailed'], res['blueprints']], [True, False, False, []])
+
+# a failed read is not "none"
+res, _ = run([], NSS, set(), CATALOG, compdefs_error=True)
+check('failed read: flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, True])
+
+# only kindless blueprints: nothing to offer, and not "nowhere to create"
+res, _ = run([cd('fresh', '')], NSS, set(), CATALOG)
+check('only pending: flags', [res['none'], res['noNamespace'], res['pending']], [False, False, 1])
+
+# description present / absent / catalog unreadable
+res, _ = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG)
+by = {b['name']: b for b in res['blueprints']}
+check('description present', by['web'].get('description'), 'A web app on a managed runtime')
+check('description absent (entry without one)', 'description' in by['nodesc'], False)
+check('description absent (not in the catalog)', 'description' in by['queue'], False)
+res, _ = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG, catalog_error=True)
+check('catalog unreadable: blueprints still listed', len(res['blueprints']), 4)
+check('catalog unreadable: no description invented', [b for b in res['blueprints'] if 'description' in b], [])
+
+# the catalog name is the chart: an oci url's last segment, tag dropped
+res, _ = run([cd('shop', 'shops', repo='', url='oci://ghcr.io/org/charts/web:1.2.3')], NSS, {('shops', '')}, CATALOG)
+check('oci chart name joins the catalog', res['blueprints'][0].get('description'), 'A web app on a managed runtime')
+
+# same name, different repo: no description borrowed
+res, _ = run([cd('web', 'webs', url='https://other.example/')], NSS, {('webs', '')}, CATALOG)
+check('same name, different repo: no description', 'description' in res['blueprints'][0], False)
+res, _ = run([cd('web', 'webs', url='https://charts.example')], NSS, {('webs', '')}, CATALOG)
+check('same name, same repo (trailing slash ignored): description', res['blueprints'][0].get('description'), 'A web app on a managed runtime')
+
+# sorted by name whatever the order read
+res, _ = run(list(reversed(CDS)), NSS, {(k, '') for k in ALL_KINDS}, CATALOG)
+check('sorted by name', [b['name'] for b in res['blueprints']], ['db', 'nodesc', 'queue', 'web'])
+
+if failures:
+    for f in failures:
+        print('[FAIL]', f)
+    print(f'{len(failures)} check(s) failed')
+    sys.exit(len(failures))
+print('[PASS] createable-blueprints: admin, basic user, visible-not-createable, none, noNamespace, readFailed, descriptions')

@@ -5,7 +5,7 @@ The card answers "is it OK, and if not, what" in one place. Its three computed l
 composition-resources, so they must agree with each other and with the bar beside them:
 
   verdict   one sentence: nothing readable yet / N of M need attention / all M match / K of M ready
-  tiles     the counts behind it, each named (never colour alone), in the Resources panel beside the card
+  reason    why it is not Ready, the Ready condition's own message (audit #75)
   problems  ONLY failed, then drifted, resources, each with its kind, name, state and link
 
 Renders helm/compositions-page, takes each widget's widgetDataTemplate expression exactly as it ships,
@@ -92,10 +92,6 @@ MISSING = dict(PAUSED_MISSING, composition={'state': 'failed'})
 def main():
     docs = render()
     verdict = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'text')
-    # The counts the Status card said in a sentence are the Resources panel beside it (card.composition-detail-summaries.yaml).
-    stats = program(docs, 'Listy', 'composition-detail-resource-stats', 'dataSource')
-    lines = lambda d: [(t['line'], t['caption']) for t in run(stats, d)]
-    red = lambda d: [t['line'] for t in run(stats, d) if t['color'] == 'red']
     problems = program(docs, 'Listy', 'list-composition-detail-problems', 'dataSource')
     rail = program(docs, 'Listy', 'list-composition-detail-rail', 'dataSource')
     rail_map = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'list-composition-detail-rail')['spec']['widgetData']['itemTemplate']['bar']['color']['map']
@@ -111,32 +107,60 @@ def main():
     check('verdict broken', run(verdict, BROKEN), '2 of 9 resources need attention')
     check('verdict converging', run(verdict, CONVERGING), '2 of 4 resources ready, the rest still converging')
     check('verdict empty', run(verdict, EMPTY), 'This composition manages no resources it can read yet')
-    check('panel broken', lines(BROKEN), [('7 of 9 healthy', ''), ('2 need attention', '1 failed · 1 drifted from the values'), ('0 converging', '')])
-    check('panel broken: the attention icon alone is red', red(BROKEN), ['2 need attention'])
-    check('panel healthy: nothing red', (lines(HEALTHY)[1], red(HEALTHY)), (('0 need attention', ''), []))
-    check('panel converging: the unreadable named, never counted healthy', lines(CONVERGING),
-          [('2 of 4 healthy', '1 not readable with your access'), ('0 need attention', ''), ('2 converging', '')])
     check('problems healthy (none)', run(problems, HEALTHY), [])
 
     check('verdict paused, its children missing (CMP-2)', run(verdict, PAUSED_MISSING), 'Paused since 4 Nov 10:10 UTC; 2 of 2 resources are missing')
-    check('panel paused, missing: missing, never converging', lines(PAUSED_MISSING), [('0 of 2 healthy', ''), ('2 need attention', '2 missing'), ('0 pending', 'paused')])
     check('verdict paused, all there', run(verdict, PAUSED_OK), 'Paused; all 3 resources match the desired state')
     check('verdict paused, some unread: nothing is "still converging"', run(verdict, PAUSED_PENDING), 'Paused since 4 Nov 10:10 UTC; 2 of 4 resources ready')
-    check('panel paused: pending, not converging', lines(PAUSED_PENDING)[2], ('2 pending', 'paused'))
     check('verdict missing, not paused', run(verdict, MISSING), '2 of 2 resources are missing')
     check('verdict unknown health (CMP-7)', run(verdict, UNKNOWN), 'Health Unknown (ZeroEvidence); 0 of 1 resources healthy; 1 has no readiness to check')
     check('verdict: no readiness is neither healthy nor converging (CMP-6)', run(verdict, UNJUDGED), '5 of 59 resources healthy; 54 have no readiness to check')
-    check('panel: no readiness named, never healthy', (lines(UNJUDGED)[0], lines(UNJUDGED)[2]), (('5 of 59 healthy', ''), ('0 converging', '54 with no readiness to check')))
-    check('panel: one needs attention', lines(dict(BROKEN, driftCount=0))[1][0], '1 needs attention')
-    recon = program(docs, 'Listy', 'composition-detail-reconcile-stats', 'dataSource')
-    rlines = lambda d: [r['line'] for r in run(recon, d)]
-    check('reconcile panel', rlines({'n': 364, 'p95': 3456, 'last': '2026-12-03T10:00:00Z'}),
-          ['364 reconciles', 'p95 3.5 s', 'last {ago:2026-12-03T10:00:00Z}'])
-    check('reconcile panel: fast and once', rlines({'n': 1, 'p95': 850, 'last': '2026-12-03T10:00:00Z'})[:2], ['1 reconcile', 'p95 850 ms'])
-    check('reconcile panel: none in the window is a dash, never a zero time', rlines({'n': 0, 'p95': None, 'last': ''}),
-          ['0 reconciles', 'p95 —', 'last —'])
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
+    # Audit #75: a failed composition's detail page says why, in the Ready condition's own words (the list card already did).
+    why = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'text')
+    tone = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'type')
+    items = program(docs, 'Card', 'card-composition-detail-status', 'items')
+    ready = lambda status, reason, message='': {'type': 'Ready', 'status': status, 'reason': reason, 'message': message}
+    comp = lambda *conds, **status: {'detail': {'status': dict(conditions=list(conds), **status)}}
+    SCHEMA = 'Helm install failed: values do not match the schema (replicas must be at least 1).'
+    check('not Ready: the condition message, verbatim', run(why, comp(ready('False', 'InstallFailing', SCHEMA))), SCHEMA)
+    check('not Ready: drawn as an error', run(tone, comp(ready('False', 'InstallFailing', SCHEMA))), 'danger')
+    check('Ready Unknown: the message without the prefix the verdict already leads with',
+          (run(why, comp(ready('Unknown', 'ZeroEvidence', 'Composition health is unknown: nothing to judge'))), run(tone, comp(ready('Unknown', 'ZeroEvidence', 'x')))),
+          ('nothing to judge', 'secondary'))
+    check('Ready: nothing to say', run(why, comp(ready('True', 'Available', 'all good'))), '')
+    check('no Ready condition: nothing to say', run(why, comp()), '')
+    check('no message: a bare reason code is not an explanation', run(why, comp(ready('False', 'InstallFailing'))), '')
+    check('the chart error already printed by the install-recovery line is not said twice',
+          run(why, comp(ready('False', 'InstallFailing', SCHEMA), installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'boom'})), '')
+    listed = lambda d: [i['resourceRefId'] for i in run(items, d)]
+    local = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': ''})
+    remote = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': 'prod-eu', 'hub': False})
+    check('a failed local composition lists the reason under the verdict', listed(local)[:2], ['composition-detail-status-verdict', 'composition-detail-ready-failure'])
+    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[0], 'composition-detail-ready-failure')
+    check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
+    # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
+    row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
+    check('the Status card is the whole row: the resource ratio is said once, the reconcile figures on the Activity tab', row, ['card-composition-detail-status'])
+    relations = program(docs, 'Listy', 'list-composition-detail-relations', 'dataSource')
+    rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
+    check('a healthy relation has a dot and no label; a failed one keeps its label (audit #73)', [(r['kind'], r['label']) for r in rows], [('Deployment', ''), ('Job', 'Failed')])
+    # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
+    ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
+    ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
+    check('failedFields: a warning with a catalog key and an English text true without its params',
+          (ff_doc['type'], ff_doc['textKey'], ff_doc['text']), ('warning', 'app.compositions.failed-fields.line', 'Some status fields could not be computed.'))
+    with_fields = lambda **kw: {'detail': {'status': dict(conditions=[ready('True', 'Available')], **kw)}, 'cluster': {'name': ''}}
+    shown = lambda d: 'composition-detail-failed-fields' in listed(d)
+    check('failedFields absent: nothing shown (never a "fine" signal)', shown(with_fields()), False)
+    check('failedFields []: nothing shown', shown(with_fields(failedFields=[])), False)
+    check('failedFields one field: shown, verbatim', (shown(with_fields(failedFields=['access.url'])), run(ff, with_fields(failedFields=['access.url']))), (True, {'fields': 'access.url'}))
+    check('failedFields two fields: shown, sorted and de-duplicated', run(ff, with_fields(failedFields=['b.x', 'access.url', 'b.x'])), {'fields': 'access.url, b.x'})
+    check('failedFields beside unrefreshedFields: both lists may name one path; the line names it', run(ff, with_fields(failedFields=['url'], unrefreshedFields=['url'])), {'fields': 'url'})
+    check('failedFields malformed (a string, non-string elements): nothing shown', (shown(with_fields(failedFields='url')), shown(with_fields(failedFields=[1, None, '']))), (False, False))
+    remote_ff = dict(with_fields(failedFields=['access.url']), cluster={'name': 'remote-a', 'hub': False})
+    check('failedFields on a remote composition: shown too', shown(remote_ff), True)
     gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
     check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
     check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))
@@ -154,6 +178,56 @@ def main():
     if widened == problems or run(widened, HEALTHY) == []:
         bad += 1
         print('FAIL control: widening the problems filter did not change the healthy case, so the cases do not look at it')
+
+
+    # THE ROLLOUT BLOCK (portal.compositionRollout / compositionFailure). While a composition is being created, updated or has failed to be,
+    # the card leads with the stages and the resources bar, and the old one-line verdict (which says the same figures) steps aside.
+    items = program(docs, 'Card', 'card-composition-detail-status', 'items')
+
+    def ids(prog, data):
+        return [i['resourceRefId'].removeprefix('composition-detail-') for i in run(prog, data)]
+    base = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': ''}]}}, 'cluster': {'name': '', 'hub': True}}
+    check('card, creating: the rollout block leads', ids(items, dict(base, rollout={'phase': 'converging'}))[0], 'rollout')
+    check('card, creating: the match rail steps aside too (the resources bar says it), the problems stay', ('list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'converging'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'converging'}))), (False, True))
+    check('card, ready: the rail stays', 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), True)
+    check('card, creating: the verdict line steps aside', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'converging'})), False)
+    check('card, ready: today\'s card, no rollout block, the verdict stays', ('rollout' in ids(items, dict(base, rollout={'phase': 'ready'})), 'status-verdict' in ids(items, dict(base, rollout={'phase': 'ready'}))), (False, True))
+    check('card, paused: no rollout block', 'rollout' in ids(items, dict(base, rollout={'phase': 'paused'})), False)
+    check('card, a remote composition: no rollout block (its children are not here)', 'rollout' in ids(items, dict(base, rollout={'phase': 'installing'}, cluster={'name': 'spoke', 'hub': False})), False)
+    check('card, failed with a sentence: the sentence leads the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:2], ['rollout', 'failure'])
+    check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
+    steps = program(docs, 'Steps', 'composition-detail-rollout-steps', 'items')
+    cur = program(docs, 'Steps', 'composition-detail-rollout-steps', 'current')
+    STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
+              {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
+    LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
+    check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
+          ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),
+          ([('Accepted', 'finish'), ('Installing', 'finish'), ('Installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', {'ready': 2, 'total': 3},
+           'deployment/web: 0 of 2 replicas available', 'app.compositions.rollout.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': None}})
+    check('steps: no lagging workload, no line under the fourth', ('description' in got[3], 'descriptionKey' in got[3]), (False, False))
+    got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
+    check('steps: counts not known: the fourth is plain Ready, never 0 of M', (got[3]['title'], got[3]['titleKey'], 'titleParams' in got[3]), ('Ready', 'k.r', False))
+    check('steps: the current one is the first not done', run(cur, {'rollout': {'stages': STAGES}}), 3)
+    FAILED = [dict(STAGES[0]), dict(STAGES[1], state='failed'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
+    check('steps: a failed stage is an error step', [i['status'] for i in run(steps, {'rollout': {'stages': FAILED, 'resources': None}})], ['finish', 'error', 'wait', 'wait'])
+    check('steps: all done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 4)
+    bar = lambda path, data: run(program(docs, 'Progress', 'composition-detail-rollout-resources', path), data)  # noqa: E731
+    roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
+    check('bar: the percent, active while converging, an exception when failed', (bar('percent', roll), bar('status', roll), bar('status', {'rollout': {'phase': 'failed'}})), (66, 'active', 'exception'))
+    flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
+    check('the block: the calm headline, the steps, and the bar only when the counts are known', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
+          (['composition-detail-rollout-headline', 'composition-detail-rollout-steps', 'composition-detail-rollout-resources'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
+    hl = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', path), data)  # noqa: E731
+    check('headline: a catalog message with its counts, in the secondary tone', (hl('textKey', {'rollout': {'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'headlineParams': {'ready': 1, 'total': 2}}}),
+          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging', {'ready': 1, 'total': 2}, 'secondary'))
+    # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
+    ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
+    check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
+    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['failure', 'ready-failure'])
+    check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
 
     print(f'composition status card: {bad} failure(s)')
     return 1 if bad else 0

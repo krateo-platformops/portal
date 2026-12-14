@@ -41,10 +41,11 @@ spec:
       {{/* discovered types → empty form) instead of a "Cannot index" crash that surfaces as the */}}
       {{/* generic "couldn't reach the server" widget error. */}}
       filter: "[(.crds // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.status.resource != null and .status.apiVersion != null) catch false)) | {plural: .status.resource, kind: (.status.kind // \"\"), group: ((.status.apiVersion | split(\"/\")[0]) // \"\"), version: ((.status.apiVersion | split(\"/\")[1]) // \"\"), cdNamespace: (.metadata.namespace // \"\"), migratedValues: (.status.migratedValues // null)}]"
+    {{- include "compositions.namedKindStage" . | nindent 4 }}
     - name: found
       dependsOn:
-        name: crds
-        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ .crds | arrays | .[] | objects ] | unique_by([.version, .plural]) end'
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       {{/* One CLUSTER-SCOPE list per composition kind under a userAccessFilter, as composition-detail */}}
       {{/* reads them (see its `found` for why not a per-namespace list: snowplow's cluster-list collapse */}}
       {{/* read only the first kind for an admin, so nothing resolved on portal 1.8.56). snowplow lists */}}
@@ -60,7 +61,7 @@ spec:
       userAccessFilter:
         verb: list
         group: composition.krateo.io
-        resourcesFrom: "[ (.crds // [])[] | .plural ]"
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       {{/* Guarded: a 404/odd body can make .found a non-object (string) — type-guard .items so it */}}
       {{/* yields [] (composition not found → empty form) instead of a "Cannot index" crash. `del` */}}
@@ -75,7 +76,14 @@ spec:
     - name: jsonschema
       dependsOn:
         name: found
-        iterator: '.name as $n | .namespace as $ns | ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ][0].kind // "") as $k | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]'
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          .name as $n | .namespace as $ns
+          | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                        | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                           paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                      (.apiVersion // ""); (.kind // "")) | map(.v)[0].kind // "") as $k
+          | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]
       path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
       verb: GET
       headers:
@@ -88,13 +96,19 @@ spec:
   filter: |
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- include "portal.migratedValuesDefs" . | nindent 4 }}
+    {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
     # The matched composition ($d). `.found[]?` swallows a non-array `.found`; the inner `try`
     # guards a `found` item whose `.metadata` is a scalar (error body / odd shape) so a malformed
     # item is skipped rather than crashing the whole filter. `[0] // {}` → composition-not-found
     # still yields an object.
-    | ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ][0] // {}) as $d
+    # When two kinds share this name and namespace: the one the link names (?apiVersion, ?kind), else the
+    # outermost (_composition-pick.tpl); a kind that matches none is not found, an empty form.
+    | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                  | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                     paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
     | ($d.apiVersion // "") as $av
     | ([ .crds[]? | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
     # Form fields from the blueprint's values.schema.json (in the jsonschema CM), parsed to an object

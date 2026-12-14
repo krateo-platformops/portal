@@ -143,9 +143,9 @@ def main():
     tags = {r['name']: r['tag'] for r in jq(expr, staged)}
     check('filtered: the stage is the tag', (tags['blueprint-b'], tags['blueprint-f']), ('Stage 2 · 2 tenants', 'Stage 1 · Admins only'))
     plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
-    check('not filtered: the tier tag stays', (plain['blueprint-a'], plain['blueprint-f']), ('blueprint', 'blueprint'))
+    check('not filtered: an ordinary blueprint carries no tag (audit #81)', (plain['blueprint-a'], plain['blueprint-f']), ('', ''))
     unknown = {r['name']: r['tag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
-    check('filtered but no stage known: the tier tag stays', unknown['blueprint-b'], 'blueprint')
+    check('filtered but no stage known: an ordinary blueprint still carries no tag', unknown['blueprint-b'], '')
 
     # --- every widget of the page declares the extra
     for kind, name in (('Listy', 'blueprints-grid'), ('Listy', 'blueprints-category-chips'), ('Button', 'blueprints-ask-agentiko')):

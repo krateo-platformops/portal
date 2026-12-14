@@ -9,11 +9,11 @@
     "Button/resource-detail-clear-create-pending": {
       "label": "app.resources.create-pending.clear"
     },
+    "Card/card-resource-detail-conditions": {
+      "title": "app.resources.conditions.header"
+    },
     "Card/card-resource-detail-manifest": {
       "title": "app.resources.manifest.title"
-    },
-    "Listy/resource-detail-conditions": {
-      "header": "app.resources.conditions.header"
     }
   },
   "keyPrefix": "app.resources."

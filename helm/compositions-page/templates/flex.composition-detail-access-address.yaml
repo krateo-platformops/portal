@@ -1,0 +1,36 @@
+{{/* THE ADDRESS AS TEXT: one copyable line. The button that opens it is in the page header (flex.composition-detail-actions, from
+     portal.compositionRollout's address), once, and is not repeated here. When the address is not to be opened (stale, paused, not
+     https, not ready) the header has no button and this line is still here, so it can be copied, with the card's explanation. The deadline is the card's: this row
+     carries showUntil (composition-detail-access). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: false
+    gap: middle
+    align: center
+    justify: space-between
+    wrap: true
+    allowedResources:
+      - paragraphs
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-access-url" } ] }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-access-url
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-url
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

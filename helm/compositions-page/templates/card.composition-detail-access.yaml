@@ -5,6 +5,10 @@
 {{/* gate is in one tested place (scripts/test-composition-access.py). An item is left out rather */}}
 {{/* than hidden, so the Button doesn't exist until the gate passes. */}}
 {{/* */}}
+{{/* STATUS.HEALTH, an optional status convention for any composition: absent or `{}` is healthy; `{ready: false, reason, message}` says what the composition
+     runs is not ready (it never carries ready:true; read with `== false`). composition-detail turns it into the card's `access.state` ONLY where the Ready
+     cascade has nothing to say (reason Creating: "health-creating", an info Alert; any other reason: "health", a warning), with its message as the Alert's
+     Details. The address, its copy button and Open are not affected: the Alert explains. */}}
 {{/* A DEADLINE IS THE BROWSER'S. The card is cached, so "has it ended" cannot be answered here. The RESTAction sends */}}
 {{/* access.endsAt (the ISO time) and the items the ended state replaces carry showUntil (the Button, the link, the */}}
 {{/* address, the live message), the one that replaces them showFrom (frontend 1.8.176). The browser takes each away */}}
@@ -18,7 +22,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace]
+  keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -29,9 +33,8 @@ spec:
     variant: outlined
     allowedResources:
       - flexes
-      - buttons
+      - alerts
       - paragraphs
-      - descriptions
     items: []
   widgetDataTemplate:
     - forPath: items
@@ -39,49 +42,29 @@ spec:
         ${ .access as $a
         | ($a.endsAt // "") as $e
         | (if $e == "" then {} else { showUntil: $e } end) as $live
-        | (if $a.plan != "" or $a.when != "" then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
-        + (if $a.open then [ ({ resourceRefId: "composition-detail-access-open" } + $live), ({ resourceRefId: "composition-detail-access-url" } + $live) ] else [] end)
-        + (if $a.plainUrl != "" then [ ({ resourceRefId: "composition-detail-access-plain-url" } + $live) ] else [] end)
-        + (if $a.message != "" then [ ({ resourceRefId: "composition-detail-access-message" } + $live) ] else [] end)
-        + (if ($a.note // "") != "" then [ ({ resourceRefId: "composition-detail-access-note" } + $live) ] else [] end)
+        | (if ($a.url // "") != "" or ($a.plainUrl // "") != "" then [ ({ resourceRefId: "composition-detail-access-address" } + $live) ] else [] end)
+        + (if ($a.message // "") != "" then [ ({ resourceRefId: "composition-detail-access-alert" } + $live) ] else [] end)
+        + (if ($a.planName // "") != "" or $e != "" then [ { resourceRefId: "composition-detail-access-meta" } ] else [] end)
         + (if $e != "" then [ { resourceRefId: "composition-detail-access-ended", showFrom: $e } ] else [] end) }
   resourcesRefs:
     items:
+      - id: composition-detail-access-address
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-address
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+      - id: composition-detail-access-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access-alert
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
       - id: composition-detail-access-meta
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access-meta
         namespace: {{ $.Values.namespace }}
         resource: flexes
-        verb: GET
-      - id: composition-detail-access-open
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access-open
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-access-url
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access-url
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
-        verb: GET
-      - id: composition-detail-access-plain-url
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access-plain-url
-        namespace: {{ $.Values.namespace }}
-        resource: descriptions
-        verb: GET
-      - id: composition-detail-access-message
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access-message
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
-        verb: GET
-      - id: composition-detail-access-note
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access-note
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
         verb: GET
       - id: composition-detail-access-ended
         apiVersion: widgets.templates.krateo.io/v1beta1
