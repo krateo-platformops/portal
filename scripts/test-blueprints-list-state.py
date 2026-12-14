@@ -104,8 +104,10 @@ def main():
     ALLOW = {'allowed': True, 'evaluated': True}
     DENY = {'allowed': False, 'evaluated': True}
 
-    def state(names, err=None, may=ALLOW):
+    def state(names, err=None, may=ALLOW, mayList=None):
         data = {'compdefs': names, 'mayInstall': may}
+        if mayList is not None:
+            data['mayList'] = mayList
         if err is not None:
             data['compdefsError'] = err
         return jq(ra, data)
@@ -115,6 +117,11 @@ def main():
     for code, slug in ((403, 'denied'), (401, 'denied'), (503, 'unreachable'), (500, 'unexpected')):
         s = state([], [{'code': code, 'message': 'x'}])
         check(f'a {code} is refused ({slug}), never "none installed"', (s['state'], s['cause']), ('refused', slug))
+    s = state([], mayList={'allowed': False, 'evaluated': True})
+    check('no list grant and an empty answer: refused (denied), not "none installed" (13)', (s['state'], s['cause']), ('refused', 'denied'))
+    check('a list grant and an empty answer: really empty', state([], mayList={'allowed': True, 'evaluated': True})['state'], 'empty')
+    check('an unevaluated review does not turn empty into refused', state([], mayList={'allowed': False, 'evaluated': False})['state'], 'empty')
+    check('some read and no review grant: still the list', state(['a'], mayList={'allowed': False, 'evaluated': True})['state'], 'list')
     check('some read, an error: still the list', state(['a'], [{'code': 500}])['state'], 'list')
     check('may install follows the caller\u0027s access review', (state([])['mayInstall'], state([], may=DENY)['mayInstall']), (True, False))
     check('an unevaluated review does not offer the Marketplace', state([], may={'allowed': False, 'evaluated': False})['mayInstall'], False)
