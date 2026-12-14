@@ -10,6 +10,14 @@
     Renders the steps at column 0; call it with `| nindent 4`.
   portal.compositionResourcesFilter  args: dict { ctx, nameRoot, nsRoot }: the final filter's program, `defs | ... | {resources, total, healthyCount, rollout{resources{ready,total},
     lagging}, ...}`. Call it with `| nindent 4` under `filter: |`, or embed it as a sub-expression.
+  FIELD CONTRACT (what a caller must provide):
+    ctx        the root template context (`.`), passed as `"ctx" .`; used only to reach the other shared defines.
+    kinds      the `found` step reads `.crds` and `.namedkind` from the RESTAction's dict: arrays of {plural, version} (composition kinds), left there by the stage named in `after`
+               (the compositions page: its `crds` stage and `compositions.namedKindStage`). `.namedkind` may be absent.
+    focus      nameRoot / nsRoot name the one composition. An EMPTY name or namespace makes `found` yield no element, so `apiresources` and `resources` (which iterate it) read nothing:
+               no call is made and the filter returns an empty result, never a guess.
+    helpers    the defines listed below, including compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl), whose source is also helm/portal/templates.
+
   Both need the shared defines portal.fetchableDefs, portal.readyReasonDefs, portal.compositionStateDefs, portal.reasonActionsDefs, portal.installRecoveryDefs,
   portal.readyFailureDefs, portal.compositionRolloutDefs, portal.targetPath, and compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl).
 */}}

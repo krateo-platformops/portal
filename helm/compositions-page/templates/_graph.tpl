@@ -1,3 +1,4 @@
+{{/* COPIED FROM helm/portal/templates/_graph.tpl so this chart can include its define (a define lives in the chart that declares it; the dashboard's first-composition card and the compositions page share it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
 {{/*
   compositions.graphDefs: THE RESOURCE GRAPH of a composition, drawn only when there is something true to draw.
 
