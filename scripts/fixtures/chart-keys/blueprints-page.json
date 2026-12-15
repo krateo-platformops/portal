@@ -1,4 +1,62 @@
 {
+  "emitted": {
+    "RESTAction/blueprint-detail": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-detail api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/fleet-rollout-formdef": [
+      "app.blueprints.fleet.notice-body-one",
+      "app.blueprints.fleet.notice-body-two",
+      "app.blueprints.fleet.notice-title",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed",
+      "app.shared.target.hub-label"
+    ],
+    "RESTAction/fleet-rollout-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ]
+  },
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -101,5 +159,8 @@
       "columns[3].title": "app.blueprints.impact.column-detail"
     }
   },
-  "keyPrefix": "app.blueprints."
+  "keyPrefix": "app.blueprints.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

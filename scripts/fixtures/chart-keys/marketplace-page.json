@@ -1,4 +1,32 @@
 {
+  "emitted": {
+    "RESTAction/blueprint-install-formdef": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-install-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ]
+  },
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
@@ -27,5 +55,8 @@
       "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
-  "keyPrefix": "app.marketplace."
+  "keyPrefix": "app.marketplace.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

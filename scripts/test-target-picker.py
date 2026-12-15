@@ -150,6 +150,11 @@ def notices_of(out):
     return [n for n in out['notices'] if n.get('type') == 'warning']
 
 
+def body(notice):
+    """A notice's body paragraphs as the English text (each also names a catalog key: checked in check_notice_keys)."""
+    return [p['text'] for p in notice['paragraphs']]
+
+
 def enum_of(out):
     return out['schemaSpec']['properties']['clusters']['items']['enum']
 
@@ -161,16 +166,27 @@ def check_fleet_offers_only_what_can_take_a_deployment(chart):
     enum = enum_of(out)
     expect(f, 'choices: the hub first, then the healthy targets of THIS namespace, by name', enum, [HUB, 'ok-2', 'prod-eu'])
     expect(f, 'no local sentinel', 'local' in enum, False)
+    expect(f, 'the hub reads from the catalog while the stored value stays the hub word', out['optionLabels'],
+           [{'name': 'clusters', 'options': [{'value': HUB, 'label': HUB, 'labelKey': 'app.shared.target.hub-label'}]}])
     warn = notices_of(out)
     expect(f, 'one warning notice', len(warn), 1)
     w = warn[0]
     expect(f, 'its title counts the clusters left out', w['title'], '4 clusters are left out')
-    expect(f, 'each left-out cluster is named with its reason, in name order', w['description'], [
+    expect(f, 'each left-out cluster is named with its reason, in name order', body(w), [
         'edge-milan has not been probed yet.',
         'lab-35 runs v1.35.5, below the 1.36 floor.',
         'lab-reason is below the 1.36 floor.',
         'prod-us is Down: Unreachable.'])
-    text = ' '.join(w['description']) + w['title']
+    expect(f, 'the notice title and each paragraph name catalog keys with their words as params', (w['titleKey'], w['titleParams'], [(p['textKey'], p['textParams']) for p in w['paragraphs']]), (
+        'app.shared.target-health.notice-excluded-title', {'n': 4}, [
+            ('app.shared.target-health.why-unprobed', {'name': 'edge-milan'}),
+            ('app.shared.target-health.why-below-version', {'name': 'lab-35', 'version': 'v1.35.5'}),
+            ('app.shared.target-health.why-below', {'name': 'lab-reason'}),
+            ('app.shared.target-health.why-down', {'name': 'prod-us', 'hasReason': 'yes', 'reasonCode': 'Unreachable', 'reasonText': 'Unreachable'})]))
+    last_notice = out['notices'][-1]
+    expect(f, 'the confirm copy is keyed too', (last_notice['titleKey'], [p['textKey'] for p in last_notice['paragraphs']]),
+           ('app.blueprints.fleet.notice-title', ['app.blueprints.fleet.notice-body-one', 'app.blueprints.fleet.notice-body-two']))
+    text = ' '.join(body(w)) + w['title']
     for other in ('staging', 'dead-elsewhere', 'team-payments'):
         if other in text:
             f.append(f'a target in another namespace is named in the notice: {other}')
@@ -205,7 +221,7 @@ def check_an_older_core_provider_with_no_reason(chart):
     ]
     out, _ = fleet(chart, old)
     expect(f, 'only the healthy one is offered', enum_of(out), [HUB, 'prod-eu'])
-    expect(f, 'reasons', notices_of(out)[0]['description'], [
+    expect(f, 'reasons', body(notices_of(out)[0]), [
         'down-auth is Down: Credential rejected.',
         'down-bare is Down.',
         'down-cred is Down: Credentials unreadable.',
@@ -215,7 +231,7 @@ def check_an_older_core_provider_with_no_reason(chart):
         'old-version runs v1.35.9, below the 1.36 floor.'])
     # A Healthy connection with Ready False for a reason that is not the floor is not offered either.
     out, _ = fleet(chart, [target('odd', 'Healthy', 'v1.36.0', ready='False', reason='CredentialsUnreadable')])
-    expect(f, 'healthy but not ready: left out and named', (enum_of(out), notices_of(out)[0]['description']),
+    expect(f, 'healthy but not ready: left out and named', (enum_of(out), body(notices_of(out)[0])),
            ([HUB], ['odd is not ready: Credentials unreadable.']))
     # An unparseable version is not "below".
     out, _ = fleet(chart, [target('weird', 'Healthy', 'dev-build')])
@@ -228,7 +244,7 @@ def check_many_exclusions_are_capped(chart):
     out, _ = fleet(chart, [target(f'down-{i:02d}', 'Down', msg=DISCOVERY) for i in range(11)])
     w = notices_of(out)[0]
     expect(f, 'title counts all', w['title'], '11 clusters are left out')
-    expect(f, 'eight named and the rest counted', (len(w['description']), w['description'][-1]), (9, 'and 3 more.'))
+    expect(f, 'eight named and the rest counted', (len(body(w)), body(w)[-1]), (9, 'and 3 more.'))
     out, _ = fleet(chart, [target('only', 'Down', msg=DISCOVERY)])
     expect(f, 'one reads in the singular', notices_of(out)[0]['title'], '1 cluster is left out')
     return f
@@ -315,7 +331,7 @@ def check_a_target_that_is_the_hub_is_left_out(chart):
     want = 'self is the platform\'s own cluster: deploy here with a local blueprint.'
     out, _ = fleet(chart, [target('prod-eu', 'Healthy', 'v1.36.2'), hub_self])
     expect(f, 'fleet: not offered', enum_of(out), [HUB, 'prod-eu'])
-    expect(f, 'fleet: named with the reason', [(n['title'], n['description']) for n in notices_of(out)], [('1 cluster is left out', [want])])
+    expect(f, 'fleet: named with the reason', [(n['title'], body(n)) for n in notices_of(out)], [('1 cluster is left out', [want])])
     # An older core-provider writes no such reason: a Healthy, Ready target is offered, as before.
     out, _ = fleet(chart, [target('self', 'Healthy', 'v1.36.2')])
     expect(f, 'older core-provider: offered, nothing named', (enum_of(out), notices_of(out)), ([HUB, 'self'], []))
@@ -328,7 +344,7 @@ def check_install_leaves_out_a_target_that_is_the_hub(chart):
     want = 'self is the platform\'s own cluster: deploy here with a local blueprint.'
     out, _ = install(chart, [target('prod-eu', 'Healthy', 'v1.36.2'), hub_self])
     expect(f, 'install: not offered', name_field(out)['enum'], [HUB, 'prod-eu'])
-    expect(f, 'install: named with the reason', [n['description'] for n in notices_of(out)], [[want]])
+    expect(f, 'install: named with the reason', [body(n) for n in notices_of(out)], [[want]])
     out, _ = install(chart, [target('self', 'Healthy', 'v1.36.2')])
     expect(f, 'older core-provider: offered, nothing named', (name_field(out)['enum'], notices_of(out)), ([HUB, 'self'], []))
     return f
@@ -403,7 +419,7 @@ def check_install_offers_the_same_list(chart):
     expect(f, 'the hub is pre-filled', out['initialValues']['deploy'], {'targetRef': {'name': HUB}})
     expect(f, 'the field says which namespace and why', f'only clusters in {NS} that can take a deployment' in field['description'], True)
     warn = notices_of(out)
-    expect(f, 'the same exclusions, named with their reasons', [(n['title'], n['description']) for n in warn], [(
+    expect(f, 'the same exclusions, named with their reasons', [(n['title'], body(n)) for n in warn], [(
         '4 clusters are left out', [
             'edge-milan has not been probed yet.',
             'lab-35 runs v1.35.5, below the 1.36 floor.',

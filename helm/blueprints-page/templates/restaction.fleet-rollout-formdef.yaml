@@ -78,14 +78,18 @@ spec:
     | ((if $originRemote then [hubLabel] else [] end) + $choice.allowed) as $clusterEnum
     | {
         hub: hubLabel,
+        # The hub's words for the cluster choice: the stored value stays hubLabel (it is what the form posts and compares); the label the person
+        # reads is the catalog's. Frontend Form `optionLabels`.
+        optionLabels: (if $originRemote then [ { name: "clusters", options: [ { value: hubLabel, label: hubLabel, labelKey: "app.shared.target.hub-label" } ] } ] else [] end),
         # The origin's whole spec but its deploy, which each fanned-out definition sets for itself.
         specBase: ($spec | del(.deploy)),
         detailPath: (if $ns != "" and ($n // "") != "" then ("/blueprints/" + $ns + "/" + $n) else "/blueprints" end),
         notices: (targetNotices($choice; $failed) + [ {
           title: "One confirm, one definition per cluster",
-          description: [
-            "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.",
-            "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards, where Deployed on lists each cluster and its definition." ] } ]),
+          titleKey: "app.blueprints.fleet.notice-title",
+          paragraphs: [
+            { text: "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.", textKey: "app.blueprints.fleet.notice-body-one" },
+            { text: "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards, where Deployed on lists each cluster and its definition.", textKey: "app.blueprints.fleet.notice-body-two" } ] } ]),
         schemaSpec: {
           type: "object",
           required: ["name", "clusters"],
