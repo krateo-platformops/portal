@@ -1,5 +1,12 @@
 {
   "emitted": {
+    "PageHeader/alert-detail-page-header tags": [
+      "app.alerts.detail.tag-alert",
+      "app.alerts.detail.tag-paused",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending"
+    ],
     "RESTAction/alert-detail": [
       "app.alerts.detail.fact-checked",
       "app.alerts.detail.fact-fires-when",

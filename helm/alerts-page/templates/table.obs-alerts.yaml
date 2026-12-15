@@ -45,12 +45,13 @@ spec:
     - valueKey: name
       title: Alert
       titleKey: app.alerts.table.column-alert
+      minWidth: 190
     {{/* ALR-3: the rule in words (the detail page's "Fires when"), where the bare "> 5" of Threshold was, so the table reads without
          opening each alert. */}}
     - valueKey: firesWhen
       title: Fires when
       titleKey: app.alerts.table.column-fires-when
-      minWidth: 300
+      minWidth: 240
     {{/* The alert's severity as a pill (Critical, High, Medium, Low), a dash when it has none. */}}
     - valueKey: severity
       title: Severity

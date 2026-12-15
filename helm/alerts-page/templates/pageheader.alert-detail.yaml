@@ -42,7 +42,7 @@ spec:
       expression: '${ .displayName // "alert" }'
     {{/* Was tag.alert-detail-state's TWO templates, fused so label and colour cannot disagree. */}}
     - forPath: tags
-      expression: '${ [ { label: (.stateLabel // "Pending"), color: (.stateColor // "orange") } ] + (if (.paused // false) then [ { label: "Paused", color: "gray" } ] else [] end) }'
+      expression: '${ [ ({ label: (.stateLabel // "Pending"), color: (.stateColor // "orange") } + ({ "Alert": { labelKey: "app.alerts.detail.tag-alert" }, "Not evaluated": { labelKey: "app.alerts.state.not-evaluated" }, "Pending": { labelKey: "app.alerts.state.pending" }, "OK": { labelKey: "app.alerts.state.ok" } }[.stateLabel // "Pending"] // {})) ] + (if (.paused // false) then [ { label: "Paused", labelKey: "app.alerts.detail.tag-paused", color: "gray" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: alert-detail-actions

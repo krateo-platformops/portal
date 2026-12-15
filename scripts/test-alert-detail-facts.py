@@ -193,6 +193,16 @@ def main():
     if page(alert(specs[0])).get('incidentsOpen') != 0:
         f.append('incidentsOpen')
 
+    # 7. The header's state pill and Paused pill carry catalog keys.
+    tags = template(next(x['expression'] for x in get(docs, 'PageHeader', 'alert-detail-page-header')['spec']['widgetDataTemplate'] if x['forPath'] == 'tags'))
+    for label, color, want in [('Alert', 'red', 'app.alerts.detail.tag-alert'), ('Pending', 'orange', 'app.alerts.state.pending'), ('OK', 'green', 'app.alerts.state.ok'), ('Not evaluated', 'gray', 'app.alerts.state.not-evaluated')]:
+        got = jq(tags, {'stateLabel': label, 'stateColor': color})
+        if got[0].get('labelKey') != want or got[0]['label'] != label:
+            f.append(f'the {label} pill: {got}')
+    got = jq(tags, {'stateLabel': 'OK', 'stateColor': 'green', 'paused': True})
+    if len(got) != 2 or got[1].get('labelKey') != 'app.alerts.detail.tag-paused':
+        f.append(f'the Paused pill: {got}')
+
     for x in f:
         print(f'FAIL  {x}')
     print(f'{"PASS" if not f else "FAIL"}: one sentence in the list and the detail; last checked; the Console says why; Ask stays on the alert ({len(f)} failure(s))')
