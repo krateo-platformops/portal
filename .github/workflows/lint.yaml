@@ -411,6 +411,17 @@ jobs:
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
+      # A `<field>Key` is resolved by the frontend only beside a field on its translatable list; a key beside `caption`, `who` or `cta` is
+      # silently ignored (Italian shows English). Every chart is checked, not only those with a fixture; the list is vendored from the frontend
+      # (scripts/_translatable_fields.py) and compared with the frontend's own file.
+      - name: Keys sit only beside translatable fields
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          mkdir -p "$RUNNER_TEMP/stems"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
+          python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
+
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
       # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
