@@ -306,10 +306,8 @@
           "rowActions[2].label": "app.access-requests.actions.reject"
         },
         "Tabs/access-requests-tabs": {
-          "items[0].label": "app.access-requests.tabs.people",
-          "items[0].title": "app.access-requests.tabs.people-count",
-          "items[1].label": "app.access-requests.tabs.agent-clients",
-          "items[1].title": "app.access-requests.tabs.agent-clients-count"
+          "items[0].label": "app.access-requests.tabs.people-count",
+          "items[1].label": "app.access-requests.tabs.agent-clients-count"
         }
       },
       "name": "agent-clients",

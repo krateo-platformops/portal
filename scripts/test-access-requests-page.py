@@ -310,10 +310,9 @@ def check_tab_counts():
         pass
     expect(f, 'no row, name or email leaves the counts read', sorted(r), ['clientsWaiting', 'peopleWaiting'])
     tabs = tbi.resolved_widget(CHART_ON, 'Tabs', 'access-requests-tabs', r, {}, 'tabs')['spec']['widgetData']['items']
-    expect(f, 'the tab LABEL stays the plain name (it keys the open tab); the TITLE carries the count, as a catalog message',
-           [(i['label'], i['title'], i['titleKey'], i['titleParams']) for i in tabs],
-           [('People', 'People ({count})', 'app.access-requests.tabs.people-count', {'count': 3}),
-            ('Agent clients', 'Agent clients ({count})', 'app.access-requests.tabs.agent-clients-count', {'count': 2})])
+    expect(f, 'the tab LABEL (the address key) stays the plain name; what it SHOWS is a catalog message carrying the count',
+           [(i['label'], i['labelKey'], i['labelParams'], 'title' in i) for i in tabs],
+           [('People', 'app.access-requests.tabs.people-count', {'count': 3}, False), ('Agent clients', 'app.access-requests.tabs.agent-clients-count', {'count': 2}, False)])
     return f
 
 

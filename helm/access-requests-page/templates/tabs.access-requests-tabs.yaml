@@ -1,8 +1,8 @@
 {{- if include "accessrequests.agentClients" $ }}
 {{/* The page's two tabs: People (today's two tables) and Agent clients. The open tab is kept in the address (?tab=<label>, the Tabs widget).
      The LABEL stays the plain name: the Tabs widget keys the open tab, the deep link and the page state on the label, so a label that changed with the
-     count would lose the open tab on every decision. The count is in the item's `title`, the text the tab shows (restaction.access-requests-counts), which the
-     widget does not key on. */}}
+     count would lose the open tab on every decision. The count is in the label's catalog message (`labelKey` with `labelParams`, restaction.access-requests-counts): what the tab SHOWS
+     is translated and carries the count, while the address key stays the English `label`. (An item's `title` is not the tab text: it is the pane's heading.) */}}
 kind: Tabs
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,19 +20,15 @@ spec:
     - flexes
     items:
     - label: People
-      labelKey: app.access-requests.tabs.people
-      title: People ({count})
-      titleKey: app.access-requests.tabs.people-count
+      labelKey: app.access-requests.tabs.people-count
       resourceRefId: access-requests-tab-people
     - label: Agent clients
-      labelKey: app.access-requests.tabs.agent-clients
-      title: Agent clients ({count})
-      titleKey: app.access-requests.tabs.agent-clients-count
+      labelKey: app.access-requests.tabs.agent-clients-count
       resourceRefId: access-requests-tab-agent-clients
   widgetDataTemplate:
-  - forPath: items[0].titleParams
+  - forPath: items[0].labelParams
     expression: '${ { count: (.peopleWaiting // 0) } }'
-  - forPath: items[1].titleParams
+  - forPath: items[1].labelParams
     expression: '${ { count: (.clientsWaiting // 0) } }'
   resourcesRefs:
     items:
