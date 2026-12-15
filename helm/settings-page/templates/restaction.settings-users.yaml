@@ -44,6 +44,7 @@ spec:
       filter: >
         [ .basicUsers.items[]?
           | { name: (.metadata.name // ""), groups: (.spec.groups // []),
+              displayName: (.spec.displayName // ""),
               secret: (.spec.passwordRef.name // ""),
               disabled: ((.spec.disabled // false) == true) } ]
     {{/* Managed access grants — RoleBindings the Access page created (label-selected, */}}
@@ -120,6 +121,7 @@ spec:
         | map(. as $u
               | { username: $u,
                   groups: ((([ $users[] | select(.name == $u) ] | first) | .groups) // []),
+                  displayName: ((([ $users[] | select(.name == $u) ] | first) | .displayName) // ""),
                   secret: ((([ $users[] | select(.name == $u) ] | first) | .secret) // ""),
                   disabled: ((([ $users[] | select(.name == $u) ] | first) | .disabled) // false),
                   grants: ([ $grants[] | select(.subject == ($u | slug)) ] | length),

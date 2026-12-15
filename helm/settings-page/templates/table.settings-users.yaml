@@ -100,22 +100,27 @@ spec:
          FLOORS, NOT FIXED WIDTHS (audit #2). The fixed 320/180/190 summed to 690px, so on a 390px phone the
          table kept the User column and pushed the rest out of sight. A floor keeps each column readable and
          lets the others flex, so a phone shows the User column and at least one more, and the rest scroll in. */}}
-    - valueKey: user
+    {{/* PLAIN COLUMNS (SET-5): the person (display name, username beneath), their groups as pills, how they sign
+         in, and how many access grants they hold. "Source" ("User CR", "Grant") and "Managed grants" were the
+         RESTAction's vocabulary; an administrator reads "Local account" and "Access grants". Last sign-in is
+         not offered: authn keeps no per-login record yet (the column is added when a field exists). The
+         `user` cell (the username) is not a column: the row actions and the row click read it. */}}
+    - valueKey: person
       title: User
       titleKey: app.settings.users-columns.user
-      minWidth: 140
+      minWidth: 150
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
+      minWidth: 130
+    - valueKey: signin
+      title: Sign-in
+      titleKey: app.settings.users-columns.signin
       minWidth: 120
     - valueKey: grants
-      title: Managed grants
-      titleKey: app.settings.users-columns.managed-grants
-      minWidth: 150
-    - valueKey: source
-      title: Source
-      titleKey: app.settings.users-columns.source
-      minWidth: 100
+      title: Access grants
+      titleKey: app.settings.users-columns.access-grants
+      minWidth: 90
     dataSource: []
     actions:
       navigate:
@@ -251,13 +256,15 @@ spec:
       ${ (.deniedPatchUser // false) as $deniedPatch | (.deniedDeleteUser // false) as $deniedDelete | (.deniedSetPassword // false) as $deniedReset
         | [ (.personas // [])[] | [
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
-          (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:(.groups|join(", "))}
+          ({valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else (.username // "") end)} + (if (.displayName // "") != "" and .displayName != .username then {secondaryText: (.username // "")} else {} end)),
+          (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"conditions",stringValue:([ .groups[] | {type: ., status: "True", color: "default"} ] | tojson)}
            elif ((.source // "") | contains("User CR")) and ((.grants // 0) == 0)
              then {valueKey:"groups",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
            else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
+          (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
+           elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
+           else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
-          (if (.disabled // false) then {valueKey:"source",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
-           else {valueKey:"source",kind:"jsonSchemaType",type:"string",stringValue:(.source // "")} end),
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
           {valueKey:"isDisabled",kind:"jsonSchemaType",type:"string",stringValue:(if (.disabled // false) then "true" else "false" end)},
           {valueKey:"canDisable",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) and ((.disabled // false) | not) then "true" else "false" end)},

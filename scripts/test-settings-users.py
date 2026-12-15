@@ -80,15 +80,17 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
-    expect(f, 'table rows', table(out, 'both read'), [
-        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false', 'isDisabled': 'false', 'canDisable': 'false', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 's6-harness', 'groups': 'Can only sign in', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
+    shown = ('user', 'person', 'grants', 'signin')
+    rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
+    expect(f, 'table rows', rows, [
+        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'Single sign-on', 'groups': '—'},
+        {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
+        {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'},
+        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Local account', 'groups': 'Can only sign in'}])
     return f
 
 
@@ -114,7 +116,7 @@ def check_no_secret_is_read():
            [st['name'] for st in ra['spec']['api'] if 'secrets' in (st.get('path') or '')
             or (st.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     cols = [c['valueKey'] for c in CHART.get('Table', RA)['spec']['widgetData']['columns']]
-    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])  # secret and hasAccount are cells, not columns
+    expect(f, 'columns', cols, ['person', 'groups', 'signin', 'grants'])  # user, secret, hasAccount ... are cells, not columns
     return f
 
 
@@ -237,7 +239,7 @@ def check_disable_and_gates():
         cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
         expect(f, f'{label}: cannotPatch, cannotDelete, cannotReset', (cells['cannotPatch'], cells['cannotDelete'], cells['cannotReset']), want)
     cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
-    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['source']), ('true', 'false', 'Sign-in disabled'))
+    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['signin']), ('true', 'false', 'Sign-in disabled'))
     return f
 
 
