@@ -79,6 +79,7 @@
       "app.dashboard.needs.chip-warning"
     ],
     "RESTAction/dashboard-returning": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
