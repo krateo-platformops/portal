@@ -481,6 +481,14 @@ def check_no_dead_ends_and_a_trail(chart):
         f.append('resend: 202, 400 and 429 are mapped and anything else falls to an alert')
     if 'retryAfterDescription' not in [r for r in rs['responses'] if r['when'].get('status') == [429]][0]['alert']:
         f.append('resend 429 does not show the wait')
+    card = chart.get('Card', 'request-access-resend-card')['spec']['widgetData']
+    if (card.get('publicSource'), card.get('visibleWhenSource')) != ({'path': INTAKE + 'config'}, {'field': 'resendEnabled', 'equals': True}):
+        f.append(f'the resend card is not hidden unless the intake says resendEnabled: {card.get("publicSource")} {card.get("visibleWhenSource")}')
+    rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
+    if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or rf.get('publicSource') != {'path': INTAKE + 'config'}:
+        f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
+    if 'submitCooldown' in rf:
+        f.append('resend: no cooldown literal (it comes from the intake)')
     expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
     for r in expired:
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:

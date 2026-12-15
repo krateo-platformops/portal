@@ -8,6 +8,13 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* The intake's own config (GET /request-access/api/v1/config, anonymous): the whole card is hidden unless `resendEnabled` is true, so an install that turned
+         resend off (POST /resend then answers 404) shows no dead form. Hidden too while loading and when the read fails (frontend publicSource, B9). */}}
+    publicSource:
+      path: /request-access/api/v1/config
+    visibleWhenSource:
+      field: resendEnabled
+      equals: true
     variant: outlined
     centered: true
     maxWidth: 560

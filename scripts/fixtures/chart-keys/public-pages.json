@@ -78,6 +78,7 @@
     },
     "Form/request-access-resend": {
       "buttonConfig.primary.label": "app.public.resend.button",
+      "footerNotice": "app.public.resend.lifetime",
       "notice": "app.public.resend.notice",
       "stringSchema.properties.email.title": "app.public.request-access-fields.email-title",
       "submitPost.otherwise.alert.description": "app.public.resend.failed-text",

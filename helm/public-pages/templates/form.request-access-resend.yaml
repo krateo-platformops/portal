@@ -14,11 +14,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* The same config read feeds the link lifetime below (B9): shown only when the intake states it, never guessed. */}}
+    publicSource:
+      path: /request-access/api/v1/config
     title: "Nothing arrived?"
     titleKey: app.public.resend.title
     notice: "Check your spam folder, then ask for a new link. Your earlier link still works until you use one of them."
     noticeKey: app.public.resend.notice
     noticeVariant: text
+    footerNotice: "A confirmation link expires after a while."
+    footerNoticeKey: app.public.resend.lifetime
+    footerNoticeParams:
+      hours: "{source:confirmationTtlSeconds|hours}"
     layout: vertical
     size: large
     requiredMark: hidden
