@@ -47,7 +47,10 @@ annotations:
   # confirmation (confirmation.typeToConfirm, FE-S1), disabledReason, disabledReasonKey and plainRefusal (FE-S2). The CRDs are strict, so
   # a frontend below the release that ships them would prune them and the Delete dialog would lose its typed name.
   # Set to the first release carrying FE-S1 and FE-S2 (1.8.213 is the next tag at the time of writing, not a confirmed one).
-  krateo.io/requires-frontend-crd: ">= 1.8.213"
+  # PLACEHOLDER (AGT-3): Tabs items[].key (frontend#1145: ?tab= opens a tab in any language), PieChart legendLabels, Steps item time (the journey's "created ... ago") and the
+  # fields above are in no released frontend-crds. The CRDs are strict, so a frontend below the release that ships them prunes them. Set to the release after 1.8.214
+  # (1.8.215 is the next tag at the time of writing, not a confirmed one). lint-pinned-crds checks the floor admits what the chart ships.
+  krateo.io/requires-frontend-crd: ">= 1.8.215"
   # PLACEHOLDER, to be set to the frontend release that ships the app.agents.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
