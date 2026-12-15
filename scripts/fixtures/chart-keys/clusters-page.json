@@ -39,7 +39,12 @@
     "RESTAction/cluster-register-formdef": [
       "app.clusters.register-check.reach",
       "app.clusters.register-check.secret",
-      "app.clusters.register-check.version"
+      "app.clusters.register-check.version",
+      "app.clusters.register-note.cluster-needs",
+      "app.clusters.register-note.credential",
+      "app.clusters.register-note.none-allowed",
+      "app.clusters.register-note.unread-advice",
+      "app.clusters.register-note.unread-error"
     ],
     "RESTAction/clusters-list": [
       "app.clusters.step.api-address",
