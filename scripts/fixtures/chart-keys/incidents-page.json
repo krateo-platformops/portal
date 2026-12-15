@@ -60,7 +60,9 @@
       "title": "app.incidents.detail.analysis-failed"
     },
     "BarChart/incidents-trend": {
-      "axis.y.title": "app.incidents.chart.incidents"
+      "axis.y.title": "app.incidents.chart.incidents",
+      "legendLabels[0].label": "app.incidents.chart.opened",
+      "legendLabels[1].label": "app.incidents.chart.resolved"
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",

@@ -27,6 +27,14 @@ spec:
       Opened: red
       Resolved: gray
     legend: true
+    {{/* The series words are data (colorMap keys them), so their names for the legend and the tooltip are listed here (frontend #1231). */}}
+    legendLabels:
+      - value: Opened
+        label: Opened
+        labelKey: app.incidents.chart.opened
+      - value: Resolved
+        label: Resolved
+        labelKey: app.incidents.chart.resolved
     height: 180
     xTimeUnit: day
     scale:
