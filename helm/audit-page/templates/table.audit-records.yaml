@@ -5,8 +5,10 @@
      an export holds exactly the rows the viewer may see.
      THE TRACE COLUMN. "Trace linked" where the record's TraceId is in otel_traces (a trace was
      kept), "No trace" anywhere else. Whether the viewer may open it is decided in the record
-     drawer (audit-record), which View record opens: the row's own values ride as request extras,
-     several in cells no column renders. The row itself does not navigate. */}}
+     drawer (audit-record), which a click (or Enter) on the row opens: the row's own values ride as
+     request extras, several in cells no column renders. The row itself does not navigate. The Time
+     column is an ISO time the browser writes in the viewer's zone, with a header toggle to UTC; the
+     drawer shows the UTC text (the `timeUtc` cell). */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -32,15 +34,12 @@ spec:
       pageSize: 25
       hideOnSinglePage: true
     exportable: true
-    rowActionsDisplay: buttons
-    rowActions:
-    - actionId: view-record
-      label: View record
-      labelKey: app.audit.drawer.view-record
+    rowClickActionId: view-record
     columns:
     - valueKey: time
-      title: Time (UTC)
-      titleKey: app.audit.table.column-time
+      title: Time
+      titleKey: app.audit.table.column-time-zoned
+      timeZoneToggle: true
     - valueKey: user
       title: User
       titleKey: app.audit.table.column-user
@@ -72,7 +71,7 @@ spec:
         titleKey: app.audit.drawer.title
         size: default
         extras:
-          recTime: time
+          recTime: timeUtc
           recUser: user
           recAction: action
           recResource: resource
@@ -87,7 +86,7 @@ spec:
           recTraceId: traceId
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"denial",kind:"jsonSchemaType",type:"string",stringValue:.denial}, {valueKey:"statusReason",kind:"jsonSchemaType",type:"string",stringValue:.statusReason}, {valueKey:"group",kind:"jsonSchemaType",type:"string",stringValue:.group}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, {valueKey:"timeUtc",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"denial",kind:"jsonSchemaType",type:"string",stringValue:.denial}, {valueKey:"statusReason",kind:"jsonSchemaType",type:"string",stringValue:.statusReason}, {valueKey:"group",kind:"jsonSchemaType",type:"string",stringValue:.group}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
   resourcesRefs:
     items:
     - id: audit-record

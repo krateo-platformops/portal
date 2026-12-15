@@ -918,12 +918,16 @@ def check_columns_map_to_the_record(c):
     _, out, _ = records(c, {}, ADMIN)
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'columns', [x['title'] for x in tbl['columns']],
-           ['Time (UTC)', 'User', 'Action', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
+           ['Time', 'User', 'Action', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
     expect(p, 'pages of 25', tbl['pagination'], {'pageSize': 25, 'hideOnSinglePage': True})
     rows = table(c, out, {}, 'audit-records (mapping)')
     by = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: cells(r) for r in rows}
     first = cells(rows[0])
-    expect(p, 'newest first, UTC to the second', col(rows, 'time')[:2], ['2026-11-09 10:04:12', '2026-11-09 09:41:55'])
+    expect(p, 'newest first, an ISO time the browser writes in the viewer\'s zone', col(rows, 'time')[:2], ['2026-11-09T10:04:12Z', '2026-11-09T09:41:55Z'])
+    expect(p, 'the Time cell is a moment, and its column offers the UTC toggle',
+           ({cells(r)['time']['format'] for r in rows}, [(x['title'], x['titleKey'], x.get('timeZoneToggle')) for x in c.get('Table', 'audit-records')['spec']['widgetData']['columns']][:1]),
+           ({'moment'}, [('Time', 'app.audit.table.column-time-zoned', True)]))
+    expect(p, 'the UTC text rides in a hidden cell, for the drawer', col(rows, 'timeUtc')[:2], ['2026-11-09 10:04:12', '2026-11-09 09:41:55'])
     expect(p, 'times descend', col(rows, 'time'), sorted(col(rows, 'time'), reverse=True))
     expect(p, 'PATCH is Update; plural and group', (first['user']['stringValue'], first['action']['stringValue'],
                                                     first['resource']['stringValue'], first['name']['stringValue'],
@@ -1015,13 +1019,14 @@ def check_record_drawer(c):
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'no row navigates any more', 'rowNavigateTo' in tbl, False)
     expect(p, 'the table exports', tbl.get('exportable'), True)
-    expect(p, 'the row action is View record', [(a['actionId'], a['label'], a['labelKey']) for a in tbl['rowActions']],
-           [('view-record', 'View record', 'app.audit.drawer.view-record')])
+    expect(p, 'a click on the row opens the record (no row action, no row navigation)', (tbl.get('rowClickActionId'), 'rowActions' in tbl),
+           ('view-record', False))
     od = tbl['actions']['openDrawer'][0]
-    expect(p, 'View record opens the record card', (od['id'], od['type'], od['resourceRefId'], od['titleKey']),
+    expect(p, 'the row click opens the record card', (od['id'], od['type'], od['resourceRefId'], od['titleKey']),
            ('view-record', 'openDrawer', 'audit-record', 'app.audit.drawer.title'))
     _, out, _ = records(c, {}, ADMIN)
     cell_keys = {x['valueKey'] for x in table(c, out, {}, 'audit-records (drawer)')[0]}
+    expect(p, 'the drawer is given the UTC text', od['extras']['recTime'], 'timeUtc')
     expect(p, 'every extra names a cell the row carries', sorted(set(od['extras'].values()) - cell_keys), [])
     for widget in ('audit-record',):
         ks = set(c.get('Card', widget)['spec']['keyExtras'])
