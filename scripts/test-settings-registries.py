@@ -153,7 +153,7 @@ PDEF = {'apiVersion': 'composition.krateo.io/v0-1-0', 'resource': 'portals'}
 
 
 def probe_out(p, trigger=True):
-    return tbi.resolve(CHART, PROBE_RA, {'probe': p, 'portalDef': PDEF, 'portal': [portal(trigger)]}, {'name': 'probe-x7k2q'})
+    return tbi.resolve(CHART, PROBE_RA, {'probe': p, 'portalDef': PDEF, 'portal': portal(trigger)}, {'name': 'probe-x7k2q'})
 
 
 def check_probe_states():
@@ -169,7 +169,7 @@ def check_probe_states():
     expect(f, 'a success of an older spec is waiting, not a success', probe_out(stale)['state'], 'waiting')
     expect(f, 'no status yet is waiting', probe_out(probe('n'))['state'], 'waiting')
     expect(f, 'the policy that starts the fetch is off', probe_out(ok, trigger=False)['state'], 'unavailable')
-    o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': [portal()]}, {'name': 'probe-x7k2q'})
+    o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal()}, {'name': 'probe-x7k2q'})
     expect(f, 'no such probe', (o3['state'], o3['found']), ('unavailable', False))
     # the buttons, resolved
     def save(out):
@@ -218,8 +218,8 @@ def check_a_second_test_never_collides():
 
 def check_air_gap_is_said():
     f = []
-    on = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': [{'spec': {'marketplace': {'liveIndex': True}}}]}, {})
-    off = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': [{'spec': {'marketplace': {'liveIndex': False}}}]}, {})
+    on = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': {'spec': {'marketplace': {'liveIndex': True}}}}, {})
+    off = tbi.resolve(CHART, RA, {'portalDef': PDEF, 'portal': {'spec': {'marketplace': {'liveIndex': False}}}}, {})
     keys = []
     for out in (on, off):
         w = tbi.resolved_widget(CHART, 'Paragraph', 'settings-marketplace-fetching-note', out, {}, 'settings-marketplace-fetching-note')['spec']['widgetData']
@@ -245,7 +245,10 @@ def check_editors_get_no_secret_and_no_jobs():
     for d in CHART.docs:
         if d.get('kind') == 'Role' and d['metadata']['name'].endswith('-edit-marketplace-registries'):
             res = {(g, r) for rule in d['rules'] for g in rule['apiGroups'] for r in rule['resources']}
-            expect(f, 'editor Role resources', sorted(res), [('marketplace.krateo.io', 'marketplaceregistries'), ('marketplace.krateo.io', 'registryprobes')])
+            expect(f, 'editor Role resources: the two kinds, and the one ConfigMap of credential NAMES', sorted(res), [('', 'configmaps'), ('marketplace.krateo.io', 'marketplaceregistries'), ('marketplace.krateo.io', 'registryprobes')])
+            cmr = [r for r in d['rules'] if 'configmaps' in r['resources']]
+            expect(f, 'the ConfigMap rule is get on that one name', [(r['verbs'], r['resourceNames']) for r in cmr], [(['get'], ['marketplace-registry-credentials'])])
+            expect(f, 'no Secret and no Job anywhere in the editor Role', [r for r in res if r[1] in ('secrets', 'jobs')], [])
             break
     else:
         f.append('no editor Role rendered')
