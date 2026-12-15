@@ -18,6 +18,8 @@ that plays three registries (public, behind basic auth, missing):
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
+  9. A patch goes by --patch-file: the kubectl stub refuses -p/--patch, so a run that passed one fails every check above (a real
+     registry's index is far over the 128 KB a Linux argument may hold).
   8. MODE=all publishes the NAMES of the labelled credential Secrets (sorted, nothing else) to the credentials ConfigMap, and an
      empty list when credentials are not enabled.
   7. A secret never appears in the script's output or in any recorded write.
@@ -90,7 +92,8 @@ case "$1" in
     shift
     pre=""
     while [ "$#" -gt 0 ]; do
-      if [ "$1" = "-p" ]; then body=$(printf '%s' "$2" | jq -c .); break; fi
+      if [ "$1" = "-p" ] || [ "$1" = "--patch" ]; then echo "kubectl: a patch passed as an argument" >&2; exit 3; fi
+      if [ "$1" = "--patch-file" ]; then body=$(jq -c . "$2"); break; fi
       pre="$pre $1"; shift
     done
     printf '%s -p %s\n' "${pre# }" "$body" >> "$FIX/log"
@@ -194,6 +197,7 @@ def main():
         rc = idx.get('entries', {}).get('redis-cache', [{}])
         expect(len(rc) == 2 and rc[0]['version'] == '0.2.0' and 'digest' not in rc[0] and 'maintainers' not in rc[0],
                '1. its index is in the ConfigMap, trimmed, newest version first')
+        expect(len(rc) == 2 and rc[1] == {'version': '0.1.0'}, '1. older versions are kept as their number alone, so a real registry fits one ConfigMap')
         s = status_of('priv')
         expect(s and s['ok'] is True and cm_for('priv') != 'ABSENT', '2. credentials from the Secret reach the registry (basic auth)')
         s = status_of('nosecret')

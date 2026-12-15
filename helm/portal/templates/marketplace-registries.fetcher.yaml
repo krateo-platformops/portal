@@ -62,9 +62,11 @@ rules:
 - apiGroups: [marketplace.krateo.io]
   resources: [marketplaceregistries, registryprobes]
   verbs: [get, list]
+{{/* `kubectl patch --subresource=status` reads the object through the same subresource first, so it needs get as well as patch */}}
+{{/* (proved on kind: without get the Job fails with `cannot get resource marketplaceregistries/status`). */}}
 - apiGroups: [marketplace.krateo.io]
   resources: [marketplaceregistries/status, registryprobes/status]
-  verbs: [patch]
+  verbs: [get, patch]
 - apiGroups: [""]
   resources: [configmaps]
   resourceNames: [{{ $r.indexConfigMapName | quote }}]
@@ -176,6 +178,30 @@ rules:
 - apiGroups: [batch]
   resources: [jobs]
   verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list, watch]
+---
+{{/* The admission controller must read the kinds a MutatingPolicy matches, or the policy is not ready and does not stamp (proved on kind). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-admission
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list, watch]
+---
+{{/* Kyverno's reports controller must read the kinds a policy matches, or the policy is "not ready for reporting" (proved on kind). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-reports
+  labels:
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
 - apiGroups: [marketplace.krateo.io]
   resources: [marketplaceregistries, registryprobes]
   verbs: [get, list, watch]

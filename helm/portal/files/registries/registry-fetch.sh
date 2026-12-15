@@ -81,14 +81,17 @@ fetch() {
     FETCH_MSG="The response has no entries, so it is not a Helm index."
     return 0
   fi
-  # Only what the catalog readers use. A chart's versions stay newest first, as the index lists them.
-  jq -c '{
-      apiVersion: (.apiVersion // "v1"),
-      generated: (.generated // ""),
-      entries: (.entries | map_values(map(
-        { name, version, appVersion, description, icon, home, keywords, sources, annotations, urls, created, type, kubeVersion }
-        | with_entries(select(.value != null)))))
-    }' "$WORK/raw.json" > "$WORK/index.json"
+  # Only what the catalog readers use, so a real registry fits one ConfigMap (1 MiB): the NEWEST version of a chart in full
+  # (krateo.io/* annotations only), every older version as its number alone (enough to offer and install it). Measured on a registry of
+  # 819 charts and 3698 versions: 4.0 MB as served, 0.6 MB trimmed this way. A registry that is still too big is refused below,
+  # with the size in the message, not cut.
+  jq -c 'def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created,
+                       annotations: ((.annotations // {}) | with_entries(select(.key | startswith("krateo.io/")))) }
+                     | with_entries(select(.value != null and .value != {}));
+         def slim: { version };
+         { apiVersion: (.apiVersion // "v1"),
+           generated: (.generated // ""),
+           entries: (.entries | map_values([ (.[0] | newest) ] + [ .[1:][] | slim ])) }' "$WORK/raw.json" > "$WORK/index.json"
   FETCH_OK=true FETCH_MSG=OK
 }
 
@@ -99,8 +102,11 @@ listed_names() {
     | select((.value[0].annotations // {})[$a] == $v) | .key' "$1"
 }
 
-patch_cm() { # JSON merge patch of the data keys
-  kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge -p "$1" > /dev/null
+# A patch goes by --patch-file, never as an argument: a real registry's index is hundreds of KB and a Linux argument is capped at 128 KB
+# (proved on kind: `kubectl: Argument list too long`).
+patch_cm() { # JSON merge patch of the data keys, on the index ConfigMap
+  printf '%s' "$1" > "$WORK/patch.json"
+  kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/patch.json" > /dev/null
 }
 
 record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/index.json)
@@ -118,13 +124,13 @@ record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/inde
     jq -n --arg t "$(now)" --arg r OK --arg g "$generated" --argjson n "$total" --argjson gen "$gen" \
       '{status: {ok: true, result: $r, lastFetchTime: $t, entriesTotal: $n, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
     jq -n --arg k "$name.json" --rawfile v "$WORK/index.json" '{data: {($k): $v}}' > "$WORK/cm.json"
-    patch_cm "$(cat "$WORK/cm.json")"
+    kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/cm.json" > /dev/null
   else
     # A failed fetch keeps the last good index in the ConfigMap, and says why it is stale.
     jq -n --arg t "$(now)" --arg r "$FETCH_MSG" --argjson gen "$gen" \
       '{status: {ok: false, result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
   fi
-  kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+  kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
 }
 
 do_registry() { # JSON of one MarketplaceRegistry
@@ -137,7 +143,7 @@ do_registry() { # JSON of one MarketplaceRegistry
   enabled=$(printf '%s' "$obj" | jq -r 'if .spec.enabled == false then "false" else "true" end')
   if [ "$enabled" != true ]; then
     jq -n --argjson gen "$gen" '{status: {ok: false, result: "Disabled", observedGeneration: $gen}}' > "$WORK/status.json"
-    kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+    kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
     patch_cm "$(jq -n --arg k "$name.json" '{data: {($k): null}}')"
     echo "registry $name: disabled"
     return 0
@@ -176,7 +182,7 @@ do_probe() {
     jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --argjson gen "$gen" \
       '{status: {phase: "Failed", message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
   fi
-  kubectl patch "registryprobes.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge -p "$(cat "$WORK/status.json")" > /dev/null
+  kubectl patch "registryprobes.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
   echo "probe $name: $FETCH_MSG"
 }
 
@@ -193,7 +199,8 @@ publish_credential_names() {
       return 0
     fi
   fi
-  kubectl patch configmap "$CREDENTIALS_CONFIGMAP" -n "$NAMESPACE" --type merge -p "$(jq -n -c --arg n "$names" '{data: {names: $n}}')" > /dev/null
+  jq -n -c --arg n "$names" '{data: {names: $n}}' > "$WORK/names.patch.json"
+  kubectl patch configmap "$CREDENTIALS_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/names.patch.json" > /dev/null
 }
 
 case "${MODE:?MODE is required}" in
