@@ -181,7 +181,7 @@ def check_severity_in_the_header(chart):
     K = 'app.incidents.severity.'
     for label, sev, want in (('Critical', 'Critical', ('Critical', K + 'critical', 'red')), ('High', 'High', ('High', K + 'high', 'orange')),
                              ('Medium', 'Medium', ('Medium', K + 'medium', 'blue')), ('Low', 'Low', ('Low', K + 'low', 'gray')),
-                             ('absent', None, ('Not set', K + 'unset', 'gray')), ('an unknown word', 'Urgent', ('Not set', K + 'unset', 'gray'))):
+                             ('absent', None, ('Not set', K + 'unset', 'faint')), ('an unknown word', 'Urgent', ('Not set', K + 'unset', 'faint'))):
         inc, al = build('sev-1')
         if sev is not None:
             inc['status']['severity'] = sev

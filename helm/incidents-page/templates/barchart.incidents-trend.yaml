@@ -39,6 +39,7 @@ spec:
       "y":
         tickCount: 5
         title: incidents
+        titleKey: app.incidents.chart.incidents
     data: []
   widgetDataTemplate:
   - forPath: data

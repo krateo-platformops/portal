@@ -161,7 +161,7 @@ spec:
             # it is never read as Low. severityKey names the catalog entry of the word shown.
             severityKey: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "app.incidents.severity.critical", high: "app.incidents.severity.high", medium: "app.incidents.severity.medium", low: "app.incidents.severity.low" }[$sv] // "app.incidents.severity.unset"),
             severity: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "Critical", high: "High", medium: "Medium", low: "Low" }[$sv] // "Not set"),
-            severityColor: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "red", high: "orange", medium: "blue", low: "gray" }[$sv] // "gray"),
+            severityColor: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "red", high: "orange", medium: "blue", low: "gray" }[$sv] // "faint"),
             sevColor: ({ Open: "red", Verifying: "orange", Resolved: "green" }[$state] // "gray"),
             # The card tile's mark, one per state (audit INC-7): a Resolved card shows a check, never
             # the warning triangle of an Open one. A state this map does not know gets the circle.

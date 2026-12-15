@@ -573,7 +573,7 @@ def check_severity_is_text_and_absent_when_unknown():
     K = 'app.incidents.severity.'
     expect(f, 'each word with its key and colour; none or an unknown value reads Not set, never Low', sorted(got),
            sorted([('tag', 'Critical', K + 'critical', 'red'), ('tag', 'High', K + 'high', 'orange'), ('tag', 'Medium', K + 'medium', 'blue'),
-                   ('tag', 'Low', K + 'low', 'gray'), ('tag', 'Not set', K + 'unset', 'gray'), ('tag', 'Not set', K + 'unset', 'gray')]))
+                   ('tag', 'Low', K + 'low', 'gray'), ('jsonSchemaType', 'Not set', K + 'unset', 'faint'), ('jsonSchemaType', 'Not set', K + 'unset', 'faint')]))
     return f
 
 

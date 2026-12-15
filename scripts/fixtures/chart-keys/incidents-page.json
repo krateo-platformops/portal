@@ -7,6 +7,11 @@
     "Button/incident-rem-apply actions": [
       "app.incidents.apply.refused"
     ],
+    "LineChart/incidents-ttr axis": [
+      "app.incidents.chart.days",
+      "app.incidents.chart.hours",
+      "app.incidents.chart.minutes"
+    ],
     "RESTAction/incident-detail": [
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
@@ -53,6 +58,9 @@
   "fields": {
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
+    },
+    "BarChart/incidents-trend": {
+      "axis.y.title": "app.incidents.chart.incidents"
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
@@ -136,6 +144,9 @@
     },
     "Input/incidents-search": {
       "placeholder": "app.incidents.toolbar.search-placeholder"
+    },
+    "LineChart/incidents-ttr": {
+      "axis.y.title": "app.incidents.chart.minutes"
     },
     "Listy/incidents-awaiting": {
       "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
