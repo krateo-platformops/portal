@@ -1,8 +1,11 @@
 {
   "emitted": {
     "RESTAction/global-search": [
-      "app.search.chip.",
       "app.search.chip.all",
+      "app.search.chip.blueprint",
+      "app.search.chip.cluster",
+      "app.search.chip.composition",
+      "app.search.chip.incident",
       "app.search.row.ask-install",
       "app.search.row.category",
       "app.search.row.installed",
@@ -10,7 +13,10 @@
       "app.search.row.no-access",
       "app.search.row.place",
       "app.search.row.place-state",
-      "app.search.type."
+      "app.search.type.blueprint",
+      "app.search.type.cluster",
+      "app.search.type.composition",
+      "app.search.type.incident"
     ]
   },
   "fields": {

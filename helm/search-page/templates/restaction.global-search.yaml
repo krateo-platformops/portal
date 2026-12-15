@@ -203,7 +203,7 @@ spec:
               link: ("/incidents/" + $ns + "/" + (.name // ""))
             } ]
       ) as $all
-      | ($all | map(. + { label: (.type | typeWord), labelKey: ("app.search.type." + .type), term: $term })) as $typed
+      | ($all | map(. + { label: (.type | typeWord), labelKey: ({composition: "app.search.type.composition", blueprint: "app.search.type.blueprint", cluster: "app.search.type.cluster", incident: "app.search.type.incident"}[.type] // ""), term: $term })) as $typed
       | (if $q == "" then []
          else [ $typed[] | (.title | ascii_downcase) as $tl | ((.description // "") | ascii_downcase) as $dl
                 | (if $tl == $q then 0 elif ($tl | startswith($q)) then 1 elif ($tl | contains($q)) then 2 elif ($dl | contains($q)) then 3 else null end) as $rank
@@ -222,7 +222,7 @@ spec:
           chips: (if ($all2 | length) == 0 then []
                   else [ { key: "", label: "All", labelKey: "app.search.chip.all", count: ($all2 | length) } ]
                        + [ $types[] as $k | ([ $all2[] | select(.type == $k) ] | length) as $n | select($n > 0)
-                           | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ("app.search.chip." + $k), count: $n } ]
+                           | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ({composition: "app.search.chip.composition", blueprint: "app.search.chip.blueprint", cluster: "app.search.chip.cluster", incident: "app.search.chip.incident"}[$k]), count: $n } ]
                        | map(. + { label: (.label + " " + (.count | tostring)), labelParams: { count: .count }, active: (.key == $sel), route: route(.key) }) end),
           items: $items,
           askHref: (if $q == "" then "/search"
