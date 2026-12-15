@@ -256,7 +256,7 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{name}'
-      secondaryText: '{range}'
+      secondaryText: '{label}'
       subPrimaryText: '{why}'
   widgetDataTemplate:
     - forPath: dataSource
@@ -379,7 +379,7 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{version}'
-      secondaryText: '{note}'
+      secondaryText: '{label}'
       subPrimaryText: '{digest}'
       subPrimaryTextMono: true
   widgetDataTemplate:

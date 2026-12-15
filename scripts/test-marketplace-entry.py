@@ -48,7 +48,7 @@ def checks(chart):
     expect('compositions listed', (out['compositionsState'], out['compositionsCount']), ('listed', 2))
     expect('health words', sorted(r['readyLabel'] for r in out['compositionRows']), ['NotReady', 'Ready'])
     expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1 · not found here', 'because')])
-    expect('versions', [(v['version'], v['note']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
+    expect('versions', [(v['version'], v['label']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
     expect('installed version not listed is still shown', [v['version'] for v in detail(chart, ['1.4.0'], [cd('1.2.0')], [])['versionRows']], ['1.4.0', '1.2.0'])
     up = detail(chart, ['1.3.0'], [cd()], [])
     expect('no update when current', up['updateTo'], '')
@@ -110,6 +110,8 @@ def checks(chart):
     expect('a refused list with a match elsewhere still reads the match', st('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.70.1')], failed=False)[0], 'met')
     expect('a range this does not read', st('~> 1.2', [dep('oasgen-provider', 'oasgen-provider-0.70.1')])[0], 'unparsed')
     expect('a CRD-pack version is left as declared', [p['state'] for p in detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-oasgen-provider-crd': '>= 1'})['prerequisites']], ['declared'])
+    kk = [p for p in tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0', {'krateo.io/requires-x': '>= 1'})]}), 'compdefs': {'items': []}, 'components': [{'items': [dep('x', 'x-0.5.0')]}]}, {'name': 'bp'})['prerequisites'] if p['name'] == 'x'][0]
+    expect('a row is a keyed label with its params', (kk['labelKey'], kk['labelParams']), ('app.marketplace.detail.row-notmet', {'range': '>= 1', 'found': '0.5.0'}))
     expect('the shown row says what was found', comp_state('>= 0.67.0', [dep('oasgen-provider', 'oasgen-provider-0.62.0')])[2], '>= 0.67.0 · not met, found 0.62.0')
     ra = chart.get('RESTAction', 'marketplace-detail')
     cit = [x for x in ra['spec']['api'] if x['name'] == 'components'][0]['dependsOn']['iterator']
