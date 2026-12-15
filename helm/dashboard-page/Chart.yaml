@@ -42,6 +42,11 @@ annotations:
   # (snowplow#1697), which lets the dashboard draw its default layout when dashboard-layout fails as a whole;
   # 1.12.92 has the `access` stage kind (snowplow#1731): the Tenants card's admin gate (portal.adminAccessStage), the guide's access steps and the
   # guide's platform-admin gate ask the caller's RBAC with it.
+  # The tenant's LLM credit is read from the ConfigMap `tenant-credit` in krateo-system of the child (flat keys; a missing ConfigMap means active), which selfservice ships
+  # from 0.2.141 (selfservice#151: the parent keeps a ConfigMap with only that tenant's entry and vcluster fromHost mirrors it read-only into the child). Before it the
+  # credit row is simply absent (a 404 is "active"): nothing breaks, the notice never shows. NO krateo.io/requires-* annotation for it: the installer's floor gate
+  # (check-chart-requires-floors.py) refuses an annotation naming a component that is not pinned, and the selfservice composition chart is a blueprint, not an installer
+  # pin; the roll order (selfservice 0.2.141 -> this chart -> acmp's #148) is the control.
   krateo.io/requires-snowplow: ">= 1.12.92"
   # The `access` field of a RESTAction stage is in the snowplow-crd component from the version that goes with snowplow 1.12.92
   # (the pin `snowplow-crd`, chart snowplow-crds, versioned in lockstep with snowplow). Applied before that CRD, the field is
