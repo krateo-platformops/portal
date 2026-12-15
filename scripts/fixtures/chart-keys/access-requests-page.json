@@ -33,6 +33,7 @@
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.phase-",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -153,6 +154,7 @@
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.phase-",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]

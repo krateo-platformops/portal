@@ -444,6 +444,19 @@ def check_decision_is_one_merge_patch():
     return f
 
 
+def check_phase_words_are_catalog_messages():
+    f = []
+    out = out_of(ITEMS)
+    rows = {by_key(r)['username']['stringValue']: by_key(r)['status'] for r in cells('access-requests-decided', out)}
+    expect(f, 'each status word is a catalog message with the phase verbatim beside it (a person reading Italian sees the state in Italian)',
+           {u: (t['stringValue'], t.get('stringValueKey')) for u, t in rows.items()},
+           {'t.ng': ('Onboarded', 'app.access-requests.decided.phase-onboarded'), 'r.moreau': ('EmailQueued', 'app.access-requests.decided.phase-email-queued'),
+            'u.created': ('UserCreated', 'app.access-requests.decided.phase-user-created'), 'admin2': ('Conflict', 'app.access-requests.decided.phase-conflict'),
+            'spam-bot': ('Rejected', 'app.access-requests.decided.phase-rejected'), 'rej2': ('Rejected', 'app.access-requests.decided.phase-rejected'),
+            'fresh': ('Approved', 'app.access-requests.decided.phase-approved')})
+    return f
+
+
 def check_conflict_retry_state():
     f = []
     def conflict(name, **c):
@@ -1427,7 +1440,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
-          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
+          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
