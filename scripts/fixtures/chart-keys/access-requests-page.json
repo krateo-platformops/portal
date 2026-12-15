@@ -35,6 +35,7 @@
           "app.access-requests.decided.conflict-retrying",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected",
+          "app.access-requests.decided.phase-",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -67,6 +68,9 @@
           "title": "app.access-requests.people.waiting-title"
         },
         "Flex/access-request-review-actions": {
+          "ariaLabel": "app.access-requests.review.actions-label"
+        },
+        "Flex/access-request-review-choices": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
         "Form/access-request-review-reject": {
@@ -167,6 +171,7 @@
           "app.access-requests.decided.conflict-retrying",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected",
+          "app.access-requests.decided.phase-",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ],
@@ -212,6 +217,9 @@
           "title": "app.access-requests.people.waiting-title"
         },
         "Flex/access-request-review-actions": {
+          "ariaLabel": "app.access-requests.review.actions-label"
+        },
+        "Flex/access-request-review-choices": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
         "Form/access-request-review-reject": {
