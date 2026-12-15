@@ -35,6 +35,7 @@
 
   compositionFailure: input a composition with `.status`. Output null for a composition that is Ready or has no Ready
   condition, else {sentence, message, reason, retries, lastError}:
+    condition   the Ready condition's {type, status, reason}: what the widget looks the catalog key of the next step up by (the key is in compositionReasonActions, so the widget's expression names it).
     sentence    what a person does about the Ready reason, as core-provider words it (compositionReasonAction). "" for a reason
                 its table does not list: an unknown reason says its message only, never an invented cause.
     message     the Ready condition's message verbatim (portal.readyFailureDefs); "" when lastError already says it
@@ -108,7 +109,7 @@ def compositionFailure: . as $o | ($o | readyCondition) as $c
   | if $c == null or ($c.status // "") == "True" then null else
     ($c | compositionReasonAction // {}) as $act
     | ($o | installRetried) as $r
-    | { sentence: (($act.action // "") | tostring), message: ($o | readyFailureLine), reason: ($c.reason // ""),
+    | { sentence: (($act.action // "") | tostring), condition: {type: ($c.type // ""), status: ($c.status // ""), reason: ($c.reason // "")}, message: ($o | readyFailureLine), reason: ($c.reason // ""),
         retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine)} end),
         lastError: (if ($o | installErrorLine) == "" then "" else (($o.status.installFailures.lastError // "") | tostring) end) } end;
 {{- end -}}

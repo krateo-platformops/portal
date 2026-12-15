@@ -12,13 +12,12 @@ spec:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    {{/* The literal is only the fallback for a catalog that lacks the key; it is true of both readings. */}}
+    text: "No resources are recorded for this composition."
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
       expression: '${ if ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" else "app.compositions.relations.empty-not-installed" end }'
-    - forPath: text
-      expression: '${ if ((.rollout.resources.total // 0) > 0) then ((.rollout.resources.total | tostring) + (if .rollout.resources.total == 1 then " resource is" else " resources are" end) + " counted, but this composition has no record of which.") else "No resources are recorded yet: the install hasn''t finished." end }'
     - forPath: textParams
       expression: '${ { count: (.rollout.resources.total // 0) } }'
   resourcesRefs:

@@ -1,0 +1,22 @@
+{{/* The English next step for a Ready reason the catalog has no key for (a core-provider newer than this portal): core-provider's own sentence, as it words it, so a new reason
+     still says what to do. A reason the catalog keys is paragraph.composition-detail-failure's, in the viewer's language; this is mounted only when that has no key. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-failure-fallback
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ .failure.sentence // "" }'
+  resourcesRefs:
+    items: []
