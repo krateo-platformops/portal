@@ -43,6 +43,7 @@ spec:
       {{/* The matched part of each row is drawn in bold: the term, copied into each row by global-search, is marked in the
            row's text (frontend Listy highlightTerm). Plain text, never a pattern. */}}
       highlightTerm: '{term}'
+      highlightSlots: [primaryText]
       navigateTo: '{link}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same

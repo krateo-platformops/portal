@@ -233,7 +233,7 @@ def main():
           [('Installed · 1.2.0', 'app.search.row.installed-version', {'version': '1.2.0'})])
     check('the compdefs read projects the chart version', 'spec.chart.version' in [s for s in ra['spec']['api'] if s['name'] == 'compdefs'][0]['filter'], True)
 
-    check('every row carries the term for the bold match, and the rows mark it', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm')), ({'pay'}, '{term}'))
+    check('every row carries the term for the bold match, and only the name is marked (not the type pill)', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm'), row['spec']['widgetData']['itemTemplate'].get('highlightSlots')), ({'pay'}, '{term}', ['primaryText']))
 
     print(f"{'FAILED' if FAILS else 'ok'}: the search page's states and links ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
