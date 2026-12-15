@@ -523,7 +523,7 @@ def check_deploy_copy_names_deployed_on(chart):
     f = []
     ra = chart.get('RESTAction', 'fleet-rollout-formdef')
     out = tbi.jq(ra['spec']['filter'], {'name': 'payments-api', 'namespace': NS, 'compdef': cdobj('payments-api', 'prod-eu'), 'targets': [tgt('prod-eu')]})
-    text = ' '.join(' '.join(n['description']) for n in out['notices'])
+    text = ' '.join(' '.join(p['text'] for p in n['paragraphs']) for n in out['notices'])
     expect(f, 'the confirm copy says where the results are listed', 'Deployed on' in text, True)
     return f
 
