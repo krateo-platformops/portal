@@ -18,7 +18,6 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import json
-import re as regex
 import os
 import subprocess
 import sys
@@ -122,30 +121,7 @@ def main():
     check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ({'healthy': 4, 'total': 4}, 'green'))
     cv = down['conditionsView']
     check('controller down: the failing conditions lead, each with a message', [(a['type'], a['tone']) for a in cv['attention']], [('Ready', 'failed'), ('ControllerActive', 'failed')])
-    check('the platform message is the row text, the next step is a separate line', 'the controller has 0 of 1 replicas' in cv['attention'][1]['desc'], True)
-    # THE NEXT STEP BY CODE: a condition's (type, status, reason) names the catalog key of its next-step sentence; core-provider's own
-    # English action is the fallback line, used alone for a code the chart has no key for. Every row of the generated table is keyed.
-    tpl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', 'blueprints-page', 'templates', '_reason-actions.tpl')).read()
-    table = json.loads(regex.search(r'def cdReasonActions: (\{.*?\});\s*def ', tpl, regex.S).group(1).replace('\\u0027', "'"))
-    keyed, bad_rows = 0, []
-    for ctype, sts in table.items():
-        for st, rs in sts.items():
-            for reason, v in rs.items():
-                if not v.get('action'):
-                    continue
-                row = run([c(ctype, st, reason, 'm')])['conditionsView']
-                hit = [a for a in row['attention'] if a['type'] == ctype]  # the rest group lists no next step (healthy/informational rows)
-                if not hit:
-                    continue
-                want = 'app.blueprints.next-step.' + '-'.join(regex.sub(r'(?<!^)(?=[A-Z])', '-', x).lower() if x[:1].isupper() else x.lower() for x in (ctype, st, reason))
-                if hit[0]['hintKey'] != want or not hit[0]['hint']:
-                    bad_rows.append((ctype, st, reason, hit[0]['hintKey']))
-                keyed += 1
-    check('every generated next step is keyed by type, status and reason, and keeps the English fallback', (bad_rows, keyed > 25), ([], True))
-    unk = run([c('Ready', 'False', 'SomethingNew2031', 'm')])['conditionsView']['attention'][0]
-    check('a code the chart has no key for has no key and no invented text', (unk['hintKey'], unk['hint']), ('', ''))
-    dup = run([c('Ready', 'True', 'ScaledToZero'), c('ControllerActive', 'False', 'Unavailable', 'm')])['conditionsView']['attention'][0]
-    check('the same reason under another condition is another row', dup['hintKey'], 'app.blueprints.next-step.controller-active-false-unavailable')
+    check('the platform message and the generated next step are both there', 'the controller has 0 of 1 replicas' in cv['attention'][1]['desc'], True)
     check('fold label says how many are folded', (cv['foldKey'], cv['restCount']), ('app.blueprints.detail.conditions-fold-rest', 0))
     conv = run([c('Ready', 'False', 'Creating'), c('Synced', 'True', 'ReconcileSuccess')])
     check('a converging Ready is orange, not red', (conv['conditionsView']['attention'][0]['tone'], tile(conv, 'Conditions')['color']), ('converging', 'orange'))

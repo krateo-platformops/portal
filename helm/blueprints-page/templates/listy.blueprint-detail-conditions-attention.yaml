@@ -20,8 +20,6 @@ spec:
       secondaryText: '{status}'
       secondaryTextAsTag: true
       subPrimaryText: '{desc}'
-      subSecondaryText: '{hint}'
-      subSecondaryTextKeyField: hintKey
       color:
         value: '{tone}'
         map:
