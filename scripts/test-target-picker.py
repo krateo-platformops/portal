@@ -188,6 +188,8 @@ def check_fleet_offers_only_what_can_take_a_deployment(chart):
            props['chart']['titleKey'], props['chart']['descriptionKey'], [props['chart']['properties'][k]['titleKey'] for k in ('url', 'repo', 'version')]),
            ('app.blueprints.fleet.field-name-title', 'app.blueprints.fleet.field-name-description', 'app.blueprints.fleet.field-clusters-title', 'app.blueprints.fleet.field-clusters-description',
             'app.blueprints.fleet.field-chart-title', 'app.blueprints.fleet.field-chart-description', ['app.blueprints.fleet.field-chart-url', 'app.blueprints.fleet.field-chart-repo', 'app.blueprints.fleet.field-chart-version']))
+    expect(f, 'the clusters help names the namespace as {namespace}: `ns` is an i18next option name and would stop the message resolving',
+           ('namespace' in props['clusters']['descriptionParams'], 'ns' in props['clusters']['descriptionParams']), (True, False))
     expect(f, 'the clusters help says, as params, whether the blueprint already runs here and whether no cluster can take a deployment', (props['clusters']['descriptionParams']['local'], props['clusters']['descriptionParams']['none']), ('no', 'no'))
     last_notice = out['notices'][-1]
     expect(f, 'the confirm copy is keyed too', (last_notice['titleKey'], [p['textKey'] for p in last_notice['paragraphs']]),

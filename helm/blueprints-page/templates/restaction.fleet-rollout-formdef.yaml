@@ -114,7 +114,7 @@ spec:
                 + "Only clusters in {{ $.Release.Namespace }} that can take a deployment are listed."
               ),
               descriptionKey: "app.blueprints.fleet.field-clusters-description",
-              descriptionParams: { ns: "{{ $.Release.Namespace }}", local: (if $originRemote then "no" else "yes" end), none: (if ($choice.allowed | length) == 0 then "yes" else "no" end) },
+              descriptionParams: { namespace: "{{ $.Release.Namespace }}", local: (if $originRemote then "no" else "yes" end), none: (if ($choice.allowed | length) == 0 then "yes" else "no" end) },
               items: { type: "string", enum: $clusterEnum }
             },
             chart: {
