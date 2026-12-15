@@ -271,6 +271,9 @@
     "Paragraph/dashboard-fc-failure-fallback": {
       "text": "app.dashboard.first-composition.failed-fallback"
     },
+    "Paragraph/dashboard-fc-meta": {
+      "text": "app.dashboard.fc.meta"
+    },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"
     },
