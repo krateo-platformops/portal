@@ -493,8 +493,8 @@ def check_settings_is_two_tabs_and_new_user_belongs_to_users():
 
 
 def check_install_time_cards_are_marked_and_read_only():
-    """One "Set at install time" panel holds the three groups of read-only facts, each row keeping its section so
-    "Installation name" is not ambiguous beside "Platform name"; it holds no control and says why it is not editable."""
+    """One "Set at install time" panel holds the three groups of read-only facts (sign-in page rows prefixed so "Installation
+    name" is not ambiguous beside "Platform name"); it holds no control and says why it is not editable."""
     f = []
     wd = CHART.get('Card', 'settings-install-card')['spec']['widgetData']
     expect(f, 'the panel', (wd['title'], wd['extra'], wd['extraVariant']), ('Set at install time', 'Read-only here', 'tag'))
@@ -506,8 +506,8 @@ def check_install_time_cards_are_marked_and_read_only():
     out = read(ALL)
     doc = tbi.resolved_widget(CHART, 'Descriptions', 'settings-install-facts', out, {}, 'settings-install-facts')
     items = doc['spec']['widgetData']['items']
-    expect(f, 'sections in order', list(dict.fromkeys(i['section'] for i in items)), ['Sign-in', 'Sign-in page', 'Portal'])
-    expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith('app.settings.install.row-')], [])
+    expect(f, 'the sign-in page rows say what they belong to', [i['label'] for i in items if i['label'].startswith('Sign-in page · ')][:2], ['Sign-in page · Installation name', 'Sign-in page · Logo'])
+    expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith(('app.settings.install.row-', 'app.settings.install.sign-in-page-'))], [])
     expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
     expect(f, 'sign-in says why it is not editable', 'installer' in note and 'not editable here' in note, True)

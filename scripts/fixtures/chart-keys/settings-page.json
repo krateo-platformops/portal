@@ -2,9 +2,8 @@
   "allowUnkeyed": {},
   "emitted": {
     "Descriptions/settings-install-facts items": [
-      "app.settings.portal.title",
-      "app.settings.signin.title",
-      "app.settings.signinpage.title"
+      "app.settings.install.row-",
+      "app.settings.install.sign-in-page-"
     ],
     "RESTAction/access-preview": [
       "app.settings.preview.cap-create-compositions",

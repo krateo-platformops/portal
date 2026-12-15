@@ -1,7 +1,7 @@
 {{/* ONE "Set at install time" panel (SET-6): what the installer decided and this page cannot change, read from
-     the same platform-settings RESTAction the three separate cards were. The rows keep their section (Sign-in,
-     Sign-in page, Portal) so a label like "Installation name" is not ambiguous beside "Platform name". Read-only:
-     the panel holds no control. */}}
+     the same platform-settings RESTAction the three separate cards were. The Sign-in page rows are prefixed
+     ("Sign-in page · Installation name") so a label is not ambiguous beside "Platform name". Read-only: the
+     panel holds no control. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,8 +20,8 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >
-        ${ [ (.install.signIn // [])[] + { section: "Sign-in", sectionKey: "app.settings.signin.title" },
-             (.install.signInPage // [])[] + { section: "Sign-in page", sectionKey: "app.settings.signinpage.title" },
-             (.install.portal // [])[] + { section: "Portal", sectionKey: "app.settings.portal.title" } ] }
+        ${ [ (.install.signIn // [])[],
+             ((.install.signInPage // [])[] | . + { label: ("Sign-in page · " + .label), labelKey: ("app.settings.install.sign-in-page-" + (.labelKey | ltrimstr("app.settings.install.row-"))) }),
+             (.install.portal // [])[] ] }
   resourcesRefs:
     items: []
