@@ -1,6 +1,8 @@
 {{/* Settings → Marketplace → Registries: one row per registry (restaction.marketplace-registries). */}}
 {{/* */}}
-{{/* ROW ACTIONS. Turn off / Turn on and Remove, on a registry added here only (`custom`): the built-in one is set by the installer, so it */}}
+{{/* ROW ACTIONS (Remove is FOUR entries of one label, one per state of what installed blueprints came from the registry: a confirmation's words are resolved
+   from the catalog when the widget loads, before the click, so a branch on the row's state cannot live inside one message. Exactly one shows per row.)
+   ROW ACTIONS. Turn off / Turn on and Remove, on a registry added here only (`custom`): the built-in one is set by the installer, so it */}}
 {{/* has neither. Both are ONE write on the row's own MarketplaceRegistry, with the signed-in person's credential: */}}
 {{/*   - Turn off / on: a merge PATCH of {"spec":{"enabled":false|true}}; */}}
 {{/*   - Remove: a DELETE, confirmed by typing the registry's name (`typeToConfirm`, frontend 1106). */}}
@@ -38,11 +40,26 @@ spec:
       label: Turn on
       labelKey: app.settings.registries.turn-on
       visibleWhenKey: actOn
-    - actionId: registry-remove
+    - actionId: registry-remove-ok
       label: Remove
       labelKey: app.settings.registries.remove
       danger: true
-      visibleWhenKey: actCustom
+      visibleWhenKey: actRmOk
+    - actionId: registry-remove-nocount
+      label: Remove
+      labelKey: app.settings.registries.remove
+      danger: true
+      visibleWhenKey: actRmNocount
+    - actionId: registry-remove-none
+      label: Remove
+      labelKey: app.settings.registries.remove
+      danger: true
+      visibleWhenKey: actRmNone
+    - actionId: registry-remove-unread
+      label: Remove
+      labelKey: app.settings.registries.remove
+      danger: true
+      visibleWhenKey: actRmUnread
     columns:
     - valueKey: registry
       title: Registry
@@ -125,7 +142,7 @@ spec:
         errorMessageKey: app.settings.registries.change-failed
         loading:
           display: true
-      - id: registry-remove
+      - id: registry-remove-ok
         type: rest
         resourceRefId: remove-registry
         headers:
@@ -140,13 +157,95 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted.
-          messageKey: app.settings.registries.remove-message-affected
+          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Installed from this registry: ${affectedNames}, ${affectedBlueprints} blueprints with ${affectedCompositions} compositions. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back.'
+          messageKey: app.settings.registries.remove-message-ok
           messageParams:
-            state: ${affectedState}
+            names: ${affectedNames}
             blueprints: ${affectedBlueprints}
             compositions: ${affectedCompositions}
+          okLabel: Remove registry
+          okLabelKey: app.settings.registries.remove-ok
+          typeToConfirm:
+            value: ${registryName}
+        successMessage: Registry removed
+        successMessageKey: app.settings.registries.removed
+        errorMessage: The registry was not removed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.remove-failed
+        loading:
+          display: true
+      - id: registry-remove-nocount
+        type: rest
+        resourceRefId: remove-registry
+        headers:
+        - 'Content-Type: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        confirmation:
+          title: Remove the registry ${registryName}?
+          titleKey: app.settings.registries.remove-title
+          titleParams:
+            name: ${registryName}
+          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Installed from this registry: ${affectedNames}. Their compositions could not be counted. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back.'
+          messageKey: app.settings.registries.remove-message-nocount
+          messageParams:
             names: ${affectedNames}
+          okLabel: Remove registry
+          okLabelKey: app.settings.registries.remove-ok
+          typeToConfirm:
+            value: ${registryName}
+        successMessage: Registry removed
+        successMessageKey: app.settings.registries.removed
+        errorMessage: The registry was not removed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.remove-failed
+        loading:
+          display: true
+      - id: registry-remove-none
+        type: rest
+        resourceRefId: remove-registry
+        headers:
+        - 'Content-Type: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        confirmation:
+          title: Remove the registry ${registryName}?
+          titleKey: app.settings.registries.remove-title
+          titleParams:
+            name: ${registryName}
+          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. No installed blueprint came from this registry.'
+          messageKey: app.settings.registries.remove-message-none
+          okLabel: Remove registry
+          okLabelKey: app.settings.registries.remove-ok
+          typeToConfirm:
+            value: ${registryName}
+        successMessage: Registry removed
+        successMessageKey: app.settings.registries.removed
+        errorMessage: The registry was not removed. Open Details for the reason.
+        errorMessageKey: app.settings.registries.remove-failed
+        loading:
+          display: true
+      - id: registry-remove-unread
+        type: rest
+        resourceRefId: remove-registry
+        headers:
+        - 'Content-Type: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.registryName }'
+        - name: metadata.namespace
+          value: {{ .Release.Namespace | quote }}
+        confirmation:
+          title: Remove the registry ${registryName}?
+          titleKey: app.settings.registries.remove-title
+          titleParams:
+            name: ${registryName}
+          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Which installed blueprints came from this registry cannot be read, so nothing is claimed about them.'
+          messageKey: app.settings.registries.remove-message-unread
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -181,7 +280,10 @@ spec:
             (if $r.lastFetch == "" then (cell("fetchedAt"; "—") | faint) else (cell("fetchedAt"; $r.lastFetch) + { format: "ago" }) end),
             (if $r.enabled then keyed("enabled"; "On"; "app.settings.registries.on") else (keyed("enabled"; "Off"; "app.settings.registries.off") | faint) end),
             cell("registryName"; $r.name),
-            cell("actCustom"; (if $r.builtin then "false" else "true" end)),
+            cell("actRmOk"; (if ($r.builtin | not) and $r.affected.state == "ok" then "true" else "false" end)),
+            cell("actRmNocount"; (if ($r.builtin | not) and $r.affected.state == "nocount" then "true" else "false" end)),
+            cell("actRmNone"; (if ($r.builtin | not) and $r.affected.state == "none" then "true" else "false" end)),
+            cell("actRmUnread"; (if ($r.builtin | not) and $r.affected.state == "unread" then "true" else "false" end)),
             cell("actOff"; (if ($r.builtin | not) and $r.enabled then "true" else "false" end)),
             cell("actOn"; (if ($r.builtin | not) and ($r.enabled | not) then "true" else "false" end)),
             cell("affectedState"; $r.affected.state),

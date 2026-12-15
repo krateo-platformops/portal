@@ -91,7 +91,7 @@ def check_list():
     r = rows(out)
     expect(f, 'registries in order', [x['registry']['stringValue'] for x in r], ['krateo-blueprints', 'acme', 'broken', 'fresh', 'parked'])
     b = r[0]
-    expect(f, 'built-in: source, listed, no actions', (b['source']['stringValueKey'], b['listed']['stringValueParams'], b['actCustom']['stringValue'], b['actOff']['stringValue']),
+    expect(f, 'built-in: source, listed, no actions', (b['source']['stringValueKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
            ('app.settings.registries.source-builtin', {'listed': 2, 'total': 5}, 'false', 'false'))
     a = r[1]
     expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['source']['stringValueParams'], a['result']['stringValue'], a['result']['color']),
@@ -103,8 +103,9 @@ def check_list():
            ('app.settings.registries.not-fetched', 'app.settings.registries.result-waiting'))
     expect(f, 'parked: Off, never fetched (turned off)', (r[4]['enabled']['stringValue'], r[4]['result']['stringValueKey']),
            ('Off', 'app.settings.registries.result-off'))
-    expect(f, 'actions by row', [(x['actOff']['stringValue'], x['actOn']['stringValue'], x['actCustom']['stringValue']) for x in r],
-           [('false', 'false', 'false'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('true', 'false', 'true'), ('false', 'true', 'true')])
+    rm = lambda x: [k for k in ('actRmOk', 'actRmNocount', 'actRmNone', 'actRmUnread') if x[k]['stringValue'] == 'true']
+    expect(f, 'actions by row: Turn off, Turn on, and exactly one Remove (none on the built-in)', [(x['actOff']['stringValue'], x['actOn']['stringValue'], len(rm(x))) for x in r],
+           [('false', 'false', 0), ('true', 'false', 1), ('true', 'false', 1), ('true', 'false', 1), ('false', 'true', 1)])
     cd = lambda n, url, kind: {'metadata': {'name': n}, 'spec': {'chart': {'url': url}}, 'status': {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': kind, 'resource': kind.lower() + 's'}}
     cds = {'items': [cd('pg', 'https://charts.acme.example/helm/', 'Pg'), cd('web', 'https://charts.acme.example/helm', 'Web'), cd('other', 'https://elsewhere.example', 'Other')]}
     comps = {'items': [{'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Pg'}, {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Pg'},
@@ -130,11 +131,14 @@ def check_writes():
     t = CHART.get('Table', 'marketplace-registries')['spec']
     acts = {a['id']: a for a in t['widgetData']['actions']['rest']}
     refs = {r['id']: r for r in t['resourcesRefs']['items']}
-    expect(f, 'remove is a DELETE of a sentinel ref', (refs[acts['registry-remove']['resourceRefId']]['verb'], refs['remove-registry']['name']), ('DELETE', 'select-a-registry'))
-    expect(f, 'remove asks for the typed name', acts['registry-remove']['confirmation'].get('typeToConfirm'), {'value': '${registryName}'})
+    removes = [k for k in acts if k.startswith('registry-remove-')]
+    expect(f, 'four Remove entries, one per state', sorted(removes), ['registry-remove-nocount', 'registry-remove-none', 'registry-remove-ok', 'registry-remove-unread'])
+    expect(f, 'every Remove is a DELETE of a sentinel ref', sorted({(refs[acts[k]['resourceRefId']]['verb'], refs[acts[k]['resourceRefId']]['name']) for k in removes}), [('DELETE', 'select-a-registry')])
+    expect(f, 'every Remove asks for the typed name', sorted({str(acts[k]['confirmation'].get('typeToConfirm')) for k in removes}), ["{'value': '${registryName}'}"])
+    expect(f, 'no Remove message branches on a row placeholder (it would resolve before the click)', [k for k in removes if 'select' in acts[k]['confirmation']['message'] or 'plural' in acts[k]['confirmation']['message']], [])
     expect(f, 'turn-off is a merge patch of spec.enabled', (acts['registry-turn-off']['payload'], acts['registry-turn-off']['headers']),
            ({'spec': {'enabled': False}}, ['Content-Type: application/merge-patch+json']))
-    for aid in ('registry-turn-off', 'registry-turn-on', 'registry-remove'):
+    for aid in ('registry-turn-off', 'registry-turn-on', *removes):
         names = [o['name'] for o in acts[aid]['payloadToOverride']]
         expect(f, f'{aid} takes its name from the row', names[:1], ['metadata.name'])
     return f
