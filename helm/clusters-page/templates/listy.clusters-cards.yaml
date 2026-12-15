@@ -27,7 +27,11 @@ spec:
       primaryText: '{name}'
       secondaryText: '{label}'
       subPrimaryText: '{meta}'
+      subPrimaryTextKeyField: metaKey
+      subPrimaryTextParamsField: metaParams
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{next}'
       descriptionKeyField: nextKey
       descriptionParamsField: nextParams

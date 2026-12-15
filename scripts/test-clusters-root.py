@@ -449,6 +449,18 @@ def check_search_and_routes(chart):
            [('prod-us', 'Check the API server address in the kubeconfig is still the cluster’s address.'), ('prod-eu', '')])
     expect(f, 'the card line is a keyed sentence (frontend A10): the same step key as the cluster page, with its values',
            [(c['name'], c['nextKey'], c['nextParams']) for c in out['cards']][:2], [('prod-us', 'app.clusters.step.api-address', {}), ('prod-eu', '', {})])
+    expect(f, 'tile titles and captions are keyed (frontend A10), with their values',
+           [(t['titleKey'], t['captionKey']) for t in out['stats']],
+           [('app.clusters.tile.title-attention', 'app.clusters.tile.caption-attention'), ('app.clusters.tile.title-down', 'app.clusters.tile.caption-down-names'),
+            ('app.clusters.tile.title-unknown', 'app.clusters.tile.caption-unknown-none'), ('app.clusters.tile.title-healthy', 'app.clusters.tile.caption-healthy-oldest'),
+            ('app.clusters.tile.title-remote', 'app.clusters.tile.caption-remote-down')])
+    expect(f, 'the Down caption passes the names and how many more; the remote caption the count', (out['stats'][1]['captionParams'], out['stats'][4]['captionParams']), ({'names': 'prod-us', 'more': 0}, {'count': 3}))
+    cards2 = {c['name']: c for c in out['cards']}
+    expect(f, 'a card meta line is one key with namespace, version and the composition count', (cards2['prod-us']['metaKey'], cards2['prod-us']['metaParams']),
+           ('app.clusters.card.meta', {'namespace': 'krateo-system', 'version': 'v1.36.1', 'compositions': 3}))
+    expect(f, 'a card why line: a known reason is a key; Probed carries its time token as a value; an unknown message has no key',
+           (cards2['prod-us']['footKey'], cards2['prod-eu']['footKey'], cards2['prod-eu']['footParams']['probed'].startswith('{ago:')),
+           ('app.clusters.why.discovery-failed', 'app.clusters.why.probed', True))
     cred = {c['name']: c['credentialCause'] for c in out['cards']}
     expect(f, 'Edit credentials shows on a card only for a credential cause (the Listy reads the string "true")', (cred['prod-us'], cred['prod-eu']), ('false', 'false'))
     ac, _ = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'})

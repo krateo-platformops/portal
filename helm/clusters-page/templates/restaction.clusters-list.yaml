@@ -307,7 +307,11 @@ spec:
              (if (($t.reason // "") | reasonLabel) != null then { label: (($t.reason // "") | reasonLabel), tag: false, color: "", text: $msg }
               elif $msg != "" then { label: whyLabel($msg), tag: false, color: "", text: $msg }
               else { label: "Not probed yet", tag: false, color: "", text: "" } end)
-           end) as $why
+           end) as $why0
+        | ({ "Below 1.36": "app.clusters.why.below", "This platform's own cluster": "app.clusters.why.own-cluster", "This is the platform's own cluster: deploy here with a local blueprint": "app.clusters.why.own-cluster-deploy",
+             "Blueprints report it Down": "app.clusters.why.blueprints-down", "Healthy": "app.clusters.why.healthy", "Not probed yet": "app.clusters.why.not-probed", "No reason recorded": "app.clusters.why.no-reason",
+             "Credentials unreadable": "app.clusters.why.credentials-unreadable", "Credential rejected": "app.clusters.why.credential-rejected", "Unreachable": "app.clusters.why.unreachable", "Discovery failed": "app.clusters.why.discovery-failed" }) as $whyKeys
+        | ($why0 + (if ($why0.at // "") != "" then { key: "app.clusters.why.probed", params: { probed: ("{ago:" + $why0.at + "}") } } else { key: ($whyKeys[$why0.label] // ""), params: {} } end)) as $why
         | { name: $name,
             namespace: $t.namespace,
             health: $health,
@@ -449,19 +453,28 @@ spec:
         # orange while some of them are on a Down cluster. A count that could not be read is an empty
         # value (a muted "—") captioned "could not be read", never a 0.
         stats: ([
-          { title: "Needs attention", value: ($counts.attention | tostring), caption: (if $counts.attention == 0 then "none need attention" else "Down or Unknown" end), tone: "attention", key: "attention" },
-          { title: "Down", value: ($down | length | tostring),
+          { title: "Needs attention", titleKey: "app.clusters.tile.title-attention", value: ($counts.attention | tostring),
+            caption: (if $counts.attention == 0 then "none need attention" else "Down or Unknown" end),
+            captionKey: (if $counts.attention == 0 then "app.clusters.tile.caption-attention-none" else "app.clusters.tile.caption-attention" end), captionParams: {}, tone: "attention", key: "attention" },
+          { title: "Down", titleKey: "app.clusters.tile.title-down", value: ($down | length | tostring),
             caption: (if ($down | length) == 0 then "none down" else (($down[0:2] | map(.name) | join(", ")) + (if ($down | length) > 2 then " and " + (($down | length) - 2 | tostring) + " more" else "" end)) end),
+            captionKey: (if ($down | length) == 0 then "app.clusters.tile.caption-down-none" else "app.clusters.tile.caption-down-names" end),
+            captionParams: { names: ($down[0:2] | map(.name) | join(", ")), more: (if ($down | length) > 2 then (($down | length) - 2) else 0 end) },
             tone: "down", key: "down" },
-          { title: "Unknown", value: ($unk | length | tostring), caption: (if ($unk | length) == 0 then "none unknown" else "never probed" end), tone: "unknown", key: "unknown" },
-          { title: "Healthy", value: ($ok | length | tostring),
+          { title: "Unknown", titleKey: "app.clusters.tile.title-unknown", value: ($unk | length | tostring), caption: (if ($unk | length) == 0 then "none unknown" else "never probed" end),
+            captionKey: (if ($unk | length) == 0 then "app.clusters.tile.caption-unknown-none" else "app.clusters.tile.caption-unknown-never" end), captionParams: {}, tone: "unknown", key: "unknown" },
+          { title: "Healthy", titleKey: "app.clusters.tile.title-healthy", value: ($ok | length | tostring),
             caption: (if ($ok | length) == 0 then "none healthy" elif $oldest == null then "healthy" else ("oldest probe {ago:" + ($oldest | todate) + "}") end),
+            captionKey: (if ($ok | length) == 0 then "app.clusters.tile.caption-healthy-none" elif $oldest == null then "app.clusters.tile.caption-healthy" else "app.clusters.tile.caption-healthy-oldest" end),
+            captionParams: { probed: (if $oldest == null then "" else ("{ago:" + ($oldest | todate) + "}") end) },
             tone: "healthy", key: "healthy" },
-          (if $cmFailed then { title: "Compositions remote", value: "", caption: "could not be read", tone: "unread", key: "" }
-           else { title: "Compositions remote", value: ($remote | tostring),
+          (if $cmFailed then { title: "Compositions remote", titleKey: "app.clusters.tile.title-remote", value: "", caption: "could not be read", captionKey: "app.clusters.tile.caption-remote-unread", captionParams: {}, tone: "unread", key: "" }
+           else { title: "Compositions remote", titleKey: "app.clusters.tile.title-remote", value: ($remote | tostring),
                   caption: (if $remoteDown > 0 then ($remoteDown | tostring) + " on a Down cluster" elif $remote == 0 then "none on a cluster" else "none on a Down cluster" end),
+                  captionKey: (if $remoteDown > 0 then "app.clusters.tile.caption-remote-down" elif $remote == 0 then "app.clusters.tile.caption-remote-none" else "app.clusters.tile.caption-remote-quiet" end),
+                  captionParams: { count: $remoteDown },
                   tone: (if $remoteDown > 0 then "remoteDown" else "remote" end), key: "" } end) ]
-          | map({ title, value, caption, tone, key, route: (if .key == "" then "" else href(.key) end) })
+          | map({ title, titleKey, value, caption, captionKey, captionParams, tone, key, route: (if .key == "" then "" else href(.key) end) })
           | map(tilePaint({ down: "red", remoteDown: "orange" }; {}))
           # The picked state is the outlined tile: the tiles ARE the filter, there is no second row of chips.
           | map(. + { highlight: (.highlight or (.key != "" and .key == $sel)), selected: (.key != "" and .key == $sel) } | del(.key))),
@@ -470,7 +483,8 @@ spec:
         cards: [ $shown[] | {
           name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
-          foot: .why.label,
+          metaKey: "app.clusters.card.meta", metaParams: { namespace: .namespace, version: (if .version == "" then "none" else .version end), compositions: (if .compositionCount == null then "none" else .compositionCount end) },
+          foot: .why.label, footKey: .why.key, footParams: .why.params,
           # The first step of the diagnosis, as a keyed sentence (Listy `description` + descriptionKeyField, frontend A10); the same step the cluster page leads with.
           next: .step, nextKey: .stepKey, nextParams: .stepParams,
           # "true" or "false" as TEXT: the Listy shows a row action only when the row field is the string "true".
