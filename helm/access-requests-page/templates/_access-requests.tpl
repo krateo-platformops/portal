@@ -69,7 +69,10 @@ def row:
       priorResolution: (.status.priorTrial.resolution | s),
       decidedBy: (.status.decidedBy | s),
       decidedAt: (.status.decidedAt | s),
-      rejectReason: ((.status.rejectReason | s) | .[0:500]) };
+      rejectReason: ((.status.rejectReason | s) | .[0:500]),
+      conflictAttempts: ((.status.conflict.attempts // 0) | if type == "number" then . else 0 end),
+      conflictMax: ((.status.conflict.maxAttempts // 0) | if type == "number" then . else 0 end),
+      conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
 {{- end -}}
 {{- define "accessrequests.filter" -}}
 {{ include "accessrequests.rowDefs" . }}

@@ -781,7 +781,10 @@ spec:
           priorResolution: (.status.priorTrial.resolution | s),
           decidedBy: (.status.decidedBy | s),
           decidedAt: (.status.decidedAt | s),
-          rejectReason: ((.status.rejectReason | s) | .[0:500]) };
+          rejectReason: ((.status.rejectReason | s) | .[0:500]),
+          conflictAttempts: ((.status.conflict.attempts // 0) | if type == "number" then . else 0 end),
+          conflictMax: ((.status.conflict.maxAttempts // 0) | if type == "number" then . else 0 end),
+          conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
     ((.reviewName // "") | s) as $want
     | [ (.requests.items // [])[] | row | select($want != "" and .name == $want and (.decision == "Pending" or .awaitingChoice)) ] as $hit
     | if ($hit | length) == 0 then { found: false, view: "gone" }
@@ -842,7 +845,10 @@ spec:
           priorResolution: (.status.priorTrial.resolution | s),
           decidedBy: (.status.decidedBy | s),
           decidedAt: (.status.decidedAt | s),
-          rejectReason: ((.status.rejectReason | s) | .[0:500]) };
+          rejectReason: ((.status.rejectReason | s) | .[0:500]),
+          conflictAttempts: ((.status.conflict.attempts // 0) | if type == "number" then . else 0 end),
+          conflictMax: ((.status.conflict.maxAttempts // 0) | if type == "number" then . else 0 end),
+          conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
     [ (.requests.items // [])[] | row ] as $all
     | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
     | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
@@ -910,6 +916,9 @@ spec:
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+    - valueKey: retry
+      title: Retry
+      titleKey: app.access-requests.table.column-retry
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
@@ -974,6 +983,9 @@ spec:
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
+            (if .phase != "Conflict" or (.conflictMax == 0 and (.conflictExhausted | not)) then (cell("retry"; "—") + { color: "faint" })
+             elif .conflictExhausted then { valueKey: "retry", kind: "tag", stringValue: "Retries exhausted", stringValueKey: "app.access-requests.decided.conflict-exhausted", color: "red" }
+             else { valueKey: "retry", kind: "tag", stringValue: ("Retrying, attempt " + (.conflictAttempts | tostring) + " of " + (.conflictMax | tostring)), stringValueKey: "app.access-requests.decided.conflict-retrying", stringValueParams: { attempts: .conflictAttempts, max: .conflictMax }, color: "orange" } end),
             (cell("reason"; .rejectReason | dash) + (if .rejectReason != "" then { tooltip: .rejectReason } else { color: "faint" } end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),

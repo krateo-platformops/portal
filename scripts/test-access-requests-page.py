@@ -163,7 +163,7 @@ def check_decided_newest_first_and_no_actions():
     expect(f, 'a decided row', {k: v['stringValue'] for k, v in row.items()},
            {'username': 't.ng', 'person': 'Taylor Ng', 'email': 't.ng@example.com', 'source': 'agentiko.eu', 'decision': 'Approved',
             'status': 'Onboarded', 'priorTrial': '—', 'decidedBy': 'admin', 'decided': '2026-12-03T15:02:00Z', 'requestName': 'ar-10', 'display': 'Taylor Ng',
-            'hasAccount': 'true', 'isConflict': 'false', 'canReopen': 'false', 'reason': '—'})
+            'hasAccount': 'true', 'isConflict': 'false', 'canReopen': 'false', 'reason': '—', 'retry': '—'})
     expect(f, 'the decision time is a moment', row['decided'].get('format'), 'moment')
     expect(f, 'an unnamed person is a dash', by_key(rows[4])['person']['stringValue'], '—')
     expect(f, 'a decision with no time yet is a dash', by_key(rows[6])['decided']['stringValue'], '—')
@@ -188,7 +188,7 @@ def check_decided_newest_first_and_no_actions():
            ({'name': '${display}'}, {'name': '${display}', 'email': '${email}'}, True))
     expect(f, 'Reopen is not a decision: no decided-by or annotation in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'annotations') if m in json.dumps({k: v for k, v in rest.items() if k != 'errorMessage'})], [])
     expect(f, 'the decided columns', [c['valueKey'] for c in wd['columns']],
-           ['username', 'person', 'email', 'source', 'decision', 'status', 'priorTrial', 'reason', 'decidedBy', 'decided'])
+           ['username', 'person', 'email', 'source', 'decision', 'status', 'priorTrial', 'retry', 'reason', 'decidedBy', 'decided'])
     return f
 
 
@@ -199,7 +199,7 @@ def check_personal_fields_never_leave_the_server():
     expect(f, 'the RESTAction output carries none of the personal fields', [m for m in LEAKS if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
            [tuple(sorted(['name', 'display', 'username', 'firstName', 'lastName', 'email', 'company', 'country', 'useCase', 'source', 'createdAt',
-                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt', 'awaitingChoice', 'priorExpiredAt', 'priorResolution', 'rejectReason']))])
+                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt', 'awaitingChoice', 'priorExpiredAt', 'priorResolution', 'rejectReason', 'conflictAttempts', 'conflictMax', 'conflictExhausted']))])
     shown = json.dumps(cells('access-requests-waiting', out)) + json.dumps(cells('access-requests-decided', out))
     expect(f, 'no cell carries one either', [m for m in LEAKS if m in shown], [])
     expect(f, 'nor does any annotation', 'access.krateo.io' in blob or 'someone' in blob, False)
@@ -443,6 +443,27 @@ def check_decision_is_one_merge_patch():
     return f
 
 
+def check_conflict_retry_state():
+    f = []
+    def conflict(name, **c):
+        r = req(name, name, '2026-12-01T00:00:00Z', 'Approved', 'Conflict', 'admin', '2026-12-02T00:00:00Z')
+        if c:
+            r['status']['conflict'] = c
+        return r
+    rows = {by_key(r)['requestName']['stringValue']: by_key(r)['retry'] for r in cells('access-requests-decided', out_of([
+        conflict('ar-c0'), conflict('ar-c1', attempts=2, maxAttempts=5, nextAttemptAt='2026-12-03T00:00:00Z'),
+        conflict('ar-c2', attempts=5, maxAttempts=5, exhaustedAt='2026-12-03T00:00:00Z'),
+        req('ar-c3', 'ok', '2026-12-01T00:00:00Z', 'Approved', 'Onboarded', 'admin', '2026-12-02T00:00:00Z')]))}
+    expect(f, 'a Conflict with no retry state (an older controller) shows nothing', (rows['ar-c0']['stringValue'], rows['ar-c0'].get('kind')), ('—', 'jsonSchemaType'))
+    t = rows['ar-c1']
+    expect(f, 'a Conflict being retried says which attempt, as a catalog message with its arguments', (t['kind'], t['stringValue'], t['stringValueKey'], t['stringValueParams'], t['color']),
+           ('tag', 'Retrying, attempt 2 of 5', 'app.access-requests.decided.conflict-retrying', {'attempts': 2, 'max': 5}, 'orange'))
+    x = rows['ar-c2']
+    expect(f, 'one whose retries are exhausted says so, in red', (x['kind'], x['stringValue'], x['stringValueKey'], x['color']), ('tag', 'Retries exhausted', 'app.access-requests.decided.conflict-exhausted', 'red'))
+    expect(f, 'only a Conflict shows a retry state', rows['ar-c3']['stringValue'], '—')
+    return f
+
+
 def check_reject_takes_an_optional_reason():
     f = []
     plain = review_of(ITEMS, 'ar-01')
@@ -522,7 +543,7 @@ def check_words_are_the_mockups():
             ('Decided', 'Newest decision first. The status follows the account through to its first sign-in.')])
     expect(f, 'column titles', ([c['title'] for c in wd['columns']], [c['title'] for c in CHART.get('Table', 'access-requests-decided')['spec']['widgetData']['columns']]),
            (['Name', 'Email', 'Company', 'Asked'],
-            ['Username', 'Name', 'Email', 'From', 'Decision', 'Status', 'Previous trial', 'Reason', 'Decided by', 'Decided']))
+            ['Username', 'Name', 'Email', 'From', 'Decision', 'Status', 'Previous trial', 'Retry', 'Reason', 'Decided by', 'Decided']))
     root = CHART.get('Flex', 'page-access-requests')
     ann = root['metadata']['annotations']
     expect(f, 'the sidebar entry, in Administration',
@@ -735,7 +756,7 @@ def check_cell_contract():
 # identity-lifecycle 0.10.0 grants the deciders Role read on inputs and segmenteds for the People search and the Decided filter, which arrive with AR-3 (portal#939).
 # Until that PR merges this page does not use them: a known, named over-grant, tolerated here and removed (the set emptied) by AR-3. A tolerated kind the Role stops granting is itself refused.
 TOLERATED_OVER_GRANTS = {('widgets.templates.krateo.io', 'inputs'), ('widgets.templates.krateo.io', 'segmenteds')}
-IDENTITY_LIFECYCLE_FLOOR = '0.10.0'
+IDENTITY_LIFECYCLE_FLOOR = '0.11.0'
 IL_VALUES = """accessRequest:
   enabled: true
   keycloak: {url: "https://kc.example.com", realm: krateo, issuer: "https://kc.example.com/realms/krateo", clientId: il, clientSecretRef: {name: kc, key: secret}}
@@ -1394,7 +1415,7 @@ def render_text(chart_dir, sets=()):
         return proc.stdout
 
 
-AGENT_IL_FLOOR = '0.10.0'
+AGENT_IL_FLOOR = '0.11.0'
 AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
   enabled: true
   kog:
@@ -1405,7 +1426,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
-          check_reject_takes_an_optional_reason, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
+          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,

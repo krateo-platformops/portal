@@ -31,6 +31,8 @@
           "app.access-requests.review.reject-title"
         ],
         "Table/access-requests-decided dataSource": [
+          "app.access-requests.decided.conflict-exhausted",
+          "app.access-requests.decided.conflict-retrying",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -90,15 +92,16 @@
           "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
           "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
+          "columns[10].title": "app.access-requests.table.column-decided",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
           "columns[3].title": "app.access-requests.table.column-from",
           "columns[4].title": "app.access-requests.table.column-decision",
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
-          "columns[7].title": "app.access-requests.table.column-reason",
-          "columns[8].title": "app.access-requests.table.column-decided-by",
-          "columns[9].title": "app.access-requests.table.column-decided",
+          "columns[7].title": "app.access-requests.table.column-retry",
+          "columns[8].title": "app.access-requests.table.column-reason",
+          "columns[9].title": "app.access-requests.table.column-decided-by",
           "rowActions[0].label": "app.access-requests.decided.open-user",
           "rowActions[1].label": "app.access-requests.decided.open-existing",
           "rowActions[2].label": "app.access-requests.reopen.action"
@@ -145,6 +148,8 @@
           "app.access-requests.review.reject-title"
         ],
         "Table/access-requests-decided dataSource": [
+          "app.access-requests.decided.conflict-exhausted",
+          "app.access-requests.decided.conflict-retrying",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -215,15 +220,16 @@
           "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
           "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
+          "columns[10].title": "app.access-requests.table.column-decided",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
           "columns[3].title": "app.access-requests.table.column-from",
           "columns[4].title": "app.access-requests.table.column-decision",
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
-          "columns[7].title": "app.access-requests.table.column-reason",
-          "columns[8].title": "app.access-requests.table.column-decided-by",
-          "columns[9].title": "app.access-requests.table.column-decided",
+          "columns[7].title": "app.access-requests.table.column-retry",
+          "columns[8].title": "app.access-requests.table.column-reason",
+          "columns[9].title": "app.access-requests.table.column-decided-by",
           "rowActions[0].label": "app.access-requests.decided.open-user",
           "rowActions[1].label": "app.access-requests.decided.open-existing",
           "rowActions[2].label": "app.access-requests.reopen.action"
