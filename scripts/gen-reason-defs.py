@@ -110,7 +110,7 @@ import urllib.request
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
 # PLACEHOLDER: core-provider main at the time the shared reason keys were added (the three tables, `action` on each). Move it to the release after
 # 2.13.175 when it is tagged (the `action` of the KubernetesTarget table exists only there): change it, run this script, review what the maps change.
-CORE_PROVIDER_REF = '1dee6d25c947e3a8246d92c84ab922d58daab9f9'
+CORE_PROVIDER_REF = '0c6bd78d31fbc4c6242c325ab6b0141b07b35543'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
