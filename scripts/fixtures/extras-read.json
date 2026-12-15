@@ -1,55 +1,23 @@
 {
   "allowUndeclared": {
-    "Button/krateo-dashboard/dashboard-fc-ask-creating": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Button/krateo-dashboard/dashboard-fc-ask-failed": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Button/krateo-dashboard/dashboard-fc-open": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Button/krateo-dashboard/dashboard-fc-open-address": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Button/krateo-dashboard/dashboard-fc-open-address-labelled": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Button/krateo-marketplace/marketplace-ask-agentiko": {
-      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
-    },
-    "Card/krateo-dashboard/dashboard-fc-card": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Card/krateo-dashboard/dashboard-guide-card": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
     "Descriptions/krateo-compositions/descriptions-composition-detail-architecture-where": {
       "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
       "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
     },
-    "Flex/krateo-dashboard/dashboard-fc-actions": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Flex/krateo-dashboard/dashboard-first-composition": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Flex/krateo-dashboard/dashboard-guide": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
     "FlowChart/krateo-compositions/flowchart-composition-detail-architecture": {
       "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
       "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Row/krateo-compositions/row-composition-detail-architecture-body": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Steps/krateo-compositions/steps-composition-detail-architecture": {
+      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
+      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
+    },
+    "Button/krateo-marketplace/marketplace-ask-agentiko": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },
     "Listy/krateo-marketplace/marketplace-category-chips": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
@@ -60,80 +28,8 @@
     "PageHeader/krateo-marketplace/marketplace-page-header": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },
-    "Paragraph/krateo-dashboard/dashboard-fc-address": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-address-title": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-failure": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-failure-fallback": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-lagging": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-meta": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-note": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-retry": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-said": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-fc-said-title": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-guide-heading": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Paragraph/krateo-dashboard/dashboard-guide-intro": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Progress/krateo-dashboard/dashboard-fc-bar": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Row/krateo-compositions/row-composition-detail-architecture-body": {
-      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
-      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
-    },
     "Select/krateo-marketplace/marketplace-keyword": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
-    },
-    "Steps/krateo-compositions/steps-composition-detail-architecture": {
-      "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
-      "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
-    },
-    "Steps/krateo-dashboard/dashboard-fc-stages": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Steps/krateo-dashboard/dashboard-guide-default-steps": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
-    },
-    "Steps/krateo-dashboard/dashboard-guide-steps": {
-      "apiVersion": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here",
-      "kind": "the shared composition-resources filter (portal.compositionResourcesFilter, read here for the ONE focus composition) reads the page's apiVersion and kind to choose among several matches; the dashboard sends neither (the focus comes in through focusRoot, by name), so it is never read here"
     }
   }
 }

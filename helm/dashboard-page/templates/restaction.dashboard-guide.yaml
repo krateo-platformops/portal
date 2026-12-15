@@ -266,7 +266,7 @@ spec:
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
     {{/* The resource-aware rollout of the newest composition (resources ready N of M, and the first workload short of its replicas): the focus uses it when it IS that composition. */}}
     | ((
-        {{- include "portal.compositionResourcesFilter" (dict "ctx" . "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest)) | nindent 8 }}
+        {{- include "portal.compositionResourcesFilter" (dict "ctx" . "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest) "focusRoot" $focusRoot) | nindent 8 }}
       ) | .rollout) as $newestRo
     | ($rolls | map(select(.ro.phase != null)) | length) as $unused
     | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus0
