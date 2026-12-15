@@ -33,7 +33,7 @@ spec:
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (.first.ro.address // null) as $a | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + (if .first.ro.resources != null then [ { resourceRefId: "dashboard-fc-bar" } ] else [] end) + [ { resourceRefId: "dashboard-fc-note" }, { resourceRefId: "dashboard-fc-actions" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) + (if (.first.failure.retries // null) != null then [ { resourceRefId: "dashboard-fc-retry" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] else (if $a != null then [ { resourceRefId: "dashboard-fc-address-title" }, { resourceRefId: "dashboard-fc-address" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] end) }'
+    expression: '${ (.first.card // "") as $c | (.first.ro.address // null) as $a | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + (if .first.ro.resources != null then [ { resourceRefId: "dashboard-fc-bar" } ] else [] end) + (if (.first.ro.lagging // null) != null then [ { resourceRefId: "dashboard-fc-lagging" } ] else [] end) + [ { resourceRefId: "dashboard-fc-note" }, { resourceRefId: "dashboard-fc-actions" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) + (if (.first.failure.retries // null) != null then [ { resourceRefId: "dashboard-fc-retry" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] else (if $a != null then [ { resourceRefId: "dashboard-fc-address-title" }, { resourceRefId: "dashboard-fc-address" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] end) }'
   resourcesRefs:
     items:
     - id: dashboard-fc-meta
@@ -53,6 +53,12 @@ spec:
       name: dashboard-fc-bar
       namespace: {{ $.Values.namespace }}
       resource: progresses
+      verb: GET
+    - id: dashboard-fc-lagging
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-lagging
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: dashboard-fc-note
       apiVersion: widgets.templates.krateo.io/v1beta1

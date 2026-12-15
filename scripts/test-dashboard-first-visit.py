@@ -244,6 +244,27 @@ check('a paused composition has no card (nothing is being created, and it is not
 
 fc_gate = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-composition', d)['items']]  # noqa: E731
 FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
+
+# THE RESOURCES OF THE FOCUS COMPOSITION (the lagging line): ONE composition, read by name as the caller, through the compositions page's own shared steps.
+steps = {st['name']: st for st in named('RESTAction', 'dashboard-guide')['spec']['api']}
+KINDS = [{'plural': 'webapps', 'version': 'v1', 'kind': 'WebApp'}, {'plural': 'databases', 'version': 'v1', 'kind': 'Database'}]
+iterate = lambda **d: jq(steps['found']['dependsOn']['iterator'], d)  # noqa: E731
+newest = [compx('old', READY, '2026-12-01T10:00:00Z'), {**compx('db', CREATING, '2026-12-14T10:00:00Z', kind='Database'), 'av': 'composition.krateo.io/v1'}]
+check('found runs after focusKinds and reads the ONE newest composition, by name, at its plural',
+      (steps['found']['dependsOn']['name'], iterate(allCompositions=newest, focusKinds=KINDS), steps['found']['path'].startswith('${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/')),
+      ('focusKinds', [{'plural': 'databases', 'version': 'v1', 'name': 'db', 'namespace': 'alex'}], True))
+check('no composition, or no readable kind for it: nothing is called (found yields no element)',
+      (iterate(allCompositions=[], focusKinds=KINDS), iterate(allCompositions=newest, focusKinds=[]), iterate(allCompositions=newest, focusKinds=[KINDS[0]])), ([], [], []))
+check('the later steps (apiresources, resources) iterate found, and every step continues on error',
+      (steps['apiresources']['dependsOn']['name'], steps['resources']['dependsOn']['name'], all(steps[n].get('continueOnError') for n in ('focusKinds', 'found', 'resources'))), ('found', 'found', True))
+lag = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+lg = lambda **f: resolved('Paragraph', 'dashboard-fc-lagging', {'first': {**FIRST, 'ro': {**FIRST['ro'], 'lagging': lag}, **f}})  # noqa: E731
+check('the lagging line: its key and the workload as arguments (never a guess: only when a workload is short)', (lg()['textKey'], lg()['textParams']),
+      ('app.dashboard.fc.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
+check('the card places it while creating, after the bar, only with a lagging workload',
+      ([i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': lag}}})['items']],
+       [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': None}}})['items']]),
+      (['dashboard-fc-meta', 'dashboard-fc-stages', 'dashboard-fc-bar', 'dashboard-fc-lagging', 'dashboard-fc-note', 'dashboard-fc-actions'], ['dashboard-fc-meta', 'dashboard-fc-stages', 'dashboard-fc-bar', 'dashboard-fc-note', 'dashboard-fc-actions']))
 check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
       (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
       (['dashboard-fc-card'], [], [], [], []))
