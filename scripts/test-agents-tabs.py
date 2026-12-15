@@ -163,6 +163,10 @@ check('every server card has both', all(c.get('serverName') and c.get('serverNs'
 
 check('agent cards: the CTA is a catalog key', named(docs, 'Listy', 'agents-cards')['spec']['widgetData']['itemTemplate'].get('cardCtaKey'), 'app.agents.card.open')
 
+lst = named(docs, 'RESTAction', 'agents-list')['spec']['filter']
+check('the By pattern bars are keyed', 'app.agents.pattern.orchestrators' in lst and 'app.agents.pattern.specialists' in lst and 'app.agents.pattern.bench' in lst, True)
+check('and the bar list reads the keyed title', named(docs, 'Listy', 'agents-pattern')['spec']['widgetData']['itemTemplate']['primaryText'], '{title}')
+
 # --- who created the agent (AGT-1 follow-up): the Kyverno stamp and the journey line ---------------------------------
 det = named(docs, 'RESTAction', 'agent-detail')['spec']['filter']
 NSX = 'krateo-system'

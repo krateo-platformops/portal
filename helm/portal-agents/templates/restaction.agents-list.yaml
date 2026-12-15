@@ -514,9 +514,9 @@ spec:
                      [ { state: "Healthy", count: ($healthyN + ($okServers | length)) }, { state: "Awaiting registration", count: $awaitN }, { state: "Needs attention", count: $attN } ]
                      | map(select(.count > 0)) end),
         byPattern: (if $agFailed or $agentN == 0 then [] else
-                      [ { name: "Orchestrators", tone: "orchestrator", count: $orchN },
-                        { name: "Specialists", tone: "specialist", count: ($agentN - $orchN) },
-                        { name: "Bench (no composition)", tone: "bench", count: ([ .agentsInView[] | select(.bench) ] | length) } ]
+                      [ { name: "Orchestrators", title: "Orchestrators", titleKey: "app.agents.pattern.orchestrators", tone: "orchestrator", count: $orchN },
+                        { name: "Specialists", title: "Specialists", titleKey: "app.agents.pattern.specialists", tone: "specialist", count: ($agentN - $orchN) },
+                        { name: "Bench (no composition)", title: "Bench (no composition)", titleKey: "app.agents.pattern.bench", tone: "bench", count: ([ .agentsInView[] | select(.bench) ] | length) } ]
                       | map(select(.count > 0) | . + { percent: ((.count * 100 / $agentN) | round), label: (.count | tostring) }) end),
         byModel: (if $agFailed or $agentN == 0 then [] else
                     [ .agentsInView[] | .model ] | group_by(.) | map({ name: .[0], count: length }) | sort_by(-.count, .name) | .[0:6]
