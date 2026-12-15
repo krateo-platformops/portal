@@ -108,13 +108,17 @@ import urllib.request
 # the NotRendered action and clearance detail. Text only: diffed against 2.13.171, ready-reasons.json is identical and no row, verdict, class or sinceVersion changed.
 # Then moved to the release tag 2.13.173. 2.13.173 rewords the CompositionDefinition ChartImagesRecorded meanings (Recorded, TooManyImages) to say the images are rendered with the cluster's served API versions.
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
-CORE_PROVIDER_REF = '2.13.173'
+# PLACEHOLDER: core-provider main at the time the shared reason keys were added (the three tables, `action` on each). Move it to the release after
+# 2.13.175 when it is tagged (the `action` of the KubernetesTarget table exists only there): change it, run this script, review what the maps change.
+CORE_PROVIDER_REF = '1dee6d25c947e3a8246d92c84ab922d58daab9f9'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-COMPOSITION, CD = 'ready-reasons', 'cd-ready-reasons'
-TABLES = (COMPOSITION, CD)
+COMPOSITION, CD, CLUSTER = 'ready-reasons', 'cd-ready-reasons', 'kubernetestarget-reasons'
+TABLES = (COMPOSITION, CD, CLUSTER)
+# The kind each table is about, as the shared catalog keys spell it.
+KINDS = {COMPOSITION: 'composition', CD: 'blueprint', CLUSTER: 'cluster'}
 KNOWN_SCHEMA_VERSIONS = (1,)
 VERDICTS = ('healthy', 'converging', 'failed', 'unevaluated')
 STATUSES = ('True', 'False', 'Unknown')
@@ -192,8 +196,32 @@ _spec.loader.exec_module(copied_helpers)
 
 # ---- reading the JSON -----------------------------------------------------------------------------
 
+def validate_cluster(doc, name):
+    """The KubernetesTarget table: rows are {type, status, reason, connectionStatus, meaning, sinceVersion} and, once core-provider words
+    it, `action` (the step a person takes: the same field, with the same authority, as the other two tables)."""
+    if not isinstance(doc, dict) or doc.get('schemaVersion') not in KNOWN_SCHEMA_VERSIONS or doc.get('table') != name:
+        raise ValueError(f'{name}.json: not a table this generator knows (schemaVersion {doc.get("schemaVersion") if isinstance(doc, dict) else None!r}, table {doc.get("table") if isinstance(doc, dict) else None!r})')
+    rows = doc.get('reasons')
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f'{name}.json: no reasons (a table that lists nothing must not pass)')
+    seen = set()
+    for e in rows:
+        key = (e.get('type'), e.get('status'), e.get('reason'))
+        where = f'{name}.json {key[0]}/{key[1]}/{key[2]}'
+        if not isinstance(key[0], str) or key[1] not in STATUSES or not isinstance(key[2], str):
+            raise ValueError(f'{where}: no type, a status that is not True, False or Unknown, or no reason')
+        if key in seen:
+            raise ValueError(f'{where}: listed twice')
+        seen.add(key)
+        if not isinstance(e.get('action', ''), str):
+            raise ValueError(f'{where}: action is not a string')
+    return doc
+
+
 def validate(doc, name):
     """The table as read, or ValueError: a table this cannot read must not be generated from."""
+    if name == CLUSTER:
+        return validate_cluster(doc, name)
     if not isinstance(doc, dict):
         raise ValueError(f'{name}.json: not a JSON object')
     if doc.get('schemaVersion') not in KNOWN_SCHEMA_VERSIONS:
@@ -338,19 +366,74 @@ def cd_failed_titles(doc):
     return {r: CD_FAILED_TITLES[r] for r in want}
 
 
-def reason_actions(doc):
-    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries)."""
+def kebab(part):
+    """CamelCase to lowercase kebab, the catalog's segment spelling: ControllerActive -> controller-active, HTTPRoute -> http-route."""
+    part = re.sub(r'([a-z0-9])([A-Z])', r'\1-\2', str(part))
+    part = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1-\2', part)
+    return re.sub(r'[^a-z0-9]+', '-', part.lower()).strip('-')
+
+
+KEY_PATTERN = re.compile(r'^app\.shared\.reason-(composition|blueprint|cluster)\.[a-z0-9]+(-[a-z0-9]+)*$')
+
+
+def reason_key(kind, ctype, status, reason):
+    """THE SHARED CATALOG KEY of one reason row: app.shared.reason-<kind>.<type>-<status>-<reason>, each part lowercase kebab (a reasonFrom
+    entry, which names no reason of its own, spells it `from`). Four dot segments in the catalog's own rule (app.<area>.<component>.<purpose>)."""
+    return f'app.shared.reason-{kind}.{kebab(ctype)}-{kebab(status)}-{kebab(reason) if reason else "from"}'
+
+
+def row_condition(e):
+    return e.get('condition') or e.get('type')
+
+
+def reason_actions(doc, kind=None):
+    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries). With `kind`, a step that has an action
+    carries its shared catalog key (actionKey) beside it, so a page renders key + fallback."""
     listed, fallback = {}, {}
     for e in doc['reasons']:
         step = {'action': e.get('action', '')}
+        if kind and step['action']:
+            step['actionKey'] = reason_key(kind, row_condition(e), e['status'], e.get('reason'))
         for k in ('control', 'annotation', 'actors'):
             if e.get(k) is not None:
                 step[k] = e[k]
-        if e['reason'] is None:
-            fallback.setdefault(e['condition'], {})[e['status']] = step
+        if e.get('reason') is None:
+            fallback.setdefault(row_condition(e), {})[e['status']] = step
         else:
-            listed.setdefault(e['condition'], {}).setdefault(e['status'], {})[e['reason']] = step
+            listed.setdefault(row_condition(e), {}).setdefault(e['status'], {})[e['reason']] = step
     return listed, fallback
+
+
+def shared_catalog(tables):
+    """{key: EN action} for every row that has an action, from core-provider's own text, and the list of keys that collide (it must be empty)."""
+    en, collisions = {}, []
+    for name in TABLES:
+        for e in tables[name]['reasons']:
+            if not e.get('action'):
+                continue
+            key = reason_key(KINDS[name], row_condition(e), e['status'], e.get('reason'))
+            if key in en:
+                collisions.append(key)
+            en[key] = e['action']
+    return en, collisions
+
+
+IT_DRAFTS = os.path.join('scripts', 'fixtures', 'reason-actions.it-draft.json')
+EN_JSON = os.path.join('scripts', 'generated', 'shared-reasons.en.json')
+IT_JSON = os.path.join('scripts', 'generated', 'shared-reasons.it.json')
+
+
+def italian_drafts(root, en):
+    """({key: Italian draft}, [keys whose English has no draft]). The drafts are keyed by core-provider's English text, so a row whose text
+    core-provider changes loses its draft until it is translated again, and is listed (never shown a stale translation)."""
+    drafts = json.loads(read(os.path.join(root, IT_DRAFTS)))
+    it, missing = {}, []
+    for key, text in sorted(en.items()):
+        if text in drafts:
+            it[key] = drafts[text]
+        else:
+            missing.append(key)
+    return it, missing
 
 
 ACTIONS_HEADER = """{{/*
@@ -360,11 +443,14 @@ ACTIONS_HEADER = """{{/*
   (the ready-reasons workflow) fails when this file is not what it would write.
 
   What a person does about a condition's reason, as core-provider words it. compositionReasonAction
-  and cdReasonAction: input a condition ({type, status, reason}); output {action, control?,
+  and cdReasonAction (and clusterReasonAction, from the KubernetesTarget table): input a condition ({type, status, reason}); output {action, actionKey?, control?,
   annotation?, actors?}, or null for a condition, status and reason the table does not list. action is
   the sentence for the screen ("" when there is nothing to do); control the on-screen label of the
   portal control that does the step; annotation {name, op, value?} the annotation it changes, for
-  Details and never in the sentence; actors who must act (you, admin, maintainers). These are the
+  Details and never in the sentence; actors who must act (you, admin, maintainers); actionKey, when
+  there is an action, the shared catalog key of its sentence (reason_key in the script:
+  app.shared.reason-<kind>.<type>-<status>-<reason>, each part lowercase kebab), so a page renders
+  key + fallback and the sentence is the catalog's, core-provider's English the source. These are the
   entry's top-level fields, which core-provider declares authoritative for on-screen text. A
   reasonFrom entry (a composition's ApiResolved=False, whose reasons are authn's own) is the fallback
   for its condition and status only, when no listed reason matches.
@@ -389,8 +475,8 @@ ACTIONS_HEADER = """{{/*
 
 def actions_tpl(tables):
     defs = []
-    for prefix, name in (('composition', COMPOSITION), ('cd', CD)):
-        listed, fallback = reason_actions(tables[name])
+    for prefix, name in (('composition', COMPOSITION), ('cd', CD), ('cluster', CLUSTER)):
+        listed, fallback = reason_actions(tables[name], KINDS[name])
         defs.append(f'def {prefix}ReasonActions: {jq(listed)};')
         defs.append(f'def {prefix}ReasonActionFrom: {jq(fallback)};')
         defs.append(f'def {prefix}ReasonAction: . as $c | {prefix}ReasonActions[$c.type // ""][$c.status // ""]'
@@ -455,6 +541,10 @@ def render(root, tables):
         out[os.path.join(root, rel)] = content
         for path, header in copies_of(root, rel).items():
             out[path] = header + content
+    en, _collisions = shared_catalog(tables)
+    it, _missing = italian_drafts(root, en)
+    out[os.path.join(root, EN_JSON)] = json.dumps(en, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
+    out[os.path.join(root, IT_JSON)] = json.dumps(it, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
     return out
 
 
@@ -468,6 +558,15 @@ def check(root, tables):
             out.append((rel, list(difflib.unified_diff(have.splitlines(), want.splitlines(), rel, f'{rel} (generated)',
                                                        lineterm='', n=0))[2:14]))
     out = [(rel, [l if len(l) <= 240 else l[:240] + ' ...' for l in lines]) for rel, lines in out]
+    en, collisions = shared_catalog(tables)
+    if collisions:
+        out.append(('shared reason keys', [f'two rows spell the same key: {", ".join(sorted(set(collisions)))}']))
+    bad = [k for k in en if not KEY_PATTERN.match(k)]
+    if bad:
+        out.append(('shared reason keys', [f'not in the catalog\'s spelling: {", ".join(sorted(bad))}']))
+    _it, missing = italian_drafts(root, en)
+    if missing:
+        out.append((IT_DRAFTS, [f'no Italian draft for the current English of {len(missing)} key(s): ' + ', '.join(missing[:6]) + (' ...' if len(missing) > 6 else '')]))
     return out
 
 
@@ -479,7 +578,10 @@ def controls(root, tables):
 
     def scratch(tmp):
         shutil.copytree(os.path.join(root, 'helm'), os.path.join(tmp, 'helm'))
+        os.makedirs(os.path.join(tmp, 'scripts', 'fixtures'))
+        shutil.copy(os.path.join(root, IT_DRAFTS), os.path.join(tmp, IT_DRAFTS))
         for path, content in render(tmp, tables).items():
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w', encoding='utf-8') as fh:
                 fh.write(content)
 
@@ -584,6 +686,7 @@ def main():
             return 0
         for path, content in render(REPO, tables).items():
             if not os.path.isfile(path) or read(path) != content:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, 'w', encoding='utf-8') as fh:
                     fh.write(content)
                 print(f'wrote {os.path.relpath(path, REPO)}')

@@ -213,8 +213,8 @@ def check_teardown(doc, actions_text):
     msg = 'cannot read the kubeconfig Secret <cause>'
     conds = [{'type': 'Ready', 'status': 'False', 'reason': TEARDOWN, 'message': msg}]
     step = run_defs(actions_text, '{type: "Ready", status: "False", reason: "%s"} | cdReasonAction' % TEARDOWN, None)
-    if step != {'action': TEARDOWN_ACTION, 'actors': ['admin']}:
-        out.append(f'{TEARDOWN} action: got {step}, want only the explain-only action and actors [admin] (no control, no annotation)')
+    if step != {'action': TEARDOWN_ACTION, 'actionKey': 'app.shared.reason-blueprint.ready-false-teardown-awaiting-decision', 'actors': ['admin']}:
+        out.append(f'{TEARDOWN} action: got {step}, want only the explain-only action and actors [admin] (no control, no annotation), with its shared catalog key')
     alert = run_defs(actions_text, 'cdReadyFailedAlert', conds)
     if alert != {'title': TEARDOWN_TITLE, 'action': TEARDOWN_ACTION, 'reason': TEARDOWN, 'message': msg}:
         out.append(f'{TEARDOWN} Alert: got {alert}')
