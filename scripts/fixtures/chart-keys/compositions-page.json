@@ -15,6 +15,7 @@
       "app.compositions.scope.chip-workloads"
     ],
     "RESTAction/composition-detail": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -41,6 +42,7 @@
       "app.compositions.rollout.upgrading"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.failure.retried",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",

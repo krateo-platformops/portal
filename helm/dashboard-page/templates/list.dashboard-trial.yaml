@@ -38,7 +38,7 @@ spec:
       rowVariant: card
       iconVariant: tile
       icon: '{icon}'
-      primaryText: '{name}'
+      primaryText: '{title}'
       description: '{description}'
       color:
         value: '{color}'
@@ -53,10 +53,11 @@ spec:
              | $t.expiresAt as $e
              | $t.warnFrom as $w
              | ($t.expiresAt | sub("T"; " ") | sub(":[0-9]{2}Z$"; " UTC")) as $when
-             | [ { name: ("{until:" + $e + "|Trial ends {ago:" + $e + "}}{from:" + $e + "|Your trial has ended}"),
+             | [ { title: ("{until:" + $e + "|Trial ends {ago:" + $e + "}}{from:" + $e + "|Your trial has ended}"), titleKey: "app.dashboard.trial.title", titleParams: { end: $e },
                    icon: ("{until:" + $e + "|fa-hourglass-half}{from:" + $e + "|fa-hourglass-end}"),
                    color: ("{until:" + $w + "|blue}{from:" + $w + "|{until:" + $e + "|orange}}{from:" + $e + "|red}"),
-                   description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + "." + (if $adm then "" else " Contact your platform admin to keep this environment." end) + "}") } ]
+                   description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + "." + (if $adm then "" else " Contact your platform admin to keep this environment." end) + "}"),
+                   descriptionKey: "app.dashboard.trial.description", descriptionParams: { end: $e, when: $when, admin: (if $adm then "yes" else "no" end) } } ]
            end) as $trialRows
            | (if .credit == null then []
               else
@@ -66,27 +67,30 @@ spec:
                 | (if $c.allowanceUsd == null then "" else "$" + $c.allowanceUsd end) as $a
                 | ($c.suspendedUntil // "") as $u
                 | if $c.reason == "trial_exhausted" then
-                    [ { name: "Your trial's LLM credit is used up",
+                    [ { title: "Your trial's LLM credit is used up", titleKey: "app.dashboard.trial.credit-exhausted-title",
                         icon: "fa-pause",
                         color: "red",
-                        description: ("Agentiko can't answer until the plan is upgraded." + (if $a == "" then "" else " The trial included " + $a + " of LLM credit." end) + $contact) } ]
+                        description: ("Agentiko can't answer until the plan is upgraded." + (if $a == "" then "" else " The trial included " + $a + " of LLM credit." end) + $contact),
+                        descriptionKey: "app.dashboard.trial.credit-exhausted-desc", descriptionParams: { hasAmount: (if $a == "" then "no" else "yes" end), amount: $a, admin: (if $adm then "yes" else "no" end) } } ]
                   elif $c.reason == "monthly_limit" and $u != "" then
-                    [ { name: ("{until:" + $u + "|Monthly LLM credit used up · resumes {ago:" + $u + "}}{from:" + $u + "|Monthly LLM credit renewed}"),
+                    [ { title: ("{until:" + $u + "|Monthly LLM credit used up · resumes {ago:" + $u + "}}{from:" + $u + "|Monthly LLM credit renewed}"), titleKey: "app.dashboard.trial.credit-monthly-title", titleParams: { u: $u },
                         icon: ("{until:" + $u + "|fa-pause}{from:" + $u + "|fa-rotate-right}"),
                         color: ("{until:" + $u + "|orange}{from:" + $u + "|blue}"),
-                        description: ("{until:" + $u + "|The " + (if $a == "" then "" else $a + " " end) + "monthly allowance renews on {moment:" + $u + "}. Until then Agentiko can't answer." + $contact + "}{from:" + $u + "|The allowance renewed on {moment:" + $u + "}. Reload to use Agentiko again.}") } ]
+                        description: ("{until:" + $u + "|The " + (if $a == "" then "" else $a + " " end) + "monthly allowance renews on {moment:" + $u + "}. Until then Agentiko can't answer." + $contact + "}{from:" + $u + "|The allowance renewed on {moment:" + $u + "}. Reload to use Agentiko again.}"),
+                        descriptionKey: "app.dashboard.trial.credit-monthly-desc", descriptionParams: { u: $u, hasAmount: (if $a == "" then "no" else "yes" end), amount: $a, admin: (if $adm then "yes" else "no" end) } } ]
                   elif $c.reason == "monthly_limit" then
-                    [ { name: "Monthly LLM credit used up",
+                    [ { title: "Monthly LLM credit used up", titleKey: "app.dashboard.trial.credit-monthly-used-up-title",
                         icon: "fa-pause",
                         color: "orange",
                         description: ("The " + (if $a == "" then "" else $a + " " end) + "monthly allowance is used up. Until it renews Agentiko can't answer." + $contact),
                         descriptionKey: "app.dashboard.trial.monthly-used-up",
                         descriptionParams: { hasAmount: (if $a == "" then "no" else "yes" end), amount: $a, admin: (if $adm then "yes" else "no" end) } } ]
                   else
-                    [ { name: "LLM credit used up",
+                    [ { title: "LLM credit used up", titleKey: "app.dashboard.trial.credit-generic-title",
                         icon: "fa-pause",
                         color: "orange",
-                        description: ("Agentiko can't answer right now." + $contact) } ]
+                        description: ("Agentiko can't answer right now." + $contact),
+                        descriptionKey: "app.dashboard.trial.credit-generic-desc", descriptionParams: { admin: (if $adm then "yes" else "no" end) } } ]
                   end
               end) as $creditRows
            | $trialRows + $creditRows }

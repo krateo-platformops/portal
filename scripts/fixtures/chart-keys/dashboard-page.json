@@ -21,9 +21,19 @@
       "app.dashboard.strip.title-reviews"
     ],
     "Listy/dashboard-trial dataSource": [
-      "app.dashboard.trial.monthly-used-up"
+      "app.dashboard.trial.credit-exhausted-desc",
+      "app.dashboard.trial.credit-exhausted-title",
+      "app.dashboard.trial.credit-generic-desc",
+      "app.dashboard.trial.credit-generic-title",
+      "app.dashboard.trial.credit-monthly-desc",
+      "app.dashboard.trial.credit-monthly-title",
+      "app.dashboard.trial.credit-monthly-used-up-title",
+      "app.dashboard.trial.description",
+      "app.dashboard.trial.monthly-used-up",
+      "app.dashboard.trial.title"
     ],
     "RESTAction/dashboard-guide": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -298,6 +308,9 @@
     },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"
+    },
+    "Paragraph/dashboard-fc-retry": {
+      "text": "app.dashboard.fc.retried"
     },
     "Paragraph/dashboard-fc-said-title": {
       "text": "app.dashboard.first-composition.said-title"
