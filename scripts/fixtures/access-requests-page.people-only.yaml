@@ -560,6 +560,7 @@ spec:
       primary:
         label: Reject
         labelKey: app.access-requests.actions.reject
+        danger: true
     actions:
       rest:
       - id: reject
