@@ -28,6 +28,6 @@ spec:
           path: /blueprints
   widgetDataTemplate:
     - forPath: actions
-      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new") } ] } }'
+      expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new?from=" + (("/blueprints/" + (.namespace) + "/" + (.name)) | @uri)) } ] } }'
   resourcesRefs:
     items: []

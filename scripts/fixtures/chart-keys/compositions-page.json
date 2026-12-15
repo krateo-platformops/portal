@@ -1,5 +1,11 @@
 {
   "emitted": {
+    "Button/composition-detail-pause actions": [
+      "app.compositions.detail.pause-confirm-alert",
+      "app.compositions.detail.pause-confirm-message",
+      "app.compositions.detail.pause-confirm-ok",
+      "app.compositions.detail.pause-confirm-title"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -108,6 +114,9 @@
       "label": "app.compositions.detail.edit-values"
     },
     "Button/composition-detail-pause": {
+      "actions.rest[0].confirmation.message": "app.compositions.detail.pause-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
     },
     "Button/composition-detail-sync": {
