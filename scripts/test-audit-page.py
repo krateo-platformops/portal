@@ -991,6 +991,29 @@ def check_trace_link_only_when_kept(c):
     return p
 
 
+def check_keyed_text(c):
+    """AUD-2: the sentences a viewer reads under the records and on the tiles are catalog messages with the
+    facts as parameters, so they read in the viewer's language."""
+    p = []
+    _, out, _ = records(c, {}, ADMIN)
+    pn = tbi.resolved_widget(c, 'Paragraph', 'audit-note-keyed', out, {}, 'keyed note')['spec']['widgetData']
+    expect(p, 'the note is a message with its facts', (pn['textKey'], sorted(pn['textParams']), pn['textParams']['range'], pn['textParams']['filtered']),
+           ('app.audit.note.summary', ['caveat', 'count', 'filtered', 'over', 'range'], '24h', 'false'))
+    _, out, _ = records(c, {'auditOutcome': 'failure', 'range': '7d'}, ADMIN)
+    pn = tbi.resolved_widget(c, 'Paragraph', 'audit-note-keyed', out, {'auditOutcome': 'failure', 'range': '7d'}, 'keyed note (filtered)')['spec']['widgetData']
+    expect(p, 'filtered, 7d', (pn['textParams']['filtered'], pn['textParams']['range']), ('true', '7d'))
+    _, fac = facets(c, {}, ADMIN)
+    for name in ('audit-namespace-chips', 'audit-user-chips'):
+        first = tbi.widget(c, 'Listy', name, 'dataSource', fac, {})[0]
+        expect(p, f'{name}: the All chip is a keyed message', (first['label'], first.get('labelKey')), ('All', 'app.audit.toolbar.chip-all'))
+    stats = {x['title']: x for x in tbi.widget(c, 'Listy', 'audit-stats', 'dataSource', out, {})}
+    shares = [x for x in stats.values() if str(x.get('detailKey', '')).startswith('app.audit.stats.detail-share')]
+    expect(p, 'a share tile names its message and the percent', bool(shares) and all(
+        (x['detailKey'] == 'app.audit.stats.detail-share' and sorted(x['detailParams']) == ['percent']) or
+        (x['detailKey'] == 'app.audit.stats.detail-share-under-one' and x['detailParams'] == {}) for x in shares), True)
+    return p
+
+
 def check_kind_and_name_filters(c):
     """AUD-2: ?auditKind= (the record's kind or its resource, exact, case-insensitive) and ?auditName= (exact),
     each a checked value spliced encoded, narrowing inside the caller's namespaces and never widening them."""
@@ -1065,15 +1088,21 @@ def check_record_drawer(c):
     r = drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['reason']
     expect(p, 'a denial reason maps to its keyed sentence', (r['key'], r['text']),
            ('app.audit.drawer.reason-denial-rbac-not-allowed', 'Your permissions do not allow this.'))
-    r = drawer(c, dict(row, recStatus='Forbidden'), ADMIN)['reason']
+    row403 = dict(row, recOutcome='denied', recCode='403')
+    r = drawer(c, dict(row403, recStatus='Forbidden'), ADMIN)['reason']
     expect(p, 'a Forbidden status composes the action, resource and namespace', (r['key'], r['text'], r['params']),
            ('app.audit.drawer.reason-status-forbidden', 'Forbidden: you cannot delete secrets in team-a.',
             {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}))
     expect(p, 'the sentence names the resource, without its API group suffix',
-           drawer(c, dict(row, recStatus='Forbidden', recResource='alerts · observability.krateo.io'), ADMIN)['reason']['text'],
+           drawer(c, dict(row403, recStatus='Forbidden', recResource='alerts · observability.krateo.io'), ADMIN)['reason']['text'],
            'Forbidden: you cannot delete alerts in team-a.')
     expect(p, 'Forbidden on a cluster-scoped object drops the namespace',
-           drawer(c, dict(row, recStatus='Forbidden', recNamespace=''), ADMIN)['reason']['text'], 'Forbidden: you cannot delete secrets.')
+           drawer(c, dict(row403, recStatus='Forbidden', recNamespace=''), ADMIN)['reason']['text'], 'Forbidden: you cannot delete secrets.')
+    for status, code, want in (('Forbidden', '500', 'The request failed.'), ('NotFound', '404', 'Not found: the secrets to delete does not exist.'),
+                               ('NotFound', '403', 'The request failed.'), ('Conflict', '409', 'Conflict: the secrets was changed meanwhile, so delete did not apply.'),
+                               ('Invalid', '500', 'The request failed.'), ('Forbidden', '', 'Forbidden: you cannot delete secrets in team-a.')):
+        expect(p, f'a {status} status on a record with code {code or "none"} reads: {want[:20]}',
+               drawer(c, dict(row, recStatus=status, recCode=code), ADMIN)['reason']['text'], want)
     expect(p, 'a status outside the set is the plain failure sentence, never echoed',
            drawer(c, dict(row, recStatus='<b>Teapot</b>'), ADMIN)['reason']['text'], 'The request failed.')
     expect(p, 'a denial value outside the set shows no reason', drawer(c, dict(row, recDenial='<b>x</b>'), ADMIN)['reason']['key'], '')
@@ -1088,8 +1117,8 @@ def check_record_drawer(c):
     rp = lambda o: tbi.resolved_widget(c, 'Paragraph', 'audit-record-reason', o, {}, 'record reason')['spec']['widgetData']
     expect(p, 'the reason paragraph carries the key of its code, and the params of the composed ones',
            (rp(drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN))['textKey'],
-            rp(drawer(c, dict(row, recStatus='Forbidden'), ADMIN))['textKey'],
-            rp(drawer(c, dict(row, recStatus='Forbidden'), ADMIN))['textParams'],
+            rp(drawer(c, dict(row403, recStatus='Forbidden'), ADMIN))['textKey'],
+            rp(drawer(c, dict(row403, recStatus='Forbidden'), ADMIN))['textParams'],
             rp(drawer(c, dict(row, recStatus='<b>x</b>'), ADMIN))['textKey']),
            ('app.audit.drawer.reason-denial-rbac-not-allowed', 'app.audit.drawer.reason-status-forbidden',
             {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}, 'app.audit.drawer.reason-status-failed'))
@@ -1549,11 +1578,11 @@ def check_dashboard_layout(c):
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness']))
+            ['audit-outcome-chips', 'audit-cards', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -2021,6 +2050,7 @@ def main():
         ('64-bit integers read the same quoted or not', lambda: check_64bit_integers_quoted_or_not(c)),
         ('the record drawer, export and trace status', lambda: check_record_drawer(c)),
         ('per-resource filters: auditKind and auditName', lambda: check_kind_and_name_filters(c)),
+        ('keyed note, share tiles and All chips', lambda: check_keyed_text(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
         ('chart conventions: namespace, RBAC, endpoint, keyExtras, nav, values', lambda: check_chart_conventions(c)),
         ('A4 layout: header, toolbar (filters 18, search 6), figures, records 16 beside charts 8', lambda: check_dashboard_layout(c)),

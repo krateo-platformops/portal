@@ -4,11 +4,17 @@
       "app.audit.table.trace-linked",
       "app.audit.table.trace-none"
     ],
+    "Listy/audit-namespace-chips dataSource": [
+      "app.audit.toolbar.chip-all"
+    ],
     "Listy/audit-outcome-chips dataSource": [
       "app.audit.outcome.all",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
       "app.audit.outcome.success"
+    ],
+    "Listy/audit-user-chips dataSource": [
+      "app.audit.toolbar.chip-all"
     ],
     "RESTAction/audit-recent-by-resource": [
       "app.audit.table.trace-linked",
@@ -83,6 +89,8 @@
       "app.audit.stats.detail-range-24h",
       "app.audit.stats.detail-range-30d",
       "app.audit.stats.detail-range-7d",
+      "app.audit.stats.detail-share",
+      "app.audit.stats.detail-share-under-one",
       "app.audit.stats.detail-unread",
       "app.audit.stats.detail-untraced",
       "app.audit.stats.title-untraced",
@@ -143,6 +151,9 @@
     },
     "Paragraph/audit-namespace-label": {
       "text": "app.audit.toolbar.namespace-label"
+    },
+    "Paragraph/audit-note-keyed": {
+      "text": "app.audit.note.summary"
     },
     "Paragraph/audit-range-label": {
       "text": "app.audit.toolbar.range-label"
