@@ -27,11 +27,12 @@ spec:
       icon: fa-clipboard-check
       iconVariant: tile
       primaryText: '{title}'
-      secondaryText: '{phaseLabel}'
+      secondaryText: '{label}'
       subPrimaryText: '{kind}'
       subSecondaryText: '{target}'
       description: '{body}'
-      cardCta: '{cta}'
+      cardCta: Open proposal
+      cardCtaKey: app.reviews.card.cta
       rowActions:
       - actionId: open-pr
         label: Open change request

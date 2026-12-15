@@ -459,7 +459,7 @@ def check_banner_and_empty_states(chart):
     out = resolved(chart, 'platform-reviews', list_responses(proposals='ERROR:dial tcp: i/o timeout'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'proposals-unread')
     expect(f, 'proposals unread: the figures are "—", in orange',
-           [(t['value'], t['caption'], t['tone']) for t in w['reviews-stats']['dataSource'][:4]], [('', 'could not be read', 'unread')] * 4)
+           [(t['value'], t['detail'], t['tone']) for t in w['reviews-stats']['dataSource'][:4]], [('', 'could not be read', 'unread')] * 4)
     expect(f, 'proposals unread: those figures orange and highlighted',
            [(t['color'], t['highlight']) for t in w['reviews-stats']['dataSource'][:4]], [('orange', True)] * 4)
     expect(f, 'proposals unread: no proposal figure is a link', {t['route'] for t in w['reviews-stats']['dataSource'][:4]}, {''})
@@ -496,7 +496,7 @@ def check_run_review_now(chart):
     expect(f, 'header actions', [i['resourceRefId'] for i in w['reviews-header-actions']['items']],
            ['reviews-ask-agentiko', 'reviews-run-now'])
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'caption': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'detail': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
     rs_out = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB), {})
     ws = resolve_widgets(chart, 'review-run-state', rs_out, {}, 'run-now-state')
@@ -1069,7 +1069,7 @@ RUN_COLOURS = {'Completed': 'gray', 'PartiallyCompleted': 'orange', 'Running': '
 def check_overview_figures(chart):
     f = []
     out, w = ov(chart)
-    expect(f, 'the five figures, no confidence (Q3)', [(t['title'], t['value'], re.sub(r'\{age:[^}]*\}', '{age}', t['caption']), t['tone']) for t in w['reviews-stats']['dataSource']], [
+    expect(f, 'the five figures, no confidence (Q3)', [(t['title'], t['value'], re.sub(r'\{age:[^}]*\}', '{age}', t['detail']), t['tone']) for t in w['reviews-stats']['dataSource']], [
         ('Waiting for a decision', '6', 'oldest waiting: {age}', 'Proposed'), ('Change request open', '1', 'waiting for its merge', 'PrOpen'),
         ('Merged', '1', 'decided in the last 7 days', 'Merged'), ('Rejected', '1', 'decided in the last 7 days', 'Rejected'),
         ('Last run (all kinds)', 'Completed', 'rr-20260929-1933 · 19:33 UTC', 'Completed')])
@@ -1095,11 +1095,11 @@ def check_overview_figures(chart):
     expect(f, 'a partial last run: orange (its run row\'s colour), highlighted', last(w), (RUN_COLOURS['PartiallyCompleted'], True))
     out, w = ov(chart, runs='ERROR:dial tcp: i/o timeout')
     expect(f, 'runs unread: "—", in orange, highlighted', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'caption': 'could not be read', 'captionKey': 'app.reviews.stats.unread', 'tone': 'unread', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'detail': 'could not be read', 'detailKey': 'app.reviews.stats.unread', 'tone': 'unread', 'route': '',
             'color': 'orange', 'highlight': True})
     out, w = ov(chart, runs={'items': []})
     expect(f, 'no run yet: "—", said, neutral', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'caption': 'no review has run yet', 'captionKey': 'app.reviews.stats.no-run', 'tone': 'none', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'detail': 'no review has run yet', 'detailKey': 'app.reviews.stats.no-run', 'tone': 'none', 'route': '',
             'color': '', 'highlight': False})
     expect(f, 'the tiles navigate to their route', tpl.get('navigateTo'), '{route}')
     ex = {'q': 'a', 'view': 'table', 'range': '30d', 'kind': 'Alert', 'today': '1', 'state': 'merged'}
@@ -1116,7 +1116,7 @@ def check_overview_figures(chart):
     for rng, merged, rejected in (('24h', '1', '0'), ('7d', '1', '1'), ('30d', '2', '2')):
         o, w = timed(chart, {'range': rng})
         text = {'24h': 'decided in the last 24 hours', '7d': 'decided in the last 7 days', '30d': 'decided in the last 30 days'}[rng]
-        expect(f, f'{rng}: Merged and Rejected in the range', [(t['value'], t['caption']) for t in o['stats'][2:4]],
+        expect(f, f'{rng}: Merged and Rejected in the range', [(t['value'], t['detail']) for t in o['stats'][2:4]],
                [(merged, text), (rejected, text)])
         expect(f, f'{rng}: Waiting and Change request open are now', [t['value'] for t in o['stats'][:2]], ['3', '1'])
     # A tile, its chip and the list it opens agree: Merged and Rejected list only what was decided in
@@ -1167,7 +1167,7 @@ def check_overview_states_and_cards(chart):
     expect(f, 'the card says its evidence count', c['evidenceCount'], 3)
     tpl = w['reviews-cards']['itemTemplate']
     expect(f, 'a card opens the proposal', (tpl['rowVariant'], tpl['navigateTo'], tpl['cardCta'], tpl['secondaryText'], tpl['color']['value']),
-           ('card', '/reviews/proposals/{name}', '{cta}', '{phaseLabel}', '{phase}'))
+           ('card', '/reviews/proposals/{name}', 'Open proposal', '{label}', '{phase}'))
     expect(f, 'a Change request open card says so, in blue', [(x['phaseLabel'], tpl['color']['map'][x['phase']], x['canDecide']) for x in ov(chart, {'state': 'propen'})[1]['reviews-cards']['dataSource'] if x['name'] == 'p-a3'],
            [('Change request open', 'blue', 'false')])
     expect(f, 'every row\'s phaseColor is its card colour', all(tpl['color']['map'][r['phase']] == r['phaseColor'] for r in out['rows']), True)

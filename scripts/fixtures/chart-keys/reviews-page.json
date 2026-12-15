@@ -2,7 +2,6 @@
   "emitted": {
     "RESTAction/platform-reviews": [
       "app.reviews.card.body",
-      "app.reviews.card.cta",
       "app.reviews.state.all",
       "app.reviews.state.change-open",
       "app.reviews.state.failed",
@@ -173,6 +172,7 @@
     "Listy/reviews-cards": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
       "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
+      "itemTemplate.cardCta": "app.reviews.card.cta",
       "itemTemplate.rowActions[0].label": "app.reviews.open-pr.label",
       "itemTemplate.rowActions[1].label": "app.reviews.reject.label"
     },
