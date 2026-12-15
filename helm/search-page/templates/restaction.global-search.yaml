@@ -220,10 +220,10 @@ spec:
           termEmpty: ($q == ""),
           total: ($all2 | length),
           chips: (if ($all2 | length) == 0 then []
-                  else [ { key: "", label: "All", labelKey: "app.search.chip.all", count: ($all2 | length) } ]
+                  else [ { key: "", label: "All", labelKey: "app.search.chip.all", total: ($all2 | length) } ]
                        + [ $types[] as $k | ([ $all2[] | select(.type == $k) ] | length) as $n | select($n > 0)
-                           | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ({composition: "app.search.chip.composition", blueprint: "app.search.chip.blueprint", cluster: "app.search.chip.cluster", incident: "app.search.chip.incident"}[$k]), count: $n } ]
-                       | map(. + { label: (.label + " " + (.count | tostring)), labelParams: { count: .count }, active: (.key == $sel), route: route(.key) }) end),
+                           | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ({composition: "app.search.chip.composition", blueprint: "app.search.chip.blueprint", cluster: "app.search.chip.cluster", incident: "app.search.chip.incident"}[$k]), total: $n } ]
+                       | map(. + { label: (.label + " " + (.total | tostring)), labelParams: { count: .total }, active: (.key == $sel), route: route(.key) }) end),
           items: $items,
           askHref: (if $q == "" then "/search"
                     else "/search?q=" + ($term | @uri) + "&ask=" + (("I searched Krateo for “" + $term + "” and nothing matched. Help me find it.") | @uri) end)

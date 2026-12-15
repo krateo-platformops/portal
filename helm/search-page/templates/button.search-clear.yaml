@@ -11,6 +11,7 @@ spec:
   widgetData:
     label: Clear search
     labelKey: app.search.no-results.clear
+    type: default
     size: middle
     clickActionId: clear
     actions:

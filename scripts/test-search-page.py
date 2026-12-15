@@ -199,13 +199,14 @@ def main():
         return jq(flt, dict(base, **everything, **kw))[0]
     out = run()
     check('chips: All, then each kind that has a hit, with counts and routes that keep the term',
-          [(c['key'], c['count'], c['route'], c['active']) for c in out['chips']],
+          [(c['key'], c['total'], c['route'], c['active']) for c in out['chips']],
           [('', 5, '/search?q=pay', True), ('composition', 1, '/search?q=pay&type=composition', False), ('blueprint', 2, '/search?q=pay&type=blueprint', False),
            ('cluster', 1, '/search?q=pay&type=cluster', False), ('incident', 1, '/search?q=pay&type=incident', False)])
+    check('a chip carries no `count` of its own: the row would draw it a second time', any('count' in c for c in out['chips']), False)
     check('a chip names its count by catalog key and carries the English fallback', (out['chips'][1]['label'], out['chips'][1]['labelKey'], out['chips'][1]['labelParams']),
           ('Compositions 1', 'app.search.chip.composition', {'count': 1}))
     sel = run(type='blueprint')
-    check('?type= narrows the rows, not the chips', ([i['type'] for i in sel['items']], [c['count'] for c in sel['chips']], [c['active'] for c in sel['chips']]),
+    check('?type= narrows the rows, not the chips', ([i['type'] for i in sel['items']], [c['total'] for c in sel['chips']], [c['active'] for c in sel['chips']]),
           (['blueprint', 'blueprint'], [5, 1, 2, 1, 1], [False, False, True, False, False]))
     check('a type that is not one is ignored', (run(type='nonsense')['type'], len(run(type='nonsense')['items'])), ('', 5))
     check('no chips when nothing matched', run(q='zzq')['chips'], [])
