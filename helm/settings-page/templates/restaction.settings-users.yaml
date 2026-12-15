@@ -44,7 +44,8 @@ spec:
       filter: >
         [ .basicUsers.items[]?
           | { name: (.metadata.name // ""), groups: (.spec.groups // []),
-              secret: (.spec.passwordRef.name // "") } ]
+              secret: (.spec.passwordRef.name // ""),
+              disabled: ((.spec.disabled // false) == true) } ]
     {{/* Managed access grants — RoleBindings the Access page created (label-selected, */}}
     {{/* cluster-wide list of the namespaced objects). The subject label (the grant count's */}}
     {{/* join key) and the raw User subject names (users known only by a grant). */}}
@@ -60,21 +61,67 @@ spec:
           | { subject: (((.metadata.labels // {})["krateo.io/subject"]) // ""),
               namespace: (.metadata.namespace // ""),
               users: [ (.subjects // [])[] | select((.kind // "") == "User") | (.name // "") | select(. != "") ] } ]
+    {{/* THE CALLER'S OWN ACCESS to the writes the row menu makes, asked of the authorizer as the caller (a
+         SelfSubjectAccessReview), so a control the caller cannot use is drawn disabled WITH its reason
+         instead of failing after the click. A control is disabled only on an explicit NO (evaluated and
+         not allowed): a probe that could not be evaluated leaves the control enabled, and the apiserver
+         still refuses a write the caller may not make. The probes are collection-wide in the release
+         namespace, where the User CRs and their password Secrets live. */}}
+    - name: mayPatchUser
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayPatchUserError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
+      filter: >
+        {allowed: (.mayPatchUser.status.allowed == true), evaluated: ((.mayPatchUser.status // null) != null)}
+    - name: mayDeleteUser
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayDeleteUserError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"delete","namespace":"{{ .Release.Namespace }}"}}}'
+      filter: >
+        {allowed: (.mayDeleteUser.status.allowed == true), evaluated: ((.mayDeleteUser.status // null) != null)}
+    - name: maySetPassword
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: maySetPasswordError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"secrets","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
+      filter: >
+        {allowed: (.maySetPassword.status.allowed == true), evaluated: ((.maySetPassword.status // null) != null)}
   filter: >
     def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-");
     ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
     | ((if (.grantBindings // []) | type == "array" then .grantBindings else [] end) // []) as $grants
     | [ $users[] | .name ] as $crNames
     | [ $grants[] | (.users // [])[] ] as $grantNames
+    | (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
+      deniedPatchUser: denied(.mayPatchUser // {}),
+      deniedDeleteUser: denied(.mayDeleteUser // {}),
+      deniedSetPassword: denied(.maySetPassword // {})
+    }) as $may
     | {
       unreadUsers: ((.basicUsersError // null) != null),
       unreadGrants: ((.grantBindingsError // null) != null),
+      deniedPatchUser: $may.deniedPatchUser, deniedDeleteUser: $may.deniedDeleteUser, deniedSetPassword: $may.deniedSetPassword,
       personas: (
         ($crNames + $grantNames) | map(select(. != "")) | unique
         | map(. as $u
               | { username: $u,
                   groups: ((([ $users[] | select(.name == $u) ] | first) | .groups) // []),
                   secret: ((([ $users[] | select(.name == $u) ] | first) | .secret) // ""),
+                  disabled: ((([ $users[] | select(.name == $u) ] | first) | .disabled) // false),
                   grants: ([ $grants[] | select(.subject == ($u | slug)) ] | length),
                   source: ([ (if any($crNames[]; . == $u) then "User CR" else empty end),
                              (if any($grantNames[]; . == $u) then "Grant" else empty end) ]
