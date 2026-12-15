@@ -126,7 +126,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    markdown: "**Next step** · None. The fix was verified."
-    markdownKey: app.incidents.next.resolved
+    markdown: "**Next step** · The fix was verified. Close the incident to finish."
+    markdownKey: app.incidents.next.verified
   resourcesRefs:
     items: []
