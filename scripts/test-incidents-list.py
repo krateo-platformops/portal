@@ -606,9 +606,9 @@ def check_awaiting():
            [True] * len(out['awaiting']))
     tpl = lst['itemTemplate']
     expect(f, 'two entries in the row menu (the side card is narrow), Open alert first',
-           (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type']) for r in tpl['rowActions']], 'secondaryText' in tpl),
-           ('menu', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default'),
-                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default')], False))
+           (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type'], r.get('intent')) for r in tpl['rowActions']], 'secondaryText' in tpl),
+           ('menu', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default', None),
+                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')], False))
     expect(f, 'Open alert needs no Agentiko, Investigate opens the rail',
            [(n['id'], n['path']) for n in lst['actions']['navigate']],
            [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
