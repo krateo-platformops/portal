@@ -62,6 +62,25 @@ def main():
     check('control: the defaults are the compositions page\'s (the extras at the found filter, the root at the rest)',
           ('.extras.name' in d_steps, '(.name) as $n | (.namespace) as $ns' in d_filt, '.focus' in d_steps or '.focus' in d_filt), (True, True, False))
     check('control: the focus render differs from the default render', (steps != d_steps, filt != d_filt), (True, True))
+    # BY NAME (focusRoot): the focus is a stage result a step filter cannot read, so it rides the iterator and `found` GETs the one object.
+    n_steps, _ = render('"after" "x" "focusRoot" ".focusRow" "nameRoot" ".focusRow.name" "nsRoot" ".focusRow.namespace"', '"nameRoot" ".focusRow.name" "nsRoot" ".focusRow.namespace"')
+    nf = yaml.safe_load(n_steps)[0]
+    check('by name: found GETs the composition at its own path as the caller (no userAccessFilter, no list path)',
+          (nf['path'], 'userAccessFilter' in nf, nf['verb']),
+          ('${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.namespace) + "/" + (.plural) + "/" + (.name) }', False, 'GET'))
+    check('by name: the iterator reads the focus from the dict and yields nothing when any part is missing',
+          ('.focusRow' in nf['dependsOn']['iterator'], 'then [] else [ $f ] end' in nf['dependsOn']['iterator'], '.crds' in nf['dependsOn']['iterator']), (True, True, False))
+    check('by name: the filter does not select by name', ('$n' in nf['filter'] and 'select(.metadata.name == $n' in nf['filter']), False)
+    import json
+    body = nf['filter']
+    one = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'WebApp', 'metadata': {'name': 'a', 'namespace': 'ns1'}, 'status': {'managed': [], 'conditions': []}}
+    def run(found):
+        r = subprocess.run(['jq', '-c', body], input=json.dumps({'found': found}), capture_output=True, text=True)
+        return r.returncode, r.stdout.strip()[:300], r.stderr.strip()[:200]
+    rc, out, err = run(one)
+    check('by name: the found filter accepts the one object and emits its meta entry', (rc, '"_meta":true' in out and '"_cn":"a"' in out, err), (0, True, ''))
+    rc, out, err = run({'kind': 'Status', 'status': 'Failure', 'code': 404})
+    check('by name: a 404 Status emits no entry', (rc, out), (0, ''))
     print(f'composition resources shared: {bad} failure(s)')
     return 1 if bad else 0
 

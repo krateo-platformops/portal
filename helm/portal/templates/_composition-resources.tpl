@@ -15,6 +15,9 @@
                (the compositions page: its `crds` stage and `compositions.namedKindStage`). `.namedkind` may be absent.
     focus      nameRoot / nsRoot name the one composition. An EMPTY name or namespace makes `found` yield no element, so `apiresources` and `resources` (which iterate it) read nothing:
                no call is made and the filter returns an empty result, never a guess.
+    focusRoot  OPTIONAL. Set it when the focus composition is a STAGE RESULT (the dashboard's newest composition), which `found`'s own filter cannot read (it sees only its step's response and the
+               request extras). It is jq on the full dict yielding {plural, version, name, namespace} (or anything else for "no focus"); `found` then GETs that one object by name, as the caller
+               (nameExtra / nsExtra are unused, nameRoot / nsRoot should name the same composition). Without it, `found` lists the kind under a userAccessFilter and picks by nameExtra / nsExtra.
     helpers    the defines listed below, including compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl), whose source is also helm/portal/templates.
 
   Both need the shared defines portal.fetchableDefs, portal.readyReasonDefs, portal.compositionStateDefs, portal.reasonActionsDefs, portal.installRecoveryDefs,
@@ -24,7 +27,12 @@
 - name: found
   dependsOn:
     name: {{ .after }}
+{{- if .focusRoot }}
+    {{/* BY NAME: the focus is a stage result, which a step's own filter cannot see, so it comes in through the iterator (the only place that reads the dict). */}}
+    iterator: '({{ .focusRoot }}) as $f | if ($f | type) != "object" or ($f.plural // "") == "" or ($f.version // "") == "" or ($f.name // "") == "" or ($f.namespace // "") == "" then [] else [ $f ] end'
+{{- else }}
     iterator: 'if ({{ .nsRoot }} // "") == "" or ({{ .nameRoot }} // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+{{- end }}
   {{/* One CLUSTER-SCOPE list per composition kind under a userAccessFilter, as composition-detail */}}
   {{/* reads them (see its `found` for why not a per-namespace list: snowplow's cluster-list collapse */}}
   {{/* read only the first kind for an admin, so nothing resolved on portal 1.8.56). snowplow lists */}}
@@ -32,6 +40,14 @@
   {{/* namespace-scoped tenant still resolves its own compositions (#72/#74). */}}
   {{/* GATED ON ?extras namespace + name (the input gate, scripts/lint-ra-paths.py): without them */}}
   {{/* the step makes no call. */}}
+{{- if .focusRoot }}
+  {{/* One GET of the focus composition at its own path, as the caller: like the children's GETs below, the apiserver enforces the caller's RBAC (a list under userAccessFilter is only needed when snowplow lists as its own SA to collapse the cluster-wide list). */}}
+  path: ${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.namespace) + "/" + (.plural) + "/" + (.name) }
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+{{- else }}
   path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
   verb: GET
   headers:
@@ -42,14 +58,20 @@
     group: composition.krateo.io
     resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
     namespaceFrom: .metadata.namespace
+{{- end }}
   {{/* Emit THIS composition's managed entries (the list holds every composition of */}}
   {{/* the kind the caller may list), each tagged with parent _cn/_cns + reconstructed */}}
   {{/* _getpath; the resources iterator still selects the target by _cn/_cns. */}}
   filter: >
     (["clusterroles","clusterrolebindings","namespaces","customresourcedefinitions","clusterissuers","persistentvolumes","storageclasses","nodes","priorityclasses","validatingwebhookconfigurations","mutatingwebhookconfigurations","apiservices","certificatesigningrequests","podsecuritypolicies","ingressclasses","runtimeclasses","csidrivers","csinodes","volumeattachments"]) as $clusterKinds
+{{- if .focusRoot }}
+    | ((.found | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")) as $one | {found: {items: (if $one == null then [] else [$one] end)}}) as $__
+    | [ $__.found.items[]?
+{{- else }}
     | ({{ .nameExtra }} // "") as $n | ({{ .nsExtra }} // "") as $ns
     | [ .found.items[]?
         | select(.metadata.name == $n and .metadata.namespace == $ns)
+{{- end }}
         | . as $comp
         | ($comp.metadata.name) as $cn
         | ($comp.metadata.namespace) as $cns
