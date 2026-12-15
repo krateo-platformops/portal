@@ -613,7 +613,7 @@ def check_access_predicate_is_the_callers_own(c):
     expect(p, 'allNamespaces failing for an admin: narrowed to the namespaces it holds the grant in, not widened',
            sql_of([x for x in r if x[0] == 'rows'][0][1]),
            ROWS_SQL.format(window='24 HOUR', access=acc('demo-system', 'krateo-audit', 'krateo-observability',
-                                                        'krateo-system', 'team-a', 'team-b'), cond=''))
+                                                        'krateo-service-desk', 'krateo-system', 'team-a', 'team-b'), cond=''))
     # A request cannot stand in for a stage: snowplow refuses extras that name one (#1116).
     for key in ('namespaces', 'allNamespaces', 'tracePage', 'raisePage', 'rows', 'summary'):
         try:
@@ -1406,7 +1406,7 @@ def check_dashboard_layout(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
