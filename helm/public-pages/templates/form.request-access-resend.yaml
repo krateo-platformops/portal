@@ -17,10 +17,11 @@ spec:
     {{/* The same config read feeds the link lifetime below (B9): shown only when the intake states it, never guessed. */}}
     publicSource:
       path: /request-access/api/v1/config
+      fill:
+        - forPath: submitCooldown.seconds
+          source: resendIntervalSeconds
     {{/* The wait between two sends is the intake's own `resendIntervalSeconds`, read, not copied (a copied default would diverge when an install changes it).
          Absent or failed read: no client wait, and the intake's 429 with Retry-After still applies. */}}
-    submitCooldown:
-      secondsFromSource: resendIntervalSeconds
     title: "Nothing arrived?"
     titleKey: app.public.resend.title
     notice: "Check your spam folder, then ask for a new link. Your earlier link still works until you use one of them."

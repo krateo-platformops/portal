@@ -487,8 +487,8 @@ def check_no_dead_ends_and_a_trail(chart):
     rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
     if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or rf.get('publicSource') != {'path': INTAKE + 'config'}:
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
-    if rf.get('submitCooldown') != {'secondsFromSource': 'resendIntervalSeconds'}:
-        f.append(f'resend: the cooldown must come from the intake config, never a literal: {rf.get("submitCooldown")}')
+    if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
+        f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
     expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
     for r in expired:
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
