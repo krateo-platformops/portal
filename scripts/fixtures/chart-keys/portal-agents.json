@@ -330,6 +330,9 @@
     "Input/agents-search": {
       "placeholder": "app.agents.search.placeholder"
     },
+    "Listy/agents-cards": {
+      "itemTemplate.cardCta": "app.agents.card.open"
+    },
     "Listy/agents-servers-cards": {
       "actions.openDrawer[0].title": "app.agents.server.drawer-title",
       "itemTemplate.rowActions[0].label": "app.agents.server.details-action"

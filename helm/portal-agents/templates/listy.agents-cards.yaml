@@ -33,6 +33,8 @@ spec:
       subSecondaryText: '{text}'
       description: '{body}'
       cardCta: '{cta}'
+      {{/* Every agent card's CTA is "Open agent"; a tool server card has no href, so no CTA is drawn on it whatever this says. */}}
+      cardCtaKey: app.agents.card.open
       navigateTo: '{href}'
       color:
         value: '{tone}'

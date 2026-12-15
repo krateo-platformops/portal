@@ -161,6 +161,8 @@ check('server cards open the tool server drawer too (the card used to have no ac
 cards = jq(srv, base)['cards']
 check('every server card has both', all(c.get('serverName') and c.get('serverNs') for c in cards), True)
 
+check('agent cards: the CTA is a catalog key', named(docs, 'Listy', 'agents-cards')['spec']['widgetData']['itemTemplate'].get('cardCtaKey'), 'app.agents.card.open')
+
 # --- who created the agent (AGT-1 follow-up): the Kyverno stamp and the journey line ---------------------------------
 det = named(docs, 'RESTAction', 'agent-detail')['spec']['filter']
 NSX = 'krateo-system'
