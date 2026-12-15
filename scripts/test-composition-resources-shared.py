@@ -70,6 +70,12 @@ def main():
           ('${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.namespace) + "/" + (.plural) + "/" + (.name) }', False, 'GET'))
     check('by name: the iterator reads the focus from the dict and yields nothing when any part is missing',
           ('.focusRow' in nf['dependsOn']['iterator'], 'then [] else [ $f ] end' in nf['dependsOn']['iterator'], '.crds' in nf['dependsOn']['iterator']), (True, True, False))
+    d_steps_all = d_steps
+    n_steps2, n_filt2 = render('"after" "x" "focusRoot" ".focusRow" "nameRoot" ".focusRow.name" "nsRoot" ".focusRow.namespace"', '"nameRoot" ".focusRow.name" "nsRoot" ".focusRow.namespace" "focusRoot" ".focusRow"')
+    check('by name: no mineOf / metaOf call takes the route\'s apiVersion / kind extras, each takes empty strings',
+          (any(f'{fn}(.found; $n; $ns; (.apiVersion' in x for x in (n_steps2, n_filt2) for fn in ('mineOf', 'metaOf')), n_steps2.count('mineOf(.found; $n; $ns; ""; "")'), n_filt2.count('metaOf(.found; $n; $ns; ""; "")') > 0), (False, 2, True))
+    check('control: without focusRoot those calls take the extras (the compositions page)',
+          (all(f'mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))' in x for x in (d_steps_all,)), 'metaOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))' in d_filt), (True, True))
     check('by name: the filter does not select by name', ('$n' in nf['filter'] and 'select(.metadata.name == $n' in nf['filter']), False)
     import json
     body = nf['filter']
