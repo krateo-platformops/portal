@@ -29,6 +29,8 @@ spec:
       subPrimaryText: '{meta}'
       subSecondaryText: '{foot}'
       description: '{next}'
+      descriptionKeyField: nextKey
+      descriptionParamsField: nextParams
       cardCta: Open cluster
       cardCtaKey: app.clusters.overview.open-cluster
       navigateTo: '{href}'

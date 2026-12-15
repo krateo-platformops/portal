@@ -286,6 +286,7 @@ spec:
         | ($t.msg // "") as $msg
         | diagnosisCause(($t.reason // ""); $msg; ($tconn == "Down"); $below; ($health == "unknown" and $tconn == "" and ($t.reason // "") == "" and (($t.probed // "") == ""))) as $cause
         | firstStep($cause; ($t.secretNamespace // "")) as $step
+        | firstStepItem($cause; ($t.secretNamespace // "")) as $stepItem
         | ([ $pAll[] | select(.namespace == $t.namespace and .name == $name) ] | first // {}) as $pr
         | (($pr.evaluated == true) and ($pr.allowed != true)) as $cannotPatch
         | ($cause | IN("CredentialsUnreadable", "AuthFailed")) as $credCause
@@ -326,6 +327,8 @@ spec:
             why: $why,
             cause: $cause,
             step: $step,
+            stepKey: $stepItem.textKey,
+            stepParams: $stepItem.textParams,
             credentialCause: $credCause,
             cannotPatch: $cannotPatch,
             href: ("/clusters/" + $t.namespace + "/" + $name) } ]
@@ -468,7 +471,8 @@ spec:
           name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
           foot: .why.label,
-          next: (if .step != "" then "Next: " + .step else "" end),
+          # The first step of the diagnosis, as a keyed sentence (Listy `description` + descriptionKeyField, frontend A10); the same step the cluster page leads with.
+          next: .step, nextKey: .stepKey, nextParams: .stepParams,
           # "true" or "false" as TEXT: the Listy shows a row action only when the row field is the string "true".
           credentialCause: (if .credentialCause then "true" else "false" end),
           # "true" as TEXT when the caller's review of this cluster said NO (not evaluated: false, the apiserver decides).

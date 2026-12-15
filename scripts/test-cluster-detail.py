@@ -362,7 +362,10 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
     expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', '', ''])
     lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
-    expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detailFull}')
+    it = chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']
+    expect(f, 'every slot is keyed per row (frontend A10)', (it['primaryTextKeyField'], it['subPrimaryTextKeyField'], it['subPrimaryTextParamsField'], it['descriptionKeyField'], it['secondaryTextKeyField']), ('labelKey', 'detailKey', 'detailParams', 'fixKey', 'stateKey'))
+    expect(f, 'every row carries its keys and values', [(p['labelKey'], p['detailKey'], p['stateKey']) for p in out['prerequisites']][:2], [('app.clusters.prereq.label-version', 'app.clusters.prereq.detail-version-value', 'app.clusters.prereq.state-met'), ('app.clusters.prereq.label-api', 'app.clusters.prereq.detail-api-answered', 'app.clusters.prereq.state-met')])
+    expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detail}')
     return f
 
 
