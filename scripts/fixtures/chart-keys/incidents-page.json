@@ -1,6 +1,9 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Button/incident-detail-discard actions.rest[0].confirmation.alert": [
+      "app.incidents.delete.confirm-alert"
+    ],
     "Button/incident-rem-apply actions": [
       "app.incidents.apply.refused"
     ],
@@ -145,7 +148,7 @@
       "markdown": "app.incidents.next.reanalysis"
     },
     "Markdown/incident-next-step-resolved": {
-      "markdown": "app.incidents.next.resolved"
+      "markdown": "app.incidents.next.verified"
     },
     "Markdown/incident-next-step-stale": {
       "markdown": "app.incidents.next.stale"

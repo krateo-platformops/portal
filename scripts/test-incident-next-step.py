@@ -9,7 +9,7 @@ still fires on an Open incident, where deleting it would only open the next one.
 
   - Analyzing: wait for the analysis · Open with a fix to apply: review and apply, with the link to How to fix ·
     a stale fix, a pending re-analysis, an applied fix awaiting verification: wait · Open with no fix, or by a
-    person: close it when the problem is gone · Verifying: nothing to click · Resolved: none · Closed: no line.
+    person: close it when the problem is gone · Verifying: nothing to click · Resolved: close it to finish (Verified: Close) · Closed: no line.
   - Delete incident: shown for Open with the alert OK or gone, for Verifying, Resolved and Closed even while the
     alert fires; hidden for Open while the alert fires (state ALERT).
   - every key the line can name has a widget, and each widget's text is the catalog key's English.
@@ -80,7 +80,7 @@ NEXT = [
     ('Open, no fix at all', dict(script_apply=False), 'no-fix'),
     ('Open, for a person', dict(human=True, script_apply=False), 'by-person'),
     ('Verifying', dict(state='Verifying'), 'verifying'),
-    ('Resolved', dict(state='Resolved'), 'resolved'),
+    ('Resolved', dict(state='Resolved'), 'resolved'),  # its text says: close it to finish
     ('Closed', dict(state='Closed'), ''),
 ]
 
@@ -116,7 +116,7 @@ def check_every_key_has_its_widget(chart):
     expect(f, 'one Markdown per key', sorted(docs), sorted(f'incident-next-step-{k}' for k in keys))
     for k in keys:
         wd = docs[f'incident-next-step-{k}']['spec']['widgetData']
-        expect(f, f'{k}: catalog key', wd.get('markdownKey'), f'app.incidents.next.{k}')
+        expect(f, f'{k}: catalog key', wd.get('markdownKey'), 'app.incidents.next.' + ('verified' if k == 'resolved' else k))
         expect(f, f'{k}: an English literal that opens with the label', wd.get('markdown', '').startswith('**Next step** · '), True)
     apply_md = docs['incident-next-step-apply']['spec']['widgetData']['markdown']
     expect(f, 'apply links to the How to fix card', '(#incident-how-to-fix)' in apply_md, True)
@@ -152,11 +152,31 @@ def check_delete_says_what_it_does(chart):
     conf = act['confirmation']
     expect(f, 'the confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     expect(f, 'and says the alert is not changed', 'alert is not changed' in conf['message'], True)
+    # It names the incident, in the alert's item (data, not the translated sentence).
+    inc, al = build('named-1', alert_state='OK')
+    out = run(chart, inc, al, 'named')
+    named = tbi.resolved_widget(chart, 'Button', 'incident-detail-discard', out, {'name': 'named-1', 'namespace': NS}, 'named: delete')['spec']['widgetData']
+    alert_box = named['actions']['rest'][0]['confirmation']['alert']
+    expect(f, 'the confirmation names this incident', (alert_box['type'], alert_box['messageKey'], alert_box['items']),
+           ('warning', 'app.incidents.delete.confirm-alert', [{'label': f'named-1 · {NS}'}]))
+    return f
+
+
+def check_close_is_offered_until_closed(chart):
+    """The board's "Verified: Close": a Resolved incident can be closed; a Closed one cannot."""
+    f = []
+    for label, kw, want in (('Open', dict(state='Open'), True), ('Verifying', dict(state='Verifying'), True),
+                            ('Resolved', dict(state='Resolved'), True), ('Closed', dict(state='Closed'), False)):
+        inc, al = build('cl-1', **kw)
+        out = run(chart, inc, al, label)
+        expect(f, f'{label}: canClose', out['canClose'], want)
+        acts = tbi.resolved_widget(chart, 'Flex', 'incident-detail-actions', out, {'name': 'cl-1', 'namespace': NS}, f'{label}: actions')['spec']['widgetData']['items']
+        expect(f, f'{label}: the Close button', 'incident-detail-close' in [i['resourceRefId'] for i in acts], want)
     return f
 
 
 CHECKS = [check_next_step_per_state, check_every_key_has_its_widget, check_delete_not_while_the_alert_fires,
-          check_delete_says_what_it_does]
+          check_delete_says_what_it_does, check_close_is_offered_until_closed]
 
 
 def main():
