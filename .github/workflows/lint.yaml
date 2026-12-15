@@ -1400,6 +1400,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
 
+      # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
+      # anything else is the blueprints list. Runs the chart's own jq with a control.
+      - name: Create form Cancel returns to where the person started, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-create-cancel.py
+
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
       # are offered, the rest are named in a warning notice, the hub is "This platform (hub)", Deploy to
