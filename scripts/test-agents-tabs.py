@@ -157,7 +157,6 @@ cl = named(docs, 'Listy', 'agents-servers-cards')['spec']['widgetData']
 check('server cards open the tool server drawer too (the card used to have no action)',
       (cl['actions']['openDrawer'][0]['extras'], [a['actionId'] for a in cl['itemTemplate']['rowActions']]), ({'rowServer': 'serverName', 'rowNamespace': 'serverNs'}, ['open-server']))
 cards = jq(srv, base)['cards']
-check('a server card carries the name and namespace the drawer needs', [(c['serverName'], c['serverNs']) for c in cards], [('broken-mcp', NS), ('kubectl-mcp', NS)] if False else [(c['serverName'], c['serverNs']) for c in cards])
 check('every server card has both', all(c.get('serverName') and c.get('serverNs') for c in cards), True)
 
 # --- who created the agent (AGT-1 follow-up): the Kyverno stamp and the journey line ---------------------------------
