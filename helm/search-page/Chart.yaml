@@ -18,7 +18,8 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
-  # The first frontend-crds that admits what this chart ships: the `<field>Key` fields of the widgets that carry the page's text (frontend 1.8.133).
+  # The first frontend-crds that admits what this chart ships: the `<field>Key` fields of the widgets that carry the page's text (frontend 1.8.133)
+  # and the `subtitleParams` / `titleParams` of the header and the no-results Result, which the CRDs declare from 1.8.198 (checked tag by tag).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.215"
   # PLACEHOLDER 1.8.215 (the release after 1.8.214): the first frontend-crds that admits Listy itemTemplate.highlightTerm (frontend#1152); a CRD without it prunes the field.
@@ -29,5 +30,5 @@ annotations:
   # subtitles (including "Not available to you" and "Ask your platform team to install it") are named by catalog key, and a
   # frontend without them shows the English literal beside each. 1.8.214 is a placeholder at the time of writing, not a
   # confirmed tag (1.8.213 was cut without these merges).
-  krateo.io/requires-frontend: ">= 1.8.214"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this page is named by catalog key (app.search.*), and so are the texts this chart computes (the header's subtitle, each hit's subtitle with its parameters: subtitleKey/subtitleParams, resolved at any depth of the widget data); the catalog entries, which show it in the language the person picked, come with frontend 1.8.214; below it the page shows the English text"
+  krateo.io/requires-frontend: ">= 1.8.215"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this page is named by catalog key (app.search.*), and so are the texts this chart computes (the header's subtitle, each hit's subtitle with its parameters: subtitleKey/subtitleParams, resolved at any depth of the widget data); the catalog entries, which show it in the language the person picked, come with frontend 1.8.215 (SRCH-2 adds the type, chip and row keys and the installed-version key, frontend#1220); below it the page shows the English text"
