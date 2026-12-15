@@ -36,6 +36,11 @@
       "app.clusters.step.token-expired",
       "app.clusters.step.upgrade"
     ],
+    "RESTAction/cluster-register-formdef": [
+      "app.clusters.register-check.reach",
+      "app.clusters.register-check.secret",
+      "app.clusters.register-check.version"
+    ],
     "RESTAction/clusters-list": [
       "app.clusters.step.api-address",
       "app.clusters.step.authorized-networks",

@@ -273,7 +273,7 @@ def check_the_notices_say_what_the_person_needs(chart):
     # under Details, and said in the body to be there.
     steps = chart.get('Markdown', 'clusters-empty-steps')['spec']['widgetData']['markdownParams']['command']
     expect(f, 'the notice carries the same command as the empty registry\'s checklist, as its own code block (frontend C4), not folded into Details',
-           (n['code'] == steps, 'kubectl' in n['details'], len(n['checklist'])), (True, False, 3))
+           (n['code'] == steps, 'kubectl' in n['details'], [c['textKey'] for c in n['checklist']]), (True, False, ['app.clusters.register-check.secret', 'app.clusters.register-check.version', 'app.clusters.register-check.reach']))
     return f
 
 
