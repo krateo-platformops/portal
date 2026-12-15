@@ -54,7 +54,7 @@ spec:
             cell("clientId"; .clientId),
             (cell("name"; .name | dash) + { tooltip: .name }),
             (cell("decision"; if .decision == "Pending" then "—" else .decision end) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
-            ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusTooltip != "" then { tooltip: .statusTooltip } + (if .statusTooltipKey != "" then { tooltipKey: .statusTooltipKey } else {} end) else {} end)),
+            ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusKey != "" then { stringValueKey: .statusKey } else {} end) + (if .statusTooltip != "" then { tooltip: .statusTooltip } + (if .statusTooltipKey != "" then { tooltipKey: .statusTooltipKey } else {} end) else {} end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
             note

@@ -189,7 +189,8 @@
         ],
         "RESTAction/agent-client-requests": [
           "app.access-requests.clients.client-gone-tooltip",
-          "app.access-requests.clients.enabling-tooltip"
+          "app.access-requests.clients.enabling-tooltip",
+          "app.access-requests.clients.status-"
         ],
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",

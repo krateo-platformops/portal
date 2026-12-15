@@ -1232,6 +1232,9 @@ def check_agent_status_mapping():
         r = rows[cid]
         expect(f, f'{cid}: decision, then the status tag in its colour', (r['decision']['stringValue'], r['status']['kind'], r['status']['stringValue'], r['status']['color']),
                (decision, 'tag', label, color))
+    expect(f, 'each status word is a catalog message with the English beside it', {k: rows[k]['status'].get('stringValueKey') for k in want},
+           {'c2d4': 'app.access-requests.clients.status-enabling', '9a3e': 'app.access-requests.clients.status-enabled', 'e17b': 'app.access-requests.clients.status-rejected',
+            '0c6d': 'app.access-requests.clients.status-client-deleted'})
     expect(f, 'a deleted client explains itself on hover', rows['0c6d']['status'].get('tooltip'), 'The client was deleted in Keycloak after the decision.')
     expect(f, 'Enabling… carries the Ready message', rows['c2d4']['status'].get('tooltip'), 'waiting for Keycloak')
     expect(f, 'Enabled and Rejected have no tooltip', [k for k in ('9a3e', 'e17b') if 'tooltip' in rows[k]['status']], [])
@@ -1362,7 +1365,7 @@ def check_agent_whitelist():
     blob = json.dumps(out)
     expect(f, 'no condition and no annotation leaves the server', [m for m in (COND_MARKER, ANN_MARKER, 'conditions', 'annotations', 'access.krateo.io') if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
-           [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusTooltip', 'statusTooltipKey',
+           [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusKey', 'statusTooltip', 'statusTooltipKey',
                           'neverEnabled', 'decidedBy', 'decidedAt']))])
     shown = json.dumps(a_cells('agent-clients-waiting', out)) + json.dumps(a_cells('agent-clients-decided', out))
     expect(f, 'no cell carries one either', [m for m in (COND_MARKER, ANN_MARKER) if m in shown], [])
