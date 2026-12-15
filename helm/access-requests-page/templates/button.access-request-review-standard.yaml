@@ -45,7 +45,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + " on the standard plan?"), titleKey: "app.access-requests.review.standard-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + " and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider."), messageKey: "app.access-requests.review.standard-message", messageParams: ({ username: .username }), okLabel: "Approve on the standard plan", okLabelKey: "app.access-requests.prior-trial.standard-ok" } }
+      ${ { title: ("Approve " + (.display // "") + " on the standard plan?"), titleKey: "app.access-requests.review.standard-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + " and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider."), messageKey: "app.access-requests.review.standard-message", messageParams: ({ username: (.username // "") }), okLabel: "Approve on the standard plan", okLabelKey: "app.access-requests.prior-trial.standard-ok" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

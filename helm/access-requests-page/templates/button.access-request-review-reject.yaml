@@ -45,7 +45,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display }, message: ("No account is created. " + .email + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: .email }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
+      ${ { title: ("Reject " + (.display // "") + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: (.display // "") }, message: ("No account is created. " + (.email // "") + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: (.email // "") }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

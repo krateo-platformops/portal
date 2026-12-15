@@ -62,7 +62,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + "?"), titleKey: "app.access-requests.review.approve-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + " and emails " + .email + " a sign-in link. Your name is recorded as the decider."), messageKey: "app.access-requests.review.approve-message", messageParams: ({ username: .username, email: .email }), okLabel: "Approve", okLabelKey: "app.access-requests.actions.approve" } }
+      ${ { title: ("Approve " + (.display // "") + "?"), titleKey: "app.access-requests.review.approve-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + " and emails " + (.email // "") + " a sign-in link. Your name is recorded as the decider."), messageKey: "app.access-requests.review.approve-message", messageParams: ({ username: (.username // ""), email: (.email // "") }), okLabel: "Approve", okLabelKey: "app.access-requests.actions.approve" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
@@ -114,7 +114,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + " with a new trial?"), titleKey: "app.access-requests.review.new-trial-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + ". The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider."), messageKey: "app.access-requests.review.new-trial-message", messageParams: ({ username: .username }), okLabel: "Approve with a new trial", okLabelKey: "app.access-requests.prior-trial.new-trial-ok" } }
+      ${ { title: ("Approve " + (.display // "") + " with a new trial?"), titleKey: "app.access-requests.review.new-trial-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + ". The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider."), messageKey: "app.access-requests.review.new-trial-message", messageParams: ({ username: (.username // "") }), okLabel: "Approve with a new trial", okLabelKey: "app.access-requests.prior-trial.new-trial-ok" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
@@ -166,7 +166,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Reject " + .display + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: .display }, message: ("No account is created. " + .email + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: .email }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
+      ${ { title: ("Reject " + (.display // "") + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: (.display // "") }, message: ("No account is created. " + (.email // "") + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: (.email // "") }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
@@ -218,7 +218,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + " on the standard plan?"), titleKey: "app.access-requests.review.standard-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + " and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider."), messageKey: "app.access-requests.review.standard-message", messageParams: ({ username: .username }), okLabel: "Approve on the standard plan", okLabelKey: "app.access-requests.prior-trial.standard-ok" } }
+      ${ { title: ("Approve " + (.display // "") + " on the standard plan?"), titleKey: "app.access-requests.review.standard-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + " and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider."), messageKey: "app.access-requests.review.standard-message", messageParams: ({ username: (.username // "") }), okLabel: "Approve on the standard plan", okLabelKey: "app.access-requests.prior-trial.standard-ok" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
@@ -437,12 +437,12 @@ spec:
   widgetDataTemplate:
   - forPath: items
     expression: >
-      ${ ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
-         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: .username },
+      ${ ([ (.company // ""), (.country // "") ] | map(select(. != "")) | join(" · ")) as $company
+         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: (.username // "") },
              (if $company != "" then { label: "Company", labelKey: "app.access-requests.review.field-company", value: $company } else empty end),
-             (if .source != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
-             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: .createdAt, format: "ago" },
-             (if .priorExpiredAt != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
+             (if (.source // "") != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
+             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: (.createdAt // ""), format: "ago" },
+             (if (.priorExpiredAt // "") != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
   resourcesRefs:
     items: []
 ---
