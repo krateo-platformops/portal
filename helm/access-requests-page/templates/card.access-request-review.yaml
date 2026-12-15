@@ -33,7 +33,7 @@ spec:
          else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
-              + [ { resourceRefId: "access-request-review-actions" } ] end }
+              + [ (if .view == "choice" then { resourceRefId: "access-request-review-choices" } else { resourceRefId: "access-request-review-actions" } end) ] end }
   resourcesRefs:
     items:
     - id: access-request-review-gone
@@ -81,6 +81,12 @@ spec:
     - id: access-request-review-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: access-request-review-choices
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-choices
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET

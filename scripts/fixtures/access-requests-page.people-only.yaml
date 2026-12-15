@@ -19,7 +19,7 @@ spec:
     showIcon: true
   widgetDataTemplate:
   - forPath: titleParams
-    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
+    expression: '${ { date: ("{date:" + (.priorExpiredAt // "") + "}") } }'
   resourcesRefs:
     items: []
 ---
@@ -287,7 +287,7 @@ spec:
          else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
-              + [ { resourceRefId: "access-request-review-actions" } ] end }
+              + [ (if .view == "choice" then { resourceRefId: "access-request-review-choices" } else { resourceRefId: "access-request-review-actions" } end) ] end }
   resourcesRefs:
     items:
     - id: access-request-review-gone
@@ -335,6 +335,12 @@ spec:
     - id: access-request-review-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-actions
+      namespace: krateo-access-requests
+      resource: flexes
+      verb: GET
+    - id: access-request-review-choices
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-choices
       namespace: krateo-access-requests
       resource: flexes
       verb: GET
@@ -456,9 +462,6 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [reviewName]
-  apiRef:
-    name: access-request-review
-    namespace: krateo-access-requests
   widgetData:
     allowedResources:
     - buttons
@@ -467,13 +470,9 @@ spec:
     role: group
     ariaLabel: Decide this request
     ariaLabelKey: app.access-requests.review.actions-label
-    items: []
-  widgetDataTemplate:
-  - forPath: items
-    expression: >
-      ${ if .view == "choice"
-         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" }, { resourceRefId: "access-request-review-reject" } ]
-         else [ { resourceRefId: "access-request-review-approve" }, { resourceRefId: "access-request-review-reject" } ] end }
+    items:
+    - resourceRefId: access-request-review-approve
+    - resourceRefId: access-request-review-reject
   resourcesRefs:
     items:
     - id: access-request-review-approve
@@ -482,6 +481,37 @@ spec:
       namespace: krateo-access-requests
       resource: buttons
       verb: GET
+    - id: access-request-review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-reject
+      namespace: krateo-access-requests
+      resource: buttons
+      verb: GET
+---
+# Source: access-requests-page/templates/flex.access-request-review-choices.yaml
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-choices
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    role: group
+    ariaLabel: Decide this request
+    ariaLabelKey: app.access-requests.review.actions-label
+    items:
+    - resourceRefId: access-request-review-new-trial
+    - resourceRefId: access-request-review-standard
+    - resourceRefId: access-request-review-reject
+  resourcesRefs:
+    items:
     - id: access-request-review-new-trial
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-new-trial

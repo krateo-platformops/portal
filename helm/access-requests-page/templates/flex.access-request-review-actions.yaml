@@ -1,5 +1,4 @@
-{{/* The decisions the panel offers, by the request's view (restaction.access-request-review): a plain request gets Approve and Reject; one whose trial
-     expired (or that already awaits the choice) gets New trial, Standard plan and Reject. Reject is on every one, last, and is the danger button. */}}
+{{/* The decisions of a request with no expired trial: Approve (the primary) and Reject. Two flexes, not one, because one container has one primary button (composition rule P6): the card draws this one or flex.access-request-review-choices by the request's view. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,9 +8,6 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
-  apiRef:
-    name: access-request-review
-    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - buttons
@@ -20,30 +16,14 @@ spec:
     role: group
     ariaLabel: Decide this request
     ariaLabelKey: app.access-requests.review.actions-label
-    items: []
-  widgetDataTemplate:
-  - forPath: items
-    expression: >
-      ${ if .view == "choice"
-         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" }, { resourceRefId: "access-request-review-reject" } ]
-         else [ { resourceRefId: "access-request-review-approve" }, { resourceRefId: "access-request-review-reject" } ] end }
+    items:
+    - resourceRefId: access-request-review-approve
+    - resourceRefId: access-request-review-reject
   resourcesRefs:
     items:
     - id: access-request-review-approve
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-approve
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: access-request-review-new-trial
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-request-review-new-trial
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: access-request-review-standard
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-request-review-standard
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

@@ -270,7 +270,7 @@ RV = 'access-request-review'
 REVIEW_BUTTONS = ('approve', 'new-trial', 'standard', 'reject')
 DRAWER_WIDGETS = [('Card', 'access-request-review'), ('Paragraph', 'access-request-review-gone'), ('Paragraph', 'access-request-review-name'), ('Paragraph', 'access-request-review-email'),
                   ('Descriptions', 'access-request-review-facts'), ('Paragraph', 'access-request-review-use-case-title'), ('Paragraph', 'access-request-review-use-case'),
-                  ('Alert', 'access-request-review-prior'), ('Flex', 'access-request-review-actions')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS]
+                  ('Alert', 'access-request-review-prior'), ('Flex', 'access-request-review-actions'), ('Flex', 'access-request-review-choices')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS]
 
 
 def button_action(key):
@@ -358,7 +358,7 @@ def check_review_panel_content():
            ['access-request-review-name', 'access-request-review-email', 'access-request-review-facts', 'access-request-review-use-case-title', 'access-request-review-use-case', 'access-request-review-actions'])
     expect(f, 'an expired trial adds the sentence that says a choice is part of approving, before the decisions', [i['resourceRefId'] for i in card(choice)['items']],
            ['access-request-review-name', 'access-request-review-email', 'access-request-review-facts', 'access-request-review-use-case-title', 'access-request-review-use-case', 'access-request-review-prior',
-            'access-request-review-actions'])
+            'access-request-review-choices'])
     expect(f, 'a request no longer waiting is one line and no decision', [i['resourceRefId'] for i in card(gone)['items']], ['access-request-review-gone'])
     allowed = set(CHART.get('Card', 'access-request-review')['spec']['widgetData']['allowedResources'])
     refs = {r['id']: r['resource'] for r in CHART.get('Card', 'access-request-review')['spec']['resourcesRefs']['items']}
@@ -379,13 +379,15 @@ def check_review_panel_content():
     expect(f, 'no use case is a dash', uc(review_of([req('ar-43', 'none', '2026-12-01T00:00:00Z', use_case='')], 'ar-43')), '—')
     note = tbi.resolved_widget(CHART, 'Alert', 'access-request-review-prior', choice, {'reviewName': 'x'}, 'prior note')['spec']['widgetData']
     expect(f, 'the choice sentence is a catalog message that takes the day the trial expired as its argument', (note['titleParams'], note['titleKey'], note['type']),
-           ({'date': '2026-12-01'}, 'app.access-requests.review.prior-trial-note', 'warning'))
-    flex = lambda rv: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Flex', 'access-request-review-actions', rv, {'reviewName': 'x'}, 'review actions')['spec']['widgetData']['items']]
-    expect(f, 'a plain request is decided with Approve or Reject', flex(plain), ['access-request-review-approve', 'access-request-review-reject'])
-    expect(f, 'one with an expired trial with New trial, Standard plan or Reject (Reject last, on every one)', flex(choice),
+           ({'date': '{date:2026-12-01T10:00:00Z}'}, 'app.access-requests.review.prior-trial-note', 'warning'))
+    flex = lambda name: [i['resourceRefId'] for i in CHART.get('Flex', name)['spec']['widgetData']['items']]
+    expect(f, 'a plain request is decided with Approve or Reject', flex('access-request-review-actions'), ['access-request-review-approve', 'access-request-review-reject'])
+    expect(f, 'one with an expired trial with New trial, Standard plan or Reject (Reject last, on every one)', flex('access-request-review-choices'),
            ['access-request-review-new-trial', 'access-request-review-standard', 'access-request-review-reject'])
-    expect(f, 'every decision the flex can offer is a ref of the flex', sorted(r['id'] for r in CHART.get('Flex', 'access-request-review-actions')['spec']['resourcesRefs']['items']),
-           sorted(f'access-request-review-{k}' for k in REVIEW_BUTTONS))
+    for name in ('access-request-review-actions', 'access-request-review-choices'):
+        expect(f, f'{name}: every decision it draws is a ref of it', sorted(r['id'] for r in CHART.get('Flex', name)['spec']['resourcesRefs']['items']), sorted(flex(name)))
+    expect(f, 'one primary button per container (composition rule P6): Approve and New trial are in different flexes',
+           [sum(1 for i in flex(n) if CHART.get('Button', i)['spec']['widgetData'].get('type') == 'primary') for n in ('access-request-review-actions', 'access-request-review-choices')], [1, 1])
     return f
 
 
