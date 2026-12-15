@@ -569,10 +569,11 @@ def check_severity_is_text_and_absent_when_unknown():
     got = []
     for row in table['dataSource']:
         cells = {c['valueKey']: c for c in row}
-        got.append((cells['sev']['kind'], cells['sev']['stringValue'], cells['sev'].get('color')))
-    expect(f, 'words and colours, nothing for none or an unknown value', sorted(got),
-           sorted([('tag', 'Critical', 'red'), ('tag', 'High', 'orange'), ('tag', 'Medium', 'blue'), ('tag', 'Low', 'gray'),
-                   ('jsonSchemaType', '', None), ('jsonSchemaType', '', None)]))
+        got.append((cells['sev']['kind'], cells['sev']['stringValue'], cells['sev'].get('stringValueKey'), cells['sev'].get('color')))
+    K = 'app.incidents.severity.'
+    expect(f, 'each word with its key and colour; none or an unknown value reads Not set, never Low', sorted(got),
+           sorted([('tag', 'Critical', K + 'critical', 'red'), ('tag', 'High', K + 'high', 'orange'), ('tag', 'Medium', K + 'medium', 'blue'),
+                   ('tag', 'Low', K + 'low', 'gray'), ('tag', 'Not set', K + 'unset', 'gray'), ('tag', 'Not set', K + 'unset', 'gray')]))
     return f
 
 

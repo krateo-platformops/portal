@@ -156,9 +156,11 @@ spec:
             # this alert", "" with no place, so the footer never reads " ·  from this alert".
             ordinal: (if $place == null then "" else ($place | nth) end),
             fromAlert: (if $place == null then "" else " · " + ($place | nth) + " from this alert" end),
-            # Severity, as the observability provider will write it (a planned status.severity: critical, high,
-            # medium or low, any case). Absent today: "" and the column and pill show nothing, never a guess.
-            severity: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "Critical", high: "High", medium: "Medium", low: "Low" }[$sv] // ""),
+            # Severity (status.severity: Critical, High, Medium or Low, written by alert-provider >= 0.2.94 at open). An incident
+            # without it (every incident opened before that, and any from an Alert that carries none) is "Not set", said as such:
+            # it is never read as Low. severityKey names the catalog entry of the word shown.
+            severityKey: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "app.incidents.severity.critical", high: "app.incidents.severity.high", medium: "app.incidents.severity.medium", low: "app.incidents.severity.low" }[$sv] // "app.incidents.severity.unset"),
+            severity: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "Critical", high: "High", medium: "Medium", low: "Low" }[$sv] // "Not set"),
             severityColor: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "red", high: "orange", medium: "blue", low: "gray" }[$sv] // "gray"),
             sevColor: ({ Open: "red", Verifying: "orange", Resolved: "green" }[$state] // "gray"),
             # The card tile's mark, one per state (audit INC-7): a Resolved card shows a check, never

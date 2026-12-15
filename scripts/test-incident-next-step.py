@@ -175,8 +175,26 @@ def check_close_is_offered_until_closed(chart):
     return f
 
 
+def check_severity_in_the_header(chart):
+    """The header says the incident's severity beside its state, or "Not set": never Low for an absent one."""
+    f = []
+    K = 'app.incidents.severity.'
+    for label, sev, want in (('Critical', 'Critical', ('Critical', K + 'critical', 'red')), ('High', 'High', ('High', K + 'high', 'orange')),
+                             ('Medium', 'Medium', ('Medium', K + 'medium', 'blue')), ('Low', 'Low', ('Low', K + 'low', 'gray')),
+                             ('absent', None, ('Not set', K + 'unset', 'gray')), ('an unknown word', 'Urgent', ('Not set', K + 'unset', 'gray'))):
+        inc, al = build('sev-1')
+        if sev is not None:
+            inc['status']['severity'] = sev
+        out = run(chart, inc, al, label)
+        tags = out['headerTags']
+        expect(f, f'{label}: the state pill is first, then the severity', [t['label'] for t in tags][0], 'Open')
+        expect(f, f'{label}: the severity tag', (tags[1]['label'], tags[1]['labelKey'], tags[1]['color']), want)
+        expect(f, f'{label}: exactly two tags', len(tags), 2)
+    return f
+
+
 CHECKS = [check_next_step_per_state, check_every_key_has_its_widget, check_delete_not_while_the_alert_fires,
-          check_delete_says_what_it_does, check_close_is_offered_until_closed]
+          check_delete_says_what_it_does, check_close_is_offered_until_closed, check_severity_in_the_header]
 
 
 def main():
