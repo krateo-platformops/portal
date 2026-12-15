@@ -309,6 +309,11 @@ def controls():
     assert keyed(cat({'drafts': {'owner': 'o', 'label': 'L ({count})', 'catalogKey': 'app.x.y.z'}}), P)[1] == [], 'label is the fallback of drafts'
     assert catalog_findings({'Form/f': ['app.x.y.z']}, ({}, {'app.x.y.z': 'a'})), 'a catalogKey missing from a catalog must be reported'
     assert catalog_findings({'Form/f': ['app.x.y.z']}, ({'app.x.y.z': 'a'}, {'app.x.y.z': 'b'})) == [], 'a catalogKey in both catalogs is fine'
+    assert write_findings('c', []) == [], 'a clean render may be written'
+    assert len(write_findings('c', ['a key is malformed', 'another'])) == 2, '--write must refuse a render with findings'
+    assert all('refuses' in x for x in write_findings('c', ['x'])), 'the refusal says why'
+    # a concatenated key is a finding the write must not pin (the walk reports it, so write_findings carries it)
+    assert write_findings('c', keyed(doc({'label': 'L', 'labelKey': 'app.page.y.z'}), P)[1]), 'a key off the prefix is refused by --write'
     form = lambda ss, **wd: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Form', 'metadata': {'name': 'f'},
                               'spec': {'widgetData': {'stringSchema': json.dumps(ss), **wd}}}]
     ssk = {'properties': {'a': {'title': 'A', 'titleKey': 'app.x.y.z'}}}
@@ -381,6 +386,11 @@ def sets_of(values):
     return [f'{k}={json.dumps(v) if isinstance(v, bool) else v}' for k, v in sorted(values.items())]
 
 
+def write_findings(who, problems):
+    """The lines --write prints, and refuses to write over, when the render has findings; none when it is clean."""
+    return [f'FAIL {who}: {p} (--write refuses to pin a render with findings)' for p in problems]
+
+
 def lint(chart, write, catalog=None):
     """Findings for one chart (printed with the chart's and the render's name)."""
     fixture = os.path.join(FIXTURES, f'{chart}.json')
@@ -406,6 +416,13 @@ def lint(chart, write, catalog=None):
         emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])))
         problems += emit_problems
         if write:
+            # --write pins what the render holds: a finding (a malformed or concatenated key) pinned as if it were right would hide from every later plain run.
+            refused = write_findings(who, problems)
+            if refused:
+                for line in refused:
+                    print(line)
+                count += len(refused)
+                continue
             out_renders.append({**render, 'fields': found, **({'emitted': emits} if emits else {})})
             print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {sum(len(v) for v in emits.values())} emitted keys in {len(emits)} expressions (prefix {pinned["keyPrefix"]})')
             continue
