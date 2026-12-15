@@ -18,7 +18,7 @@ set -eu
 API=marketplace.krateo.io
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-MAX_INDEX_BYTES=${MAX_INDEX_BYTES:-900000}
+MAX_INDEX_BYTES=${MAX_INDEX_BYTES:-900000}   # the whole aggregated ConfigMap, shared by every registry
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -36,7 +36,7 @@ reason() {
 # is in FETCH_OK (true|false) and FETCH_MSG (the registry's own refusal, or OK).
 fetch() {
   url=$1 cred=$2
-  FETCH_OK=false FETCH_MSG=""
+  FETCH_OK=false FETCH_MSG="" FETCH_REASON=""
   : > "$WORK/curl.cfg"
   rm -f "$WORK/ca.pem"
   if [ -n "$cred" ]; then
@@ -114,21 +114,25 @@ record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/inde
   if [ "$FETCH_OK" = true ]; then
     total=$(jq '.entries | length' "$WORK/index.json")
     generated=$(jq -r '.generated' "$WORK/index.json")
-    bytes=$(wc -c < "$WORK/index.json")
-    if [ "$bytes" -gt "$MAX_INDEX_BYTES" ]; then
-      FETCH_OK=false
-      FETCH_MSG="The index is $bytes bytes after trimming, over the $MAX_INDEX_BYTES the catalog can carry."
+    bytes=$(wc -c < "$WORK/index.json" | tr -d " ")
+    # Every registry shares ONE ConfigMap (1 MiB), so the guard is on the whole: this index plus every OTHER registry's key. Over it, the
+    # write is not attempted and the registry says why (reason IndexTooLarge); the last good index, if any, stays where it is.
+    others=$(kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
+      | jq --arg k "$name.json" '[(.data // {}) | to_entries[] | select(.key != $k) | .value | length] | add // 0' 2> /dev/null || echo 0)
+    if [ $((bytes + others)) -gt "$MAX_INDEX_BYTES" ]; then
+      FETCH_OK=false FETCH_REASON=IndexTooLarge
+      FETCH_MSG="Index too large: this registry's index is $bytes bytes and the other registries already use $others of the $MAX_INDEX_BYTES the shared catalog index can carry."
     fi
   fi
   if [ "$FETCH_OK" = true ]; then
     jq -n --arg t "$(now)" --arg r OK --arg g "$generated" --argjson n "$total" --argjson gen "$gen" \
-      '{status: {ok: true, result: $r, lastFetchTime: $t, entriesTotal: $n, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
+      '{status: {ok: true, reason: "", result: $r, lastFetchTime: $t, entriesTotal: $n, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
     jq -n --arg k "$name.json" --rawfile v "$WORK/index.json" '{data: {($k): $v}}' > "$WORK/cm.json"
     kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/cm.json" > /dev/null
   else
     # A failed fetch keeps the last good index in the ConfigMap, and says why it is stale.
-    jq -n --arg t "$(now)" --arg r "$FETCH_MSG" --argjson gen "$gen" \
-      '{status: {ok: false, result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
+    jq -n --arg t "$(now)" --arg r "$FETCH_MSG" --arg why "${FETCH_REASON:-}" --argjson gen "$gen" \
+      '{status: {ok: false, reason: $why, result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
   fi
   kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
 }
@@ -207,17 +211,17 @@ case "${MODE:?MODE is required}" in
   all)
     publish_credential_names
     kubectl get "marketplaceregistries.$API" -n "$NAMESPACE" -o json > "$WORK/list.json"
+    # Prune FIRST the keys of a registry that no longer exists or is disabled, so the size guard below counts only live registries.
+    keep=$(jq -c '[.items[] | select(.spec.enabled != false) | .metadata.name + ".json"]' "$WORK/list.json")
+    kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json \
+      | jq -c --argjson keep "$keep" '{data: ([(.data // {}) | keys[] | select(. as $k | $keep | index($k) | not) | {key: ., value: null}] | from_entries)}' > "$WORK/prune.json"
+    if [ "$(jq '.data | length' "$WORK/prune.json")" -gt 0 ]; then patch_cm "$(cat "$WORK/prune.json")"; fi
     n=$(jq '.items | length' "$WORK/list.json")
     i=0
     while [ "$i" -lt "$n" ]; do
       do_registry "$(jq -c ".items[$i]" "$WORK/list.json")"
       i=$((i + 1))
     done
-    # Prune the keys of a registry that no longer exists or is disabled.
-    keep=$(jq -c '[.items[] | select(.spec.enabled != false) | .metadata.name + ".json"]' "$WORK/list.json")
-    kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json \
-      | jq -c --argjson keep "$keep" '{data: ([(.data // {}) | keys[] | select(. as $k | $keep | index($k) | not) | {key: ., value: null}] | from_entries)}' > "$WORK/prune.json"
-    if [ "$(jq '.data | length' "$WORK/prune.json")" -gt 0 ]; then patch_cm "$(cat "$WORK/prune.json")"; fi
     ;;
   one)
     do_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"

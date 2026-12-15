@@ -59,9 +59,11 @@ spec:
     - valueKey: type
       title: Type
       titleKey: app.settings.registries.column-type
+      minWidth: 110
     - valueKey: listed
       title: Listed
       titleKey: app.settings.registries.column-listed
+      minWidth: 100
     - valueKey: generated
       title: Index dated
       titleKey: app.settings.registries.column-index-dated

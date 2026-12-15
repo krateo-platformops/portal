@@ -88,6 +88,9 @@ spec:
                 result:
                   type: string
                   description: "OK, or the registry's own refusal, e.g. 401 Unauthorized."
+                reason:
+                  type: string
+                  description: A short machine-readable cause when result is not OK and the fetcher itself, not the registry, refused (IndexTooLarge).
                 lastFetchTime:
                   type: string
                   format: date-time

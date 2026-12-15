@@ -149,6 +149,6 @@ spec:
                   lastFetch: (.status.lastFetchTime // ""),
                   enabled: (.spec.enabled != false),
                   addedBy: ((.metadata.annotations // {})["marketplace.krateo.io/created-by"] // ""),
-                  fetched: ((.status.lastFetchTime // "") != ""),
+                  fetched: ((.status.ok == true) or ((($idx[$n + ".json"] // "") | length) > 0)),
                   affected: affected((.spec.url // "") | sub("/+$"; "")) } ] )
       }

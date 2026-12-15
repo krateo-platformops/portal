@@ -18,6 +18,9 @@ that plays three registries (public, behind basic auth, missing):
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
+  10. The aggregated ConfigMap is shared, so the size guard is on the whole: an index that fits alone but not beside the other
+     registries' keys is refused with reason IndexTooLarge and a message with the sizes, the ConfigMap is not written, and the
+     last good index is kept; one that fits is written.
   9. A patch goes by --patch-file: the kubectl stub refuses -p/--patch, so a run that passed one fails every check above (a real
      registry's index is far over the 128 KB a Linux argument may hold).
   8. MODE=all publishes the NAMES of the labelled credential Secrets (sorted, nothing else) to the credentials ConfigMap, and an
@@ -113,7 +116,7 @@ def reg(name, url, enabled=True, cred=None, gen=1):
     return {'metadata': {'name': name, 'generation': gen}, 'spec': spec}
 
 
-def run(fix, port, mode, name='', cred_ns='creds'):
+def run(fix, port, mode, name='', cred_ns='creds', max_bytes=None):
     bindir = os.path.join(fix, 'bin')
     os.makedirs(bindir, exist_ok=True)
     k = os.path.join(bindir, 'kubectl')
@@ -123,7 +126,7 @@ def run(fix, port, mode, name='', cred_ns='creds'):
     open(os.path.join(fix, 'log'), 'w').close()
     env = dict(os.environ, PATH=bindir + os.pathsep + os.environ['PATH'], FIX=fix, MODE=mode, NAME=name,
                NAMESPACE='krateo-system', INDEX_CONFIGMAP='idx', BUILTIN_CONFIGMAP='builtin',
-               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/kind', LISTED_VALUE='outcome', CREDENTIALS_CONFIGMAP='credlist', TMPDIR=fix)
+               CREDENTIALS_NAMESPACE=cred_ns, LISTED_ANNOTATION='krateo.io/kind', LISTED_VALUE='outcome', CREDENTIALS_CONFIGMAP='credlist', TMPDIR=fix, **({'MAX_INDEX_BYTES': str(max_bytes)} if max_bytes else {}))
     p = subprocess.run(['sh', SCRIPT], env=env, capture_output=True, text=True, timeout=120)
     log = open(os.path.join(fix, 'log')).read().splitlines()
     return p, log
@@ -224,6 +227,22 @@ def main():
         s = [b for l, b in writes(log) if 'marketplaceregistries.marketplace.krateo.io only ' in l][0]['status']
         expect(s['ok'] is False and 'not enabled' in s['result'], f'5. no credentials namespace: the reason is named ({s["result"]})')
 
+        # 10. the guard is on the whole ConfigMap
+        w('registries.json', {'items': [reg('o1', base + '/gone'), reg('o2', base + '/gone'), reg('big', base + '/public')]})
+        w('index.json', {'data': {'o1.json': 'x' * 40, 'o2.json': 'y' * 40}})
+        p, log = run(fix, port, 'all')
+        size = len([b for l, b in writes(log) if l.startswith('configmap idx') and 'big.json' in (b.get('data') or {})][0]['data']['big.json'])
+        for cap, ok_ in ((size + 20, False), (size + 85, True)):
+            p, log = run(fix, port, 'all', max_bytes=cap)
+            ws2 = writes(log)
+            st = [b for l, b in ws2 if 'marketplaceregistries.marketplace.krateo.io big ' in l][0]['status']
+            wrote = any(l.startswith('configmap idx') and 'big.json' in (b.get('data') or {}) for l, b in ws2)
+            if ok_:
+                expect(st['ok'] is True and wrote and st['reason'] == '', f'10. fits beside the others ({size}+80 of {cap}): written')
+            else:
+                expect(st['ok'] is False and st['reason'] == 'IndexTooLarge' and not wrote and 'Index too large' in st['result'] and '80' in st['result'],
+                       f'10. over the shared limit ({size}+80 of {cap}): refused with a reason, nothing written ({st["result"][:90]})')
+        w('registries.json', {'items': [reg('only', base + '/private', cred='acme-charts')]})
         p, log = run(fix, port, 'probe', 'p-ok')
         ws = writes(log)
         st = ws[0][1]['status'] if ws else {}

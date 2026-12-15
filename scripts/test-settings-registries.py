@@ -98,6 +98,7 @@ def check_list():
            ({'listed': 3, 'total': 5}, {'name': 'priya'}, 'OK', 'green'))
     expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['fetchedAt']['format']), ('2026-12-12T09:14:00Z', 'ago'))
     expect(f, "broken: the registry's own words, red", (r[2]['result']['stringValue'], r[2]['result']['color']), ('401 Unauthorized', 'red'))
+    expect(f, 'broken: a fetch that failed and left no index is "not fetched", not "0 of 0"', r[2]['listed']['stringValueKey'], 'app.settings.registries.not-fetched')
     expect(f, 'fresh: never fetched, nothing invented', (r[3]['listed']['stringValueKey'], r[3]['result']['stringValueKey']),
            ('app.settings.registries.not-fetched', 'app.settings.registries.result-waiting'))
     expect(f, 'parked: Off, never fetched (turned off)', (r[4]['enabled']['stringValue'], r[4]['result']['stringValueKey']),
