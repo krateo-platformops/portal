@@ -71,8 +71,18 @@
       "app.compositions.rollout.lagging",
       "app.compositions.rollout.resources-ready"
     ],
+    "Table/compositions-table columns": [
+      "app.compositions.reconcile.title",
+      "app.compositions.status.title",
+      "app.compositions.table.column-cluster",
+      "app.compositions.table.column-coverage",
+      "app.compositions.table.column-created",
+      "app.compositions.table.column-kind",
+      "app.compositions.table.column-name",
+      "app.compositions.table.column-namespace"
+    ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.cluster.this-platform"
     ]
   },
   "fields": {

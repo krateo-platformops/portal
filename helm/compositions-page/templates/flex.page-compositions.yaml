@@ -46,6 +46,7 @@ spec:
     allowedResources:
     - alerts
     - buttons
+    - paragraphs
     - pageheaders
     - flexes
     - listies

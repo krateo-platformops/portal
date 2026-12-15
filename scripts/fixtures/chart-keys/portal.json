@@ -7,6 +7,8 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.by-kind.count",
+      "app.compositions.cluster.this-platform",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -50,7 +52,7 @@
   ],
   "fields": {
     "Button/new-composition": {
-      "actions.openDrawer[0].title": "app.compositions.picker.title",
+      "actions.openDrawer[0].title": "app.portal.new-composition.picker-title",
       "label": "app.portal.action.create-composition"
     },
     "Select/project-select": {
