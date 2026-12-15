@@ -254,7 +254,7 @@ spec:
         updateTo: $updateTo,
         blueprintHref: $blueprintHref,
         createHref: (if $blueprintHref == "" then "" else $blueprintHref + "/new" end),
-        installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $inst != null then "app.marketplace.detail.installed-in" else "app.marketplace.detail.installed-none" end),
+        installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $inst != null and $instVersion == "" then "app.marketplace.detail.installed-in-unversioned" elif $inst != null then "app.marketplace.detail.installed-in" else "app.marketplace.detail.installed-none" end),
         installedParams: { namespace: ($inst.ns // ""), version: $instVersion },
         prerequisites: ([ $reqs[] | . + { range: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end),
                                                   label: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end),

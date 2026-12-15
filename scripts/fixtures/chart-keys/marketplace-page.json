@@ -24,6 +24,7 @@
       "app.marketplace.detail.cert-krateo-no",
       "app.marketplace.detail.cert-krateo-yes",
       "app.marketplace.detail.installed-in",
+      "app.marketplace.detail.installed-in-unversioned",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
       "app.marketplace.detail.prereq-none",
