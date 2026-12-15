@@ -146,6 +146,7 @@ row = named(docs, 'Table', 'agents-servers-list')['spec']['widgetData']
 check('servers table: a row opens the drawer with its name and namespace as extras', (row['actions']['openDrawer'][0]['extras'], row['rowActions'][0]['actionId']),
       ({'rowServer': 'serverName', 'rowNamespace': 'serverNs'}, 'open-server'))
 tabs = named(docs, 'Tabs', 'agents-main')['spec']['widgetData']['items']
+check('tabs: each carries a stable key, so ?tab= opens it in any language', [x['key'] for x in tabs], ['agents', 'tool-servers', 'policies', 'topology', 'spend'])
 check('tabs: by job, and no Request flow tab', [t['label'] for t in tabs], ['Agents', 'Tool servers', 'Policies', 'Topology', 'Spend'])
 check('header: New agent and Ask Agentiko only', [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agents-page-header')['spec']['widgetData']['items']], ['agents-ask-agentiko', 'agents-new'])
 check('the policies tab carries Add policy beside the standalone warning', [i['resourceRefId'] for i in named(docs, 'Flex', 'agents-policies-toolbar')['spec']['widgetData']['items']], ['agents-policies-standalone', 'agents-policy-new-header'])

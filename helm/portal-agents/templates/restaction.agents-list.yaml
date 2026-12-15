@@ -322,7 +322,7 @@ spec:
             cardsHref: fx_href("/agents"; fx_set($p; "view"; "")),
             # The Tool servers tab, deep-linked by label (Tabs reads ?tab=), keeping only the project
             # scope: the tab lists every server and does not read the overview's facets.
-            serversHref: fx_href("/agents"; [ $p[] | select(.[0] == "projects") ] + [["tab", "Tool servers"]]),
+            serversHref: fx_href("/agents"; [ $p[] | select(.[0] == "projects") ] + [["tab", "tool-servers"]]),
             strip: { agents: ($agentsInView | length),
                      # Cannot be called: the gateway holds something for the agent but not all of it, or it
                      # reports a problem of its own. An agent still waiting for registration is its own count.

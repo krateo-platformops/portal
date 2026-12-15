@@ -23,19 +23,24 @@ spec:
     allowedResources:
     - cols
     items:
-    - label: Agents
+    - key: agents
+      label: Agents
       labelKey: app.agents.tab.agents
       resourceRefId: agents-tab-inventory
-    - label: Tool servers
+    - key: tool-servers
+      label: Tool servers
       labelKey: app.agents.tab.tool-servers
       resourceRefId: agents-tab-servers
-    - label: Policies
+    - key: policies
+      label: Policies
       labelKey: app.agents.tab.policies
       resourceRefId: agents-tab-policies
-    - label: Topology
+    - key: topology
+      label: Topology
       labelKey: app.agents.tab.topology
       resourceRefId: agents-tab-topology
-    - label: Spend
+    - key: spend
+      label: Spend
       labelKey: app.agents.tab.spend
       resourceRefId: agents-tab-usage
   resourcesRefs:
