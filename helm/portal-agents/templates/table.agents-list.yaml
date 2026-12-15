@@ -111,43 +111,56 @@ spec:
     rowNavigateTo: /agents/{routeNs}/{routeName}
     pagination:
       defaultPageSize: 20
+    {{/* AGT-3 #6: the twelve columns are fixed; a cell with no value, and a column empty in every row, is dimmed (frontend Table column dimEmpty, >= 1.8.215) instead of the column being removed. */}}
     columns:
     - valueKey: name
       title: Agent
       titleKey: app.agents.column.agent
+      dimEmpty: true
     - valueKey: pattern
       title: Pattern
       titleKey: app.agents.list-column.pattern
+      dimEmpty: true
     - valueKey: role
       title: What it is for
       titleKey: app.agents.column.what-for
+      dimEmpty: true
     - valueKey: model
       title: Model
       titleKey: app.agents.list-column.model
+      dimEmpty: true
     - valueKey: runtime
       title: Runtime
       titleKey: app.agents.list-column.runtime
+      dimEmpty: true
     - valueKey: tools
       title: Tools
       titleKey: app.agents.column.tools
+      dimEmpty: true
     - valueKey: servers
       title: Servers
       titleKey: app.agents.list-column.servers
+      dimEmpty: true
     - valueKey: delegates
       title: Delegates
       titleKey: app.agents.list-column.delegates
+      dimEmpty: true
     - valueKey: approvals
       title: Needs approval
       titleKey: app.agents.list-column.needs-approval
+      dimEmpty: true
     - valueKey: owner
       title: Owner
       titleKey: app.agents.list-column.owner
+      dimEmpty: true
     - valueKey: gateway
       title: At the gateway
       titleKey: app.agents.list-column.at-gateway
+      dimEmpty: true
     - valueKey: status
       title: Status
       titleKey: app.agents.column.status
+      dimEmpty: true
     dataSource: []
   widgetDataTemplate:
   {{/* AGT-3: the twelve columns are FIXED. They used to be appended only when some agent had something to put in, so the */}}

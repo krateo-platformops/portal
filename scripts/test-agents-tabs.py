@@ -128,6 +128,7 @@ tbl = named(docs, 'Table', 'agents-list')['spec']
 check('agents table: twelve fixed columns, none computed', ([c['valueKey'] for c in tbl['widgetData']['columns']], [t['forPath'] for t in tbl.get('widgetDataTemplate', [])]),
       (['name', 'pattern', 'role', 'model', 'runtime', 'tools', 'servers', 'delegates', 'approvals', 'owner', 'gateway', 'status'], ['dataSource']))
 check('agents table: every column title has a catalog key', all(c.get('titleKey', '').startswith('app.agents.') for c in tbl['widgetData']['columns']), True)
+check('agents table: every column dims its empty cells instead of disappearing', all(c.get('dimEmpty') is True for c in tbl['widgetData']['columns']), True)
 check('agents table: Needs approval, not HITL', [c['title'] for c in tbl['widgetData']['columns'] if c['valueKey'] == 'approvals'], ['Needs approval'])
 srv = named(docs, 'RESTAction', 'agents-servers')['spec']['filter']
 S = lambda name, acc, tools=('a', 'b'): {'metadata': {'name': name, 'namespace': NS}, 'spec': {'url': f'http://{name}.{NS}:8080/mcp', 'protocol': 'STREAMABLE_HTTP'},
