@@ -30,6 +30,12 @@ spec:
       subPrimaryText: '{label}'
       subSecondaryText: '{text}'
       description: '{body}'
+      {{/* A card opens the same tool server drawer a table row does (flex.agents-server-detail): the card had no action at all. */}}
+      rowActions:
+        - actionId: open-server
+          label: Details
+          labelKey: app.agents.server.details-action
+          icon: fa-circle-info
       color:
         value: '{tone}'
         map:
@@ -39,9 +45,26 @@ spec:
           warn: orange
           unread: orange
         default: gray
+    actions:
+      openDrawer:
+        - id: open-server
+          type: openDrawer
+          resourceRefId: agents-server-detail
+          title: Tool server
+          titleKey: app.agents.server.drawer-title
+          size: large
+          extras:
+            rowServer: serverName
+            rowNamespace: serverNs
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .cards // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: agents-server-detail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

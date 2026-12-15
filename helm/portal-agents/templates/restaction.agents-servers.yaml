@@ -428,7 +428,7 @@ spec:
         viewChips: [ { label: "Summary", labelKey: "app.agents.chip.summary", active: ($tableView | not), route: href(if $grpPicked != null then grpEnc($grp; false) else "" end; false) },
                      { label: "Full list", labelKey: "app.agents.chip.full-list", active: $tableView, route: href(if $grpPicked != null then grpEnc($grp; true) else "" end; true) } ],
         cards: [ $members[]
-                 | { title: .name, tone: .tone,
+                 | { title: .name, serverName: .rawName, serverNs: .ns, tone: .tone,
                      tag: (if .statusLabel != "" then .statusLabel elif .accepted then "Accepted" else "No Accepted condition" end),
                      tagKey: (if .statusLabel != "" then "" elif .accepted then "app.agents.server-card.accepted" else "app.agents.server-card.no-accepted" end),
                      label: ((if .protocol != "—" then .protocol + " · " else "" end) + "timeout " + .timeout),

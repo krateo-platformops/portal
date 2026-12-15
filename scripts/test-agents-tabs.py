@@ -153,6 +153,13 @@ check('header: New agent and Ask Agentiko only', [i['resourceRefId'] for i in na
 check('the policies tab carries Add policy beside the standalone warning', [i['resourceRefId'] for i in named(docs, 'Flex', 'agents-policies-toolbar')['spec']['widgetData']['items']], ['agents-policies-standalone', 'agents-policy-new-header'])
 check('topology: the request flow is a help drawer', named(docs, 'Button', 'agents-topology-help')['spec']['widgetData']['actions']['openDrawer'][0]['resourceRefId'], 'agents-flow-block')
 
+cl = named(docs, 'Listy', 'agents-servers-cards')['spec']['widgetData']
+check('server cards open the tool server drawer too (the card used to have no action)',
+      (cl['actions']['openDrawer'][0]['extras'], [a['actionId'] for a in cl['itemTemplate']['rowActions']]), ({'rowServer': 'serverName', 'rowNamespace': 'serverNs'}, ['open-server']))
+cards = jq(srv, base)['cards']
+check('a server card carries the name and namespace the drawer needs', [(c['serverName'], c['serverNs']) for c in cards], [('broken-mcp', NS), ('kubectl-mcp', NS)] if False else [(c['serverName'], c['serverNs']) for c in cards])
+check('every server card has both', all(c.get('serverName') and c.get('serverNs') for c in cards), True)
+
 # --- who created the agent (AGT-1 follow-up): the Kyverno stamp and the journey line ---------------------------------
 det = named(docs, 'RESTAction', 'agent-detail')['spec']['filter']
 NSX = 'krateo-system'
