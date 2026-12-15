@@ -350,7 +350,7 @@
           "title": "app.observability.telemetry-state.title"
         },
         "Result/obs-trace-invalid": {
-          "subTitle": "app.observability.trace-state.invalid",
+          "subTitle": "app.observability.trace-state.not-a-trace-id",
           "title": "app.observability.trace-state.missing-title"
         },
         "Result/obs-trace-missing": {
@@ -927,7 +927,7 @@
           "title": "app.observability.telemetry-state.title"
         },
         "Result/obs-trace-invalid": {
-          "subTitle": "app.observability.trace-state.invalid",
+          "subTitle": "app.observability.trace-state.not-a-trace-id",
           "title": "app.observability.trace-state.missing-title"
         },
         "Result/obs-trace-missing": {

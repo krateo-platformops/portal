@@ -15,7 +15,7 @@ spec:
     status: info
     title: "No such trace"
     titleKey: app.observability.trace-state.missing-title
-    subTitle: "This is not a trace id: it is 32 hexadecimal characters."
-    subTitleKey: app.observability.trace-state.invalid
+    subTitle: "This is not a trace id. A trace id is 32 hexadecimal characters."
+    subTitleKey: app.observability.trace-state.not-a-trace-id
   resourcesRefs:
     items: []
