@@ -11,6 +11,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "patch-user"
+    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else (the Users row controls are drawn disabled with a reason from an access review)"
 spec:
   keyExtras: [username]
   apiRef:
