@@ -172,11 +172,35 @@ def ask_checks(docs, program, failures):
           ['resource-detail-ask-agentiko'])
 
 
+def clear_confirm_checks(docs, failures):
+    """Clearing the create-pending marker asks first: the action carries a `confirmation` that repeats the
+    duplicate-create risk, names the object, and whose confirm button says what it does. The patch itself
+    (merge-patch null) is unchanged."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'clear: {label}: {got!r} != {want!r}')
+
+    b = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-clear-create-pending'][0]
+    # The static fallback and the computed actions carry the same words.
+    static = b['spec']['widgetData']['actions']['rest'][0]['confirmation']
+    expr = [e for e in b['spec']['widgetDataTemplate'] if e['forPath'] == 'actions'][0]['expression'].strip()[2:-1]
+    action = jq(expr, {'kindName': 'LocalResource · release-notes-ticket'})['rest'][0]
+    computed = action['confirmation']
+    for label, c in (('static', static), ('computed', computed)):
+        check(f'{label} -> ok label', c['okLabel'], 'Clear and retry the create')
+        check(f'{label} -> message repeats the risk', 'second one' in c['message'], True)
+        check(f'{label} -> keyed', sorted(k for k in c if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
+    check('computed -> still patches the marker out', action['payload'],
+          {'metadata': {'annotations': {'krateo.io/external-create-pending': None}}})
+
+
 def main():
     docs = render(CHART)
     program = restaction_filter(docs, 'resource-detail')
     failures = []
     ask_checks(docs, program, failures)
+    clear_confirm_checks(docs, failures)
     for label, data, want in CASES:
         got = jq(program, data)
         if got.get('subtitle') != want:
@@ -186,7 +210,8 @@ def main():
     for f in failures:
         print(f'FAIL  {f}')
     asks = [f for f in failures if f.startswith('ask: ')]
-    print(f'{len(CASES) - (len(failures) - len(asks))}/{len(CASES)} cases ok; Ask Agentiko: {len(asks)} failure(s)')
+    clears = [f for f in failures if f.startswith('clear: ')]
+    print(f'{len(CASES) - (len(failures) - len(asks) - len(clears))}/{len(CASES)} cases ok; Ask Agentiko: {len(asks)} failure(s); clear confirmation: {len(clears)} failure(s)')
     return 1 if failures else 0
 
 
