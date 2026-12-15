@@ -196,7 +196,7 @@ def main():
     check('card, paused: the verdict line stays (it carries since when)', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
     check('card, paused: no rollout block', 'rollout' in ids(items, dict(base, rollout={'phase': 'paused'})), False)
     check('card, a remote composition: no rollout block (its children are not here)', 'rollout' in ids(items, dict(base, rollout={'phase': 'installing'}, cluster={'name': 'spoke', 'hub': False})), False)
-    check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.', 'condition': {'type': 'Ready', 'status': 'False', 'reason': 'InstallFailing'}}))[:3], ['rollout', 'failure-label', 'failure'])
+    check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:3], ['rollout', 'failure-label', 'failure'])
     check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
     check('card, failed: what the chart creates is said; not for a Ready or converging one', ('creates' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'x'})), 'creates' in ids(items, dict(base, rollout={'phase': 'ready'})),
           'creates' in ids(items, dict(base, rollout={'phase': 'converging'}))), (True, False, False))
@@ -210,31 +210,14 @@ def main():
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
               {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
     LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
-    # STAGE TIMES (core-provider: creationTimestamp, firstInstallStartedTime, firstInstalledTime, firstReadyTime). A stage with a time says it as a token the browser
-    # writes; a finished stage with none (a composition older than the tracking) says "before tracking", never an invented time; the first stage is always dated.
+    # STAGE TIMES are not drawn yet: the Steps item's `time` (frontend B2) is not in a published CRD, and a "before tracking" line without a time beside it would
+    # claim something about every finished stage. The RA still carries each stage's time (rollout.stages[].at); the follow-up that draws it needs B2.
     T = '2026-12-03T10:12:00Z'
     timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
     got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
-    check('stage times: a dated stage carries its time as the item\'s `time` (the browser writes it, localized), and no description', [(g.get('time'), 'description' in g) for g in (got[0], got[2], got[3])],
-          [({'value': T, 'format': 'date'}, False), ({'value': '2026-12-03T10:17:00Z', 'format': 'date'}, False), ({'value': '2026-12-03T10:19:00Z', 'format': 'date'}, False)])
-    check('stage times: a finished stage with no time says before tracking, never a time', (got[1].get('descriptionKey'), got[1].get('description')), ('app.compositions.rollout.before-tracking', 'before tracking'))
-    check('stage times: a stage not reached has no line', 'descriptionKey' in run(steps, {'rollout': {'stages': [dict(STAGES[0], at=T), dict(STAGES[1], state='pending', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')], 'resources': None, 'lagging': None}})[1], False)
-    # core-provider #930's semantics: firstInstallStartedTime is stamped only on a true first install (never a retry), firstInstalledTime when an install succeeds (never an upgrade).
-    # So: Installed without Started is possible (the first attempt predates tracking); and in a rare crash window firstInstalledTime stays absent although the install succeeded.
-    desc = lambda stages: [(g.get('descriptionKey') or (g.get('time') or {}).get('value'), g.get('description')) for g in run(steps, {'rollout': {'stages': stages, 'resources': None, 'lagging': None}})]  # noqa: E731
-    BT = ('app.compositions.rollout.before-tracking', 'before tracking')
-    check('stage times: Installed with a time but no Started (the first attempt predates tracking): Installing reads before tracking, Installed its time',
-          desc([dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='pending', at='')])[1:3],
-          [BT, ('2026-12-03T10:17:00Z', None)])
-    check('stage times: the crash window (Ready, Installed done, firstInstalledTime never written): Installed reads before tracking, never not installed, and Ready keeps its time',
-          desc([dict(STAGES[0], at=T), dict(STAGES[1], at='2026-12-03T10:13:00Z'), dict(STAGES[2], at=''), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')])[2:4],
-          [BT, ('2026-12-03T10:19:00Z', None)])
-    check('stage times: an install still running has Started dated and nothing under Installed (not reached)',
-          [d[0] for d in desc([dict(STAGES[0], at=T), dict(STAGES[1], state='current', at='2026-12-03T10:13:00Z'), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])],
-          [T, '2026-12-03T10:13:00Z', None, None])
-    check('stage times: a failed install stage is not "before tracking" (it did not finish)', desc([dict(STAGES[0], at=T), dict(STAGES[1], state='failed', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])[1][0], None)
+    check('stage times: not drawn yet: no stage carries a time or a description', [(('time' in g), ('description' in g), ('descriptionKey' in g)) for g in got], [(False, False, False)] * 4)
     lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
-    check('stage times: the lagging workload line is not overwritten by a time', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')
+    check('stage times: the lagging workload line is still there', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
     check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
           ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),
@@ -282,19 +265,8 @@ def main():
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
     ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
-    cond = lambda reason: {'type': 'Ready', 'status': 'False', 'reason': reason}
-    failed = lambda reason: [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'}, failure={'sentence': 'Wait.', 'condition': cond(reason)})) if i in ('failure', 'failure-fallback', 'ready-failure')]
-    check('card, failed, a reason the catalog keys: the keyed sentence and the message', failed('InstallFailing'), ['failure', 'ready-failure'])
-    check('card, failed, a reason the catalog has no key for: the English fallback and the message, never the keyed one', failed('ARejectionFromANewerCoreProvider'), ['failure-fallback', 'ready-failure'])
-    check('the keyed paragraph names the catalog key of the (Ready, status, reason) and keeps its literal empty',
-          (run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': cond('InstallFailing')}}),
-           run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': cond('ARejectionFromANewerCoreProvider')}}),
-           next(d for d in docs if d['metadata']['name'] == 'composition-detail-failure')['spec']['widgetData']['text']),
-          ('app.compositions.next-step.ready-false-installfailing', '', ''))
-    check('the same code under another condition is another key (the table is keyed on kind, type, status and reason)',
-          run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}}}),
-          'app.compositions.next-step.synced-false-reconcileerror')
-    check('the fallback paragraph is core-provider\'s sentence', run(program(docs, 'Paragraph', 'composition-detail-failure-fallback', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
+    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['failure', 'ready-failure'])
+    check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
 
     print(f'composition status card: {bad} failure(s)')
     return 1 if bad else 0
