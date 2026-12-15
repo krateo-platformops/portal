@@ -16,7 +16,7 @@ spec:
   widgetData:
     split: false
     itemTemplate:
-      primaryText: '{text}'
+      subPrimaryText: '{text}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
