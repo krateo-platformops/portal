@@ -29,7 +29,7 @@ annotations:
   # selected row); a CRD without them refuses the widget.
   # 1.8.202 adds the Table cell field `secondaryVariant: chip` (the Tenants table's name with its namespace chip beside it, frontend #1036); a CRD
   # without it refuses the widget.
-  krateo.io/requires-frontend-crd: ">= 1.8.215"
+  krateo.io/requires-frontend-crd: ">= 1.8.214"
   # 1.8.176 writes the browser's time words: {count:today:<ISO>,...} (the Needs you card's "N new today", counted on the viewer's
   # own day) and {until:<ISO>|..} / {from:<ISO>|..} in text, colour and icon values (the trial strip's name, icon, colour and
   # sentence change at the deadline). Below it the card and the strip would show the tokens as written.
