@@ -13,6 +13,7 @@
       "app.dashboard.strip.title-reviews"
     ],
     "RESTAction/dashboard-guide": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -201,6 +202,9 @@
     },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"
+    },
+    "Paragraph/dashboard-fc-retry": {
+      "text": []
     },
     "Paragraph/dashboard-fc-said-title": {
       "text": "app.dashboard.first-composition.said-title"
