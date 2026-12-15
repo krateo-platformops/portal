@@ -12,3 +12,18 @@ namespace: krateo-compositions
 readerGroups:
   - admins
   - devs
+
+# @schema
+# description: The namespace the marketplace-page chart installs its page objects into: the composition page's Marketplace entry is a link only for a caller who may list the pages there (a SelfSubjectAccessReview as the caller). MUST match the marketplace-page chart's namespace. No schema default: the default lives here.
+# type: string
+# @schema
+marketplacePageNamespace: krateo-marketplace
+
+# @schema
+# description: Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
+# type: object
+# @schema
+marketplace:
+  source: configmap
+  configMapName: blueprints-catalog-index
+  liveIndex: true

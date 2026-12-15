@@ -1,7 +1,7 @@
 {{/* What a person does about why the composition is not Ready: the sentence core-provider words for the Ready reason
-     (portal.compositionFailure, compositionReasonAction). The condition's own message follows it, verbatim
-     (paragraph.composition-detail-ready-failure). A reason its table does not list has no sentence, and this is not mounted:
-     the message stands alone. */}}
+     (portal.compositionFailure, compositionReasonAction), in the viewer's language: the catalog's text for the (Ready, status, reason) the table lists, chosen by the key the table
+     names. A reason the catalog has no key for is the English fallback paragraph's (composition-detail-failure-fallback); a reason the table does not list has no sentence at all, and
+     neither is mounted. The condition's own message follows (paragraph.composition-detail-ready-failure). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,7 +18,8 @@ spec:
     text: ""
     strong: true
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .failure.sentence // "" }'
+    {{/* The literal beside the key stays empty: the English for a code the catalog has no key for is the fallback paragraph's, not this one's. */}}
+    - forPath: textKey
+      expression: '${ {{ include "portal.nextStepKeysDefs" . }} ((.failure.condition // {}) | compositionNextStepKey) // "" }'
   resourcesRefs:
     items: []

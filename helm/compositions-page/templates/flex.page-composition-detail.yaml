@@ -55,6 +55,7 @@ spec:
              [ { resourceRefId: "composition-detail-page-header" } ]
              + (if (.placement.show // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
              + [ { resourceRefId: "composition-detail-status-row" } ]
+             + (if (.upgrade.behind // false) then [ { resourceRefId: "composition-detail-upgrade" } ] else [] end)
              + (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end)
              + [ { resourceRefId: "composition-detail-tabs" } ]
            end }
@@ -71,6 +72,12 @@ spec:
         name: composition-detail-cluster-down
         namespace: {{ $.Values.namespace }}
         resource: alerts
+        verb: GET
+      - id: composition-detail-upgrade
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-upgrade
+        namespace: {{ $.Values.namespace }}
+        resource: cards
         verb: GET
       - id: composition-detail-access
         apiVersion: widgets.templates.krateo.io/v1beta1

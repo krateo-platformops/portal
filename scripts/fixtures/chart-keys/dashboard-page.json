@@ -138,5 +138,8 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard."
+  "keyPrefix": "app.dashboard.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

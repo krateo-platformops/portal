@@ -48,7 +48,7 @@ spec:
        derived from that read (N of M missing, % match, the rail, the counts, the problems) would be a statement about
        resources that are not where it looks. So none of them is drawn: the Resources tab says where they are. */}}
   - forPath: items
-    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((["submitted", "accepted", "installing", "converging", "failed"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $remote or $rollout then empty else "composition-detail-status-verdict" end), (if ($ph == "failed" and (.failure.sentence // "") != "") then "composition-detail-failure" else empty end), (if (($d | readyFailureLine) != "" and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error" else empty end), (if $remote then empty else ((if $rollout then empty else "list-composition-detail-rail" end), "list-composition-detail-problems") end), "composition-incidents" ] | map({resourceRefId: .}) }'
+    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} {{ include "portal.nextStepKeysDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((["submitted", "accepted", "installing", "converging", "failed", "ready"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $remote or $rollout then empty else "composition-detail-status-verdict" end), (if ($ph == "failed" and (.failure.sentence // "") != "") then "composition-detail-failure-label", (if (((.failure.condition // {}) | compositionNextStepKey) // "") != "" then "composition-detail-failure" else "composition-detail-failure-fallback" end) else empty end), (if (($d | readyFailureLine) != "" and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error-label", "composition-detail-install-error" else empty end), (if $ph == "failed" then "composition-detail-creates" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if $remote then empty else ((if $rollout then empty else "list-composition-detail-rail" end), "list-composition-detail-problems") end), "composition-incidents" ] | map({resourceRefId: .}) }'
   - forPath: extra
     expression: '${ (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Synced")) | .[0]) as $s | (($s.reason // "") == "ReconcilePaused" or ($s.reason // "") == "ReconcileGracefullyPaused") as $paused | (if $s == null then "Unknown" elif $paused then "Paused" elif $s.status == "True" then "Synced" else "NotSynced" end) as $base | if .workloadHealthy == false then ($base + " · Unhealthy") elif $base == "Synced" then "" else $base end }'
   - forPath: extraStatus
@@ -62,9 +62,33 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
+    - id: composition-detail-failure-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-failure-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-creates
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-creates
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-install-error-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-install-error-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: composition-detail-failure
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: composition-detail-failure
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-failure-fallback
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-failure-fallback
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

@@ -554,6 +554,13 @@ found_all = jq(found_prog, found_in)
 found_rows = [r for r in found_all if not r.get('_meta')]
 check('found: exactly one _meta row, carrying the composition and its status', [(r['_cn'], r['_cns'], r['_st']['workloadHealthy'], 'managed' in r['_st']) for r in found_all if r.get('_meta')],
       [('alerts-page', 'krateo-system', True, True)])
+# WHEN EACH STAGE FIRST HAPPENED rides on the _meta row, from the composition's own fields (core-provider); the newer two are absent on an older composition and stay empty.
+timed_in = {'found': {'items': [{'metadata': {'name': 'a', 'namespace': 'ns', 'creationTimestamp': '2026-12-03T10:12:00Z'},
+                                 'status': {'managed': [], 'firstInstalledTime': '2026-12-03T10:17:00Z', 'firstReadyTime': '2026-12-03T10:19:00Z'}}]},
+            'extras': {'name': 'a', 'namespace': 'ns'}}
+check('found: the stage times ride on the _meta row; one core-provider has not recorded is empty, never made up',
+      [r['_st']['times'] for r in jq(found_prog, timed_in) if r.get('_meta')],
+      [{'accepted': '2026-12-03T10:12:00Z', 'installing': '', 'installed': '2026-12-03T10:17:00Z', 'ready': '2026-12-03T10:19:00Z'}])
 check('found: child namespaces come from the path, not the composition',
       [(r['_name'], r['_rns'], r['_grp']) for r in found_rows],
       [('admins-read', 'krateo-alerts', 'rbac.authorization.k8s.io'),
@@ -705,7 +712,10 @@ PAUSED = [{'type': 'Ready', 'status': 'True', 'reason': 'ReconcilePaused', 'last
           {'type': 'Synced', 'status': 'False', 'reason': 'ReconcilePaused', 'lastTransitionTime': '2026-11-04T10:10:05Z'}]
 out, _ = one(unfetched('configmaps', 'core', conds_=PAUSED))
 check('the composition: Paused, since its pause', out.get('composition'), {'state': 'paused', 'stateLabel': 'Paused',
-      'pausedSince': '4 Nov 10:10 UTC', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
+      'pausedSince': '4 Nov 10:10 UTC', 'readySince': '', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
+out, _ = one(unfetched('configmaps', 'core', conds_=[{'type': 'Ready', 'status': 'True', 'reason': 'Available', 'lastTransitionTime': '2026-12-03T11:00:00Z'},
+                                                       {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]))
+check('the composition: Ready says since when (the Ready condition\'s own time); a paused one does not', out.get('composition', {}).get('readySince'), '2026-12-03T11:00:00Z')
 out, _ = one(unfetched('configmaps', 'core', conds_=[{'type': 'Ready', 'status': 'Unknown', 'reason': 'ZeroEvidence',
                                                        'message': 'Composition health is unknown: no child reports readiness'}]))
 check('the composition: Unknown (ZeroEvidence), its message', (out.get('composition', {}).get('state'), out.get('composition', {}).get('readyMessage')),
@@ -926,7 +936,8 @@ for label, st, want in [('no status.managed key (installing)', {'conditions': co
 _roll = jq(prog, {'found': [meta(conditions=conds(('Ready', 'False', 'Unavailable')), managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
 check('rollout: a failed reason carries the reason table sentence in failure', (_roll['failure']['reason'], bool(_roll['failure']['sentence'])), ('Unavailable', True))
 check('rollout: no composition read, none made up', jq(prog, {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'})['rollout'], None)
-with open(os.path.join(CHART, 'templates', 'restaction.composition-resources.yaml'), encoding='utf-8') as fh:
+# The classification moved to the shared define (_composition-resources.tpl); the comment travels with it.
+with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
 
 for f in failures:

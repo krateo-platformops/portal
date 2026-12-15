@@ -1,0 +1,17 @@
+{{/* Why the Approve button is disabled: this caller may not patch the blueprint's definition (a SelfSubjectAccessReview as the caller said no).
+     A sentence, not the apiserver's text. Mounted only then, so it is read by keyboard and screen reader where a tooltip would not be. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: You can't approve this upgrade, because it changes the blueprint, which your access doesn't allow. Ask someone who manages blueprints.
+    textKey: app.compositions.upgrade.denied
+    type: secondary
+  resourcesRefs:
+    items: []

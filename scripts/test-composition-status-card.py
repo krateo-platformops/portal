@@ -189,18 +189,52 @@ def main():
     base = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': ''}]}}, 'cluster': {'name': '', 'hub': True}}
     check('card, creating: the rollout block leads', ids(items, dict(base, rollout={'phase': 'converging'}))[0], 'rollout')
     check('card, creating: the match rail steps aside too (the resources bar says it), the problems stay', ('list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'converging'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'converging'}))), (False, True))
-    check('card, ready: the rail stays', 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), True)
+    check('card, ready: the rollout block (headline, evidence, bar, stages) leads and the rail steps aside, the problems stay', (ids(items, dict(base, rollout={'phase': 'ready'}))[0], 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'ready'}))), ('rollout', False, True))
+    check('card, paused: the rail stays', 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
     check('card, creating: the verdict line steps aside', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'converging'})), False)
-    check('card, ready: today\'s card, no rollout block, the verdict stays', ('rollout' in ids(items, dict(base, rollout={'phase': 'ready'})), 'status-verdict' in ids(items, dict(base, rollout={'phase': 'ready'}))), (False, True))
+    check('card, ready: the rollout block, the verdict line steps aside', ('rollout' in ids(items, dict(base, rollout={'phase': 'ready'})), 'status-verdict' in ids(items, dict(base, rollout={'phase': 'ready'}))), (True, False))
+    check('card, paused: the verdict line stays (it carries since when)', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
     check('card, paused: no rollout block', 'rollout' in ids(items, dict(base, rollout={'phase': 'paused'})), False)
     check('card, a remote composition: no rollout block (its children are not here)', 'rollout' in ids(items, dict(base, rollout={'phase': 'installing'}, cluster={'name': 'spoke', 'hub': False})), False)
-    check('card, failed with a sentence: the sentence leads the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:2], ['rollout', 'failure'])
+    check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.', 'condition': {'type': 'Ready', 'status': 'False', 'reason': 'InstallFailing'}}))[:3], ['rollout', 'failure-label', 'failure'])
     check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
+    check('card, failed: what the chart creates is said; not for a Ready or converging one', ('creates' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'x'})), 'creates' in ids(items, dict(base, rollout={'phase': 'ready'})),
+          'creates' in ids(items, dict(base, rollout={'phase': 'converging'}))), (True, False, False))
+    ck = lambda d: run(program(docs, 'Paragraph', 'composition-detail-creates', 'textKey'), d)  # noqa: E731
+    cp = lambda d: run(program(docs, 'Paragraph', 'composition-detail-creates', 'textParams'), d)  # noqa: E731
+    known = {'creates': {'known': True, 'total': 3, 'existing': 1, 'items': [{'count': 1, 'group': 'apps', 'kind': 'Deployment'}, {'count': 2, 'group': '', 'kind': 'Service'}]}}
+    check('creates: known says how many, how many exist, and the list; unknown says so and is never zero', (ck(known), cp(known), ck({'creates': {'known': False}}), cp({'creates': {'known': False}})),
+          ('app.compositions.creates.known', {'total': 3, 'existing': 1, 'list': '1 apps/Deployment, 2 Service'}, 'app.compositions.creates.unknown', {}))
     steps = program(docs, 'Steps', 'composition-detail-rollout-steps', 'items')
     cur = program(docs, 'Steps', 'composition-detail-rollout-steps', 'current')
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
               {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
     LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+    # STAGE TIMES (core-provider: creationTimestamp, firstInstallStartedTime, firstInstalledTime, firstReadyTime). A stage with a time says it as a token the browser
+    # writes; a finished stage with none (a composition older than the tracking) says "before tracking", never an invented time; the first stage is always dated.
+    T = '2026-12-03T10:12:00Z'
+    timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
+    got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
+    check('stage times: a dated stage carries its time as the item\'s `time` (the browser writes it, localized), and no description', [(g.get('time'), 'description' in g) for g in (got[0], got[2], got[3])],
+          [({'value': T, 'format': 'date'}, False), ({'value': '2026-12-03T10:17:00Z', 'format': 'date'}, False), ({'value': '2026-12-03T10:19:00Z', 'format': 'date'}, False)])
+    check('stage times: a finished stage with no time says before tracking, never a time', (got[1].get('descriptionKey'), got[1].get('description')), ('app.compositions.rollout.before-tracking', 'before tracking'))
+    check('stage times: a stage not reached has no line', 'descriptionKey' in run(steps, {'rollout': {'stages': [dict(STAGES[0], at=T), dict(STAGES[1], state='pending', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')], 'resources': None, 'lagging': None}})[1], False)
+    # core-provider #930's semantics: firstInstallStartedTime is stamped only on a true first install (never a retry), firstInstalledTime when an install succeeds (never an upgrade).
+    # So: Installed without Started is possible (the first attempt predates tracking); and in a rare crash window firstInstalledTime stays absent although the install succeeded.
+    desc = lambda stages: [(g.get('descriptionKey') or (g.get('time') or {}).get('value'), g.get('description')) for g in run(steps, {'rollout': {'stages': stages, 'resources': None, 'lagging': None}})]  # noqa: E731
+    BT = ('app.compositions.rollout.before-tracking', 'before tracking')
+    check('stage times: Installed with a time but no Started (the first attempt predates tracking): Installing reads before tracking, Installed its time',
+          desc([dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='pending', at='')])[1:3],
+          [BT, ('2026-12-03T10:17:00Z', None)])
+    check('stage times: the crash window (Ready, Installed done, firstInstalledTime never written): Installed reads before tracking, never not installed, and Ready keeps its time',
+          desc([dict(STAGES[0], at=T), dict(STAGES[1], at='2026-12-03T10:13:00Z'), dict(STAGES[2], at=''), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')])[2:4],
+          [BT, ('2026-12-03T10:19:00Z', None)])
+    check('stage times: an install still running has Started dated and nothing under Installed (not reached)',
+          [d[0] for d in desc([dict(STAGES[0], at=T), dict(STAGES[1], state='current', at='2026-12-03T10:13:00Z'), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])],
+          [T, '2026-12-03T10:13:00Z', None, None])
+    check('stage times: a failed install stage is not "before tracking" (it did not finish)', desc([dict(STAGES[0], at=T), dict(STAGES[1], state='failed', at=''), dict(STAGES[2], state='pending', at=''), dict(STAGES[3], state='pending', at='')])[1][0], None)
+    lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
+    check('stage times: the lagging workload line is not overwritten by a time', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
     check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
           ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),
@@ -217,17 +251,50 @@ def main():
     bar = lambda path, data: run(program(docs, 'Progress', 'composition-detail-rollout-resources', path), data)  # noqa: E731
     roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
     check('bar: the percent, active while converging, an exception when failed', (bar('percent', roll), bar('status', roll), bar('status', {'rollout': {'phase': 'failed'}})), (66, 'active', 'exception'))
+    check('bar: a full bar is a success bar, one tone: the active shimmer reads as a second colour at 100%', (bar('status', {'rollout': {'phase': 'ready', 'percent': 100}}), bar('status', {'rollout': {'phase': 'converging', 'percent': 99}})), ('success', 'active'))
+    edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
+    check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
-    check('the block: the calm headline, the steps, and the bar only when the counts are known', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-headline', 'composition-detail-rollout-steps', 'composition-detail-rollout-resources'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
+    check('the block: the calm headline, the bar only when the counts are known, then the stages', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
+          (['composition-detail-rollout-headline', 'composition-detail-rollout-resources', 'composition-detail-rollout-steps'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
+    # DET-1: the evidence line. 10 checked, 1 with no health signal (a Secret): 9 of 10 report, 9 healthy, the note names the 1.
+    ev = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-evidence', path), data)  # noqa: E731
+    ns = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-no-signal', path), data)  # noqa: E731
+    ready10 = {'rollout': {'phase': 'ready', 'percent': 100, 'resources': {'ready': 9, 'total': 10}}, 'total': 10, 'healthyCount': 9, 'noReadinessCount': 1}
+    check('evidence: 9 of 10 report their health, 9 healthy', (ev('textKey', ready10), ev('textParams', ready10)), ('app.compositions.status.evidence', {'evaluated': 9, 'total': 10, 'healthy': 9}))
+    check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
+    check('the block, ready with a resource that has no signal: headline, evidence, note, bar, stages', [i['resourceRefId'].removeprefix('composition-detail-') for i in run(flex, ready10)],
+          ['rollout-headline', 'status-evidence', 'status-no-signal', 'rollout-resources', 'rollout-steps'])
+    check('the block, ready, every resource evaluated: no no-signal note', 'composition-detail-status-no-signal' in [i['resourceRefId'] for i in run(flex, dict(ready10, noReadinessCount=0, healthyCount=10))], False)
+    check('the block, converging with counts: the evidence line is there too', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], True)
+    check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)
     hl = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', path), data)  # noqa: E731
+    # DET-1 item: a Ready composition's headline says since when, by time tokens the browser writes (never an age computed here).
+    hlk = lambda data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', 'textKey'), data)  # noqa: E731
+    hlp = lambda data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', 'textParams'), data)  # noqa: E731
+    since = '2026-12-03T11:00:00Z'
+    ready_h = {'rollout': {'headlineKey': 'app.compositions.rollout.ready', 'headlineParams': {}}, 'composition': {'readySince': since}}
+    check('headline: Ready since a time says so, as tokens', (hlk(ready_h), hlp(ready_h)), ('app.compositions.rollout.ready-since', {'since': '{date:' + since + '}', 'age': '{age:' + since + '}'}))
+    check('headline: Ready with no known time is the plain word', hlk(dict(ready_h, composition={'readySince': ''})), 'app.compositions.rollout.ready')
+    check('headline: a degraded or converging one keeps its own words, never "running since"', hlk(dict(ready_h, rollout={'headlineKey': 'app.compositions.rollout.ready-degraded', 'headlineParams': {}})), 'app.compositions.rollout.ready-degraded')
     check('headline: a catalog message with its counts, in the secondary tone', (hl('textKey', {'rollout': {'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'headlineParams': {'ready': 1, 'total': 2}}}),
           next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging', {'ready': 1, 'total': 2}, 'secondary'))
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
     ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
-    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['failure', 'ready-failure'])
-    check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
+    cond = lambda reason: {'type': 'Ready', 'status': 'False', 'reason': reason}
+    failed = lambda reason: [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'}, failure={'sentence': 'Wait.', 'condition': cond(reason)})) if i in ('failure', 'failure-fallback', 'ready-failure')]
+    check('card, failed, a reason the catalog keys: the keyed sentence and the message', failed('InstallFailing'), ['failure', 'ready-failure'])
+    check('card, failed, a reason the catalog has no key for: the English fallback and the message, never the keyed one', failed('ARejectionFromANewerCoreProvider'), ['failure-fallback', 'ready-failure'])
+    check('the keyed paragraph names the catalog key of the (Ready, status, reason) and keeps its literal empty',
+          (run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': cond('InstallFailing')}}),
+           run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': cond('ARejectionFromANewerCoreProvider')}}),
+           next(d for d in docs if d['metadata']['name'] == 'composition-detail-failure')['spec']['widgetData']['text']),
+          ('app.compositions.next-step.ready-false-installfailing', '', ''))
+    check('the same code under another condition is another key (the table is keyed on kind, type, status and reason)',
+          run(program(docs, 'Paragraph', 'composition-detail-failure', 'textKey'), {'failure': {'condition': {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}}}),
+          'app.compositions.next-step.synced-false-reconcileerror')
+    check('the fallback paragraph is core-provider\'s sentence', run(program(docs, 'Paragraph', 'composition-detail-failure-fallback', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
 
     print(f'composition status card: {bad} failure(s)')
     return 1 if bad else 0

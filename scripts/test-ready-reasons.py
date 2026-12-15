@@ -51,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PAGEHEADER = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'pageheader.composition-detail.yaml')
 RESOURCES = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'restaction.composition-resources.yaml')
+RESOURCES_SHARED = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-resources.tpl')
 DEFS = os.path.join(REPO, 'helm', 'portal', 'templates', '_ready-reasons.tpl')
 STATE = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-state.tpl')
 JQ = os.environ.get('JQ', 'jq')
@@ -232,6 +233,22 @@ def check_actions(defs, tables):
     return out
 
 
+def check_next_step_keys(tables):
+    """compositionNextStepKey (the compositions page's catalog key of a next step): every listed composition reason with an action reads
+    app.compositions.next-step.<type>-<status>-<reason>, lowercased; one with no action, an unlisted reason and an unlisted condition read null."""
+    text = read(os.path.join(REPO, 'helm', 'compositions-page', 'templates', '_reason-next-step-keys.tpl'))
+    defs = text.split('{{- define "portal.nextStepKeysDefs" -}}\n', 1)[1].rsplit('\n{{- end -}}', 1)[0]
+    cases = []
+    for e in tables[gen.COMPOSITION]['reasons']:
+        if e['reason'] is None:
+            continue
+        want = ('app.compositions.next-step.' + '-'.join(x.lower() for x in (e['condition'], e['status'], e['reason']))) if e.get('action') else None
+        cases.append(({'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, want))
+    cases += [({'type': 'Ready', 'status': 'False', 'reason': 'ANewerCoreProviderReason2028'}, None), ({'type': 'NoSuchCondition2028', 'status': 'False', 'reason': 'X'}, None), ({}, None)]
+    got = run_jq(f'{defs} [ .[] | compositionNextStepKey ]', [c for c, _ in cases])
+    return [f'next-step key of {c}: got {g}, want {w}' for (c, w), g in zip(cases, got) if g != w]
+
+
 def controls(doc, named):
     """Each mutant of the JSON must be caught. The definitions they are checked against are built from
     the JSON itself, and each mutant picks an entry the JSON has, so the controls mean the same whatever
@@ -331,8 +348,9 @@ def main():
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
     failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS))) + check_pinned(doc, read(DEFS))
                 + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
-                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, '')})
-                + check_actions(actions_defs, tables))
+                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, ''),
+                                                      '_composition-resources.tpl': read(RESOURCES_SHARED).replace(RUNTIME_ARM, '')})
+                + check_actions(actions_defs, tables) + check_next_step_keys(tables))
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

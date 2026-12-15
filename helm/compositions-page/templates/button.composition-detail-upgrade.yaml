@@ -1,0 +1,60 @@
+{{/* "Approve upgrade to <version>": annotates the COMPOSITION DEFINITION krateo.io/upgrade-to-version with the version it serves, which is how core-provider
+     is told to migrate the compositions of a blueprint whose upgrade policy is Manual (MigrationApproved). It is the definition that is patched, so every
+     composition of the blueprint moves, not only this one, and the card says so. Whether this caller may patch the definition is the apiserver's answer,
+     shown as the action's refusal, never decided here. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-button
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Approve the upgrade
+    labelKey: app.compositions.upgrade.button
+    icon: fa-arrow-up
+    type: primary
+    size: middle
+    clickActionId: upgrade-composition
+    actions:
+      rest:
+        - id: upgrade-composition
+          type: rest
+          resourceRefId: upgrade-composition-target
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Upgrade approved
+          successMessageKey: app.compositions.upgrade.approved-done
+          payload:
+            metadata:
+              annotations:
+                krateo.io/upgrade-to-version: ""
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { target: (.upgrade.target // "") } }'
+    {{/* A caller who may not patch the definition gets the button disabled (the reason is the paragraph above it, in the card, so it is read by
+         keyboard and screen reader too); a gate that could not be evaluated keeps the button, and the apiserver's refusal is the answer. */}}
+    - forPath: disabled
+      expression: '${ .upgrade.mayApprove == false }'
+    - forPath: actions
+      expression: '${ (.upgrade.target // "") as $v | (.upgrade.cd.name // "") as $bp | { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade approved", successMessageKey: "app.compositions.upgrade.approved-done", payload: { metadata: { annotations: { "krateo.io/upgrade-to-version": $v } } }, loading: { display: true },
+        confirmation: { title: ("Approve the upgrade of " + $bp + " to " + $v + "?"), titleKey: "app.compositions.upgrade.confirm-title", titleParams: { blueprint: $bp, target: $v },
+                        message: ("This moves every composition of " + $bp + " to " + $v + ", not only this one. " + ((.upgrade.moves // 0) | tostring) + " you can see will move."), messageKey: "app.compositions.upgrade.confirm-message", messageParams: { blueprint: $bp, target: $v, count: (.upgrade.moves // 0) },
+                        typeToConfirm: { value: $bp }, okLabel: "Approve", okLabelKey: "app.compositions.upgrade.confirm-ok" } } ] } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: upgrade-composition-target
+        apiVersion: ${ .upgrade.cd.apiVersion }
+        resource: ${ .upgrade.cd.resource }
+        name: ${ .upgrade.cd.name }
+        namespace: ${ .upgrade.cd.namespace }
+        verb: PATCH
