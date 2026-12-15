@@ -83,6 +83,7 @@
     ],
     "RESTAction/clusters-list": [
       "app.clusters.card.meta",
+      "app.clusters.longest.why",
       "app.clusters.step.api-address",
       "app.clusters.step.authorized-networks",
       "app.clusters.step.credential-not-expired",

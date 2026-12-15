@@ -499,5 +499,9 @@ spec:
                               why: ((if .downSince != "" then "Down for {age:" + .downSince + "}"
                                      elif .probed != "" then "Last probe {ago:" + .probed + "}"
                                      else "No probe recorded" end)
-                                    + (if .compositionCount != null and .compositionCount > 0 then " · " + n(.compositionCount; "composition"; "compositions") + " on it" else "" end)) }))
+                                    + (if .compositionCount != null and .compositionCount > 0 then " · " + n(.compositionCount; "composition"; "compositions") + " on it" else "" end)) ,
+                                whyKey: "app.clusters.longest.why",
+                                whyParams: { state: (if .downSince != "" then "down" elif .probed != "" then "probe" else "none" end),
+                                             since: (if .downSince != "" then ("{age:" + .downSince + "}") elif .probed != "" then ("{ago:" + .probed + "}") else "" end),
+                                             count: (if .compositionCount != null and .compositionCount > 0 then .compositionCount else 0 end) } }))
       }

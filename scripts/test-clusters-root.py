@@ -331,7 +331,8 @@ def check_mixed_health(chart):
            [(s['title'], s['color'], s['highlight']) for s in out['stats']],
            [('Needs attention', '', False), ('Down', 'red', True), ('Unknown', '', False), ('Healthy', '', False), ('Compositions remote', 'orange', True)])
     expect(f, 'Down longest: how long, and how many compositions are on it', out['downLongest'],
-           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it'}])
+           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it',
+             'whyKey': 'app.clusters.longest.why', 'whyParams': {'state': 'down', 'since': '{age:' + ts(14 * 60) + '}', 'count': 3}}])
     # Nothing down: zeros are neutral and plain, the figure says none.
     calm = [target('a', 'Healthy', 'v1.36.0', probed_ago=10), target('b', 'Healthy', 'v1.37.1', probed_ago=20)]
     o, _ = run(chart, calm, [], {}, {'health': 'all'})
