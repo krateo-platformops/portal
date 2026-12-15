@@ -44,6 +44,25 @@ spec:
            row's text (frontend Listy highlightTerm). Plain text, never a pattern. */}}
       highlightTerm: '{term}'
       highlightSlots: [primaryText]
+      {{/* A composition's state, when it is not Ready (exception-only), as a second pill beside the type pill, in the colour
+           of the row's dot. A row with no state shows one pill. */}}
+      extraTag:
+        text: '{state}'
+        color:
+          value: '{tone}'
+          map:
+            failed: red
+            degraded: orange
+            drift: orange
+            paused: gray
+            unknown: gray
+            pending: blue
+          default: gray
+      {{/* A blueprint that is only in the catalog and that the caller may open: a link at the row's right-hand end to
+           the Marketplace, where it is installed. Drawn only where `url` resolves, which is that hit alone. */}}
+      linkText: Open in Marketplace →
+      linkTextKey: app.search.row.open-marketplace
+      linkTo: '{url}'
       navigateTo: '{link}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same

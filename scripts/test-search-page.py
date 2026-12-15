@@ -212,6 +212,11 @@ def main():
     check('no chips when nothing matched', run(q='zzq')['chips'], [])
     check('every row carries its type word and key for the pill', sorted({(i['label'], i['labelKey']) for i in out['items']}),
           [('Blueprint', 'app.search.type.blueprint'), ('Cluster', 'app.search.type.cluster'), ('Composition', 'app.search.type.composition'), ('Incident', 'app.search.type.incident')])
+    check('a composition that is not Ready carries its state for the second pill; a Ready one carries none', sorted({(i['state'], i['tone']) for i in jq(flt, dict(base, comps=[comp, dict(comp, name='payments-bad', conditions=[{'type': 'Ready', 'status': 'False', 'reason': 'InstallFailing'}])], **everything))[0]['items'] if i['type'] == 'composition'}), [('', 'healthy'), ('NotReady', 'failed')])
+    check('only a not-installed blueprint the caller may open carries a link of its own (url)', {i['title']: i.get('url', '') for i in out['items']}.get('paypal-checkout') == '/marketplace?q=paypal-checkout&spotlight=paypal-checkout' and all(not i.get('url') for i in out['items'] if i['title'] != 'paypal-checkout'), True)
+    check('and not for a caller who may not open the Marketplace', [i['url'] for i in jq(flt, dict(base, **tenant))[0]['items'] if i['title'] == 'paypal-checkout'], [''])
+    tmpl = row['spec']['widgetData']['itemTemplate']
+    check('the rows draw the state pill and the Marketplace link', (tmpl['extraTag']['text'], tmpl['linkTo'], tmpl['linkTextKey']), ('{state}', '{url}', 'app.search.row.open-marketplace'))
     check('a row no longer repeats the type in its subtitle', [i['subtitle'] for i in out['items'] if i['type'] in ('cluster', 'incident')], ['krateo-clusters', 'krateo-system'])
     check('the header counts all matches, whatever the chip', jq(expr(hdr, 'counter'), sel), [5])
     rank = jq(flt, dict(base, q='pa', **everything, comps=[dict(comp, name='zz-pa'), dict(comp, name='pa'), dict(comp, name='pay-1'), dict(comp, name='xpay')]))[0]['items']

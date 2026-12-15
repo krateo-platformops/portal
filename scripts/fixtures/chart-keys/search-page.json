@@ -12,7 +12,6 @@
       "app.search.row.installed-version",
       "app.search.row.no-access",
       "app.search.row.place",
-      "app.search.row.place-state",
       "app.search.type.blueprint",
       "app.search.type.cluster",
       "app.search.type.composition",
@@ -25,6 +24,9 @@
     },
     "Button/search-clear": {
       "label": "app.search.no-results.clear"
+    },
+    "Listy/search-results": {
+      "itemTemplate.linkText": "app.search.row.open-marketplace"
     },
     "PageHeader/search-page-header": {
       "subtitle": [
