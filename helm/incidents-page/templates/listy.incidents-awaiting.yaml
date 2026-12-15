@@ -3,7 +3,7 @@
      OpensIncidents condition (a metric or value Alert opens no incidents, a counting Alert has not
      opened one yet, listed first). A row's own click and its first button, "Open alert", open the alert's
      page ({alertRoute}), which needs nothing but the page; the second, "Investigate", opens the Agentiko rail
-     seeded to investigate that alert ({askHref}), where an unlicensed portal answers with its licence panel.
+     seeded to investigate that alert ({askHref}); it is drawn as the Agentiko entry point, locked when the agent is off.
      Neither is the primary: the list is a choice between two ways in. With the alerts unread, the header says so instead of an empty list. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -38,6 +38,9 @@ spec:
         - actionId: investigate
           label: Investigate →
           labelKey: app.incidents.awaiting.action-investigate
+          {{/* Drawn as the Agentiko entry point, like the Ask Agentiko button: locked, with a reason a keyboard reaches, when the agent
+               is not licensed or not reachable (frontend A12, #1242). */}}
+          intent: agentiko
           type: default
     actions:
       navigate:
