@@ -27,6 +27,15 @@
       "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/fleet-rollout-formdef": [
+      "app.blueprints.fleet.field-chart-description",
+      "app.blueprints.fleet.field-chart-repo",
+      "app.blueprints.fleet.field-chart-title",
+      "app.blueprints.fleet.field-chart-url",
+      "app.blueprints.fleet.field-chart-version",
+      "app.blueprints.fleet.field-clusters-description",
+      "app.blueprints.fleet.field-clusters-title",
+      "app.blueprints.fleet.field-name-description",
+      "app.blueprints.fleet.field-name-title",
       "app.blueprints.fleet.notice-body-one",
       "app.blueprints.fleet.notice-body-two",
       "app.blueprints.fleet.notice-title",

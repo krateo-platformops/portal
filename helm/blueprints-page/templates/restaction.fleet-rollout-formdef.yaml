@@ -97,11 +97,15 @@ spec:
             name: {
               type: "string",
               title: "Name prefix",
-              description: "Each definition is named <prefix>-<cluster>; the hub is named <prefix>-hub."
+              titleKey: "app.blueprints.fleet.field-name-title",
+              description: "Each definition is named <prefix>-<cluster>; the hub is named <prefix>-hub.",
+              descriptionKey: "app.blueprints.fleet.field-name-description",
+              descriptionParams: { pattern: "<prefix>-<cluster>", hubPattern: "<prefix>-hub" }
             },
             clusters: {
               type: "array",
               title: "Target clusters",
+              titleKey: "app.blueprints.fleet.field-clusters-title",
               description: (
                 (if $originRemote then "" else "This blueprint already runs on this platform. " end)
                 + (if ($choice.allowed | length) == 0
@@ -109,16 +113,20 @@ spec:
                  else "" end)
                 + "Only clusters in {{ $.Release.Namespace }} that can take a deployment are listed."
               ),
+              descriptionKey: "app.blueprints.fleet.field-clusters-description",
+              descriptionParams: { ns: "{{ $.Release.Namespace }}", local: (if $originRemote then "no" else "yes" end), none: (if ($choice.allowed | length) == 0 then "yes" else "no" end) },
               items: { type: "string", enum: $clusterEnum }
             },
             chart: {
               type: "object",
               title: "Chart",
+              titleKey: "app.blueprints.fleet.field-chart-title",
               description: "Copied from this blueprint with its upgrade policy and controller settings.",
+              descriptionKey: "app.blueprints.fleet.field-chart-description",
               properties: {
-                url:     { type: "string", title: "Chart URL" },
-                repo:    { type: "string", title: "Chart repo" },
-                version: { type: "string", title: "Chart version" }
+                url:     { type: "string", title: "Chart URL", titleKey: "app.blueprints.fleet.field-chart-url" },
+                repo:    { type: "string", title: "Chart repo", titleKey: "app.blueprints.fleet.field-chart-repo" },
+                version: { type: "string", title: "Chart version", titleKey: "app.blueprints.fleet.field-chart-version" }
               }
             }
           }

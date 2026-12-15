@@ -183,6 +183,12 @@ def check_fleet_offers_only_what_can_take_a_deployment(chart):
             ('app.shared.target-health.why-below-version', {'name': 'lab-35', 'version': 'v1.35.5'}),
             ('app.shared.target-health.why-below', {'name': 'lab-reason'}),
             ('app.shared.target-health.why-down', {'name': 'prod-us', 'hasReason': 'yes', 'reasonCode': 'Unreachable', 'reasonText': 'Unreachable'})]))
+    props = out['schemaSpec']['properties']
+    expect(f, 'every field of the form names its title and help as catalog keys', (props['name']['titleKey'], props['name']['descriptionKey'], props['clusters']['titleKey'], props['clusters']['descriptionKey'],
+           props['chart']['titleKey'], props['chart']['descriptionKey'], [props['chart']['properties'][k]['titleKey'] for k in ('url', 'repo', 'version')]),
+           ('app.blueprints.fleet.field-name-title', 'app.blueprints.fleet.field-name-description', 'app.blueprints.fleet.field-clusters-title', 'app.blueprints.fleet.field-clusters-description',
+            'app.blueprints.fleet.field-chart-title', 'app.blueprints.fleet.field-chart-description', ['app.blueprints.fleet.field-chart-url', 'app.blueprints.fleet.field-chart-repo', 'app.blueprints.fleet.field-chart-version']))
+    expect(f, 'the clusters help says, as params, whether the blueprint already runs here and whether no cluster can take a deployment', (props['clusters']['descriptionParams']['local'], props['clusters']['descriptionParams']['none']), ('no', 'no'))
     last_notice = out['notices'][-1]
     expect(f, 'the confirm copy is keyed too', (last_notice['titleKey'], [p['textKey'] for p in last_notice['paragraphs']]),
            ('app.blueprints.fleet.notice-title', ['app.blueprints.fleet.notice-body-one', 'app.blueprints.fleet.notice-body-two']))
