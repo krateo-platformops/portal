@@ -14,16 +14,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: warning
-    title: This could not be read right now
+    titleKey: app.observability.trace-state.title
+    title: This trace can't be read right now
     subTitle: Try again, or use one of the links below.
   widgetDataTemplate:
-  - forPath: status
-    expression: '${ if (.state // "") == "missing" or (.state // "") == "invalid" then "info" else "warning" end }'
-  - forPath: titleKey
-    expression: >-
-      ${ ({ "missing": "app.observability.trace-state.missing-title", "invalid": "app.observability.trace-state.missing-title" }[.state // ""]) // "app.observability.trace-state.title" }
   - forPath: subTitleKey
     expression: >-
-      ${ { "failed-denied": "app.observability.trace-state.denied", "failed-unreachable": "app.observability.trace-state.unreachable", "failed-unexpected": "app.observability.trace-state.unexpected", "missing": "app.observability.trace-state.missing", "invalid": "app.observability.trace-state.invalid" }[.state // ""] // "" }
+      ${ { "failed-denied": "app.observability.trace-state.denied", "failed-unreachable": "app.observability.trace-state.unreachable", "failed-unexpected": "app.observability.trace-state.unexpected" }[.state // ""] // "" }
   resourcesRefs:
     items: []

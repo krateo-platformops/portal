@@ -866,8 +866,8 @@ def check_surface_states(c, docs):
            ('', ['component-detail-page-header', 'component-detail-actions', 'component-detail-grid']))
     _, _, gone = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {}, 'pods': {'items': []}, 'events': {'items': []}})
     expect(f, 'component: a Deployment that does not exist', (gone['state'], items(c, 'Flex', 'page-component-detail', gone, {'name': 'nope'}),
-                                                             wd(c, 'Result', 'obs-component-unavailable', gone)['titleKey'], wd(c, 'Result', 'obs-component-unavailable', gone)['status']),
-           ('missing', ['obs-component-unavailable', 'obs-state-actions-component'], 'app.observability.component-state.missing-title', 'info'))
+                                                             wd(c, 'Result', 'obs-component-missing', gone)['title'], wd(c, 'Result', 'obs-component-missing', gone)['status']),
+           ('missing', ['obs-component-missing', 'obs-state-actions-component'], "This component doesn't exist", 'info'))
     _, _, nf = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {'__status__': {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'deployments.apps "nope" not found'}}, 'pods': {'items': []}, 'events': {'items': []}})
     expect(f, 'component: the apiserver answering 404 is a Deployment that does not exist, not a failed read', nf['state'], 'missing')
     _, _, nope = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}, 'pods': {'items': []}, 'events': {'items': []}})
@@ -880,7 +880,7 @@ def check_surface_states(c, docs):
     _, _, badid = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': 'not-a-trace'}, {})
     _, _, down = gates.resolve(c.get('RESTAction', 'obs-trace-detail'), {'traceId': tid}, {'spans': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}})
     expect(f, 'trace: no span, not an id, a failed read', (none['state'], badid['state'], down['state']), ('missing', 'invalid', 'failed-unreachable'))
-    expect(f, 'trace: the page shows the state instead of the grid', items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), ['obs-trace-unavailable', 'obs-state-actions-trace'])
+    expect(f, 'trace: the page shows the state instead of the grid', (items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), items(c, 'Flex', 'page-trace-detail', badid, {'traceId': 'x'}), items(c, 'Flex', 'page-trace-detail', down, {'traceId': tid})), (['obs-trace-missing', 'obs-state-actions-trace'], ['obs-trace-invalid', 'obs-state-actions-trace'], ['obs-trace-unavailable', 'obs-state-actions-trace']))
     # the actions rows
     expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko'])
     expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-back-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])

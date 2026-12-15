@@ -14,7 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: warning
-    title: This could not be read right now
+    title: The SLOs can't be read right now
     subTitle: Try again, or use one of the links below.
   widgetDataTemplate:
   - forPath: status

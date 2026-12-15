@@ -36,9 +36,21 @@ spec:
   widgetDataTemplate:
     {{/* A trace that could not be read, is not a trace id, or has no span in the store is said, with the way forward. */}}
     - forPath: items
-      expression: '${ if (.state // "") == "" then [ { resourceRefId: "trace-detail-page-header" }, { resourceRefId: "trace-detail-grid" } ] else [ { resourceRefId: "obs-trace-unavailable" }, { resourceRefId: "obs-state-actions-trace" } ] end }'
+      expression: '${ if (.state // "") == "" then [ { resourceRefId: "trace-detail-page-header" }, { resourceRefId: "trace-detail-grid" } ] else [ { resourceRefId: ({ "missing": "obs-trace-missing", "invalid": "obs-trace-invalid" }[.state] // "obs-trace-unavailable") }, { resourceRefId: "obs-state-actions-trace" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-trace-missing
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-trace-missing
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: obs-trace-invalid
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-trace-invalid
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
       - id: obs-trace-unavailable
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: obs-trace-unavailable

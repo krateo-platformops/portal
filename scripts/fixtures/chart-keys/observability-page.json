@@ -303,17 +303,17 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Result/obs-component-missing": {
+          "subTitle": "app.observability.component-state.missing",
+          "title": "app.observability.component-state.missing-title"
+        },
         "Result/obs-component-unavailable": {
           "subTitle": [
             "app.observability.component-state.denied",
-            "app.observability.component-state.missing",
             "app.observability.component-state.unexpected",
             "app.observability.component-state.unreachable"
           ],
-          "title": [
-            "app.observability.component-state.missing-title",
-            "app.observability.component-state.title"
-          ]
+          "title": "app.observability.component-state.title"
         },
         "Result/obs-components-unavailable": {
           "subTitle": [
@@ -349,18 +349,21 @@
           ],
           "title": "app.observability.telemetry-state.title"
         },
+        "Result/obs-trace-invalid": {
+          "subTitle": "app.observability.trace-state.invalid",
+          "title": "app.observability.trace-state.missing-title"
+        },
+        "Result/obs-trace-missing": {
+          "subTitle": "app.observability.trace-state.missing",
+          "title": "app.observability.trace-state.missing-title"
+        },
         "Result/obs-trace-unavailable": {
           "subTitle": [
             "app.observability.trace-state.denied",
-            "app.observability.trace-state.invalid",
-            "app.observability.trace-state.missing",
             "app.observability.trace-state.unexpected",
             "app.observability.trace-state.unreachable"
           ],
-          "title": [
-            "app.observability.trace-state.missing-title",
-            "app.observability.trace-state.title"
-          ]
+          "title": "app.observability.trace-state.title"
         },
         "Result/obs-traces-unavailable": {
           "subTitle": [
@@ -863,17 +866,17 @@
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
         },
+        "Result/obs-component-missing": {
+          "subTitle": "app.observability.component-state.missing",
+          "title": "app.observability.component-state.missing-title"
+        },
         "Result/obs-component-unavailable": {
           "subTitle": [
             "app.observability.component-state.denied",
-            "app.observability.component-state.missing",
             "app.observability.component-state.unexpected",
             "app.observability.component-state.unreachable"
           ],
-          "title": [
-            "app.observability.component-state.missing-title",
-            "app.observability.component-state.title"
-          ]
+          "title": "app.observability.component-state.title"
         },
         "Result/obs-components-unavailable": {
           "subTitle": [
@@ -923,18 +926,21 @@
           ],
           "title": "app.observability.telemetry-state.title"
         },
+        "Result/obs-trace-invalid": {
+          "subTitle": "app.observability.trace-state.invalid",
+          "title": "app.observability.trace-state.missing-title"
+        },
+        "Result/obs-trace-missing": {
+          "subTitle": "app.observability.trace-state.missing",
+          "title": "app.observability.trace-state.missing-title"
+        },
         "Result/obs-trace-unavailable": {
           "subTitle": [
             "app.observability.trace-state.denied",
-            "app.observability.trace-state.invalid",
-            "app.observability.trace-state.missing",
             "app.observability.trace-state.unexpected",
             "app.observability.trace-state.unreachable"
           ],
-          "title": [
-            "app.observability.trace-state.missing-title",
-            "app.observability.trace-state.title"
-          ]
+          "title": "app.observability.trace-state.title"
         },
         "Result/obs-traces-unavailable": {
           "subTitle": [

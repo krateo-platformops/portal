@@ -44,9 +44,15 @@ spec:
   widgetDataTemplate:
     {{/* A Deployment that could not be read, or that does not exist, is said, with the way forward, instead of a page of empty cards. */}}
     - forPath: items
-      expression: '${ if (.state // "") == "" then [ { resourceRefId: "component-detail-page-header" }, { resourceRefId: "component-detail-actions" }, { resourceRefId: "component-detail-grid" } ] else [ { resourceRefId: "obs-component-unavailable" }, { resourceRefId: "obs-state-actions-component" } ] end }'
+      expression: '${ if (.state // "") == "" then [ { resourceRefId: "component-detail-page-header" }, { resourceRefId: "component-detail-actions" }, { resourceRefId: "component-detail-grid" } ] else [ { resourceRefId: (if (.state // "") == "missing" then "obs-component-missing" else "obs-component-unavailable" end) }, { resourceRefId: "obs-state-actions-component" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-component-missing
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-component-missing
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
       - id: obs-component-unavailable
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: obs-component-unavailable
