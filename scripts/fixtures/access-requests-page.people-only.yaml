@@ -439,7 +439,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName]
+  keyExtras: [reviewName, pq, status]
   widgetData:
     allowedResources:
     - buttons
@@ -468,7 +468,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName]
+  keyExtras: [reviewName, pq, status]
   widgetData:
     allowedResources:
     - buttons
