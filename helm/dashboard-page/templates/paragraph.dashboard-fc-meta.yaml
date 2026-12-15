@@ -12,10 +12,11 @@ spec:
     name: dashboard-guide
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Composition
+    textKey: app.dashboard.fc.meta
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ ((.first.kind // "") + " · " + (.first.ns // "") + (if (.first.ts // "") != "" then " · created {ago:" + .first.ts + "}" else "" end)) }'
+  - forPath: textParams
+    expression: '${ { kind: (.first.kind // ""), namespace: (.first.ns // ""), hasWhen: (if (.first.ts // "") != "" then "yes" else "no" end), when: (if (.first.ts // "") != "" then "{ago:" + .first.ts + "}" else "" end) } }'
   resourcesRefs:
     items: []
