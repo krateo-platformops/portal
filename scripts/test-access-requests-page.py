@@ -396,7 +396,7 @@ REVIEW_BUTTONS = ('approve', 'new-trial', 'standard')
 REVIEW_ACTIONS = REVIEW_BUTTONS + ('reject',)
 DRAWER_WIDGETS = [('Card', 'access-request-review'), ('Paragraph', 'access-request-review-gone'), ('Paragraph', 'access-request-review-name'), ('Paragraph', 'access-request-review-email'),
                   ('Descriptions', 'access-request-review-facts'), ('Paragraph', 'access-request-review-use-case-title'), ('Paragraph', 'access-request-review-use-case'),
-                  ('Alert', 'access-request-review-prior'), ('Flex', 'access-request-review-actions')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS] + [('Form', 'access-request-review-reject')]
+                  ('Alert', 'access-request-review-prior'), ('Flex', 'access-request-review-actions'), ('Flex', 'access-request-review-choices')] + [('Button', f'access-request-review-{k}') for k in REVIEW_BUTTONS] + [('Form', 'access-request-review-reject')]
 
 
 def button_action(key):
@@ -484,7 +484,7 @@ def check_review_panel_content():
            ['access-request-review-name', 'access-request-review-email', 'access-request-review-facts', 'access-request-review-use-case-title', 'access-request-review-use-case', 'access-request-review-actions', 'access-request-review-reject'])
     expect(f, 'an expired trial adds the sentence that says a choice is part of approving, before the decisions', [i['resourceRefId'] for i in card(choice)['items']],
            ['access-request-review-name', 'access-request-review-email', 'access-request-review-facts', 'access-request-review-use-case-title', 'access-request-review-use-case', 'access-request-review-prior',
-            'access-request-review-actions', 'access-request-review-reject'])
+            'access-request-review-choices', 'access-request-review-reject'])
     expect(f, 'a request no longer waiting is one line and no decision', [i['resourceRefId'] for i in card(gone)['items']], ['access-request-review-gone'])
     allowed = set(CHART.get('Card', 'access-request-review')['spec']['widgetData']['allowedResources'])
     refs = {r['id']: r['resource'] for r in CHART.get('Card', 'access-request-review')['spec']['resourcesRefs']['items']}
@@ -505,13 +505,14 @@ def check_review_panel_content():
     expect(f, 'no use case is a dash', uc(review_of([req('ar-43', 'none', '2026-12-01T00:00:00Z', use_case='')], 'ar-43')), '—')
     note = tbi.resolved_widget(CHART, 'Alert', 'access-request-review-prior', choice, {'reviewName': 'x'}, 'prior note')['spec']['widgetData']
     expect(f, 'the choice sentence is a catalog message that takes the day the trial expired as its argument', (note['titleParams'], note['titleKey'], note['type']),
-           ({'date': '2026-12-01'}, 'app.access-requests.review.prior-trial-note', 'warning'))
-    flex = lambda rv: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Flex', 'access-request-review-actions', rv, {'reviewName': 'x'}, 'review actions')['spec']['widgetData']['items']]
-    expect(f, 'a plain request is approved with Approve (Reject is the form under it)', flex(plain), ['access-request-review-approve'])
-    expect(f, 'one with an expired trial with New trial or Standard plan', flex(choice),
-           ['access-request-review-new-trial', 'access-request-review-standard'])
-    expect(f, 'every decision the flex can offer is a ref of the flex', sorted(r['id'] for r in CHART.get('Flex', 'access-request-review-actions')['spec']['resourcesRefs']['items']),
-           sorted(f'access-request-review-{k}' for k in REVIEW_BUTTONS))
+           ({'date': '{date:2026-12-01T10:00:00Z}'}, 'app.access-requests.review.prior-trial-note', 'warning'))
+    flex = lambda name: [i['resourceRefId'] for i in CHART.get('Flex', name)['spec']['widgetData']['items']]
+    expect(f, 'a plain request is approved with Approve (Reject is the form under it)', flex('access-request-review-actions'), ['access-request-review-approve'])
+    expect(f, 'one with an expired trial with New trial or Standard plan', flex('access-request-review-choices'), ['access-request-review-new-trial', 'access-request-review-standard'])
+    for name in ('access-request-review-actions', 'access-request-review-choices'):
+        expect(f, f'{name}: every decision it draws is a ref of it', sorted(r['id'] for r in CHART.get('Flex', name)['spec']['resourcesRefs']['items']), sorted(flex(name)))
+    expect(f, 'one primary button per container (composition rule P6): Approve and New trial are in different flexes',
+           [sum(1 for i in flex(n) if CHART.get('Button', i)['spec']['widgetData'].get('type') == 'primary') for n in ('access-request-review-actions', 'access-request-review-choices')], [1, 1])
     expect(f, 'the Reject form is under the approvals, on every request that is still waiting', [i['resourceRefId'] for i in card(plain)['items']][-1], 'access-request-review-reject')
     return f
 
@@ -554,6 +555,19 @@ def check_static_tooltips_are_catalog_messages():
     waiting = out_of([with_prior(req('ar-t1', 'dana', '2026-12-04T08:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-07T08:00:00Z'), expired='2026-12-01T10:00:00Z', ready_msg=READY_MSG)])
     st = by_key(cells('access-requests-waiting', waiting)[0]) if False else None
     expect(f, 'the controller\'s own message (data) is never keyed', waiting['waiting'][0]['phaseTooltipKey'], '')
+    return f
+
+
+def check_phase_words_are_catalog_messages():
+    f = []
+    out = out_of(ITEMS)
+    rows = {by_key(r)['username']['stringValue']: by_key(r)['status'] for r in cells('access-requests-decided', out)}
+    expect(f, 'each status word is a catalog message with the phase verbatim beside it (a person reading Italian sees the state in Italian)',
+           {u: (t['stringValue'], t.get('stringValueKey')) for u, t in rows.items()},
+           {'t.ng': ('Onboarded', 'app.access-requests.decided.phase-onboarded'), 'r.moreau': ('EmailQueued', 'app.access-requests.decided.phase-email-queued'),
+            'u.created': ('UserCreated', 'app.access-requests.decided.phase-user-created'), 'admin2': ('Conflict', 'app.access-requests.decided.phase-conflict'),
+            'spam-bot': ('Rejected', 'app.access-requests.decided.phase-rejected'), 'rej2': ('Rejected', 'app.access-requests.decided.phase-rejected'),
+            'fresh': ('Approved', 'app.access-requests.decided.phase-approved')})
     return f
 
 
@@ -1541,7 +1555,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
-          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
+          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,

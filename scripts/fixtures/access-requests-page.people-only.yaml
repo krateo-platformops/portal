@@ -19,7 +19,7 @@ spec:
     showIcon: true
   widgetDataTemplate:
   - forPath: titleParams
-    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
+    expression: '${ { date: ("{date:" + (.priorExpiredAt // "") + "}") } }'
   resourcesRefs:
     items: []
 ---
@@ -237,7 +237,7 @@ spec:
          else [ { resourceRefId: "access-request-review-name" }, { resourceRefId: "access-request-review-email" }, { resourceRefId: "access-request-review-facts" },
                 { resourceRefId: "access-request-review-use-case-title" }, { resourceRefId: "access-request-review-use-case" } ]
               + (if .view == "choice" then [ { resourceRefId: "access-request-review-prior" } ] else [] end)
-              + [ { resourceRefId: "access-request-review-actions" }, { resourceRefId: "access-request-review-reject" } ] end }
+              + [ (if .view == "choice" then { resourceRefId: "access-request-review-choices" } else { resourceRefId: "access-request-review-actions" } end), { resourceRefId: "access-request-review-reject" } ] end }
   resourcesRefs:
     items:
     - id: access-request-review-gone
@@ -285,6 +285,12 @@ spec:
     - id: access-request-review-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-actions
+      namespace: krateo-access-requests
+      resource: flexes
+      verb: GET
+    - id: access-request-review-choices
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-choices
       namespace: krateo-access-requests
       resource: flexes
       verb: GET
@@ -434,9 +440,6 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [reviewName, pq, status]
-  apiRef:
-    name: access-request-review
-    namespace: krateo-access-requests
   widgetData:
     allowedResources:
     - buttons
@@ -445,13 +448,8 @@ spec:
     role: group
     ariaLabel: Decide this request
     ariaLabelKey: app.access-requests.review.actions-label
-    items: []
-  widgetDataTemplate:
-  - forPath: items
-    expression: >
-      ${ if .view == "choice"
-         then [ { resourceRefId: "access-request-review-new-trial" }, { resourceRefId: "access-request-review-standard" } ]
-         else [ { resourceRefId: "access-request-review-approve" } ] end }
+    items:
+    - resourceRefId: access-request-review-approve
   resourcesRefs:
     items:
     - id: access-request-review-approve
@@ -460,6 +458,30 @@ spec:
       namespace: krateo-access-requests
       resource: buttons
       verb: GET
+---
+# Source: access-requests-page/templates/flex.access-request-review-choices.yaml
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-choices
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName, pq, status]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    role: group
+    ariaLabel: Decide this request
+    ariaLabelKey: app.access-requests.review.actions-label
+    items:
+    - resourceRefId: access-request-review-new-trial
+    - resourceRefId: access-request-review-standard
+  resourcesRefs:
+    items:
     - id: access-request-review-new-trial
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-new-trial
@@ -1167,13 +1189,14 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
+         def phaseKey: { Onboarded: "onboarded", Approved: "approved", UserCreated: "user-created", EmailQueued: "email-queued", Conflict: "conflict", Rejected: "rejected", Pending: "pending" }[.] as $k | if $k == null then null else "app.access-requests.decided.phase-" + $k end;
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
             (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
-            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
+            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (.phase | phaseKey | if . == null then {} else { stringValueKey: . } end) + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
             (if .phase != "Conflict" or (.conflictMax == 0 and (.conflictExhausted | not)) then (cell("retry"; "—") + { color: "faint" })
