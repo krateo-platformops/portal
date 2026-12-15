@@ -150,8 +150,8 @@ check('the card is drawn for the default guide, for acmp\'s with steps to check,
       (gate(source='default'), gate(source='acmp', counts={'checkable': 2}), gate(source='acmp', counts={'checkable': 0}), gate(source='default', isAdmin=True), gate(source='default', compositionsFailed=True)),
       (['dashboard-guide-card'], ['dashboard-guide-card'], [], [], []))
 card = lambda **d: resolved('Card', 'dashboard-guide-card', d)  # noqa: E731
-check('the card names its progress and the pieces of the default guide', (card(source='default', defaultGuide={'done': 2, 'total': 4})['extra'], [i['resourceRefId'] for i in card(source='default')['items']]),
-      ('2 of 4 done', ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
+check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default')['items']]),
+      (('app.dashboard.guide.progress', {'done': 2, 'total': 4}), ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
 check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
 dg = {'defaultGuide': {'items': [{'eyebrow': 'e', 'eyebrowKey': 'k', 'eyebrowParams': {'n': 1}, 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
