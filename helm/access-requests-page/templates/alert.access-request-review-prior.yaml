@@ -1,5 +1,5 @@
 {{/* Shown only for a request whose username had a trial that expired (view "choice"): approving it needs a choice, and the panel says so before the buttons
-     that make it. The date is the day part of status.priorTrial.expiredAt, the one the controller wrote. Needs the deciders Role to read `alerts` (identity-lifecycle#90). */}}
+     that make it. The date is a time token ({date:<ISO>}, written by the frontend as a date with the full time on hover), like the facts' dates, never a raw ISO string. Needs the deciders Role to read `alerts` (identity-lifecycle#90). */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,6 +19,6 @@ spec:
     showIcon: true
   widgetDataTemplate:
   - forPath: titleParams
-    expression: '${ { date: ((.priorExpiredAt // "") | .[0:10]) } }'
+    expression: '${ { date: ("{date:" + (.priorExpiredAt // "") + "}") } }'
   resourcesRefs:
     items: []

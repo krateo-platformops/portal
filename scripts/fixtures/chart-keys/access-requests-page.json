@@ -67,6 +67,9 @@
         "Flex/access-request-review-actions": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
+        "Flex/access-request-review-choices": {
+          "ariaLabel": "app.access-requests.review.actions-label"
+        },
         "Form/access-request-review-reject": {
           "actions.rest[0].successMessage": "app.access-requests.people.rejected",
           "buttonConfig.primary.label": "app.access-requests.actions.reject",
@@ -190,6 +193,9 @@
           "title": "app.access-requests.people.waiting-title"
         },
         "Flex/access-request-review-actions": {
+          "ariaLabel": "app.access-requests.review.actions-label"
+        },
+        "Flex/access-request-review-choices": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
         "Form/access-request-review-reject": {
