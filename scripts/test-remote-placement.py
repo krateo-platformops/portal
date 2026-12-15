@@ -297,13 +297,15 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     f = []
     ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
     local_tab = ['composition-detail-architecture-row', 'card-composition-detail-relations']
-    derived = ['composition-detail-status-verdict', 'list-composition-detail-rail', 'list-composition-detail-problems']
+    derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-rail', 'list-composition-detail-problems']
+    # A Ready composition's card is the rollout block (headline, evidence, bar, stages) and the problems: the verdict and the rail step aside.
+    local_derived = ['composition-detail-rollout', 'list-composition-detail-problems']
     for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
                                         ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
                                         ('local', detail_out(chart, target='', conn=''), local_tab, True)):
         expect(f, f'{label}: the Resources tab', ids('Flex', 'composition-detail-tab-resources', out), tab)
         got = ids('Card', 'card-composition-detail-status', out)
-        expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], derived if status_has else [])
+        expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], local_derived if status_has else [])
         expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
         expect(f, f'{label}: the Status card is the whole row (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Row', 'composition-detail-status-row')['spec']['widgetData']['items']],
                ['card-composition-detail-status'])
