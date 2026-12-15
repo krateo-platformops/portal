@@ -66,8 +66,10 @@ spec:
     items:
     - resourceRefId: dashboard-guide-steps
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ if .source == "acmp" then (((.counts.done // 0) | tostring) + " of " + ((.counts.checkable // 0) | tostring) + " steps") else (((.defaultGuide.done // 0) | tostring) + " of " + ((.defaultGuide.total // 4) | tostring) + " done") end }'
+  - forPath: extraKey
+    expression: '${ if .source == "acmp" then "app.dashboard.guide.progress-steps" else "app.dashboard.guide.progress" end }'
+  - forPath: extraParams
+    expression: '${ if .source == "acmp" then { done: (.counts.done // 0), total: (.counts.checkable // 0) } else { done: (.defaultGuide.done // 0), total: (.defaultGuide.total // 4) } end }'
   - forPath: items
     expression: '${ if .source == "acmp" then [ { resourceRefId: "dashboard-guide-steps" } ] else [ { resourceRefId: "dashboard-guide-heading" }, { resourceRefId: "dashboard-guide-intro" }, { resourceRefId: "dashboard-guide-default-steps" } ] end }'
   resourcesRefs:
