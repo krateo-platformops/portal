@@ -20,6 +20,6 @@ spec:
     data: []
   widgetDataTemplate:
     - forPath: data
-      expression: '${ (.graph // {nodes: []}) as $g | ($g.nodes | map({key: .uid, value: .}) | from_entries) as $by | [ $g.nodes[] | . as $n | { uid: .uid, kind: .kind, name: .name, namespace: .namespace, detail: "", state: .state, parentRefs: [ $n.parents[] | . as $pu | ($by[$pu] // {}) | { uid: $pu, kind: (.kind // ""), name: (.name // "") } + (if (($n.inferredParents // []) | index($pu)) != null then { inferred: true } else {} end) ] } + (if (.exception // "") != "" then { exception: { label: .exception } } else {} end) ] }'
+      expression: '${ (.graph // {nodes: []}) as $g | ($g.nodes | map({key: .uid, value: .}) | from_entries) as $by | [ $g.nodes[] | { uid: .uid, kind: .kind, name: .name, namespace: .namespace, detail: "", state: .state, parentRefs: [ .parents[] | . as $pu | ($by[$pu] // {}) | { uid: $pu, kind: (.kind // ""), name: (.name // "") } ] } + (if (.exception // "") != "" then { exception: { label: .exception } } else {} end) ] }'
   resourcesRefs:
     items: []

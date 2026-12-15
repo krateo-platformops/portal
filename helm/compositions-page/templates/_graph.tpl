@@ -17,7 +17,7 @@
 
   refCandidates: input a fetched object (the whole object); output [{name, ns, kind, inferred, key}].
   graphOf($objs; $rows): $objs the fetched objects as the resources stage shapes them ({rkind, rapi, rname, rns, refs, tnode, topo}), $rows the
-  composition's rows (for each node's state). Output null (no graph) or {source, nodes: [{uid, kind, name, namespace, label, state, parents, inferredParents}], edges: [{from, to, inferred, relation}], notice}.
+  composition's rows (for each node's state). Output null (no graph) or {source, nodes: [{uid, kind, name, namespace, label, state, parents}], edges: [{from, to, inferred, relation}], notice}.
   A declared topology that cannot be read (missing, not JSON, wrong shape, a repeated id, over the caps, an edge to no node) does NOT hide real references: the graph is then the
   references graph (null when it has no edges) with notice "invalid" and `why` (missing, not-json, shape, repeated-id, too-big, unknown-node). Defs only: no single quote and no hash.
 */}}
@@ -59,7 +59,7 @@ def graphOf($objs; $rows):
       else ( [ $edges[] | .from, .to ] | unique ) as $used
         | { source: "refs", notice: "", why: "", edges: $edges,
             nodes: ( ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) ] + [ $o[] | select(uidOf as $u | any($used[]; . == $u) | not) ] ) | map({ uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception }) | .[0:60]
-                     | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ], inferredParents: [ $edges[] | select(.to == $n.uid and .inferred == true) | .from ] }) ) } end ) as $refg
+                     | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ] }) ) } end ) as $refg
     {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
          two compositions can share a namespace. */}}
   | ( [ $o[] | select((.istopo // false) == true and ((stateRowOf) != null)) | (.topo // "") ][0] ) as $topoText
