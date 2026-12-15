@@ -267,7 +267,10 @@ rt = resolved('Paragraph', 'dashboard-fc-retry', {'first': {**FIRST, 'failure': 
 check('the retry line is the catalog\'s: its key, the facts as arguments (the card places it only when there are retries)', (rt['textKey'], rt['textParams']['count'], rt['textParams']['reason']), ('app.dashboard.fc.retried', 3, 'failed'))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
-check('meta: kind, namespace and the browser\'s "ago" token', txt('dashboard-fc-meta'), 'WebApp · alex · created {ago:2026-12-14T10:00:00Z}')
+mt = resolved('Paragraph', 'dashboard-fc-meta', {'first': FIRST})
+check('meta: a catalog message, kind and namespace as arguments, and the browser\'s "ago" token', (mt['textKey'], mt['textParams']),
+      ('app.dashboard.fc.meta', {'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'yes', 'when': '{ago:2026-12-14T10:00:00Z}'}))
+check('meta: no time, no "created"', resolved('Paragraph', 'dashboard-fc-meta', {'first': {**FIRST, 'ts': ''}})['textParams']['hasWhen'], 'no')
 check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
 acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
 check('actions: Open the address first when it opens (own label or the default), the composition\'s page, Agentiko\'s question while creating or stopped',
