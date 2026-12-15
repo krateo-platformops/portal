@@ -27,6 +27,7 @@ spec:
     - listies
     - tables
     - paragraphs
+    - buttons
     - segmenteds
     - collapses
     items:
@@ -37,7 +38,7 @@ spec:
     - resourceRefId: audit-completeness
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
+    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
     - id: audit-view
@@ -57,6 +58,12 @@ spec:
       name: audit-cards
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: audit-scope-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: audit-more
       apiVersion: widgets.templates.krateo.io/v1beta1
