@@ -287,6 +287,7 @@ spec:
                                           elif $gw == "no gateway route" then "It is accepted, but no gateway route reaches it. A platform admin has to add one before agents can call it through the gateway."
                                           elif $gw == "external endpoint" then "It is accepted and lives outside the cluster, so calls to it do not pass through the gateway."
                                           else "Nothing to fix." end ),
+                                   fixCase: ( if ($acc | not) then "refused" elif $gw == "no gateway route" then "no-route" elif $gw == "external endpoint" then "external" else "none" end ),
                                    tools: ( [ ($s.status.discoveredTools // [])[]
                                               | { name: (.name // ""), description: ((.description // "") | tostring | .[0:200]) } as $t
                                               | $t + { boundBy: ( if $agentsDenied then null else ( [ $cons[] | select(.bound | any(. == $t.name)) | (.ans + "/" + .agent) ] | unique | length ) end ) } ]

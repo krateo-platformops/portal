@@ -142,6 +142,8 @@ check('drawer: the picked server, its state and who binds each tool', (d['name']
       ('kubectl-mcp', 'Accepted', [('a', 1), ('b', 0)], [{'agent': 'k8s-agent', 'namespace': NS, 'tools': 1, 'needsApproval': 1}]))
 d = jq(srv, dict(base, rowServer='broken-mcp', rowNamespace=NS))['detail']
 check('drawer: a refused server says what to do, in one plain sentence, and keeps the server text apart', (d['state'], d['fix'].startswith('kagent does not accept'), d['reason']), ('Not accepted', True, 'dial failed'))
+fx = named(docs, 'Paragraph', 'agents-server-detail-fix')
+check('drawer: the fix is a catalog key, per case', [jq(template(fx, 'textKey'), {'detail': {'fixCase': jq(srv, dict(base, rowServer=n, rowNamespace=NS))['detail']['fixCase']}}) for n in ('kubectl-mcp', 'broken-mcp')], ['app.agents.server-fix.' + k for k in ('none', 'refused')])
 check('drawer: a name from another namespace picks nothing', jq(srv, dict(base, rowServer='kubectl-mcp', rowNamespace='other'))['detail'], None)
 row = named(docs, 'Table', 'agents-servers-list')['spec']['widgetData']
 check('servers table: a row opens the drawer with its name and namespace as extras', (row['actions']['openDrawer'][0]['extras'], row['rowActions'][0]['actionId']),

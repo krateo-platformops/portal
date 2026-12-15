@@ -330,6 +330,14 @@
     "Paragraph/agents-policies-standalone": {
       "text": "app.agents.policies.standalone"
     },
+    "Paragraph/agents-server-detail-fix": {
+      "text": [
+        "app.agents.server-fix.external",
+        "app.agents.server-fix.no-route",
+        "app.agents.server-fix.none",
+        "app.agents.server-fix.refused"
+      ]
+    },
     "Paragraph/agents-servers-bindings-detail-title": {
       "text": "app.agents.servers.bindings-detail-title"
     },
