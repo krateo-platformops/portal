@@ -126,58 +126,6 @@ spec:
       namespace: krateo-access-requests
       verb: PATCH
 ---
-# Source: access-requests-page/templates/button.access-request-review-reject.yaml
-kind: Button
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: access-request-review-reject
-  namespace: krateo-access-requests
-  annotations:
-    "krateo.io/verbose": "true"
-    "krateo.io/admin-write-exempt": "decide-access-request"
-    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
-spec:
-  keyExtras: [reviewName]
-  apiRef:
-    name: access-request-review
-    namespace: krateo-access-requests
-  widgetData:
-    label: Reject
-    labelKey: app.access-requests.actions.reject
-    type: default
-    danger: true
-    size: middle
-    clickActionId: decide
-    actions:
-      rest:
-      - id: decide
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Rejected
-        successMessage: Request rejected
-        successMessageKey: app.access-requests.people.rejected
-        errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
-        loading:
-          display: true
-  widgetDataTemplate:
-  - forPath: actions.rest[0].confirmation
-    expression: >-
-      ${ { title: ("Reject " + (.display // "") + "?"), titleKey: "app.access-requests.review.reject-title", titleParams: { name: (.display // "") }, message: ("No account is created. " + (.email // "") + " can't ask again until an admin deletes the request, and the portal can't undo this yet. Your name is recorded as the decider."), messageKey: "app.access-requests.review.reject-message", messageParams: ({ email: (.email // "") }), okLabel: "Reject", okLabelKey: "app.access-requests.actions.reject" } }
-  resourcesRefs:
-    items: []
-  resourcesRefsTemplate:
-  - template:
-      id: decide-access-request
-      apiVersion: identity.krateo.io/v1alpha1
-      resource: accessrequests
-      name: ${ .name }
-      namespace: krateo-access-requests
-      verb: PATCH
----
 # Source: access-requests-page/templates/button.access-request-review-standard.yaml
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
