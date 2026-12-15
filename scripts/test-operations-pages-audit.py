@@ -91,7 +91,7 @@ def main():
 
     # #78
     lst = get(search, 'Listy', 'search-results')['spec']['widgetData']['itemTemplate']
-    check('#78 the type and place are the description line, not the coloured right-hand text', (lst.get('subPrimaryText'), 'secondaryText' in lst), ('{subtitle}', False))
+    check('#78 the place and a state that is not Ready are the description line; the right-hand text is the type pill (SRCH-2), not a colour', (lst.get('subPrimaryText'), lst.get('secondaryText'), lst.get('secondaryTextAsTag')), ('{subtitle}', '{label}', True))
     cmap = lst['color']['map']
     check('#78 the dot is the composition state, in the Compositions cards\' colours',
           {k: cmap[k] for k in ('failed', 'degraded', 'drift', 'paused', 'unknown', 'pending', 'healthy')},
@@ -111,7 +111,7 @@ def main():
     check('#78 each composition result carries its state as the tone',
           {k: v['tone'] for k, v in by.items()}, {'ok': 'healthy', 'down': 'failed', 'slow': 'degraded'})
     check('#78 only a composition that is not Ready says so in words (exception-only)',
-          {k: v['subtitle'] for k, v in by.items()}, {'ok': 'Composition · team-a', 'down': 'Composition · team-a · NotReady', 'slow': 'Composition · team-a · Degraded'})
+          {k: v['subtitle'] for k, v in by.items()}, {'ok': 'team-a', 'down': 'team-a · NotReady', 'slow': 'team-a · Degraded'})
 
     # #79
     page = get(res, 'Flex', 'page-resource-detail')
