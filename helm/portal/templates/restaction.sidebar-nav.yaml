@@ -244,12 +244,13 @@ spec:
        `nav-alias` is suppressed for a link-only root: an alias adds route-only paths to the same
        CONTENT, and a link-only root has none. */}}
   {{/* THE GROUP ORDER IS STATED (values `nav.groupOrder`), not an accident of each page's nav-order number. The items sort by
-     (group position, nav-order): a group not named there (a page added with a new group) goes after the named ones, in its own nav-order;
+     (group position * 1000 + nav-order, emitted as the item's `order`, because the frontend's Menu re-sorts the items by `order` and would otherwise undo a server-side group order): a group not named there (a page added with a new group) goes after the named ones, in its own nav-order;
      an entry with no group (a hidden route, no heading) after those. That keeps each group's entries together, which the Menu needs to
      draw one heading per group, and a new page can no longer land inside another group by picking a number. (No `#` comments inside
      the filter: it is a folded scalar and a comment would swallow the rest.) */}}
   filter: >
-    [ (.pages // [])[]
+    ( {{ .Values.nav.groupOrder | toJson }} ) as $groupOrder
+    | [ (.pages // [])[]
       | select(((.metadata.annotations // {})["krateo.io/nav-path"] // "") != "")
     ] as $roots
     | ( [ ((.badges // []) | if type == "array" then . else [.] end)[] | select(type == "object")
@@ -260,7 +261,8 @@ spec:
       | (.metadata.name) as $root
       | (.metadata.namespace) as $rootNs
       | (.metadata.name | sub("^page-"; "")) as $slug
-      | (($a["krateo.io/nav-order"] // "100") | tonumber) as $ord
+      | ( ($groupOrder | index($a["krateo.io/nav-group"] // null)) // (if ($a["krateo.io/nav-group"] // "") != "" then ($groupOrder | length) else (($groupOrder | length) + 1) end) ) as $rank
+      | ((($a["krateo.io/nav-order"] // "100") | tonumber) + ($rank * 1000)) as $ord
       | ((($a["krateo.io/nav-link-only"] // "") == "true") as $linkOnly
       | ( (if $linkOnly
              then { path: $a["krateo.io/nav-path"], page: $slug, order: $ord, linkOnly: true }
@@ -280,9 +282,7 @@ spec:
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )
           end ))
     ] ) as $entries
-    | ( {{ .Values.nav.groupOrder | toJson }} ) as $groupOrder
-    | def gpos: if has("group") then ( . as $e | ($groupOrder | index($e.group)) // ($groupOrder | length) ) else (($groupOrder | length) + 1) end;
-      { items: ( $entries | unique | sort_by([ gpos, .order ]) ),
+    | { items: ( $entries | unique | sort_by(.order) ),
         refs:  ( [ $roots[]
                     | select((((.metadata.annotations // {})["krateo.io/nav-link-only"]) // "") != "true")
                     | { id: .metadata.name, name: .metadata.name, namespace: .metadata.namespace } ] | unique ) }

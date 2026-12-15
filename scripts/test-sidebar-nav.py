@@ -93,7 +93,7 @@ check('every root and alias is an item', paths == sorted(
 check('every item with a ref names the root its ref names', misplaced(out) == [], str(misplaced(out)))
 check('the link-only entry has neither a ref nor a namespace',
       [i for i in out['items'] if i.get('linkOnly')] == [
-          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 100, 'linkOnly': True, 'label': 'Desk'}],
+          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 6100, 'linkOnly': True, 'label': 'Desk'}],
       str([i for i in out['items'] if i.get('linkOnly')]))
 stripped = expr.replace('namespace: $rootNs, ', '')
 check('control: the filter without `namespace` is caught', stripped != expr and len(misplaced(run(stripped))) == 5,
@@ -192,7 +192,8 @@ check('the groups follow the stated order whatever the nav-order numbers; inside
       order_of() == ['ops2', 'ops', 'obs', 'adm', 'sup', 'new', 'hidden'], str(order_of()))
 check('a group the list does not name comes after the named ones, and an ungrouped entry after that',
       order_of()[-2:] == ['new', 'hidden'], str(order_of()))
-no_order = expr.replace('sort_by([ gpos, .order ])', 'sort_by(.order)')
+no_order = expr.replace('+ ($rank * 1000)', '+ 0')
+check('the emitted `order` itself carries the group position (the frontend Menu re-sorts the items by `order`)', [i['page'] for i in sorted(run_on({'pages': ORDERED})['items'], key=lambda i: i['order'])] == order_of(), str(order_of()))
 check('control: a filter that sorts by nav-order alone is caught', no_order != expr and order_of(no_order) != order_of(),
       str(order_of(no_order)))
 shipped_order = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'sidebar-nav'][0]['spec']['filter']
@@ -207,6 +208,7 @@ for _d in tbi.render_portal_and_pages():
     _a = (_d.get('metadata') or {}).get('annotations') or {}
     if _a.get('krateo.io/nav-label') and _a.get('krateo.io/nav-path'):
         _orders.setdefault(_a.get('krateo.io/nav-order'), []).append(_d['metadata']['name'])
+check('every labelled entry has a nav-order below 1000 (the group position is added as thousands)', all(int(n) < 1000 for n in _orders if n), str(sorted(n for n in _orders if n and int(n) >= 1000)))
 check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
 
 
