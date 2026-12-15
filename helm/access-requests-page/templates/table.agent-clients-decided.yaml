@@ -49,12 +49,12 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
-         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", stringValueKey: "app.access-requests.clients.never-enabled", color: "gray", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
+         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", stringValueKey: "app.access-requests.clients.never-enabled", color: "gray", tooltipKey: "app.access-requests.clients.never-enabled-tooltip", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
          [ (.decided // [])[] | [
             cell("clientId"; .clientId),
             (cell("name"; .name | dash) + { tooltip: .name }),
             (cell("decision"; if .decision == "Pending" then "—" else .decision end) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
-            ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusTooltip != "" then { tooltip: .statusTooltip } else {} end)),
+            ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusTooltip != "" then { tooltip: .statusTooltip } + (if .statusTooltipKey != "" then { tooltipKey: .statusTooltipKey } else {} end) else {} end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
             note

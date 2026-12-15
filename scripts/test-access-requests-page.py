@@ -199,7 +199,7 @@ def check_personal_fields_never_leave_the_server():
     expect(f, 'the RESTAction output carries none of the personal fields', [m for m in LEAKS if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
            [tuple(sorted(['name', 'display', 'username', 'firstName', 'lastName', 'email', 'company', 'country', 'useCase', 'source', 'createdAt',
-                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt', 'awaitingChoice', 'priorExpiredAt', 'priorResolution', 'rejectReason', 'conflictAttempts', 'conflictMax', 'conflictExhausted']))])
+                          'decision', 'phase', 'phaseColor', 'phaseTooltip', 'decidedBy', 'decidedAt', 'awaitingChoice', 'priorExpiredAt', 'priorResolution', 'rejectReason', 'conflictAttempts', 'conflictMax', 'conflictExhausted', 'phaseTooltipKey']))])
     shown = json.dumps(cells('access-requests-waiting', out)) + json.dumps(cells('access-requests-decided', out))
     expect(f, 'no cell carries one either', [m for m in LEAKS if m in shown], [])
     expect(f, 'nor does any annotation', 'access.krateo.io' in blob or 'someone' in blob, False)
@@ -541,6 +541,19 @@ def check_decision_is_one_merge_patch():
     expect(f, 'the buttons say what they did on the page before', [(wd(k, plain)['label'], wd(k, plain)['labelKey']) for k in ('approve',)] + [(wd(k, choice)['label'], wd(k, choice)['labelKey']) for k in ('new-trial', 'standard')],
            [('Approve', 'app.access-requests.actions.approve'),
             ('New trial', 'app.access-requests.actions.new-trial'), ('Standard plan', 'app.access-requests.actions.standard-plan')])
+    return f
+
+
+def check_static_tooltips_are_catalog_messages():
+    f = []
+    out = out_of(ITEMS)
+    rows = {by_key(r)['username']['stringValue']: by_key(r)['status'] for r in cells('access-requests-decided', out)}
+    expect(f, 'the Conflict tooltip is a catalog message with the English beside it', (rows['admin2']['tooltip'], rows['admin2'].get('tooltipKey')),
+           ('The username is already taken. The person has to ask again with another username.', 'app.access-requests.decided.conflict-tooltip'))
+    expect(f, 'a tag with no static tooltip has no key', [u for u, t in rows.items() if 'tooltipKey' in t], ['admin2'])
+    waiting = out_of([with_prior(req('ar-t1', 'dana', '2026-12-04T08:00:00Z', 'Approved', 'AwaitingPriorTrialChoice', 'admin', '2026-12-07T08:00:00Z'), expired='2026-12-01T10:00:00Z', ready_msg=READY_MSG)])
+    st = by_key(cells('access-requests-waiting', waiting)[0]) if False else None
+    expect(f, 'the controller\'s own message (data) is never keyed', waiting['waiting'][0]['phaseTooltipKey'], '')
     return f
 
 
@@ -1335,7 +1348,7 @@ def check_agent_whitelist():
     blob = json.dumps(out)
     expect(f, 'no condition and no annotation leaves the server', [m for m in (COND_MARKER, ANN_MARKER, 'conditions', 'annotations', 'access.krateo.io') if m in blob], [])
     expect(f, 'every row has exactly the whitelisted keys', sorted({tuple(sorted(r)) for r in out['waiting'] + out['decided']}),
-           [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusTooltip',
+           [tuple(sorted(['requestName', 'clientId', 'name', 'callback', 'scopes', 'registeredAt', 'decision', 'phase', 'status', 'statusColor', 'statusTooltip', 'statusTooltipKey',
                           'neverEnabled', 'decidedBy', 'decidedAt']))])
     shown = json.dumps(a_cells('agent-clients-waiting', out)) + json.dumps(a_cells('agent-clients-decided', out))
     expect(f, 'no cell carries one either', [m for m in (COND_MARKER, ANN_MARKER) if m in shown], [])
@@ -1528,7 +1541,7 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 
 CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
-          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
+          check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,

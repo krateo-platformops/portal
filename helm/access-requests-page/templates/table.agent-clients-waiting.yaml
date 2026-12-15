@@ -137,7 +137,7 @@ spec:
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
-         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", color: "gray", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
+         def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", color: "gray", tooltipKey: "app.access-requests.clients.never-enabled-tooltip", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
          [ (.waiting // [])[] | [
             cell("clientId"; .clientId),
             (cell("name"; .name | dash) + { tooltip: .name }),

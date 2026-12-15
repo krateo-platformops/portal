@@ -30,6 +30,15 @@
           "app.access-requests.review.reject-reopen-message",
           "app.access-requests.review.reject-title"
         ],
+        "RESTAction/access-request-review": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-badge": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
@@ -162,6 +171,22 @@
           "app.access-requests.review.reject-reopen-message",
           "app.access-requests.review.reject-title"
         ],
+        "RESTAction/access-request-review": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-badge": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-counts": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/agent-client-requests": [
+          "app.access-requests.clients.client-gone-tooltip",
+          "app.access-requests.clients.enabling-tooltip"
+        ],
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
@@ -172,8 +197,12 @@
         ],
         "Table/agent-clients-decided dataSource": [
           "app.access-requests.clients.never-enabled",
+          "app.access-requests.clients.never-enabled-tooltip",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected"
+        ],
+        "Table/agent-clients-waiting dataSource": [
+          "app.access-requests.clients.never-enabled-tooltip"
         ]
       },
       "fields": {

@@ -850,6 +850,7 @@ spec:
           phase: $phase,
           phaseColor: (phaseTag[$phase].color // "gray"),
           phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+          phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
           awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
           priorExpiredAt: (.status.priorTrial.expiredAt | s),
           priorResolution: (.status.priorTrial.resolution | s),
@@ -914,6 +915,7 @@ spec:
           phase: $phase,
           phaseColor: (phaseTag[$phase].color // "gray"),
           phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+          phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
           awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
           priorExpiredAt: (.status.priorTrial.expiredAt | s),
           priorResolution: (.status.priorTrial.resolution | s),
@@ -972,6 +974,7 @@ spec:
           phase: $phase,
           phaseColor: (phaseTag[$phase].color // "gray"),
           phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+          phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
           awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
           priorExpiredAt: (.status.priorTrial.expiredAt | s),
           priorResolution: (.status.priorTrial.resolution | s),
@@ -1170,7 +1173,7 @@ spec:
             cell("email"; .email),
             cell("source"; .source | dash),
             (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
-            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
             (if .phase != "Conflict" or (.conflictMax == 0 and (.conflictExhausted | not)) then (cell("retry"; "—") + { color: "faint" })

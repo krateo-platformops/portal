@@ -64,6 +64,7 @@ def row:
       phase: $phase,
       phaseColor: (phaseTag[$phase].color // "gray"),
       phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+      phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
       awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
       priorExpiredAt: (.status.priorTrial.expiredAt | s),
       priorResolution: (.status.priorTrial.resolution | s),
@@ -136,12 +137,12 @@ def statusOf($decision; $phase; $ready):
   | (($ready.message | s) | .[0:500]) as $msg
   | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "" }
     elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
-    elif $phase == "ClientGone" then { label: "Client deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision." }
+    elif $phase == "ClientGone" then { label: "Client deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision.", tipKey: "app.access-requests.clients.client-gone-tooltip" }
     elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", color: "red", tooltip: $msg }
     elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", color: "red", tooltip: $msg }
     elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
     elif $decision == "Pending" then { label: $phase, color: "gray", tooltip: $msg }
-    else { label: "Enabling…", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end) } end;
+    else { label: "Enabling…", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end), tipKey: (if $msg != "" then "" else "app.access-requests.clients.enabling-tooltip" end) } end;
 def callback:
   ((.status.redirectUris // []) | if type == "array" then . else [] end
    | [ .[] | s | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)/oauth/(mcp/)?callback$")? | "127.0.0.1:" + .port ] | unique | join(", "));
@@ -163,6 +164,7 @@ def row:
       status: $st.label,
       statusColor: $st.color,
       statusTooltip: $st.tooltip,
+      statusTooltipKey: ($st.tipKey // ""),
       neverEnabled: (.status.cleanupCandidate == true),
       decidedBy: (.status.decidedBy | s),
       decidedAt: (.status.decidedAt | s) };
