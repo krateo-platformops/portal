@@ -535,7 +535,11 @@ t, d = tile_of('redis', custom), detail_of('redis', custom)
 check('one rule, custom name: tile installed, Configure my-redis', (t['installed'], t.get('actionPath')), (True, 'blueprints/team-alpha/my-redis'))
 check('one rule, custom name: page installed', (d['installed'], d['installedNamespace'], d.get('installedName'), d['installedVersion']),
       (True, 'team-alpha', 'my-redis', '1.2.0'))
+<<<<<<< HEAD
 check('one rule, custom name: page Configure opens my-redis', jq(detail_action, d)['navigate'][0]['path'], '/blueprints/team-alpha/my-redis/new')
+=======
+check('one rule, custom name: the page Create composition opens my-redis', jq(detail_action, d)['navigate'][0]['path'], '/blueprints/team-alpha/my-redis/new')
+>>>>>>> feat/mkt-3-marketplace-entry-pages
 # 2. A CD named like the chart, installed from a repo that is not the catalog's: neither installed.
 foreign = [{'name': 'kafka', 'ns': 'team-alpha', 'version': '3.0.0', 'repo': 'kafka', 'url': 'https://other.example/charts'}]
 t, d = tile_of('kafka', foreign), detail_of('kafka', foreign)
