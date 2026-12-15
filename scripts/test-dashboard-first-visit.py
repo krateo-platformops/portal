@@ -264,7 +264,7 @@ check('the stages: the fourth reads Resources ready N of M as a catalog message;
       ([('accepted', 'finish'), ('installing', 'finish'), ('installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', 3, 'ready'))
 txt = lambda name, **f: resolved('Paragraph', name, {'first': {**FIRST, **f}})['text']  # noqa: E731
 rt = resolved('Paragraph', 'dashboard-fc-retry', {'first': {**FIRST, 'failure': {'retries': {'count': 3, 'line': 'Install retried 3 times.', 'lineKey': 'app.compositions.failure.retried', 'lineParams': {'count': 3, 'hasAt': 'no', 'at': '', 'reason': 'failed'}}}}})
-check('the retry line is the catalog\'s: key and facts as arguments, the English line the fallback', (rt['text'], rt['textKey'], rt['textParams']['count']), ('Install retried 3 times.', 'app.compositions.failure.retried', 3))
+check('the retry line is the catalog\'s: its key, the facts as arguments (the card places it only when there are retries)', (rt['textKey'], rt['textParams']['count'], rt['textParams']['reason']), ('app.dashboard.fc.retried', 3, 'failed'))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
 check('meta: kind, namespace and the browser\'s "ago" token', txt('dashboard-fc-meta'), 'WebApp · alex · created {ago:2026-12-14T10:00:00Z}')

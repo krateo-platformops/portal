@@ -204,7 +204,7 @@
       "text": "app.dashboard.first-composition.note-creating"
     },
     "Paragraph/dashboard-fc-retry": {
-      "text": []
+      "text": "app.dashboard.fc.retried"
     },
     "Paragraph/dashboard-fc-said-title": {
       "text": "app.dashboard.first-composition.said-title"
