@@ -25,6 +25,13 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    {{/* The state words are data (colorMap keys them); the legend names them in the viewer's language (frontend #1215). */}}
+    legendLabels:
+      - { value: Open, label: Open, labelKey: app.incidents.state.open }
+      - { value: Analyzing, label: Analyzing, labelKey: app.incidents.state.analyzing }
+      - { value: Verifying, label: Verifying, labelKey: app.incidents.state.verifying }
+      - { value: Resolved, label: Resolved, labelKey: app.incidents.state.resolved }
+      - { value: Closed, label: Closed, labelKey: app.incidents.state.closed }
     height: 180
     data: []
   widgetDataTemplate:

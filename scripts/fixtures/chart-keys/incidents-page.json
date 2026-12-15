@@ -202,6 +202,13 @@
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
     },
+    "PieChart/incidents-by-state": {
+      "legendLabels[0].label": "app.incidents.state.open",
+      "legendLabels[1].label": "app.incidents.state.analyzing",
+      "legendLabels[2].label": "app.incidents.state.verifying",
+      "legendLabels[3].label": "app.incidents.state.resolved",
+      "legendLabels[4].label": "app.incidents.state.closed"
+    },
     "Segmented/incidents-range": {
       "ariaLabel": "app.incidents.toolbar.range-aria"
     },
