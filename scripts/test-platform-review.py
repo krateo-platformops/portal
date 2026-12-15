@@ -1076,7 +1076,7 @@ def check_overview_figures(chart):
     tpl = w['reviews-stats']['itemTemplate']
     cmap = w['reviews-cards']['itemTemplate']['color']['map']
     expect(f, 'statistic tiles', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText']),
-           ('statistic', '{title}', '{value}', '{caption}'))
+           ('statistic', '{title}', '{value}', '{detail}'))
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'a proposal waiting is work, not a fault: the four proposal figures neutral at any count; a completed run too',
