@@ -381,6 +381,10 @@ spec:
         # Its own key, not `namespace`: that word is the route's blueprint namespace and, in a
         # blueprint's spec, its own workload target. With no create-permitted namespace anywhere
         # it is "": there is no namespace to name, so the ref has none and the form's submit is disabled.
-        createNamespace: ($nsDefault // "")
+        createNamespace: ($nsDefault // ""),
+        # WHERE CANCEL GOES (CMP-2): back to where the person started. The page they came from names itself in ?from (the blueprint page's
+        # Create does); only an in-app path is honoured (one slash, then a path: never //host, a scheme, a space or a backslash), anything
+        # else is the blueprints list, which is where this form was always cancelled to.
+        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else "/blueprints" end)
       }
       end
