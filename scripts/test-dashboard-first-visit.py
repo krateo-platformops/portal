@@ -255,6 +255,12 @@ check('found runs after focusKinds and reads the ONE newest composition, by name
       ('focusKinds', [{'plural': 'databases', 'version': 'v1', 'name': 'db', 'namespace': 'alex'}], True))
 check('no composition, or no readable kind for it: nothing is called (found yields no element)',
       (iterate(allCompositions=[], focusKinds=KINDS), iterate(allCompositions=newest, focusKinds=[]), iterate(allCompositions=newest, focusKinds=[KINDS[0]])), ([], [], []))
+FOUND = [{'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_meta': True},
+         {'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_getpath': '/apis/apps/v1/namespaces/alex/statefulsets/db', '_gvpath': '/apis/apps/v1/statefulsets'}]
+check('resources fetches the ONE focus composition\'s managed objects (the iterators bind its name and namespace without losing the dict); none for another composition',
+      (jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': newest, 'found': FOUND}),
+       jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': [compx('other', CREATING, '2026-12-15T10:00:00Z')], 'found': FOUND})),
+      ([{'g': 'apps', 'v': 'v1', 'ns': 'alex', 'pl': 'statefulsets', 'nm': 'db'}], []))
 check('the later steps (apiresources, resources) iterate found, and every step continues on error',
       (steps['apiresources']['dependsOn']['name'], steps['resources']['dependsOn']['name'], all(steps[n].get('continueOnError') for n in ('focusKinds', 'found', 'resources'))), ('found', 'found', True))
 lag = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
