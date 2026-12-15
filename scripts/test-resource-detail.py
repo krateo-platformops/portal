@@ -315,6 +315,8 @@ def events_checks(docs, program, failures):
     crow = jq(cexpr, {'conditions': [{'type': 'Available', 'status': 'False', 'reason': 'R', 'message': 'M', 'since': '2026-12-13T09:18:00Z', 'state': 'failed'}]})
     check('a row: message, and since as a relative time', ([c['stringValue'] for c in crow[0]], crow[0][4].get('format')), (['Available', 'False', 'R', 'M', '2026-12-13T09:18:00Z'], 'relative'))
     steps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    ev_it = [a for a in steps if a['name'] == 'events'][0]['dependsOn']['iterator']
+    check('events are read only for an object that was read', 'metadata.name' in ev_it and '$read' in ev_it, True)
     check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
 
 
