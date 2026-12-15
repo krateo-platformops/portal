@@ -21,11 +21,11 @@ spec:
   widgetDataTemplate:
   - forPath: items
     expression: >
-      ${ ([ .company, .country ] | map(select(. != "")) | join(" · ")) as $company
-         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: .username },
+      ${ ([ (.company // ""), (.country // "") ] | map(select(. != "")) | join(" · ")) as $company
+         | [ { label: "Username", labelKey: "app.access-requests.review.field-username", value: (.username // "") },
              (if $company != "" then { label: "Company", labelKey: "app.access-requests.review.field-company", value: $company } else empty end),
-             (if .source != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
-             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: .createdAt, format: "ago" },
-             (if .priorExpiredAt != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
+             (if (.source // "") != "" then { label: "From", labelKey: "app.access-requests.review.field-from", value: .source } else empty end),
+             { label: "Asked", labelKey: "app.access-requests.review.field-asked", value: (.createdAt // ""), format: "ago" },
+             (if (.priorExpiredAt // "") != "" then { label: "Previous trial expired", labelKey: "app.access-requests.review.field-prior-expired", value: .priorExpiredAt, format: "date" } else empty end) ] }
   resourcesRefs:
     items: []

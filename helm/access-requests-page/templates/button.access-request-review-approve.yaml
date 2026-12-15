@@ -44,7 +44,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + "?"), titleKey: "app.access-requests.review.approve-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + " and emails " + .email + " a sign-in link. Your name is recorded as the decider."), messageKey: "app.access-requests.review.approve-message", messageParams: ({ username: .username, email: .email }), okLabel: "Approve", okLabelKey: "app.access-requests.actions.approve" } }
+      ${ { title: ("Approve " + (.display // "") + "?"), titleKey: "app.access-requests.review.approve-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + " and emails " + (.email // "") + " a sign-in link. Your name is recorded as the decider."), messageKey: "app.access-requests.review.approve-message", messageParams: ({ username: (.username // ""), email: (.email // "") }), okLabel: "Approve", okLabelKey: "app.access-requests.actions.approve" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
