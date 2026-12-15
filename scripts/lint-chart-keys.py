@@ -61,6 +61,9 @@ THE RULES, over the rendered chart:
      `dataKeys` ("Kind/name <field>"), a reviewed opt-in; the expression must then read a `…Key` data path. The English `<field>` may be a
      forPath beside it (the fallback for an older catalog or a missing key). A field not listed still needs a literal key in its expression.
 
+  10. RESERVED PARAM NAMES. A `<field>Params` object (in a widget, or written in a RESTAction filter or a widgetDataTemplate expression) never
+     names a param `ns`, `lng`, `defaultValue`, `context`, ...: i18next reads them as its own options and the message shows its raw key.
+
 NOT CHECKED HERE by default: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is
 another repository; a key with no entry shows its literal, which is the designed rollout state. `--catalog DIR` (the
 frontend's ui/src/i18n, or a directory holding en.json and it.json) checks it for the keys of rule 7: every emitted
@@ -184,6 +187,36 @@ def emitted(docs, prefixes):
     return found, problems
 
 
+def reserved_params(docs):
+    """Rule 10: no `<field>Params` object, in a widget or in a RESTAction filter's text, names a param after an i18next option (`ns`, `lng`, ...)."""
+    out = []
+
+    def walk(who, node, path):
+        if isinstance(node, dict):
+            for key, v in node.items():
+                if key.endswith('Params') and isinstance(v, dict):
+                    for name in v:
+                        if name in RESERVED_PARAMS:
+                            out.append(f'{who} {path}{key}: the param {name!r} is an i18next option name, so the message would not resolve')
+                walk(who, v, f'{path}{key}.')
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(who, v, f'{path}[{i}].')
+
+    for d in docs:
+        who = f"{d.get('kind')}/{(d.get('metadata') or {}).get('name')}"
+        spec = d.get('spec') or {}
+        walk(who, spec.get('widgetData') or {}, '')
+        texts = [str(spec.get('filter') or '')] + [str(s.get('filter') or '') for s in (spec.get('api') or []) if isinstance(s, dict)]
+        texts += [str(t.get('expression') or '') for t in (spec.get('widgetDataTemplate') or []) if isinstance(t, dict)]
+        for text in texts:
+            for body in PARAMS_IN_TEXT.findall(text):
+                for name in re.findall(r'(?:^|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:', body):
+                    if name in RESERVED_PARAMS:
+                        out.append(f'{who}: a params object names the param {name!r}, an i18next option name, so the message would not resolve')
+    return sorted(set(out))
+
+
 def catalog_findings(found, catalog):
     """Rule 7 against the frontend catalog: every emitted key has an English and an Italian entry."""
     en, it = catalog
@@ -250,6 +283,10 @@ LETTERS = re.compile(r'[A-Za-z].*[A-Za-z]')
 KEY_IN_EXPRESSION = re.compile(r'"(app\.[^"\\]*)"')
 # A data path the expression reads that ends in Key (e.g. `.definitionAlert.titleKey`): the key a RESTAction emitted.
 DATA_KEY_READ = re.compile(r'\.[A-Za-z_][A-Za-z0-9_.]*Key\b')
+# i18next options a message cannot use as a param name: i18next reads them as ITS options, so the message silently stops resolving (its raw key shows).
+RESERVED_PARAMS = frozenset({'ns', 'lng', 'lngs', 'defaultValue', 'context', 'replace', 'interpolation', 'returnObjects', 'joinArrays', 'postProcess',
+                             'keySeparator', 'nsSeparator', 'fallbackLng', 'ordinal', 'skipInterpolation', 'returnDetails'})
+PARAMS_IN_TEXT = re.compile(r'[A-Za-z]*[Pp]arams\s*:\s*\{([^{}]*)\}')
 # Rule 7 reads whole programs, where "app.kubernetes.io/name" (a label key) is a string too: a message key has no slash or space.
 EMITTED_KEY = re.compile(r'"(app\.[^"\\/\s]*)"')
 
@@ -347,6 +384,10 @@ def controls():
     assert listed[1] == [], listed
     assert keyed(doc({'label': ''}, dk('${ "none" }')), P, (), ['Button/b label'])[1], 'a listed data key whose expression reads no ...Key path must be reported'
     assert keyed(doc({'label': ''}, dk()), P, (), ['Button/b other'])[1], 'a listing for another field does not cover this one'
+    assert reserved_params(doc({'label': 'L', 'labelKey': 'app.x.y.z', 'labelParams': {'ns': 'a'}})), 'a reserved param name must be reported'
+    assert reserved_params(doc({'label': 'L', 'labelKey': 'app.x.y.z', 'labelParams': {'namespace': 'a'}})) == [], 'an ordinary param name is accepted'
+    assert reserved_params([{'kind': 'RESTAction', 'metadata': {'name': 'r'}, 'spec': {'filter': '{ titleParams: { ns: .a, count: 1 } }'}}]), 'a reserved param in a filter must be reported'
+    assert reserved_params([{'kind': 'RESTAction', 'metadata': {'name': 'r'}, 'spec': {'filter': '{ titleParams: { namespace: .a, count: 1 } }'}}]) == [], 'an ordinary param in a filter is accepted'
     item = lambda expr, kind='Listy', forpath='dataSource': [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': kind, 'metadata': {'name': 'l'},
                                                               'spec': {'widgetDataTemplate': [{'forPath': forpath, 'expression': expr}]}}]
     ra = lambda flt, step=None: [{'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction', 'metadata': {'name': 'r'},
@@ -417,6 +458,7 @@ def lint(chart, write, catalog=None):
         problems += keyable(docs, pinned.get('allowUnkeyed'))
         emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])) + list(pinned.get('sharedPrefixes', [])))
         problems += emit_problems
+        problems += reserved_params(docs)
         if write:
             out_renders.append({**render, 'fields': found, **({'emitted': emits} if emits else {})})
             print(f'{who}: {sum(len(v) for v in found.values())} keyed fields in {len(found)} widgets, {sum(len(v) for v in emits.values())} emitted keys in {len(emits)} expressions (prefix {pinned["keyPrefix"]})')
