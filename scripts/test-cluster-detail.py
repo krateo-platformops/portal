@@ -447,7 +447,7 @@ def check_the_steps_are_keyed_items(chart):
     items = out['diagnosis']['rowItems']
     expect(f, 'CredentialsUnreadable: three steps, each a key with its values',
            [(i['textKey'], i['textParams']) for i in items],
-           [('app.clusters.step.secret-exists', {'ns': 'team-secrets'}), ('app.clusters.step.key-holds-kubeconfig', {'key': 'kc.yaml'}), ('app.clusters.step.externalsecret-ready', {})])
+           [('app.clusters.step.secret-exists', {'namespace': 'team-secrets'}), ('app.clusters.step.key-holds-kubeconfig', {'key': 'kc.yaml'}), ('app.clusters.step.externalsecret-ready', {})])
     expect(f, 'the literal beside each key is the English sentence', items[0]['text'], 'Check the Secret exists in team-secrets.')
     out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY, reason='Unreachable', secret='kc')])
     expect(f, 'Unreachable names the Secret as a value', out['diagnosis']['rowItems'][2]['textParams'], {'secret': 'team-krateo-system/kc'.replace('team-', '') if False else 'krateo-system/kc'})
