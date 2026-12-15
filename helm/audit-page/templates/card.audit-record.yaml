@@ -22,7 +22,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + [ (if .trace == "open" then { resourceRefId: "audit-record-open-trace" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end }'
+    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + [ (if .trace == "open" then { resourceRefId: "audit-record-open-trace" } elif .trace == "restricted" then { resourceRefId: "audit-record-trace-restricted" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end }'
   resourcesRefs:
     items:
     - id: audit-record-gone
@@ -54,6 +54,12 @@ spec:
       name: audit-record-copy
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: audit-record-trace-restricted
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-trace-restricted
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: audit-record-trace
       apiVersion: widgets.templates.krateo.io/v1beta1

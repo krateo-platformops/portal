@@ -26,8 +26,6 @@ spec:
           type: navigate
           path: /service-desk/new
   widgetDataTemplate:
-  - forPath: label
-    expression: '${ if .scope == "namespaces" then "Request access to another namespace" else "Request access" end }'
   - forPath: labelKey
     expression: '${ if .scope == "namespaces" then "app.audit.scope.request-more" else "app.audit.scope.request" end }'
   resourcesRefs:

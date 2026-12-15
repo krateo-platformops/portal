@@ -55,13 +55,13 @@ spec:
     | (s("recAction") | ascii_downcase) as $act
     | ({ action: $act, resource: (s("recResource") | split(" · ")[0]), namespace: s("recNamespace") }) as $rp
     | (denials[s("recDenial")] as $d
-       | if $d != null then { key: $d[0], text: $d[1], params: {} }
+       | if $d != null then { code: s("recDenial"), key: $d[0], text: $d[1], params: {} }
          elif s("recStatus") == "" then null
          else (if s("recStatus") == "Forbidden" and s("recNamespace") == "" then "ForbiddenCluster" else s("recStatus") end) as $n
-              | (statuses[$n] // statuses["Other"]) as $st
-              | { key: $st[0], text: ($st[1] | gsub("\\{action\\}"; $rp.action) | gsub("\\{resource\\}"; $rp.resource) | gsub("\\{namespace\\}"; $rp.namespace)), params: $rp } end) as $reason
+              | ((if statuses[$n] != null then $n else "Other" end)) as $sc | (statuses[$sc]) as $st
+              | { code: $sc, key: $st[0], text: ($st[1] | gsub("\\{action\\}"; $rp.action) | gsub("\\{resource\\}"; $rp.resource) | gsub("\\{namespace\\}"; $rp.namespace)), params: $rp } end) as $reason
     | { found: ($time != ""),
-        reason: ($reason // { key: "", text: "", params: {} }),
+        reason: ($reason // { code: "", key: "", text: "", params: {} }),
         facts: $facts,
         copyText: (($facts | map(.label + ": " + .value)) + (if $reason != null then ["Reason: " + $reason.text] else [] end) | join("\n")),
         trace: (if $open then "open" elif ($kept and ($tid | okTraceId)) then "restricted" else "none" end),
