@@ -208,6 +208,16 @@ check('formdef: a plain /agents/new makes no call for the source', it, [])
 check('formdef: copyOf is read as <namespace>/<name>', jq(step['dependsOn']['iterator'], {'copyOf': 'a/b'}), [{'namespace': 'a', 'name': 'b'}])
 check('formdef: a malformed copyOf makes no call', jq(step['dependsOn']['iterator'], {'copyOf': '../../x'}), [])
 
+# the field words are catalog keys (the Form resolves titleKey / descriptionKey beside the literal), the description only in its normal state
+props = lambda o: json.loads(o['schemaString'])['properties']
+pn = props(new)
+check('formdef: every field carries a title key', sorted(k for k, v in pn.items() if not v.get('titleKey', '').startswith('app.agents.field.')), [])
+check('formdef: in its normal state every description (all but Runtime) is a key', sorted(k for k, v in pn.items() if not v.get('descriptionKey', '').startswith('app.agents.field.')), ['runtime'])
+check('formdef: the model description carries the available models, the tools one the count',
+      (pn['__model_config__']['descriptionParams'], pn['__tools__']['descriptionParams']), ({'models': 'default-model-config → m'}, {'count': 2}))
+failed = props(jq(fd, dict(fdbase, serversError=[{'code': 500, 'message': 'boom'}])))
+check('formdef: a failed read keeps its own sentence (no key) for the tools description, and says so', ('descriptionKey' in failed['__tools__'], 'READ FAILED' in failed['__tools__']['description']), (False, True))
+
 # the edit form patches; its payload never drops the tools list (a merge patch clears a list only by replacing it)
 form = named(docs, 'Form', 'agent-edit')['spec']['widgetData']['actions']['rest'][0]
 payload = jq(form['payloadToOverride'][0]['value'][2:-1], {'json': {'description': 'd', '__model_config__': 'm', 'runtime': 'python', 'systemMessage': 's', '__tools__': [], '__approvals__': [], '__delegates__': []}})

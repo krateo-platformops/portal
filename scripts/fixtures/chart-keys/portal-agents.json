@@ -17,6 +17,25 @@
     "PageHeader/agent-detail-page-header tags": [
       "app.agents.journey.awaiting"
     ],
+    "RESTAction/agent-formdef": [
+      "app.agents.field.approvals-description",
+      "app.agents.field.approvals-title",
+      "app.agents.field.delegates-description",
+      "app.agents.field.delegates-title",
+      "app.agents.field.description-description",
+      "app.agents.field.description-title",
+      "app.agents.field.model-description",
+      "app.agents.field.model-title",
+      "app.agents.field.name-description",
+      "app.agents.field.name-title",
+      "app.agents.field.namespace-description",
+      "app.agents.field.namespace-title",
+      "app.agents.field.runtime-title",
+      "app.agents.field.system-message-description",
+      "app.agents.field.system-message-title",
+      "app.agents.field.tools-description",
+      "app.agents.field.tools-title"
+    ],
     "RESTAction/agents-list": [
       "app.agents.card.delegation",
       "app.agents.card.fix-calls-not-allowed",
@@ -103,6 +122,18 @@
       "app.agents.server-stat.tool-servers",
       "app.agents.server-stat.tools-discovered",
       "app.agents.server-stat.unread"
+    ],
+    "RESTAction/agents-topology": [
+      "app.agents.topology-note.base",
+      "app.agents.topology-note.bench",
+      "app.agents.topology-note.cannot-draw",
+      "app.agents.topology-note.gateways-unread",
+      "app.agents.topology-note.no-gateway",
+      "app.agents.topology-note.not-drawn",
+      "app.agents.topology-note.reachability-unknown",
+      "app.agents.topology-note.reads-failed",
+      "app.agents.topology-note.smaller-servers",
+      "app.agents.topology-note.unrouted"
     ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",

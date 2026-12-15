@@ -421,6 +421,18 @@ spec:
             items: { type: "string", enum: $agentOpts }
           } }
       ] as $props
+    # THE FIELDS' WORDS ARE CATALOG KEYS. A schema node's `title` / `description` carry a `titleKey` / `descriptionKey` beside the English literal, which the
+    # Form resolves in the viewer's language. The description is keyed only in its NORMAL state (the read worked and there is something to pick): while a read
+    # failed or nothing qualifies, the description says so in a sentence built here around the failure, and that stays the English literal.
+    | ( { "__agent_name__": "app.agents.field.name-title", "__agent_namespace__": "app.agents.field.namespace-title", "description": "app.agents.field.description-title", "__model_config__": "app.agents.field.model-title", "runtime": "app.agents.field.runtime-title", "systemMessage": "app.agents.field.system-message-title", "__tools__": "app.agents.field.tools-title", "__approvals__": "app.agents.field.approvals-title", "__delegates__": "app.agents.field.delegates-title" } ) as $titleKeys
+    | ( { "__agent_name__": "app.agents.field.name-description", "__agent_namespace__": "app.agents.field.namespace-description", "description": "app.agents.field.description-description", "__model_config__": "app.agents.field.model-description", "systemMessage": "app.agents.field.system-message-description", "__tools__": "app.agents.field.tools-description", "__approvals__": "app.agents.field.approvals-description", "__delegates__": "app.agents.field.delegates-description" } ) as $descKeys
+    | ( { "__agent_name__": true, "__agent_namespace__": ($nsErr == "" and ($nsOpts | length) > 0), "description": true,
+          "__model_config__": ($mcErr == "" and $nsErr == "" and $mcHint != ""), "systemMessage": true,
+          "__tools__": ($srvErr == "" and $nsBlocked == "" and ($toolOpts | length) > 0), "__approvals__": ($srvErr == "" and $nsBlocked == ""),
+          "__delegates__": ($agErr == "" and $nsBlocked == "" and ($agentOpts | length) > 0) } ) as $descOk
+    | ( [ $props[] | . as $pr | .v += ( { titleKey: $titleKeys[$pr.k] }
+          + ( if ($descOk[$pr.k] // false) then { descriptionKey: $descKeys[$pr.k],
+                                       descriptionParams: ( if $pr.k == "__model_config__" then { models: $mcHint } elif $pr.k == "__tools__" then { count: ($toolOpts | length) } else {} end ) } else {} end ) ) ] ) as $props
     # Editing keeps the agent's name and namespace: they are the Service name the gateway routes on.
     | ( if $edit then [ $props[] | select((.k == "__agent_name__" or .k == "__agent_namespace__") | not) ] else $props end ) as $props
     | ( ["__agent_name__", "__agent_namespace__", "description", "__model_config__", "runtime", "systemMessage"]

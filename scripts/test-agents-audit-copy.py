@@ -246,6 +246,7 @@ check('topology, no gateway: no header name in the copy', bool(JARGON.search(out
 check('topology, no gateway: the copy says it is the reader\'s view', out['subtitle'].startswith('No agent gateway is visible to you'), True)
 title = named(docs, 'Paragraph', 'agents-topology-title')['spec']['widgetData']
 check('topology: the heading is a name, not a claim', (title['text'], 'every' in title['text'].lower()), ('Gateway topology', False))
+check('topology, no gateway: the page note is a catalog key', [(n['textKey'], 'text' in n) for n in out['notes']], [('app.agents.topology-note.no-gateway', True)])
 out = jq(topo, {'agentsError': [{'code': 500, 'message': 'boom'}]})
 check('topology, a failed read stays an error', out['subtitleType'], 'danger')
 
