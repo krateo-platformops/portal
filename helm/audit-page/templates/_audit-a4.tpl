@@ -23,7 +23,7 @@ def qText: tostring | sub("^\\s+"; "") | sub("\\s+$"; ""); def okQ: (length <= 2
      search added, checked the same way. Yields nothing — no call — when any input is refused or
      the caller may see no namespace. */}}
 {{- define "audit.iteratorQ" -}}
-{{ include "audit.valid" . }} {{ include "audit.q.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), q: ((.q // "") | qText)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.q | okQ) and (.all or (.acc | length) > 0)) ]
+{{ include "audit.valid" . }} {{ include "audit.q.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.kd | okKind) and (.nm | okName) and (.q | okQ) and (.all or (.acc | length) > 0)) ]
 {{- end }}
 
 {{/* THE SEARCH PREDICATE, as jq bound to $qC (the SQL, a literal) and $qP (the URL parameter that
@@ -43,7 +43,7 @@ def qText: tostring | sub("^\\s+"; "") | sub("\\s+$"; ""); def okQ: (length <= 2
      ones in $over changed. audit.route (_audit.tpl) without ?view and ?q, which every link here
      must keep. `range` is always written, as audit.route writes it. */}}
 {{- define "audit.href" -}}
-def auditHref($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), projects: ((.projects // "") | tostring), view: (if ((.view // "") | tostring) == "table" then "table" else "" end), q: ((.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; ""))} + $over) as $p | ["range", "auditNamespace", "auditOutcome", "auditUser", "projects", "view", "q"] | map(select($p[.] != "") | . + "=" + ($p[.] | @uri)) | "/audit?" + join("&");
+def auditHref($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), auditKind: ((.auditKind // "") | tostring), auditName: ((.auditName // "") | tostring), projects: ((.projects // "") | tostring), view: (if ((.view // "") | tostring) == "table" then "table" else "" end), q: ((.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; ""))} + $over) as $p | ["range", "auditNamespace", "auditOutcome", "auditUser", "auditKind", "auditName", "projects", "view", "q"] | map(select($p[.] != "") | . + "=" + ($p[.] | @uri)) | "/audit?" + join("&");
 {{- end }}
 
 {{/* THE ACTIVITY BUCKETS of a range: 1h per 5 minutes (12), 24h per hour (24, the default), 7d and

@@ -17,7 +17,7 @@
      server default, output_format_json_quote_64bit_integers=1) or as a bare number (krateo-057,
      ClickHouse 26.8). */}}
 {{- define "audit.valid" -}}
-def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");
+def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okKind: . == "" or test("^[A-Za-z0-9.]{1,63}$"); def okName: . == "" or test("^[A-Za-z0-9._-]{1,253}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");
 {{- end }}
 
 {{/* WHICH ROWS THE CALLER MAY SEE, from the two apiserver stages every audit RESTAction runs
@@ -35,7 +35,7 @@ def num: if type == "number" then . elif type == "string" then (tonumber? // 0) 
 {{/* The route a filter chip opens: the current filters with one changed. `projects` is the shell
      scope and rides every route, as on the other pages. */}}
 {{- define "audit.route" -}}
-def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), projects: ((.projects // "") | tostring)} + $over) as $q | ["range", "auditNamespace", "auditOutcome", "auditUser", "projects"] | map(select($q[.] != "") | . + "=" + ($q[.] | @uri)) | "/audit?" + join("&");
+def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), auditKind: ((.auditKind // "") | tostring), auditName: ((.auditName // "") | tostring), projects: ((.projects // "") | tostring)} + $over) as $q | ["range", "auditNamespace", "auditOutcome", "auditUser", "auditKind", "auditName", "projects"] | map(select($q[.] != "") | . + "=" + ($q[.] | @uri)) | "/audit?" + join("&");
 {{- end }}
 
 {{/* The window a ?range selects: 1h, 24h (the default; anything else is 24h too), 7d, 30d. No
@@ -147,7 +147,7 @@ github.com/krateo-platformops/access-review/audit
      are literals, so snowplow sends them as written; the only spliced values are the checked
      namespace, user (@uri-encoded) and outcome, and the namespace list, which is @uri-encoded here. */}}
 {{- define "audit.sql.filters" -}}
-([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" " AND LogAttributes['outcome'] = '" }}" + .oc + "%27" end) as $ocC
+([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" " AND LogAttributes['outcome'] = '" }}" + .oc + "%27" end) as $ocC | (if .kd == "" then "" else "{{ include "audit.enc" " AND (lower(LogAttributes['k8s.resource.kind']) = lower('" }}" + (.kd | @uri) + "{{ include "audit.enc" "') OR lower(LogAttributes['k8s.resource.resource']) = lower('" }}" + (.kd | @uri) + "{{ include "audit.enc" "'))" }}" end) as $kdC | (if .nm == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.resource.name'] = '" }}" + (.nm | @uri) + "%27" end) as $nmC
 {{- end }}
 
 {{/* Display formats. A record time is epoch milliseconds, shown in UTC to the second. Action comes
@@ -213,7 +213,7 @@ def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso 
      nothing — so the ClickHouse stage makes NO call — when a filter holds a character outside its
      class or the caller may see no namespace. */}}
 {{- define "audit.iterator" -}}
-{{ include "audit.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.all or (.acc | length) > 0)) ]
+{{ include "audit.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.kd | okKind) and (.nm | okName) and (.all or (.acc | length) > 0)) ]
 {{- end }}
 
 {{/* What a range is called in a sentence. */}}

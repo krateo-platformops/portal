@@ -81,7 +81,10 @@ NS = 'krateo-audit'                  # the chart's default page namespace
 RELEASE_NS = 'krateo-system'
 TRACE_NS = 'krateo-observability'
 SD_NS = 'krateo-service-desk'
-KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'q', 'view']
+KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
+# The record drawer's widgets also take the row's own values, which View record passes as request extras.
+REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
+              'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -614,7 +617,7 @@ def check_access_predicate_is_the_callers_own(c):
     expect(p, 'allNamespaces failing for an admin: narrowed to the namespaces it holds the grant in, not widened',
            sql_of([x for x in r if x[0] == 'rows'][0][1]),
            ROWS_SQL.format(window='24 HOUR', access=acc('demo-system', 'krateo-audit', 'krateo-observability',
-                                                        'krateo-system', 'team-a', 'team-b'), cond=''))
+                                                        'krateo-service-desk', 'krateo-system', 'team-a', 'team-b'), cond=''))
     # A request cannot stand in for a stage: snowplow refuses extras that name one (#1116).
     for key in ('namespaces', 'allNamespaces', 'tracePage', 'raisePage', 'rows', 'summary'):
         try:
@@ -981,6 +984,27 @@ def check_trace_link_only_when_kept(c):
     return p
 
 
+def check_kind_and_name_filters(c):
+    """AUD-2: ?auditKind= (the record's kind or its resource, exact, case-insensitive) and ?auditName= (exact),
+    each a checked value spliced encoded, narrowing inside the caller's namespaces and never widening them."""
+    p = []
+    _, out, _ = records(c, {'auditName': 'storefront-web'}, ADMIN)
+    expect(p, 'auditName: exactly that object', sorted({r['name'] for r in out['rows']}), ['storefront-web'])
+    _, out, _ = records(c, {'auditKind': 'githubrepos'}, ADMIN)
+    expect(p, 'auditKind by resource: only that resource', sorted({r['resource'] for r in out['rows']}), ['githubrepos'])
+    _, out2, _ = records(c, {'auditKind': 'GITHUBREPOS'}, ADMIN)
+    expect(p, 'auditKind is case-insensitive', [r['name'] for r in out2['rows']], [r['name'] for r in out['rows']])
+    _, out, _ = records(c, {'auditName': 'storefront-web', 'auditNamespace': 'team-a'}, TEAM_AB)
+    expect(p, 'combined with a namespace, still inside the caller\'s own', sorted({r['namespace'] for r in out['rows']}), ['team-a'])
+    _, out, _ = records(c, {'auditName': 'storefront-web', 'auditNamespace': 'krateo-system'}, TEAM_A)
+    expect(p, 'a namespace the caller cannot read stays empty', out['rows'], [])
+    for key in ('auditKind', 'auditName'):
+        for bad in ("x' OR 1=1", 'a b', 'a;b', 'x' * 300):
+            reqs, out, _ = records(c, {key: bad}, ADMIN)
+            expect(p, f'{key}={bad[:12]!r} is refused and nothing is dialled', (reqs, out['rejected']), ([], ['kind' if key == 'auditKind' else 'name']))
+    return p
+
+
 def check_record_drawer(c):
     """AUD-2: the row opens a drawer (a row action, extras from the row's cells); Open trace only for
     a caller who may open the trace page; the Table exports; no row navigates."""
@@ -1325,8 +1349,9 @@ def check_chart_conventions(c):
     for d in widgets + ras:
         expect(p, f'{d["kind"]} {d["metadata"]["name"]} namespace', d['metadata']['namespace'], NS)
     for d in widgets:
-        if (d['spec'].get('keyExtras') or []) != KEY_EXTRAS:
-            p.append(f'{d["kind"]} {d["metadata"]["name"]}: keyExtras {d["spec"].get("keyExtras")}, want {KEY_EXTRAS} in that order')
+        want = KEY_EXTRAS + (REC_EXTRAS if d['metadata']['name'].startswith('audit-record') else [])
+        if (d['spec'].get('keyExtras') or []) != want:
+            p.append(f'{d["kind"]} {d["metadata"]["name"]}: keyExtras {d["spec"].get("keyExtras")}, want {want} in that order')
         if 'krateo.io/external-cache-ttl-seconds' in (d['metadata'].get('annotations') or {}):
             p.append(f'{d["kind"]} {d["metadata"]["name"]} opts into the external-TTL cache')
     for ra in ras:
@@ -1484,7 +1509,7 @@ def check_dashboard_layout(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
@@ -1976,6 +2001,7 @@ def main():
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),
         ('64-bit integers read the same quoted or not', lambda: check_64bit_integers_quoted_or_not(c)),
         ('the record drawer, export and trace status', lambda: check_record_drawer(c)),
+        ('per-resource filters: auditKind and auditName', lambda: check_kind_and_name_filters(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
         ('chart conventions: namespace, RBAC, endpoint, keyExtras, nav, values', lambda: check_chart_conventions(c)),
         ('A4 layout: header, toolbar (filters 18, search 6), figures, records 16 beside charts 8', lambda: check_dashboard_layout(c)),

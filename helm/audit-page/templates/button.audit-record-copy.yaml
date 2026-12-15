@@ -8,7 +8,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
   apiRef:
     name: audit-record
     namespace: {{ $.Values.namespace }}

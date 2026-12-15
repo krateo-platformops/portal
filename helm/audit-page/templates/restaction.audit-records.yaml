@@ -127,7 +127,7 @@
 {{- $parts := list -}}
 {{- range $i, $d := list (list "ns" "k8s.namespace.name") (list "user" "user.name") (list "outcome" "outcome") -}}
 {{- $head := printf "%sSELECT * FROM (SELECT '%s' AS dim, LogAttributes['%s'] AS val, count() AS n FROM krateo_audit WHERE " (ternary "" " UNION ALL " (eq $i 0)) (index $d 0) (index $d 1) -}}
-{{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
+{{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
 {{- end -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -178,7 +178,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $rowsSelect }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $rowsSelect }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -191,7 +191,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -205,7 +205,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -233,10 +233,10 @@ spec:
     {{ include "portal.tileDefs" . }} {{ include "audit.valid" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.q.valid" . }} {{ include "audit.href" . }} {{ include "audit.buckets" . }}
     . as $x
     | ((.range // "24h") | tostring) as $range
-    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), q: ((.q // "") | qText)} as $f
+    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)} as $f
     | (((.view // "") | tostring) == "table") as $tableView
     | ({{ include "audit.access" . }}) as $a
-    | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
+    | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
     | (($rejected | length) == 0 and ($a.all or ($a.acc | length) > 0)) as $queried
     | (.tracePage == true) as $canOpen
     | [ ((.rows | objects | .data) // [])[]
@@ -258,7 +258,7 @@ spec:
     | (($rows[0].matched) // 0) as $matched
     | ([ $rows[] | select(.conforming | not) ] | length) as $classifiedUnread
     | ($matched == $shown and (if $matched <= 200 then (($rows | length) == $matched and $classifiedUnread == $c.unread) else ($rows | length) == 200 end)) as $checkOk
-    | ($f.ns != "" or $f.usr != "" or $f.oc != "" or $f.q != "") as $filtered
+    | ($f.ns != "" or $f.usr != "" or $f.oc != "" or $f.kd != "" or $f.nm != "" or $f.q != "") as $filtered
     | (if $rejected == ["search"] then
          "The search is longer than 200 characters or holds a control character, so nothing was read."
        elif ($rejected | length) > 0 then

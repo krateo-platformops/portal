@@ -33,11 +33,11 @@ metadata:
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-group-key": "app.portal.nav-group.observability"
     "krateo.io/nav-order": "15"
-    "krateo.io/filter-keys": "projects,range,auditNamespace,auditUser,auditOutcome,q,view"
+    "krateo.io/filter-keys": "projects,range,auditNamespace,auditUser,auditOutcome,auditKind,auditName,q,view"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   widgetData:
     allowedResources:
     - pageheaders
