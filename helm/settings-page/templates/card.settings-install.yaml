@@ -1,31 +1,30 @@
-{{/* Settings → Platform → Sign-in: a read-only panel, marked as set at install time. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: settings-signin-card
+  name: settings-install-card
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    title: Sign-in
-    titleKey: app.settings.signin.title
+    title: Set at install time
+    titleKey: app.settings.install-time.extra
     titleVariant: eyebrow
     variant: outlined
-    extra: Set at install time
-    extraKey: app.settings.install-time.extra
+    extra: Read-only here
+    extraKey: app.settings.install.read-only
     extraVariant: tag
     allowedResources:
     - descriptions
     - paragraphs
     items:
-    - resourceRefId: settings-signin-facts
+    - resourceRefId: settings-install-facts
     - resourceRefId: settings-signin-note
   resourcesRefs:
     items:
-    - id: settings-signin-facts
+    - id: settings-install-facts
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-signin-facts
+      name: settings-install-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
       verb: GET

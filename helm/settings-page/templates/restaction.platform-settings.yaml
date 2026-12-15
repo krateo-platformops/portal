@@ -107,7 +107,8 @@ spec:
             else "Sign-in lasts \(plural($s; "second"))" end
         else na end;
     def read($k): (.[$k] | objects) // null;
-    def row($label; $value): { label: $label, value: $value };
+    def row($label; $value): { label: $label, labelKey: ("app.settings.install.row-" + ($label | ascii_downcase | gsub("[^a-z0-9]+"; "-"))), value: $value };
+    def section($key; $title; $rows): $rows | map(. + { section: $title, sectionKey: $key });
     def orunset: if . == "" then unset else . end;
     (.theme | if type == "object" and .kind == "Theme" then . else null end) as $t
     | errs("themeError") as $te

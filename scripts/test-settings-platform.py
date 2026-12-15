@@ -485,20 +485,30 @@ def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     holders = sorted(d['metadata']['name'] for d in CHART.docs if 'settings-user-create-cta' in json.dumps(d.get('spec') or {}) and d['kind'] != 'Button')
     expect(f, 'and no other widget refers to it', holders, ['settings-users-card'])
     platform = [i['resourceRefId'] for i in CHART.get('Flex', 'settings-tab-platform')['spec']['widgetData']['items']]
-    expect(f, 'the Platform tab: Theme, Language, the three install-time cards, the footnote', platform,
-           ['settings-theme-card', 'settings-language-card', 'settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-platform-footnote'])
-    expect(f, 'the footnote says what is tracked elsewhere', 'Password rules and idle sign-out'
-           in CHART.get('Paragraph', 'settings-platform-footnote')['spec']['widgetData']['text'], True)
+    expect(f, 'the Platform tab: Theme, Language, one install-time panel (no footnote)', platform,
+           ['settings-theme-card', 'settings-language-card', 'settings-install-card'])
+    if any(d['metadata']['name'] == 'settings-platform-footnote' for d in CHART.docs):
+        f.append('the footnote about work tracked elsewhere is still rendered: it was internal status text')
     return f
 
 
 def check_install_time_cards_are_marked_and_read_only():
+    """One "Set at install time" panel holds the three groups of read-only facts, each row keeping its section so
+    "Installation name" is not ambiguous beside "Platform name"; it holds no control and says why it is not editable."""
     f = []
-    for name, title in (('settings-signin-card', 'Sign-in'), ('settings-signinpage-card', 'Sign-in page'), ('settings-portal-card', 'Portal')):
-        wd = CHART.get('Card', name)['spec']['widgetData']
-        expect(f, f'{name}', (wd['title'], wd['extra'], wd['extraVariant']), (title, 'Set at install time', 'tag'))
-        kinds = [r['resource'] for r in CHART.get('Card', name)['spec']['resourcesRefs']['items']]
-        expect(f, f'{name} holds no control', [k for k in kinds if k in ('forms', 'buttons', 'inputs')], [])
+    wd = CHART.get('Card', 'settings-install-card')['spec']['widgetData']
+    expect(f, 'the panel', (wd['title'], wd['extra'], wd['extraVariant']), ('Set at install time', 'Read-only here', 'tag'))
+    kinds = [r['resource'] for r in CHART.get('Card', 'settings-install-card')['spec']['resourcesRefs']['items']]
+    expect(f, 'the panel holds no control', [k for k in kinds if k in ('forms', 'buttons', 'inputs')], [])
+    for old in ('settings-signin-card', 'settings-signinpage-card', 'settings-portal-card'):
+        if any(d['metadata']['name'] == old for d in CHART.docs):
+            f.append(f'{old} is still rendered beside the merged panel')
+    out = read(ALL)
+    doc = tbi.resolved_widget(CHART, 'Descriptions', 'settings-install-facts', out, {}, 'settings-install-facts')
+    items = doc['spec']['widgetData']['items']
+    expect(f, 'sections in order', list(dict.fromkeys(i['section'] for i in items)), ['Sign-in', 'Sign-in page', 'Portal'])
+    expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith('app.settings.install.row-')], [])
+    expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
     expect(f, 'sign-in says why it is not editable', 'installer' in note and 'not editable here' in note, True)
     return f
@@ -526,8 +536,7 @@ def check_no_field_or_env_name_is_on_screen():
     mine = [d for d in CHART.docs if d['kind'] in ('Card', 'Alert', 'Paragraph', 'Markdown', 'Button', 'Divider', 'ColorPicker', 'Input', 'InputNumber', 'Radio',
                                                    'ThemePreview', 'Descriptions', 'Form', 'Tabs', 'PageHeader')
             and (d['metadata']['name'].startswith('settings-theme') or d['metadata']['name'] in
-                 ('settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-signin-note',
-                  'settings-platform-footnote', 'settings-tabs', 'settings-page-header'))]
+                 ('settings-install-card', 'settings-install-facts', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
     expect(f, 'found the Platform tab\'s widgets', len(mine) > 30, True)
     for d in mine:
         wd = copy.deepcopy((d.get('spec') or {}).get('widgetData') or {})

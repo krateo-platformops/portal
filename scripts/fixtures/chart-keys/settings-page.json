@@ -1,6 +1,11 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Descriptions/settings-install-facts items": [
+      "app.settings.portal.title",
+      "app.settings.signin.title",
+      "app.settings.signinpage.title"
+    ],
     "RESTAction/access-preview": [
       "app.settings.preview.cap-create-compositions",
       "app.settings.preview.cap-delete-compositions",
@@ -12,6 +17,9 @@
       "app.settings.preview.cap-view-events",
       "app.settings.preview.cap-view-rbac",
       "app.settings.preview.cap-view-secrets"
+    ],
+    "RESTAction/platform-settings": [
+      "app.settings.install.row-"
     ],
     "Table/access-preview dataSource": [
       "app.settings.preview.allowed",
@@ -68,20 +76,12 @@
     "Card/access-preview-card": {
       "title": "app.settings.access-preview.title"
     },
+    "Card/settings-install-card": {
+      "extra": "app.settings.install.read-only",
+      "title": "app.settings.install-time.extra"
+    },
     "Card/settings-language-card": {
       "title": "app.settings.language.title"
-    },
-    "Card/settings-portal-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.portal.title"
-    },
-    "Card/settings-signin-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.signin.title"
-    },
-    "Card/settings-signinpage-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.signinpage.title"
     },
     "Card/settings-theme-card": {
       "title": "app.settings.theme.title"
@@ -318,9 +318,6 @@
         "app.settings.language.intro",
         "app.settings.language.intro-shared"
       ]
-    },
-    "Paragraph/settings-platform-footnote": {
-      "text": "app.settings.platform.footnote"
     },
     "Paragraph/settings-signin-note": {
       "text": "app.settings.signin.note"
