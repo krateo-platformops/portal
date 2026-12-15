@@ -1,3 +1,4 @@
+{{/* COPIED FROM helm/portal/templates/_audit.tpl so this chart can include the audit.* defines (a define lives in the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
 {{/* Helpers shared by the /audit page (AUDIT-9, installer#415). Each jq define is ONE line, so it
      can be included inside a single-quoted `${ … }` expression; none of them uses a single quote. */}}
 

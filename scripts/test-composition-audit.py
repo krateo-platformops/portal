@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The composition page's Audit card (Activity tab), over the rendered chart, with jq.
 
-  - _audit.tpl is a byte-for-byte copy of audit-page's: who sees which rows is /audit's rule.
+  - _audit.tpl is a COPIED FROM copy of helm/portal's (as audit-page's is): who sees which rows is /audit's rule.
   - The ClickHouse call is made only for a caller who may list this namespace's audit trail
     (auditrecords.audit.krateo.io), and only for a namespace and a name that are Kubernetes names;
     otherwise the iterator yields nothing and the card says the trail is not shared with them.
@@ -78,8 +78,11 @@ def main():
             print(f'FAIL {what}:\n  got  {got!r}\n  want {want!r}')
 
     with open(os.path.join(CHART, 'templates', '_audit.tpl'), encoding='utf-8') as a, \
-            open(os.path.join(ROOT, 'helm', 'audit-page', 'templates', '_audit.tpl'), encoding='utf-8') as b:
-        check('_audit.tpl is audit-page\'s, byte for byte', a.read() == b.read(), True)
+            open(os.path.join(ROOT, 'helm', 'portal', 'templates', '_audit.tpl'), encoding='utf-8') as b:
+        mine, source = a.read(), b.read()
+    # The byte comparison itself is scripts/test-copied-helpers.py's; this guards that the copy is one.
+    check('_audit.tpl is a COPIED FROM copy of the portal chart\'s, byte for byte under its header',
+          mine.startswith('{{/* COPIED FROM helm/portal/templates/_audit.tpl') and mine.endswith(source), True)
 
     ra = docs[('RESTAction', 'composition-audit')]['spec']
     stage = next(s for s in ra['api'] if s['name'] == 'records')

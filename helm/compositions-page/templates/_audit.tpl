@@ -1,3 +1,4 @@
+{{/* COPIED FROM helm/portal/templates/_audit.tpl so this chart can include the audit.* defines (a define lives in the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
 {{/* Helpers shared by the /audit page (AUDIT-9, installer#415). Each jq define is ONE line, so it
      can be included inside a single-quoted `${ … }` expression; none of them uses a single quote. */}}
 
@@ -17,7 +18,7 @@
      server default, output_format_json_quote_64bit_integers=1) or as a bare number (krateo-057,
      ClickHouse 26.8). */}}
 {{- define "audit.valid" -}}
-def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");
+def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okKind: . == "" or test("^[A-Za-z0-9.]{1,63}$"); def okName: . == "" or test("^[A-Za-z0-9._-]{1,253}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");
 {{- end }}
 
 {{/* WHICH ROWS THE CALLER MAY SEE, from the two apiserver stages every audit RESTAction runs
@@ -35,7 +36,7 @@ def num: if type == "number" then . elif type == "string" then (tonumber? // 0) 
 {{/* The route a filter chip opens: the current filters with one changed. `projects` is the shell
      scope and rides every route, as on the other pages. */}}
 {{- define "audit.route" -}}
-def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), projects: ((.projects // "") | tostring)} + $over) as $q | ["range", "auditNamespace", "auditOutcome", "auditUser", "projects"] | map(select($q[.] != "") | . + "=" + ($q[.] | @uri)) | "/audit?" + join("&");
+def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: ((.auditNamespace // "") | tostring), auditOutcome: ((.auditOutcome // "") | tostring), auditUser: ((.auditUser // "") | tostring), auditKind: ((.auditKind // "") | tostring), auditName: ((.auditName // "") | tostring), projects: ((.projects // "") | tostring)} + $over) as $q | ["range", "auditNamespace", "auditOutcome", "auditUser", "auditKind", "auditName", "projects"] | map(select($q[.] != "") | . + "=" + ($q[.] | @uri)) | "/audit?" + join("&");
 {{- end }}
 
 {{/* The window a ?range selects: 1h, 24h (the default; anything else is 24h too), 7d, 30d. No
@@ -147,7 +148,7 @@ github.com/krateo-platformops/access-review/audit
      are literals, so snowplow sends them as written; the only spliced values are the checked
      namespace, user (@uri-encoded) and outcome, and the namespace list, which is @uri-encoded here. */}}
 {{- define "audit.sql.filters" -}}
-([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" " AND LogAttributes['outcome'] = '" }}" + .oc + "%27" end) as $ocC
+([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" " AND LogAttributes['outcome'] = '" }}" + .oc + "%27" end) as $ocC | (if .kd == "" then "" else "{{ include "audit.enc" " AND (lower(LogAttributes['k8s.resource.kind']) = lower('" }}" + (.kd | @uri) + "{{ include "audit.enc" "') OR lower(LogAttributes['k8s.resource.resource']) = lower('" }}" + (.kd | @uri) + "{{ include "audit.enc" "'))" }}" end) as $kdC | (if .nm == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.resource.name'] = '" }}" + (.nm | @uri) + "%27" end) as $nmC
 {{- end }}
 
 {{/* Display formats. A record time is epoch milliseconds, shown in UTC to the second. Action comes
@@ -165,7 +166,7 @@ github.com/krateo-platformops/access-review/audit
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .untraced then "no trace (producer)" elif .link != "" then "open ↗" elif .kept then "kept" else "—" end; def dash: if . == "" then "—" else . end;
+def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditResource: (if .resource != "" then .resource else .kind end) as $r | (if $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end; def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end;
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction
@@ -213,7 +214,7 @@ def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso 
      nothing — so the ClickHouse stage makes NO call — when a filter holds a character outside its
      class or the caller may see no namespace. */}}
 {{- define "audit.iterator" -}}
-{{ include "audit.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.all or (.acc | length) > 0)) ]
+{{ include "audit.valid" . }} [ ({r: ((.range // "24h") | tostring), ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring)} + ({{ include "audit.access" . }})) | select((.ns | okNsFilter) and (.usr | okUser) and (.oc | okOutcome) and (.kd | okKind) and (.nm | okName) and (.all or (.acc | length) > 0)) ]
 {{- end }}
 
 {{/* What a range is called in a sentence. */}}
@@ -228,6 +229,15 @@ def rangeLabel: if . == "1h" then "the last hour" elif . == "7d" then "the last 
 {{- $n := .Values.traceNamespace | default "" -}}
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $n) -}}
 {{- fail (printf "traceNamespace %q: must be a namespace name (the observability page chart's `namespace`)" $n) -}}
+{{- end -}}
+{{- $n -}}
+{{- end }}
+
+{{/* The namespace the service-desk chart installs its pages into, where the Raise a request page's root (`page-request-new`) lives. It goes into an apiserver path, so anything but a namespace name fails the render. */}}
+{{- define "audit.serviceDeskNamespace" -}}
+{{- $n := .Values.serviceDeskNamespace | default "" -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $n) -}}
+{{- fail (printf "serviceDeskNamespace %q: must be a namespace name (the observability page chart's `namespace`)" $n) -}}
 {{- end -}}
 {{- $n -}}
 {{- end }}
