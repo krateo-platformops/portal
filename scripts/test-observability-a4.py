@@ -868,6 +868,8 @@ def check_surface_states(c, docs):
     expect(f, 'component: a Deployment that does not exist', (gone['state'], items(c, 'Flex', 'page-component-detail', gone, {'name': 'nope'}),
                                                              wd(c, 'Result', 'obs-component-unavailable', gone)['titleKey'], wd(c, 'Result', 'obs-component-unavailable', gone)['status']),
            ('missing', ['obs-component-unavailable', 'obs-state-actions-component'], 'app.observability.component-state.missing-title', 'info'))
+    _, _, nf = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {'__status__': {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'deployments.apps "nope" not found'}}, 'pods': {'items': []}, 'events': {'items': []}})
+    expect(f, 'component: the apiserver answering 404 is a Deployment that does not exist, not a failed read', nf['state'], 'missing')
     _, _, nope = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}, 'pods': {'items': []}, 'events': {'items': []}})
     expect(f, 'component: a read that failed', (nope['state'], wd(c, 'Result', 'obs-component-unavailable', nope)['titleKey']), ('failed-unreachable', 'app.observability.component-state.title'))
     # the trace page

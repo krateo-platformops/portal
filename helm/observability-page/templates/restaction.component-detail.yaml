@@ -102,7 +102,7 @@ spec:
         found: $found,
         name: (if $found then $d.metadata.name else $n end),
         {{/* What the page says in place of itself: the Deployment could not be read (and why, by class), or it does not exist. */}}
-        state: (if $found then "" elif (.depError != null and .depError != [] and .depError != "") then "failed-" + (.depError | readCauseSlug) else "missing" end),
+        state: (if $found then "" elif (.depError != null and .depError != [] and .depError != "") then (if (.depError | readCauseKind) == "notfound" then "missing" else "failed-" + (.depError | readCauseSlug) end) else "missing" end),
         dep: {
           replicas: ($d.spec.replicas // 0),
           ready: ($d.status.readyReplicas // 0),
