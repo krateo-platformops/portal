@@ -61,7 +61,7 @@ def main():
     for m in re.finditer(r'\{"action": "((?:[^"\\]|\\.)*)", "actionKey": "([^"]+)"', text):
         in_defs[m.group(2)] = json.loads('"' + m.group(1) + '"')
     check('the defs name exactly the catalog\'s keys', sorted(in_defs), sorted(en))
-    check('...with the catalog\'s English beside each (the fallback is the source)', {x: v for x, v in in_defs.items() if en.get(x) != v}, {})
+    check('...with the catalog\'s English beside each (the fallback is the source; the catalog spells an apostrophe typographically)', {x: v for x, v in in_defs.items() if en.get(x) != v.replace("'", '\u2019')}, {})
     check('a step with no action has no key', bool(re.search(r'"action": "", "actionKey"', text)), False)
     # Copies stay identical (their own test); here: every copy carries the same keys.
     for rel in ('helm/blueprints-page/templates/_reason-actions.tpl', 'helm/compositions-page/templates/_reason-actions.tpl', 'helm/dashboard-page/templates/_reason-actions.tpl'):
@@ -70,7 +70,8 @@ def main():
 
     # No stale draft: every draft is keyed by an English text that core-provider still has.
     drafts = json.load(open(os.path.join(REPO, gen.IT_DRAFTS), encoding='utf-8'))
-    check('every Italian draft is for an English sentence a row still has', sorted(set(drafts) - set(en.values())), [])
+    check('every Italian draft is for an English sentence a row still has', sorted(set(drafts) - {v.replace('\u2019', "'") for v in en.values()}), [])
+    check('no straight apostrophe in an Italian draft (in ICU it is the quote character)', [v for v in it.values() if "'" in v], [])
 
     for line in failures:
         print(f'FAIL  {line}')

@@ -574,7 +574,9 @@ def render(root, tables):
             out[path] = header + content
     en, _collisions = shared_catalog(tables)
     it, _missing = italian_drafts(root, en)
-    out[os.path.join(root, EN_JSON)] = json.dumps(en, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
+    # The CATALOG spells an apostrophe typographically (the Italian catalog does, and in ICU a straight one is the quote character); the defs' `action` fallback stays
+    # as core-provider wrote it.
+    out[os.path.join(root, EN_JSON)] = json.dumps({k: v.replace("'", '\u2019') for k, v in en.items()}, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
     out[os.path.join(root, IT_JSON)] = json.dumps(it, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
     return out
 
