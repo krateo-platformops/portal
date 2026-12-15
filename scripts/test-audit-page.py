@@ -645,7 +645,7 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'compositions but no audit grant: facets', (freqs, fac['scope']), ([], 'none'))
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', out, {}, 'scope pill (compositions, no grant)')['spec']['widgetData']
     expect(p, 'what the scope pill says to someone with no grant', (pill['label'], pill['labelKey'], pill['color']),
-           ('Your scope · no namespace yet', 'app.audit.scope.none', 'warning'))
+           ('Your scope', 'app.audit.scope.none', 'warning'))
     bar = lambda o, label: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', o, {}, label)['spec']['widgetData']['items']]
     expect(p, 'no grant, Raise a request not in the menu: the pill alone, no button to nowhere', bar(out, 'scope bar (no grant)'), ['audit-scope-pill'])
     reqs, out_sd, _ = records(c, {}, NOBODY_SD)
@@ -1118,14 +1118,14 @@ def check_filter_chips(c):
     _, rec_admin, _ = records(c, ex, ADMIN)
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_admin, ex, 'scope pill (admin)')['spec']['widgetData']
     expect(p, 'admin scope pill', (pill['label'], pill['labelKey'], pill['color']),
-           ('Your scope · all namespaces', 'app.audit.scope.all', 'gray'))
+           ('Your scope', 'app.audit.scope.all', 'gray'))
     expect(p, 'admin: no Request access, nothing to ask for',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_admin, ex, 'scope bar (admin)')['spec']['widgetData']['items']],
            ['audit-scope-pill'])
     _, rec_ab, _ = records(c, {}, TEAM_AB)
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
     expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
-           ('Your scope · 2 namespaces: team-a, team-b', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
+           ('Your scope', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
     expect(p, 'member without Raise a request in the menu: the pill alone',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']],
            ['audit-scope-pill'])
@@ -1134,11 +1134,11 @@ def check_filter_chips(c):
     expect(p, 'member with Raise a request in the menu: Request access to another namespace, to the service desk form',
            (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
             [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
-           ('Request access to another namespace', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
+           ('Request access', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
     many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
     expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
-           ('Your scope · 10 namespaces: ns-0, ns-1, ns-2, ns-3, ns-4, ns-5, ns-6, ns-7 and 2 more', 'app.audit.scope.namespaces-more', 2, 10))
+           ('Your scope', 'app.audit.scope.namespaces-more', 2, 10))
     _, fac_none = facets(c, {}, NOBODY)
     tbi.resolved_widget(c, 'PageHeader', 'audit-page-header', {}, {}, 'header')
     for name in ('audit-namespace-chips', 'audit-user-chips', 'audit-outcome-chips'):

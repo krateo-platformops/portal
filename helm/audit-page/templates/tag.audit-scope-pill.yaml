@@ -17,12 +17,10 @@ spec:
     name: audit-records
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Your scope · no namespace yet
+    label: Your scope
     labelKey: app.audit.scope.none
     color: gray
   widgetDataTemplate:
-  - forPath: label
-    expression: '${ (.namespaces // []) as $ns | if .scope == "all" then "Your scope · all namespaces" elif .scope == "namespaces" then "Your scope · " + ($ns | length | tostring) + (if ($ns | length) == 1 then " namespace: " else " namespaces: " end) + ($ns[0:8] | join(", ")) + (if ($ns | length) > 8 then " and " + (($ns | length) - 8 | tostring) + " more" else "" end) else "Your scope · no namespace yet" end }'
   - forPath: labelKey
     expression: '${ (.namespaces // []) as $ns | if .scope == "all" then "app.audit.scope.all" elif .scope == "namespaces" then (if ($ns | length) > 8 then "app.audit.scope.namespaces-more" else "app.audit.scope.namespaces" end) else "app.audit.scope.none" end }'
   - forPath: labelParams
