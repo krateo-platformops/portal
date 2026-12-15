@@ -128,7 +128,7 @@ def main():
         got = rows(out, at)
         check(f'{label}: one row', len(got), 1)
         row = got[0] if got else {}
-        check(f'{label}: name, icon, colour, text', (row.get('name'), row.get('icon'), row.get('color'), row.get('description')), want)
+        check(f'{label}: name, icon, colour, text', (row.get('title'), row.get('icon'), row.get('color'), row.get('description')), want)
     check('the same either side of the deadline in Rome and in Los Angeles', [
         rows(out, at, tz)[0]['color'] for at, tz in [('2026-12-09T09:59:59+00:00', 'Europe/Rome'), ('2026-12-09T10:00:01+00:00', 'Europe/Rome'),
                                                       ('2026-12-09T09:59:59+00:00', 'America/Los_Angeles'), ('2026-12-09T10:00:01+00:00', 'America/Los_Angeles')]],
@@ -167,7 +167,7 @@ def main():
           exhausted, {**plain, 'credit': {'state': 'suspended', 'reason': 'trial_exhausted', 'allowanceUsd': '7.50', 'suspendedUntil': None}})
     got = rows(exhausted, '2026-12-02T10:00:00+00:00')
     check('trial_exhausted: the countdown, then the red credit row', [r['color'] for r in got], ['blue', 'red'])
-    check('trial_exhausted: the red row says so', (got[1]['name'], got[1]['icon'], got[1]['description']), (
+    check('trial_exhausted: the red row says so', (got[1]['title'], got[1]['icon'], got[1]['description']), (
         "Your trial's LLM credit is used up", 'fa-pause',
         "Agentiko can't answer until the plan is upgraded. The trial included $7.50 of LLM credit. Contact your platform admin to upgrade."))
     check('trial_exhausted: it does not change with the clock', [rows(exhausted, at)[1] for at in ('2026-12-20T00:00:00+00:00',)], [got[1]])
@@ -194,12 +194,12 @@ def main():
         got = rows(monthly, at)
         check(f'monthly_limit {label}: only the credit row (no countdown for a standard plan)', len(got), 1)
         row = got[0] if got else {}
-        check(f'monthly_limit {label}: name, icon, colour, text', (row.get('name'), row.get('icon'), row.get('color'), row.get('description')), want)
+        check(f'monthly_limit {label}: name, icon, colour, text', (row.get('title'), row.get('icon'), row.get('color'), row.get('description')), want)
     check('monthly_limit with only creditWindowEnd: the window end is the resume time',
           trial({'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditWindowEnd': U})['credit']['suspendedUntil'], U)
     nodate = trial({'plan': 'standard', 'creditState': 'suspended', 'creditReason': 'monthly_limit', 'creditAllowanceUsd': '40.00'})
     got = rows(nodate, '2026-12-24T00:00:00+00:00')
-    check('monthly_limit without a date: an orange row that names no time', [(r['name'], r['color'], r['description']) for r in got], [(
+    check('monthly_limit without a date: an orange row that names no time', [(r['title'], r['color'], r['description']) for r in got], [(
         'Monthly LLM credit used up', 'orange',
         "The $40.00 monthly allowance is used up. Until it renews Agentiko can't answer. Contact your platform admin to upgrade.")])
     check('...and its wording is the catalog\'s, the literal beside it the fallback, no date invented',
@@ -208,12 +208,21 @@ def main():
     check('...for an admin the key says so and the literal drops the contact sentence',
           [(r['descriptionParams']['admin'], r['description']) for r in rows(admin_nodate, '2026-12-24T00:00:00+00:00')],
           [('yes', "The $40.00 monthly allowance is used up. Until it renews Agentiko can't answer.")])
+    # EVERY SENTENCE IS A CATALOG KEY with its arguments (the literal beside it is the fallback); the time-switch structure lives in the catalog message, the instant is an argument.
+    first = rows(out, '2026-12-02T10:00:00+00:00')[0]
+    check('the trial strip: title and description by key, the instant and the reader as arguments',
+          (first['titleKey'], first['titleParams'], first['descriptionKey'], first['descriptionParams']),
+          ('app.dashboard.trial.title', {'end': '2026-12-09T10:00:00Z'}, 'app.dashboard.trial.description', {'end': '2026-12-09T10:00:00Z', 'when': '2026-12-09 10:00 UTC', 'admin': 'no'}))
+    check('every row the strip can draw names its catalog keys', sorted({(k) for r in (rows(trial({'creditState': 'suspended', 'creditReason': 'trial_exhausted', 'creditAllowanceUsd': '5'}), '2026-12-01T00:00:00+00:00')
+                                                                                      + [first] + rows(monthly, '2026-12-01T00:00:00+00:00') + rows(nodate, '2026-12-01T00:00:00+00:00') + rows(trial({'creditState': 'suspended'}), '2026-12-01T00:00:00+00:00')) for k in (r.get('titleKey'), r.get('descriptionKey')) if k}),
+          sorted({'app.dashboard.trial.title', 'app.dashboard.trial.description', 'app.dashboard.trial.credit-exhausted-title', 'app.dashboard.trial.credit-exhausted-desc', 'app.dashboard.trial.credit-monthly-title',
+                  'app.dashboard.trial.credit-monthly-desc', 'app.dashboard.trial.credit-monthly-used-up-title', 'app.dashboard.trial.monthly-used-up', 'app.dashboard.trial.credit-generic-title', 'app.dashboard.trial.credit-generic-desc'}))
     check('monthly_limit with a date that is not a time: no date', trial({'creditState': 'suspended', 'creditReason': 'monthly_limit',
           'creditSuspendedUntil': 'soon'})['credit']['suspendedUntil'], None)
     check('a trial_exhausted with a stray date sends none', trial({**base, 'creditState': 'suspended', 'creditReason': 'trial_exhausted',
           'creditSuspendedUntil': U})['credit']['suspendedUntil'], None)
     unknown = trial({'plan': 'standard', 'creditState': 'suspended'})
-    check('suspended with no reason: a plain orange notice', [(r['name'], r['color']) for r in rows(unknown, '2026-12-24T00:00:00+00:00')],
+    check('suspended with no reason: a plain orange notice', [(r['title'], r['color']) for r in rows(unknown, '2026-12-24T00:00:00+00:00')],
           [('LLM credit used up', 'orange')])
     check('an allowance that is not a number is left out', trial({'creditState': 'suspended', 'creditReason': 'trial_exhausted',
           'creditAllowanceUsd': 'lots'})['credit']['allowanceUsd'], None)
@@ -235,7 +244,7 @@ def main():
     # The itemTemplate still reads the same four fields.
     tpl = strip['spec']['widgetData']['itemTemplate']
     check('the Listy reads name, icon, colour and description from the row', (tpl['primaryText'], tpl['icon'], tpl['color'], tpl['description']),
-          ('{name}', '{icon}', {'value': '{color}', 'default': 'blue'}, '{description}'))
+          ('{title}', '{icon}', {'value': '{color}', 'default': 'blue'}, '{description}'))
 
     for line in failures:
         print(f'FAIL  {line}')
