@@ -43,7 +43,7 @@
       "title": "app.settings.theme-failed.title"
     },
     "Alert/settings-theme-logo-note": {
-      "title": "app.settings.theme-form.logo-note"
+      "title": "app.settings.theme-form.logo-note-install"
     },
     "Button/access-change": {
       "label": "app.settings.access-change.label"

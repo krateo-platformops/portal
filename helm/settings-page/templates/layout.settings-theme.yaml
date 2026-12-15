@@ -263,8 +263,8 @@ spec:
   widgetData:
     type: info
     showIcon: true
-    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Sign-in page below).
-    titleKey: app.settings.theme-form.logo-note
+    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Set at install time below).
+    titleKey: app.settings.theme-form.logo-note-install
   resourcesRefs:
     items: []
 {{- end }}
