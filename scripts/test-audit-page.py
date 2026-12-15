@@ -1352,7 +1352,7 @@ def check_chart_conventions(c):
     for d in widgets + ras:
         expect(p, f'{d["kind"]} {d["metadata"]["name"]} namespace', d['metadata']['namespace'], NS)
     for d in widgets:
-        want = KEY_EXTRAS + (REC_EXTRAS if d['metadata']['name'].startswith('audit-record') else [])
+        want = KEY_EXTRAS + (REC_EXTRAS if (d['metadata']['name'] == 'audit-record' or d['metadata']['name'].startswith('audit-record-')) else [])
         if (d['spec'].get('keyExtras') or []) != want:
             p.append(f'{d["kind"]} {d["metadata"]["name"]}: keyExtras {d["spec"].get("keyExtras")}, want {want} in that order')
         if 'krateo.io/external-cache-ttl-seconds' in (d['metadata'].get('annotations') or {}):
