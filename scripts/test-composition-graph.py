@@ -149,6 +149,10 @@ def main():
     check('flowchart: one node per graph node, its parents as parentRefs, an exception only where there is one',
           [(n['uid'], n['kind'], n['state'], [p['uid'] for p in n['parentRefs']], n.get('exception')) for n in fc],
           [('g:a', 'Deployment', 'done', ['g:b'], {'label': 'NotReady'}), ('g:b', 'ConfigMap', 'waiting', [], None)])
+    gi = dict(graph, nodes=[dict(graph['nodes'][0], parents=['g:b', 'g:c'], inferredParents=['g:c']), graph['nodes'][1], dict(graph['nodes'][1], uid='g:c', name='svc', kind='Service', parents=[])])
+    fi = run(prog('FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'graph': gi}, body='')
+    check('flowchart: a parent reached only by a label selector is marked inferred, a declared reference is not', [p for n in fi if n['uid'] == 'g:a' for p in n['parentRefs']],
+          [{'uid': 'g:b', 'kind': 'ConfigMap', 'name': 'cfg'}, {'uid': 'g:c', 'kind': 'Service', 'name': 'svc', 'inferred': True}])
     check('flowchart: no graph, no nodes', run(prog('FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'graph': None}, body=''), [])
     rw = lambda g: [i['resourceRefId'] for i in run(prog('Row', 'composition-detail-graph-row', 'items'), {'graph': g}, body='')]  # noqa: E731
     check('row: the card only with something to say (nodes, or a refused topology); a null graph draws nothing', (rw(graph), rw(None), rw({'notice': 'invalid', 'nodes': []}), rw({'notice': '', 'nodes': []})),
