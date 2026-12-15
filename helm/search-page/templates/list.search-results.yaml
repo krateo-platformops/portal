@@ -40,6 +40,9 @@ spec:
       {{/* The type, as a pill: composition, blueprint, cluster and incident hits are told apart by a word, not by a slate dot. */}}
       secondaryText: '{label}'
       secondaryTextAsTag: true
+      {{/* The matched part of each row is drawn in bold: the term, copied into each row by global-search, is marked in the
+           row's text (frontend Listy highlightTerm). Plain text, never a pattern. */}}
+      highlightTerm: '{term}'
       navigateTo: '{link}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same

@@ -203,7 +203,7 @@ spec:
               link: ("/incidents/" + $ns + "/" + (.name // ""))
             } ]
       ) as $all
-      | ($all | map(. + { label: (.type | typeWord), labelKey: ("app.search.type." + .type) })) as $typed
+      | ($all | map(. + { label: (.type | typeWord), labelKey: ("app.search.type." + .type), term: $term })) as $typed
       | (if $q == "" then []
          else [ $typed[] | (.title | ascii_downcase) as $tl | ((.description // "") | ascii_downcase) as $dl
                 | (if $tl == $q then 0 elif ($tl | startswith($q)) then 1 elif ($tl | contains($q)) then 2 elif ($dl | contains($q)) then 3 else null end) as $rank
