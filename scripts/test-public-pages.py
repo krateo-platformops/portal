@@ -485,7 +485,7 @@ def check_no_dead_ends_and_a_trail(chart):
     if (card.get('publicSource'), card.get('visibleWhenSource')) != ({'path': INTAKE + 'config'}, {'field': 'resendEnabled', 'equals': True}):
         f.append(f'the resend card is not hidden unless the intake says resendEnabled: {card.get("publicSource")} {card.get("visibleWhenSource")}')
     rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
-    if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or rf.get('publicSource') != {'path': INTAKE + 'config'}:
+    if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or (rf.get('publicSource') or {}).get('path') != INTAKE + 'config':
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
     if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
         f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
