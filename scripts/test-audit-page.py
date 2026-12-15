@@ -1069,6 +1069,9 @@ def check_record_drawer(c):
     expect(p, 'a Forbidden status composes the action, resource and namespace', (r['key'], r['text'], r['params']),
            ('app.audit.drawer.reason-status-forbidden', 'Forbidden: you cannot delete secrets in team-a.',
             {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}))
+    expect(p, 'the sentence names the resource, without its API group suffix',
+           drawer(c, dict(row, recStatus='Forbidden', recResource='alerts · observability.krateo.io'), ADMIN)['reason']['text'],
+           'Forbidden: you cannot delete alerts in team-a.')
     expect(p, 'Forbidden on a cluster-scoped object drops the namespace',
            drawer(c, dict(row, recStatus='Forbidden', recNamespace=''), ADMIN)['reason']['text'], 'Forbidden: you cannot delete secrets.')
     expect(p, 'a status outside the set is the plain failure sentence, never echoed',

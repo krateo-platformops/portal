@@ -53,7 +53,7 @@ spec:
                  { label: "Namespace", labelKey: "app.audit.table.column-namespace", value: s("recNamespace") },
                  { label: "Outcome", labelKey: "app.audit.table.column-outcome", value: (s("recOutcome") + (if s("recCode") != "" then " · " + s("recCode") else "" end)) } ]) as $facts
     | (s("recAction") | ascii_downcase) as $act
-    | ({ action: $act, resource: s("recResource"), namespace: s("recNamespace") }) as $rp
+    | ({ action: $act, resource: (s("recResource") | split(" · ")[0]), namespace: s("recNamespace") }) as $rp
     | (denials[s("recDenial")] as $d
        | if $d != null then { key: $d[0], text: $d[1], params: {} }
          elif s("recStatus") == "" then null
