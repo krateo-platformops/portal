@@ -45,7 +45,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation
     expression: >-
-      ${ { title: ("Approve " + .display + " with a new trial?"), titleKey: "app.access-requests.review.new-trial-title", titleParams: { name: .display }, message: ("Krateo creates the account " + .username + ". The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider."), messageKey: "app.access-requests.review.new-trial-message", messageParams: ({ username: .username }), okLabel: "Approve with a new trial", okLabelKey: "app.access-requests.prior-trial.new-trial-ok" } }
+      ${ { title: ("Approve " + (.display // "") + " with a new trial?"), titleKey: "app.access-requests.review.new-trial-title", titleParams: { name: (.display // "") }, message: ("Krateo creates the account " + (.username // "") + ". The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider."), messageKey: "app.access-requests.review.new-trial-message", messageParams: ({ username: (.username // "") }), okLabel: "Approve with a new trial", okLabelKey: "app.access-requests.prior-trial.new-trial-ok" } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
