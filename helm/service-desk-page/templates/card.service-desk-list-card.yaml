@@ -1,7 +1,8 @@
 {{/* The requests, two thirds of the row: "Summary | Full list" top right, then the
      chips (the page's filter, Active by default), then one card per request in view, or with
      ?view=table the table. When the chip holds none, the sentence that says why
-     (result.service-desk-empty). */}}
+     (result.service-desk-empty); for a queue nothing was ever raised in, result.service-desk-first and
+     the Raise a request button. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -26,13 +27,14 @@ spec:
     - listies
     - tables
     - results
+    - buttons
     - segmenteds
     items:
     - resourceRefId: service-desk-state-chips
     - resourceRefId: service-desk-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "service-desk-state-chips" } ] + (if ((.rows // []) | length) == 0 then [ { resourceRefId: "service-desk-empty" } ] elif .view == "table" then [ { resourceRefId: "service-desk-requests" } ] else [ { resourceRefId: "service-desk-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "service-desk-state-chips" } ] + (if ((.rows // []) | length) == 0 then (if (.firstRun // false) then [ { resourceRefId: "service-desk-first" }, { resourceRefId: "service-desk-raise" } ] else [ { resourceRefId: "service-desk-empty" } ] end) elif .view == "table" then [ { resourceRefId: "service-desk-requests" } ] else [ { resourceRefId: "service-desk-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: service-desk-view
@@ -58,6 +60,18 @@ spec:
       name: service-desk-requests
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: service-desk-first
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-first
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: service-desk-raise
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-raise
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: service-desk-empty
       apiVersion: widgets.templates.krateo.io/v1beta1

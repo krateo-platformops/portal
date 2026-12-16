@@ -39,7 +39,23 @@
       "app.marketplace.detail.row-unreadable",
       "app.marketplace.detail.version-installed",
       "app.marketplace.detail.version-latest",
-      "app.marketplace.detail.version-latest-installed"
+      "app.marketplace.detail.version-latest-installed",
+      "app.shared.blueprint-contents.empty-body",
+      "app.shared.blueprint-contents.empty-title",
+      "app.shared.blueprint-contents.extra-from",
+      "app.shared.blueprint-contents.extra-kinds",
+      "app.shared.blueprint-contents.extra-not-installed",
+      "app.shared.blueprint-contents.extra-unknown",
+      "app.shared.blueprint-contents.foot-complete",
+      "app.shared.blueprint-contents.foot-omitted",
+      "app.shared.blueprint-contents.foot-stale",
+      "app.shared.blueprint-contents.none-body",
+      "app.shared.blueprint-contents.none-title",
+      "app.shared.blueprint-contents.not-installed-body",
+      "app.shared.blueprint-contents.not-installed-title",
+      "app.shared.blueprint-contents.unknown-body",
+      "app.shared.blueprint-contents.unknown-hint",
+      "app.shared.blueprint-contents.unknown-title"
     ]
   },
   "fields": {

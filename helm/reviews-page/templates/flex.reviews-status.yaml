@@ -1,0 +1,40 @@
+{{/* The status line under the header, in a container of its own so it can come and go while a run goes on: the
+     banner (not installed, refused, no run yet, running, failed, partial) when review-run-state has one, nothing
+     otherwise. Bound to review-run-state, not to the page's read, so a run starting or finishing re-resolves it
+     (see restaction.review-run-state). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-status
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  apiRef:
+    name: review-run-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - alerts
+    - flexes
+    vertical: true
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.banner // null) != null then [ { resourceRefId: "reviews-banner" } ] else [] end)
+                   + (if ((.banner.kind // "") | IN("notinstalled", "denied")) then [ { resourceRefId: "reviews-status-actions" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: reviews-banner
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-banner
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: reviews-status-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-status-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
