@@ -247,6 +247,12 @@
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
     },
+    "Paragraph/blueprint-detail-compositions-none": {
+      "text": "app.blueprints.detail.fact-compositions-none-detail"
+    },
+    "Paragraph/blueprint-detail-compositions-unread": {
+      "text": "app.blueprints.detail.fact-compositions-unread"
+    },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [
         "app.shared.blueprint-contents.empty-body",

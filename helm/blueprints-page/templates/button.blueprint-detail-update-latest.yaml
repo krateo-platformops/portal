@@ -18,7 +18,7 @@ spec:
     label: Update to the latest version
     labelKey: app.blueprints.update.to-latest
     labelParams: {}
-    type: primary
+    type: default
     size: middle
     clickActionId: update
     actions:

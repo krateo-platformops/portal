@@ -62,7 +62,7 @@ spec:
           label: Create
           labelKey: app.blueprints.actions.create
           icon: fa-plus
-          type: primary
+          type: default
           visibleWhenKey: creatable
         {{/* A blueprint that is not Ready cannot create anything yet (BP-1, approved board): the primary Create is replaced, on that tile only,
              by a disabled "Not ready" with its reason, so a click that would fail is not offered. The reason follows the Ready reason CODE (a closed vocabulary

@@ -1,0 +1,15 @@
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Paragraph
+metadata:
+  name: blueprint-detail-compositions-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: They could not be listed.
+    textKey: app.blueprints.detail.fact-compositions-unread
+    type: secondary
+  resourcesRefs:
+    items: []
