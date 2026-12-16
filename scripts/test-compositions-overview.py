@@ -164,8 +164,8 @@ def check_stats_and_empty():
                                               ('Ready', '18', '2 kinds', 'healthy')])
     expect(f, 'a tile names its title key and, where the caption is a fixed phrase, its detail key; composed captions have none',
            [(t['titleKey'], t.get('detailKey')) for t in out['stats']],
-           [('app.compositions.state.failed', None), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
-            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', None)])
+           [('app.compositions.state.failed', 'app.compositions.stats.detail-of'), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
+            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
     expect(f, 'every state chip names its key beside its English label',
            [(c['label'], c['labelKey']) for c in out['stateChips']][:3],
            [('Needs attention', 'app.compositions.state.attention'), ('NotReady', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
@@ -251,7 +251,7 @@ def check_cards():
     by = {c['name']: c for c in cards}
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('NotReady since ')),
-           ('Not ready', 'failed', 'Deployment orders has no ready replica', True))
+           ('NotReady', 'failed', 'Deployment orders has no ready replica', True))
     expect(f, 'every card\'s tag is a singular rollout key, never a plural filter-chip key',
            sorted({(c['tone'], c['stateKey']) for c in cards}),
            sorted({(c['tone'], {'healthy': 'app.compositions.rollout.ready', 'failed': 'app.compositions.rollout.not-ready', 'degraded': 'app.compositions.rollout.ready-degraded',
@@ -261,7 +261,10 @@ def check_cards():
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
-    expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
+    expect(f, 'Ready: nothing to explain, no line at all (not a dash)', (by['pub-00']['description'], by['pub-00']['descriptionKey']), ('', ''))
+    expect(f, 'the footer is a key with its values apart, the time a moment token', (by['pub-00']['footKey'], by['pub-00']['footParams']['placement'], by['pub-00']['footParams']['state'], by['pub-00']['footParams']['at'].startswith('{moment:')),
+           ('app.compositions.card.foot', 'none', 'created', True))
+    expect(f, 'a drifted card says since a moment', (by['cache']['footParams']['state'], by['cache']['footParams']['at'].startswith('{moment:')), ('drift', True))
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
     expect(f, 'a card opens the composition of ITS kind (apiVersion and kind in the link, URL-encoded)', by['acme']['route'],
            '/compositions/team-a/acme?apiVersion=composition.krateo.io%2Fv1-0-0&kind=AcmeFeedback')
@@ -485,14 +488,14 @@ def check_down_cluster_is_unknown():
         i = by[n]
         expect(f, f'{n}: Unknown, not what the last copy said', (i['state'], i['railState'], i['assessable']), ('unknown', 'unknown', False))
         expect(f, f'{n}: the rail says why, with no time', (i['rail']['label'], i['rail']['reason']),
-               ('Cluster down', 'prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'))
+               ('Cluster down', 'prod-us is unreachable. This status may be out of date.'))
     expect(f, 'the real conditions are kept for whoever reads them', [c['status'] for c in by['us-checkout']['conditions'] if c['type'] == 'Ready'], ['False'])
     expect(f, 'a NotReady copy on a Down cluster is not NotReady, and Needs attention is 0 (no NotReady chip at all)',
            ([i['name'] for i in out['list'] if i['railState'] == 'failed'], [c for c in chips(out) if c[0] in ('NotReady', 'Needs attention')]),
            ([], [('Needs attention', 0, False)]))
     expect(f, 'the Unknown chip holds both, the Ready chip neither', ([c[1] for c in chips(out) if c[0] == 'Unknown'], [c[1] for c in chips(out) if c[0] == 'Ready']), ([2], [5]))
     expect(f, 'the card says why in place of the frozen message', [r['description'] for r in out['rows'] if r['name'] == 'us-checkout'],
-           ['prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'])
+           ['prod-us is unreachable. This status may be out of date.'])
     expect(f, 'not assessable: out of the dashboard Pending figure', out['assessment']['notAssessable'], 2)
     return f
 
@@ -500,6 +503,13 @@ def check_down_cluster_is_unknown():
 def check_cluster_filter_and_chips():
     f = []
     names = lambda out: sorted(i['name'] for i in out['filtered'])
+    sc = fleet({'status': 'all', 'cluster': 'prod-us'})['scopeCounts']
+    expect(f, 'the Show counts follow the cluster picked (two compositions run on prod-us)', (sc['workloads'], sc['all']), (2, 2))
+    card = {c['name']: c for c in fleet({'status': 'all', 'cluster': 'prod-us'})['rows']}['us-ledger']
+    expect(f, 'a card on a Down cluster: the reason by key with the cluster, the footer names it Down', (card['descriptionKey'], card['descriptionParams'], card['footParams']['placement'], card['footParams']['cluster']),
+           ('app.compositions.card.cluster-down-reason', {'cluster': 'prod-us'}, 'down', 'prod-us'))
+    expect(f, 'the cluster chips are keyed (All, This platform)', [(c['label'], c.get('labelKey')) for c in fleet({'status': 'all', 'cluster': 'prod-us'})['clusterChips']][:2],
+           [('All', 'app.compositions.cluster.all'), ('This platform', 'app.compositions.cluster.this-platform')])
     expect(f, '?cluster=prod-us', names(fleet({'status': 'all', 'cluster': 'prod-us'})), ['us-checkout', 'us-ledger'])
     expect(f, '?cluster= takes several, and the hub by its name', names(fleet({'status': 'all', 'cluster': 'prod-eu,This platform'})), ['eu-pay', 'hub-web'])
     out = fleet()
