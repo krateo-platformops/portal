@@ -278,7 +278,7 @@ spec:
            elif (.signInMethod // "") == "sso" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"}
            else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"External identity",stringValueKey:"app.settings.users.signin-external"} end),
           (if (.lastSignin // "hidden") == "hidden" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:""}
-           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"No sign-in recorded",stringValueKey:"app.settings.users.last-signin-none",tooltip:"The audit record keeps sign-ins for up to a year.",tooltipKey:"app.settings.users.last-signin-none-tooltip"}
+           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"No sign-in recorded",stringValueKey:"app.settings.users.last-signin-none",tooltip:"The audit record keeps sign-ins for up to a year.",tooltipKey:"app.settings.users.last-signin-note"}
            else {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",format:"ago",stringValue:.lastSignin} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
