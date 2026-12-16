@@ -114,7 +114,7 @@
       "app.compositions.state.paused",
       "app.compositions.state.pending",
       "app.compositions.state.unknown",
-      "app.compositions.table.owner-not-recorded-tooltip",
+      "app.compositions.table.owner-not-recorded-cell",
       "app.shared.composition-state.creating",
       "app.shared.composition-state.deleting"
     ]
