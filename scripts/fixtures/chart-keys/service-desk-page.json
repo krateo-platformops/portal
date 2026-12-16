@@ -118,8 +118,7 @@
       "app.service-desk.status-other.label",
       "app.service-desk.status-pending.label",
       "app.service-desk.status-refused.label",
-      "app.service-desk.status-solved.label",
-      "app.service-desk.waiting.why"
+      "app.service-desk.status-solved.label"
     ]
   },
   "fields": {
@@ -192,9 +191,6 @@
     "Card/service-desk-trend-card": {
       "extra": "app.service-desk.stats-opened.caption",
       "title": "app.service-desk.cards.trend"
-    },
-    "Card/service-desk-waiting-card": {
-      "title": "app.service-desk.cards.waiting"
     },
     "Form/request-new": {
       "buttonConfig.primary.label": "app.service-desk.header.raise",

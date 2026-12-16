@@ -2,9 +2,9 @@
      at. It navigates to THIS page with an ?ask seed the rail consumes on mount, keeping the ?state=
      chip, so the conversation starts on the same view.
 
-     THE LABEL AND THE ROLE ARE FIXED (A4): every agent entry point is a button labelled exactly
-     `Ask Agentiko →` with `intent: agentiko`; `type` and `icon` are ignored, so they are not set.
-     Being filled does not take the header's one primary: "Raise a request" keeps it (P6).
+     THE LABEL IS FIXED (A4): every agent entry point is labelled exactly `Ask Agentiko →`. Here it is the
+     plain default button, not the filled `intent: agentiko` one: beside "Raise a request", which keeps the
+     header's one primary (P6), two filled buttons would compete.
 
      The href is built server-side (zendesk-requests `.askHref`, @uri-encoded) from the rows the
      queue already read, and asks what an error means instead of describing a queue nobody managed
@@ -27,7 +27,7 @@ spec:
   widgetData:
     label: Ask Agentiko →
     labelKey: app.service-desk.header.ask-agentiko
-    intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:

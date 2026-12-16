@@ -39,6 +39,7 @@ spec:
       subSecondaryText: '{meta2}'
       subSecondaryTextKeyField: meta2Key
       subSecondaryTextParamsField: meta2Params
+      description: '{description}'
       cardCta: Open request
       cardCtaKey: app.service-desk.cards.open
       navigateTo: '/service-desk/{namespace}/{name}'

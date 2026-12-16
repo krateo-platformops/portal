@@ -301,11 +301,5 @@ spec:
         trend: $trend,
         trendUnit: $b.unit,
         byPriority: [ $prio[] | select(.count > 0) | { name: ({ urgent: "Urgent", high: "High", normal: "Normal", low: "Low" }[.key]), nameKey: ({ urgent: "app.service-desk.priority-urgent.label", high: "app.service-desk.priority-high.label", normal: "app.service-desk.priority-normal.label", low: "app.service-desk.priority-low.label" }[.key]), count: (.count | tostring),
-                      percent: (if $prioMax > 0 then (.count * 100 / $prioMax | floor) else 0 end), tone: .key } ],
-        # The requests Zendesk is waiting on someone here for, the longest-waiting first.
-        waiting: ([ $rows[] | select(.zendeskStatus == "pending") ] | sort_by(.sortKey) | .[0:5]
-                  | map({ name: (.subject | cap(80)), why: ((if .id != "" then "#" + .id + " · " else "" end) + "waiting since " + ((.sortKey | utcstamp) | if . == "" then "unknown" else . end)),
-                          whyKey: "app.service-desk.waiting.why",
-                          whyParams: { hasNumber: (if .id != "" then "yes" else "no" end), number: .id, hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
-                          href: ("/service-desk/" + .namespace + "/" + .name) }))
+                      percent: (if $prioMax > 0 then (.count * 100 / $prioMax | floor) else 0 end), tone: .key } ]
       }
