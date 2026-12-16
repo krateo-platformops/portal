@@ -14,7 +14,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  keyExtras: [name, projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   apiRef:
     name: component-detail
     namespace: {{ $.Values.namespace }}
