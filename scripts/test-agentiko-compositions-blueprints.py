@@ -346,7 +346,7 @@ check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
       [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', '')])
 # 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
 check('blueprints grid: Create is a primary button',
-      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')])
+      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')] + [('Not ready', 'default')] * 6)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']
@@ -674,6 +674,13 @@ def filters_checks():
     check('filters: every outcome community and the toggle off -> says so', (fx(catalog={'entries': {'pg': FX['entries']['pg']}})['countKey'],
           fx(catalog={'entries': {'pg': FX['entries']['pg']}})['countParams']), ('app.marketplace.grid.empty-community', {'count': 1}))
     check('filters: no toggle when every outcome is certified', fx(catalog={'entries': {'gke': FX['entries']['gke']}})['communityToggle'], [])
+    check('filters: no keyword filter, no keyword options', ('keywordOptions' in out, 'selectedKeyword' in out), (False, False))
+    check('filters: ?keyword= is ignored', len(fx(keyword='nomatch', community='1')['cards']), len(fx(community='1')['cards']))
+    old = fx(category='x', community='1')
+    check('filters: an old ?category=<keyword> link is the search for it', (len(old['cards']), old['selectedCategory']), (len(fx(community='1')['cards']), 'all'))
+    check('filters: and its links say q=', qs_of(old['communityToggle'][0]['route']) if old['communityToggle'] else None, qs_of(fx(q='x', community='1')['communityToggle'][0]['route']) if fx(q='x', community='1')['communityToggle'] else None)
+    check('filters: an explicit ?q= wins over an old ?category=<keyword>', [c['name'] for c in fx(category='x', q='gke', community='1')['cards']], ['gke'])
+    check('filters: ?category= in any case', fx(category='Virtual-Machine', community='1')['selectedCategory'], 'virtual-machine')
     check('filters: no category at all -> no what-you-need row', fx(catalog={'entries': {'x': fxentry('x')}}, community='1')['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))

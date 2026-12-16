@@ -1,5 +1,5 @@
 {{/* Marketplace page container — the header, the search line (search + order), the filter line */}}
-{{/* (type and category chips, Keyword select) and the tile grid. The /marketplace route points */}}
+{{/* (type and category chips) and the tile grid. The /marketplace route points */}}
 {{/* here; the filters and the grid compose via URL extras. */}}
 apiVersion: widgets.templates.krateo.io/v1beta1
 kind: Flex

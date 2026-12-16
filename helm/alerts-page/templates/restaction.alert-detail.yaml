@@ -50,6 +50,43 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: incidentsError
+    {{/* THE CALLER'S OWN ACCESS, asked of the authorizer (SelfSubjectAccessReview as the caller), so Edit,
+         Pause, Resume and Delete are drawn disabled, with the reason, for a caller who may not use them
+         (ALR-1) instead of refusing after the click. Each probe is the request its control makes, on the
+         same alert:
+           mayUpdate  Edit, Pause, Resume   PATCH  alerts/<name> in the alert's namespace
+           mayDelete  Delete                DELETE alerts/<name> in the alert's namespace
+         A control is disabled only on an explicit NO (evaluated and not allowed); a probe that was skipped
+         or failed leaves it enabled, and the apiserver still refuses a write the caller may not make: a
+         failed probe must not lock an admin out. Gated on the route like `alert`: no name, no probe. */}}
+    - name: mayUpdate
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayUpdateError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
+      filter: >
+        {allowed: (.mayUpdate.status.allowed == true), evaluated: ((.mayUpdate.status // null) != null)}
+    - name: mayDelete
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayDeleteError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
+      filter: >
+        {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
@@ -74,6 +111,8 @@ spec:
         | { span: ($m.n + " " + $unit + (if $k == 1 then "" else "s" end)),
             every: (if $k == 1 then "every " + $unit else "every " + $m.n + " " + $unit + "s" end) } end;
     def num: if . == null then "?" else tostring end;
+    # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
+    def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
     | (.name // "") as $n
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
@@ -209,6 +248,13 @@ spec:
         state: $state,
         phase: ($st.phase // "Pending"),
         paused: $paused,
+        # What the caller may do to THIS alert (the probes above): Edit, Pause and Resume follow canUpdate, Delete canDelete.
+        # Always a boolean; false only on an explicit no.
+        canUpdate: may(.mayUpdate),
+        canDelete: may(.mayDelete),
+        # Every incident of this alert, open or ended: Delete removes the alert and the incidents stay, so the
+        # confirmation says how many (not only the five the Incidents tab lists).
+        incidentCount: ($incs | length),
         # When the state last changed, as a UTC ISO time for the browser to write ("" when absent).
         stateSince: $since,
         # State tag — same map as the /alerts table, but OK→green (palette: green=health only,

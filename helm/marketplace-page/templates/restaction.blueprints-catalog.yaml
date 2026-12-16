@@ -1,14 +1,12 @@
 {{/* Marketplace catalog — the INSTALLABLE items, merged from TWO helm-repo */}}
 {{/* indexes: /charts/blueprints/index.yaml (~311 CompositionDefinition blueprints) AND */}}
 {{/* /charts/operators/index.yaml (~18 Kubernetes operators). Every entry is stamped with */}}
-{{/* `source: blueprint|operator` so the grid can tell them apart (the footer word) and */}}
-{{/* a type toggle can filter them. Honest fields straight off each index: name/description/ */}}
-{{/* version/url. THE FILTERS (UX audit MKT-4, approved mockup 2026-11-25): `?source=` the type */}}
-{{/* (blueprint|operator), `?category=` one of the eight categories (portal.marketplaceCategoryDefs, */}}
-{{/* _category.tpl: the annotation, else the keyword table), `?keyword=` one keyword (an old */}}
-{{/* `?category=<keyword>` link is read as it), `?q=` name/description/keywords, `?sort=` the order. */}}
-{{/* `.sources` and `.categoryFacets` feed the chips and `.keywordOptions` / `.sorts` the two */}}
-{{/* Selects, each count being what that choice shows under the other filters. */}}
+{{/* `source: blueprint|operator`, and only OUTCOME charts are listed (below). Honest fields straight off */}}
+{{/* each index: name/description/version/url. THE FILTERS: `?category=` one "what you need" value */}}
+{{/* (krateo.io/category) the outcome charts carry (an old `?category=<keyword>` link is read as the */}}
+{{/* search for it), `?community=1` includes the community charts, `?q=` name/description/keywords, */}}
+{{/* `?sort=` the order. `.categoryFacets` and `.communityToggle` feed the chips, each count being what */}}
+{{/* that choice shows under the other filters. */}}
 {{/* */}}
 {{/* REQUIRES snowplow >= 1.4.0: the external `endpointRef` GET returns text/yaml, which */}}
 {{/* snowplow converts YAML->JSON (external_fetch.go) before the jq filter runs. */}}
@@ -105,11 +103,12 @@ spec:
     | (.compdefs // []) as $cds
     | (.records // []) as $recs
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
-    # ?category= is one of the eight categories (portal.marketplaceCategoryDefs), any case.
-    # ?keyword= is one keyword, exact. AN OLD LINK — ?category=<keyword>, as Ask Agentiko and
-    # global search wrote them before the categories — keeps working: a ?category= that is not one
-    # of the eight is read as the keyword, unless ?keyword= is set too.
-    | ((.q) // "") as $q
+    # ?category= is one "what you need" value an outcome chart carries (krateo.io/category), any case.
+    # There is no keyword filter (the Keyword select was removed). AN OLD LINK — ?category=<keyword>, as Ask
+    # Agentiko and global search wrote them before the categories — keeps working as the search for it,
+    # which matches keywords too, unless ?q= is set (decided after the cards, below, once the values
+    # the cards carry are known).
+    | ((.q) // "") as $qIn
     | ((.spotlight) // "") as $spot
     # ?sort= reorders the grid. Only two orders the helm index actually supports:
     #   "name"   -> chart name A->Z (the default; every entry has a name)
@@ -117,7 +116,6 @@ spec:
     # The index carries NO downloads/popularity/rating field, so no "trending"/"popular"
     # sort is offered (would be fabricated). Unknown ?sort= values fall back to name.
     | (((.sort) // "name") | if . == "recent" then "recent" else "name" end) as $sort
-    | ($q | ascii_downcase) as $ql
     | (
         [ (((.catalog // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "blueprint", versions: .value}) ]
         + [ (((.operators // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "operator", versions: .value}) ]
@@ -187,7 +185,12 @@ spec:
     # The facets a card passes, one boolean each, so a facet's counts can leave out its own
     # selection: a chip counts the cards it would show with the OTHER filters as they are.
     | ((.community // "") == "1") as $community
-    | (((.category // "") | tostring | ascii_downcase)) as $needSel
+    | ((.category // "") | tostring) as $catRaw
+    | ($catRaw | ascii_downcase) as $catLow
+    | (if $catLow != "" and $catLow != "all" and (any($cards[]; .need == $catLow) | not) then $catRaw else "" end) as $oldKeyword
+    | (if $oldKeyword != "" then "" else $catLow end) as $needSel
+    | (if $qIn == "" then $oldKeyword else $qIn end) as $q
+    | ($q | ascii_downcase) as $ql
     | ( [ $cards[] | . + { pass: {
             outcome: .outcome,
             cert: ($community or .cert != "community"),
