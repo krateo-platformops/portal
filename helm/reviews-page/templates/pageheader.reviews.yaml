@@ -1,7 +1,8 @@
-{{/* The /reviews page header. No subtitle: the breadcrumb says where this is, as on /incidents. The */}}
-{{/* counter is the undecided proposals (all of them, whatever the filters), the only number anyone */}}
-{{/* acts on. The action line on the right holds "Ask Agentiko →" and "Run review now" */}}
-{{/* (flex.reviews-header-actions); the latest run is the last figure. */}}
+{{/* The /reviews page header. The subtitle is only "Oldest waiting: <age>" and only while something waits (the
+     breadcrumb says where this is, as on /incidents). The counter is the proposals waiting for a decision (all of
+     them, whatever the filters), so it says what the first figure says when no filter is applied. The action line on
+     the right holds "Ask Agentiko →" and "Run review now" (flex.reviews-header-actions); the latest run is the last
+     figure. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,15 +20,21 @@ spec:
   widgetData:
     title: Platform review
     titleKey: app.reviews.header.title
-    counterLabel: open
-    counterLabelKey: app.reviews.header.counter
+    subtitle: ""
+    counterLabel: waiting
+    counterLabelKey: app.reviews.header.counter-waiting
     allowedResources:
     - flexes
     items:
     - resourceRefId: reviews-header-actions
   widgetDataTemplate:
     - forPath: counter
-      expression: '${ .open // 0 }'
+      expression: '${ .waiting // 0 }'
+    {{/* "Oldest waiting: 2 hours": the browser writes the age from the ISO time ({age:}), never jq. Only when something waits. */}}
+    - forPath: subtitleKey
+      expression: '${ if (.oldestWaiting // "") != "" then "app.reviews.header.oldest" else "" end }'
+    - forPath: subtitleParams
+      expression: '${ { when: ("{age:" + (.oldestWaiting // "") + "}") } }'
   resourcesRefs:
     items:
     - id: reviews-header-actions
