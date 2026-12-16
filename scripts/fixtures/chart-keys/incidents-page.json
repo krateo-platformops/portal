@@ -1,5 +1,11 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Markdown/incident-rem-step-md-0 markdown",
+    "Markdown/incident-rem-step-md-1 markdown",
+    "Markdown/incident-rem-step-md-2 markdown",
+    "Markdown/incident-rem-step-md-3 markdown"
+  ],
   "emitted": {
     "Button/incident-detail-discard actions.rest[0].confirmation.alert": [
       "app.incidents.delete.confirm-alert"
@@ -13,6 +19,13 @@
       "app.incidents.chart.minutes"
     ],
     "RESTAction/incident-detail": [
+      "app.incidents.fix-step.body",
+      "app.incidents.fix-step.eyebrow-optional",
+      "app.incidents.fix-step.eyebrow-step",
+      "app.incidents.fix-step.title-apply",
+      "app.incidents.fix-step.title-precondition",
+      "app.incidents.fix-step.title-rollback",
+      "app.incidents.fix-step.title-verify",
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
       "app.incidents.severity.low",
@@ -43,6 +56,7 @@
       "app.incidents.stats.detail-none-24h",
       "app.incidents.stats.detail-none-30d",
       "app.incidents.stats.detail-none-7d",
+      "app.incidents.stats.detail-opened",
       "app.incidents.stats.detail-resolved-24h",
       "app.incidents.stats.detail-resolved-30d",
       "app.incidents.stats.detail-resolved-7d",
@@ -62,6 +76,12 @@
     ],
     "Table/incidents-table dataSource": [
       "app.incidents.severity.unset"
+    ],
+    "Tabs/incident-detail-tabs items": [
+      "app.incidents.detail.tab-alert",
+      "app.incidents.detail.tab-apply-runs",
+      "app.incidents.detail.tab-incident",
+      "app.incidents.detail.tab-similar"
     ]
   },
   "fields": {
@@ -192,6 +212,18 @@
     },
     "Markdown/incident-next-step-verifying": {
       "markdown": "app.incidents.next.verifying"
+    },
+    "Markdown/incident-rem-step-md-0": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-1": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-2": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-3": {
+      "markdown": []
     },
     "Markdown/incident-ticket-proposal-text": {
       "markdown": [

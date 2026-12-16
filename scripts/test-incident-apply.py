@@ -425,6 +425,42 @@ def check_reanalysing_a_stale_fix_says_so(chart):
     return f
 
 
+def check_step_text_is_one_catalog_message_with_params(chart):
+    """A step's markdown is the catalog message app.incidents.fix-step.body filled with params, so the viewer's language writes the
+    words; the times are tokens the browser writes (never UTC text); a script and what it printed pass as params."""
+    f = []
+    inc = incident('key-1', state='Verifying', apply_action=COMPOSITION)
+    inc['status']['lastChecks']['apply'] = {'since': '2026-10-05T09:00:00Z', 'exit': 0}
+    out, w = resolve(chart, inc, 'step keys', runs_list(run('key-1', 'key-1-apply-1', 'Failed', 1, '2026-10-05T08:30:00Z')))
+    steps = out['fixSteps']
+    expect(f, 'every step names the one message', {st['mdKey'] for st in steps}, {'app.incidents.fix-step.body'})
+    expect(f, 'each step names its title and eyebrow by key',
+           [(st['titleKey'], st['eyebrowKey'], st['eyebrowParams']) for st in out['fixStepsForWidget']],
+           [('app.incidents.fix-step.title-precondition', 'app.incidents.fix-step.eyebrow-step', {'n': 1}),
+            ('app.incidents.fix-step.title-apply', 'app.incidents.fix-step.eyebrow-step', {'n': 2}),
+            ('app.incidents.fix-step.title-verify', 'app.incidents.fix-step.eyebrow-step', {'n': 3})])
+    pre, app, ver = (st['mdParams'] for st in steps)
+    expect(f, 'precondition: a result, its time a token',
+           (pre['last'], pre['outcome'], pre['join'], pre['when'], pre['lead']), ('result', 'holds', 'since', '{moment:2026-10-05T08:32:08Z}', 'none'))
+    expect(f, 'apply: the sentence is params, the last run is the apply result at a token time',
+           (app['lead'], app['word'], app['obj'], app['scope'], app['nsName'], app['hasSets'], app['sets'], app['last'], app['outcome'], app['join'], app['when'], app['hasScript']),
+           ('write', 'update', '`githubscaffoldingwithcompositionpages/demo-app`', 'namespaced', '`demo-system`', 'yes', '`spec.app.replicaCount` = `2`',
+            'result', 'applied', 'at', '{moment:2026-10-05T09:00:00Z}', 'yes'))
+    expect(f, 'verify: never run', (ver['last'], ver['step']), ('never', 'verify'))
+    expect(f, 'no param carries a UTC text time', [k for st in steps for k, v in st['mdParams'].items() if isinstance(v, str) and ' UTC' in v], [])
+    # A refused run names its phase and exit, not an English sentence.
+    inc2 = incident('key-2', apply_action=COMPOSITION)
+    out2, _ = resolve(chart, inc2, 'missed run', runs_list(run('key-2', 'key-2-apply-1', 'Rejected', None, '2026-10-05T09:30:00Z')))
+    p2 = out2['fixSteps'][1]['mdParams']
+    expect(f, 'a run missed', (p2['last'], p2['phase'], p2['hasExit'], p2['when']), ('missed', 'rejected', 'no', '{moment:2026-10-05T09:30:00Z}'))
+    # A cluster-scoped write and a delete have no namespace and no set fields.
+    inc3 = incident('key-3', apply_action={'verb': 'delete', 'apiVersion': 'v1', 'resource': 'namespaces', 'name': 'old'})
+    out3, _ = resolve(chart, inc3, 'cluster delete')
+    p3 = out3['fixSteps'][1]['mdParams']
+    expect(f, 'cluster-scoped delete', (p3['word'], p3['scope'], p3['hasSets']), ('delete', 'cluster', 'no'))
+    return f
+
+
 def check_copy_fix_is_secondary_and_carries_the_fix(chart):
     """INC-3: Copy fix sits beside Apply (and beside Run apply / "I applied it"), a default button that copies the
     apply script, or the one proposed write as JSON, and only while the fix is still to be applied."""
@@ -454,6 +490,7 @@ def check_copy_fix_is_secondary_and_carries_the_fix(chart):
 CHECKS = [
     check_apply_patches_a_composition,
     check_copy_fix_is_secondary_and_carries_the_fix,
+    check_step_text_is_one_catalog_message_with_params,
     check_apply_patches_a_deployment,
     check_apply_deletes_without_a_body,
     check_script_only_keeps_i_applied_it,

@@ -315,12 +315,13 @@ def check_figures_and_charts():
            [('Open', '3', '1 opened in the last 24 hours', 'open'), ('Analyzing', '1', 'root-cause analysis running', 'analyzing'),
             ('Verifying', '1', 'fix applied, checks running', 'verifying'), ('Resolved', '2', 'in the last 7 days', 'resolved'),
             ('Time to resolve', '1 h 20 min', 'median over the last 7 days', 'resolved')])
-    expect(f, '7d: a tile names its title key and, where the caption is a fixed phrase, its detail key; a composed caption has none',
+    expect(f, '7d: a tile names its title key and its detail key; the Open one carries the count',
            [(s['title'], s['titleKey'], s.get('detailKey')) for s in out['stats']],
-           [('Open', 'app.incidents.state.open', None), ('Analyzing', 'app.incidents.state.analyzing', 'app.incidents.stats.detail-analyzing'),
+           [('Open', 'app.incidents.state.open', 'app.incidents.stats.detail-opened'), ('Analyzing', 'app.incidents.state.analyzing', 'app.incidents.stats.detail-analyzing'),
             ('Verifying', 'app.incidents.state.verifying', 'app.incidents.stats.detail-verifying'),
             ('Resolved', 'app.incidents.state.resolved', 'app.incidents.stats.detail-resolved-7d'),
             ('Time to resolve', 'app.incidents.stats.title-time-to-resolve', 'app.incidents.stats.detail-median-7d')])
+    expect(f, 'the Open tile\'s caption count', [s.get('detailParams') for s in out['stats']][0], {'count': 1})
     # Verifying is not always in progress: ChecksUnknown=True means the checks stopped with no verdict.
     gave_up = incident('v2', 'Verifying', ago(200), alert='a', cause='c9', fix={'apply': 'x'})
     gave_up['status']['conditions'] = [{'type': 'ChecksUnknown', 'status': 'True', 'reason': 'VerifyNoVerdict'}]
@@ -550,6 +551,7 @@ def check_cards_and_table():
            (['title', 'cause', 'category', 'target', 'state', 'age'], ['title']))
     first = {c['valueKey']: c.get('stringValue') for c in table['dataSource'][0]}
     expect(f, 'the table row', (first['title'], first['category'], first['target'], first['state']), ('A', 'Permission', 'fireworksapps/fw-prod', 'Open'))
+    expect(f, 'the state pill names its word by key', [(c['stringValue'], c.get('stringValueKey')) for c in table['dataSource'][0] if c['valueKey'] == 'state'], [('Open', 'app.incidents.state.open')])
     return f
 
 
