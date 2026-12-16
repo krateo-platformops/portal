@@ -20,15 +20,16 @@ spec:
     tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
     tooltipKey: app.compositions.relations.tooltip
     allowedResources:
-      - listies
+      - tables
       - paragraphs
+      - buttons
     items:
-      - resourceRefId: list-composition-detail-relations
+      - resourceRefId: table-composition-detail-relations
   widgetDataTemplate:
     {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
-         counts some but has no record of them says so). */}}
+         counts some but has no record of them says so; one whose own read failed says that, with Retry unless access was refused). */}}
     - forPath: items
-      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "list-composition-detail-relations" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
+      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "table-composition-detail-relations" } ] elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-relations-empty
@@ -37,9 +38,15 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET
-      - id: list-composition-detail-relations
+      - id: composition-detail-relations-retry
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: list-composition-detail-relations
+        name: composition-detail-relations-retry
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: buttons
+        verb: GET
+      - id: table-composition-detail-relations
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: table-composition-detail-relations
+        namespace: {{ $.Values.namespace }}
+        resource: tables
         verb: GET

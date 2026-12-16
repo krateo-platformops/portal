@@ -1,0 +1,42 @@
+{{/* Retry, on the Relations card when the composition's own read failed (not refused): the same re-read as Refresh (button.composition-detail-sync.yaml), under the word that fits what the reader is looking at. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-relations-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.compositions.relations.retry
+    icon: fa-arrows-rotate
+    type: default
+    size: middle
+    clickActionId: sync
+    actions:
+      rest:
+        - id: sync
+          type: rest
+          resourceRefId: refresh-composition
+          headers:
+            - 'Accept: application/json'
+          successMessage: Composition refreshed
+          successMessageKey: app.compositions.detail.refreshed
+          loading:
+            display: true
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: refresh-composition
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: GET

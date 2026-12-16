@@ -1,4 +1,23 @@
 {
+  "emitted": {
+    "Button/agent-detail-delete actions.rest[0].confirmation": [
+      "app.agents.action.delete-delegated",
+      "app.agents.action.delete-message",
+      "app.agents.action.delete-ok",
+      "app.agents.action.delete-title"
+    ],
+    "PageHeader/agent-detail-page-header tags": [
+      "app.agents.journey.awaiting"
+    ],
+    "Steps/agent-detail-journey items": [
+      "app.agents.journey.created",
+      "app.agents.journey.created-detail",
+      "app.agents.journey.reachable",
+      "app.agents.journey.reachable-pending",
+      "app.agents.journey.registered",
+      "app.agents.journey.registered-waiting"
+    ]
+  },
   "fields": {
     "Alert/agents-gateway-notice": {
       "description": [
@@ -16,6 +35,30 @@
     },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
+    },
+    "Button/agent-detail-copy-request": {
+      "label": "app.agents.journey.copy-request"
+    },
+    "Button/agent-detail-delete": {
+      "actions.rest[0].successMessage": "app.agents.action.deleted",
+      "disabledReason": [
+        "app.agents.action.delete-denied"
+      ],
+      "label": "app.agents.action.delete"
+    },
+    "Button/agent-detail-duplicate": {
+      "disabledReason": [
+        "app.agents.action.duplicate-denied"
+      ],
+      "label": "app.agents.action.duplicate"
+    },
+    "Button/agent-detail-edit": {
+      "actions.openDrawer[0].title": "app.agents.action.edit-drawer-title",
+      "disabledReason": [
+        "app.agents.action.edit-byo",
+        "app.agents.action.edit-denied"
+      ],
+      "label": "app.agents.action.edit"
     },
     "Button/agents-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
@@ -104,7 +147,7 @@
       "title": "app.agents.detail.prompt-title"
     },
     "Card/card-agent-detail-registration": {
-      "title": "app.agents.detail.reachability-title"
+      "title": "app.agents.journey.title"
     },
     "Card/card-agent-detail-skills": {
       "title": "app.agents.detail.card-title"
@@ -117,6 +160,9 @@
     },
     "Collapse/agent-detail-registration-technical": {
       "items[0].label": "app.agents.detail.technical-details"
+    },
+    "Dropdown/agent-detail-more": {
+      "ariaLabel": "app.agents.action.more-aria"
     },
     "Flex/agents-filter-bar": {
       "ariaLabel": "app.agents.filter-bar.aria"
@@ -132,6 +178,12 @@
       "fieldInputs[1].placeholder": "app.agents.create.description-placeholder",
       "fieldInputs[2].placeholder": "app.agents.create.system-message-placeholder",
       "notice": "app.agents.create.form-card-hint"
+    },
+    "Form/agent-edit": {
+      "actions.rest[0].successMessage": "app.agents.action.edit-saved",
+      "buttonConfig.primary.label": "app.agents.action.edit-save",
+      "fieldInputs[0].placeholder": "app.agents.create.description-placeholder",
+      "fieldInputs[1].placeholder": "app.agents.create.system-message-placeholder"
     },
     "Form/agents-policy-create": {
       "actions.rest[0].errorMessage": "app.agents.policy-create.error",

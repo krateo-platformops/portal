@@ -1,6 +1,14 @@
 {{/* /search page composition (UX-audit #11): header family above the results List — the */}}
 {{/* route previously rendered the bare List with no page identity. The nav route points */}}
 {{/* here instead of directly at search-results. */}}
+{{/* */}}
+{{/* IT READS global-search AND CHOOSES WHAT TO DRAW, from the same RESTAction and the same keyExtras as every widget */}}
+{{/* below, so none can disagree about the term:
+       no term          -> header, search-empty (asks for a term; nothing is listed)
+       a term, no hit   -> header, search-no-results and its two buttons (Clear search, Ask Agentiko →)
+       otherwise        -> header, search-results.
+     search-results stays in resourcesRefs whatever is drawn: the header palette's typeahead finds the rows by following
+     this root's `listies` ref (frontend useSearchTypeahead), so it must stay a named ref of this root. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,9 +22,14 @@ spec:
   {{/* F6 (snowplow#130): /search carries ?q= as an extra; declared so the cache guard */}}
   {{/* accepts Puts for this container. */}}
   keyExtras: [q]
+  apiRef:
+    name: global-search
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
+    - results
+    - flexes
     - listies
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
@@ -25,6 +38,13 @@ spec:
     items:
     - resourceRefId: search-page-header
     - resourceRefId: search-results
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "search-page-header" } ]
+        + (if (.termEmpty // false) then [ { resourceRefId: "search-empty" } ]
+           elif ((.items // []) | length) == 0 then [ { resourceRefId: "search-no-results" }, { resourceRefId: "search-no-results-actions" } ]
+           else [ { resourceRefId: "search-results" } ] end) }
   resourcesRefs:
     items:
     - id: search-page-header
@@ -38,4 +58,22 @@ spec:
       name: search-results
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: search-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: search-no-results
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-no-results
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: search-no-results-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-no-results-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

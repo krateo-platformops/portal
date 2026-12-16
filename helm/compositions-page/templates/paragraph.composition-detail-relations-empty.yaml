@@ -1,4 +1,4 @@
-{{/* Why the Relations card is empty: no resources are recorded yet (the install has not finished), or the composition counts some but has no record of which. */}}
+{{/* Why the Relations card is empty: the composition could not be read (refused: ask an administrator; anything else: try again), or the composition counts some resources but has no record of which; or it is still being installed (submitted, accepted, installing), so none are recorded yet; or it is not being installed (Ready, failed, paused, unknown) and nothing is recorded, which is all that is said. "The install has not finished" is only true while installing. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,12 +12,12 @@ spec:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
   widgetData:
-    {{/* The literal is only the fallback for a catalog that lacks the key; it is true of both readings. */}}
-    text: "No resources are recorded for this composition."
+    {{/* The literal is only the fallback for a catalog that lacks the key; it claims nothing about why there is nothing to show. */}}
+    text: "No resources to show."
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" else "app.compositions.relations.empty-not-installed" end }'
+      expression: '${ if (.readFailed // "") == "denied" then "app.compositions.relations.read-denied" elif (.readFailed // "") == "failed" then "app.compositions.relations.read-failed" elif ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" elif ((.rollout.phase // "") as $p | ["submitted", "accepted", "installing"] | any(. == $p)) then "app.compositions.relations.empty-not-installed" else "app.compositions.relations.empty-none" end }'
     - forPath: textParams
       expression: '${ { count: (.rollout.resources.total // 0) } }'
   resourcesRefs:

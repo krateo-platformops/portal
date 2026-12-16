@@ -18,12 +18,15 @@
     focusRoot  OPTIONAL. Set it when the focus composition is a STAGE RESULT (the dashboard's newest composition), which `found`'s own filter cannot read (it sees only its step's response and the
                request extras). It is jq on the full dict yielding {plural, version, name, namespace} (or anything else for "no focus"); `found` then GETs that one object by name, as the caller
                (nameExtra / nsExtra are unused, nameRoot / nsRoot should name the same composition). Without it, `found` lists the kind under a userAccessFilter and picks by nameExtra / nsExtra.
+    Focus mode reads NO request extras: the kind-naming `?apiVersion` / `?kind` of the page's route are replaced by "", so the focus is the one composition `focusRoot` names (the filter define
+               takes the same `focusRoot` argument, so both leave them out).
     helpers    the defines listed below, including compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl), whose source is also helm/portal/templates.
 
   Both need the shared defines portal.fetchableDefs, portal.readyReasonDefs, portal.compositionStateDefs, portal.reasonActionsDefs, portal.installRecoveryDefs,
   portal.readyFailureDefs, portal.compositionRolloutDefs, portal.targetPath, and compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl).
 */}}
 {{- define "portal.compositionResourcesSteps" -}}
+{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "(.kind // \"\")" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
 - name: found
   dependsOn:
     name: {{ .after }}
@@ -47,12 +50,14 @@
   headers:
     - 'Accept: application/json'
   continueOnError: true
+  errorKey: foundErr
 {{- else }}
   path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
   verb: GET
   headers:
     - 'Accept: application/json'
   continueOnError: true
+  errorKey: foundErr
   userAccessFilter:
     verb: list
     group: composition.krateo.io
@@ -145,7 +150,7 @@
     iterator: |
       {{- include "portal.fetchableDefs" .ctx | nindent 6 }}
       {{- include "compositions.pickComposition" .ctx | nindent 6 }}
-      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
+      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }})[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
   path: ${ {{ include "portal.targetPath" .ctx }} }
   verb: GET
   headers:
@@ -162,7 +167,7 @@
     iterator: |
       {{- include "portal.fetchableDefs" .ctx | nindent 6 }}
       {{- include "compositions.pickComposition" .ctx | nindent 6 }}
-      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))[] | (._getpath | fetchableTarget) ]
+      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }})[] | (._getpath | fetchableTarget) ]
   path: ${ {{ include "portal.targetPath" .ctx }} }
   verb: GET
   headers:
@@ -197,6 +202,7 @@
 {{- end -}}
 
 {{- define "portal.compositionResourcesFilter" -}}
+{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "(.kind // \"\")" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
 {{ include "portal.fetchableDefs" .ctx }}
 {{- include "portal.readyReasonDefs" .ctx | nindent 0 }}
 {{/* core-provider's staleCondition (childhealth.go:964-976), over a fetched object: a condition
@@ -219,7 +225,7 @@ def staleCondition($cond): (.gen // 0) as $gen
 def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
 ({{ .nameRoot }}) as $n | ({{ .nsRoot }}) as $ns
 | ({"serviceaccounts":"ServiceAccount","configmaps":"ConfigMap","secrets":"Secret","services":"Service","endpoints":"Endpoints","persistentvolumeclaims":"PersistentVolumeClaim","deployments":"Deployment","replicasets":"ReplicaSet","statefulsets":"StatefulSet","daemonsets":"DaemonSet","pods":"Pod","jobs":"Job","cronjobs":"CronJob","clusterroles":"ClusterRole","clusterrolebindings":"ClusterRoleBinding","roles":"Role","rolebindings":"RoleBinding","ingresses":"Ingress","networkpolicies":"NetworkPolicy","namespaces":"Namespace"}) as $kindMap
-| ( mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed
+| ( mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }}) ) as $managed
 # The kind each group's plural is served as (the apiresources stage): "group|plural" -> Kind.
 | ( [ (.apiresources // empty) | .. | objects | select(has("group") and has("kind") and has("plural")) | { key: (.group + "|" + .plural), value: .kind } ] | from_entries ) as $served
 # A child that is NOT THERE: the apiserver's own NotFound for it, among the resources stage's
@@ -512,7 +518,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
         {{/* "Not readable" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key
              beside the literal, which the frontend resolves in the person's language. Every other label is a Kubernetes
              token taken from the object, verbatim, and carries no key. */}}
-        + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} else {} end) )
+        + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} elif $v.l == "NotReady" then {labelKey: "app.compositions.rollout.not-ready"} else {} end) )
   ) as $rows
 | ($rows | map(select(.state != "unread"))) as $checked
 | ($checked | length) as $total
@@ -534,7 +540,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
      the _meta row `found` emits (so a composition with no managed entries yet is still read), and this page's own figures are
      the resources: how many of the checked ones are healthy, and the first workload still short of its replicas. No count when
      nothing was checked. */}}
-| (metaOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))) as $meta
+| (metaOf(.found; $n; $ns; {{ $av }}; {{ $kd }})) as $meta
 | ((first($rows[] | select(.workload != null and .workload.ready < .workload.desired) | {kind, name, ready: .workload.ready, desired: .workload.desired})) // null) as $lagging
 | (if $meta == null then null else ({status: $meta._st} | compositionRollout(if $total > 0 then {ready: $healthy, total: $total, lagging: $lagging} else null end)) end) as $rollout
 {{/* WHEN EACH STAGE FIRST HAPPENED, from the composition's own fields (core-provider): Accepted is its creation time, Installing, Installed and Ready are
@@ -542,6 +548,12 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
      stage then has no time and the page says so ("before tracking"), never an invented one. */}}
 | (if $rollout == null then null else ($rollout | .stages |= map(. as $s | . + { at: (($meta._st.times // {})[$s.key] // "") })) end) as $rollout
 | {
+    {{/* WHY THERE IS NO ROLLOUT when the composition's own read failed: "denied" (a 403) or "failed" (anything else), null when the read worked (or nothing was asked
+         for). errorKey is a list of strings and Status objects (snowplow accumulates every failure of the step); only the class is emitted, never the backend's words. */}}
+    readFailed: (if $meta != null then null else ((.foundErr // []) | if type == "array" then . else [.] end | map(select(. != null and . != "")) ) as $e
+      | if ($e | length) == 0 then null
+        elif ($e | any(if type == "object" then (((.code // 0) | tonumber? // 0) == 403 or (.reason // "") == "Forbidden") else (tostring | test("forbidden|403"; "i")) end)) then "denied"
+        else "failed" end end),
     rollout: $rollout,
     failure: (if $meta == null then null else ({status: $meta._st} | compositionFailure) end),
     resources: $rows,

@@ -13,68 +13,45 @@
       "app.compositions.upgrade.confirm-title"
     ],
     "Card/card-composition-detail-status items": [
-      "app.compositions.next-step.apiresolved-false-apiempty",
-      "app.compositions.next-step.apiresolved-false-apipartiallyresolved",
-      "app.compositions.next-step.apiresolved-false-authnerror",
-      "app.compositions.next-step.apiresolved-false-authnrejected",
-      "app.compositions.next-step.apiresolved-false-authnunreachable",
-      "app.compositions.next-step.apiresolved-false-resolvefailed",
-      "app.compositions.next-step.apiresolved-unknown-stageoutcomesunknown",
-      "app.compositions.next-step.chartrenderable-false-inspectorrejected",
-      "app.compositions.next-step.chartrenderable-false-inspectorunavailable",
-      "app.compositions.next-step.chartrenderable-false-templaterefused",
-      "app.compositions.next-step.chartrenderable-false-unservedkind",
-      "app.compositions.next-step.chartrenderable-false-valuesschemaviolation",
-      "app.compositions.next-step.chartrenderable-unknown-grantnotsettled",
-      "app.compositions.next-step.rbaccomplete-false-applyfailed",
-      "app.compositions.next-step.rbaccomplete-false-grantrefused",
-      "app.compositions.next-step.rbaccomplete-false-namespaceterminating",
-      "app.compositions.next-step.rbaccomplete-unknown-grantorunavailable",
-      "app.compositions.next-step.rbaccomplete-unknown-grantpending",
-      "app.compositions.next-step.rbaccomplete-unknown-notevaluated",
-      "app.compositions.next-step.ready-false-createoutcomeunanswerable",
-      "app.compositions.next-step.ready-false-createoutcomeunknown",
-      "app.compositions.next-step.ready-false-createoutcomeunresolved",
-      "app.compositions.next-step.ready-false-createwithheldbypolicy",
-      "app.compositions.next-step.ready-false-creating",
-      "app.compositions.next-step.ready-false-degraded",
-      "app.compositions.next-step.ready-false-deleting",
-      "app.compositions.next-step.ready-false-deletionwaitsoncreateoutcome",
-      "app.compositions.next-step.ready-false-helmoperationinprogress",
-      "app.compositions.next-step.ready-false-hooksmaynothaverun",
-      "app.compositions.next-step.ready-false-installfailing",
-      "app.compositions.next-step.ready-false-pendinghelmoperation",
-      "app.compositions.next-step.ready-false-recoverywithheldbypolicy",
-      "app.compositions.next-step.ready-false-unavailable",
-      "app.compositions.next-step.ready-true-reconcilegracefullypaused",
-      "app.compositions.next-step.ready-true-reconcilepaused",
-      "app.compositions.next-step.ready-true-updatewithheldbypolicy",
-      "app.compositions.next-step.ready-unknown-childrenforbidden",
-      "app.compositions.next-step.ready-unknown-childrennotobserved",
-      "app.compositions.next-step.ready-unknown-grantnotsettled",
-      "app.compositions.next-step.ready-unknown-inventorynotrecorded",
-      "app.compositions.next-step.ready-unknown-notobserved",
-      "app.compositions.next-step.ready-unknown-observefailed",
-      "app.compositions.next-step.ready-unknown-reconcilegracefullypaused",
-      "app.compositions.next-step.ready-unknown-zeroevidence",
-      "app.compositions.next-step.synced-false-deletionpolicyinvalid",
-      "app.compositions.next-step.synced-false-gracefulpausepending",
-      "app.compositions.next-step.synced-false-managementpolicyinvalid",
-      "app.compositions.next-step.synced-false-reconciledeferred",
-      "app.compositions.next-step.synced-false-reconcileerror",
-      "app.compositions.next-step.synced-false-reconcilegracefullypaused",
-      "app.compositions.next-step.synced-false-reconcilepaused",
-      "app.compositions.next-step.synced-unknown-notobserved"
+      "app.compositions.install-retry.line"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.compositions.pill.created-by",
+      "app.compositions.pill.creating",
+      "app.compositions.pill.degraded",
+      "app.compositions.pill.deleting",
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.pill.pending",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.pill.unknown",
+      "app.compositions.rollout.last-change-failed",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready"
+    ],
+    "Paragraph/composition-detail-install-error text": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-install-retry textParams": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-ready-failure text": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-ready-failure type": [
+      "app.compositions.install-retry.line"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
     "RESTAction/composition-detail": [
+      "app.compositions.install-retry.line",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -87,6 +64,7 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
@@ -96,6 +74,7 @@
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
       "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
@@ -109,23 +88,32 @@
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-stage-unresolvable",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-unauthorized",
       "app.shared.reason-blueprint.api-ref-rbac-complete-true-cluster-wide-rows",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-true-read-set-resolved",
       "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-not-determined",
       "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-pending",
       "app.shared.reason-blueprint.authn-delegation-false-delegation-unsupported",
+      "app.shared.reason-blueprint.authn-delegation-true-rendered",
       "app.shared.reason-blueprint.authn-mapping-applied-false-authn-not-installed",
       "app.shared.reason-blueprint.authn-mapping-applied-false-mapping-missing",
+      "app.shared.reason-blueprint.authn-mapping-applied-true-applied",
       "app.shared.reason-blueprint.authn-mapping-applied-unknown-not-observed",
       "app.shared.reason-blueprint.chart-images-recorded-false-too-many-images",
+      "app.shared.reason-blueprint.chart-images-recorded-true-recorded",
       "app.shared.reason-blueprint.chart-images-recorded-unknown-not-rendered",
       "app.shared.reason-blueprint.controller-active-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint.controller-active-false-scaled-to-zero",
       "app.shared.reason-blueprint.controller-active-false-unavailable",
+      "app.shared.reason-blueprint.controller-active-true-running",
       "app.shared.reason-blueprint.controller-active-unknown-not-observed",
       "app.shared.reason-blueprint.controller-profile-resolved-false-invalid",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-applicable-in-pool",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-found",
+      "app.shared.reason-blueprint.controller-profile-resolved-true-resolved",
       "app.shared.reason-blueprint.migrated-values-valid-false-values-refused-by-new-version",
+      "app.shared.reason-blueprint.migrated-values-valid-true-all-valid",
       "app.shared.reason-blueprint.migrated-values-valid-unknown-validation-incomplete",
       "app.shared.reason-blueprint.number-or-string-policy-checked-false-type-check-failed",
+      "app.shared.reason-blueprint.number-or-string-policy-checked-true-checked",
       "app.shared.reason-blueprint.number-or-string-policy-checked-unknown-not-checked",
       "app.shared.reason-blueprint.ready-false-chart-digest-mismatch",
       "app.shared.reason-blueprint.ready-false-chart-digest-not-enforceable",
@@ -146,23 +134,43 @@
       "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision",
       "app.shared.reason-blueprint.ready-false-unavailable",
       "app.shared.reason-blueprint.ready-false-values-schema-missing",
+      "app.shared.reason-blueprint.ready-true-available",
+      "app.shared.reason-blueprint.ready-true-scaled-to-zero",
       "app.shared.reason-blueprint.ready-true-update-withheld-by-policy",
       "app.shared.reason-blueprint.ready-unknown-not-observed",
       "app.shared.reason-blueprint.ready-unknown-reconcile-paused",
       "app.shared.reason-blueprint.schema-defaults-match-values-false-schema-defaults-differ",
+      "app.shared.reason-blueprint.schema-defaults-match-values-true-aligned",
       "app.shared.reason-blueprint.schema-defaults-match-values-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.schema-fully-enforced-false-constraints-not-enforced",
+      "app.shared.reason-blueprint.schema-fully-enforced-true-fully-enforced",
       "app.shared.reason-blueprint.schema-fully-enforced-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.schema-fully-enforced-unknown-schema-inferred",
       "app.shared.reason-blueprint.spec-schema-current-false-generated-schema-not-looser",
       "app.shared.reason-blueprint.spec-schema-current-false-looser-schema-pending",
+      "app.shared.reason-blueprint.spec-schema-current-true-current",
       "app.shared.reason-blueprint.spec-schema-current-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.synced-false-deletion-policy-invalid",
       "app.shared.reason-blueprint.synced-false-management-policy-invalid",
       "app.shared.reason-blueprint.synced-false-reconcile-error",
       "app.shared.reason-blueprint.synced-false-reconcile-paused",
+      "app.shared.reason-blueprint.synced-true-reconcile-success",
       "app.shared.reason-blueprint.values-schema-authored-false-inferred-from-values",
+      "app.shared.reason-blueprint.values-schema-authored-true-authored",
       "app.shared.reason-blueprint.values-schema-authored-unknown-owned-by-another-definition",
+      "app.shared.reason-cluster.projected-credentials-false-projected-credentials-live",
+      "app.shared.reason-cluster.projected-credentials-true-no-projected-credentials",
+      "app.shared.reason-cluster.projected-credentials-true-projected-credentials-abandoned",
+      "app.shared.reason-cluster.projected-credentials-unknown-projected-credentials-unknown",
+      "app.shared.reason-cluster.ready-false-auth-failed",
+      "app.shared.reason-cluster.ready-false-credentials-unreadable",
+      "app.shared.reason-cluster.ready-false-target-is-hub",
+      "app.shared.reason-cluster.ready-false-unreachable",
+      "app.shared.reason-cluster.ready-false-version-too-old",
+      "app.shared.reason-cluster.ready-true-available",
+      "app.shared.reason-cluster.seed-ownership-false-seed-objects-not-owned",
+      "app.shared.reason-cluster.seed-ownership-true-seed-objects-owned",
+      "app.shared.reason-cluster.seed-ownership-unknown-seed-ownership-unknown",
       "app.shared.reason-composition.api-resolved-false-api-empty",
       "app.shared.reason-composition.api-resolved-false-api-partially-resolved",
       "app.shared.reason-composition.api-resolved-false-authn-error",
@@ -170,16 +178,19 @@
       "app.shared.reason-composition.api-resolved-false-authn-unreachable",
       "app.shared.reason-composition.api-resolved-false-from",
       "app.shared.reason-composition.api-resolved-false-resolve-failed",
+      "app.shared.reason-composition.api-resolved-true-resolved",
       "app.shared.reason-composition.api-resolved-unknown-stage-outcomes-unknown",
       "app.shared.reason-composition.chart-renderable-false-inspector-rejected",
       "app.shared.reason-composition.chart-renderable-false-inspector-unavailable",
       "app.shared.reason-composition.chart-renderable-false-template-refused",
       "app.shared.reason-composition.chart-renderable-false-unserved-kind",
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
+      "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
+      "app.shared.reason-composition.rbac-complete-true-applied",
       "app.shared.reason-composition.rbac-complete-unknown-grant-pending",
       "app.shared.reason-composition.rbac-complete-unknown-grantor-unavailable",
       "app.shared.reason-composition.rbac-complete-unknown-not-evaluated",
@@ -197,6 +208,8 @@
       "app.shared.reason-composition.ready-false-pending-helm-operation",
       "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
       "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-true-available",
+      "app.shared.reason-composition.ready-true-available-partial-coverage",
       "app.shared.reason-composition.ready-true-reconcile-gracefully-paused",
       "app.shared.reason-composition.ready-true-reconcile-paused",
       "app.shared.reason-composition.ready-true-update-withheld-by-policy",
@@ -215,9 +228,11 @@
       "app.shared.reason-composition.synced-false-reconcile-error",
       "app.shared.reason-composition.synced-false-reconcile-gracefully-paused",
       "app.shared.reason-composition.synced-false-reconcile-paused",
+      "app.shared.reason-composition.synced-true-reconcile-success",
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.install-retry.line",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -231,6 +246,7 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
@@ -240,6 +256,7 @@
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
       "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
@@ -253,23 +270,32 @@
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-stage-unresolvable",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-unauthorized",
       "app.shared.reason-blueprint.api-ref-rbac-complete-true-cluster-wide-rows",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-true-read-set-resolved",
       "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-not-determined",
       "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-pending",
       "app.shared.reason-blueprint.authn-delegation-false-delegation-unsupported",
+      "app.shared.reason-blueprint.authn-delegation-true-rendered",
       "app.shared.reason-blueprint.authn-mapping-applied-false-authn-not-installed",
       "app.shared.reason-blueprint.authn-mapping-applied-false-mapping-missing",
+      "app.shared.reason-blueprint.authn-mapping-applied-true-applied",
       "app.shared.reason-blueprint.authn-mapping-applied-unknown-not-observed",
       "app.shared.reason-blueprint.chart-images-recorded-false-too-many-images",
+      "app.shared.reason-blueprint.chart-images-recorded-true-recorded",
       "app.shared.reason-blueprint.chart-images-recorded-unknown-not-rendered",
       "app.shared.reason-blueprint.controller-active-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint.controller-active-false-scaled-to-zero",
       "app.shared.reason-blueprint.controller-active-false-unavailable",
+      "app.shared.reason-blueprint.controller-active-true-running",
       "app.shared.reason-blueprint.controller-active-unknown-not-observed",
       "app.shared.reason-blueprint.controller-profile-resolved-false-invalid",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-applicable-in-pool",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-found",
+      "app.shared.reason-blueprint.controller-profile-resolved-true-resolved",
       "app.shared.reason-blueprint.migrated-values-valid-false-values-refused-by-new-version",
+      "app.shared.reason-blueprint.migrated-values-valid-true-all-valid",
       "app.shared.reason-blueprint.migrated-values-valid-unknown-validation-incomplete",
       "app.shared.reason-blueprint.number-or-string-policy-checked-false-type-check-failed",
+      "app.shared.reason-blueprint.number-or-string-policy-checked-true-checked",
       "app.shared.reason-blueprint.number-or-string-policy-checked-unknown-not-checked",
       "app.shared.reason-blueprint.ready-false-chart-digest-mismatch",
       "app.shared.reason-blueprint.ready-false-chart-digest-not-enforceable",
@@ -290,23 +316,43 @@
       "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision",
       "app.shared.reason-blueprint.ready-false-unavailable",
       "app.shared.reason-blueprint.ready-false-values-schema-missing",
+      "app.shared.reason-blueprint.ready-true-available",
+      "app.shared.reason-blueprint.ready-true-scaled-to-zero",
       "app.shared.reason-blueprint.ready-true-update-withheld-by-policy",
       "app.shared.reason-blueprint.ready-unknown-not-observed",
       "app.shared.reason-blueprint.ready-unknown-reconcile-paused",
       "app.shared.reason-blueprint.schema-defaults-match-values-false-schema-defaults-differ",
+      "app.shared.reason-blueprint.schema-defaults-match-values-true-aligned",
       "app.shared.reason-blueprint.schema-defaults-match-values-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.schema-fully-enforced-false-constraints-not-enforced",
+      "app.shared.reason-blueprint.schema-fully-enforced-true-fully-enforced",
       "app.shared.reason-blueprint.schema-fully-enforced-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.schema-fully-enforced-unknown-schema-inferred",
       "app.shared.reason-blueprint.spec-schema-current-false-generated-schema-not-looser",
       "app.shared.reason-blueprint.spec-schema-current-false-looser-schema-pending",
+      "app.shared.reason-blueprint.spec-schema-current-true-current",
       "app.shared.reason-blueprint.spec-schema-current-unknown-owned-by-another-definition",
       "app.shared.reason-blueprint.synced-false-deletion-policy-invalid",
       "app.shared.reason-blueprint.synced-false-management-policy-invalid",
       "app.shared.reason-blueprint.synced-false-reconcile-error",
       "app.shared.reason-blueprint.synced-false-reconcile-paused",
+      "app.shared.reason-blueprint.synced-true-reconcile-success",
       "app.shared.reason-blueprint.values-schema-authored-false-inferred-from-values",
+      "app.shared.reason-blueprint.values-schema-authored-true-authored",
       "app.shared.reason-blueprint.values-schema-authored-unknown-owned-by-another-definition",
+      "app.shared.reason-cluster.projected-credentials-false-projected-credentials-live",
+      "app.shared.reason-cluster.projected-credentials-true-no-projected-credentials",
+      "app.shared.reason-cluster.projected-credentials-true-projected-credentials-abandoned",
+      "app.shared.reason-cluster.projected-credentials-unknown-projected-credentials-unknown",
+      "app.shared.reason-cluster.ready-false-auth-failed",
+      "app.shared.reason-cluster.ready-false-credentials-unreadable",
+      "app.shared.reason-cluster.ready-false-target-is-hub",
+      "app.shared.reason-cluster.ready-false-unreachable",
+      "app.shared.reason-cluster.ready-false-version-too-old",
+      "app.shared.reason-cluster.ready-true-available",
+      "app.shared.reason-cluster.seed-ownership-false-seed-objects-not-owned",
+      "app.shared.reason-cluster.seed-ownership-true-seed-objects-owned",
+      "app.shared.reason-cluster.seed-ownership-unknown-seed-ownership-unknown",
       "app.shared.reason-composition.api-resolved-false-api-empty",
       "app.shared.reason-composition.api-resolved-false-api-partially-resolved",
       "app.shared.reason-composition.api-resolved-false-authn-error",
@@ -314,16 +360,19 @@
       "app.shared.reason-composition.api-resolved-false-authn-unreachable",
       "app.shared.reason-composition.api-resolved-false-from",
       "app.shared.reason-composition.api-resolved-false-resolve-failed",
+      "app.shared.reason-composition.api-resolved-true-resolved",
       "app.shared.reason-composition.api-resolved-unknown-stage-outcomes-unknown",
       "app.shared.reason-composition.chart-renderable-false-inspector-rejected",
       "app.shared.reason-composition.chart-renderable-false-inspector-unavailable",
       "app.shared.reason-composition.chart-renderable-false-template-refused",
       "app.shared.reason-composition.chart-renderable-false-unserved-kind",
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
+      "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
+      "app.shared.reason-composition.rbac-complete-true-applied",
       "app.shared.reason-composition.rbac-complete-unknown-grant-pending",
       "app.shared.reason-composition.rbac-complete-unknown-grantor-unavailable",
       "app.shared.reason-composition.rbac-complete-unknown-not-evaluated",
@@ -341,6 +390,8 @@
       "app.shared.reason-composition.ready-false-pending-helm-operation",
       "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
       "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-true-available",
+      "app.shared.reason-composition.ready-true-available-partial-coverage",
       "app.shared.reason-composition.ready-true-reconcile-gracefully-paused",
       "app.shared.reason-composition.ready-true-reconcile-paused",
       "app.shared.reason-composition.ready-true-update-withheld-by-policy",
@@ -359,10 +410,10 @@
       "app.shared.reason-composition.synced-false-reconcile-error",
       "app.shared.reason-composition.synced-false-reconcile-gracefully-paused",
       "app.shared.reason-composition.synced-false-reconcile-paused",
+      "app.shared.reason-composition.synced-true-reconcile-success",
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "Steps/composition-detail-rollout-steps items": [
-      "app.compositions.rollout.before-tracking",
       "app.compositions.rollout.lagging",
       "app.compositions.rollout.resources-ready"
     ],
@@ -395,7 +446,11 @@
       ]
     },
     "Alert/composition-detail-remote-resources": {
-      "description": "app.compositions.detail.remote-note"
+      "description": "app.compositions.detail.remote-note",
+      "title": [
+        "app.compositions.detail.remote-title",
+        "app.compositions.detail.remote-title-unnamed"
+      ]
     },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"
@@ -422,6 +477,10 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
+    },
+    "Button/composition-detail-relations-retry": {
+      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
+      "label": "app.compositions.relations.retry"
     },
     "Button/composition-detail-sync": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
@@ -507,6 +566,15 @@
     "Input/compositions-search": {
       "placeholder": "app.compositions.toolbar.search-placeholder"
     },
+    "Listy/composition-incidents": {
+      "footer": [
+        "app.compositions.incidents.footer",
+        "app.compositions.incidents.footer-resolved"
+      ],
+      "header": [
+        "app.compositions.incidents.header"
+      ]
+    },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
     },
@@ -531,72 +599,24 @@
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
     },
-    "Paragraph/composition-detail-failure": {
-      "text": [
-        "app.compositions.next-step.apiresolved-false-apiempty",
-        "app.compositions.next-step.apiresolved-false-apipartiallyresolved",
-        "app.compositions.next-step.apiresolved-false-authnerror",
-        "app.compositions.next-step.apiresolved-false-authnrejected",
-        "app.compositions.next-step.apiresolved-false-authnunreachable",
-        "app.compositions.next-step.apiresolved-false-resolvefailed",
-        "app.compositions.next-step.apiresolved-unknown-stageoutcomesunknown",
-        "app.compositions.next-step.chartrenderable-false-inspectorrejected",
-        "app.compositions.next-step.chartrenderable-false-inspectorunavailable",
-        "app.compositions.next-step.chartrenderable-false-templaterefused",
-        "app.compositions.next-step.chartrenderable-false-unservedkind",
-        "app.compositions.next-step.chartrenderable-false-valuesschemaviolation",
-        "app.compositions.next-step.chartrenderable-unknown-grantnotsettled",
-        "app.compositions.next-step.rbaccomplete-false-applyfailed",
-        "app.compositions.next-step.rbaccomplete-false-grantrefused",
-        "app.compositions.next-step.rbaccomplete-false-namespaceterminating",
-        "app.compositions.next-step.rbaccomplete-unknown-grantorunavailable",
-        "app.compositions.next-step.rbaccomplete-unknown-grantpending",
-        "app.compositions.next-step.rbaccomplete-unknown-notevaluated",
-        "app.compositions.next-step.ready-false-createoutcomeunanswerable",
-        "app.compositions.next-step.ready-false-createoutcomeunknown",
-        "app.compositions.next-step.ready-false-createoutcomeunresolved",
-        "app.compositions.next-step.ready-false-createwithheldbypolicy",
-        "app.compositions.next-step.ready-false-creating",
-        "app.compositions.next-step.ready-false-degraded",
-        "app.compositions.next-step.ready-false-deleting",
-        "app.compositions.next-step.ready-false-deletionwaitsoncreateoutcome",
-        "app.compositions.next-step.ready-false-helmoperationinprogress",
-        "app.compositions.next-step.ready-false-hooksmaynothaverun",
-        "app.compositions.next-step.ready-false-installfailing",
-        "app.compositions.next-step.ready-false-pendinghelmoperation",
-        "app.compositions.next-step.ready-false-recoverywithheldbypolicy",
-        "app.compositions.next-step.ready-false-unavailable",
-        "app.compositions.next-step.ready-true-reconcilegracefullypaused",
-        "app.compositions.next-step.ready-true-reconcilepaused",
-        "app.compositions.next-step.ready-true-updatewithheldbypolicy",
-        "app.compositions.next-step.ready-unknown-childrenforbidden",
-        "app.compositions.next-step.ready-unknown-childrennotobserved",
-        "app.compositions.next-step.ready-unknown-grantnotsettled",
-        "app.compositions.next-step.ready-unknown-inventorynotrecorded",
-        "app.compositions.next-step.ready-unknown-notobserved",
-        "app.compositions.next-step.ready-unknown-observefailed",
-        "app.compositions.next-step.ready-unknown-reconcilegracefullypaused",
-        "app.compositions.next-step.ready-unknown-zeroevidence",
-        "app.compositions.next-step.synced-false-deletionpolicyinvalid",
-        "app.compositions.next-step.synced-false-gracefulpausepending",
-        "app.compositions.next-step.synced-false-managementpolicyinvalid",
-        "app.compositions.next-step.synced-false-reconciledeferred",
-        "app.compositions.next-step.synced-false-reconcileerror",
-        "app.compositions.next-step.synced-false-reconcilegracefullypaused",
-        "app.compositions.next-step.synced-false-reconcilepaused",
-        "app.compositions.next-step.synced-unknown-notobserved"
-      ]
-    },
     "Paragraph/composition-detail-failure-label": {
       "text": "app.compositions.failed.what-you-can-do"
     },
     "Paragraph/composition-detail-install-error-label": {
       "text": "app.compositions.failed.last-error"
     },
+    "Paragraph/composition-detail-install-retry": {
+      "text": [
+        "app.compositions.install-retry.line"
+      ]
+    },
     "Paragraph/composition-detail-relations-empty": {
       "text": [
         "app.compositions.relations.empty-counted",
-        "app.compositions.relations.empty-not-installed"
+        "app.compositions.relations.empty-none",
+        "app.compositions.relations.empty-not-installed",
+        "app.compositions.relations.read-denied",
+        "app.compositions.relations.read-failed"
       ]
     },
     "Paragraph/composition-detail-resources-graph-note": {
@@ -617,9 +637,13 @@
         "app.compositions.rollout.ready-since"
       ]
     },
+    "Paragraph/composition-detail-rollout-unreadable": {
+      "text": "app.compositions.status.unreadable"
+    },
     "Paragraph/composition-detail-status-evidence": {
       "text": [
-        "app.compositions.status.evidence"
+        "app.compositions.status.evidence",
+        "app.compositions.status.evidence-all"
       ]
     },
     "Paragraph/composition-detail-status-no-signal": {
@@ -689,11 +713,17 @@
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"
     },
+    "Table/table-composition-detail-relations": {
+      "columns[0].title": "app.compositions.table.column-kind",
+      "columns[1].title": "app.compositions.table.column-name",
+      "columns[2].title": "app.compositions.status.title"
+    },
     "Table/table-composition-detail-values": {
       "columns[0].title": "app.compositions.values.column-value",
       "columns[1].title": "app.compositions.values.column-type",
       "columns[2].title": "app.compositions.values.column-current",
-      "columns[3].title": "app.compositions.values.column-default"
+      "columns[3].title": "app.compositions.values.column-default",
+      "columns[4].title": "app.compositions.values.column-changed"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",

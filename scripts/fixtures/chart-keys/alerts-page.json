@@ -1,12 +1,41 @@
 {
-  "keyPrefix": "app.alerts.",
+  "emitted": {
+    "RESTAction/obs-alerts": [
+      "app.alerts.cards.foot",
+      "app.alerts.cards.range-24h",
+      "app.alerts.cards.range-30d",
+      "app.alerts.cards.range-7d",
+      "app.alerts.cards.state",
+      "app.alerts.cards.unresolved",
+      "app.alerts.state.all",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending",
+      "app.alerts.stats.detail-incidents-unread",
+      "app.alerts.stats.detail-not-evaluated",
+      "app.alerts.stats.detail-not-resolved",
+      "app.alerts.stats.detail-of-total",
+      "app.alerts.stats.detail-pending",
+      "app.alerts.stats.detail-unread",
+      "app.alerts.stats.title-open-incidents"
+    ]
+  },
   "fields": {
+    "BarChart/alerts-incident-trend": {
+      "axis.y.title": "app.alerts.cards.incident-trend-axis"
+    },
     "Button/alert-detail-delete": {
+      "actions.rest[0].confirmation.message": "app.alerts.detail.delete-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.alerts.detail.delete-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.alerts.detail.delete-confirm-title",
       "actions.rest[0].successMessage": "app.alerts.detail.deleted",
+      "disabledReason": "app.alerts.detail.delete-denied",
       "label": "app.alerts.detail.delete"
     },
     "Button/alert-detail-edit": {
       "actions.openDrawer[0].title": "app.alerts.detail.edit-drawer-title",
+      "disabledReason": "app.alerts.detail.edit-denied",
       "label": "app.alerts.detail.edit"
     },
     "Button/alert-detail-hyperdx-alert": {
@@ -20,16 +49,26 @@
     },
     "Button/alert-detail-pause": {
       "actions.rest[0].successMessage": "app.alerts.detail.paused",
+      "disabledReason": "app.alerts.detail.edit-denied",
       "label": "app.alerts.detail.pause"
     },
     "Button/alert-detail-resume": {
       "actions.rest[0].successMessage": "app.alerts.detail.resumed",
+      "disabledReason": "app.alerts.detail.edit-denied",
       "label": "app.alerts.detail.resume"
     },
     "Button/alerts-ask-agentiko": {
       "label": "app.alerts.header.ask-agentiko"
     },
+    "Button/alerts-empty-ask": {
+      "label": "app.alerts.empty.ask"
+    },
+    "Button/alerts-empty-new": {
+      "disabledReason": "app.alerts.header.new-denied",
+      "label": "app.alerts.header.new"
+    },
     "Button/alerts-new": {
+      "disabledReason": "app.alerts.header.new-denied",
       "label": "app.alerts.header.new"
     },
     "Card/alert-create-form-card": {
@@ -45,12 +84,18 @@
       "title": "app.alerts.cards.by-state"
     },
     "Card/alerts-incident-trend-card": {
+      "extra": [
+        "app.alerts.cards.range-7d"
+      ],
       "title": "app.alerts.cards.incident-trend"
     },
     "Card/alerts-list-card": {
       "title": "app.alerts.cards.list"
     },
     "Card/alerts-top-incidents-card": {
+      "extra": [
+        "app.alerts.cards.range-7d"
+      ],
       "title": "app.alerts.cards.top-incidents"
     },
     "Card/card-alert-detail-console": {
@@ -82,6 +127,12 @@
     "PageHeader/alerts-page-header": {
       "title": "app.alerts.header.title"
     },
+    "Paragraph/alerts-empty-intro": {
+      "text": "app.alerts.empty.intro"
+    },
+    "Paragraph/alerts-empty-services-label": {
+      "text": "app.alerts.empty.services"
+    },
     "Paragraph/alerts-range-label": {
       "text": "app.alerts.toolbar.range-label"
     },
@@ -109,5 +160,6 @@
     "Tabs/alert-detail-tabs": {
       "items[0].label": "app.alerts.detail.tab-manifest"
     }
-  }
+  },
+  "keyPrefix": "app.alerts."
 }

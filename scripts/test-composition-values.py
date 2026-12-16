@@ -119,6 +119,13 @@ def main():
     elif 'global.compositionId' not in {r['key'] for r in run(control, SCHEMA)['rows']}:
         bad.append('control')
         print('FAIL control: with no keys removed, the controller keys still did not appear')
+    # The tab does not repeat the header's Edit values, and every column of the values table has a title (an untitled sortable column has no name).
+    card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
+    check('the Values card carries no Edit values button of its own', ('extraRefId' in card['spec']['widgetData'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
+          (False, ['composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
+    table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
+    check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
+          [(k, True, True) for k in ('value', 'type', 'current', 'default', 'changed')])
     print(f'composition values: {len(bad)} failure(s)')
     return 1 if bad else 0
 

@@ -1,7 +1,9 @@
-{{/* The rollout block of the Status card (portal.compositionRollout), in the approved composition detail order (A1): the headline,
-     the evidence line ("9 of 10 resources report their health, and 9 are healthy") with the note on those that have no health signal,
-     the one bar, and the four stages. It is drawn for a Ready composition too, not only while it is being created, updated or failed.
-     One widget, so the bar is mounted from composition-resources' own figures: the card reads composition-detail, which does not have them. */}}
+{{/* The head of the Status card's rollout (portal.compositionRollout), in the approved composition detail order (A1): the one sentence that says the state
+     ("Ready", "Upgrade failed", "Installed, 2 of 3 resources ready") and, for a Ready or converging composition, the evidence line ("9 of 10 resources report
+     their health, and 9 are healthy") with the note on those that have no health signal. The stages are not here: they come after what failed, the platform's
+     message and what to do (composition-detail-rollout-stages), and there is no progress bar, the stages and the count under them say the same thing once.
+     When composition-resources could not read the composition, the head is one sentence saying so (readFailed), and nothing else is drawn for the progress.
+     One widget, mounted from composition-resources' own figures: the card reads composition-detail, which does not have them. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,12 +21,10 @@ spec:
     gap: small
     allowedResources:
       - paragraphs
-      - steps
-      - progresses
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ ((.rollout.phase // "") as $ph | (.rollout.resources != null and (.total // 0) > 0 and ($ph == "ready" or $ph == "converging"))) as $counted | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | [ { resourceRefId: "composition-detail-rollout-headline" } ] + (if $counted then [ { resourceRefId: "composition-detail-status-evidence" } ] else [] end) + (if $counted and $nosig > 0 then [ { resourceRefId: "composition-detail-status-no-signal" } ] else [] end) + (if .rollout.resources != null then [ { resourceRefId: "composition-detail-rollout-resources" } ] else [] end) + [ { resourceRefId: "composition-detail-rollout-steps" } ] }'
+      expression: '${ if (.readFailed // "") != "" then [ { resourceRefId: "composition-detail-rollout-unreadable" } ] else ((.rollout.phase // "") as $ph | (.rollout.resources != null and (.total // 0) > 0 and ($ph == "ready" or $ph == "converging"))) as $counted | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | [ { resourceRefId: "composition-detail-rollout-headline" } ] + (if $counted then [ { resourceRefId: "composition-detail-status-evidence" } ] else [] end) + (if $counted and $nosig > 0 then [ { resourceRefId: "composition-detail-status-no-signal" } ] else [] end) end }'
   resourcesRefs:
     items:
       - id: composition-detail-rollout-headline
@@ -45,15 +45,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET
-      - id: composition-detail-rollout-steps
+      - id: composition-detail-rollout-unreadable
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-rollout-steps
+        name: composition-detail-rollout-unreadable
         namespace: {{ $.Values.namespace }}
-        resource: steps
-        verb: GET
-      - id: composition-detail-rollout-resources
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-rollout-resources
-        namespace: {{ $.Values.namespace }}
-        resource: progresses
+        resource: paragraphs
         verb: GET

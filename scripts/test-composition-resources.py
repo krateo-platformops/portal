@@ -252,6 +252,8 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
         continue
     check(f'{label}: state', rows[0]['state'], want_state)
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
+    # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
+    check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else None)
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -500,8 +502,18 @@ emitted |= group_emitted
 # below; it is listed here so the maps are checked against it.
 emitted |= {'notFound'}
 
-relations = named(docs, 'list-composition-detail-relations')
-colour_map = relations['spec']['widgetData']['itemTemplate']['color']['map']
+relations = named(docs, 'table-composition-detail-relations')
+# The tone map lives in the dataSource expression (a Table has no colour map): read it back by running the expression on one row per state.
+_REL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+_REL_PROG = _REL_EXPR[len('${'):-1] if _REL_EXPR.startswith('${') else _REL_EXPR
+def _tone(state):
+    _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': state, 'stateLabel': 'Label', 'navHref': ''}]})
+    _cell = [c for c in _rows[0] if c['valueKey'] == 'state'][0]
+    return _cell.get('color')
+import re as _re
+_tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
+colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))
+check('the tone map\'s own entries are what the expression paints', {s: _tone(s) for s in colour_map if s != 'healthy'}, {s: c for s, c in colour_map.items() if s != 'healthy'})
 missing = sorted(emitted - set(colour_map))
 extra = sorted(set(colour_map) - emitted)
 check('every emitted state has a colour', missing, [])
@@ -512,10 +524,10 @@ PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
 # The row's detail and action reach the widget, and the view says what the warning cannot see.
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
-check('the relations list passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
+check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
-for _name in ('list-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
+for _name in ('table-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
     check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
 
 # The label must come from the RA verbatim, not be re-cased in the widget: `ReadyNotSetAfterObserve`
@@ -624,7 +636,7 @@ failures.extend(join_failures(prog))
 # NO STATED HEALTH. The rows used to state each child's health for the page header's worst-child pill
 # (frontend Listy itemTemplate.health); the pill is gone (frontend 1.8.182), and the Status panel says
 # how many resources are ready, converging or unjudged. Nothing on the row may feed it any more.
-check('the relations list states no health', 'health' in relations['spec']['widgetData']['itemTemplate'], False)
+check('the relations table states no health', 'health' in relations['spec']['widgetData'], False)
 check('the rows carry no health', '$health' in expr or 'health:' in expr, False)
 
 # ---------------------------------------------------------------------------------------------
@@ -874,9 +886,8 @@ for _lbl, _e, _want in (('a Status with reason Forbidden and no code', {'kind': 
     check(f'403 by code/reason only: {_lbl}', _r['state'], _want)
 check('a row carries a catalog key only where the label is this chart\'s own word (unread)',
       sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
-check('the relations list reads the pill from the item\'s label (so labelKey translates it)',
-      relations['spec']['widgetData']['itemTemplate']['secondaryText'], '{label}')
-check('and carries label and labelKey from the RA row', 'stateLabel end), navHref' in expr and 'labelKey: .labelKey' in expr, True)
+check('the relations table opens a row by the RA row\'s own navHref', relations['spec']['widgetData']['rowNavigateTo'], '{route}')
+check('and carries the label and, where the word is this chart\'s own, its labelKey', '.stateLabel' in expr and '.labelKey' in expr and '.navHref' in expr, True)
 
 # --floor: the relations widget must validate against the frontend-crds compositions-page declares as
 # its floor. The `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is
@@ -891,7 +902,7 @@ if '--floor' in sys.argv[1:]:
     _pinned = _load('pinned', 'lint-pinned-crds.py')
     _version, _crds = _pinned.floor_crds('compositions-page')
     _tbi = _load('gates', 'test-ra-input-gates.py').tbi
-    _tbi.RESOLVED.append(('authored list-composition-detail-relations', relations))
+    _tbi.RESOLVED.append(('authored table-composition-detail-relations', relations))
     failures.extend(f'frontend-crds {_version} (compositions-page floor): {p}' for p in _tbi.validate_resolved(_crds))
     print(f'relations widget checked against frontend-crds {_version}, the floor compositions-page declares')
 
@@ -936,6 +947,17 @@ for label, st, want in [('no status.managed key (installing)', {'conditions': co
 _roll = jq(prog, {'found': [meta(conditions=conds(('Ready', 'False', 'Unavailable')), managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
 check('rollout: a failed reason carries the reason table sentence in failure', (_roll['failure']['reason'], bool(_roll['failure']['sentence'])), ('Unavailable', True))
 check('rollout: no composition read, none made up', jq(prog, {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'})['rollout'], None)
+# WHY THERE IS NO ROLLOUT: the composition's own read failed. errorKey (foundErr) is a LIST of strings and Status objects; only the class comes out.
+_none = {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'}
+_rf = lambda **k: jq(prog, {**_none, **k})['readFailed']  # noqa: E731
+check('readFailed: the found step keeps its errors under foundErr', [st.get('errorKey') for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found'], ['foundErr'])
+check('readFailed: a refusal is denied (a Status with code 403, its reason, or a bare string); any other failure is failed; no error is null',
+      [_rf(foundErr=[{'kind': 'Status', 'code': 403, 'message': 'x'}]), _rf(foundErr=[{'reason': 'Forbidden'}]), _rf(foundErr=['forbidden: user cannot get']),
+       _rf(foundErr=[{'kind': 'Status', 'code': 500}]), _rf(foundErr=['dial tcp: connection refused']), _rf(foundErr=[{'code': 404}, {'code': 403}]), _rf(), _rf(foundErr=[]), _rf(foundErr=None)],
+      ['denied', 'denied', 'denied', 'failed', 'failed', 'denied', None, None, None])
+check('readFailed: the composition WAS read: an error of another kind does not make the read a failure; the backend words are never in the output',
+      (jq(prog, {'found': [meta(conditions=READY_TRUE, managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns', 'foundErr': [{'code': 403}]})['readFailed'],
+       'connection refused' in json.dumps(jq(prog, {**_none, 'foundErr': ['dial tcp: connection refused']}))), (None, False))
 # The classification moved to the shared define (_composition-resources.tpl); the comment travels with it.
 with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)

@@ -33,7 +33,8 @@ spec:
         title: Blueprint default
         titleKey: app.compositions.values.column-default
       - valueKey: changed
-        title: ''
+        title: Changed
+        titleKey: app.compositions.values.column-changed
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

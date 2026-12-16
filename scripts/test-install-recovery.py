@@ -62,7 +62,11 @@ RETRY, ERROR = 'composition-detail-install-retry', 'composition-detail-install-e
 ERRL = 'composition-detail-install-error-label'
 docs = tmv.render(tmv.COMPOSITIONS)
 card = docs[('Card', 'card-composition-detail-status')]
-items, retry, error = template(card, 'items'), template(docs[('Paragraph', RETRY)], 'text'), template(docs[('Paragraph', ERROR)], 'text')
+# The paragraphs carry a catalog key and its parameters (the literal text is the catalog's); the English line is read through the same defs by swapping the final projection.
+items = template(card, 'items')
+RETRY_KEY, RETRY_PARAMS = template(docs[('Paragraph', RETRY)], 'textKey'), template(docs[('Paragraph', RETRY)], 'textParams')
+swap = lambda expr, name: expr[:expr.index('(.detail // {})')] + '(.detail // {}) | ' + name + ' }'
+retry, error = swap(RETRY_KEY, 'installRetryLine'), template(docs[('Paragraph', ERROR)], 'text')
 
 
 def shown(data):
@@ -77,7 +81,7 @@ def want(extra=(), retry_text='', error_text=''):
 
 FIVE = 'Install retried 5 times; the last retry, on 23 Nov 21:59 UTC, after a failed attempt.'
 check('failing: the retry line, then the chart’s own error', shown(comp('False', 'InstallFailing', RECOVERY, FAILS)),
-      want([ERRL, ERROR, RETRY], FIVE, f'Last error: {ERR}'))
+      want([ERRL, ERROR, RETRY], FIVE, ERR))
 check('creating, first retry, interrupted: the line alone',
       shown(comp('False', 'Creating', {**RECOVERY, 'count': 1, 'reason': 'Interrupted', 'lastAt': '2026-11-23T21:57:00Z'}, {**FAILS, 'count': 1})),
       want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC, after an interrupted attempt.'))
@@ -96,4 +100,17 @@ broken = items.replace('== "True" then null elif', '== "Never" then null elif')
 check('control: without the not-Ready condition a Ready composition shows its retries',
       broken != items and RETRY in [i['resourceRefId'] for i in jq(broken, comp('True', 'Available', RECOVERY))], True)
 print(f'install recovery: {failures} failure(s)')
+
+# The same line as a catalog key + parameters: the date is a {date:ISO} the browser writes in the viewer's language, never an English month in text.
+check('failing: the retry line is keyed with count and a {moment:} parameter (the viewer\'s zone and language)',
+      (jq(RETRY_KEY, comp('False', 'InstallFailing', RECOVERY, FAILS)), jq(RETRY_PARAMS, comp('False', 'InstallFailing', RECOVERY, FAILS))),
+      ('app.compositions.install-retry.line-failed', {'count': 5, 'at': '{moment:2026-11-23T21:59:13Z}'}))
+check('the last error is the chart\'s own text, verbatim', jq(error, comp('False', 'InstallFailing', RECOVERY, FAILS)), ERR)
+check('a leading \"Last error: \" in it is left out, only exactly that prefix', (jq(error, comp('False', 'InstallFailing', RECOVERY, dict(FAILS, lastError='Last error: ' + ERR))), jq(error, comp('False', 'InstallFailing', RECOVERY, dict(FAILS, lastError='Last errors: x')))), (ERR, 'Last errors: x'))
+check('interrupted: its own key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, count=1, reason='Interrupted'))), 'app.compositions.install-retry.line-interrupted')
+check('another reason: the plain key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, reason='Other'))), 'app.compositions.install-retry.line')
+check('no usable date: the -nodate key and an empty parameter', (jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, lastAt='soon'))), jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, lastAt='soon')))),
+      ('app.compositions.install-retry.line-nodate-failed', {'count': 5, 'at': ''}))
+check('Ready: no key and no error at all', (jq(RETRY_KEY, comp('True', 'Available', RECOVERY, FAILS)), jq(error, comp('True', 'Available', RECOVERY, FAILS))), ('', ''))
+
 sys.exit(failures)
