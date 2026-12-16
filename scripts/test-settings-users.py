@@ -308,7 +308,8 @@ def check_user_account_and_forms():
         expect(f, f'group form ({st}): the words follow the cluster, claiming cluster-admin only when bound',
                (acct['state'], 'cluster-admin' in cm['message'], gw['schema']['properties']['group']['descriptionKey'], cm['messageKey']),
                (st, st == 'bound', {'bound': 'app.settings.user-fields.group-description', 'notBound': 'app.settings.user-fields.group-description-scoped', 'unread': 'app.settings.user-fields.group-description-unknown'}[st],
-                {'bound': 'app.settings.user-create.admin-confirm-message', 'notBound': 'app.settings.user-create.admin-confirm-message-scoped', 'unread': 'app.settings.user-create.admin-confirm-message-unknown'}[st]))
+                {'bound': 'app.settings.user-group.admin-confirm-message', 'notBound': 'app.settings.user-group.admin-confirm-message-scoped', 'unread': 'app.settings.user-group.admin-confirm-message-unknown'}[st]))
+    expect(f, 'the admins confirmation has no alert box; the reassurance is a plain sentence of the message', ('alert' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation'], 'take the access back later' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation']['message']), (False, True))
     acts = {a['id']: a for a in group['actions']['rest']}
     expect(f, 'both group submits patch the same ops', acts['submit']['ops'], acts['submit-admin']['ops'])
     for a in acts.values():
