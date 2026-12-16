@@ -1,0 +1,18 @@
+{{/* What the panel says when the request it was opened for is no longer waiting: decided in another tab or by another person, or deleted. No decision is offered. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  widgetData:
+    text: This request is no longer waiting for a decision. It was decided or removed since the list loaded.
+    textKey: app.access-requests.review.gone
+    type: secondary
+  resourcesRefs:
+    items: []

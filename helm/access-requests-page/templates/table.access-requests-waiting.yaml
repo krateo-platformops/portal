@@ -1,32 +1,14 @@
 {{/* The requests waiting for a decision, oldest first: the Pending ones, and the Approved ones that wait for the prior-trial choice
-     (phase AwaitingPriorTrialChoice, identity-lifecycle #82: nothing is created until it is made). Each row has the actions that fit it, by
-     `visibleWhenKey` (frontend-crds >= 1.8.187): a cell no column shows says "true" or "false".
-       - no expired trial of the username (`actPlain`):    Approve, Reject
-       - an expired trial (status.priorTrial.expiredAt)
-         or already awaiting the choice (`actChoice`):     New trial, Standard plan, Reject
-     A choice is part of the approval: ONE merge PATCH of {spec:{decision:Approved, priorTrialChoice:newTrial|standard}}, like a decision, with
-     the same confirmation and refusal. On an awaiting row the decision is already Approved, so the patch changes only the choice. Reject stays on every
-     row. The "Previous trial expired" column is the date of status.priorTrial.expiredAt (a time the browser writes, format date), and the
-     phase tag has a Status column of its own, so a date column never holds a state.
+     (phase AwaitingPriorTrialChoice, identity-lifecycle #82: nothing is created until it is made).
 
+     THE LIST IS FOR CHOOSING, THE PANEL IS FOR DECIDING. A row shows who and when (Name, Email, Company, Asked) and has ONE action, Review, which
+     opens a side Drawer holding the whole request (card.access-request-review) and the decisions that fit it. Nothing is decided from a row: the
+     decision needs the use case, the source and the prior-trial state in front of the person, and its confirmation names the person.
 
-     A DECISION IS ONE WRITE: a merge PATCH of {"spec":{"decision":"Approved"|"Rejected"}} on that row's AccessRequest, sent with the signed-in
-     person's own credential (never a service account), with Content-Type application/merge-patch+json. The access.krateo.io/decided-by and
-     decided-value annotations are NEVER sent: identity-lifecycle's Kyverno policy stamps them from the requesting user.
-
-     THE TARGET. Both actions name ONE static ref, `decide-access-request`, whose name is a sentinel that is never a request
-     (`select-a-request`: a PATCH with no name must be impossible from here). The row's own name replaces it through payloadToOverride
-     metadata.name, which the action fabric writes into the /call URL, and metadata.namespace is the chart's. The row's name rides in a cell
-     with no column (`requestName`): a row action fires with every cell of the row, shown or not.
-     WHAT GOES ON THE WIRE: payloadToOverride writes into the request body too, so the PATCH body is
-     {"metadata":{"name":"<request>","namespace":"<ns>"},"spec":{"decision":"<value>"}} — the same name and namespace the URL addresses, which a merge
-     patch leaves as they are (frontend src/hooks/buildPayload.ts, useHandleActions.ts:466-467, actionUrls.ts:75-88).
-
-     CONFIRMATION. Both writes confirm, with their own words (`confirmation`: the dialog's title, message and OK label; the verb, resource and the YAML
-     it will send fold under "What will be sent"). The text is fixed: a row action's confirmation cannot read the row. The dialog's OK button is
-     danger-styled only for a write that deletes, so Reject's red is the row button's (`danger`), not the dialog's.
-
-     THE REFUSAL. errorMessage is the guard's sentence without the apiserver's wrapper (accessrequests.guardRefusal, _access-requests.tpl). */}}
+     THE ROW HANDS THE DRAWER THE REQUEST. The action's `extras` maps the extra `reviewName` to the row's `requestName` cell, a cell with no column (a
+     row action fires with every cell of the row, shown or not). Only that one field is passed, never the row; every widget in the drawer reads
+     `.reviewName` and declares it in `keyExtras`, so snowplow keys each one's cache by the request. The decisions themselves are in the drawer's
+     buttons (button.access-request-review-*), where the write, its confirmation and its refusal are described. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,11 +16,6 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
-    {{/* NOT in the portal's admins-write ClusterRole, on purpose: a decision is granted by identity-lifecycle's deciders list, never to every
-         admin. scripts/test-admins-write.py leaves this one write out because of these two annotations (and fails if the reason is dropped
-         or the widget has no such item). */}}
-    "krateo.io/admin-write-exempt": "decide-access-request"
-    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
 {{- if include "accessrequests.agentClients" $ }}
   keyExtras: [q]
@@ -55,34 +32,10 @@ spec:
     size: middle
     rowActionsDisplay: buttons
     rowActions:
-    - actionId: approve
-      label: Approve
-      labelKey: app.access-requests.actions.approve
-      visibleWhenKey: actPlain
-    - actionId: approveNewTrial
-      label: New trial
-      labelKey: app.access-requests.actions.new-trial
-      visibleWhenKey: actChoice
-    - actionId: approveStandard
-      label: Standard plan
-      labelKey: app.access-requests.actions.standard-plan
-      visibleWhenKey: actChoice
-    - actionId: reject
-      label: Reject
-      labelKey: app.access-requests.actions.reject
-      danger: true
+    - actionId: review
+      label: Review
+      labelKey: app.access-requests.review.action
     columns:
-    - valueKey: username
-      title: Username
-      titleKey: app.access-requests.table.column-username
-    - valueKey: priorExpired
-      title: Previous trial expired
-      titleKey: app.access-requests.table.column-prior-expired
-      width: 190
-    - valueKey: status
-      title: Status
-      titleKey: app.access-requests.table.column-status
-      width: 210
     - valueKey: person
       title: Name
       titleKey: app.access-requests.table.column-name
@@ -94,153 +47,38 @@ spec:
     - valueKey: company
       title: Company
       titleKey: app.access-requests.table.column-company
-    - valueKey: country
-      title: Country
-      titleKey: app.access-requests.table.column-country
-    - valueKey: useCase
-      title: Use case
-      titleKey: app.access-requests.table.column-use-case
-      width: 200
-    - valueKey: source
-      title: From
-      titleKey: app.access-requests.table.column-from
     - valueKey: asked
       title: Asked
       titleKey: app.access-requests.table.column-asked
     dataSource: []
     actions:
-      rest:
-      - id: approve
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Approved
-        payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.requestName }'
-        - name: metadata.namespace
-          value: {{ $.Values.namespace | quote }}
-        confirmation:
-          title: Approve this request?
-          titleKey: app.access-requests.people.approve-title
-          message: Krateo creates the account and emails the person a sign-in link. Your name is recorded as the decider.
-          messageKey: app.access-requests.people.approve-message
-          okLabel: Approve
-          okLabelKey: app.access-requests.actions.approve
-        successMessage: Request approved
-        successMessageKey: app.access-requests.people.approved
-        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
-        loading:
-          display: true
-      - id: approveNewTrial
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Approved
-            priorTrialChoice: newTrial
-        payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.requestName }'
-        - name: metadata.namespace
-          value: {{ $.Values.namespace | quote }}
-        confirmation:
-          title: Approve with a new trial?
-          titleKey: app.access-requests.prior-trial.new-trial-title
-          message: Krateo creates the account. The previous trial is cleared, so the next sign-in starts a new trial. Your name is recorded as the decider.
-          messageKey: app.access-requests.prior-trial.new-trial-message
-          okLabel: Approve with a new trial
-          okLabelKey: app.access-requests.prior-trial.new-trial-ok
-        successMessage: Request approved with a new trial
-        successMessageKey: app.access-requests.prior-trial.new-trial-done
-        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
-        loading:
-          display: true
-      - id: approveStandard
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Approved
-            priorTrialChoice: standard
-        payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.requestName }'
-        - name: metadata.namespace
-          value: {{ $.Values.namespace | quote }}
-        confirmation:
-          title: Approve on the standard plan?
-          titleKey: app.access-requests.prior-trial.standard-title
-          message: Krateo creates the account and sets its tenant to the standard plan; the previous trial no longer blocks sign-in. Your name is recorded as the decider.
-          messageKey: app.access-requests.prior-trial.standard-message
-          okLabel: Approve on the standard plan
-          okLabelKey: app.access-requests.prior-trial.standard-ok
-        successMessage: Request approved on the standard plan
-        successMessageKey: app.access-requests.prior-trial.standard-done
-        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
-        loading:
-          display: true
-      - id: reject
-        type: rest
-        resourceRefId: decide-access-request
-        headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload:
-          spec:
-            decision: Rejected
-        payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.requestName }'
-        - name: metadata.namespace
-          value: {{ $.Values.namespace | quote }}
-        confirmation:
-          title: Reject this request?
-          titleKey: app.access-requests.people.reject-title
-          message: No account is created. This email address can't ask again until an admin deletes the request. Your name is recorded as the decider.
-          messageKey: app.access-requests.people.reject-message
-          okLabel: Reject
-          okLabelKey: app.access-requests.actions.reject
-        successMessage: Request rejected
-        successMessageKey: app.access-requests.people.rejected
-        errorMessage: '${ {{ include "accessrequests.guardRefusal" . }} }'
-        loading:
-          display: true
+      openDrawer:
+      - id: review
+        type: openDrawer
+        resourceRefId: access-request-review
+        title: Review request
+        titleKey: app.access-requests.review.drawer-title
+        size: default
+        extras:
+          reviewName: requestName
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
          [ (.waiting // [])[]
-           | ((.priorExpiredAt != "") or .awaitingChoice) as $choice
            | [
-            cell("username"; .username),
-            (if .priorExpiredAt == "" then (cell("priorExpired"; "—") + { color: "faint" }) else (cell("priorExpired"; .priorExpiredAt) + { format: "date" }) end),
-            (if .awaitingChoice
-             then ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end))
-             else (cell("status"; "—") + { color: "faint" } ) end),
-            cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
+            cell("person"; .display),
             cell("email"; .email),
             cell("company"; .company | dash),
-            cell("country"; .country | dash),
-            (cell("useCase"; .useCase | dash) + { tooltip: .useCase }),
-            cell("source"; .source | dash),
             (cell("asked"; .createdAt) + { format: "ago" }),
-            cell("requestName"; .name),
-            cell("actPlain"; (if $choice then "false" else "true" end)),
-            cell("actChoice"; (if $choice then "true" else "false" end))
+            cell("requestName"; .name)
          ] ] }
   resourcesRefs:
     items:
-    - id: decide-access-request
-      apiVersion: identity.krateo.io/v1alpha1
-      resource: accessrequests
-      name: select-a-request
+    - id: access-request-review
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review
       namespace: {{ $.Values.namespace }}
-      verb: PATCH
+      resource: cards
+      verb: GET

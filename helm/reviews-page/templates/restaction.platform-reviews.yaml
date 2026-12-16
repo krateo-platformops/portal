@@ -104,6 +104,7 @@ spec:
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.reviewDefs" . | nindent 4 }}
+    {{- include "reviews.runStateDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
     . as $in
@@ -349,31 +350,8 @@ spec:
         lastRun: (if $last == null then null else { name: $last.metadata.name, phase: ($last.status.phase // "Pending"), started: ($last.status.startedAt | rv_when) } end),
         runsFailed: ($rerr != ""),
         {{/* What a manual run instantiates: the CronJob's identity and its jobTemplate, verbatim. */}}
-        reviewCronJob: (if $cron == null then null else
-          { name: $cron.metadata.name, namespace: ($cron.metadata.namespace // "{{ $.Release.Namespace }}"), uid: ($cron.metadata.uid // ""),
-            jobTemplate: { metadata: ($cron.spec.jobTemplate.metadata // {}), spec: $cron.spec.jobTemplate.spec } } end),
+        reviewCronJob: rs_cronjob($cron),
         {{/* The one line under the header, when the latest run is not a clean Completed. */}}
-        banner: (
-          if ($perr | test("404|not found|could not find"; "i")) then
-            { type: "info", title: "The nightly review is not installed on this cluster",
-              description: "This page lists review.krateo.io proposals and review runs, and this cluster serves no such API. Once the nightly review component is installed, its first run's proposals appear here." }
-          elif ($perr | test("403|forbidden"; "i")) then
-            { type: "warning", title: "Your role cannot read review proposals",
-              description: "Listing review.krateo.io proposals in this namespace was refused for your account. An administrator can grant read access to proposals and reviewruns." }
-          elif $last == null then
-            { type: "info", title: "No review has run yet",
-              description: "The nightly review reads the last 24 hours of this platform's telemetry and agent sessions. Its proposals appear here, and nothing is applied." }
-          elif (($last.status.phase // "Pending") == "Running" or ($last.status.phase // "Pending") == "Pending") then
-            { type: "info", title: ("A review is running: " + $last.metadata.name),
-              description: ("Started " + ($last.status.startedAt | rv_when)
-                            + ([ ($last.status.steps // [])[] | select(.phase == "Running") | " · current step: " + .name ][0] // "")
-                            + ". The proposals below come from runs that finished.") }
-          elif ($last.status.phase // "") == "Failed" then
-            { type: "error", title: ("The last review failed: " + $last.metadata.name),
-              description: ("It stopped after " + rv_dur($last.status.startedAt; $last.status.finishedAt) + ": "
-                            + ($last.status.error // "no error recorded") + ". The proposals below come from earlier runs.") }
-          elif ($last.status.phase // "") == "PartiallyCompleted" then
-            { type: "warning", title: ("The last review saw part of the platform: " + $last.metadata.name),
-              description: (($last | rv_not_read | if . == "" then "Some evidence sources were not read." else . end)
-                            + ". Anything it proposed rests on incomplete evidence.") }
-          else null end) }
+        banner: rs_banner($perr; $last; $cron),
+        {{/* True while the latest run is in progress: the header's Run review now says so. */}}
+        running: rs_running($last) }
