@@ -1021,9 +1021,10 @@ def recent_card(out):
     card = resolved('dashboard-recent', 'Card', out)
     lst = resolved('dashboard-recent-list', 'Listy', out)
     return {'extra': card['extraKey'], 'kids': [i['resourceRefId'] for i in card['items']],
-            'lines': [(r['what'], r['who']) for r in lst['dataSource']],
+            'lines': [(r['description'], r['who']) for r in lst['dataSource']],
+            'keys': [(r['descriptionKey'], r['descriptionParams']) for r in lst['dataSource']],
             'hrefs': [r['href'] for r in lst['dataSource']], 'navigateTo': lst['itemTemplate'].get('navigateTo'),
-            'footer': (lst['footer'], lst['footerNavigateTo']),
+            'footer': (lst['footer'], lst['footerNavigateTo'], lst['footerKey'], lst['footerParams']),
             'note': (resolved('dashboard-recent-note', 'Paragraph', out)['textKey'], resolved('dashboard-recent-note', 'Paragraph', out)['type'])}
 
 
@@ -1043,13 +1044,15 @@ def _():
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
     check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
-          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('See all 12 in Audit →', '/audit?range=7d')))
+          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
+    check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
+          ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
-    check('a line reads action and target, then who, where and when', (what, who[:len(f'admin · {NS} · ')], who[-15:]),
-          ('Update compositions/c0', f'admin · {NS} · ', '11-12 23:26 UTC'))
+    check('a line names who did it first, then the action and target; then where and when (a {moment:} token, the reader\'s own time)', (what, who[:len(f'{NS} · ')], (lambda t: re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}', t) is not None)(who[len(f'{NS} · '):])),
+          ('admin Update compositions/c0', f'{NS} · ', True))
     it, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
     check('cluster-wide: no namespace predicate', [i['all'] for i in it], [True])
-    check('three this week: no See all', c['footer'][0], '')
+    check('three this week: the list still ends with All changes', (c['footer'][0], c['footer'][2]), ('All changes →', 'app.dashboard.recent.footer-all'))
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recentError': ['connection refused']})
     check('ClickHouse failed: said, as a warning, not an empty week', (c['extra'], c['kids'], c['note']),
           ('app.dashboard.recent.extra-failed', ['dashboard-recent-note'], ('app.dashboard.recent.note-failed', 'warning')))
@@ -1065,7 +1068,7 @@ def _():
     created['data'][0].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': '-'})
     created['data'][1].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': ''})
     _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': created})
-    check('a create with no name: the resource alone, no "/-"', [w for w, _ in c['lines']], ['Create tickets', 'Create tickets'])
+    check('a create with no name: the resource alone, no "/-"', [w for w, _ in c['lines']], ['admin Create tickets', 'admin Create tickets'])
     # A line opens /audit on the same 7 days, narrowed to that change (portal review, 2026-12-03: the
     # lines were not clickable). With no name, the search is the resource; a controller's write is
     # /audit's "(none)" user; a name with a space or a slash is encoded.
@@ -1106,6 +1109,8 @@ NOT_AUDIT = (" AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io'"
 # week's "changes" were the portal's own permission checks). Kubernetes' six review resources, by name.
 NOT_REVIEWS = (" AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews',"
                " 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews')")
+# A read is not a change: GET and HEAD are left out of the strip (/audit keeps them).
+NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
 
 
 @case('Recent changes: the request snowplow dials')

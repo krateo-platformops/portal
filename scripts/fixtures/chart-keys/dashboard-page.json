@@ -4,6 +4,9 @@
     "Paragraph/dashboard-fc-failure text"
   ],
   "emitted": {
+    "Listy/dashboard-recent-list dataSource": [
+      "app.dashboard.recent.change"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-not-checked",
       "app.dashboard.strip.detail-reviews",
@@ -46,7 +49,6 @@
       "app.dashboard.guide-default.eyebrow-platform-now",
       "app.dashboard.guide-default.eyebrow-you",
       "app.dashboard.guide-default.eyebrow-you-now",
-      "app.dashboard.guide-default.intro-creating",
       "app.dashboard.guide-default.intro-failed",
       "app.dashboard.guide-default.intro-first",
       "app.dashboard.guide-default.intro-ready",
@@ -130,9 +132,6 @@
     "Button/dashboard-fc-open": {
       "label": "app.dashboard.first-composition.open"
     },
-    "Button/dashboard-fc-open-address": {
-      "label": "app.dashboard.first-composition.open-address"
-    },
     "Button/dashboard-guide-hide": {
       "label": "app.dashboard.guide.hide"
     },
@@ -157,7 +156,8 @@
         "app.dashboard.fc.badge-creating",
         "app.dashboard.fc.badge-not-ready",
         "app.dashboard.fc.badge-ready"
-      ]
+      ],
+      "title": "app.dashboard.fc.title"
     },
     "Card/dashboard-guide-card": {
       "extra": [
@@ -189,9 +189,6 @@
       ],
       "title": "app.dashboard.recent.title"
     },
-    "Card/dashboard-scope": {
-      "title": "app.dashboard.first-visit.scope-title"
-    },
     "Card/dashboard-tenants-card": {
       "extra": "app.dashboard.tenants.summary",
       "title": "app.dashboard.tenants.title",
@@ -215,6 +212,12 @@
       "header": "app.dashboard.first-visit.blueprints-header",
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
     },
+    "Listy/dashboard-recent-list": {
+      "footer": [
+        "app.dashboard.recent.footer-all",
+        "app.dashboard.recent.footer-count"
+      ]
+    },
     "PageHeader/dashboard-first-visit-header": {
       "subtitle": [
         "app.dashboard.first-visit.subtitle",
@@ -232,9 +235,6 @@
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
     },
-    "Paragraph/dashboard-fc-address-title": {
-      "text": "app.dashboard.first-composition.address-title"
-    },
     "Paragraph/dashboard-fc-failure": {
       "text": []
     },
@@ -243,9 +243,6 @@
     },
     "Paragraph/dashboard-fc-lagging": {
       "text": "app.dashboard.fc.lagging"
-    },
-    "Paragraph/dashboard-fc-meta": {
-      "text": "app.dashboard.fc.meta"
     },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"
