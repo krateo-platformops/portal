@@ -31,7 +31,10 @@ spec:
         default: gray
       primaryText: '{name}'
       secondaryText: '{phase}'
+      secondaryTextKeyField: phaseKey
       subPrimaryText: '{caption}'
+      subPrimaryTextKeyField: captionKey
+      subPrimaryTextParamsField: captionParams
       navigateTo: '/reviews/runs/{name}'
       ellipsis: true
     dataSource: []
