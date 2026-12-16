@@ -4,7 +4,7 @@
 WHAT IT PINS
   - The Approve payload carries `approved.usage` equal to the record's chart.usage, byte for byte (the string the card shows), and omits the key when the record has none.
   - The Usage row's DATA (the card does not draw it yet: a TODO in descriptions.blueprint-approve-facts.yaml, waiting for a Descriptions list value with an inline fold): one meter per line as `name · unit · kind`, the first 5, then "and N more" (a fold that opens in place), "None declared" when there is none; shown
-    whatever the metering. The Metering row says "Host: Krateo meters its containers" or "Blueprint reports its own usage"; a host-metered blueprint with usage gets the reference line.
+    whatever the metering. The Metering row says "Krateo meters its containers" or "Blueprint reports its own usage"; a host-metered blueprint with usage gets the reference line.
   - The difference box (Added / Removed / Changed against the approved version, by name; a rename is Removed plus Added), with the note under each Added line, folded beyond 5 lines, on
     the Approve card and in the waiting view, never on a first submission. A changed usage is not "approved".
   - Everything is plain text: a meter's text is carried through unchanged and never put in a markup template.
@@ -117,8 +117,8 @@ def main():
 
     # --- the metering rows
     meter = lambda s: dict((i['label'], i['value']) for i in A.tpl(facts, s, 'items'))['Metering']  # noqa: E731
-    check('metering row: host (annotation absent)', meter(st()), 'Host: Krateo meters its containers')
-    check('metering row: host (explicit)', meter(st(metering='host')), 'Host: Krateo meters its containers')
+    check('metering row: host (annotation absent)', meter(st()), 'Krateo meters its containers')
+    check('metering row: host (explicit)', meter(st(metering='host')), 'Krateo meters its containers')
     check('metering row: adapter', meter(st(metering='adapter')), 'Blueprint reports its own usage')
 
     # --- the Usage row's data (drawn once the Descriptions list value exists: see the TODO in descriptions.blueprint-approve-facts.yaml)

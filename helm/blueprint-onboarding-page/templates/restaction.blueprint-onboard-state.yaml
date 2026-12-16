@@ -213,7 +213,7 @@ spec:
     {{/* A step that did not answer says its CLASS (portal.readFailureDefs), never the message: a transport error carries the whole request. */}}
     def failedSay($e; $what): ($e | errCause) as $c | if $c == "" then "" else $what + " did not answer (" + $c + ")" end;
     {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
-    def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in · no contract.version key on the record" else "Not opted in · contract.version is \"" + $v + "\"" end;
+    def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in" else "Not opted in · contract.version is \"" + $v + "\"" end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
@@ -347,7 +347,7 @@ spec:
             elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
-         | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
+         | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Krateo meters its containers" else . end) as $meteringText
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
                 label: "You didn't submit this version",
                 reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end) },

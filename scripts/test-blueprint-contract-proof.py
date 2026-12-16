@@ -171,7 +171,7 @@ def main():
     row = lambda rollout, opted=True: [i['value'] for i in tpl(pin, C.cstate('v2' if opted else None, rollout=rollout), 'items') if i['label'] == 'Contract']  # noqa: E731
     check('R3: opted in and never tested: declared, not proven yet', row({}), ['v2 · contract.version: "v2" · Declared, not proven yet: the sandbox test proves it.'])
     check('opted in and proven: the plain row (the proof is shown on steps 3 and 4)', row(ro(tc='v2')), ['v2 · contract.version: "v2"'])
-    check('R4: not opted in: unchanged', row({}, opted=False), ['Not opted in · no contract.version key on the record'])
+    check('R4: not opted in: unchanged', row({}, opted=False), ['Not opted in'])
 
     for fl in failures:
         print('FAIL', fl)

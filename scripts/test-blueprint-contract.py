@@ -39,7 +39,7 @@ ADMIN = 'platform-admin@acme.example'
 DEV = 'app-developer@acme.example'
 URL = 'oci://ghcr.io/acme/charts/' + NAME
 ROW_V2 = 'v2 · contract.version: "v2" · Declared, not proven yet: the sandbox test proves it.'
-ROW_NOT = 'Not opted in · no contract.version key on the record'
+ROW_NOT = 'Not opted in'
 HELP = ("Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own "
         "blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.")
 NOT_ALLOWED = f'Only approvers can change this. You are signed in as {DEV}.'
