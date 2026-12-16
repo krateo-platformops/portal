@@ -172,7 +172,7 @@ def main():
     mc = ng['spec']['matchConditions'][0]['expression']
     users = ['system:serviceaccount:kube-system:cronjob-controller', 'system:serviceaccount:kube-system:job-controller', 'system:serviceaccount:kyverno:kyverno-background-controller']
     expect(all(f'"{u}"' in nv for u in users), '4d. allowed: the CronJob and Job controllers and Kyverno\'s background controller')
-    expect('authorizer.group("").resource("secrets").namespace("krateo-registry-credentials").check("list").allowed()' in nv and 'deployerUsers' not in nv and 'system:masters' not in nv,
+    expect('authorizer.group("").resource("secrets").namespace("krateo-system").check("list").allowed()' in nv and 'deployerUsers' not in nv and 'system:masters' not in nv,
            '4e. the fetcher\'s own CronJob may be created or changed only by someone who can list Secrets in the credentials namespace; no list of names')
     nv2 = pick(render('marketplace.registries.credentialsNamespace=creds'), 'ValidatingAdmissionPolicy', G)['spec']['validations'][0]['expression']
     expect('namespace("creds").check("list")' in nv2, '4e. with credentialsNamespace set, the right is asked in that namespace')
@@ -186,17 +186,19 @@ def main():
     gd3 = pick(render('marketplace.registries.kyverno.fetcherGuard.allowedUsers={u1}'), 'ValidatingAdmissionPolicy', G)
     expect('"u1"' in gd3['spec']['validations'][0]['expression'] and 'job-controller' not in gd3['spec']['validations'][0]['expression'], '4e. allowedUsers replaces the list')
     expect(pick(render('marketplace.registries.kyverno.fetcherGuard.enabled=false'), 'ValidatingAdmissionPolicy', G) is None, '4e. the guard can be turned off')
-    # 4f: what the render refuses
-    ns_obj = pick(docs, 'Namespace', 'krateo-registry-credentials')
-    expect(ns_obj is not None and ns_obj['metadata']['annotations'].get('helm.sh/resource-policy') == 'keep', '4f. the chart creates the credentials namespace and keeps it on uninstall')
+    # 4f: what the render refuses, and what it allows
+    expect(not [d for d in docs if d['kind'] == 'Namespace' and d['metadata']['name'] != 'demo-system'], '4f. the registries feature creates no namespace')
+    expect(not [d for d in docs if d['kind'] == 'Role' and d['metadata']['name'] == 'marketplace-registry-fetcher-credentials'], '4f. no credentials namespace: no Role that reads Secrets')
+    withns = render('marketplace.registries.credentialsNamespace=creds')
+    expect(any(d['kind'] == 'Role' and d['metadata']['name'] == 'marketplace-registry-fetcher-credentials' and d['metadata']['namespace'] == 'creds' for d in withns), '4f. a set namespace gets the Role that reads its Secrets')
     for sets, kube, needle, what in (
             (['marketplace.registries.credentialsNamespace=' + NS], None, 'is the release namespace', 'the release namespace as the credentials namespace'),
-            (['marketplace.registries.credentialsNamespace='], None, 'is empty', 'an empty credentials namespace'),
             ([], 'v1.29.9', 'needs Kubernetes 1.30 or later', 'a cluster below Kubernetes 1.30')):
         err = render_fail(*sets, kube=kube)
         expect(err is not None and needle in err, f'4f. the render stops on {what}' + ('' if err is None or needle in err else f' ({err[:120]})'))
     err = render_fail('marketplace.registries.credentialsNamespace=' + NS)
     expect(err is not None and 'list Secrets' in err and 'namespace of its own' in err, '4f. the message says to use a namespace of its own and what the deploying identity needs')
+    expect(render_fail('marketplace.registries.credentialsNamespace=') is None, '4f. an empty credentials namespace renders (no private registry)')
     off = render_fail('marketplace.registries.enabled=false', 'marketplace.registries.credentialsNamespace=' + NS, kube='v1.29.9')
     expect(off is None, '4f. with the feature off nothing is checked')
     # 6

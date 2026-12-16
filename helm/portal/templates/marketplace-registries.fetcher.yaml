@@ -95,14 +95,6 @@ subjects:
   namespace: {{ $ns }}
 {{- if $credNs }}
 ---
-{{/* The credentials namespace is the chart's own (never the release namespace: registries.credentialsNamespace refuses that). It is kept on uninstall: it holds Secrets people created. */}}
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: {{ $credNs }}
-  annotations:
-    helm.sh/resource-policy: keep
----
 {{/* The credentials namespace holds registry Secrets and nothing else, so `get secrets` there reads only those. The */}}
 {{/* fetcher names the Secret a registry's credentialsRef gives, and LISTS the namespace once a run to publish the NAMES of the */}}
 {{/* Secrets labelled krateo.io/registry-credentials=true (jsonpath on metadata.name: no data leaves the Job). */}}

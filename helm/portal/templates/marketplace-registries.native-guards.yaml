@@ -5,12 +5,12 @@
 {{- $ns := .Release.Namespace }}
 {{- $g := (($r.kyverno).fetcherGuard | default dict) }}
 {{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
-{{- $credNs := include "registries.credentialsNamespace" . }}
+{{- $credNs := include "registries.credentialsNamespace" . | default $ns }}
 {{- if or (not (hasKey $g "enabled")) $g.enabled }}
 ---
 {{/* WHO MAY USE THE FETCHER'S SERVICE ACCOUNT. A Job, Pod or CronJob that names it runs code with its rights; only the controllers that make the scheduled and generated */}}
 {{/* ones may create it. The fetcher's own CronJob (by name) may be created or changed by whoever can already LIST Secrets in the namespace that holds the registry */}}
-{{/* credentials (marketplace.registries.credentialsNamespace, never the release namespace): the person who deploys the chart does, and an administrator without access to those Secrets does not. No list of names to keep. */}}
+{{/* credentials (marketplace.registries.credentialsNamespace, the release namespace when none is set): the person who deploys the chart does, and an administrator without access to those Secrets does not. No list of names to keep. */}}
 {{/* An UPDATE is judged only if the pod template or the service account changed: the generic garbage collector patches finalizers on a Job and is not on any list. */}}
 {{/* Only requests that name the service account are checked (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
 apiVersion: admissionregistration.k8s.io/v1

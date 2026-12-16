@@ -46,20 +46,17 @@
 {"name": dyn("CREDENTIALS_CONFIGMAP"), "value": dyn({{ $r.credentialsListConfigMapName | quote }})}
 {{- end -}}
 
-{{/* registries.credentialsNamespace — the namespace of the registry credentials; the render STOPS if it is empty or is the release namespace, or the cluster is older than Kubernetes 1.30. */}}
-{{/* The fetcher's Role may read every Secret in that namespace, so it must be a namespace of its own that holds registry credentials and nothing else; and the two refusals */}}
-{{/* (who may use the fetcher's service account, created-by) are the API server's own ValidatingAdmissionPolicy, which needs 1.30+ (one rule, no second enforcer). */}}
+{{/* registries.credentialsNamespace — the namespace of the registry credentials, "" for none (no private registry: the chart then renders no Role that reads Secrets). The render STOPS if */}}
+{{/* it is set and is the release namespace (the fetcher's Role may read every Secret in it, so it must be a namespace of its own), or the cluster is older than Kubernetes 1.30. */}}
+{{/* The two refusals (who may use the fetcher's service account, created-by) are the API server's own ValidatingAdmissionPolicy, which needs 1.30+: one rule, no second enforcer. */}}
 {{- define "registries.credentialsNamespace" -}}
 {{- $r := include "registries.values" . | fromYaml -}}
 {{- if semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version -}}
 {{- fail (printf "marketplace.registries needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy and its authorizer), this cluster is %s. Turn marketplace.registries.enabled off or upgrade the cluster." .Capabilities.KubeVersion.Version) -}}
 {{- end -}}
 {{- $c := $r.credentialsNamespace | default "" -}}
-{{- if eq $c "" -}}
-{{- fail "marketplace.registries.credentialsNamespace is empty: set it to a namespace of its own that holds registry credentials and nothing else (the fetcher may read every Secret in it)." -}}
-{{- end -}}
-{{- if eq $c .Release.Namespace -}}
-{{- fail (printf "marketplace.registries.credentialsNamespace is the release namespace (%s): use a namespace of its own that holds registry credentials and nothing else, because the fetcher may read every Secret in it. The identity that deploys this chart needs the right to list Secrets in that namespace (it decides who may change the fetcher's CronJob): grant it there, for example with a Role holding get and list on secrets." .Release.Namespace) -}}
+{{- if and $c (eq $c .Release.Namespace) -}}
+{{- fail (printf "marketplace.registries.credentialsNamespace is the release namespace (%s): use a namespace of its own that holds registry credentials and nothing else, because the fetcher may read every Secret in it, or leave it empty for no private registry. The identity that deploys this chart needs the right to list Secrets in that namespace (it decides who may change the fetcher's CronJob)." .Release.Namespace) -}}
 {{- end -}}
 {{- $c -}}
 {{- end -}}
