@@ -1,0 +1,20 @@
+{{/* The /search page with no term: it asks for one and lists nothing. An empty term used to return the whole estate
+     under "All resources"; a page that lists everything is not a search result. Drawn by page-search in place of the
+     results when global-search says `termEmpty`. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    status: info
+    title: Type something to search
+    titleKey: app.search.empty.title
+    subTitle: Search finds compositions, blueprints, clusters and incidents by name. Use the search box at the top of any page (⌘K or Ctrl K).
+    subTitleKey: app.search.empty.subtitle
+  resourcesRefs:
+    items: []

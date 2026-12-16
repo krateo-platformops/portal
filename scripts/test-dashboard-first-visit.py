@@ -150,8 +150,8 @@ check('the card is drawn for the default guide, for acmp\'s with steps to check,
       (gate(source='default'), gate(source='acmp', counts={'checkable': 2}), gate(source='acmp', counts={'checkable': 0}), gate(source='default', isAdmin=True), gate(source='default', compositionsFailed=True)),
       (['dashboard-guide-card'], ['dashboard-guide-card'], [], [], []))
 card = lambda **d: resolved('Card', 'dashboard-guide-card', d)  # noqa: E731
-check('the card names its progress and the pieces of the default guide', (card(source='default', defaultGuide={'done': 2, 'total': 4})['extra'], [i['resourceRefId'] for i in card(source='default')['items']]),
-      ('2 of 4 done', ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
+check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default')['items']]),
+      (('app.dashboard.guide.progress', {'done': 2, 'total': 4}), ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
 check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
 dg = {'defaultGuide': {'items': [{'eyebrow': 'e', 'eyebrowKey': 'k', 'eyebrowParams': {'n': 1}, 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
@@ -255,8 +255,9 @@ check('failed: the sentence when the table has one, the fallback when it has non
       (ids_of(fc('failed', failure={'sentence': 'Fix it.', 'message': 'm', 'retries': {'count': 1, 'line': 'l'}})), ids_of(fc('failed', failure={'sentence': '', 'message': '', 'lastError': ''}))),
       (['meta', 'failure', 'said-title', 'said', 'retry', 'actions'], ['meta', 'failure-fallback', 'actions']))
 check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['meta', 'address-title', 'address', 'actions'], ['meta', 'actions']))
-check('the badge says where it is: Creating, NotReady (error), Ready (success)', [(fc(c)['extra'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
-      [('Creating', 'processing'), ('NotReady', 'error'), ('Ready', 'success')])
+check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
+      [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
+check('its English literal is a finished word', fc('creating')['extra'], 'Creating')
 st = lambda **ro: resolved('Steps', 'dashboard-fc-stages', {'first': {**FIRST, 'ro': {'stages': [{'key': k, 'label': k, 'labelKey': 'k.' + k, 'state': v} for k, v in (('accepted', 'done'), ('installing', 'done'), ('installed', 'done'), ('ready', 'current'))], **ro}}})  # noqa: E731
 got = st(resources={'ready': 2, 'total': 3})
 check('the stages: the fourth reads Resources ready N of M as a catalog message; without counts it is plain Ready, never 0 of M',

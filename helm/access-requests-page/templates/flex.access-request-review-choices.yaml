@@ -1,0 +1,42 @@
+{{/* The decisions of a request whose trial expired (or that already awaits the choice): New trial (the primary), Standard plan and Reject. See flex.access-request-review-actions for why there are two. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-choices
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    role: group
+    ariaLabel: Decide this request
+    ariaLabelKey: app.access-requests.review.actions-label
+    items:
+    - resourceRefId: access-request-review-new-trial
+    - resourceRefId: access-request-review-standard
+    - resourceRefId: access-request-review-reject
+  resourcesRefs:
+    items:
+    - id: access-request-review-new-trial
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-new-trial
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: access-request-review-standard
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-standard
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: access-request-review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-request-review-reject
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

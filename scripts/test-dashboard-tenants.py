@@ -320,8 +320,8 @@ def _():
     default = {'available': True, 'hidden': 0, 'pinned': [], 'sections': [{'id': i, 'visible': True} for i in ids]}
     for label, layout in (('a person\'s layout', default), ('personalization not enabled', {'available': False})):
         items = [i['resourceRefId'] for i in jq(program, layout)]
-        at = items.index('dashboard-strip') if 'dashboard-strip' in items else -1
-        check(f'placement, {label}: Tenants is right under the stat cards, full width', items[at + 1:at + 2], ['dashboard-tenants'])
+        at = items.index('dashboard-main') if 'dashboard-main' in items else -1
+        check(f'placement, {label}: Tenants is right under the main row (the list comes first), full width', items[at + 1:at + 2], ['dashboard-tenants'])
     hidden = copy.deepcopy(default)
     hidden['sections'][2]['visible'] = False
     check('placement: a section a person hid is not placed',
