@@ -16,8 +16,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
-    {{/* secondary: the body-sm size of the retry line above it (the default paragraph is the larger body size) */}}
-    type: secondary
   widgetDataTemplate:
     - forPath: text
       expression: '${ .failure.sentence // "" }'
