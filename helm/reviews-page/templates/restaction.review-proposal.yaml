@@ -171,7 +171,7 @@ spec:
                         else "" end),
             targetAlert: (if $tc.state == "unverified" then
                             ("The proposed repository " + $repo + " did not resolve: " + $tc.message + " Correct the repository in the change request dialog if it belongs elsewhere.")
-                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository. Correct it in the change request dialog.")
+                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.")
                           else "" end),
             lineageAlert: (if $byP != null then ("Superseded by " + $by + " (" + ($byP.spec.title // $by) + "), a later run's proposal for the same finding. Nothing here is open.")
                            elif $by != "" then ("Superseded by " + $by + ", which no longer exists.")

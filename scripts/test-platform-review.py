@@ -905,6 +905,9 @@ def check_decisions(chart):
     _, w_inv, _ = actions_for(chart, detail_responses(ex['name'], proposal=inv), ex)
     expect(f, 'invalid target: Open change request disabled with its reason', (w_inv['review-proposal-open-pr']['disabled'], w_inv['review-proposal-open-pr']['disabledReasonKey']),
            (True, 'app.reviews.open-pr.blocked-target'))
+    out_inv = resolved(chart, 'review-proposal', detail_responses(ex['name'], proposal=inv), ex)
+    expect(f, 'invalid target: the page says in a sentence, not only in a tooltip, that no change request can be opened',
+           ('cannot be opened from this proposal' in out_inv['targetAlert'], 'Correct it in the change request dialog' in out_inv['targetAlert']), (True, False))
     _, w_ok2, _ = actions_for(chart, detail_responses(ex['name']), ex)
     expect(f, 'a valid target: enabled', w_ok2['review-proposal-open-pr']['disabled'], False)
     expect(f, 'Reject says it is final', 'cannot be reopened' in chart.get('Paragraph', 'review-reject-intro')['spec']['widgetData']['text'], True)
