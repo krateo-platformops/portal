@@ -73,15 +73,19 @@ def rv_target:
     else { state: "unanswered", message: ($c.message // ""), reason: ($c.reason // "") } end;
 def rv_pills($served; $kinds):
   rv_kindcheck($served; $kinds) as $k | rv_target as $t
-  | [ (if $k.state == "notServed" then { type: "Kind not served", status: "False", color: "orange" }
-       elif $k.state == "na" then { type: "Kind check n/a", status: "Unknown", color: "gray" }
+  | [ (if $k.state == "notServed" then { type: "Kind not served", typeKey: "app.reviews.check.kind-not-served", status: "False", color: "orange" }
+       elif $k.state == "na" then { type: "Kind check n/a", typeKey: "app.reviews.check.kind-check-na", status: "Unknown", color: "gray" }
        else empty end),
-      (if $t.state == "unverified" then { type: "Target unverified", status: "Unknown", color: "gray" }
-       elif $t.state == "invalid" then { type: "Target invalid", status: "False", color: "orange" }
+      (if $t.state == "unverified" then { type: "Target unverified", typeKey: "app.reviews.check.target-unverified", status: "Unknown", color: "gray" }
+       elif $t.state == "invalid" then { type: "Target invalid", typeKey: "app.reviews.check.target-invalid", status: "False", color: "orange" }
        else empty end) ];
 def rv_phase_color:
   if . == "PrOpen" then "blue" elif . == "Failed" then "red" else "gray" end;
-def rv_phase_label: if . == "PrOpen" then "Change request open" else . end;
+def rv_phase_label: if . == "PrOpen" then "Change request open" elif . == "Proposed" then "Waiting for a decision" else . end;
+def rv_kind_key:
+  ({ "Alert": "app.reviews.proposal-kind.alert", "Widget": "app.reviews.proposal-kind.widget", "Prompt": "app.reviews.proposal-kind.prompt", "Policy": "app.reviews.proposal-kind.policy", "Documentation": "app.reviews.proposal-kind.documentation" }[. // ""] // null);
+def rv_run_phase_key:
+  ({ "Pending": "app.reviews.run-phase.pending", "Running": "app.reviews.run-phase.running", "Completed": "app.reviews.run-phase.completed", "PartiallyCompleted": "app.reviews.run-phase.partially-completed", "Failed": "app.reviews.run-phase.failed" }[. // ""] // null);
 def rv_run_color:
   if . == "PartiallyCompleted" then "orange"
   elif . == "Failed" then "red" elif . == "Running" then "blue" else "gray" end;

@@ -1,0 +1,40 @@
+{{/* The verdict card at the top of the blueprint detail page (BPD-1, approved board "Blueprint detail"):
+     one sentence that answers "is it healthy, and can I create from it?", what that means, and four
+     facts (conditions, controller, compositions, version). The same blueprint-detail read every other
+     widget on the page shares; the state is the header pill's (cdState), plus the controller. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-verdict
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Status
+    titleKey: app.blueprints.detail.status-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: listy-blueprint-detail-verdict
+      - resourceRefId: listy-blueprint-detail-facts
+  resourcesRefs:
+    items:
+      - id: listy-blueprint-detail-verdict
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-verdict
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: listy-blueprint-detail-facts
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-facts
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
