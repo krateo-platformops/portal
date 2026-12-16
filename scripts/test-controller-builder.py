@@ -394,7 +394,8 @@ ALIGNED = [
     ('Listy', 'blueprint-builder-stats', 'controller-builder-stats', {}),
     ('Row', 'blueprint-builder-main', 'controller-builder-main', {}),
     ('Card', 'blueprint-builder-list-card', 'controller-builder-list-card',
-     {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)'}),
+     {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
+      'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none'}),
     ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts', {}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
      {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
@@ -417,6 +418,9 @@ def check_mirrors_the_blueprint_builder():
             for s in (sa, sb):
                 s['widgetData'].pop('items', None)
                 s.pop('resourcesRefs', None)
+        if 'allowedResources' in allowed:
+            for s_ in (sa, sb):
+                s_['widgetData'].pop('allowedResources', None)
         if 'rows' in allowed:
             for s_ in (sa, sb):
                 for k_ in ('rowActions', 'actions', 'columns', 'rowActionsDisplay'):
