@@ -236,13 +236,7 @@ spec:
          | ((($lc[$s.key] // {}).output // "") | rtrimstr("\n")) as $printed
          | $s + {
              i: $i,
-             titleKey: ({ "precondition": "app.incidents.detail.fix-step-precondition", "apply": "app.incidents.detail.fix-step-apply", "verify": "app.incidents.detail.fix-step-verify", "rollback": "app.incidents.detail.fix-step-rollback" }[$s.key]),
-             # The Steps widget writes "Step N" itself; the rollback is the one step that is no step of the sequence, so its line says when it applies.
-             eyebrow: (if $s.key == "rollback" then "Only if needed" else null end),
-             eyebrowKey: (if $s.key == "rollback" then "app.incidents.detail.fix-rollback-eyebrow" else null end),
-             # Who acts: the checks (precondition, verify) are the platform's, the script is run by the person.
-             who: (if $s.key == "apply" then "You" elif $s.key == "rollback" then null else "The platform" end),
-             whoKey: (if $s.key == "apply" then "app.shared.steps.who-you" elif $s.key == "rollback" then null else "app.shared.steps.who-platform" end),
+             eyebrow: (if $s.key == "rollback" then "optional" else ("step " + (($i + 1) | tostring)) end),
              md: (([ (if $s.lead != "" then $s.lead else empty end),
                      (if $s.key == "rollback" then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
                    | join("\n\n"))
@@ -452,7 +446,7 @@ spec:
                         else "No statement was recorded for this step." end) })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
-        fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, titleKey, who, whoKey, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) } | with_entries(select(.value != null)))),
+        fixStepsForWidget: ($fixSteps | map({ eyebrow, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),
         applyRunRows: $runRows,
         applyRunsMd: $runsMd,
         applyRunsLabel: ("Apply runs · " + ($runRows | length | tostring)),

@@ -7,15 +7,6 @@
     "Button/incident-rem-apply actions": [
       "app.incidents.apply.refused"
     ],
-    "RESTAction/incident-detail": [
-      "app.incidents.detail.fix-rollback-eyebrow",
-      "app.incidents.detail.fix-step-apply",
-      "app.incidents.detail.fix-step-precondition",
-      "app.incidents.detail.fix-step-rollback",
-      "app.incidents.detail.fix-step-verify",
-      "app.shared.steps.who-platform",
-      "app.shared.steps.who-you"
-    ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
       "app.incidents.awaiting.detail-metric-no-incidents",
@@ -214,8 +205,5 @@
       "items[0].label": "app.incidents.detail.reasoning-trace"
     }
   },
-  "keyPrefix": "app.incidents.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.incidents."
 }
