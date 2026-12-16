@@ -1,6 +1,6 @@
 # Cut by scripts/vendor-sli-sql.py; edit only through it.
 repo: krateo-platformops/observability
 path: ops/slo-alert/sli-span-metrics.sql
-tag: 3.1.142
-commit: b98a31c078023a07d10fcf49a071f5fde901bd82
-blob: e387eb65b4630df201e8f065a24f98229e767435
+tag: 3.1.171
+commit: b7676e3021f721f76d7273d5bda3dfb1847680ee
+blob: 1b98664dd03237ad8025b5fb2ddaf63d1b725dd9
