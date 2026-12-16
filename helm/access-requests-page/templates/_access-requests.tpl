@@ -135,14 +135,14 @@ def ready: ((.status.conditions // []) | if type == "array" then map(select(type
 def statusOf($decision; $phase; $ready):
   ($ready.reason | s) as $reason
   | (($ready.message | s) | .[0:500]) as $msg
-  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "", labelKey: "enabled" }
-    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
-    elif $phase == "ClientGone" then { label: "Client deleted", labelKey: "client-deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision.", tipKey: "app.access-requests.clients.client-gone-tooltip" }
-    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", labelKey: "enablement-failed", color: "red", tooltip: $msg }
-    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", labelKey: "not-applied", color: "red", tooltip: $msg }
-    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
+  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "", labelKey: "app.access-requests.clients.status-enabled" }
+    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "app.access-requests.clients.status-rejected" }
+    elif $phase == "ClientGone" then { label: "Client deleted", labelKey: "app.access-requests.clients.status-client-deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision.", tipKey: "app.access-requests.clients.client-gone-tooltip" }
+    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", labelKey: "app.access-requests.clients.status-enablement-failed", color: "red", tooltip: $msg }
+    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", labelKey: "app.access-requests.clients.status-not-applied", color: "red", tooltip: $msg }
+    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "app.access-requests.clients.status-rejected" }
     elif $decision == "Pending" then { label: $phase, color: "gray", tooltip: $msg }
-    else { label: "Enabling…", labelKey: "enabling", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end), tipKey: (if $msg != "" then "" else "app.access-requests.clients.enabling-tooltip" end) } end;
+    else { label: "Enabling…", labelKey: "app.access-requests.clients.status-enabling", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end), tipKey: (if $msg != "" then "" else "app.access-requests.clients.enabling-tooltip" end) } end;
 def callback:
   ((.status.redirectUris // []) | if type == "array" then . else [] end
    | [ .[] | s | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)/oauth/(mcp/)?callback$")? | "127.0.0.1:" + .port ] | unique | join(", "));
@@ -163,7 +163,7 @@ def row:
       phase: $phase,
       status: $st.label,
       statusColor: $st.color,
-      statusKey: (if ($st.labelKey // "") == "" then "" else "app.access-requests.clients.status-" + $st.labelKey end),
+      statusKey: ($st.labelKey // ""),
       statusTooltip: $st.tooltip,
       statusTooltipKey: ($st.tipKey // ""),
       neverEnabled: (.status.cleanupCandidate == true),
