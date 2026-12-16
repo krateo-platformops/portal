@@ -24,6 +24,8 @@ spec:
     type: default
     danger: true
     size: middle
+    disabledReason: You need delete access to this alert. Ask an admin to grant it.
+    disabledReasonKey: app.alerts.detail.delete-denied
     clickActionId: delete
     actions:
       rest:
@@ -33,11 +35,25 @@ spec:
           headers:
             - 'Accept: application/json'
           requireConfirmation: true
+          confirmation:
+            title: Delete this alert?
+            titleKey: app.alerts.detail.delete-confirm-title
+            message: Its incidents stay and keep their history. The HyperDX rule is removed and nothing will fire for this signal until you create a new alert.
+            messageKey: app.alerts.detail.delete-confirm-message
+            okLabel: Delete alert
+            okLabelKey: app.alerts.detail.delete-confirm-ok
           successMessage: Alert deleted
           successMessageKey: app.alerts.detail.deleted
           onSuccessNavigateTo: /alerts
           loading:
             display: true
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .canDelete == false }'
+    - forPath: actions.rest[0].confirmation.titleParams
+      expression: '${ { name: .gvr.name } }'
+    - forPath: actions.rest[0].confirmation.messageParams
+      expression: '${ { count: .incidentCount } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
