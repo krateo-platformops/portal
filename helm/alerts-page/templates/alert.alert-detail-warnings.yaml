@@ -46,8 +46,6 @@ spec:
     type: warning
     showIcon: true
     description: ''
-    allowedResources:
-    - buttons
     actions:
     - resourceRefId: alert-detail-open-incident
   widgetDataTemplate:
