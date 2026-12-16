@@ -76,6 +76,9 @@ spec:
         stage: $stage,
         tenants: $tenants,
         # the catalog key of the line that names them (Stage 2's plain-words list of who is already on it)
+        stage1BadgeKey: (if $stage >= 1 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
+        stage2BadgeKey: (if $stage >= 2 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
+        stage3BadgeKey: (if $stage >= 3 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
         tenantsLineKey: "app.blueprint-onboarding.expose.stage-2-current",
         # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written back, because
         # dropping one would be a removal and the guard refuses that; the page says they are no longer present.

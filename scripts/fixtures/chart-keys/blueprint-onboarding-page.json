@@ -1,6 +1,9 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
+    "Card/blueprint-expose-stage-1 extra",
+    "Card/blueprint-expose-stage-2 extra",
+    "Card/blueprint-expose-stage-3 extra",
     "Paragraph/blueprint-expose-stage-2-current text"
   ],
   "emitted": {
@@ -12,9 +15,12 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
     "RESTAction/blueprint-expose-state": [
+      "app.blueprint-onboarding.expose.badge-live",
+      "app.blueprint-onboarding.expose.badge-off",
       "app.blueprint-onboarding.expose.stage-2-current"
     ]
   },
+  "emittedPrefixes": [],
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -104,12 +110,15 @@
       "label": "app.blueprint-onboarding.validate.again"
     },
     "Card/blueprint-expose-stage-1": {
+      "extra": [],
       "title": "app.blueprint-onboarding.expose.stage-1"
     },
     "Card/blueprint-expose-stage-2": {
+      "extra": [],
       "title": "app.blueprint-onboarding.expose.stage-2"
     },
     "Card/blueprint-expose-stage-3": {
+      "extra": [],
       "title": "app.blueprint-onboarding.expose.stage-3"
     },
     "Card/blueprint-onboard-approved": {
@@ -195,5 +204,6 @@
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }
   },
-  "keyPrefix": "app.blueprint-onboarding."
+  "keyPrefix": "app.blueprint-onboarding.",
+  "sharedPrefixes": []
 }
