@@ -179,8 +179,8 @@ def main():
     # WHERE IT RUNS (remote-deploy frame 11). The cluster is the blueprint's targetRef, read in the CD's
     # namespace; only a Down cluster changes the page: the pill reads Unknown, one warning Alert appears
     # with frame 11's words and no time, and the Metadata card names the cluster.
-    def on(cds, targets, found=(live,)):
-        data = {'crds': cds, 'targets': targets, 'found': list(found), 'name': 'demo-1125', 'namespace': 'tenant-bob'}
+    def on(cds, targets, found=(live,), cdlist=()):
+        data = {'crds': cds, 'targets': targets, 'found': list(found), 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': list(cdlist)}
         return jq(program, data)
 
     def labelled(cd='bp', ns='krateo-system'):
@@ -194,11 +194,11 @@ def main():
                                                {'name': 'prod-us', 'ns': 'elsewhere', 'conn': 'Healthy'}], [labelled()])
     unlisted = on([dict(base, target='edge')], [], [labelled()])
     nocd = on([], [], [labelled()])
-    check('cluster: the hub', hub['cluster'], {'name': 'This platform', 'hub': True, 'conn': '', 'down': False, 'href': ''})
-    check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/krateo-system/prod-eu'})
-    check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/krateo-system/prod-us'})
+    check('cluster: the hub', hub['cluster'], {'name': 'This platform', 'hub': True, 'conn': '', 'down': False, 'href': '', 'openable': False})
+    check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/krateo-system/prod-eu', 'openable': True})
+    check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/krateo-system/prod-us', 'openable': True})
     check('cluster: a target the caller cannot list is Unknown', unlisted['cluster']['conn'], 'Unknown')
-    check('cluster: no readable CD, no cluster (never the hub)', nocd['cluster'], {'name': '', 'hub': False, 'conn': '', 'down': False, 'href': ''})
+    check('cluster: no readable CD, no cluster (never the hub)', nocd['cluster'], {'name': '', 'hub': False, 'conn': '', 'down': False, 'href': '', 'openable': False})
     check('cluster: the annotation is never read, so the stages carry none',
           'krateo.io/target' in json.dumps(ra['api']), False)
     check('cluster: no Secret is read', ('secrets' in json.dumps(ra['api']).lower(), 'kubeconfig' in json.dumps(ra['api']).lower()), (False, False))
@@ -230,7 +230,17 @@ def main():
     acts = lambda out: [i['resourceRefId'] for i in jq(template(actions, 'items'), out)]
     check('cluster: View cluster is in the ⋯ menu for a remote cluster only',
           [('composition-detail-cluster' in acts(o)) for o in (hub, healthy, down, nocd)], [False, True, True, False])
-    check('cluster: the menu keeps its other items in order', acts(down),
+    # DET-1: the blueprint is a link only for a caller whose own read of the definitions lists it (`cds`); else plain text, and no menu entry.
+    open_bp = on([dict(base, target='prod-us')], [{'name': 'prod-us', 'ns': 'krateo-system', 'conn': 'Down'}], [labelled()], [{'name': 'bp', 'ns': 'krateo-system', 'target': 'prod-us'}])
+    check('blueprint: openable only when the caller lists the definition', (down['blueprintOpenable'], open_bp['blueprintOpenable']), (False, True))
+    check('blueprint: a caller who cannot list it has no menu entry', 'composition-detail-blueprint' in acts(down), False)
+    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    rowof = lambda out, label: next((r for r in jq(meta, out) if r['label'] == label), {})
+    check('blueprint: the Metadata row is a link for the one who can open it, plain text for the one who cannot',
+          ('href' in rowof(open_bp, 'Blueprint'), rowof(open_bp, 'Blueprint').get('href'), 'href' in rowof(down, 'Blueprint')), (True, '/blueprints/krateo-system/bp', False))
+    check('cluster: the Metadata row is a link when the caller lists the target, plain text when not',
+          ('href' in rowof(open_bp, 'Cluster'), 'href' in rowof(unlisted, 'Cluster'), 'href' in rowof(hub, 'Cluster')), (True, False, False))
+    check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
            'composition-detail-pause', 'composition-detail-delete'])
     check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
