@@ -931,7 +931,7 @@ def check_request_page(chart):
            ([(i['who'], i['body']) for i in out['replies']['items']], out['replies']['hasMore']),
            ([('Support', 'We rotated the pull secret.'), ('You', 'Please look.')], True))
     note = widget(chart, 'Button', 'request-add-note', d, ex, 'add note')
-    expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled'))
+    expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled-here'))
     cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')
     expect(f, 'Copy reference copies the portal reference', (cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text']), ('copy', 'zr-p'))
     # Token expired, with a number: last known.
