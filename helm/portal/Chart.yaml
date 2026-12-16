@@ -50,6 +50,9 @@ annotations:
   # (snowplow#1664), the same read the dashboard's layout makes.
   # marketplace.registries needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy and its authorizer): the chart refuses to render below it. NOT a hard kubeVersion: with the feature off the rest of the portal does not need 1.30.
   krateo.io/kubernetes-for-registries: ">= 1.30"
+  # The sidebar badges (restaction.sidebar-nav step `badges`) fetch a RESTAction by its apiserver path and rely on snowplow resolving it in-process
+  # as the caller (spec.api[].resolve, default true). That is in snowplow from commit 416a6206 (feat(resolver): in-process RA/widget resolve, #40),
+  # first contained in tag 1.4.0, so the floor below (>= 1.12.87, set for other reasons) already covers it.
   krateo.io/requires-snowplow: ">= 1.12.87"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer

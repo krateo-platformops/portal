@@ -24,21 +24,35 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-blueprint-detail-contents
+      - resourceRefId: card-blueprint-detail-conditions
+      - resourceRefId: card-blueprint-detail-info
+      - resourceRefId: card-blueprint-detail-metadata
       - resourceRefId: card-blueprint-detail-update
   {{/* "What it creates" leads the column, for every reader (UX review round 3); the update card and */}}
   {{/* the impact picker follow only for one who may update the blueprint. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "card-blueprint-detail-contents" } ] + if .may.update == false then []
+        ${ [ { resourceRefId: "card-blueprint-detail-conditions" }, { resourceRefId: "card-blueprint-detail-info" }, { resourceRefId: "card-blueprint-detail-metadata" } ] + if .may.update == false then []
         else [ { resourceRefId: "card-blueprint-detail-update" } ]
         + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end }
   resourcesRefs:
     items:
-      - id: card-blueprint-detail-contents
+      - id: card-blueprint-detail-conditions
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-contents
+        name: card-blueprint-detail-conditions
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-info
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-info
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-metadata
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-metadata
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
