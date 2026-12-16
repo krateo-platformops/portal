@@ -1,5 +1,5 @@
 {{/* The composition's VALUES (composition detail redesign A1). With the blueprint's values schema readable: the typed list (one row per
-     setting: type, current, blueprint default, changed) with "5 of 9 differ from the default" over it and Edit values beside the title.
+     setting: type, current, blueprint default, changed) with "5 of 9 differ from the default" over it. (Edit values is the page header's button, not repeated here.)
      Without it (no schema, or the caller cannot read it): the composition's spec as the plain label/value list it always was, so the
      card is never empty for a composition that has values. */}}
 kind: Card
@@ -19,7 +19,6 @@ spec:
     title: Values
     titleKey: app.compositions.values.title
     titleVariant: eyebrow
-    extraRefId: composition-detail-edit
     {{/* Values can hold whole files (a chart, an OpenAPI document): the first ones show, the rest one click away (frontend Card collapsedHeight) */}}
     collapsedHeight: 360
     expandLabel: Show all values
@@ -56,10 +55,4 @@ spec:
         name: descriptions-composition-detail-spec
         namespace: {{ $.Values.namespace }}
         resource: descriptions
-        verb: GET
-      - id: composition-detail-edit
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-edit
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
         verb: GET
