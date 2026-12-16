@@ -30,7 +30,6 @@
       "app.compositions.pill.pending",
       "app.compositions.pill.unhealthy",
       "app.compositions.pill.unknown",
-      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready"
@@ -420,6 +419,11 @@
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
     ],
+    "Table/table-composition-detail-relations columns": [
+      "app.compositions.status.title",
+      "app.compositions.table.column-kind",
+      "app.compositions.table.column-name"
+    ],
     "Table/table-composition-detail-values dataSource": [
       "app.compositions.values.changed",
       "app.compositions.values.empty",
@@ -659,6 +663,7 @@
         "app.compositions.upgrade.approved",
         "app.compositions.upgrade.automatic",
         "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.manual-counted",
         "app.compositions.upgrade.paused"
       ]
     },

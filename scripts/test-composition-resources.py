@@ -510,6 +510,13 @@ def _tone(state):
     _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': state, 'stateLabel': 'Label', 'navHref': ''}]})
     _cell = [c for c in _rows[0] if c['valueKey'] == 'state'][0]
     return _cell.get('color')
+_COL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'columns'][0]['expression']
+_COL_PROG = _COL_EXPR[len('${'):-1]
+def _cols(*states):
+    return [c['valueKey'] for c in jq(_COL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': st} for st in states]})]
+check('Relations: a table of healthy resources has no Status column (it would be a column of dashes)', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name'], ['kind', 'name']))
+check('control: one resource with something to say brings the Status column back', (_cols('healthy', 'failed'), _cols('unread'), _cols('converging', 'healthy')), (['kind', 'name', 'state'],) * 3)
+check('every column titled by a catalog key', all(c.get('titleKey', '').startswith('app.compositions.') for c in jq(_COL_PROG, {'resources': [{'state': 'failed'}]})), True)
 import re as _re
 _tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
 colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))

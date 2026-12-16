@@ -1,0 +1,49 @@
+{{/* WHAT THE PAGE SAYS ABOUT THE COMPOSITION'S STATE, under the header: the Status card, or, for a composition that is simply fine, one sentence with no card around it.
+     A card for one line is empty space, and the pill beside the name already says Ready. So when the composition is Ready, its last change did not fail, every managed resource was
+     counted live (composition-resources reads each one) and all of them are healthy with none left unjudged, the slot is the evidence line ("All 3 resources are healthy.") and the
+     incidents strip (which hides itself when empty). Anything else - creating, failed, waiting, a resource that is not healthy or cannot be judged, a failed change, a read that
+     failed, a composition on a remote cluster whose resources are not counted here - is the card, which carries all of that. Bound to composition-resources because the counts are there. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-status-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - cards
+      - paragraphs
+      - listies
+    items:
+      - resourceRefId: card-composition-detail-status
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (.total // 0) as $t | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (((.readFailed // "") == "") and ((.rollout.phase // "") == "ready") and ((.rollout.syncFailed // false) | not) and (.rollout.resources != null) and $t > 0 and $nosig == 0 and (.healthyCount // 0) == $t) as $quiet | if $quiet then [ { resourceRefId: "composition-detail-status-evidence" }, { resourceRefId: "composition-incidents" } ] else [ { resourceRefId: "card-composition-detail-status" } ] end }'
+  resourcesRefs:
+    items:
+      - id: card-composition-detail-status
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-status
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: composition-detail-status-evidence
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-status-evidence
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-incidents
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-incidents
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

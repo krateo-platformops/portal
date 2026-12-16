@@ -40,6 +40,10 @@ spec:
         titleKey: app.compositions.status.title
     dataSource: []
   widgetDataTemplate:
+    {{/* THE STATUS COLUMN IS DRAWN ONLY WHEN SOME ROW HAS SOMETHING TO SAY: a healthy resource's cell is empty (exception-only), so a table of healthy
+         resources would carry a column of dashes. */}}
+    - forPath: columns
+      expression: '${ [ {valueKey: "kind", title: "Kind", titleKey: "app.compositions.table.column-kind"}, {valueKey: "name", title: "Name", titleKey: "app.compositions.table.column-name"} ] + (if any((.resources // [])[]; .state != "healthy") then [ {valueKey: "state", title: "Status", titleKey: "app.compositions.status.title"} ] else [] end) }'
     - forPath: dataSource
       {{/* THE TONE MAP IS THE DECOUPLING, and it must list EVERY state the RA can emit. There is deliberately no fallback: a state
            absent from it yields a null colour, which the Table refuses, so the gap is loud and scripts/test-composition-resources.py

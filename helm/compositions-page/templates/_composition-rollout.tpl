@@ -12,7 +12,7 @@
     phase       submitted | accepted | installing | converging | ready | failed | paused | unknown
     state       the portal's one composition state (portal.compositionStateDefs): healthy, failed, degraded, ...
     upgrade     true when an install or upgrade is in progress, or failed, on a composition that was installed before
-    syncFailed  not a field: when the last reconcile failed (Synced=False, reason ReconcileError) and Ready is not failing, the headline is "The last change failed" (app.compositions.rollout.last-change-failed). core-provider writes a failed
+    syncFailed  true when the last reconcile failed (Synced=False, reason ReconcileError) and Ready is not failing, the headline is "The last change failed" (app.compositions.rollout.last-change-failed). core-provider writes a failed
                 upgrade this way and does not write Ready, which keeps its last value, so Ready=True beside it is a real case. Nothing says "upgrade" from the message text; the stages stay as the conditions give them.
     stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed.
                 An UPGRADE in progress or failed (the status.managed key is there, so it was installed before) names the second stage Upgrading and leaves
@@ -111,7 +111,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $hl[0] == "app.compositions.rollout.submitted" then ["app.compositions.rollout.compact-submitted", "Waiting"]
      elif $hl[0] == "app.compositions.rollout.accepted" then ["app.compositions.rollout.compact-accepted", "Accepted"]
      else [$hl[0], $hl[1]] end) as $cp
-  | { phase: $phase, state: $v.state, upgrade: $upgrade, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
+  | { phase: $phase, state: $v.state, upgrade: $upgrade, syncFailed: $syncFailed, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
       headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]), compactKey: ($cp[0]), compact: ($cp[1]) };
 def compositionFailure: . as $o | ($o | readyCondition) as $r | ($o | syncFailure) as $sf
