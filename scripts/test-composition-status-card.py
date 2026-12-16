@@ -160,7 +160,7 @@ def main():
     cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
     check('a healthy relation has an empty status cell; a failed one keeps its tag (audit #73)',
           [(cell(r, 'kind')['stringValue'], cell(r, 'state')['kind'], cell(r, 'state')['stringValue']) for r in rows],
-          [('Deployment', 'jsonSchemaType', ''), ('Job', 'tag', 'Failed')])
+          [('Job', 'tag', 'Failed'), ('Deployment', 'jsonSchemaType', '')])  # the failed one is listed first
     # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
     ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
     ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
