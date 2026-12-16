@@ -222,6 +222,9 @@ def check_probe_states():
            ('Charts that would be listed: a, b', 'app.settings.registries.test-listed-names', {'names': 'a, b', 'more': '0'}))
     expect(f, 'more than the 20 the status keeps says how many more', names_line(listedCount=23, listed=['a', 'b']),
            ('Charts that would be listed: a, b and 21 more', 'app.settings.registries.test-listed-names-more', {'names': 'a, b', 'more': '21'}))
+    expect(f, 'no names, no label line: a failed or empty test shows no "Charts that would be listed:" with nothing after it',
+           [(w_['text'], w_['textKey']) for w_ in (tbi.resolved_widget(CHART, 'Paragraph', 'registry-test-listed', o_, {'name': 'probe-x7k2q'}, 'registry-test-listed (none)')['spec']['widgetData'] for o_ in (un, old, probe_out(probe('ok', phase='Succeeded', observedGeneration=2, listedCount=0, listed=[]))))],
+           [('', '')] * 3)
     facts_d = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'facts date')['spec']['widgetData']['items']
     expect(f, 'the index date is a date, not a raw timestamp', [(i.get('value'), i.get('format')) for i in facts_d if i['labelKey'].endswith('test-index-dated')], [('2026-12-12T09:14:00Z', 'date')])
     facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'registry-test-facts')['spec']['widgetData']['items']
