@@ -128,8 +128,8 @@ def main():
 
     # --- compositions ---
     mixed = run(HEALTHY, [comp('a', 'True'), comp('b', 'True'), comp('c', 'False', reason='Unavailable')])
-    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['textParams'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
-          ({'count': 3}, {'ready': 2, 'other': 1}, 'red'))
+    check('compositions tile shows the number and colours the worst', (tile(mixed, 'Compositions')['text'], 'textKey' in tile(mixed, 'Compositions'), tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
+          ('3', False, {'ready': 2, 'other': 1}, 'red'))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'message': 'forbidden'}])
