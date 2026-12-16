@@ -37,8 +37,8 @@ spec:
       icon: '{stateIcon}'
       iconVariant: tile
       primaryText: '{title}'
-      secondaryText: '{stateText}'
-      secondaryTextKeyField: stateTextKey
+      secondaryText: '{cardState}'
+      secondaryTextKeyField: cardStateKey
       subPrimaryText: '{category}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
       subSecondaryTextKeyField: openedLineKey

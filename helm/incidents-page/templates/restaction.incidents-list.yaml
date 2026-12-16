@@ -150,8 +150,11 @@ spec:
             state: $state,
             stateKey: ($state | ascii_downcase),
             stateText: $state,
+            # The card's state pill: only where the list mixes states (All). Under one state's filter every card would say the same thing, and the chip above already does.
+            cardState: (if $sel == "all" then $state else "" end),
             # The state word for ONE incident (singular: Open, not the chips' plural Aperti), by catalog key (null for a state the page has no word for: the table then shows the state as sent).
             stateTextKey: ({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase] // null),
+            cardStateKey: (if $sel == "all" then (({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase]) // "") else "" end),
             age: (.metadata.creationTimestamp // .spec.triggeredAt // ""),
             triggeredAt: $at,
             # "24th": this incident's place among its alert's incidents, the number its own page gives

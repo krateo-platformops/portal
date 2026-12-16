@@ -541,7 +541,7 @@ def check_cards_and_table():
     cards = widget_data('Listy', 'incidents-cards', out)
     tpl = cards['itemTemplate']
     expect(f, 'a card per incident, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText'], tpl['description']),
-           ('card', '/incidents/{namespace}/{name}', '{stateText}', '{cause}'))
+           ('card', '/incidents/{namespace}/{name}', '{cardState}', '{cause}'))
     # INC-3: the footer is when it opened and its number; the target is the table's alone.
     expect(f, 'the footer: opened (a time token, with a fallback path) and the number',
            tpl['subSecondaryText'], 'Opened {ago:{triggeredAt|age}}{fromAlert}')
@@ -558,6 +558,10 @@ def check_cards_and_table():
     expect(f, 'cards: two columns from xl with several cards, one full-width card with a single one',
            (widget_data('Listy', 'incidents-cards', timed({}), {})['grid']['xl'],
             widget_data('Listy', 'incidents-cards', timed({'status': 'verifying'}), {'status': 'verifying'})['grid']['xl']), (2, 1))
+    expect(f, 'the state pill on a card only where states mix (All); under one state the chip says it',
+           ([r['cardState'] for r in resolve(responses(), {'status': 'open'})['rows']][:2], [r['cardStateKey'] for r in resolve(responses(), {'status': 'open'})['rows']][:2],
+            sorted({r['cardState'] for r in resolve(responses(), {'status': 'all'})['rows']})[:2], [r['cardStateKey'] for r in resolve(responses(), {'status': 'all'})['rows']][:1] != ['']),
+           (['', ''], ['', ''], ['Analyzing', 'Open'], True))
     # INC-7: the tile's mark is the state's, so a Resolved card shows no warning triangle.
     expect(f, 'the tile mark is the row\'s', tpl['icon'], '{stateIcon}')
     every = widget_data('Listy', 'incidents-cards', resolve(responses(), {'status': 'all'}), {'status': 'all'})['dataSource']
