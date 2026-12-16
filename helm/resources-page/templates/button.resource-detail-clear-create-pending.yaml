@@ -11,6 +11,11 @@
 {{/* */}}
 {{/* `danger` styling: this is a mutation on a live object whose wrong outcome is a DUPLICATE external */}}
 {{/* resource. It should not look like a refresh button. The alert beside it says what to check first. */}}
+{{/* */}}
+{{/* The click opens a confirmation (the rest action's `confirmation`: the words of the one write gate */}}
+{{/* the engine opens anyway, not a second dialog). It repeats the duplicate-create risk, names the */}}
+{{/* object in its Alert (the object's name is data, so it is not part of the translated sentence), and */}}
+{{/* its confirm button says what it does. The person types the object's name to confirm (`typeToConfirm`, FE-S1): the one write here whose wrong outcome is a duplicate external object. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -40,6 +45,13 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Annotation cleared — the provider will retry the create on its next reconcile.
           errorMessage: Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.
+          confirmation:
+            title: Clear the create-pending marker?
+            titleKey: app.resources.create-pending.confirm-title
+            message: The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one.
+            messageKey: app.resources.create-pending.confirm-message
+            okLabel: Clear and retry the create
+            okLabelKey: app.resources.create-pending.confirm-ok
           loading:
             display: true
   widgetDataTemplate:
@@ -51,6 +63,13 @@ spec:
         payload: { metadata: { annotations: { "krateo.io/external-create-pending": null } } },
         successMessage: "Annotation cleared — the provider will retry the create on its next reconcile.",
         errorMessage: "Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.",
+        confirmation: { title: "Clear the create-pending marker?", titleKey: "app.resources.create-pending.confirm-title",
+        message: "The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one.",
+        messageKey: "app.resources.create-pending.confirm-message",
+        alert: { type: "warning", message: "Clears the marker on:", messageKey: "app.resources.create-pending.confirm-alert",
+        items: [ { label: (.kindName // "") } ] },
+        okLabel: "Clear and retry the create", okLabelKey: "app.resources.create-pending.confirm-ok",
+        typeToConfirm: { value: (.patchName // "") } },
         loading: { display: true } } ] } }
   resourcesRefs:
     items: []

@@ -60,9 +60,12 @@ def main():
         ('no cluster', {}, []),
         ('a remote cluster', {'name': 'prod-eu', 'hub': False}, ['composition-detail-cluster']),
     ]:
-        got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': cluster}), capture_output=True, text=True, check=True).stdout)
+        got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': dict(cluster, openable=True), 'blueprintOpenable': True}), capture_output=True, text=True, check=True).stdout)
         check(f'menu, {label}', [i['resourceRefId'] for i in got],
               ['composition-detail-blueprint'] + want + ['composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
+    # DET-1: a caller who cannot open the blueprint or the cluster page gets no entry for it (their name is plain text in the Metadata card).
+    got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': {'name': 'prod-eu', 'hub': False, 'openable': False}, 'blueprintOpenable': False}), capture_output=True, text=True, check=True).stdout)
+    check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
     declared = {r['id'] for r in more['spec']['resourcesRefs']['items']}
     check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
                                                        'composition-detail-pause', 'composition-detail-delete'}, True)
@@ -88,6 +91,27 @@ def main():
     data = {'detail': {'metadata': {'uid': 'u', 'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}}, 'status': {'helmChartVersion': '1.8.83'}}}
     got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
     check('the metadata tab says the same version', [i['value'] for i in got if i['label'] == 'Installed version'], ['1.8.83'])
+
+    # Pause asks first (it stops reconciling); Resume does not. The words are the rest action's own
+    # `confirmation`, and the composition is named in the Alert's item.
+    pause = docs[('Button', 'composition-detail-pause')]['spec']
+    expr = next(t['expression'] for t in pause['widgetDataTemplate'] if t['forPath'] == 'actions').strip().removeprefix('${').removesuffix('}').strip()
+
+    def action_for(annotations):
+        data = {'detail': {'metadata': {'name': 'orders-api', 'namespace': 'team-alpha', 'annotations': annotations}}}
+        out = subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout
+        return json.loads(out)['rest'][0]
+
+    pausing = action_for({})
+    conf = pausing.get('confirmation', {})
+    check('Pause asks first', (conf.get('okLabel'), 'stops reconciling' in conf.get('message', '')), ('Pause reconciling', True))
+    check('Pause confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('Pause names the composition', conf.get('alert', {}).get('items'), [{'label': 'orders-api \u00b7 team-alpha'}])
+    check('Pause still sets the annotation', pausing['payload']['metadata']['annotations'], {'krateo.io/paused': 'true'})
+    resuming = action_for({'krateo.io/paused': 'true'})
+    check('Resume does not ask', 'confirmation' in resuming, False)
+    check('Resume still clears the annotation', resuming['payload']['metadata']['annotations'], {'krateo.io/paused': 'false'})
+    check('static fallback asks too', 'confirmation' in pause['widgetData']['actions']['rest'][0], True)
 
     print(f'composition header actions: {bad} failure(s)')
     return 1 if bad else 0
