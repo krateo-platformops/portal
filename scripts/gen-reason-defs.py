@@ -109,7 +109,8 @@ import urllib.request
 # Then moved to the release tag 2.13.173. 2.13.173 rewords the CompositionDefinition ChartImagesRecorded meanings (Recorded, TooManyImages) to say the images are rendered with the cluster's served API versions.
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
 # Then moved to the release tag 2.13.176 (4fcd92bf), which carries the `action` of the KubernetesTarget table. No new reason row against 0c6bd78d: review what the regenerated maps change.
-CORE_PROVIDER_REF = '2.13.176'
+# Then moved to the release tag 2.13.178 (47de8ed8): three ReconcileError/backoff texts reworded without "pass" (Synced=False ReconcileError, its deferred variant, and the CompositionDefinition one), and one new CompositionDefinition row, Ready=False CompositionCRDTooLarge (failed). Review what the regenerated maps change.
+CORE_PROVIDER_REF = '2.13.178'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -160,6 +161,8 @@ CD_FAILED_TITLES = {
     # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
     'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
     'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
+    # From core-provider 2.13.178: the generated CRD would exceed the store's request limit.
+    'CompositionCRDTooLarge': "This blueprint can't be offered: the CRD generated from its chart's values schema is too large to store",
     'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
     'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",

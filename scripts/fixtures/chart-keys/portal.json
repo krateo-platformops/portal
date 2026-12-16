@@ -96,6 +96,7 @@
       "app.shared.reason-blueprint.ready-false-chart-digest-not-enforceable",
       "app.shared.reason-blueprint.ready-false-chart-unreadable",
       "app.shared.reason-blueprint.ready-false-chart-version-mismatch",
+      "app.shared.reason-blueprint.ready-false-composition-crd-too-large",
       "app.shared.reason-blueprint.ready-false-controller-not-running",
       "app.shared.reason-blueprint.ready-false-controller-rollout-failed",
       "app.shared.reason-blueprint.ready-false-create-withheld-by-policy",
