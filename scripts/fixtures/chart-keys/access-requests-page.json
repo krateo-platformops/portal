@@ -33,7 +33,10 @@
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected",
           "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
           "app.access-requests.decided.phase-conflict",
           "app.access-requests.decided.phase-email-queued",
           "app.access-requests.decided.phase-onboarded",
@@ -160,7 +163,10 @@
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected",
           "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
           "app.access-requests.decided.phase-conflict",
           "app.access-requests.decided.phase-email-queued",
           "app.access-requests.decided.phase-onboarded",
