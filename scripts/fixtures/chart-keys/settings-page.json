@@ -24,7 +24,7 @@
       "app.settings.registries.test-skipped",
       "app.settings.registries.test-would-list"
     ],
-    "Form/marketplace-registry-test-form schema.properties.credentials": [
+    "Form/marketplace-registry-test-form schema.properties.registry.properties.credentials": [
       "app.settings.registries.field-credentials-description",
       "app.settings.registries.field-credentials-description-pick",
       "app.settings.registries.field-credentials-title"
@@ -235,12 +235,13 @@
       "actions.rest[0].successMessage": "app.settings.registries.test-started",
       "buttonConfig.primary.label": "app.settings.registries.test-submit",
       "buttonConfig.secondary.label": "app.settings.registries.cancel",
-      "schema.properties.credentials.description": "app.settings.registries.field-credentials-description",
-      "schema.properties.credentials.title": "app.settings.registries.field-credentials-title",
       "schema.properties.name.description": "app.settings.registries.field-name-description",
       "schema.properties.name.title": "app.settings.registries.field-name-title",
-      "schema.properties.url.description": "app.settings.registries.field-url-description",
-      "schema.properties.url.title": "app.settings.registries.field-url-title"
+      "schema.properties.registry.properties.credentials.description": "app.settings.registries.field-credentials-description",
+      "schema.properties.registry.properties.credentials.title": "app.settings.registries.field-credentials-title",
+      "schema.properties.registry.properties.url.description": "app.settings.registries.field-url-description",
+      "schema.properties.registry.properties.url.title": "app.settings.registries.field-url-title",
+      "schema.properties.registry.title": "app.settings.registries.section-registry"
     },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",

@@ -219,7 +219,7 @@ def check_probe_states():
     expect(f, 'it returns to the form with name, address and credentials still in it', ch['actions']['navigate'][0]['path'],
            '/settings/marketplace/registries/new?registryName=acme&registryUrl=https%3A%2F%2Fcharts.acme.example%2Fhelm&registryCredentials=acme-charts')
     form_init = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme', 'registryUrl': 'https://charts.acme.example/helm', 'registryCredentials': ''})['initial']
-    expect(f, 'the Add form takes them back as its initial values (empty ones left out)', form_init, {'name': 'acme', 'url': 'https://charts.acme.example/helm'})
+    expect(f, 'the Add form takes them back as its initial values (empty ones left out)', form_init, {'name': 'acme', 'registry': {'url': 'https://charts.acme.example/helm'}})
     expect(f, 'with none typed it has none', tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {})['initial'], {})
     old = probe_out(probe('f', phase='Failed', message='boom', observedGeneration=2))
     expect(f, 'a failure with no recorded reason reads as HTTPError, never blank', old['reason'], 'HTTPError')
@@ -254,13 +254,32 @@ def check_probe_states():
     return f
 
 
+def check_add_form_writes_the_probe_it_was_given():
+    """The Add form starts a RegistryProbe from what was typed: name, and the address and credentials under the Registry section."""
+    f = []
+    form = CHART.get('Form', 'marketplace-registry-test-form')
+    act = form['spec']['widgetData']['actions']['rest'][0]
+    typed = {'json': {'name': 'acme', 'registry': {'url': 'https://charts.acme.example/helm', 'credentials': 'acme-charts'}}}
+    got = {o['name']: tbi.jq(o['value'][2:-1].strip(), typed) if isinstance(o['value'], str) and o['value'].startswith('${') else o['value'] for o in act['payloadToOverride']}
+    expect(f, 'name, address and credentials reach the probe spec', (got['spec.registryName'], got['spec.url'], got['spec.credentialsRef']),
+           ('acme', 'https://charts.acme.example/helm', {'name': 'acme-charts'}))
+    typed['json']['registry']['credentials'] = '-'
+    got2 = {o['name']: tbi.jq(o['value'][2:-1].strip(), typed) for o in act['payloadToOverride'] if o['name'] == 'spec.credentialsRef'}
+    expect(f, 'a public registry (-) has no credentialsRef', got2['spec.credentialsRef'], None)
+    sch = form['spec']['widgetData']['schema']
+    expect(f, 'the address and credentials sit in a section titled Registry, the name stays outside it',
+           (sch['required'], sch['properties']['registry']['titleKey'], sorted(sch['properties']['registry']['properties']), 'url' in sch['properties']),
+           (['name', 'registry'], 'app.settings.registries.section-registry', ['credentials', 'url'], False))
+    return f
+
+
 def check_url_pattern_matches_the_crd():
     """The Add form's URL pattern is the CRD's: the form says at once what the apiserver and the fetcher would refuse (?, #, @, backslash, space)."""
     import re
     f = []
     crd = open(os.path.join(HERE, '..', 'helm', 'portal', 'templates', 'crd.marketplaceregistries.yaml'), encoding='utf-8').read()
     crd_pats = set(re.findall(r"pattern: '(\^https\?://[^']*)'", crd))
-    form = tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', {'names': []}, {}, 'url pattern')['spec']['widgetData']['schema']['properties']['url']['pattern']
+    form = tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', {'names': []}, {}, 'url pattern')['spec']['widgetData']['schema']['properties']['registry']['properties']['url']['pattern']
     expect(f, 'one pattern in both CRDs, and the form has it', (len(crd_pats), form in crd_pats), (1, True))
     expect(f, 'it refuses ?, #, @, a backslash and a space and takes a plain address',
            ([bool(re.search(form, u)) for u in ('https://a.example/x?y', 'https://a.example/#x', 'https://u@a.example', 'https://a.example\\x', 'https://a.example/a b')], bool(re.search(form, 'https://a.example/charts'))),
@@ -275,7 +294,7 @@ def check_credentials_picker():
     expect(f, 'names only, as the fetcher wrote them (and nothing typed yet)', out, {'initial': {}, 'names': ['acme-charts', 'zeta']})
     for resp, want in (({'credentials': 'ERROR'}, []), ({}, []), ({'credentials': {'data': {'names': 'not json'}}}, [])):
         expect(f, f'unreadable or empty gives no names ({resp})', tbi.resolve(CHART, ra, resp, {})['names'], want)
-    form = lambda o: tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', o, {}, 'marketplace-registry-test-form')['spec']['widgetData']['schema']['properties']['credentials']
+    form = lambda o: tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', o, {}, 'marketplace-registry-test-form')['spec']['widgetData']['schema']['properties']['registry']['properties']['credentials']
     pick = form({'names': ['acme-charts']})
     expect(f, 'with names the field is a Select of them plus - for public', pick.get('enum'), ['-', 'acme-charts'])
     text = form({'names': []})
@@ -336,7 +355,7 @@ def check_editors_get_no_secret_and_no_jobs():
     return f
 
 
-CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs, check_url_pattern_matches_the_crd]
+CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs, check_url_pattern_matches_the_crd, check_add_form_writes_the_probe_it_was_given]
 
 
 def main():
