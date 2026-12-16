@@ -568,9 +568,9 @@ def _():
         item['status']['conditions'][1].update(status='False', reason='ReconcileError')
         return item
     out = inbox(raw={'allCompositions': {'items': COMPS057 + [failing(unknown('alerts-page', 'ObserveFailed')),
-                                                              unknown('first-observe', 'ObserveFailed'),
+                                                              unknown('first-observe', 'InventoryNotRecorded'),
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
-    check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden is failed (portal#719)',
+    check('Unknown/ObserveFailed + Synced=False: failed; a converging Unknown reason is pending; ChildrenForbidden is failed (portal#719)',
           sorted((p['name'], p['class']) for p in out['compositions']['problems']),
           [('alerts-page', 'failed'), ('children-forbidden', 'failed'), ('first-observe', 'pending')])
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
