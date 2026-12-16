@@ -56,9 +56,6 @@
     "Input/marketplace-search": {
       "placeholder": "app.marketplace.search.placeholder"
     },
-    "Listy/marketplace-grid": {
-      "itemTemplate.rowActions[1].label": "app.marketplace.grid.details"
-    },
     "PageHeader/blueprint-install-page-header": {
       "title": [
         "app.marketplace.install.title-install"
@@ -67,9 +64,6 @@
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",
       "title": "app.marketplace.header.title"
-    },
-    "Select/marketplace-keyword": {
-      "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
   "keyPrefix": "app.marketplace."
