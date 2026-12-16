@@ -83,8 +83,10 @@ spec:
                                          "app.settings.registries.fail-no-index": "No Helm index at this address. Check the URL.",
                                          "app.settings.registries.fail-unreachable": "The registry could not be reached.",
                                          "app.settings.registries.fail-credentials-missing": "The credentials this registry names were not found, or hold no token or password.",
-                                         "app.settings.registries.fail-credentials-address": "These credentials are not for this address, so they were not sent. The Secret must be labelled and name this address." }[.messageKey] // "The registry could not be read.")
-         elif .state == "unavailable" then "This test cannot run here: it is not on file, or the policy that starts a fetch is off on this installation. You can still save the registry: its first fetch comes on the schedule."
+                                         "app.settings.registries.fail-credentials-address": "These credentials are not for this address, so they were not sent. The Secret must be labelled and name this address.",
+                                         "app.settings.registries.fail-redirect": "The registry redirects to another address. Use that address.",
+                                         "app.settings.registries.fail-address": "This is not a plain web address. Use http or https, a host and a path, with no user name, ? or #." }[.messageKey] // "The registry could not be read.")
+         elif .state == "unavailable" then "The test can’t run on this installation. You can still save the registry: it’s read for the first time at the next scheduled update."
          else "Waiting for the test. It takes a few seconds; reload this page to see the result." end }
   - forPath: titleKey
     expression: '${ .messageKey }'

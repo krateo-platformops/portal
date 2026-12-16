@@ -197,7 +197,7 @@ def check_probe_states():
     al = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']
     expect(f, 'failed says what it means and keeps the registry\'s own answer beside it', (al['title'], al['description']), ('The registry refused the request. Check the credentials.', '401 Unauthorized'))
     causes = {'Unauthorized': 'fail-refused', 'Forbidden': 'fail-refused', 'NotFound': 'fail-no-index', 'NotAnIndex': 'fail-no-index', 'Unreachable': 'fail-unreachable',
-              'CredentialsMissing': 'fail-credentials-missing', 'CredentialsNotForThisAddress': 'fail-credentials-address', 'HTTPError': 'fail-generic', 'Surprise': 'fail-generic'}
+              'CredentialsMissing': 'fail-credentials-missing', 'CredentialsNotForThisAddress': 'fail-credentials-address', 'Redirected': 'fail-redirect', 'InvalidAddress': 'fail-address', 'HTTPError': 'fail-generic', 'Surprise': 'fail-generic'}
     got = {}
     for reason in causes:
         out_r = probe_out(probe('f', phase='Failed', message='x', reason=reason, observedGeneration=2))

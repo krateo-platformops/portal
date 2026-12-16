@@ -8,9 +8,11 @@
   ],
   "emitted": {
     "Alert/registry-test-alert title": [
+      "app.settings.registries.fail-address",
       "app.settings.registries.fail-credentials-address",
       "app.settings.registries.fail-credentials-missing",
       "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
       "app.settings.registries.fail-refused",
       "app.settings.registries.fail-unreachable"
     ],
@@ -31,10 +33,12 @@
       "app.settings.registries.fetching-on"
     ],
     "RESTAction/registry-probe": [
+      "app.settings.registries.fail-address",
       "app.settings.registries.fail-credentials-address",
       "app.settings.registries.fail-credentials-missing",
       "app.settings.registries.fail-generic",
       "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
       "app.settings.registries.fail-refused",
       "app.settings.registries.fail-unreachable",
       "app.settings.registries.saved",

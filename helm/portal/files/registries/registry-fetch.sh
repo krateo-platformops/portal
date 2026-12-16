@@ -160,7 +160,7 @@ fetch() {
   where=$(printf '%s' "${out#* }" | tr -d '[:cntrl:]' | head -c 300)
   case "$code" in
     2??) ;;
-    3??) FETCH_REASON=Redirected; FETCH_MSG="$(reason "$code") to ${where:-another address}. Use that address."; return 0 ;;
+    3??) FETCH_REASON=Redirected; FETCH_MSG="$(reason "$code") to ${where:-another address}"; return 0 ;;
     401) FETCH_REASON=Unauthorized; FETCH_MSG=$(reason "$code"); return 0 ;;
     403) FETCH_REASON=Forbidden; FETCH_MSG=$(reason "$code"); return 0 ;;
     404) FETCH_REASON=NotFound; FETCH_MSG=$(reason "$code"); return 0 ;;
