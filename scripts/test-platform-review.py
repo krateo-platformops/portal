@@ -346,7 +346,7 @@ def check_list_groups_by_finding_newest_first(chart):
     # The Status tag, the Kind tag and the Superseded count are named by key: a state, a kind, and "{count} earlier" with its count.
     expect(f, 'a row\'s Status is named by the state key, its Kind by the kind key',
            [(cells(r)['phase']['stringValue'], cells(r)['phase']['stringValueKey'], cells(r)['kind']['stringValueKey']) for r in ds][:1],
-           [(cells(ds[0])['phase']['stringValue'], 'app.reviews.state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
+           [(cells(ds[0])['phase']['stringValue'], 'app.reviews.proposal-state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
              cells(ds[0])['kind']['stringValueKey'])])
     sup_cells = [cells(r)['superseded'] for r in ds]
     expect(f, 'Superseded: a count is keyed with its number, none carries no key',
@@ -918,6 +918,7 @@ def check_decisions(chart):
            (True, 'app.reviews.open-pr.blocked-target'))
     out_inv = resolved(chart, 'review-proposal', detail_responses(ex['name'], proposal=inv), ex)
     w_ti = resolve_widgets(chart, 'review-proposal', out_inv, ex, 'target-invalid-alert')['review-proposal-target']
+    expect(f, 'the target alert is a warning: it blocks the main action', w_ti['type'], 'warning')
     expect(f, 'the invalid target alert is named by key', (w_ti['titleKey'], w_ti['descriptionKey'], w_ti['descriptionParams']['repo']),
            ('app.reviews.target-invalid.title', 'app.reviews.target-invalid.body', 'not a repo'))
     expect(f, 'invalid target: the page says in a sentence, not only in a tooltip, that no change request can be opened',
@@ -1212,6 +1213,7 @@ def check_overview_states_and_cards(chart):
         last = ov(chart, {}, runs={'items': [run]})[1]['reviews-stats']['dataSource'][-1]
         expect(f, f'last run {ph}: the value is named by key', (last['value'], last['valueKey']), (ph, 'app.reviews.run-phase.' + key))
     tpl = w['reviews-cards']['itemTemplate']
+    expect(f, 'the kind slot reads its words from the item\'s kindKey (kind is not a translatable stem, so the slot says it)', tpl.get('subPrimaryTextKeyField'), 'kindKey')
     expect(f, 'a card opens the proposal', (tpl['rowVariant'], tpl['navigateTo'], tpl['cardCta'], tpl['secondaryText'], tpl['color']['value']),
            ('card', '/reviews/proposals/{name}', 'Open proposal', '{label}', '{phase}'))
     expect(f, 'a Change request open card says so, in blue', [(x['phaseLabel'], tpl['color']['map'][x['phase']], x['canDecide']) for x in ov(chart, {'state': 'propen'})[1]['reviews-cards']['dataSource'] if x['name'] == 'p-a3'],

@@ -28,22 +28,22 @@ spec:
     - valueKey: title
       title: Proposal
       titleKey: app.reviews.columns.proposal
-      minWidth: 300
+      minWidth: 200
     - valueKey: subject
       title: Subject
       titleKey: app.reviews.columns.subject
-      minWidth: 180
+      minWidth: 110
     - valueKey: kind
       title: Kind
       titleKey: app.reviews.columns.kind
     - valueKey: sources
       title: Evidence sources
       titleKey: app.reviews.columns.evidence-sources
-      minWidth: 150
+      minWidth: 120
     - valueKey: checks
       title: Checks
       titleKey: app.reviews.columns.checks
-      minWidth: 150
+      minWidth: 120
     - valueKey: phase
       title: Status
       titleKey: app.reviews.columns.status
@@ -53,11 +53,11 @@ spec:
     - valueKey: created
       title: Proposed
       titleKey: app.reviews.columns.proposed
-      minWidth: 110
+      minWidth: 90
     - valueKey: target
       title: Proposed target
       titleKey: app.reviews.columns.proposed-target
-      minWidth: 180
+      minWidth: 130
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

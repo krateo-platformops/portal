@@ -29,6 +29,7 @@ spec:
       primaryText: '{title}'
       secondaryText: '{label}'
       subPrimaryText: '{kind}'
+      subPrimaryTextKeyField: kindKey
       subSecondaryText: '{target}'
       description: '{body}'
       cardCta: Open proposal

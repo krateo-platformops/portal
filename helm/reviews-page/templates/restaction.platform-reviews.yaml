@@ -170,7 +170,8 @@ spec:
             phase: $ph,
             phaseLabel: ($ph | rv_phase_label),
             label: ($ph | rv_phase_label),
-            labelKey: ({ "Proposed": "app.reviews.state.waiting", "PrOpen": "app.reviews.state.change-open", "Merged": "app.reviews.state.merged", "Rejected": "app.reviews.state.rejected", "Failed": "app.reviews.state.failed" }[$ph] // null),
+            {{/* One proposal's state, singular ("Rifiutata"); the chips and figures keep the plural state.* keys. */}}
+            labelKey: ({ "Proposed": "app.reviews.proposal-state.waiting", "PrOpen": "app.reviews.proposal-state.change-open", "Merged": "app.reviews.proposal-state.merged", "Rejected": "app.reviews.proposal-state.rejected", "Failed": "app.reviews.proposal-state.failed" }[$ph] // null),
             phaseColor: ($ph | rv_phase_color),
             superseded: $sup,
             supersededCount: ($under[.metadata.name] // 0),
