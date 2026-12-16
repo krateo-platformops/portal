@@ -28,9 +28,6 @@
       "actions.rest[0].confirmation.title": "app.resources.create-pending.confirm-title",
       "label": "app.resources.create-pending.clear"
     },
-    "Button/resource-detail-namespace": {
-      "label": "app.resources.namespace.compositions"
-    },
     "Button/resource-detail-owning-composition": {
       "label": "app.resources.state.open-owner"
     },
@@ -45,6 +42,14 @@
     },
     "Card/card-resource-detail-owners": {
       "title": "app.resources.owners.title"
+    },
+    "Listy/list-resource-detail-owners": {
+      "itemTemplate.linkText": "app.resources.owners.open"
+    },
+    "PageHeader/resource-detail-page-header": {
+      "subtitle": [
+        "app.resources.header.subtitle"
+      ]
     },
     "Result/resource-detail-state-forbidden": {
       "subTitle": "app.resources.state.forbidden-sub",

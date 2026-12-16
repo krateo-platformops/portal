@@ -257,10 +257,15 @@ def owner_checks(docs, program, failures):
     header = [d for d in docs if d.get('kind') == 'PageHeader' and d['metadata']['name'] == 'resource-detail-page-header'][0]
     hexpr = [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     ids = lambda data: [i['resourceRefId'] for i in jq(hexpr, data)]  # noqa: E731
-    check('header: read, namespaced', ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-namespace', 'resource-detail-ask-agentiko'])
-    check('header: read, cluster-scoped', ids({'state': 'found', 'namespaceHref': ''}), ['resource-detail-ask-agentiko'])
+    check('header: read, namespaced or not', (ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ids({'state': 'found', 'namespaceHref': ''})), (['resource-detail-ask-agentiko'], ['resource-detail-ask-agentiko']))
+    sexpr = lambda path: [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == path][0]['expression'].strip()[2:-1]  # noqa: E731
+    check('subtitle: the namespace is a link, the message one key', (jq(sexpr('subtitleLinks'), {'namespaceHref': '/compositions?namespace=x', 'stateParams': {'namespace': 'x'}}), jq(sexpr('subtitleLinks'), {'namespaceHref': ''}), jq(sexpr('subtitleKey'), {'state': 'found'}), jq(sexpr('subtitleKey'), {'state': 'forbidden'})),
+          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle', ''))
+    check('subtitle: the values the message takes', (out['subtitleParams'], jq(program, {**found(), 'object': {**found()['object'], 'metadata': {'name': 'n', 'namespace': 'team-alpha'}}})['subtitleParams']['created']),
+          ({'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
     for st in ('notfound', 'forbidden', 'notread'):
-        check(f'header: {st} -> Ask Agentiko is the disabled one, the namespace is the way out', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-namespace', 'resource-detail-ask-agentiko-off'])
+        check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
+        check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')
         check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
     check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))

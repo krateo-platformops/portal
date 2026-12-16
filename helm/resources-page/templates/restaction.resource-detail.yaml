@@ -243,6 +243,10 @@ spec:
                       elif ([ .eventsError ] | flatten | map(select(type == "object") | .code // 0) | any(. == 403)) then "denied"
                       elif ([ .eventsError ] | flatten | map(select(type == "object")) | length) > 0 then "unread"
                       else "read" end),
+        # The subtitle is one catalog message (app.resources.header.subtitle) whose namespace is a link to the Compositions in it, so it is also the way
+        # out of a failed read (the namespace is the route's); the age is there only for an object that was read.
+        subtitleParams: (if (($o.metadata.name // "") != "") then { scope: (if $nsd then "namespaced" else "cluster" end), namespace: "{namespace}", created: (if ($o.metadata.creationTimestamp // "") != "" then ("{ago:" + $o.metadata.creationTimestamp + "}") else "none" end) }
+                         elif $nsd and (($o.metadata.namespace // (.namespace // "")) != "") then { scope: "namespaced", namespace: "{namespace}", created: "none" } else {} end),
         subtitle: (if (($o.metadata.name // "") != "") then
             ([ (if $nsd then ("namespace " + ($o.metadata.namespace // (.namespace // ""))) else "cluster-scoped" end),
                (if ($o.metadata.creationTimestamp // "") != "" then ("created {ago:" + ($o.metadata.creationTimestamp) + "}") else empty end) ] | join(" · "))
