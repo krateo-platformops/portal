@@ -1,6 +1,22 @@
 {
   "emitted": {
     "RESTAction/blueprint-detail": [
+      "app.shared.blueprint-contents.empty-body",
+      "app.shared.blueprint-contents.empty-title",
+      "app.shared.blueprint-contents.extra-from",
+      "app.shared.blueprint-contents.extra-kinds",
+      "app.shared.blueprint-contents.extra-not-installed",
+      "app.shared.blueprint-contents.extra-unknown",
+      "app.shared.blueprint-contents.foot-complete",
+      "app.shared.blueprint-contents.foot-omitted",
+      "app.shared.blueprint-contents.foot-stale",
+      "app.shared.blueprint-contents.none-body",
+      "app.shared.blueprint-contents.none-title",
+      "app.shared.blueprint-contents.not-installed-body",
+      "app.shared.blueprint-contents.not-installed-title",
+      "app.shared.blueprint-contents.unknown-body",
+      "app.shared.blueprint-contents.unknown-hint",
+      "app.shared.blueprint-contents.unknown-title",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -94,6 +110,12 @@
       "title": "app.blueprints.detail.compositions-title"
     },
     "Card/card-blueprint-detail-contents": {
+      "extra": [
+        "app.shared.blueprint-contents.extra-from",
+        "app.shared.blueprint-contents.extra-kinds",
+        "app.shared.blueprint-contents.extra-not-installed",
+        "app.shared.blueprint-contents.extra-unknown"
+      ],
       "title": "app.blueprints.detail.contents-title"
     },
     "Card/card-blueprint-detail-deployed-on": {
@@ -158,6 +180,38 @@
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
+    },
+    "Paragraph/blueprint-detail-contents-body": {
+      "text": [
+        "app.shared.blueprint-contents.empty-body",
+        "app.shared.blueprint-contents.none-body",
+        "app.shared.blueprint-contents.not-installed-body",
+        "app.shared.blueprint-contents.unknown-body"
+      ]
+    },
+    "Paragraph/blueprint-detail-contents-foot": {
+      "text": [
+        "app.shared.blueprint-contents.foot-complete",
+        "app.shared.blueprint-contents.foot-omitted",
+        "app.shared.blueprint-contents.foot-stale"
+      ]
+    },
+    "Paragraph/blueprint-detail-contents-hint": {
+      "text": [
+        "app.shared.blueprint-contents.unknown-hint"
+      ]
+    },
+    "Paragraph/blueprint-detail-contents-title-none": {
+      "text": [
+        "app.shared.blueprint-contents.empty-title",
+        "app.shared.blueprint-contents.none-title",
+        "app.shared.blueprint-contents.not-installed-title"
+      ]
+    },
+    "Paragraph/blueprint-detail-contents-title-unknown": {
+      "text": [
+        "app.shared.blueprint-contents.unknown-title"
+      ]
     },
     "Paragraph/blueprint-impact-hint": {
       "text": "app.blueprints.update.impact-hint"
