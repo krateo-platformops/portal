@@ -295,6 +295,38 @@ spec:
       Compositions: magenta
       Clusters: slate
     innerRadius: 60
+    {{/* The legend names each source by the same message as the cards' footers; the data and colorMap keep the raw name (legendLabels, PieChart). */}}
+    legendLabels:
+    - value: Incidents
+      label: Incidents
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: incidents
+    - value: Alerts
+      label: Alerts
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: alerts
+    - value: Agents
+      label: Agents
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: agents
+    - value: Platform review
+      label: Platform review
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: reviews
+    - value: Compositions
+      label: Compositions
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: compositions
+    - value: Clusters
+      label: Clusters
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: clusters
     legend: true
     legendPosition: bottom
     height: 220

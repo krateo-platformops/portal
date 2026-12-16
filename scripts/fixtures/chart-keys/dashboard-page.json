@@ -435,6 +435,14 @@
     "Paragraph/dashboard-scope-managed": {
       "text": "app.dashboard.first-visit.scope-managed"
     },
+    "PieChart/dashboard-needs-by-source": {
+      "legendLabels[0].label": "app.dashboard.needs.section",
+      "legendLabels[1].label": "app.dashboard.needs.section",
+      "legendLabels[2].label": "app.dashboard.needs.section",
+      "legendLabels[3].label": "app.dashboard.needs.section",
+      "legendLabels[4].label": "app.dashboard.needs.section",
+      "legendLabels[5].label": "app.dashboard.needs.section"
+    },
     "Result/dashboard-first-visit-empty-result": {
       "subTitle": [
         "app.dashboard.first-visit.failed-text",
