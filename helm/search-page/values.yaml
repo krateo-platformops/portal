@@ -21,3 +21,24 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: The page each kind of search result opens, as its root Flex (`root`) in the namespace its page chart installs into (`namespace`, that chart's own `namespace` value). A result is a link only for a caller who may GET that root, the object the sidebar must read for the page's entry to show; for anyone else the row loses its link and says why, rather than leading to a page that refuses them. `blueprints` is a blueprint that is installed, `marketplace` one that is only in the catalog. Set a namespace here when that page chart is installed with a non-default `namespace`. No schema default: the default lives here.
+# type: object
+# @schema
+destinationPages:
+  compositions:
+    namespace: krateo-compositions
+    root: page-compositions
+  blueprints:
+    namespace: krateo-blueprints
+    root: page-blueprints
+  marketplace:
+    namespace: krateo-marketplace
+    root: page-marketplace
+  clusters:
+    namespace: krateo-clusters
+    root: page-clusters
+  incidents:
+    namespace: krateo-incidents
+    root: page-incidents
