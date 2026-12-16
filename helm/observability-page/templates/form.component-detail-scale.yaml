@@ -35,9 +35,9 @@ spec:
       primary:
         label: Scale
         labelKey: app.observability.component.scale
-      {{/* Reset has nothing to undo with one field. The dialog is closed with its own close control until the dialog frame offers a Cancel (asked of the frontend). */}}
+      {{/* Reset has nothing to undo with one field: in the dialog the secondary button is a Cancel that closes it (frontend 1.8.219). */}}
       secondary:
-        hidden: true
+        closesDialog: true
     actions:
       rest:
         - id: scale

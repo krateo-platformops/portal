@@ -1002,7 +1002,7 @@ def check_row_menu_access(c):
         fm = wd(c, 'Form', 'component-detail-scale', dd, {'name': 'snowplow'})
         expect(f, f'Scale dialog ({case}): the number it opens with is the real one, and EMPTY (never 0) when it could not be read', fm['initialValues'], want_init)
         expect(f, f'Scale dialog ({case}): it says which component (the catalog key takes the name; the literal is the fallback)', (fm['title'], fm['titleKey'], fm['titleParams']), ('Scale this component?', 'app.observability.components.scale-form-title', {'name': 'snowplow'}))
-        expect(f, f'Scale dialog ({case}): Scale stays disabled until a number differs from the opening one; no Reset', (fm['submitDisabledWhenPristine'], fm['buttonConfig']['secondary']['hidden']), (True, True))
+        expect(f, f'Scale dialog ({case}): Scale stays disabled until a number differs from the opening one; its secondary closes the dialog (Cancel)', (fm['submitDisabledWhenPristine'], fm['buttonConfig']['secondary'].get('closesDialog')), (True, True))
         expect(f, f'Scale dialog ({case}): the field label and its help are catalog keys, no English left in the schema', (fm['schema']['properties']['replicas']['titleKey'], 'description' in fm['schema']['properties']['replicas'], fm['fieldHelp'][0]['textKey']),
                ('app.observability.components.replicas', False, 'app.observability.components.scale-form-help'))
     return f
