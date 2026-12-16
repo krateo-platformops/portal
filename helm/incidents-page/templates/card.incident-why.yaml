@@ -20,9 +20,6 @@ spec:
     titleKey: app.incidents.detail.reasoning
     titleVariant: eyebrow
     variant: outlined
-    icon:
-      name: fa-magnifying-glass
-      color: cyan
     items:
     - resourceRefId: incident-why-tabs
   {{/* One tab has nothing to choose: with a single one, the card holds its content. */}}
