@@ -73,8 +73,8 @@
       "app.dashboard.needs.chip-warning"
     ],
     "Steps/dashboard-guide-steps items": [
-      "app.dashboard.guide.who-platform",
-      "app.dashboard.guide.who-you"
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
@@ -253,5 +253,8 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard."
+  "keyPrefix": "app.dashboard.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

@@ -9,8 +9,8 @@
     ],
     "RESTAction/incident-detail": [
       "app.incidents.detail.fix-rollback-eyebrow",
-      "app.incidents.detail.who-platform",
-      "app.incidents.detail.who-you"
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
     ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
@@ -210,5 +210,8 @@
       "items[0].label": "app.incidents.detail.reasoning-trace"
     }
   },
-  "keyPrefix": "app.incidents."
+  "keyPrefix": "app.incidents.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

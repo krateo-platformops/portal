@@ -241,7 +241,7 @@ spec:
              eyebrowKey: (if $s.key == "rollback" then "app.incidents.detail.fix-rollback-eyebrow" else null end),
              # Who acts: the checks (precondition, verify) are the platform's, the script is run by the person.
              who: (if $s.key == "apply" then "You" elif $s.key == "rollback" then null else "The platform" end),
-             whoKey: (if $s.key == "apply" then "app.incidents.detail.who-you" elif $s.key == "rollback" then null else "app.incidents.detail.who-platform" end),
+             whoKey: (if $s.key == "apply" then "app.shared.steps.who-you" elif $s.key == "rollback" then null else "app.shared.steps.who-platform" end),
              md: (([ (if $s.lead != "" then $s.lead else empty end),
                      (if $s.key == "rollback" then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
                    | join("\n\n"))
