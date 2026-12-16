@@ -25,7 +25,7 @@
       "title": "marketplace",
       "type": "object",
       "additionalProperties": false,
-      "description": "Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from). MUST match the portal chart's marketplace.source. No schema default: the default lives here.",
+      "description": "Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from, and the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.",
       "properties": {
         "source": {
           "type": "string"
