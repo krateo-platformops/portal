@@ -762,7 +762,8 @@ def check_hyperdx_internals_hidden_unless_chosen(c):
         expect(p, f'traceService={svc}: nothing hidden', out['hidden'], '')
     note = tbi.resolved_widget(c, 'Listy', 'obs-traces-hidden-note', {}, {'range': '1h'}, 'hidden note (default)')
     expect(p, 'the note', note['spec']['widgetData']['dataSource'],
-           [{'label': 'HyperDX internals hidden',
+           [{'label': 'HyperDX internals hidden', 'labelKey': 'app.observability.traces-hidden.internals',
+             'labelParams': {'service': 'krateo-observability'},
              'route': '/observability?range=1h&traceService=krateo-observability&tab=Traces'}])
     expect(p, 'the note renders nothing when empty', note['spec']['widgetData'].get('hideWhenEmpty'), True)
     gone = tbi.resolved_widget(c, 'Listy', 'obs-traces-hidden-note', {}, {'traceService': 'snowplow'}, 'hidden note (service chosen)')

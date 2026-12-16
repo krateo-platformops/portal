@@ -49,3 +49,8 @@ def traceDuration: (tonumber? // 0) as $ns | if $ns <= 0 then "0 ms" elif $ns < 
 {{- $h := .Values.tracesHiddenService | default "" -}}
 {{- if eq $h "krateo-observability" -}}HyperDX internals hidden{{- else -}}{{ $h }} spans hidden{{- end -}}
 {{- end }}
+
+{{/* The catalog key of that note: its own sentence for the HyperDX internals, one with the service for any other. */}}
+{{- define "obs.traces.hiddenKey" -}}
+{{- if eq (.Values.tracesHiddenService | default "") "krateo-observability" -}}app.observability.traces-hidden.internals{{- else -}}app.observability.traces-hidden.service{{- end -}}
+{{- end }}

@@ -26,6 +26,9 @@
           "app.observability.tel-card.occurrences",
           "app.observability.tel-card.unknown-service"
         ],
+        "Listy/obs-traces-hidden-note dataSource": [
+          "app.observability.traces-hidden.internals"
+        ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
           "app.observability.components-card.ready",
@@ -622,6 +625,9 @@
           "app.observability.phase-label.queue-wait",
           "app.observability.phase-label.rbac-apply",
           "app.observability.phase-label.rbac-generate"
+        ],
+        "Listy/obs-traces-hidden-note dataSource": [
+          "app.observability.traces-hidden.internals"
         ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
