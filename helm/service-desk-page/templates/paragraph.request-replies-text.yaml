@@ -1,5 +1,5 @@
-{{/* Static, and the one place this sentence lives: the page does not follow replies yet, and says
-     so. */}}
+{{/* What the replies card says when there is no list: by state, one sentence (zendesk-request `.replies.state`). The
+     English beside is what a frontend without the keys shows. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,9 +9,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
   widgetData:
     text: Replies cannot be read or sent from here yet. Agents answer in Zendesk.
     textKey: app.service-desk.request.replies-cannot
     type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: >-
+        ${ { "ready": "app.service-desk.replies-none.text", "start": "app.service-desk.replies-start.text", "loading": "app.service-desk.replies-loading.text",
+             "unfiled": "app.service-desk.replies-unfiled.text", "denied": "app.service-desk.replies-denied.text",
+             "unserved": "app.service-desk.request.replies-cannot" }[.replies.state // ""] // "app.service-desk.request.replies-cannot" }
   resourcesRefs:
     items: []

@@ -1,6 +1,12 @@
 {
   "emitted": {
+    "Button/request-replies-start actions": [
+      "app.service-desk.replies-start.done",
+      "app.service-desk.replies-start.failed"
+    ],
     "RESTAction/zendesk-request": [
+      "app.service-desk.replies-agent.label",
+      "app.service-desk.replies-you.label",
       "app.service-desk.request-timeline.filed",
       "app.service-desk.request-timeline.filed-detail",
       "app.service-desk.request-timeline.filing",
@@ -36,12 +42,19 @@
         "app.service-desk.request-unreachable.title"
       ]
     },
+    "Button/request-add-note": {
+      "disabledReason": "app.service-desk.request-note.disabled",
+      "label": "app.service-desk.request-note.label"
+    },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
     },
     "Button/request-copy-reference": {
       "actions.copy[0].successMessage": "app.service-desk.request.reference-copied",
       "label": "app.service-desk.request.copy-reference"
+    },
+    "Button/request-replies-start": {
+      "label": "app.service-desk.replies-start.label"
     },
     "Button/service-desk-ask-agentiko": {
       "label": "app.service-desk.header.ask-agentiko"
@@ -52,6 +65,9 @@
     },
     "Card/request-asked-card": {
       "title": "app.service-desk.request.asked-title"
+    },
+    "Card/request-replies-card": {
+      "title": "app.service-desk.replies-card.title"
     },
     "Card/request-timeline-card": {
       "title": "app.service-desk.request.timeline-title"
@@ -88,11 +104,44 @@
     "PageHeader/service-desk-header": {
       "title": "app.service-desk.header.title"
     },
+    "Paragraph/request-replies-more": {
+      "text": "app.service-desk.replies-more.text"
+    },
     "Paragraph/request-replies-text": {
-      "text": "app.service-desk.request.replies-cannot"
+      "text": [
+        "app.service-desk.replies-denied.text",
+        "app.service-desk.replies-loading.text",
+        "app.service-desk.replies-none.text",
+        "app.service-desk.replies-start.text",
+        "app.service-desk.replies-unfiled.text",
+        "app.service-desk.request.replies-cannot"
+      ]
     },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
+    },
+    "Result/service-desk-empty": {
+      "subTitle": [
+        "app.service-desk.empty-active.body-all",
+        "app.service-desk.empty-active.body-one",
+        "app.service-desk.empty-invalid.body",
+        "app.service-desk.empty-mine.body",
+        "app.service-desk.empty-none.body",
+        "app.service-desk.empty-search.body",
+        "app.service-desk.empty-solved.body",
+        "app.service-desk.empty-status.body-many",
+        "app.service-desk.empty-status.body-one"
+      ],
+      "title": [
+        "app.service-desk.empty-active.title",
+        "app.service-desk.empty-attention.title",
+        "app.service-desk.empty-invalid.title",
+        "app.service-desk.empty-mine.title",
+        "app.service-desk.empty-none.title",
+        "app.service-desk.empty-search.title",
+        "app.service-desk.empty-solved.title",
+        "app.service-desk.empty-status.title"
+      ]
     },
     "Result/service-desk-first": {
       "subTitle": "app.service-desk.first.body",

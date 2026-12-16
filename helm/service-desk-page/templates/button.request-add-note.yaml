@@ -1,0 +1,29 @@
+{{/* Add a note: drawn, and disabled with its reason, because the portal cannot write a comment on a Zendesk request
+     yet (it needs a provider surface for public comments: krateo-blueprints/zendesk-provider-kog#20). It is here so the
+     page shows the whole journey, and so the day the surface exists the button is the one to switch on. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-add-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    label: Add a note
+    labelKey: app.service-desk.request-note.label
+    icon: fa-comment
+    type: default
+    size: middle
+    clickActionId: add-note
+    disabled: true
+    disabledReason: "Adding a note is not available yet, because the Zendesk provider has no way to send comments."
+    disabledReasonKey: app.service-desk.request-note.disabled
+    actions:
+      navigate:
+        - id: add-note
+          type: navigate
+          path: /service-desk
+  resourcesRefs:
+    items: []
