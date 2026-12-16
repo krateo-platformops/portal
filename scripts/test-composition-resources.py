@@ -502,8 +502,18 @@ emitted |= group_emitted
 # below; it is listed here so the maps are checked against it.
 emitted |= {'notFound'}
 
-relations = named(docs, 'list-composition-detail-relations')
-colour_map = relations['spec']['widgetData']['itemTemplate']['color']['map']
+relations = named(docs, 'table-composition-detail-relations')
+# The tone map lives in the dataSource expression (a Table has no colour map): read it back by running the expression on one row per state.
+_REL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+_REL_PROG = _REL_EXPR[len('${'):-1] if _REL_EXPR.startswith('${') else _REL_EXPR
+def _tone(state):
+    _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': state, 'stateLabel': 'Label', 'navHref': ''}]})
+    _cell = [c for c in _rows[0] if c['valueKey'] == 'state'][0]
+    return _cell.get('color')
+import re as _re
+_tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
+colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))
+check('the tone map\'s own entries are what the expression paints', {s: _tone(s) for s in colour_map if s != 'healthy'}, {s: c for s, c in colour_map.items() if s != 'healthy'})
 missing = sorted(emitted - set(colour_map))
 extra = sorted(set(colour_map) - emitted)
 check('every emitted state has a colour', missing, [])
@@ -514,10 +524,10 @@ PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
 # The row's detail and action reach the widget, and the view says what the warning cannot see.
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
-check('the relations list passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
+check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
-for _name in ('list-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
+for _name in ('table-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
     check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
 
 # The label must come from the RA verbatim, not be re-cased in the widget: `ReadyNotSetAfterObserve`
@@ -626,7 +636,7 @@ failures.extend(join_failures(prog))
 # NO STATED HEALTH. The rows used to state each child's health for the page header's worst-child pill
 # (frontend Listy itemTemplate.health); the pill is gone (frontend 1.8.182), and the Status panel says
 # how many resources are ready, converging or unjudged. Nothing on the row may feed it any more.
-check('the relations list states no health', 'health' in relations['spec']['widgetData']['itemTemplate'], False)
+check('the relations table states no health', 'health' in relations['spec']['widgetData'], False)
 check('the rows carry no health', '$health' in expr or 'health:' in expr, False)
 
 # ---------------------------------------------------------------------------------------------
@@ -876,9 +886,8 @@ for _lbl, _e, _want in (('a Status with reason Forbidden and no code', {'kind': 
     check(f'403 by code/reason only: {_lbl}', _r['state'], _want)
 check('a row carries a catalog key only where the label is this chart\'s own word (unread)',
       sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
-check('the relations list reads the pill from the item\'s label (so labelKey translates it)',
-      relations['spec']['widgetData']['itemTemplate']['secondaryText'], '{label}')
-check('and carries label and labelKey from the RA row', 'stateLabel end), navHref' in expr and 'labelKey: .labelKey' in expr, True)
+check('the relations table opens a row by the RA row\'s own navHref', relations['spec']['widgetData']['rowNavigateTo'], '{route}')
+check('and carries the label and, where the word is this chart\'s own, its labelKey', '.stateLabel' in expr and '.labelKey' in expr and '.navHref' in expr, True)
 
 # --floor: the relations widget must validate against the frontend-crds compositions-page declares as
 # its floor. The `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is
@@ -893,7 +902,7 @@ if '--floor' in sys.argv[1:]:
     _pinned = _load('pinned', 'lint-pinned-crds.py')
     _version, _crds = _pinned.floor_crds('compositions-page')
     _tbi = _load('gates', 'test-ra-input-gates.py').tbi
-    _tbi.RESOLVED.append(('authored list-composition-detail-relations', relations))
+    _tbi.RESOLVED.append(('authored table-composition-detail-relations', relations))
     failures.extend(f'frontend-crds {_version} (compositions-page floor): {p}' for p in _tbi.validate_resolved(_crds))
     print(f'relations widget checked against frontend-crds {_version}, the floor compositions-page declares')
 

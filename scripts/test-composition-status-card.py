@@ -143,9 +143,12 @@ def main():
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
     check('the Status card is the whole row: the resource ratio is said once, the reconcile figures on the Activity tab', row, ['card-composition-detail-status'])
-    relations = program(docs, 'Listy', 'list-composition-detail-relations', 'dataSource')
+    relations = program(docs, 'Table', 'table-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
-    check('a healthy relation has a dot and no label; a failed one keeps its label (audit #73)', [(r['kind'], r['label']) for r in rows], [('Deployment', ''), ('Job', 'Failed')])
+    cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
+    check('a healthy relation has an empty status cell; a failed one keeps its tag (audit #73)',
+          [(cell(r, 'kind')['stringValue'], cell(r, 'state')['kind'], cell(r, 'state')['stringValue']) for r in rows],
+          [('Deployment', 'jsonSchemaType', ''), ('Job', 'tag', 'Failed')])
     # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
     ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
     ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
