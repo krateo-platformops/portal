@@ -68,6 +68,12 @@ DATA_DRIVEN = {
 # Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
 # ClusterRole. An action on one of them with a computed namespace makes the derivation fail.
 NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
+# Kinds granted as a Role in the namespace the action names WHEN that namespace is a literal, and in the ClusterRole only when it is
+# computed at click time (a decision made on purpose, listed in CLUSTER_WIDE_BECAUSE_DYNAMIC below).
+# user-create writes its Secret in the release namespace (a literal): a Role. The controller builder's configuration form
+# takes its namespace from the page's route (the RestDefinition's namespace), so it is not fixed and stays cluster-wide.
+NAMESPACED_WHEN_FIXED = {('', 'secrets')}
+CLUSTER_WIDE_BECAUSE_DYNAMIC = {('builders-page/controller-configure', '', 'secrets'): 'the namespace is the RestDefinition\'s, from the page route'}
 # Writes whose right another chart already grants to the same group, where the thing they act on lives. Not rendered here.
 # (where, group, resource) -> the chart and file that grants it.
 GRANTED_ELSEWHERE = {
@@ -156,7 +162,14 @@ def derive(repo=ar.REPO):
         if ns in EXCLUDED_NAMESPACES:
             excluded.append((where, ns))
             return
-        if (group, res) in NAMESPACED_ONLY:
+        if (group, res) in NAMESPACED_WHEN_FIXED and ns and not _dyn(ns):
+            e = nswrites.setdefault(ns, {}).setdefault((group, res), {})
+        elif (group, res) in NAMESPACED_WHEN_FIXED:
+            if (where, group, res) not in CLUSTER_WIDE_BECAUSE_DYNAMIC:
+                unresolved.append((where, 'namespace of a kind granted per namespace when fixed', res))
+                return
+            e = writes.setdefault((group, res), {})
+        elif (group, res) in NAMESPACED_ONLY:
             if not ns or _dyn(ns):
                 unresolved.append((where, 'namespace of a namespaced-only kind', res))
                 return

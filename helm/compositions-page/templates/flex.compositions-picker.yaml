@@ -1,0 +1,40 @@
+{{/* The blueprint picker's Drawer content (CMP-2): the blueprints this caller may create a composition from, or ONE sentence saying why there are
+     none. A failed read is never "none" (createable-blueprints' readFailed); a blueprint whose kind core-provider has not generated yet is counted as
+     pending, never offered. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-picker
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - listies
+      - paragraphs
+    items:
+      - resourceRefId: compositions-picker-list
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "compositions-picker-list" } ] else [ { resourceRefId: "compositions-picker-note" } ] end }'
+  resourcesRefs:
+    items:
+      - id: compositions-picker-list
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker-list
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: compositions-picker-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
