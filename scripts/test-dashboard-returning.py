@@ -195,7 +195,7 @@ REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces':
 lst = resolved('Listy', 'dashboard-returning-recent-list', REC)['dataSource']
 check('recent changes in plain words, never a read, who and when', [(r['description'], r['detail'].split(' · ')[0]) for r in lst],
       [('Updated composition orders-api', 'you'), ('Created composition in alex', 'sam'), ('Deleted configmap env', 'a controller')])
-check('"when" is the browser\'s ago token', lst[0]['detail'].endswith('}') and '{ago:2026-' in lst[0]['detail'], True)
+check('"when" is the browser\'s localized moment token, the same form as the table\'s Created column', lst[0]['detail'].endswith('}') and '{moment:2026-' in lst[0]['detail'], True)
 check('each sentence is a catalog key with its arguments, the English literal the fallback',
       [(r['descriptionKey'], r['descriptionParams']['verb'], r['descriptionParams']['kind'], r['detailKey'], r['detailParams']['actor']) for r in lst],
       [('app.dashboard.returning.change-named', 'update', 'composition', 'app.dashboard.returning.change-who', 'you'),
@@ -233,7 +233,7 @@ check('no button of the returning page is a primary but Create composition: none
 # no keyed text on this page may show a brace in its English literal: a person sees the literal whenever the catalog lacks the key.
 # The only braces are the frontend's own tokens ({displayName}, {greeting}, {ago:...}) a row's link ({route}) and a list's own row template (itemTemplate, filled per row).
 SAMPLE = {**out, **REC, 'attention': out['attention'], 'available': True, 'sections': [], 'blueprints': [{'name': 'b', 'createHref': '/x', 'description': 'd', 'kind': 'K', 'version': '1', 'createNs': 'alex'}]}
-TOKENS = re.compile(r'\{(displayName|greeting|route|ago:[^}]*)\}')
+TOKENS = re.compile(r'\{(displayName|greeting|route|(?:ago|moment):[^}]*)\}')
 
 
 def strings(o, path=''):
