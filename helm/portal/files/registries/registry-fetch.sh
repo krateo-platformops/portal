@@ -251,7 +251,7 @@ record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/inde
   else
     # A failed fetch keeps the last good index in the ConfigMap, and says why it is stale.
     jq -n --arg t "$(now)" --arg r "$FETCH_MSG" --arg why "${FETCH_REASON:-}" --argjson gen "$gen" \
-      '{status: {ok: false, reason: $why, result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
+      '{status: {ok: false, reason: ($why | if test("^[A-Za-z]{1,40}$") then . else "FetchFailed" end), result: $r, lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json"
   fi
   kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
 }
@@ -267,7 +267,7 @@ publish_status() {
            ok: (.status.ok == true),
            result: (if .spec.enabled == false then "Disabled"
                     elif .status.ok == true then "OK"
-                    elif ((.status.reason // "") | test("^[A-Za-z]+$")) and ((.status.reason // "") != "") then .status.reason
+                    elif ((.status.reason // "") | test("^[A-Za-z]{1,40}$")) and ((.status.reason // "") != "") then .status.reason
                     elif (.status.lastFetchTime // "") != "" then "Failed"
                     else "" end),
            lastFetch: (.status.lastFetchTime // ""),
@@ -323,7 +323,7 @@ do_probe() {
           listed: ($l[:20])}}' > "$WORK/status.json"
   else
     jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --arg why "${FETCH_REASON:-HTTPError}" --argjson gen "$gen" \
-      '{status: {phase: "Failed", reason: $why, message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
+      '{status: {phase: "Failed", reason: ($why | if test("^[A-Za-z]{1,40}$") then . else "FetchFailed" end), message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
   fi
   kubectl patch "registryprobes.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
   echo "probe $name: $FETCH_MSG"

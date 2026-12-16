@@ -74,7 +74,7 @@ spec:
         detail: (($s.phase == "Failed") and ((($s.reason // "HTTPError") | IN("Unauthorized", "Forbidden", "NotFound", "Unreachable", "Redirected", "HTTPError")))),
         # What was typed, for the Add page to show again after a failed test.
         typed: (if $found then ({ registryName: ($o.spec.registryName // ""), registryUrl: ($o.spec.url // ""), registryCredentials: ($o.spec.credentialsRef.name // "") } | with_entries(select(.value != ""))) else {} end),
-        reason: (if $s.phase == "Failed" then ($s.reason // "HTTPError") else "" end),
+        reason: (if $s.phase == "Failed" then (($s.reason // "HTTPError") | if (type == "string") and test("^[A-Za-z]{1,40}$") then . else "HTTPError" end) else "" end),
         savedKey: (if ($found | not) or ($trigger | not) then "app.settings.registries.saved-scheduled" else "app.settings.registries.saved" end),
         chartsFound: ($s.chartsFound // 0),
         chartsSkipped: ($s.chartsSkipped // 0),

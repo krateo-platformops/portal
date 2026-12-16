@@ -471,6 +471,10 @@ def main():
         p, log = run(fix, port, 'all')
         pr = [b['data'] for l, b in writes(log) if l.startswith('configmap idx') and 'gone.json' in (b.get('data') or {})]
         expect(pr and pr[0].get('gone.json', 'x') is None and '_registries.json' not in {k for d in pr for k, v in d.items() if v is None}, '20. the prune removes a registry that is gone and never the status key')
+        # 21: `reason` is a short word wherever it is written or read (^[A-Za-z]{1,40}$); anything else is replaced, never passed on
+        sh = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', 'portal', 'files', 'registries', 'registry-fetch.sh'), encoding='utf-8').read()
+        expect(sh.count('test("^[A-Za-z]{1,40}$")') >= 3 and 'reason: $why' not in sh,
+               '21. the fetcher writes `reason` only as a word of 1 to 40 letters (registry and probe status, and the _registries.json result)')
     finally:
         srv.shutdown()
         tls.shutdown()

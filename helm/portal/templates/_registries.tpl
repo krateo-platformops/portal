@@ -45,3 +45,11 @@
 {"name": dyn("LISTED_VALUE"), "value": dyn({{ $r.listedValue | quote }})},
 {"name": dyn("CREDENTIALS_CONFIGMAP"), "value": dyn({{ $r.credentialsListConfigMapName | quote }})}
 {{- end -}}
+
+{{/* registries.nativeGuards — "true" (non-empty) when the two refusals (who may use the fetcher's service account; created-by cannot change) are enforced by the API server's own */}}
+{{/* ValidatingAdmissionPolicy (Kubernetes 1.30+), so they hold even while Kyverno is stopped. marketplace.registries.nativeGuards: auto (the cluster says), on, off. */}}
+{{- define "registries.nativeGuards" -}}
+{{- $r := include "registries.values" . | fromYaml -}}
+{{- $m := $r.nativeGuards | default "auto" -}}
+{{- if or (eq $m "on") (and (eq $m "auto") (.Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy")) -}}true{{- end -}}
+{{- end -}}

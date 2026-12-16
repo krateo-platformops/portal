@@ -1,0 +1,94 @@
+{{/* TWO REFUSALS THE API SERVER ENFORCES ITSELF (ValidatingAdmissionPolicy, Kubernetes 1.30+), so they hold when Kyverno is stopped, not only when it is up. */}}
+{{/* The created-by STAMP stays in Kyverno (marketplace-registry-created-by); only its protection moved here. On a cluster without this API, or with */}}
+{{/* marketplace.registries.nativeGuards: off, the same two rules are rendered as Kyverno policies (marketplace-registries.fetcher.yaml). */}}
+{{- if and (include "registries.enabled" .) (include "registries.nativeGuards" .) }}
+{{- $r := include "registries.values" . | fromYaml }}
+{{- $ns := .Release.Namespace }}
+{{- $g := (($r.kyverno).fetcherGuard | default dict) }}
+{{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
+{{- $deployers := $g.deployerUsers | default list }}
+{{- if or (not (hasKey $g "enabled")) $g.enabled }}
+---
+{{/* WHO MAY USE THE FETCHER'S SERVICE ACCOUNT. A Job, Pod or CronJob that names it runs code with its rights; only the controllers that make the scheduled and generated */}}
+{{/* ones may create it. The CronJob that is the fetcher's own (by name) may be created or changed only by the identity that deploys this chart (deployerUsers) or by */}}
+{{/* the group system:masters: a CronJob of that NAME edited by anyone else is refused like any other. Only requests that name the service account are checked */}}
+{{/* (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: marketplace-registry-fetcher-sa-only-its-controllers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $ns | quote }}
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  {{/* matchConditions cannot read variables, so the service account's name is worked out here. The validation below is reached only when it names the fetcher. */}}
+  matchConditions:
+    - name: names-the-fetcher-service-account
+      expression: >-
+          (object.kind == "Pod"
+            ? (has(object.spec.serviceAccountName) ? object.spec.serviceAccountName : (has(object.spec.serviceAccount) ? object.spec.serviceAccount : ""))
+            : (object.kind == "Job"
+                ? (has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : (has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : ""))
+                : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))
+          ) == "marketplace-registry-fetcher"
+  validations:
+    - expression: >-
+        request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
+          || (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch"
+              && ("system:masters" in request.userInfo.groups || request.userInfo.username in [{{ range $i, $u := $deployers }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]))
+      message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only the Job and CronJob controllers, Kyverno's background controller and the identity that deploys this chart may create a Job, Pod or CronJob that uses it."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: marketplace-registry-fetcher-sa-only-its-controllers
+spec:
+  policyName: marketplace-registry-fetcher-sa-only-its-controllers
+  validationActions: [Deny]
+{{- end }}
+---
+{{/* WHO ADDED A REGISTRY CANNOT BE CHANGED, ERASED OR FORGED: an UPDATE whose created-by differs from the stored one (changed, added where there was none, removed) is refused. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: marketplace-registry-created-by-immutable
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [marketplace.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [UPDATE]
+        resources: [marketplaceregistries]
+  variables:
+    - name: before
+      expression: >-
+        has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
+          ? oldObject.metadata.annotations["marketplace.krateo.io/created-by"] : ""
+    - name: after
+      expression: >-
+        has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
+          ? object.metadata.annotations["marketplace.krateo.io/created-by"] : ""
+  validations:
+    - expression: variables.before == variables.after
+      message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: marketplace-registry-created-by-immutable
+spec:
+  policyName: marketplace-registry-created-by-immutable
+  validationActions: [Deny]
+{{- end }}

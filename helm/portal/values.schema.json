@@ -177,10 +177,16 @@
                   "description": "The ValidatingPolicy that lets only the fetcher's own controllers create a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher). `enabled` defaults to true when Kyverno is on. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.",
                   "properties": {
                     "enabled": {"type": "boolean", "description": "Render the guard policy."},
-                    "allowedUsers": {"type": "array", "items": {"type": "string"}, "description": "Usernames allowed to create a Job, Pod or CronJob with the fetcher service account; empty means the default list."}
+                    "allowedUsers": {"type": "array", "items": {"type": "string"}, "description": "Usernames allowed to create a Job, Pod or CronJob with the fetcher service account; empty means the default list."},
+                    "deployerUsers": {"type": "array", "items": {"type": "string"}, "description": "The identities that deploy this chart (for example the one that applies the composition). Only they, and the group system:masters, may create or change the fetcher's own CronJob (marketplace-registry-fetch); anyone else is refused. Used by the API server's own policy (nativeGuards)."}
                   }
                 }
               }
+            },
+            "nativeGuards": {
+              "type": "string",
+              "enum": ["auto", "on", "off"],
+              "description": "Who enforces the two refusals \"only the fetcher's own controllers may use its service account\" and \"created-by cannot change\". auto: the API server's own ValidatingAdmissionPolicy where the cluster has it (Kubernetes 1.30+), so they hold even while Kyverno is stopped, and Kyverno policies on an older cluster. on / off force one or the other."
             },
             "credentialsListConfigMapName": {
               "type": "string",

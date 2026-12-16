@@ -165,12 +165,32 @@ def main():
            '4d. the webhook is called only for a request that names the fetcher service account (so Fail cannot stop any other workload)')
     ve = gs['validations'][0]['expression']
     users = ['system:serviceaccount:kube-system:cronjob-controller', 'system:serviceaccount:kube-system:job-controller', 'system:serviceaccount:kyverno:kyverno-background-controller']
-    expect(all(f'"{u}"' in ve for u in users) and 'object.metadata.name == "marketplace-registry-fetch"' in ve, '4d. allowed: the CronJob and Job controllers, Kyverno\'s background controller, and the fetcher\'s own CronJob name')
+    expect(all(f'"{u}"' in ve for u in users) and 'object.metadata.name == "marketplace-registry-fetch"' in ve and '"system:masters" in request.userInfo.groups' in ve and ve.index('"system:masters"') > ve.index('job-controller'), '4d. allowed: the CronJob and Job controllers, Kyverno\'s background controller, and the fetcher\'s own CronJob only for the deploying identity or system:masters')
     gd2 = pick(render('marketplace.registries.kyverno.serviceAccount.namespace=policy', 'marketplace.registries.kyverno.serviceAccount.name=bg'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
     expect('"system:serviceaccount:policy:bg"' in gd2['spec']['validations'][0]['expression'], '4d. Kyverno\'s controller comes from serviceAccount in values')
     gd3 = pick(render('marketplace.registries.kyverno.fetcherGuard.allowedUsers={u1}'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
     expect('"u1"' in gd3['spec']['validations'][0]['expression'] and 'job-controller' not in gd3['spec']['validations'][0]['expression'], '4d. allowedUsers replaces the list')
     expect(pick(render('marketplace.registries.kyverno.fetcherGuard.enabled=false'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers') is None, '4d. the guard can be turned off')
+    # 4e: where the API server has ValidatingAdmissionPolicy (1.30+) the two refusals are ITS, so they hold with Kyverno stopped; older: Kyverno's
+    G, I = 'marketplace-registry-fetcher-sa-only-its-controllers', 'marketplace-registry-created-by-immutable'
+    expect(pick(docs, 'ValidatingAdmissionPolicy', G) is None and pick(docs, 'ValidatingPolicy', G) is not None and pick(docs, 'ValidatingPolicy', I) is not None,
+           '4e. a cluster without the API (the default of helm template): Kyverno enforces both refusals (the fallback)')
+    nat = render('marketplace.registries.nativeGuards=on', 'marketplace.registries.kyverno.fetcherGuard.deployerUsers={system:serviceaccount:ns:deployer}')
+    ng, ni = pick(nat, 'ValidatingAdmissionPolicy', G), pick(nat, 'ValidatingAdmissionPolicy', I)
+    expect(ng is not None and ni is not None and pick(nat, 'ValidatingPolicy', G) is None and pick(nat, 'ValidatingPolicy', I) is None,
+           '4e. nativeGuards=on: both are ValidatingAdmissionPolicy, and the Kyverno copies are not rendered (one enforcer each)')
+    expect(ng['spec']['failurePolicy'] == 'Fail' and ni['spec']['failurePolicy'] == 'Fail', '4e. both say failurePolicy Fail')
+    expect(all(pick(nat, 'ValidatingAdmissionPolicyBinding', n) and pick(nat, 'ValidatingAdmissionPolicyBinding', n)['spec']['validationActions'] == ['Deny'] for n in (G, I)),
+           '4e. each has a binding that denies')
+    nv = ng['spec']['validations'][0]['expression']
+    expect('system:serviceaccount:ns:deployer' in nv and '"system:masters" in request.userInfo.groups' in nv and 'job-controller' in nv,
+           '4e. the fetcher\'s own CronJob may be created or changed only by the deploying identity (deployerUsers) or system:masters')
+    expect('object.metadata.name == "marketplace-registry-fetch"' in nv and nv.count('object.metadata.name == "marketplace-registry-fetch"') == 1
+           and nv.index('object.metadata.name == "marketplace-registry-fetch"') > nv.index('job-controller'),
+           '4e. the CronJob name alone lets nobody through: it is an AND with the deployer test')
+    expect('variables' not in ng['spec']['matchConditions'][0]['expression'], '4e. the match condition does not read variables (the API server refuses that)')
+    off = render('marketplace.registries.nativeGuards=off')
+    expect(pick(off, 'ValidatingAdmissionPolicy', G) is None and pick(off, 'ValidatingPolicy', G) is not None, '4e. nativeGuards=off keeps the Kyverno policies')
     # 6
     role = pick(docs, 'Role', 'marketplace-registries-kyverno-jobs')
     rb = pick(docs, 'RoleBinding', 'marketplace-registries-kyverno-jobs')

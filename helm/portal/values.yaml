@@ -147,6 +147,12 @@ marketplace:
     # @schema
     listedValue: outcome
     # @schema
+    # description: Who enforces the two refusals "only the fetcher's own controllers may use its service account" and "created-by cannot change". auto: the API server's own ValidatingAdmissionPolicy where the cluster has it (Kubernetes 1.30+), so they hold even while Kyverno is stopped, and Kyverno policies on an older cluster. on / off force one or the other. No schema default.
+    # type: string
+    # enum: [auto, "on", "off"]
+    # @schema
+    nativeGuards: auto
+    # @schema
     # description: The Kyverno policies that start a fetch Job on a create or edit of a registry, and a test fetch.
     # type: object
     # @schema
@@ -175,6 +181,7 @@ marketplace:
       fetcherGuard:
         enabled: true
         allowedUsers: []
+        deployerUsers: []
     # @schema
     # description: Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says.
     # type: array
