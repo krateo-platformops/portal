@@ -13,12 +13,6 @@
         "Button/component-detail-restart": {
           "label": "app.observability.component.restart"
         },
-        "Button/obs-state-back-component": {
-          "label": "app.observability.state.back"
-        },
-        "Button/obs-state-back-trace": {
-          "label": "app.observability.state.back"
-        },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"
         },
@@ -445,12 +439,6 @@
         },
         "Button/obs-slo-hyperdx-link": {
           "label": "app.observability.slo-hyperdx.label"
-        },
-        "Button/obs-state-back-component": {
-          "label": "app.observability.state.back"
-        },
-        "Button/obs-state-back-trace": {
-          "label": "app.observability.state.back"
         },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"

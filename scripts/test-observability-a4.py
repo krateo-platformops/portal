@@ -883,8 +883,8 @@ def check_surface_states(c, docs):
     expect(f, 'trace: the page shows the state instead of the grid', (items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), items(c, 'Flex', 'page-trace-detail', badid, {'traceId': 'x'}), items(c, 'Flex', 'page-trace-detail', down, {'traceId': tid})), (['obs-trace-missing', 'obs-state-actions-trace'], ['obs-trace-invalid', 'obs-state-actions-trace'], ['obs-trace-unavailable', 'obs-state-actions-trace']))
     # the actions rows
     expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko'])
-    expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-back-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])
-    expect(f, 'trace actions', static_items(c, 'Flex', 'obs-state-actions-trace'), ['obs-state-retry-trace', 'obs-state-back-trace', 'obs-state-incidents-trace', 'trace-detail-ask-agentiko'])
+    expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])
+    expect(f, 'trace actions', static_items(c, 'Flex', 'obs-state-actions-trace'), ['obs-state-retry-trace', 'obs-state-incidents-trace', 'trace-detail-ask-agentiko'])
     for k, ra in (('slos', 'obs-slo'), ('component', 'component-detail'), ('trace', 'obs-trace-detail')):
         rb = c.get('Button', f'obs-state-retry-{k}')['spec']
         expect(f, f'retry on {k} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))

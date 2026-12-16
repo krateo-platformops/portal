@@ -746,9 +746,9 @@ def check_tab_and_route_are_wired(c):
         if 'traceId' not in (doc['spec'].get('keyExtras') or []):
             p.append(f'{doc["kind"]} {name} is on /observability/traces/{{traceId}} without keyExtras traceId')
         todo += [r['name'] for r in (doc['spec'].get('resourcesRefs') or {}).get('items') or []]
-    # The ten drawn since installer#404, the header's "Ask Agentiko", and the seven of the failed states (OBS-2: the
-    # invalid, missing and unavailable Results, and the four buttons they offer).
-    expect(p, 'widgets the trace route reaches', len(seen), 18)
+    # The ten drawn since installer#404, the header's "Ask Agentiko", and the six of the failed states (OBS-2: the
+    # invalid, missing and unavailable Results, and the three buttons they offer; the breadcrumb is the way back).
+    expect(p, 'widgets the trace route reaches', len(seen), 17)
     expect(p, 'the Ask button is one of them', 'trace-detail-ask-agentiko' in seen, True)
     for kind, name in NEW_WIDGETS:
         if name.startswith(('obs-traces-', 'obs-tab-traces', 'obs-sec-traces')):
