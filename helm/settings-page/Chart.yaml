@@ -23,9 +23,13 @@ annotations:
   # ColorPicker's `placeholder` (1.8.137). Installer's check-chart-requires-floors refuses a pin below it;
   # lint-pinned-crds checks it still holds.
   # The Users row Delete asks for the person's name typed (`confirmation.typeToConfirm`) and fills the row's fields into its words (`${user}`): frontend-crds >= 1.8.214 (FE-S1, frontend #1106).
-  # Disable / Enable sign-in patch `spec.disabled` of the basic User (authn#202). It needs the authn release that carries the field; on an older authn the apiserver
-  # prunes it and the row does not change. Floor: authn 0.69.0 (the release of #202; a disabled account's sign-in is then refused with cause UserDisabled, which the sign-in page maps). Row controls drawn disabled with a reason
-  # (`disabledWhenKey`, `disabledReason`) are frontend FE-S2 (frontend #1119), in 1.8.214.
+  # Row controls drawn disabled with a reason (`disabledWhenKey`, `disabledReason`) are frontend FE-S2 (frontend #1119), in 1.8.214.
+  # Disable / Enable sign-in patch `spec.disabled` of the basic User, which is in authn and authn-crds 0.69.0 (authn#205). Installer's floors check
+  # names the components `authn` and `authn-crd` (singular, as installer names them).
+  krateo.io/requires-authn: ">= 0.69.0"
+  krateo.io/requires-authn-crd: ">= 0.69.0"
+  krateo.io/requires-authn-crd-reason: "the User CRD of authn-crds 0.69.0 has spec.disabled; an older one prunes it when the patch is applied, so Disable would report success with no effect"
+  krateo.io/requires-authn-reason: "patches spec.disabled on users.basic.authn.krateo.io (authn 0.69.0, authn#205); on an older authn-crd the field is pruned silently and Disable would report success with no effect; Disable sends the person's next sign-in a 403 UserDisabled, and sessions already issued stay valid until they expire"
   krateo.io/requires-frontend-crd: ">= 1.8.214"
   # 1.8.191 is the frontend that ships the app.settings.* catalog entries (frontend PR feat/i18n-batch-a-catalog): the `*Key` siblings
   # this chart carries name them, and a frontend without them shows the English literal. It also draws a labelled `oneOf` whose options

@@ -145,7 +145,7 @@ spec:
         {{/* Disable / Enable sign-in: one reversible field on the User CR (authn#202, `spec.disabled`). A disabled
              account is refused NEW sign-ins; sessions already open run until they expire, and the password and
              the access grants are kept. On an authn that predates the field the apiserver prunes it and the row
-             does not change, so the page never claims a state the account does not have. */}}
+             does not change (the row keeps its tag, the list is the truth; the success toast cannot tell, which is why Chart.yaml declares the authn and authn-crd floors). */}}
         - id: disable-user
           type: rest
           resourceRefId: patch-user
