@@ -142,6 +142,10 @@
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.stage-2-confirm-ok",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.stage-2-confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.stage-2-saved",
+      "buttonConfig.primary.label": [
+        "app.blueprint-onboarding.expose.stage-2-add-tenants",
+        "app.blueprint-onboarding.expose.stage-2-enable"
+      ],
       "notice": "app.blueprint-onboarding.expose.stage-2-notice",
       "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
     },

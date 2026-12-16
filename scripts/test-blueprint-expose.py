@@ -242,8 +242,8 @@ def main():
     check('from stage 1 there is nothing to keep', submit(['x', 'y'], state(rollout=PASSED)), 'x,y')
     check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
     act2 = form['spec']['widgetData']['actions']['rest'][0]
-    check('form: the label says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
-          ('Enable Stage 2', 'Add tenants'))
+    check('form: the label key says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.labelKey'), tpl(form, s2, 'buttonConfig.primary.labelKey')),
+          ('app.blueprint-onboarding.expose.stage-2-enable', 'app.blueprint-onboarding.expose.stage-2-add-tenants'))
     conf2 = act2.get('confirmation', {})
     check('Stage 2 always asks (never confirmAgentOnly)', 'confirmAgentOnly' in act2, False)
     check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), 'changes' in conf2, 'cannot withdraw' in conf2.get('message', '')),

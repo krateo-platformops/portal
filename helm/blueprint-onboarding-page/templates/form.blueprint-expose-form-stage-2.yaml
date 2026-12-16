@@ -24,6 +24,7 @@ spec:
     buttonConfig:
       primary:
         label: Enable Stage 2
+        labelKey: app.blueprint-onboarding.expose.stage-2-enable
     stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","titleKey":"app.blueprint-onboarding.expose-fields.tenants-title","items":{"type":"string"}}}}'
     autocomplete:
     - name: tenants
@@ -58,8 +59,8 @@ spec:
     expression: '${ { tenants: (.tenants // []) } }'
   - forPath: actions.rest[0].confirmation.alert
     expression: '${ (.tenants // []) as $t | if ($t | length) == 0 then { type: "info", message: "No tenant is on the list yet.", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-none" } else { type: "info", message: "Already on the list:", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-list", items: (($t[0:5] | map({ label: . })) + (if ($t | length) > 5 then [ { label: ("and " + (($t | length) - 5 | tostring) + " more") } ] else [] end)) } end }'
-  - forPath: buttonConfig.primary.label
-    expression: '${ if .stage >= 2 then "Add tenants" else "Enable Stage 2" end }'
+  - forPath: buttonConfig.primary.labelKey
+    expression: '${ if .stage >= 2 then "app.blueprint-onboarding.expose.stage-2-add-tenants" else "app.blueprint-onboarding.expose.stage-2-enable" end }'
   - forPath: actions.rest[0].payloadToOverride
     expression: '${ [ { name: ("data[\"" + .name + ".stage\"]"), value: "selected" }, { name: ("data[\"" + .name + ".tenants\"]"), value: ("${ ((" + ((.tenants // []) | tojson) + " + (.json.tenants // [])) | unique | join(\",\")) }") } ] }'
   resourcesRefs:
