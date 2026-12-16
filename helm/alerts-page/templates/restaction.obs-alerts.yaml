@@ -275,6 +275,8 @@ spec:
         topIncidents: (if $incidentsFailed then [] else $topIncidents end),
         incidentsFailed: $incidentsFailed,
         failed: $failed,
+        cardTitle: (if $failed then "" else "Alerts" end),
+        cardTitleKey: (if $failed then "" else "app.alerts.cards.list" end),
         emptyKey: (if $failed then (if $readSlug == "denied" then "app.alerts.empty.read-denied" else "app.alerts.empty.read-failed" end) else "" end),
         readError: $err,
         readCause: $readCause,

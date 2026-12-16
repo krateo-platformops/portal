@@ -136,6 +136,12 @@ def check_figures():
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
             ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+    # A failed read leaves the list card holding one sentence: the card's heading would repeat the page's title, so it is empty; otherwise it is "Alerts".
+    failed = tbi.resolve(CH, 'obs-alerts', {'alerts': 'ERROR', 'incidents': 'ERROR'}, {})
+    card = lambda o: tbi.resolved_widget(CH, 'Card', 'alerts-list-card', o, {}, 'card')['spec']['widgetData']
+    expect(f, 'the list card: no heading when the read failed, "Alerts" otherwise',
+           ((card(failed).get('title'), card(failed).get('titleKey')), (card(out).get('title'), card(out).get('titleKey'))),
+           (('', ''), ('Alerts', 'app.alerts.cards.list')))
     # One unresolved incident per alert: the figure and its second line would say the same number twice, so there is no second line.
     one = resolve({}, incidents=[incident('r1', 'reconcile-errors', 'Open'), incident('c1', 'cert-expiry', 'Open')])
     tile = next(x for x in one['stats'] if x['title'] == 'With unresolved incidents')

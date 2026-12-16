@@ -3,6 +3,9 @@
     "Alert/alert-detail-analysis-warning title",
     "Alert/alert-detail-signal-note description",
     "Alert/alert-detail-signal-note title",
+    "Card/alerts-list-card title",
+    "Paragraph/alert-detail-signal-failed-text text",
+    "Paragraph/alert-detail-signal-failed-title text",
     "Paragraph/alerts-empty text"
   ],
   "emitted": {
@@ -88,6 +91,7 @@
     ],
     "RESTAction/obs-alerts": [
       "app.alerts.cards.foot",
+      "app.alerts.cards.list",
       "app.alerts.cards.range-24h",
       "app.alerts.cards.range-30d",
       "app.alerts.cards.range-7d",
@@ -204,7 +208,9 @@
       "title": "app.alerts.cards.incident-trend"
     },
     "Card/alerts-list-card": {
-      "title": "app.alerts.cards.list"
+      "title": [
+        "app.alerts.cards.list"
+      ]
     },
     "Card/alerts-top-incidents-card": {
       "extra": [
@@ -268,6 +274,12 @@
     },
     "Paragraph/alert-detail-console-no-url": {
       "text": "app.alerts.detail.console-no-url"
+    },
+    "Paragraph/alert-detail-signal-failed-text": {
+      "text": []
+    },
+    "Paragraph/alert-detail-signal-failed-title": {
+      "text": []
     },
     "Paragraph/alerts-empty": {
       "text": []

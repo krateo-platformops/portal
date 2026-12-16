@@ -169,10 +169,10 @@ def main():
         f.append(f'the note titles: {keys}')
     if (got['failed']['noteTitle'], got['failed']['noteText']) != ('The chart can’t be shown right now', 'The signal could not be read.'):
         f.append(f'the failed note: {got["failed"]["noteTitle"]!r}, {got["failed"]["noteText"]!r}')
-    # A Retry is offered under the note only for a failed read, and reads the same RESTAction again (a GET).
-    if [i['resourceRefId'] for i in jq(items, {'available': False, 'reason': 'failed'})] != ['alert-detail-signal-note', 'alert-detail-signal-retry'] or \
+    # A failed read is ONE line with Retry beside it (no warning box inside the card); any other reason keeps the note. Retry reads the same RESTAction again (a GET).
+    if [i['resourceRefId'] for i in jq(items, {'available': False, 'reason': 'failed'})] != ['alert-detail-signal-failed'] or \
             [i['resourceRefId'] for i in jq(items, {'available': False, 'reason': 'metric'})] != ['alert-detail-signal-note']:
-        f.append('the Retry is not offered exactly on a failed read')
+        f.append('a failed read is not one line with Retry, or another reason lost its note')
     rt = get(docs, 'Button', 'alert-detail-signal-retry')['spec']
     act = rt['widgetData']['actions']['rest'][0]
     ref = next(r for r in rt['resourcesRefs']['items'] if r['id'] == act['resourceRefId'])
