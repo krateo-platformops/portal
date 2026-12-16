@@ -163,9 +163,9 @@ spec:
       rowVariant: card
       primaryText: '{title}'
       secondaryText: '{tag}'
-      subPrimaryText: '{meta}'
+      subPrimaryText: '{detail}'
       description: '{body}'
-      subSecondaryText: '{page}'
+      subSecondaryText: '{text}'
       cardCta: '{cardCta}'
       navigateTo: '{href}'
       {{/* A Down cluster's card carries one action more: Edit credentials, the cluster page's own form in a drawer, for the target the row names (editNs, editName). A row without
@@ -238,7 +238,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.needs.rows // [])[] | [ {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title}, {valueKey:"state",kind:"tag",stringValue:.stateLabel,color:({fault:"red",warning:"orange",todo:"blue"}[.state] // "gray")}, {valueKey:"page",kind:"jsonSchemaType",type:"string",stringValue:.page}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:.meta}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:.href} ] ] }'
+    expression: '${ def k($key; $params): (if ($key // "") != "" then { stringValueKey: $key, stringValueParams: ($params // {}) } else {} end); [ (.needs.rows // [])[] | [ ({valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title} + k(.titleKey; .titleParams)), ({valueKey:"state",kind:"tag",stringValue:.stateLabel,color:({fault:"red",warning:"orange",todo:"blue"}[.state] // "gray")} + k({fault:"app.dashboard.needs.state-fault",warning:"app.dashboard.needs.state-warning",todo:"app.dashboard.needs.state-todo"}[.state]; {})), ({valueKey:"page",kind:"jsonSchemaType",type:"string",stringValue:.page} + k(.textKey; .textParams)), ({valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:.detail} + k(.detailKey; .detailParams)), {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:.href} ] ] }'
   resourcesRefs:
     items: []
 ---
