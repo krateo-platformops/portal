@@ -159,6 +159,8 @@ check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-car
 dg = {'defaultGuide': {'items': [{'who': 'w', 'whoKey': 'wk', 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
 st = resolved('Steps', 'dashboard-guide-default-steps', dg)
 check('the steps are drawn as bars, the current one is the first not done', (st['variant'], st['current'], [i['status'] for i in st['items']]), ('bars', 1, ['finish', 'process', 'wait', 'wait']))
+check('the Steps widget is given who and its key (the shared message), and no eyebrow of ours: the actor is drawn between "Step N" and "Now"',
+      ([(i.get('who'), i.get('whoKey')) for i in st['items']][:2], any('eyebrow' in i for i in st['items'])), ([('w', 'wk'), ('w', 'wk')], False))
 check('heading and paragraph take their key from the phase', (resolved('Paragraph', 'dashboard-guide-heading', {'defaultGuide': {'titleKey': 'app.dashboard.guide-default.title-ready'}})['textKey'],
                                                             resolved('Paragraph', 'dashboard-guide-intro', {'defaultGuide': {}})['textKey']),
       ('app.dashboard.guide-default.title-ready', 'app.dashboard.guide-default.intro-first'))
