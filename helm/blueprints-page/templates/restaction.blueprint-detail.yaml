@@ -627,7 +627,7 @@ spec:
         evidence: { show: ($recState != "unreadable" or $certified), rows: (if $recState == "unreadable" then ($krateoRows + [ $evidenceRows[-1] ]) else $evidenceRows end), level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
         digest: (if $cd != "" then $cd else "" end),
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
-        rollup: { show: ($compsError == "" and $nComps > 0), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
+        rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then "unread" elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
                   labelKey: "app.blueprints.detail.rollup-label", label: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"),
                   labelParams: { ready: $nReady, other: ($nComps - $nReady) } },

@@ -156,7 +156,7 @@ def main():
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
     check('compositions card: the bar leads when there are compositions', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
           ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
-    check('compositions card: no bar for none', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions'])
+    check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
     # --- the roll-up caption: the catalog message `rollup-label` ("{ready} Ready, {other} not ready") must be given both numbers ---

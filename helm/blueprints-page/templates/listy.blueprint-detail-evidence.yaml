@@ -19,7 +19,6 @@ spec:
       secondaryText: '{label}'
       secondaryTextAsTag: true
       subPrimaryText: '{detail}'
-      subSecondaryText: '{source}'
       color:
         value: '{color}'
         map:
