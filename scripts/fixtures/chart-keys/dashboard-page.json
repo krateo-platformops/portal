@@ -139,9 +139,6 @@
       ],
       "title": "app.dashboard.recent.title"
     },
-    "Card/dashboard-scope": {
-      "title": "app.dashboard.first-visit.scope-title"
-    },
     "Card/dashboard-tenants-card": {
       "extra": "app.dashboard.tenants.summary",
       "title": "app.dashboard.tenants.title",
