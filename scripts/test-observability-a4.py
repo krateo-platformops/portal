@@ -307,10 +307,11 @@ def check_recon_layout(c, on):
            ['obs-perf-stat-row', 'obs-reconcile-phases'])
     # The strip's tile counts the whole platform, NotReady only; on the Reconciliation tab it links nowhere (it would open the page you are on).
     _, _, here = recon_out(on, extras={'tab': 'Reconciliation'})
+    _, _, first = recon_out(on)
     _, _, elsewhere = recon_out(on, extras={'tab': 'Telemetry'})
     expect(f, 'the health tile links to Reconciliation from other tabs only',
-           (here['health']['route'], here['health']['detailKey'], elsewhere['health']['route'] != '', elsewhere['health']['detailKey']),
-           ('', 'app.observability.health.compositions-detail-here', True, 'app.observability.health.compositions-detail'))
+           (here['health']['route'], first['health']['route'], here['health']['detailKey'], elsewhere['health']['route'] != '', elsewhere['health']['detailKey']),
+           ('', '', 'app.observability.health.compositions-detail-here', True, 'app.observability.health.compositions-detail'))
     expect(f, 'by state, as /compositions\' donut', wd(on, 'PieChart', 'obs-recon-by-state', out)['data'],
            [{'state': 'NotReady', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
             {'state': 'Pending', 'count': 1}, {'state': 'Ready', 'count': 2}])

@@ -173,7 +173,7 @@ spec:
     | ((.projects // "") | tostring | split(",") | map(select(. != ""))) as $projects
     | ((($in.status // "") | tostring | ascii_downcase) | if . == "" then "all" else . end) as $sel
     | ((($in.view // "") | tostring) == "table") as $tableView
-    | ((($in.tab // "") | tostring) == "Reconciliation") as $onRecon
+    | ((($in.tab // "") | tostring) as $t | $t == "Reconciliation" or $t == "") as $onRecon
     # THE TRACES. Read only when the step answered with an object and no error.
     {{- /* `last` and `lastError` are the dict keys of the last-reconcile stage, rendered only under
            reconcileTracing. With tracing off there is no such stage, so the RESTAction must not read
@@ -274,7 +274,7 @@ spec:
        else "" end) as $traceNote
     | {
         tracing: $tracing,
-        {{/* The page's health strip: the compositions that are NotReady (the design's "Compositions not ready"), of all, opening the Reconciliation tab on that state. */}}
+        {{/* The page's health strip (no tab in the URL is the first tab, Reconciliation): the compositions that are NotReady (the design's "Compositions not ready"), of all, opening the Reconciliation tab on that state. */}}
         health: ({ title: "Compositions not ready", titleKey: "app.observability.health.compositions-title" }
                  + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: stateRoute("all") }
                     else ({ value: ($tc.failed | tostring) } + (if $onRecon then { detail: ("of " + ($tc.all | tostring) + " · not ready only"), detailKey: "app.observability.health.compositions-detail-here", route: "" }
