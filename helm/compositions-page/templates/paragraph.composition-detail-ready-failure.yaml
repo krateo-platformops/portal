@@ -15,7 +15,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    {{/* The platform's message in the same code box as the install error, with "Last error, verbatim" above it (the card adds the label): one look for both. The tone stays: red for Ready=False, grey for an Unknown. */}}
     type: secondary
+    code: true
   widgetDataTemplate:
     - forPath: text
       expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} (.detail // {}) | readyFailureLine }'

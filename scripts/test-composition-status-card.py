@@ -140,8 +140,8 @@ def main():
     check('Ready=True, Synced=True: nothing to say', run(why, comp(ready('True', 'Available'), {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'})), '')
     check('a failing Ready says its own message, not the Synced one', run(why, comp(ready('False', 'Unavailable', 'a child failed'), synced(UPDMSG))), 'a child failed')
     sync_card = dict(comp(ready('True', 'Available'), synced(UPDMSG)), rollout={'phase': 'ready'}, failure={'sentence': 'Wait: the pass is retried.', 'condition': {'type': 'Synced'}}, cluster={'name': ''})
-    check('the card lists What you can do for a failed change on a Ready composition', [i['resourceRefId'] for i in run(items, sync_card) if i['resourceRefId'] in ('composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')],
-          ['composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure'])
+    check('the card labels the message (Last error, verbatim), then lists What you can do for a failed change on a Ready composition', [i['resourceRefId'] for i in run(items, sync_card) if i['resourceRefId'] in ('composition-detail-install-error-label', 'composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')],
+          ['composition-detail-install-error-label', 'composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure'])
     ok_card = dict(comp(ready('True', 'Available')), rollout={'phase': 'ready'}, failure=None, cluster={'name': ''})
     check('control: a healthy Ready composition lists neither', [i['resourceRefId'] for i in run(items, ok_card) if i['resourceRefId'] in ('composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')], [])
     check('the chart error already printed by the install-recovery line is not said twice',
@@ -149,8 +149,8 @@ def main():
     listed = lambda d: [i['resourceRefId'] for i in run(items, d)]
     local = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': ''})
     remote = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': 'prod-eu', 'hub': False})
-    check('a failed local composition lists the reason under the verdict', listed(local)[:2], ['composition-detail-status-verdict', 'composition-detail-ready-failure'])
-    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[0], 'composition-detail-ready-failure')
+    check('a failed local composition lists the reason under the verdict', listed(local)[:3], ['composition-detail-status-verdict', 'composition-detail-install-error-label', 'composition-detail-ready-failure'])
+    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[:2], ['composition-detail-install-error-label', 'composition-detail-ready-failure'])
     check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
