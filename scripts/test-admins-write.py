@@ -111,12 +111,15 @@ def check_exemptions(writes):
     import copy
     f = []
     page = ar.render('access-requests-page')
-    for table, item, plural in (('access-requests-waiting', 'decide-access-request', 'accessrequests'),
-                                ('agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
+    for kind, table, item, plural in (('Button', 'access-request-review-approve', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-new-trial', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-standard', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Table', 'agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
         label = f'{table}: '
         if ('identity.krateo.io', plural) in writes:
             f.append(f'{label}the exempt decision write (patch identity.krateo.io/{plural}) is derived into the admins-write role')
-        w = next(d for d in page if d['kind'] == 'Table' and d['metadata']['name'] == table)
+        w = next(d for d in page if d['kind'] == kind and d['metadata']['name'] == table)
         ids = [i['id'] for i in aw._items(w)]
         if ids != [item] or aw.exemption_of(w, ids)[0] != {item} or aw.exemption_of(w, ids)[2]:
             f.append(f'{label}the page chart\'s exemption is not honoured as declared: items={ids}')
