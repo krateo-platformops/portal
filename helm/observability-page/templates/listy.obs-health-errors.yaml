@@ -1,0 +1,31 @@
+{{/* Platform health strip, one tile: Error lines in the range, opening the Telemetry tab.
+     The tile is the RESTAction's own `health` object (title, value, detail, colour, route, each text with its catalog key), so this
+     Listy decides nothing: a failed read is an orange "could not be read" tile, never a 0. Colour only on an exception (portal.tileDefs). */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-health-errors
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-error-log-digest
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: statistic
+      primaryText: '{title}'
+      secondaryText: '{value}'
+      subPrimaryText: '{detail}'
+      navigateTo: '{route}'
+      color:
+        value: '{color}'
+      highlight: '{highlight}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ if .health then [ .health ] else [] end }'
+  resourcesRefs:
+    items: []

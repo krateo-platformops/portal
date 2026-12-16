@@ -17,14 +17,14 @@ spec:
     titleKey: app.alerts.cards.top-incidents
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: in the selected range
     allowedResources:
     - listies
     items:
     - resourceRefId: alerts-top-incidents
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ "in " + (.rangeText // "the last 7 days") }'
+  - forPath: extraKey
+    expression: '${ .rangeKey // "app.alerts.cards.range-7d" }'
   resourcesRefs:
     items:
     - id: alerts-top-incidents
