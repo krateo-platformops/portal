@@ -116,6 +116,11 @@
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
     ],
+    "Table/table-composition-detail-relations columns": [
+      "app.compositions.status.title",
+      "app.compositions.table.column-kind",
+      "app.compositions.table.column-name"
+    ],
     "Table/table-composition-detail-values dataSource": [
       "app.compositions.values.changed",
       "app.compositions.values.empty",
