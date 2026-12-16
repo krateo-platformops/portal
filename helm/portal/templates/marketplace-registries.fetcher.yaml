@@ -138,6 +138,9 @@ spec:
       backoffLimit: 1
       ttlSecondsAfterFinished: 86400
       template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: marketplace-registry-fetch
         spec:
           serviceAccountName: marketplace-registry-fetcher
           restartPolicy: Never
@@ -164,11 +167,66 @@ spec:
             configMap: {name: marketplace-registry-fetcher-script}
           - name: tmp
             emptyDir: {}
+---
+{{/* The fetcher fetches an address a person typed. Its pods may not reach the link-local range (the cloud metadata address, 169.254.169.254), */}}
+{{/* nor any range the install lists in blockedCidrs. DNS (port 53) goes to any address, because a node-local DNS cache is itself link-local. */}}
+{{/* Everything else is open: the Kubernetes API (results are written there) and a registry that runs inside the cluster. Both the CronJob's */}}
+{{/* pods and the Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: marketplace-registry-fetch
+  policyTypes: [Egress]
+  egress:
+  - ports:
+    - {port: 53, protocol: UDP}
+    - {port: 53, protocol: TCP}
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 169.254.0.0/16
+        {{- range ($r.blockedCidrs | default list) }}
+        - {{ . | quote }}
+        {{- end }}
+    - ipBlock:
+        cidr: ::/0
+        except:
+        - fe80::/10
 {{- if (($r.kyverno | default dict).enabled) }}
 ---
-{{/* Kyverno's background controller creates the Jobs, so it needs `create jobs`. Kyverno takes its RBAC only by ClusterRole aggregation, so */}}
-{{/* this grant is cluster-wide: the background controller may create, update and delete Jobs in EVERY namespace, not only this release's. */}}
-{{/* What bounds WHICH Jobs it makes is the GeneratingPolicy's own match (a MarketplaceRegistry or RegistryProbe of this namespace). */}}
+{{/* Kyverno's background controller creates the Jobs. It gets get, list, create and patch on Jobs in THIS namespace only, by a Role and a */}}
+{{/* RoleBinding to its ServiceAccount (marketplace.registries.kyverno.serviceAccount), not by the cluster-wide aggregated ClusterRole. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: marketplace-registries-kyverno-jobs
+  namespace: {{ $ns }}
+rules:
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: marketplace-registries-kyverno-jobs
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: marketplace-registries-kyverno-jobs
+subjects:
+- kind: ServiceAccount
+  name: {{ (($r.kyverno).serviceAccount).name | default "kyverno-background-controller" | quote }}
+  namespace: {{ (($r.kyverno).serviceAccount).namespace | default "kyverno" | quote }}
+---
+{{/* Kyverno's informers read the two kinds, which only the aggregated ClusterRole can grant (read verbs, nothing on Jobs). */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -176,9 +234,6 @@ metadata:
   labels:
     rbac.kyverno.io/aggregate-to-background-controller: "true"
 rules:
-- apiGroups: [batch]
-  resources: [jobs]
-  verbs: [get, list, watch, create, update, patch, delete]
 - apiGroups: [marketplace.krateo.io]
   resources: [marketplaceregistries, registryprobes]
   verbs: [get, list, watch]
@@ -228,8 +283,8 @@ metadata:
     policies.kyverno.io/title: Stamp who added a Marketplace registry
     policies.kyverno.io/description: >-
       Sets the annotation marketplace.krateo.io/created-by on a new MarketplaceRegistry to the authenticated user of the request,
-      replacing any value the object carried. On an UPDATE it puts back the value the stored object had (or leaves none), so an edit can
-      neither take over nor erase who added the registry.
+      replacing any value the object carried. On an UPDATE it puts back the value the stored object had, and removes one that was typed
+      when the stored object had none, so an edit can neither take over, change nor erase who added the registry.
 spec:
   matchConstraints:
     resourceRules:
@@ -250,12 +305,22 @@ spec:
                     : {})
             }
           }
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          request.operation == "UPDATE"
+          && !(has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations)
+          && has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
+            ? [JSONPatch{op: "remove", path: "/metadata/annotations/marketplace.krateo.io~1created-by"}]
+            : []
 {{- range $kind := list "registry" "probe" }}
 ---
 {{- $isReg := eq $kind "registry" }}
 {{/* A Job per create or UPDATE of the spec: the Job's name carries the object's generation, which only a spec change moves (the */}}
-{{/* fetcher writes status, which does not), so one Job runs per change and a Job that has not yet been cleaned up is not made */}}
-{{/* twice. synchronize is OFF: a finished Job must not be put back. */}}
+{{/* fetcher writes status, which does not), and the first 8 characters of its uid, so a registry deleted and added again within the */}}
+{{/* Job's hour is fetched at once. The Job is applied only if none of that name exists: an UPDATE that does not change the spec (an */}}
+{{/* annotation, or a new image after an upgrade) must not patch a Job whose pod template is immutable. synchronize is OFF: a */}}
+{{/* finished Job must not be put back. */}}
 apiVersion: policies.kyverno.io/v1
 kind: GeneratingPolicy
 metadata:
@@ -284,10 +349,13 @@ spec:
   variables:
     - name: jobname
       expression: >-
-        "registry-{{ $kind }}-" + string(object.metadata.name) + "-" + string(object.metadata.generation)
+        "registry-{{ $kind }}-" + string(object.metadata.name) + "-" + string(object.metadata.generation) + "-" + string(object.metadata.uid).substring(0, 8)
+    - name: exists
+      expression: >-
+        resource.List("batch/v1", "jobs", "{{ $ns }}").items.exists(j, j.metadata.name == variables.jobname)
     - name: job
       expression: >-
-        [
+        variables.exists ? [] : [
           {
             "apiVersion": dyn("batch/v1"),
             "kind": dyn("Job"),
@@ -300,13 +368,14 @@ spec:
               "backoffLimit": dyn(1),
               "ttlSecondsAfterFinished": dyn(3600),
               "template": dyn({
+                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("marketplace-registry-fetch")})}),
                 "spec": dyn({
                   "serviceAccountName": dyn("marketplace-registry-fetcher"),
                   "restartPolicy": dyn("Never"),
                   "securityContext": dyn({"runAsNonRoot": dyn(true), "runAsUser": dyn(65532), "seccompProfile": dyn({"type": dyn("RuntimeDefault")})}),
                   "containers": dyn([{
                     "name": dyn("fetch"),
-                    "image": dyn("{{ $image }}"),
+                    "image": dyn({{ $image | quote }}),
                     "command": dyn(["/bin/sh", "/scripts/registry-fetch.sh"]),
                     "env": dyn([
                       {"name": dyn("MODE"), "value": dyn("{{ if $isReg }}one{{ else }}probe{{ end }}")},

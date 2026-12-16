@@ -50,6 +50,9 @@ spec:
         openAPIV3Schema:
           type: object
           required: [spec]
+          x-kubernetes-validations:
+            - rule: self.metadata.name.size() <= 30
+              message: The name is at most 30 characters (a fetch Job is named after it and a Job name is at most 63).
           properties:
             spec:
               type: object
@@ -135,6 +138,9 @@ spec:
         openAPIV3Schema:
           type: object
           required: [spec]
+          x-kubernetes-validations:
+            - rule: self.metadata.name.size() <= 30
+              message: The name is at most 30 characters (a fetch Job is named after it and a Job name is at most 63).
           properties:
             spec:
               type: object

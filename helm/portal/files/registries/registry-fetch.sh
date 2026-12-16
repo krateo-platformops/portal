@@ -124,7 +124,7 @@ fetch() {
     fi
     proto='=https' redir='=https'   # credentials never travel over http, nor follow a redirect to it
   fi
-  set -- -sS -L --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
+  set -- -sS -g -L --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
   [ -f "$WORK/ca.pem" ] && set -- "$@" --cacert "$WORK/ca.pem"
   if ! code=$(curl "$@" "${url%/}/index.yaml" 2> "$WORK/err"); then
     FETCH_REASON=Unreachable

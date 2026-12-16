@@ -214,6 +214,14 @@ def check_probe_states():
     expect(f, 'but not for a probe that is not on file', save(tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal(False)}, {'name': 'nope'}))['disabled'], True)
     expect(f, 'a tested success says it is fetched now', (save(o)['actions']['rest'][0]['successMessage'], save(o)['actions']['rest'][0]['successMessageKey']),
            ('Registry added. It is fetched now.', 'app.settings.registries.saved'))
+    def names_line(**kw):
+        out_n = probe_out(probe('ok', phase='Succeeded', observedGeneration=2, **kw))
+        wd = tbi.resolved_widget(CHART, 'Paragraph', 'registry-test-listed', out_n, {'name': 'probe-x7k2q'}, 'registry-test-listed')['spec']['widgetData']
+        return wd['text'], wd['textKey'], wd['textParams']
+    expect(f, 'the chart names carry their label, by key with their names', names_line(listedCount=2, listed=['a', 'b']),
+           ('Charts that would be listed: a, b', 'app.settings.registries.test-listed-names', {'names': 'a, b', 'more': '0'}))
+    expect(f, 'more than the 20 the status keeps says how many more', names_line(listedCount=23, listed=['a', 'b']),
+           ('Charts that would be listed: a, b and 21 more', 'app.settings.registries.test-listed-names-more', {'names': 'a, b', 'more': '21'}))
     facts_d = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'facts date')['spec']['widgetData']['items']
     expect(f, 'the index date is a date, not a raw timestamp', [(i.get('value'), i.get('format')) for i in facts_d if i['labelKey'].endswith('test-index-dated')], [('2026-12-12T09:14:00Z', 'date')])
     facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'registry-test-facts')['spec']['widgetData']['items']

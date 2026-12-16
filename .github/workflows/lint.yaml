@@ -98,6 +98,10 @@ jobs:
       - name: registry fetcher script
         run: python3 scripts/test-registry-fetch.py
 
+      # The fetcher's Kyverno policies, network fence and grants, rendered with helm (the CEL itself is proved on kind in the PR).
+      - name: registry fetcher Kyverno parts
+        run: python3 scripts/test-registry-kyverno.py
+
       # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
       - name: registries catalog read
         run: python3 scripts/test-registries-catalog.py

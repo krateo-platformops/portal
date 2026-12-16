@@ -139,8 +139,17 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
+  {{/* The names carry their own label. The status keeps the first 20, so a longer list says how many more there are. */}}
   - forPath: text
-    expression: '${ if .state == "succeeded" and (.listed | length) > 0 then (.listed | join(", ")) else "" end }'
+    expression: >
+      ${ if .state != "succeeded" or (.listed | length) == 0 then ""
+         elif (.listedCount - (.listed | length)) > 0 then "Charts that would be listed: " + (.listed | join(", ")) + " and " + ((.listedCount - (.listed | length)) | tostring) + " more"
+         else "Charts that would be listed: " + (.listed | join(", ")) end }
+  - forPath: textKey
+    expression: '${ .listedKey }'
+  - forPath: textParams
+    expression: >
+      ${ { names: (.listed | join(", ")), more: ((.listedCount - (.listed | length)) | tostring) } }
   resourcesRefs:
     items: []
 ---

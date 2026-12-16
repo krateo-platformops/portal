@@ -3,6 +3,7 @@
   "dataKeys": [
     "Alert/registry-test-alert title",
     "Button/registry-save actions.rest[0].successMessage",
+    "Paragraph/registry-test-listed text",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
@@ -38,6 +39,8 @@
       "app.settings.registries.fail-unreachable",
       "app.settings.registries.saved",
       "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-listed-names",
+      "app.settings.registries.test-listed-names-more",
       "app.settings.registries.test-ok",
       "app.settings.registries.test-unavailable",
       "app.settings.registries.test-waiting"
@@ -293,6 +296,9 @@
     "PageHeader/settings-user-create-page-header": {
       "subtitle": "app.settings.user-create.subtitle",
       "title": "app.settings.users.add"
+    },
+    "Paragraph/registry-test-listed": {
+      "text": []
     },
     "Paragraph/settings-language-intro": {
       "text": [

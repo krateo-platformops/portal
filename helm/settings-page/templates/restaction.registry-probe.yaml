@@ -76,6 +76,7 @@ spec:
         notListedCount: ($s.notListedCount // 0),
         clashes: ($s.clashes // []),
         listed: ($s.listed // []) }
+    | . + { listedKey: (if (.listedCount - (.listed | length)) > 0 then "app.settings.registries.test-listed-names-more" else "app.settings.registries.test-listed-names" end) }
     | . + { messageKey: (if .state == "failed"
                          then ({ Unauthorized: "app.settings.registries.fail-refused", Forbidden: "app.settings.registries.fail-refused",
                                  NotFound: "app.settings.registries.fail-no-index", NotAnIndex: "app.settings.registries.fail-no-index",

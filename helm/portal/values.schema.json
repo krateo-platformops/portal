@@ -109,6 +109,11 @@
               "type": "string",
               "description": "The chart annotation (on a chart's newest version) that makes the Marketplace list the chart when its value is listedValue. The fetcher uses it only to tell an admin, in the test fetch, how many charts a registry would list; the catalog readers apply the same predicate."
             },
+            "blockedCidrs": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Address ranges (CIDR) the fetcher's pods may not reach, in addition to the link-local range 169.254.0.0/16 (cloud metadata), which is always blocked. Empty by default because a registry may run inside the cluster. Do not list the range of the Kubernetes API server (the fetcher writes its results there). DNS (port 53) is always allowed, whatever the ranges."
+            },
             "kyverno": {
               "type": "object",
               "description": "The Kyverno policies that start a fetch Job on a create or edit, and a test fetch.",
@@ -116,6 +121,14 @@
                 "enabled": {
                   "type": "boolean",
                   "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the apiserver refuses the install without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run. The installer must not enable it on a cluster without Kyverno."
+                },
+                "serviceAccount": {
+                  "type": "object",
+                  "description": "The ServiceAccount of Kyverno's background controller, which is given create on Jobs in THIS namespace only (a Role and RoleBinding, not a ClusterRole). Change it where Kyverno is installed under another name.",
+                  "properties": {
+                    "namespace": {"type": "string"},
+                    "name": {"type": "string"}
+                  }
                 }
               }
             },
