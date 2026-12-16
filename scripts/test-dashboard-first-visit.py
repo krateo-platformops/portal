@@ -117,9 +117,10 @@ check('no composition: step 1 is now, the rest wait', (g['source'], g['owned'], 
       ('default', 0, 'first', ['process', 'wait', 'wait', 'wait'], 0))
 check('first: the title and the paragraph are catalog messages', (g['defaultGuide']['titleKey'], g['defaultGuide']['introKey']),
       ('app.dashboard.guide-default.title-first', 'app.dashboard.guide-default.intro-first'))
-check('every text carries its key and the English beside it', all(i['titleKey'] and i['title'] and i['descriptionKey'] and i['description'] and i['eyebrowKey'] and i['eyebrow'] for i in g['defaultGuide']['items']), True)
-check('the eyebrow of the current step says Now, with its number', (g['defaultGuide']['items'][0]['eyebrow'], g['defaultGuide']['items'][0]['eyebrowParams'], g['defaultGuide']['items'][2]['eyebrow']),
-      ('Step 1 · You · Now', {'n': 1}, 'Step 3 · The platform'))
+check('every text carries its key and the English beside it', all(i['titleKey'] and i['title'] and i['descriptionKey'] and i['description'] and i['whoKey'] and i['who'] for i in g['defaultGuide']['items']), True)
+check('who acts in each step is the shared message (the Steps widget writes "Step N", "Now" and the tick itself): no eyebrow of our own',
+      ([(i['who'], i['whoKey']) for i in g['defaultGuide']['items']], any('eyebrow' in i for i in g['defaultGuide']['items'])),
+      ([('You', 'app.shared.steps.who-you'), ('You', 'app.shared.steps.who-you'), ('The platform', 'app.shared.steps.who-platform'), ('You', 'app.shared.steps.who-you')], False))
 g = guide([comp('web', CREATING, '2026-12-14T10:00:00Z', managed=[])])
 check('a composition being created: 1 and 2 done, Krateo creating it', (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['done']), ('creating', ['finish', 'finish', 'process', 'wait'], 2))
 g = guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])
@@ -155,7 +156,7 @@ check('the card names its progress (a key and its numbers, no English sentence) 
 check('no intro line while it is being created (step 3 says it, once): the paragraph is not placed', [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': ''})['items']], ['dashboard-guide-heading', 'dashboard-guide-default-steps'])
 check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
-dg = {'defaultGuide': {'items': [{'eyebrow': 'e', 'eyebrowKey': 'k', 'eyebrowParams': {'n': 1}, 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
+dg = {'defaultGuide': {'items': [{'who': 'w', 'whoKey': 'wk', 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
 st = resolved('Steps', 'dashboard-guide-default-steps', dg)
 check('the steps are drawn as bars, the current one is the first not done', (st['variant'], st['current'], [i['status'] for i in st['items']]), ('bars', 1, ['finish', 'process', 'wait', 'wait']))
 check('heading and paragraph take their key from the phase', (resolved('Paragraph', 'dashboard-guide-heading', {'defaultGuide': {'titleKey': 'app.dashboard.guide-default.title-ready'}})['textKey'],
