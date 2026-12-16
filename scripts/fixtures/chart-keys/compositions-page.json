@@ -130,6 +130,9 @@
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
     },
+    "Button/compositions-cluster-down-open": {
+      "label": "app.compositions.detail.view-cluster"
+    },
     "Button/compositions-create": {
       "actions.openDrawer[0].title": "app.compositions.picker.title",
       "label": "app.compositions.empty.create"
