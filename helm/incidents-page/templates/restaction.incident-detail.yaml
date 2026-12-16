@@ -399,7 +399,8 @@ spec:
                | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), since: $t, live: false } else null end)
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
-        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ { label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") } ]
+        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
+                                                      + (({ Analyzing: "app.incidents.state-word.analyzing", Open: "app.incidents.state-word.open", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[$state]) as $k | if $k != null then { labelKey: $k } else {} end)) ]
                                                  # Severity beside the state: Critical, High, Medium or Low from status.severity; nothing while the
                                                  # incident carries none (never read as Low, and no "Not set" pill on every incident). labelKey names the catalog entry of the word.
                                                  + [ ((((($st.severity // "") | tostring | ascii_downcase) as $sv | { critical: { label: "Critical", labelKey: "app.incidents.severity.critical", color: "red" }, high: { label: "High", labelKey: "app.incidents.severity.high", color: "orange" }, medium: { label: "Medium", labelKey: "app.incidents.severity.medium", color: "blue" }, low: { label: "Low", labelKey: "app.incidents.severity.low", color: "gray" } }[$sv]) // null) | select(. != null)) ] end),

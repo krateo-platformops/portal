@@ -29,7 +29,12 @@
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
       "app.incidents.severity.low",
-      "app.incidents.severity.medium"
+      "app.incidents.severity.medium",
+      "app.incidents.state-word.analyzing",
+      "app.incidents.state-word.closed",
+      "app.incidents.state-word.open",
+      "app.incidents.state-word.resolved",
+      "app.incidents.state-word.verifying"
     ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
