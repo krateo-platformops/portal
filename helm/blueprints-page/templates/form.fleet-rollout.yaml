@@ -69,6 +69,8 @@ spec:
     {{/* Needs the Form's notices with `type` (frontend 1.8.125, see Chart.yaml). */}}
     - forPath: notices
       expression: '${ .notices // [] }'
+    - forPath: optionLabels
+      expression: '${ .optionLabels // [] }'
     - forPath: actions.rest[0].onSuccessNavigateTo
       expression: '${ .detailPath // "/blueprints" }'
     - forPath: actions.rest[0].payloadToOverride[0].value
