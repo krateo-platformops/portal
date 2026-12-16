@@ -87,7 +87,7 @@
       "app.incidents.awaiting.detail-value-no-incidents",
       "app.incidents.awaiting.firing-since",
       "app.incidents.cards.opened-ago",
-      "app.incidents.cards.opened-nth",
+      "app.incidents.cards.opened-number",
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
       "app.incidents.severity.low",
