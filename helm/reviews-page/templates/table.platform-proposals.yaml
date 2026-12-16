@@ -66,7 +66,7 @@ spec:
         {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
         {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title},
         {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:.subject},
-        {valueKey:"kind",kind:"tag",stringValue:.kind,color:"gray"},
+        {valueKey:"kind",kind:"tag",stringValue:.kind,stringValueKey:(.kindKey // ""),color:"gray"},
         {valueKey:"sources",kind:"jsonSchemaType",type:"string",stringValue:.sources},
         {valueKey:"checks",kind:"conditions",stringValue:.checks},
         {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,color:.phaseColor},

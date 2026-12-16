@@ -13,12 +13,18 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Proposal
+    description: ""
     type: info
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.targetAlert // "") | test("not an owner/name") then "Target invalid" else "Target unverified" end }'
-    - forPath: description
-      expression: '${ .targetAlert // "" }'
+    {{/* The sentence is named by catalog key (the title too), with the repository and the resolver's message as params; the
+         literals beside the keys are the page's blank fallbacks, as on the status banner. platform-reviews returns the English
+         sentence (.targetAlert) for its other readers. */}}
+    - forPath: titleKey
+      expression: '${ if .targetAlertState == "invalid" then "app.reviews.target-invalid.title" else "app.reviews.target-unverified.title" end }'
+    - forPath: descriptionKey
+      expression: '${ if .targetAlertState == "invalid" then "app.reviews.target-invalid.body" else "app.reviews.target-unverified.body" end }'
+    - forPath: descriptionParams
+      expression: '${ .targetAlertParams // {} }'
   resourcesRefs:
     items: []

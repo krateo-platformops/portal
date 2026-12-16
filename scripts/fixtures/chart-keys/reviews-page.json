@@ -2,6 +2,10 @@
   "emitted": {
     "RESTAction/platform-reviews": [
       "app.reviews.card.body-checks",
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
@@ -32,11 +36,39 @@
       "app.reviews.stats.unread",
       "app.reviews.stats.waiting",
       "app.reviews.stats.waiting-merge"
+    ],
+    "RESTAction/review-proposal": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified"
+    ],
+    "RESTAction/review-run": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified"
+    ],
+    "RESTAction/review-run-state": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified"
     ]
   },
   "fields": {
     "Alert/review-proposal-kind": {
       "title": "app.reviews.kind-alert.title"
+    },
+    "Alert/review-proposal-target": {
+      "description": [
+        "app.reviews.target-invalid.body",
+        "app.reviews.target-unverified.body"
+      ],
+      "title": [
+        "app.reviews.target-invalid.title",
+        "app.reviews.target-unverified.title"
+      ]
     },
     "Alert/reviews-banner": {
       "description": [

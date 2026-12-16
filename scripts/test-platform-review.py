@@ -583,6 +583,9 @@ def check_proposal_detail(chart):
     expect(f, 'markdown renders as markdown', out['changeMarkdown'].startswith('# Troubleshooting'), True)
     expect(f, 'markdown: no kind alert', out['kindAlert'], '')
     expect(f, 'target unverified alert', 'did not resolve' in out['targetAlert'], True)
+    w_tu = resolve_widgets(chart, 'review-proposal', out, ex, 'target-unverified-alert')['review-proposal-target']
+    expect(f, 'the target alert is named by key, with the repository and the resolver message', (w_tu['titleKey'], w_tu['descriptionKey'], sorted(w_tu['descriptionParams'])),
+           ('app.reviews.target-unverified.title', 'app.reviews.target-unverified.body', ['message', 'repo']))
     resolve_widgets(chart, 'review-proposal', out, ex, 'markdown')
 
     ex = {'name': 'p-nope'}
@@ -906,6 +909,9 @@ def check_decisions(chart):
     expect(f, 'invalid target: Open change request disabled with its reason', (w_inv['review-proposal-open-pr']['disabled'], w_inv['review-proposal-open-pr']['disabledReasonKey']),
            (True, 'app.reviews.open-pr.blocked-target'))
     out_inv = resolved(chart, 'review-proposal', detail_responses(ex['name'], proposal=inv), ex)
+    w_ti = resolve_widgets(chart, 'review-proposal', out_inv, ex, 'target-invalid-alert')['review-proposal-target']
+    expect(f, 'the invalid target alert is named by key', (w_ti['titleKey'], w_ti['descriptionKey'], w_ti['descriptionParams']['repo']),
+           ('app.reviews.target-invalid.title', 'app.reviews.target-invalid.body', 'not a repo'))
     expect(f, 'invalid target: the page says in a sentence, not only in a tooltip, that no change request can be opened',
            ('cannot be opened from this proposal' in out_inv['targetAlert'], 'Correct it in the change request dialog' in out_inv['targetAlert']), (True, False))
     _, w_ok2, _ = actions_for(chart, detail_responses(ex['name']), ex)
