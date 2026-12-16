@@ -18,6 +18,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: false
+    {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
+    wrap: true
     gap: small
     align: center
     allowedResources:
