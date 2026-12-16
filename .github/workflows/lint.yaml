@@ -62,6 +62,22 @@ jobs:
           done
           exit $fail
 
+  # A Flex a PageHeader mounts that holds buttons or dropdowns must set `wrap: true`: without it the row cannot wrap, and at 390px
+  # it runs off the left edge and cuts its first button. scripts/lint-header-actions-wrap.py renders every chart in every flag state.
+  header-actions-wrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Header action rows wrap
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-header-actions-wrap.py
+
   # Every catalog key a page chart pins (scripts/fixtures/chart-keys) is in en.json AND it.json of the frontend release the chart
   # declares as its floor (requires-frontend), read AT THAT TAG. The other lints let a missing plain `<field>Key` fall back to its
   # English literal, so an Italian page could ship in English unseen. Its own job: a PR waiting for the frontend tag is red for this reason alone.
@@ -2026,6 +2042,7 @@ jobs:
       - lint
       - keyextras
       - chart-keys-floor
+      - header-actions-wrap
       - blueprints-contract
       - values-schema
       - dashboard-guide
