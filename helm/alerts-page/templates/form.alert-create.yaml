@@ -49,7 +49,6 @@ spec:
     fieldLayout:
       - fields: [__alert_name__, __alert_namespace__]
       - fields: [displayName]
-      - fields: [where]
       - fields: [interval, threshold]
       - fields: [severity]
     buttonConfig:
