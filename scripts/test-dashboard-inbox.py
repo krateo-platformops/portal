@@ -1086,7 +1086,7 @@ def recent_card(out):
     card = resolved('dashboard-recent', 'Card', out)
     lst = resolved('dashboard-recent-list', 'Listy', out)
     return {'extra': card['extraKey'], 'kids': [i['resourceRefId'] for i in card['items']],
-            'lines': [(r['description'], r['who']) for r in lst['dataSource']],
+            'lines': [(r['description'], r['detail']) for r in lst['dataSource']],
             'keys': [(r['descriptionKey'], r['descriptionParams']) for r in lst['dataSource']],
             'hrefs': [r['href'] for r in lst['dataSource']], 'navigateTo': lst['itemTemplate'].get('navigateTo'),
             'footer': (lst['footer'], lst['footerNavigateTo'], lst['footerKey'], lst['footerParams']),
@@ -1113,8 +1113,8 @@ def _():
     check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
           ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
-    check('a line names who did it first, then the action and target; then where and when (a {moment:} token, the reader\'s own time)', (what, who[:len(f'{NS} · ')], (lambda t: re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}', t) is not None)(who[len(f'{NS} · '):])),
-          ('admin Update compositions/c0', f'{NS} · ', True))
+    check('a line names who did it first, then the action and target; then where and when (a {moment:} token, the reader\'s own time)', (what, who[:len(f'in {NS} · ')], (lambda t: re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}', t) is not None)(who[len(f'in {NS} · '):])),
+          ('admin Update compositions/c0', f'in {NS} · ', True))
     it, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
     check('cluster-wide: no namespace predicate', [i['all'] for i in it], [True])
     check('three this week: the list still ends with All changes', (c['footer'][0], c['footer'][2]), ('All changes →', 'app.dashboard.recent.footer-all'))

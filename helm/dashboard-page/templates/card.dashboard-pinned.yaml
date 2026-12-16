@@ -69,6 +69,7 @@ spec:
         map:
           bad: red
           warn: orange
+          ok: green
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

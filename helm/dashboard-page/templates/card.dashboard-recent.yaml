@@ -71,14 +71,14 @@ spec:
     itemTemplate:
       ellipsis: true
       primaryText: '{description}'
-      subPrimaryText: '{who}'
+      subPrimaryText: '{detail}'
       navigateTo: '{href}'
     footer: All changes →
     footerNavigateTo: /audit?range=7d
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[0:5][] | ((if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)) as $target | { description: ((if .user != "" then .user else "controller" end) + " " + .verb + " " + $target), descriptionKey: "app.dashboard.recent.change", descriptionParams: { actor: (if .user != "" then "user" else "controller" end), user: .user, verb: (.verb | ascii_downcase), target: $target }, who: ((if .namespace != "" then .namespace + " · " else "" end) + (if .at != "" then "{moment:" + (.at | sub(" "; "T")) + "Z}" else "" end)), href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
+    expression: '${ [ (.rows // [])[0:5][] | ((if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)) as $target | { description: ((if .user != "" then .user else "controller" end) + " " + .verb + " " + $target), descriptionKey: "app.dashboard.recent.change", descriptionParams: { actor: (if .user != "" then "user" else "controller" end), user: .user, verb: (.verb | ascii_downcase), target: $target }, detail: ((if .namespace != "" then "in " + .namespace + " · " else "" end) + (if .at != "" then "{moment:" + (.at | sub(" "; "T")) + "Z}" else "" end)), detailKey: (if .namespace != "" then "app.dashboard.recent.when-in" else "app.dashboard.recent.when" end), detailParams: { hasNamespace: (if .namespace != "" then "yes" else "no" end), namespace: .namespace, at: (if .at != "" then "{moment:" + (.at | sub(" "; "T")) + "Z}" else "" end) }, href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
   - forPath: footerKey
     expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "app.dashboard.recent.footer-count" else "app.dashboard.recent.footer-all" end }'
   - forPath: footerParams

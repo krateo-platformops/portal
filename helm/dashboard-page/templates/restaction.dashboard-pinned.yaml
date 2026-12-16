@@ -43,9 +43,9 @@ spec:
                       detail: "No longer there, or not visible to you. Remove it with Manage pins.", detailKey: "app.dashboard.pinned.unavailable-hint" }
                   else
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
-                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, detail: ($p.kind + " · " + $p.namespace),
+                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, detail: ($p.kind + " in " + $p.namespace), detailKey: "app.dashboard.pinned.meta", detailParams: { kind: $p.kind, namespace: $p.namespace },
                         state: ($v.state | compositionStateName),
                         tag: ($v.state | pinTag).label, tagKey: ($v.state | pinTag).key,
-                        tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),
+                        tone: (if ($v.state | compositionNeedsAttention) then "bad" elif $v.state == "healthy" then "ok" else "" end),
                         href: ("/compositions/" + $p.namespace + "/" + $p.name + (if (($c.av // "") != "" and ($c.kind // "") != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)) }
                   end ] }

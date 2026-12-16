@@ -14,7 +14,9 @@
       "app.dashboard.tenants.title"
     ],
     "Listy/dashboard-recent-list dataSource": [
-      "app.dashboard.recent.change"
+      "app.dashboard.recent.change",
+      "app.dashboard.recent.when",
+      "app.dashboard.recent.when-in"
     ],
     "Listy/dashboard-returning-recent-list dataSource": [
       "app.dashboard.returning.change-in",
@@ -159,6 +161,7 @@
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.unknown",
       "app.compositions.state.pending",
+      "app.dashboard.pinned.meta",
       "app.dashboard.pinned.unavailable",
       "app.dashboard.pinned.unavailable-hint"
     ],
