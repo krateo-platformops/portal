@@ -70,6 +70,7 @@ spec:
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
+    {{- include "servicedesk.keyDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
@@ -153,7 +154,7 @@ spec:
       .
     | ([ chips[] | select(.key == $sel) ] | .[0]) as $chip
     | ($chip != null) as $valid
-    | ([ $items[] | select(type == "object") | requestView
+    | ([ $items[] | select(type == "object") | requestView | withKeys
          | . + { sortKey: (if .updated != "" then .updated elif .created != "" then .created else .portalCreated end) } ]
        | sort_by(.sortKey) | reverse) as $allRows
     | ($allRows | map(select($q == "" or ([ .subject, .description, .id, .kindText, .label, .raisedBy, .name ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows

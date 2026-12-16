@@ -72,6 +72,7 @@ spec:
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
+    {{- include "servicedesk.keyDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
@@ -100,7 +101,7 @@ spec:
     | (($found | not) and ($err | test("could not find the requested resource|no matches for"; "i"))) as $absent
     | (($found | not) and ($absent | not) and (($codes | index(404)) != null or ($err | test("not found"; "i")))) as $missing
     | (($found | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
-    | (if $found then ($o | requestView) else null end) as $v
+    | (if $found then ($o | requestView | withKeys) else null end) as $v
     | ((.commentsError // null) | errtext) as $cerr
     | ((.comments // null) | if type == "array" then (.[0] // null) else . end
        | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $cobj
