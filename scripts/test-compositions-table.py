@@ -192,6 +192,9 @@ check('unavailable is still NotReady',
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
       [('ReadyUnknown', 'gray')])
+check('drift (Ready, not Synced) reads Ready beside a NotSynced pill: the one Status column carries it',
+      pills([{'reason': 'Available', 'status': 'True', 'type': 'Ready'}, {'reason': 'ReconcileError', 'status': 'False', 'type': 'Synced'}], 'drift'),
+      [('Ready', 'green'), ('NotSynced', 'red')])
 check('children forbidden reads Failed, red, in the reconcile tag',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
       [('ReadyUnknown', 'gray')])
