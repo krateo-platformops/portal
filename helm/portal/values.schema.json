@@ -149,6 +149,46 @@
           "description": "The namespace of the blueprint-record-<name> ConfigMaps."
         }
       }
+    },
+    "docs": {
+      "title": "docs",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the platform's documentation lives, as addresses a page may link to. Each is an http(s) URL; empty means the page draws no link. Rendered into the ConfigMap portal-docs-links, which every signed-in person may read by name. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "platformReviewUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "platformReviewUrl",
+          "description": "Docs for the Platform review page."
+        },
+        "installSettingsUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "installSettingsUrl",
+          "description": "Docs for installing and configuring the platform (Settings)."
+        },
+        "builderGuideUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "builderGuideUrl",
+          "description": "The Builder guide."
+        }
+      }
+    },
+    "licence": {
+      "title": "licence",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The Agentiko licence: the frontend's config ConfigMap whose key AGENTIKO_AVAILABLE activates it; agentiko-licence-access asks, as the caller, whether they may patch it. Must match the frontend release. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "frontendConfigMap": {
+          "type": "string",
+          "minLength": 1,
+          "title": "frontendConfigMap",
+          "description": "Name of the frontend config ConfigMap, in the release namespace."
+        }
+      }
     }
   },
   "type": "object"

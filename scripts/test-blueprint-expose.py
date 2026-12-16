@@ -16,7 +16,7 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
     with the served version of SelfserviceKrateo resolved, never pinned.
   - RAISE-ONLY: no widget writes `platform`, no write lowers a stage, the Stage 2 form re-sends the tenants already on the list with the new ones (so none
     is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
-  - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 writes at once for the person's own click.
+  - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 asks too, in its own words (who sees it, listed old to new, and that the portal cannot withdraw it), for a person's click as for Agentiko's press.
   - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
   - acmp's nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
   - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
@@ -204,12 +204,14 @@ def main():
     read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
     read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
     read_fe = read_rule.get('mutate', {}).get('foreach') or [{}, {}]
-    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroups'), 'groups[].name')
-    served_groups = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'version': 'v1'}}]})
+    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroupVersions'), 'groups[].name')
+    # every blueprint has its own version: the one that serves selfservicekrateoes need not be the one the group prefers
+    served_gvs = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v-new', 'version': 'v-new'},
+                                                      'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in ('v-new', 'v-old')]}]})
     check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
-          (read_pol is not None, [g['name'] for g in served_groups or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
+          (read_pol is not None, [g['groupVersion'] if isinstance(g, dict) else g for g in served_gvs or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
            'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
-          (True, ['composition.krateo.io'], 'servedGroups', True, True))
+          (True, ['composition.krateo.io/v-new', 'composition.krateo.io/v-old'], 'servedGroupVersions', True, True))
     check('and it is read-only', sorted({v for s in read_fe for line in s.get('patchesJson6902', '').splitlines() if 'verbs:' in line for v in line.split('[')[1].strip(']').replace(' ', '').split(',')}), ['get', 'list', 'watch'])
 
     # --- the widgets
@@ -241,8 +243,17 @@ def main():
     check('picked twice, once', submit(['a', 'b'], s2), 'a,b')
     check('from stage 1 there is nothing to keep', submit(['x', 'y'], state(rollout=PASSED)), 'x,y')
     check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
-    check('form: the person writes at once, the label says what it does', (form['spec']['widgetData']['actions']['rest'][0]['confirmAgentOnly'], tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
-          (True, 'Enable Stage 2', 'Add tenants'))
+    act2 = form['spec']['widgetData']['actions']['rest'][0]
+    check('form: the label says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
+          ('Enable Stage 2', 'Add tenants'))
+    conf2 = act2.get('confirmation', {})
+    check('Stage 2 always asks (never confirmAgentOnly)', 'confirmAgentOnly' in act2, False)
+    check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), 'changes' in conf2, 'cannot withdraw' in conf2.get('message', '')),
+          ('Offer to these tenants', False, True))
+    al = tpl(form, s2, 'actions.rest[0].confirmation.alert')
+    check('Stage 2 confirm names who is already on the list, no JSON', [i['label'] for i in al['items']], ['a'])
+    check('Stage 2 confirm with nobody on the list', 'items' in tpl(form, state(rollout=PASSED), 'actions.rest[0].confirmation.alert'), False)
+    check('Stage 2 confirm is keyed', sorted(k for k in conf2 if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})
     sel2 = lambda n: state(rollout={**PASSED, f'{NAME}.stage': 'selected'}, tenants=n)  # noqa: E731

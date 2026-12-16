@@ -62,7 +62,6 @@ spec:
     # `unknown` is assessed and undecided, and never leads to a proposal. A value outside the enum is
     # not an owner.
     | (($rc.owner // "") | tostring | if IN("customer", "krateo", "unknown") then . else "" end) as $owner
-    | ({ customer: "your organization", krateo: "Krateo" }[$owner] // "") as $ownerNoun
     # THE ZENDESK REQUESTS RAISED FOR IT, from the `zendeskRequests` step. Its errorKey is a LIST —
     # snowplow appends one entry per failure (resolve.go accumulateErrorKey), each a message string
     # or, for an HTTP failure, the apiserver's Status object — so each entry is read in either shape,
@@ -113,17 +112,16 @@ spec:
         # Agentiko's proposal. Both owners go to the organisation's Zendesk, through the service
         # desk's raise form: sending a Krateo-owned incident to Krateo support waits for the support
         # relay, so the callout states the verdict and offers the same request the customer case does.
-        proposalTitle: "Agentiko suggests raising a Zendesk request for this incident",
-        proposalText: (if $propose then ("Owner: " + $ownerNoun + ". The request goes to your organisation’s Zendesk, from the service desk.") else "" end),
+        # Which sentence the proposal row shows is chosen by .owner (incident-ticket-proposal-text).
         # Dismiss: one annotation on the Incident, written with the caller's token — the grant Close needs.
         dismissPatch: { metadata: { annotations: { "krateo.io/ticket-proposal": "dismissed" } } },
         raiseHref: $raiseHref,
         ticketRows: $tickets,
         # The requests card's one line, when it has no rows to show: none yet, a refused read, or a
         # read that failed — three different things, never drawn as one.
-        ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No Zendesk request yet." else "" end)
-                      elif $ticketsState == "denied" then "Your access to Zendesk requests could not be confirmed."
-                      elif $ticketsState == "error" then ("The Zendesk requests raised for this incident could not be read (" + ($tErrs | readCause) + ").")
+        ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No service desk request yet." else "" end)
+                      elif $ticketsState == "denied" then "Your access to service desk requests could not be confirmed."
+                      elif $ticketsState == "error" then ("The service desk requests raised for this incident could not be read (" + ($tErrs | readCause) + ").")
                       else "" end),
         ticketsState: $ticketsState,
         sections: {
