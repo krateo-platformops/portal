@@ -20,5 +20,9 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ (.pick.platformCount // 0) as $n | if $n == 0 then "" elif $n == 1 then "Looking for a platform component? The 1 platform blueprint is on the Blueprints page." else "Looking for a platform component? The " + ($n | tostring) + " platform blueprints are on the Blueprints page." end }'
+  - forPath: textKey
+    expression: '${ .pick.platformKey // "" }'
+  - forPath: textParams
+    expression: '${ .pick.platformParams // { count: 0 } }'
   resourcesRefs:
     items: []

@@ -36,10 +36,13 @@ spec:
       secondaryTextAsTag: true
       subSecondaryText: '{namespace}'
       description: '{desc}'
+      descriptionKeyField: descKey
+      descriptionParamsField: descParams
       navigateTo: '/compositions/new/{namespace}/{name}?from=%2Fcompositions%2Fnew'
       rowActions:
         - actionId: select
           label: Select
+          labelKey: app.shared.action.select
           type: primary
       color:
         value: '{tier}'
@@ -53,6 +56,6 @@ spec:
           path: /compositions/new/${namespace}/${name}?from=%2Fcompositions%2Fnew
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.pick.cards // [])[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
+      expression: '${ [ (.pick.cards // [])[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end), descKey: ((.provisions // "") as $p | if $p != "" then "app.blueprints.wizard.provisions" else "" end), descParams: { kind: (.provisions // "") } } ] }'
   resourcesRefs:
     items: []

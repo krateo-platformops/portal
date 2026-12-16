@@ -3,6 +3,7 @@
     "Steps/create-wizard items": [
       "app.blueprints.wizard.blueprint",
       "app.blueprints.wizard.blueprint-selected",
+      "app.blueprints.wizard.change-blueprint",
       "app.blueprints.wizard.configure",
       "app.blueprints.wizard.configure-description",
       "app.blueprints.wizard.review",

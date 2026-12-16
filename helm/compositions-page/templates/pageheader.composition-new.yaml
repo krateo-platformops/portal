@@ -11,7 +11,9 @@ spec:
   keyExtras: [projects, q]
   widgetData:
     title: Create composition
+    titleKey: app.blueprints.create.title
     subtitle: Choose the blueprint your composition starts from. You set its parameters in the next step.
+    subtitleKey: app.blueprints.wizard.subtitle
     allowedResources:
     - buttons
     items:

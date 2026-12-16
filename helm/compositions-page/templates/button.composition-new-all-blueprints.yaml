@@ -10,6 +10,7 @@ spec:
   keyExtras: [projects, q]
   widgetData:
     label: Browse all blueprints
+    labelKey: app.blueprints.wizard.browse-all
     type: link
     size: middle
     clickActionId: blueprints

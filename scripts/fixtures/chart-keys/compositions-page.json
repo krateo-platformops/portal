@@ -1,10 +1,17 @@
 {
+  "dataKeys": [
+    "Paragraph/composition-new-count text",
+    "Paragraph/composition-new-platform-note text"
+  ],
   "emitted": {
     "Button/composition-detail-pause actions": [
       "app.compositions.detail.pause-confirm-alert",
       "app.compositions.detail.pause-confirm-message",
       "app.compositions.detail.pause-confirm-ok",
       "app.compositions.detail.pause-confirm-title"
+    ],
+    "Listy/composition-new-grid dataSource": [
+      "app.blueprints.wizard.provisions"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
@@ -127,8 +134,14 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.detail.refresh"
     },
+    "Button/composition-new-all-blueprints": {
+      "label": "app.blueprints.wizard.browse-all"
+    },
     "Button/composition-new-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
+    },
+    "Button/composition-new-cancel": {
+      "label": "app.blueprints.create.cancel"
     },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
@@ -193,6 +206,9 @@
       "actions.rest[0].successMessage": "app.compositions.edit.saved",
       "buttonConfig.primary.label": "app.compositions.edit.save"
     },
+    "Input/composition-new-search": {
+      "placeholder": "app.blueprints.wizard.search-placeholder"
+    },
     "Input/compositions-search": {
       "placeholder": "app.compositions.toolbar.search-placeholder"
     },
@@ -205,8 +221,15 @@
         "app.compositions.incidents.header"
       ]
     },
+    "Listy/composition-new-grid": {
+      "itemTemplate.rowActions[0].label": "app.shared.action.select"
+    },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
+    },
+    "PageHeader/composition-new-page-header": {
+      "subtitle": "app.blueprints.wizard.subtitle",
+      "title": "app.blueprints.create.title"
     },
     "PageHeader/compositions-page-header": {
       "title": "app.compositions.header.title"
@@ -238,6 +261,12 @@
       "text": [
         "app.compositions.status.no-signal"
       ]
+    },
+    "Paragraph/composition-new-count": {
+      "text": []
+    },
+    "Paragraph/composition-new-platform-note": {
+      "text": []
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
@@ -275,6 +304,17 @@
     "Statistic/composition-reconcile-p95": {
       "title": "app.compositions.reconcile.p95"
     },
+    "Steps/composition-new-steps": {
+      "items[0].description": "app.blueprints.wizard.blueprint-choose",
+      "items[0].eyebrow": "app.blueprints.wizard.step-1",
+      "items[0].title": "app.blueprints.wizard.blueprint",
+      "items[1].description": "app.blueprints.wizard.configure-description",
+      "items[1].eyebrow": "app.blueprints.wizard.step-2",
+      "items[1].title": "app.blueprints.wizard.configure",
+      "items[2].description": "app.blueprints.wizard.review-description",
+      "items[2].eyebrow": "app.blueprints.wizard.step-3",
+      "items[2].title": "app.blueprints.wizard.review"
+    },
     "Table/compositions-table": {
       "columns[0].title": "app.compositions.table.column-name",
       "columns[1].title": "app.compositions.table.column-type",
@@ -298,5 +338,9 @@
       "label": "app.compositions.access-plan.ended"
     }
   },
-  "keyPrefix": "app.compositions."
+  "keyPrefix": "app.compositions.",
+  "sharedPrefixes": [
+    "app.blueprints.",
+    "app.shared."
+  ]
 }

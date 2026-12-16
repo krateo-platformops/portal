@@ -11,6 +11,7 @@ spec:
   keyExtras: [projects, q]
   widgetData:
     label: Cancel
+    labelKey: app.blueprints.create.cancel
     intent: dismiss
     size: middle
     clickActionId: cancel
