@@ -35,18 +35,24 @@ reason() {
   esac
 }
 
-# url_parts URL -> one JSON line {scheme, host, port, segs} for an http(s) URL whose authority is a plain host (letters, digits, dots,
-# dashes) with an optional port and NO userinfo; fails (non-zero, prints nothing) for anything else: `user@host`, an IPv6 literal, a
-# backslash or a space, a `%` or a dot segment in the path. Compared as PARTS, never as a string prefix, so
-# https://charts.acme.example.evil.com and https://charts.acme.example@evil.com are not https://charts.acme.example.
+# url_parts URL -> one JSON line {scheme, host, port, segs, url} for an http(s) URL whose authority is a plain host (letters, digits, dots,
+# dashes) with an optional port and NO userinfo; prints nothing and exits non-zero (jq -e) for anything else: `user@host`, an IPv6
+# literal, a backslash, a space or any control character (a line break included), a `?` or a `#` (a query or a fragment is not part of a
+# registry's address), a `%` or a dot segment in the path. Compared as PARTS, never as a string prefix, so
+# https://charts.acme.example.evil.com and https://charts.acme.example@evil.com are not https://charts.acme.example. `url` is the
+# address REBUILT from the parts: it is what curl is given, never the typed text.
 url_parts() {
-  jq -cn --arg u "$1" '
-    ($u | capture("^(?<scheme>[hH][tT][tT][pP][sS]?)://(?<auth>[^/?#@\\\\\\s]+)(?<path>/[^?#\\\\\\s]*)?(?:[?#].*)?$")) as $m
-    | ($m.auth | capture("^(?<host>[A-Za-z0-9.-]+)(?::(?<port>[0-9]{1,5}))?$")) as $a
+  jq -ecn --arg u "$1" '
+    ($u | select(test("[\u0001-\u001f\u007f]") | not)
+        | capture("\\A(?<scheme>[hH][tT][tT][pP][sS]?)://(?<auth>[^/?#@\\\\\\s]+)(?<path>/[^?#\\\\\\s]*)?\\z")) as $m
+    | ($m.auth | capture("\\A(?<host>[A-Za-z0-9.-]+)(?::(?<port>[0-9]{1,5}))?\\z")) as $a
     | ($m.scheme | ascii_downcase) as $s
     | (($m.path // "/") | split("/") | map(select(. != ""))) as $segs
+    | ($a.host | ascii_downcase) as $h
+    | (($a.port // (if $s == "https" then "443" else "80" end)) | tonumber) as $port
     | if ($segs | map(select(. == "." or . == ".." or contains("%"))) | length) > 0 then empty
-      else { scheme: $s, host: ($a.host | ascii_downcase), port: (($a.port // (if $s == "https" then "443" else "80" end)) | tonumber), segs: $segs } end' 2> /dev/null
+      else { scheme: $s, host: $h, port: $port, segs: $segs,
+             url: ($s + "://" + $h + ":" + ($port | tostring) + (if ($segs | length) > 0 then "/" + ($segs | join("/")) else "" end)) } end' 2> /dev/null
 }
 
 # credentials_match REGISTRY_URL SECRET_JSON_FILE -> 0 when the Secret may be sent to REGISTRY_URL; sets FETCH_MSG/FETCH_REASON otherwise.
@@ -83,14 +89,23 @@ credentials_match() {
 
 # fetch URL CREDENTIALS_NAME -> $WORK/index.json (the trimmed index). Prints nothing; the outcome
 # is in FETCH_OK (true|false), FETCH_MSG (the registry's own refusal, or OK) and FETCH_REASON (the cause when it failed:
-# Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, CredentialsMissing, CredentialsNotForThisAddress, HTTPError;
+# Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, Redirected (with a credential), InvalidAddress, CredentialsMissing,
+# CredentialsNotForThisAddress, HTTPError;
 # IndexTooLarge is set by record_registry).
 fetch() {
   url=$1 cred=$2
   FETCH_OK=false FETCH_MSG="" FETCH_REASON=""
   : > "$WORK/curl.cfg"
   rm -f "$WORK/ca.pem"
+  # curl is given the address REBUILT from its parsed parts, never the typed text.
+  if ! have_p=$(url_parts "$url"); then
+    FETCH_REASON=InvalidAddress
+    FETCH_MSG="The address is not a plain web address: it must be http or https, with a host, an optional port and a path, and no user name, query (?), fragment (#), space or line break."
+    return 0
+  fi
+  clean=$(printf '%s' "$have_p" | jq -r .url)
   proto='=http,https' redir='=http,https'
+  follow=-L
   if [ -n "$cred" ]; then
     if [ -z "$CREDENTIALS_NAMESPACE" ]; then
       FETCH_REASON=CredentialsMissing
@@ -105,6 +120,14 @@ fetch() {
     # The decision is on the Secret's labels and annotations and the registry's address, BEFORE any value is read.
     if ! credentials_match "$url" "$WORK/secret.json" "$cred"; then
       rm -f "$WORK/secret.json"
+      return 0
+    fi
+    # A value with a double quote, a backslash or a line break could add lines to the curl config (and so send the credential
+    # elsewhere or change what is asked): such a Secret is refused before anything is written.
+    if jq -e '[ .data.token, .data.username, .data.password | select(. != null) | @base64d | test("[\"\\\\\r\n]") ] | any' "$WORK/secret.json" > /dev/null 2>&1; then
+      rm -f "$WORK/secret.json"
+      FETCH_REASON=CredentialsMissing
+      FETCH_MSG="The Secret $cred holds a token, user name or password with a double quote, a backslash or a line break, which cannot be sent safely. Use a value without them."
       return 0
     fi
     token=$(jq -r '.data.token // empty | @base64d' "$WORK/secret.json")
@@ -122,17 +145,22 @@ fetch() {
       FETCH_MSG="The Secret $cred holds neither a token nor a username and password."
       return 0
     fi
-    proto='=https' redir='=https'   # credentials never travel over http, nor follow a redirect to it
+    # Credentials never travel over http and a redirect is NOT followed with one: the target may be the same host outside the path the
+    # Secret is for. The fetch fails and says where it points, so the person can correct the address.
+    proto='=https' redir='=https' follow=
   fi
-  set -- -sS -g -L --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
+  set -- -sS -g $follow --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code} %{redirect_url}' -K "$WORK/curl.cfg"
   [ -f "$WORK/ca.pem" ] && set -- "$@" --cacert "$WORK/ca.pem"
-  if ! code=$(curl "$@" "${url%/}/index.yaml" 2> "$WORK/err"); then
+  if ! out=$(curl "$@" "$clean/index.yaml" 2> "$WORK/err"); then
     FETCH_REASON=Unreachable
     FETCH_MSG=$(head -c 300 "$WORK/err" | tr '\n' ' ')
     return 0
   fi
+  code=${out%% *}
+  where=$(printf '%s' "${out#* }" | tr -d '[:cntrl:]' | head -c 300)
   case "$code" in
     2??) ;;
+    3??) FETCH_REASON=Redirected; FETCH_MSG="$(reason "$code") to ${where:-another address}. Use that address."; return 0 ;;
     401) FETCH_REASON=Unauthorized; FETCH_MSG=$(reason "$code"); return 0 ;;
     403) FETCH_REASON=Forbidden; FETCH_MSG=$(reason "$code"); return 0 ;;
     404) FETCH_REASON=NotFound; FETCH_MSG=$(reason "$code"); return 0 ;;

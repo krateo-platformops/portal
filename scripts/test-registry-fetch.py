@@ -22,6 +22,13 @@ that plays three registries (public, behind basic auth, missing):
      The test registry with credentials is https (a throwaway certificate the Secret's certificate-authority-data carries).
   12. Every failure has a reason: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, CredentialsMissing, CredentialsNotForThisAddress,
      IndexTooLarge, HTTPError, on a registry's status and on a probe's.
+  13. With a credential a redirect is NOT followed (it may point outside the path the Secret is for): the fetch fails with the reason
+     Redirected and says where it points; without a credential it is followed as before.
+  14. A token, user name or password with a double quote, a backslash or a line break is refused before curl.cfg is written (it could add
+     config lines), and nothing is requested.
+  15. An address with a query (?), a fragment (#), a line break, a space or a user name is refused (InvalidAddress), for every registry, and
+     curl is given the address REBUILT from the parsed parts (a doubled slash, an upper-case host and a default port are normalised).
+  16. url_parts exits non-zero for what it refuses (so a caller that tests its status is right), and zero with the rebuilt address otherwise.
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
@@ -83,6 +90,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.headers.get('Authorization') != want:
                 self.send_response(401); self.end_headers(); return
             body = PUBLIC.encode()
+        elif self.path.startswith('/redir/'):
+            host = self.headers.get('Host')
+            scheme = 'https' if isinstance(self.connection, ssl.SSLSocket) else 'http'
+            self.send_response(302); self.send_header('Location', f'{scheme}://{host}/private/'); self.end_headers(); return
         elif self.path.startswith('/forbidden/'):
             self.send_response(403); self.end_headers(); return
         elif self.path.startswith('/teapot/'):
@@ -285,6 +296,44 @@ def main():
         p, log = run(fix, port, 'probe', 'p-401')
         st = writes(log)[0][1]['status']
         expect(st['phase'] == 'Failed' and st['message'] == '401 Unauthorized', f'6. probe: a 401 is Failed with the registry\'s words ({st["message"]})')
+        # 13. redirects
+        secret('redir', sbase + '/redir')
+        w('registries.json', {'items': [reg('rd-cred', sbase + '/redir', cred='redir'), reg('rd-none', base + '/redir')]})
+        HITS.clear()
+        p, log = run(fix, port, 'all')
+        st = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io {n} ' in l][0]['status'] for n in ('rd-cred', 'rd-none')}
+        expect(st['rd-cred']['ok'] is False and st['rd-cred']['reason'] == 'Redirected' and f'{sbase}/private/' in st['rd-cred']['result'],
+               f"13. with a credential the redirect is not followed and its target is named ({st['rd-cred']['reason']}: {st['rd-cred']['result'][:90]})")
+        expect(HITS.count('/redir/index.yaml') == 2 and HITS.count('/private/index.yaml') == 0 or st['rd-none']['reason'] == 'Unauthorized',
+               f'13. the credential was never sent to the target (hits {HITS})')
+        expect(st['rd-none']['ok'] is False and st['rd-none']['reason'] == 'Unauthorized', f"13. without a credential the redirect is followed ({st['rd-none']['reason']})")
+        # 14. characters that could add curl config lines
+        for name, val in (('quote', 'pa"ss'), ('backslash', 'pa\\ss'), ('lf', 'pa\nss: x'), ('cr', 'pa\rss')):
+            secret(f'bad-{name}', sbase, data={'username': b64('bob'), 'password': b64(val), 'certificate-authority-data': ca})
+        w('registries.json', {'items': [reg(f'bad-{n}', sbase + '/private', cred=f'bad-{n}') for n in ('quote', 'backslash', 'lf', 'cr')]})
+        HITS.clear()
+        p, log = run(fix, port, 'all')
+        sts = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io bad-{n} ' in l][0]['status'] for n in ('quote', 'backslash', 'lf', 'cr')}
+        expect(all(v['ok'] is False and v['reason'] == 'CredentialsMissing' and 'line break' in v['result'] for v in sts.values()) and not HITS,
+               f'14. a credential with a quote, a backslash or a line break is refused and nothing is requested ({ {n: v["reason"] for n, v in sts.items()} }, hits {HITS})')
+        # 15. addresses
+        bad = [('q', base + '/public?x=1'), ('frag', base + '/public#x'), ('nl', base + '/public\n/x'), ('sp', base + '/pub lic'), ('ui', 'http://bob@127.0.0.1:1/x'), ('ftp', 'ftp://127.0.0.1/x')]
+        w('registries.json', {'items': [reg(f'a-{n}', u) for n, u in bad] + [reg('a-ok', base + '//public//'), reg('a-case', f'HTTP://127.0.0.1:{port}/public/')]})
+        HITS.clear()
+        p, log = run(fix, port, 'all')
+        sta = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io a-{n} ' in l][0]['status'] for n, _ in bad + [('ok', 0), ('case', 0)]}
+        expect(all(sta[n]['ok'] is False and sta[n]['reason'] == 'InvalidAddress' for n, _ in bad), f"15. refused with InvalidAddress: { {n: sta[n]['reason'] for n, _ in bad} }")
+        expect(HITS == ['/public/index.yaml', '/public/index.yaml'] and sta['ok']['ok'] is True and sta['case']['ok'] is True, f'15. nothing was requested for them; the rebuilt address is what curl gets (hits {HITS})')
+        # 16. url_parts' exit status
+        script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'helm', 'portal', 'files', 'registries', 'registry-fetch.sh')
+        fn = subprocess.run(['sh', '-c', "sed -n '/^url_parts() {/,/^}/p' \"$1\" > \"$2\"", '_', script, os.path.join(fix, 'up.sh')], check=True)
+        def up(u):
+            r = subprocess.run(['sh', '-c', '. "$1"; url_parts "$2"', '_', os.path.join(fix, 'up.sh'), u], capture_output=True, text=True)
+            return r.returncode, r.stdout.strip()
+        expect(up('https://a.example/x?y')[0] != 0 and up('https://a.example@evil/x')[0] != 0 and up('https://a.example/a\nb')[0] != 0 and up('https://h/../x')[0] != 0, '16. url_parts exits non-zero for what it refuses')
+        rc, out = up('HTTPS://Charts.Acme.Example:443//a//b/')
+        expect(rc == 0 and json.loads(out)['url'] == 'https://charts.acme.example:443/a/b', f'16. and zero with the rebuilt address ({out[:90]})')
+
         # 12. every failure has a reason, on a registry and on a probe
         w('registries.json', {'items': [reg('r401', base + '/private'), reg('r403', base + '/forbidden'), reg('r404', base + '/gone'), reg('rni', base + '/notindex'),
                                         reg('rhttp', base + '/teapot'), reg('rdown', 'http://127.0.0.1:1/x'), reg('rcred', base + '/public', cred='nope')]})
@@ -335,7 +384,8 @@ def main():
             if ok_:
                 expect(st['ok'] is True, f'11. {name}: the Secret {sec} is for this address, fetched')
             else:
-                expect(st['ok'] is False and st['reason'] == 'CredentialsNotForThisAddress', f'11. {name}: refused with its own cause ({st["reason"]}: {st["result"][:70]})')
+                want = 'InvalidAddress' if name in ('c-reguserinfo', 'c-dots') else 'CredentialsNotForThisAddress'  # refused earlier, as not a plain address
+                expect(st['ok'] is False and st['reason'] == want, f'11. {name}: refused with its own cause ({st["reason"]}: {st["result"][:70]})')
         # only the two good cases reached the registry, and nothing but them
         expect(HITS.count('/private/index.yaml') + HITS.count('/private/sub/index.yaml') == 2 and len(HITS) == 2, f'11. no request is made for a refused credential (hits: {HITS})')
         expect(SECRET_PASS not in '\n'.join(log) + p.stdout + p.stderr, '11. the password is in no write and not in the output')
