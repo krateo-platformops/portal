@@ -288,7 +288,8 @@ def check_chips_and_cards():
     cards = w('Listy', 'agents-cards', out)['dataSource']
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
            [('broken-agent', 'NotReady', 'bad', f'/agents/{NS}/broken-agent'),
-            ('nightly-review-agent', 'NotRegistered', 'bad', f'/agents/{NS}/nightly-review-agent'),
+            # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
+            ('nightly-review-agent', 'Awaiting registration', 'wait', f'/agents/{NS}/nightly-review-agent'),
             ('cujbench-evidence', 'NotAccepted', 'bad', '')])
     expect(f, 'a tool server card is inert: no page to open', (cards[2]['href'], cards[2]['cta'], cards[2]['kind']), ('', '', 'Tool server'))
     expect(f, 'the gap is named', cards[1]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')

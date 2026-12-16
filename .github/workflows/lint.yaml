@@ -62,6 +62,18 @@ jobs:
           done
           exit $fail
 
+  # Every catalog key a page chart pins (scripts/fixtures/chart-keys) is in en.json AND it.json of the frontend release the chart
+  # declares as its floor (requires-frontend), read AT THAT TAG. The other lints let a missing plain `<field>Key` fall back to its
+  # English literal, so an Italian page could ship in English unseen. Its own job: a PR waiting for the frontend tag is red for this reason alone.
+  chart-keys-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: The rule's controls (an in-memory release history)
+        run: python3 scripts/test-chart-keys-floor.py
+      - name: Every pinned key exists in the chart's floor release
+        run: python3 scripts/lint-chart-keys-floor.py
+
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
   # else snowplow's post-F6 guard declines every cache Put for it (permanently
@@ -211,12 +223,13 @@ jobs:
   # cluster-wide grant. The two ClusterRoles this chart used to ship existed for exactly that and
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
-  # adminGroupReadAccess: the platform owner decided 2026-12-11 that admins read everything, Secrets included (members of `admins`
-  # can read every Secret in the cluster). The `admins` ClusterRole must therefore be EXACTLY get/list/watch on every
-  # resource of every API group, no write verb may ever appear in it, and its binding may target only the group
-  # `admins` (scripts/test-admins-read.py, which then proves its own checks fail on thirteen mutations: a write verb,
-  # narrowed resources or groups, a dropped verb, an extra rule, nonResourceURLs, a changed or added subject, a
-  # redirected roleRef). The WRITE role stays least-privilege and generated (scripts/test-admins-write.py).
+  # adminGroupReadAccess: the platform owner decided 2026-12-14 (reversing 2026-12-11) that admins read everything the cluster
+  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list). RBAC has no deny rule, so a
+  # Kyverno ClusterPolicy computes the role's rules from API discovery. scripts/test-admins-read.py checks the render (the role
+  # is seeded without rules, the policy writes only get/list/watch, its discovery queries drop secrets, subresources and every
+  # denied group over a fixture, it fires on CRD and APIService events, Kyverno's grant is scoped to that one role, the binding
+  # targets only the group `admins`) and then proves its own checks fail on 36 mutations. The WRITE role stays
+  # least-privilege and generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
     steps:
@@ -233,10 +246,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins read role is exactly get/list/watch on everything; the write role covers every admin write and grants nothing else
+      - name: The admins read role is computed read-only and never reaches credentials; the write role covers every admin write and grants nothing else
         run: |
           set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
           python3 scripts/test-admins-read.py
           python3 scripts/test-admins-write.py
 
@@ -320,7 +333,7 @@ jobs:
       - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
         run: |
           set -euo pipefail
-          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 -c "import yaml, jsonschema, jmespath" 2>/dev/null || pip3 install --user pyyaml jsonschema jmespath
           jq --version
           python3 scripts/lint-pinned-crds.py
 
@@ -385,6 +398,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
+
+      # No chart renders a mapping with a repeated key (PyYAML's safe_load, which every test here parses with, keeps the last one silently;
+      # js-yaml and the screenshot harness refuse it). Same render sweep as the YAML 1.1 boolean lint, with a control.
+      - name: No rendered chart repeats a mapping key
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-duplicate-keys.py
 
       # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
       # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
@@ -869,7 +890,7 @@ jobs:
       - name: Blueprint onboarding, step 5, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
           jq --version
           python3 scripts/test-blueprint-expose.py
 
@@ -1384,6 +1405,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
 
+      # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
+      # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
+      # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
+      - name: Blueprints list empty, refused and not-ready states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprints-list-state.py
       # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
       # anything else is the blueprints list. Runs the chart's own jq with a control.
       - name: Create form Cancel returns to where the person started, over the chart's own jq
@@ -1450,6 +1479,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-clusters-ask.py
+
+      # /search offers no hit the caller cannot open (a hit whose page is not theirs loses its link and says why), asks
+      # for a term when there is none, and says what was searched when nothing matches. Over the chart's own jq, in the
+      # same job as the steps above for the same reason: it needs helm and jq.
+      - name: Search page links and states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-search-page.py
 
       # A test script nobody invokes reports nothing and looks like coverage. Same job as above
       # because it needs the same helm and jq, and runs the chart's own jq the same way.
@@ -1993,6 +2031,7 @@ jobs:
       - pinned-uses
       - lint
       - keyextras
+      - chart-keys-floor
       - blueprints-contract
       - values-schema
       - dashboard-guide
