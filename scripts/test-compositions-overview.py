@@ -486,6 +486,13 @@ def check_cluster_placement():
     expect(f, 'the hub: "This platform", no connection', got['hub-web'], ('This platform', '', True, False))
     expect(f, 'a Healthy target, read in the CD namespace', got['eu-pay'], ('prod-eu', 'Healthy', False, False))
     expect(f, 'a Down target, not the Healthy prod-us of another namespace', got['us-ledger'], ('prod-us', 'Down', False, True))
+    # On an unreachable cluster the conditions are the last ones read: neither a Ready nor a Not ready is known. The card's tag says "cannot be
+    # assessed" for both, and the filter counts both under Unknown, so a card and its chip agree.
+    cards = {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
+    expect(f, 'unreachable cluster: Ready and Not ready both read cannot be assessed on the card, and Unknown in the filter',
+           [(cards[n]['stateKey'], cards[n]['tone']) for n in ('us-ledger', 'us-checkout')],
+           [('app.compositions.rollout.unknown', 'unknown')] * 2)
+    expect(f, 'unreachable cluster: the table rows carry the same state', [r['rowState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
     expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
     expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
     expect(f, 'a composition with no CD label leaves it empty too', got['unlabelled'], ('', '', False, False))

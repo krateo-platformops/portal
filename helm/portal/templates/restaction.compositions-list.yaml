@@ -206,7 +206,7 @@ spec:
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
         | $r2 + { clusterDown: (if $n.known then $n.down else $r2.clusterDown end), statusUntrusted: (if $n.known then $n.untrusted else $r2.clusterDown end), clusterTone: $tone, placeState: $n.state, placeLabel: $n.label, placeText: $n.text, placeShow: $n.show };
-      def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,
+      def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", rowState: "unknown", assessable: false,
           rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
                   reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status may be out of date.") end),
                   reasonKey: (if .placeShow then "" else "app.compositions.card.cluster-down-reason" end), reasonParams: { cluster: .cluster } } } else . end;
