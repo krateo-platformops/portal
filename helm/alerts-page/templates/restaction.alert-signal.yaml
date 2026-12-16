@@ -57,6 +57,12 @@ spec:
     | { available: ($plan.ok and ($failed | not)),
         reason: (if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end),
         data: (if $plan.ok and ($failed | not) then $data else [] end),
+        # The note said in place of a chart that is not drawn: its title and sentence by the reason, each with its catalog key. A failed read is not
+        # "no chart for this alert" (there is one, it could not be read), so it has its own words.
+        noteTitle: (if (if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end) == "failed" then "The chart can’t be shown right now" else "No chart for this alert" end),
+        noteTitleKey: (if (if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end) == "failed" then "app.alerts.detail.signal-note-failed-title" else "app.alerts.detail.signal-note-title" end),
+        noteText: ({ metric: "This alert does not count log lines or spans, so there is no chart for it.", interval: "This alert’s check interval is unreadable or outside 1 minute to 1 day, so there is no chart for it.", failed: "The signal could not be read." }[(if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end)] // "A chart is drawn for alerts that count log lines or spans matching plain conditions."),
+        noteTextKey: ({ metric: "app.alerts.detail.signal-note-metric", interval: "app.alerts.detail.signal-note-interval", failed: "app.alerts.detail.signal-note-failed-text" }[(if $plan.ok | not then $plan.reason elif $failed then "failed" else "" end)] // "app.alerts.detail.signal-note-where"),
         threshold: $threshold,
         bucket: $b,
         max: (if $top <= 0 then 1 else ($top * 1.15 | ceil) end) }

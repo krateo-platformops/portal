@@ -262,7 +262,7 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: (([ ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }), { key: "all", label: "All", labelKey: "app.alerts.state.all" } ]
+        chips: (([ ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }), { key: "all", label: "All", labelKey: "app.alerts.state.all" } ]
                  | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", labelKey: "app.alerts.stats.title-open-incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),

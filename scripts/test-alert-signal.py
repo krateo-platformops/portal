@@ -158,10 +158,26 @@ def main():
     if [i['resourceRefId'] for i in jq(items, {'available': True})] != ['alert-detail-signal'] or [i['resourceRefId'] for i in jq(items, {'available': False})] != ['alert-detail-signal-note']:
         f.append('the card does not choose the chart or the note by `available`')
     note = get(docs, 'Alert', 'alert-detail-signal-note')['spec']
-    keyexpr = template(next(t['expression'] for t in note['widgetDataTemplate'] if t['forPath'] == 'descriptionKey'))
-    got = {r: jq(keyexpr, {'reason': r}) for r in ('metric', 'interval', 'where', 'failed')}
-    if len(set(got.values())) != 4 or not all(v.startswith('app.alerts.detail.signal-note-') for v in got.values()):
-        f.append(f'the note keys: {got}')
+    # The note's words come from the RESTAction by its reason, each with its key; a failed read says so (it is not "no chart for this alert").
+    cases = {'metric': dict(al, spec={'metricRef': {'name': 'cpu'}, 'interval': '5m'}), 'interval': dict(al, spec={'threshold': 1, 'interval': '2d'}),
+             'where': dict(al, spec={'threshold': 1, 'interval': '5m', 'where': '1=1'}), 'failed': al}
+    got = {r: jq(prog, dict({'alert': a}, **({'seriesError': [{'code': 500}]} if r == 'failed' else {}))) for r, a in cases.items()}
+    keys = {r: (o['noteTitleKey'], o['noteTextKey']) for r, o in got.items()}
+    if len({k[1] for k in keys.values()}) != 4 or not all(k[1].startswith('app.alerts.detail.signal-note-') for k in keys.values()):
+        f.append(f'the note keys: {keys}')
+    if keys['failed'][0] != 'app.alerts.detail.signal-note-failed-title' or any(keys[r][0] != 'app.alerts.detail.signal-note-title' for r in ('metric', 'interval', 'where')):
+        f.append(f'the note titles: {keys}')
+    if (got['failed']['noteTitle'], got['failed']['noteText']) != ('The chart can’t be shown right now', 'The signal could not be read.'):
+        f.append(f'the failed note: {got["failed"]["noteTitle"]!r}, {got["failed"]["noteText"]!r}')
+    # A Retry is offered under the note only for a failed read, and reads the same RESTAction again (a GET).
+    if [i['resourceRefId'] for i in jq(items, {'available': False, 'reason': 'failed'})] != ['alert-detail-signal-note', 'alert-detail-signal-retry'] or \
+            [i['resourceRefId'] for i in jq(items, {'available': False, 'reason': 'metric'})] != ['alert-detail-signal-note']:
+        f.append('the Retry is not offered exactly on a failed read')
+    rt = get(docs, 'Button', 'alert-detail-signal-retry')['spec']
+    act = rt['widgetData']['actions']['rest'][0]
+    ref = next(r for r in rt['resourcesRefs']['items'] if r['id'] == act['resourceRefId'])
+    if (ref['verb'], ref['resource'], ref['name']) != ('GET', 'restactions', 'alert-signal') or rt['apiRef']['name'] != 'alert-signal':
+        f.append(f'the Retry does not read alert-signal again: {ref}')
     chart = get(docs, 'LineChart', 'alert-detail-signal')['spec']
     ann = jq(template(next(t['expression'] for t in chart['widgetDataTemplate'] if t['forPath'] == 'annotations')), {'threshold': 5})
     if ann[0]['type'] != 'lineY' or ann[0]['data'] != [{'v': 5}]:

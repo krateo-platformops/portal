@@ -7,7 +7,7 @@
        - one row of cards: by state, by signal, incidents opened, the alerts that opened the most;
        - the alerts (the state chips, Firing by default, then one card per alert, or with ?view=table
          the full table), at the full width.
-       When the alerts could not be read, or there is no alert at all, the page is the header and the one
+       When the alerts could not be read, or there is no alert at all (not a filter that finds none), the page is the header and the one
        card that says so (the figures, the time range and the charts have nothing to say).
 
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
@@ -51,7 +51,7 @@ spec:
     - resourceRefId: alerts-list-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .failed then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + (if (.total // 0) > 0 then [ { resourceRefId: "alerts-charts" } ] else [] end) + [ { resourceRefId: "alerts-list-card" } ] end }'
+    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-charts" } ] + [ { resourceRefId: "alerts-list-card" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-page-header

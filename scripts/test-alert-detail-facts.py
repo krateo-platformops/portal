@@ -176,9 +176,10 @@ def main():
     got = [next(c for c in r if c['valueKey'] == 'severity') for r in cells]
     if (got[0].get('kind'), got[0].get('stringValue'), got[0].get('color')) != ('tag', 'High', 'orange') or got[1].get('stringValue') != '—':
         f.append(f'the severity cells: {got}')
-    layout = [r['fields'] for r in get(docs, 'Form', 'alert-create')['spec']['widgetData']['fieldLayout']]
-    if ['severity'] not in layout:
-        f.append(f'the create form does not place severity: {layout}')
+    # Severity is a rarely used setting: the form's own schema carries it (a select, with its own title), and the layout leaves it to the collapse.
+    layout = [x for r in get(docs, 'Form', 'alert-create')['spec']['widgetData']['fieldLayout'] for x in r['fields']]
+    if 'severity' in layout:
+        f.append(f'severity is placed among the everyday rows: {layout}')
 
     # 6. What it watches is a fact with a keyed label (not words inside the markdown), and the tabs carry keys.
     wf = [x for x in page(alert(specs[0])).get('facts', []) if x['label'] == 'Watches']

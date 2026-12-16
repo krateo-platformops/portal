@@ -18,9 +18,7 @@ spec:
   widgetData:
     title: New alert
     titleKey: app.alerts.header.new
-    subtitle: >-
-      Define a HyperDX alert rule — what to watch, the threshold and the evaluation interval. A firing
-      alert opens on the Incidents page and auto-triages in Agentiko.
+    subtitle: Say what to watch and when the alert should fire. A firing alert opens an incident.
     subtitleKey: app.alerts.create.intro
   resourcesRefs:
     items: []

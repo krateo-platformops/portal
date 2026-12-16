@@ -19,11 +19,12 @@ spec:
     allowedResources:
     - linecharts
     - alerts
+    - buttons
     items:
     - resourceRefId: alert-detail-signal
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: (if (.available // false) then "alert-detail-signal" else "alert-detail-signal-note" end) } ] }'
+    expression: '${ [ { resourceRefId: (if (.available // false) then "alert-detail-signal" else "alert-detail-signal-note" end) } ] + (if (.reason // "") == "failed" then [ { resourceRefId: "alert-detail-signal-retry" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: alert-detail-signal
@@ -37,4 +38,10 @@ spec:
       name: alert-detail-signal-note
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: alert-detail-signal-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-signal-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

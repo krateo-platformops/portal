@@ -237,7 +237,12 @@ def check_layout():
     expect(f, 'alerts unread: the header offers Ask Agentiko only', items('PageHeader', 'alerts-page-header', unread), ['alerts-ask-agentiko'])
     expect(f, 'alerts unread: the card holds the sentence, no chips, no view switch',
            (items('Card', 'alerts-list-card', unread), w('Card', 'alerts-list-card', unread)['extraRefId']), (['alerts-empty'], ''))
-    expect(f, 'no alert at all: no chart row', items('Flex', 'page-alerts', resolve({}, [], incidents=[])), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card'])
+    # No alert at all (not a filter that finds none): the header and the one card, with no figures, range, search, charts, chips, view switch or New alert.
+    none = resolve({}, [], incidents=[])
+    expect(f, 'no alert at all: the page is the header and the one card', items('Flex', 'page-alerts', none), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'no alert at all: the header holds no button (the card has both)', items('PageHeader', 'alerts-page-header', none), [])
+    expect(f, 'no alert at all: the card has no chips and no view switch', (items('Card', 'alerts-list-card', none), w('Card', 'alerts-list-card', none)['extraRefId']),
+           (['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services'], ''))
     bar = w('Row', 'alerts-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('alerts-range-group', 18, 24), ('alerts-search-wrap', 6, 24)])
@@ -313,7 +318,7 @@ def check_cards():
 
 def check_header_and_asks():
     f = []
-    hdr = w('PageHeader', 'alerts-page-header', {})
+    hdr = w('PageHeader', 'alerts-page-header', resolve({}))
     expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
            (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
     ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table'}

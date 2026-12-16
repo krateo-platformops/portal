@@ -46,8 +46,9 @@ spec:
     - resourceRefId: alerts-new
   widgetDataTemplate:
   {{/* A list that could not be read: Ask Agentiko only. New alert and the drafts would lead into a form the person may not be able to use, and the read says nothing about that. */}}
+  {{/* No alert at all: the empty card below carries New alert and Ask Agentiko to suggest alerts, so the header holds neither (a second New alert on the same screen). */}}
   - forPath: items
-    expression: '${ if .failed then [ { resourceRefId: "alerts-ask-agentiko" } ] else [ { resourceRefId: "alerts-ask-agentiko" }, { resourceRefId: "alerts-drafts" }, { resourceRefId: "alerts-new" } ] end }'
+    expression: '${ if .failed then [ { resourceRefId: "alerts-ask-agentiko" } ] elif (.total // 0) == 0 then [] else [ { resourceRefId: "alerts-ask-agentiko" }, { resourceRefId: "alerts-drafts" }, { resourceRefId: "alerts-new" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-ask-agentiko

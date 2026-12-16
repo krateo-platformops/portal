@@ -1,6 +1,8 @@
 {
   "dataKeys": [
     "Alert/alert-detail-analysis-warning title",
+    "Alert/alert-detail-signal-note description",
+    "Alert/alert-detail-signal-note title",
     "Paragraph/alerts-empty text"
   ],
   "emitted": {
@@ -20,7 +22,7 @@
       "app.alerts.signal.unknown"
     ],
     "PieChart/alerts-by-state legendLabels": [
-      "app.alerts.state.firing",
+      "app.alerts.state.firing-plural",
       "app.alerts.state.not-evaluated",
       "app.alerts.state.ok",
       "app.alerts.state.pending"
@@ -76,6 +78,14 @@
       "app.alerts.create.windows-help",
       "app.alerts.create.windows-title"
     ],
+    "RESTAction/alert-signal": [
+      "app.alerts.detail.signal-note-failed-text",
+      "app.alerts.detail.signal-note-failed-title",
+      "app.alerts.detail.signal-note-interval",
+      "app.alerts.detail.signal-note-metric",
+      "app.alerts.detail.signal-note-title",
+      "app.alerts.detail.signal-note-where"
+    ],
     "RESTAction/obs-alerts": [
       "app.alerts.cards.foot",
       "app.alerts.cards.range-24h",
@@ -88,7 +98,7 @@
       "app.alerts.empty.read-denied",
       "app.alerts.empty.read-failed",
       "app.alerts.state.all",
-      "app.alerts.state.firing",
+      "app.alerts.state.firing-plural",
       "app.alerts.state.not-evaluated",
       "app.alerts.state.ok",
       "app.alerts.state.pending",
@@ -117,13 +127,8 @@
       "title": []
     },
     "Alert/alert-detail-signal-note": {
-      "description": [
-        "app.alerts.detail.signal-note-failed",
-        "app.alerts.detail.signal-note-interval",
-        "app.alerts.detail.signal-note-metric",
-        "app.alerts.detail.signal-note-where"
-      ],
-      "title": "app.alerts.detail.signal-note-title"
+      "description": [],
+      "title": []
     },
     "BarChart/alerts-incident-trend": {
       "axis.y.title": "app.alerts.cards.incident-trend-axis"
@@ -162,6 +167,9 @@
       "actions.rest[0].successMessage": "app.alerts.detail.resumed",
       "disabledReason": "app.alerts.detail.edit-denied",
       "label": "app.alerts.detail.resume"
+    },
+    "Button/alert-detail-signal-retry": {
+      "label": "app.alerts.detail.retry"
     },
     "Button/alerts-ask-agentiko": {
       "label": "app.alerts.header.ask-agentiko"

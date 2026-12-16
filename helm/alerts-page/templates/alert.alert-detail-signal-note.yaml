@@ -16,12 +16,17 @@ spec:
     type: info
     showIcon: true
     title: No chart for this alert
-    titleKey: app.alerts.detail.signal-note-title
     description: A chart is drawn for alerts that count log lines or spans matching plain conditions.
-    descriptionKey: app.alerts.detail.signal-note-where
+  {{/* The words come from alert-signal by its `reason` (noteTitle/noteText with their keys): a failed read is not "no chart for this alert". */}}
   widgetDataTemplate:
+  - forPath: title
+    expression: '${ .noteTitle }'
+  - forPath: titleKey
+    expression: '${ .noteTitleKey }'
+  - forPath: description
+    expression: '${ .noteText }'
   - forPath: descriptionKey
-    expression: '${ { metric: "app.alerts.detail.signal-note-metric", interval: "app.alerts.detail.signal-note-interval", failed: "app.alerts.detail.signal-note-failed" }[.reason // ""] // "app.alerts.detail.signal-note-where" }'
+    expression: '${ .noteTextKey }'
   - forPath: type
     expression: '${ if (.reason // "") == "failed" then "warning" else "info" end }'
   resourcesRefs:
