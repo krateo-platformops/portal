@@ -4,29 +4,6 @@
       "schema.properties.namespace.description": "embeds the release namespace (Blueprints can deploy only to clusters in their own namespace; Deploy to clusters uses the Helm release namespace), which a catalog string cannot carry"
     }
   },
-  "emitted": {
-    "RESTAction/cluster-detail": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ],
-    "RESTAction/cluster-register-formdef": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ],
-    "RESTAction/clusters-list": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ]
-  },
   "fields": {
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
@@ -151,8 +128,5 @@
       "columns[6].title": "app.clusters.column.why"
     }
   },
-  "keyPrefix": "app.clusters.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.clusters."
 }

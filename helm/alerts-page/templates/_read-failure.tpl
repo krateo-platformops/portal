@@ -24,9 +24,6 @@
                    a timeout is "unreachable" (it did not answer), a not-found is "failed". A page
                    emits it beside its text; the widget maps it to a catalog key written out as
                    literals (lint-chart-keys), so each key is reviewed.
-    readCauseKey   the catalog key of a COMPLETE phrase for the same class, to show on its own (a Details line, a label), never
-                   inside another translated sentence: app.shared.read-cause.{denied,timeout,unreachable,notfound,other}. Emit it
-                   beside readCause, which stays the English fallback.
     errCause       readCause, or "" when there is nothing to report (null, [], "": the read
                    succeeded). The drop-in for a `def errText` that returned the raw message and was
                    tested `!= ""` to mean "this step failed".
@@ -41,6 +38,5 @@
 def readCauseKind: [ [.] | flatten[] | select(. != null and . != "" and . != []) | if type == "object" then { c: (((.code // 0) | tonumber?) // 0), r: ((.reason // "") | tostring), m: ((.message // .error // "") | tostring) } else { c: 0, r: "", m: tostring } end ] as $e | if any($e[]; .c == 401 or .c == 403 or .r == "Forbidden" or .r == "Unauthorized" or (.m | test("forbidden|unauthorized|not allowed|permission denied"; "i"))) then "denied" elif any($e[]; .c == 408 or .c == 504 or .r == "Timeout" or .r == "GatewayTimeout" or (.m | test("timeout|timed out|deadline exceeded"; "i"))) then "timeout" elif any($e[]; .c == 502 or .c == 503 or .r == "ServiceUnavailable" or (.m | test("connection refused|no such host|dial tcp|connection reset|unreachable|EOF|unavailable"; "i"))) then "unreachable" elif any($e[]; .c == 404 or .r == "NotFound" or (.m | test("not found|\\b404\\b|could not find the requested resource|no matches for"; "i"))) then "notfound" else "failed" end;
 def readCause: readCauseKind | if . == "denied" then "access was denied" elif . == "timeout" then "the read timed out" elif . == "unreachable" then "the source could not be reached" elif . == "notfound" then "it was not found" else "an unexpected error" end;
 def readCauseSlug: readCauseKind | if . == "denied" then "denied" elif . == "timeout" or . == "unreachable" then "unreachable" else "unexpected" end;
-def readCauseKey: readCauseKind | if . == "denied" then "app.shared.read-cause.denied" elif . == "timeout" then "app.shared.read-cause.timeout" elif . == "unreachable" then "app.shared.read-cause.unreachable" elif . == "notfound" then "app.shared.read-cause.notfound" else "app.shared.read-cause.other" end;
 def errCause: if ([ [.] | flatten[] | select(. != null and . != "" and . != []) ] | length) == 0 then "" else readCause end;
 {{- end }}

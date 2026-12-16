@@ -25,7 +25,7 @@ spec:
   - forPath: textParams
     expression: '${ .pick.summaryParams // {} }'
   - forPath: detailsItems
-    expression: '${ if (.pick.summaryDetail // "") != "" then [ { text: .pick.summaryDetail, textKey: (.pick.summaryDetailKey // "") } ] else [] end }'
+    expression: '${ if (.pick.summaryDetail // "") != "" then [ { text: .pick.summaryDetail } ] else [] end }'
   - forPath: type
     expression: '${ if (.readError // "") != "" then "warning" else "secondary" end }'
   resourcesRefs:

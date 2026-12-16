@@ -1,20 +1,4 @@
 {
-  "emitted": {
-    "RESTAction/alert-editdef": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ],
-    "RESTAction/obs-alerts": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ]
-  },
   "fields": {
     "Button/alert-detail-delete": {
       "actions.rest[0].confirmation.message": "app.alerts.detail.delete-confirm-message",
@@ -132,8 +116,5 @@
       "items[0].label": "app.alerts.detail.tab-manifest"
     }
   },
-  "keyPrefix": "app.alerts.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.alerts."
 }

@@ -1,27 +1,4 @@
 {
-  "emitted": {
-    "RESTAction/blueprint-builder-overview": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ],
-    "RESTAction/controller-builder-overview": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ],
-    "RESTAction/portal-builder-overview": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ]
-  },
   "fields": {
     "Button/blueprint-builder-ask": {
       "label": "app.builders.action.ask-agentiko"
@@ -300,8 +277,5 @@
       "columns[7].title": "app.builders.column.merged"
     }
   },
-  "keyPrefix": "app.builders.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.builders."
 }

@@ -1,14 +1,5 @@
 {
   "allowUnkeyed": {},
-  "emitted": {
-    "RESTAction/blueprint-onboard-state": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ]
-  },
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -177,8 +168,5 @@
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }
   },
-  "keyPrefix": "app.blueprint-onboarding.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.blueprint-onboarding."
 }

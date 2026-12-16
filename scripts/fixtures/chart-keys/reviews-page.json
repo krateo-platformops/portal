@@ -1,13 +1,4 @@
 {
-  "emitted": {
-    "RESTAction/platform-reviews": [
-      "app.shared.read-cause.denied",
-      "app.shared.read-cause.notfound",
-      "app.shared.read-cause.other",
-      "app.shared.read-cause.timeout",
-      "app.shared.read-cause.unreachable"
-    ]
-  },
   "fields": {
     "Alert/review-proposal-kind": {
       "title": "app.reviews.kind-alert.title"
@@ -224,8 +215,5 @@
       "columns[4].title": "app.reviews.columns.what-happened"
     }
   },
-  "keyPrefix": "app.reviews.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.reviews."
 }
