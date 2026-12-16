@@ -41,6 +41,8 @@ spec:
         value: '{color}'
         default: cyan
   widgetDataTemplate:
+  - forPath: grid
+    expression: '${ ((.blueprints // []) | length) as $n | { gutter: 16, column: ([$n, 3] | min | if . < 1 then 1 else . end), xs: 1, sm: ([$n, 2] | min | if . < 1 then 1 else . end), md: ([$n, 2] | min | if . < 1 then 1 else . end), lg: ([$n, 3] | min | if . < 1 then 1 else . end) } }'
   - forPath: dataSource
     expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), meta: ((.kind // "") + (if (.version // "") != "" then " · " + .version else "" end)), createHref: .createHref, color: "cyan" } ] }'
   resourcesRefs:

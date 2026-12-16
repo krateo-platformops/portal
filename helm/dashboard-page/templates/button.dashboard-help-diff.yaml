@@ -15,7 +15,6 @@ spec:
     labelKey: app.dashboard.first-visit.help-diff
     intent: agentiko
     type: default
-    block: true
     size: middle
     clickActionId: ask
     actions:

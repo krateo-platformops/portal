@@ -13,6 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: Create compositions, and see, change or delete your own.
+    type: secondary
     textKey: app.dashboard.first-visit.scope-create
   widgetDataTemplate:
   - forPath: textKey
