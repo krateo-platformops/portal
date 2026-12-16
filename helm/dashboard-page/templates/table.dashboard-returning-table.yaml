@@ -24,6 +24,7 @@ spec:
     - valueKey: kind
       title: Type
       titleKey: app.dashboard.returning.column-kind
+      minWidth: 130
     - valueKey: status
       title: Status
       titleKey: app.dashboard.returning.column-status

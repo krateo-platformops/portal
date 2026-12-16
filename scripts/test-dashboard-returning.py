@@ -130,9 +130,9 @@ out = ret([comp('a', READY, '2026-12-10T10:00:00Z', managed=[]), comp('b', DOWN,
            comp('c', CREATING, '2026-12-14T11:00:00Z', managed=[], healthyChildrenCount=1, managedChildrenCount=3), comp('d', READY, '2026-12-12T10:00:00Z', managed=[])])
 check('counts: how many, how many ready, need a person, on their way', (out['total'], out['ready'], out['needs'], out['progress'], out['namespaces']), (4, 2, 1, 1, ['alex']))
 check('the ones that need a person first, then the ones on their way, then the newest', [r['name'] for r in out['rows']], ['b', 'c', 'd', 'a'])
-check('each status is the list\'s own words and colours, as a catalog message',
+check('each status is ONE composition\'s state (singular: "Pronta", not the chips\' "Pronte"), as a catalog message',
       [(r['status']['label'], r['status']['key'], r['status']['color']) for r in out['rows']],
-      [('NotReady', 'app.compositions.state.failed', 'red'), ('1 of 3 ready', 'app.compositions.rollout.compact-converging', 'orange'), ('Ready', 'app.compositions.state.healthy', 'green'), ('Ready', 'app.compositions.state.healthy', 'green')])
+      [('Not ready', 'app.compositions.rollout.not-ready', 'red'), ('1 of 3 ready', 'app.compositions.rollout.compact-converging', 'orange'), ('Ready', 'app.compositions.rollout.ready', 'green'), ('Ready', 'app.compositions.rollout.ready', 'green')])
 check('only five rows', len(ret([comp(f'x{i}', READY, f'2026-12-0{i + 1}T10:00:00Z', managed=[]) for i in range(8)])['rows']), 5)
 check('the one that needs the person, with the platform\'s own words and a question that names it', (out['attention']['name'], out['attention']['text'], out['attention']['route'].startswith('/compositions/alex/b?'), 'b' in out['attention']['ask'] and 'alex' in out['attention']['ask']),
       ('b', '0 of 1 replicas available for 12 minutes', True, True))
@@ -162,8 +162,15 @@ check('the header has Customize, Ask Agentiko and Create composition', [i['resou
 banner = lambda a: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning-attention', {'attention': a})['items']]  # noqa: E731
 check('the banner: drawn only when a composition needs the person', (banner({'name': 'b'}), banner(None)), (['dashboard-returning-attention-card'], []))
 att = lambda **a: resolved('Paragraph', 'dashboard-returning-attention-text', {'attention': a})  # noqa: E731
-check('the banner says what the platform said, or only that it needs them', (att(name='b', text='0 of 1')['textKey'], att(name='b', text='')['textKey'], att(name='b', text='0 of 1')['textParams']),
-      ('app.dashboard.returning.attention-text', 'app.dashboard.returning.attention-bare', {'name': 'b', 'text': '0 of 1'}))
+check('the banner title names the composition and never carries the platform\'s words (those are English and sit on their own line)',
+      (att(name='b', text='0 of 1')['textKey'], att(name='b', text='')['textKey'], att(name='b', text='0 of 1')['textParams']),
+      ('app.dashboard.returning.attention-title', 'app.dashboard.returning.attention-title', {'name': 'b'}))
+detail = lambda t: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', 'text': t}})['items']]  # noqa: E731
+check('what the platform said is its own verbatim line, only when it said something',
+      (detail('0 of 1 replicas available'), detail('')),
+      (['dashboard-returning-attention-text', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-text', 'dashboard-returning-attention-actions']))
+check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
+check('the Type column has room for its words', [c.get('minWidth') for c in named('Table', 'dashboard-returning-table')['spec']['widgetData']['columns']], [None, 130, 150, None])
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',
       (btn('dashboard-returning-open', route='/compositions/alex/b')['actions']['navigate'][0]['path'], btn('dashboard-returning-ask', ask='Why is b in alex?')['intent'], btn('dashboard-returning-ask', ask='Why is b in alex?')['type'],
@@ -173,7 +180,7 @@ tbl = resolved('Table', 'dashboard-returning-table', out)
 cells = tbl['dataSource'][0]
 check('the table: a row per composition, its route, a tag with the catalog key and colour',
       (len(tbl['dataSource']), [c['valueKey'] for c in cells], cells[3]['stringValue'], cells[3]['stringValueKey'], cells[3]['color'], tbl['rowNavigateTo']),
-      (4, ['name', 'kind', 'route', 'status', 'age'], 'NotReady', 'app.compositions.state.failed', 'red', '{route}'))
+      (4, ['name', 'kind', 'route', 'status', 'age'], 'Not ready', 'app.compositions.rollout.not-ready', 'red', '{route}'))
 check('the table\'s columns match its cells (route is the row link, not a column)', [c['valueKey'] for c in tbl['columns']], ['name', 'kind', 'status', 'age'])
 
 REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces': ['alex'], 'total': 3, 'rows': [
