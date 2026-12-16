@@ -3,7 +3,7 @@
 {{/* Kyverno stopped. Kyverno only STAMPS the request (who asked, when it goes away) and CREATES its Job. Needs policies.kyverno.io/v1; the */}}
 {{/* installer turns componentRequests.enabled on only where Kyverno is. */}}
 {{- if (.Values.componentRequests | default dict).enabled }}
-{{- if not (.Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy") }}
+{{- if semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version }}
 {{- fail "componentRequests.enabled needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy), which enforces who may run as component-operator and what a request may name" }}
 {{- end }}
 {{- $c := .Values.componentRequests }}

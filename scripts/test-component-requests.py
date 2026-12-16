@@ -42,7 +42,7 @@ def main():
     names = {d['metadata']['name'] for d in off}
     expect(rc == 0 and not any(n.startswith('component-re') or n.startswith('component-operator') for n in names) and pick(off, 'CustomResourceDefinition', 'componentrequests.portal.krateo.io') is None,
            '1. off by default: no kind, no policy, no service account')
-    rc, err, _ = render('componentRequests.enabled=true')
+    rc, err, _ = render('componentRequests.enabled=true', extra=['--kube-version', '1.29.0'])
     expect(rc != 0 and 'Kubernetes 1.30' in err, '1. on a cluster without ValidatingAdmissionPolicy the chart refuses, and says why')
     rc, err, d = render('componentRequests.enabled=true', extra=VAP)
     expect(rc == 0, '1. on a cluster that has it, it renders')
