@@ -24,7 +24,7 @@ annotations:
   # lint-pinned-crds checks it still holds.
   # The Users row Delete asks for the person's name typed (`confirmation.typeToConfirm`) and fills the row's fields into its words (`${user}`): frontend-crds >= 1.8.214 (FE-S1, frontend #1106).
   # Disable / Enable sign-in patch `spec.disabled` of the basic User (authn#202). It needs the authn release that carries the field; on an older authn the apiserver
-  # prunes it and the row does not change. Floor: the authn release of #202 (not yet tagged when this was written). Row controls drawn disabled with a reason
+  # prunes it and the row does not change. Floor: authn 0.69.0 (the release of #202; a disabled account's sign-in is then refused with cause UserDisabled, which the sign-in page maps). Row controls drawn disabled with a reason
   # (`disabledWhenKey`, `disabledReason`) are frontend FE-S2 (frontend #1119), in 1.8.214.
   krateo.io/requires-frontend-crd: ">= 1.8.214"
   # 1.8.191 is the frontend that ships the app.settings.* catalog entries (frontend PR feat/i18n-batch-a-catalog): the `*Key` siblings
@@ -33,5 +33,13 @@ annotations:
   # and custom each allow beside the choice; before it the same field is the Select of the titles and the descriptions are not shown.
   # No requires-frontend-crd change: the schema is a JSON string, not a CRD field.
   # The add-user admins confirmation reads app.settings.user-create.admin-confirm-* (frontend PR feat/set-2-admin-confirm-keys), in 1.8.214 or later.
-  krateo.io/requires-frontend: ">= 1.8.214"
+  # The Users table's Last sign-in column reads the audit record of the sign-in (portal#875, authn#203): a ClickHouse stage through
+  # clickhouse-portal-endpoint (krateo-observability creates it from 0.1.57) behind an `access` stage (snowplow 1.12.92, as the Dashboard's Tenants
+  # card). Applied to a RESTAction CRD older than that, the field is pruned and the gate never answers: the column stays empty.
+  krateo.io/requires-krateo-observability: ">= 0.1.57"
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "settings-users declares an access stage (spec.api[].access, snowplow 1.12.92) as the admin gate of the Last sign-in read; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the gate never gets an answer and the column stays empty"
+  # The Last sign-in column header is app.settings.users-columns.last-signin (1.8.215); its "none in the last year" sentence is app.settings.users.last-signin-none (a later release: until then the English literal shows).
+  krateo.io/requires-frontend: ">= 1.8.215"
   krateo.io/requires-frontend-reason: "the language card's intro chooses between two catalog sentences (app.settings.language.intro and app.settings.language.intro-shared, 1.8.206) by whether personal language choice is enabled; before it the key is missing and the English available-case literal shows whichever case applies; the reworded access, grant and user-form text (no SubjectAccessReview, Role or Secret names) is the catalog entries of 1.8.206; before it those show the old wording; the static on-screen text of this page is named by catalog key (app.settings.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text. The Access grant's Capability preset is a labelled oneOf whose options each carry a description, drawn as radio cards that say what each preset allows before it is chosen (frontend 1.8.191, #977); before it the preset is a Select of the four names and the descriptions are not shown; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"

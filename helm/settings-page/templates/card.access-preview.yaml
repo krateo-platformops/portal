@@ -14,8 +14,8 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [username]
   widgetData:
-    title: What can this persona do?
-    titleKey: app.settings.access-preview.title
+    title: What can this person do?
+    titleKey: app.settings.access-preview.title-person
     titleVariant: eyebrow
     variant: outlined
     items:

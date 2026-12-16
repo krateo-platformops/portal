@@ -28,6 +28,7 @@
     ],
     "Table/settings-users dataSource": [
       "app.settings.users.disabled-tag",
+      "app.settings.users.last-signin-none",
       "app.settings.users.only-sign-in",
       "app.settings.users.signin-local",
       "app.settings.users.signin-sso"
@@ -73,7 +74,7 @@
       "title": "app.settings.access-grants.title"
     },
     "Card/access-preview-card": {
-      "title": "app.settings.access-preview.title"
+      "title": "app.settings.access-preview.title-person"
     },
     "Card/settings-install-card": {
       "extra": "app.settings.install.read-only",
@@ -171,7 +172,7 @@
       "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
     },
     "Form/access-grant": {
-      "actions.rest[0].errorMessage": "app.settings.access-grant.error",
+      "actions.rest[0].errorMessage": "app.settings.access-grant.error-exists",
       "actions.rest[0].successMessage": "app.settings.access-grant.success",
       "buttonConfig.primary.label": "app.settings.access-grant.submit",
       "stringSchema.properties.apiGroups.description": "app.settings.access-grant-fields.api-groups-description",
@@ -382,7 +383,8 @@
       "columns[0].title": "app.settings.users-columns.user",
       "columns[1].title": "app.settings.users-columns.groups",
       "columns[2].title": "app.settings.users-columns.signin",
-      "columns[3].title": "app.settings.users-columns.access-grants",
+      "columns[3].title": "app.settings.users-columns.last-signin",
+      "columns[4].title": "app.settings.users-columns.access-grants",
       "rowActions[0].label": "app.settings.users.manage",
       "rowActions[1].disabledReason": "app.settings.users.cannot-edit",
       "rowActions[1].label": "app.settings.users.change-group",

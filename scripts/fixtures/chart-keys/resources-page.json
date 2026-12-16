@@ -1,4 +1,12 @@
 {
+  "emitted": {
+    "Button/resource-detail-clear-create-pending actions": [
+      "app.resources.create-pending.confirm-alert",
+      "app.resources.create-pending.confirm-message",
+      "app.resources.create-pending.confirm-ok",
+      "app.resources.create-pending.confirm-title"
+    ]
+  },
   "fields": {
     "Alert/resource-detail-create-pending": {
       "title": "app.resources.create-pending.title"
@@ -7,6 +15,9 @@
       "label": "app.resources.ask-agentiko.label"
     },
     "Button/resource-detail-clear-create-pending": {
+      "actions.rest[0].confirmation.message": "app.resources.create-pending.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.resources.create-pending.confirm-ok",
+      "actions.rest[0].confirmation.title": "app.resources.create-pending.confirm-title",
       "label": "app.resources.create-pending.clear"
     },
     "Card/card-resource-detail-conditions": {

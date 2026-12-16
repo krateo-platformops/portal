@@ -14,6 +14,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "delete-user,delete-user-secret,patch-user"
+    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else (the Users row controls are drawn disabled with a reason from an access review)"
 spec:
   # snowplow ≥1.12.3 (snowplow#173) strips the identity extras — username, groups,
   # displayName — from a widget's request unless the widget declares them here. This
@@ -102,8 +104,10 @@ spec:
          lets the others flex, so a phone shows the User column and at least one more, and the rest scroll in. */}}
     {{/* PLAIN COLUMNS (SET-5): the person (display name, username beneath), their groups as pills, how they sign
          in, and how many access grants they hold. "Source" ("User CR", "Grant") and "Managed grants" were the
-         RESTAction's vocabulary; an administrator reads "Local account" and "Access grants". Last sign-in is
-         not offered: authn keeps no per-login record yet (the column is added when a field exists). The
+         RESTAction's vocabulary; an administrator reads "Local account" and "Access grants". "Last sign-in" is the
+         latest successful sign-in from the audit record (authn#203), shown to platform admins only: a time as how
+         long ago (hover for the date), "None in the last year" when the record has none (it is kept 365 days), and an
+         empty cell when it could not be read (the audit pipeline is off, or the caller is not an admin). The
          `user` cell (the username) is not a column: the row actions and the row click read it. */}}
     - valueKey: person
       title: User
@@ -112,15 +116,19 @@ spec:
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      minWidth: 130
+      minWidth: 110
     - valueKey: signin
       title: Sign-in
       titleKey: app.settings.users-columns.signin
-      minWidth: 120
+      minWidth: 100
+    - valueKey: lastSignin
+      title: Last sign-in
+      titleKey: app.settings.users-columns.last-signin
+      minWidth: 90
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
-      minWidth: 90
+      minWidth: 70
     dataSource: []
     actions:
       navigate:
@@ -264,6 +272,9 @@ spec:
           (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
            elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
            else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"} end),
+          (if (.lastSignin // "hidden") == "hidden" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:""}
+           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"None in the last year",stringValueKey:"app.settings.users.last-signin-none"}
+           else {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",format:"ago",stringValue:.lastSignin} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
           {valueKey:"isDisabled",kind:"jsonSchemaType",type:"string",stringValue:(if (.disabled // false) then "true" else "false" end)},
