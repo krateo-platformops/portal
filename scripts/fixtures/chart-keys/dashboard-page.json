@@ -405,6 +405,9 @@
     "Paragraph/dashboard-help-text": {
       "text": "app.dashboard.first-visit.help-text"
     },
+    "Paragraph/dashboard-needs-calm-text": {
+      "text": "app.dashboard.needs.calm"
+    },
     "Paragraph/dashboard-quiet": {
       "text": []
     },
