@@ -20,6 +20,9 @@
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
+    "Button/blueprints-empty-marketplace": {
+      "label": "app.blueprints.empty.browse"
+    },
     "Card/card-blueprint-detail-compositions": {
       "title": "app.blueprints.detail.compositions-title"
     },
@@ -68,7 +71,19 @@
       "placeholder": "app.blueprints.toolbar.search-placeholder"
     },
     "Listy/blueprints-grid": {
-      "itemTemplate.rowActions[0].label": "app.blueprints.actions.create"
+      "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
+      "itemTemplate.rowActions[1].disabledReason": "app.blueprints.notready.reason-chart",
+      "itemTemplate.rowActions[1].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[2].disabledReason": "app.blueprints.notready.reason-controller",
+      "itemTemplate.rowActions[2].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[3].disabledReason": "app.blueprints.notready.reason-installing",
+      "itemTemplate.rowActions[3].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[4].disabledReason": "app.blueprints.notready.reason-unobserved",
+      "itemTemplate.rowActions[4].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[5].disabledReason": "app.blueprints.notready.reason-paused",
+      "itemTemplate.rowActions[5].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[6].disabledReason": "app.blueprints.notready.reason",
+      "itemTemplate.rowActions[6].label": "app.blueprints.notready.label"
     },
     "PageHeader/blueprint-create-page-header": {
       "title": "app.blueprints.create.title"
@@ -79,6 +94,21 @@
     },
     "Paragraph/blueprint-impact-hint": {
       "text": "app.blueprints.update.impact-hint"
+    },
+    "Result/blueprints-empty-state": {
+      "subTitle": [
+        "app.blueprints.empty.subtitle-admin",
+        "app.blueprints.empty.subtitle-user"
+      ],
+      "title": "app.blueprints.empty.title"
+    },
+    "Result/blueprints-refused-state": {
+      "subTitle": [
+        "app.blueprints.refused.denied",
+        "app.blueprints.refused.unexpected",
+        "app.blueprints.refused.unreachable"
+      ],
+      "title": "app.blueprints.refused.title"
     },
     "Select/blueprint-impact-target": {
       "placeholder": "app.blueprints.update.picker-placeholder"

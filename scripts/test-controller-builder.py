@@ -446,7 +446,7 @@ def check_mirrors_the_blueprint_builder():
     buttons = {n: CHART.get('Button', n)['spec']['widgetData'] for n in ('controller-builder-ask', 'controller-builder-compose')}
     expect(f, 'the page action, into the composer', (buttons['controller-builder-compose']['type'], buttons['controller-builder-compose']['label'],
                                                   buttons['controller-builder-compose']['actions']['navigate'][0]['path']),
-           ('primary', 'Build a controller', '/controller-builder/compose'))
+           ('primary', 'Compose a controller', '/controller-builder/compose'))
     # A4 (since 2026-11-09): the agent entry point is "Ask Agentiko →" with `intent: agentiko`,
     # which the widget draws filled with the Agentiko gradient and mark (so no type/icon), never a
     # link — and it still lands in the same composer.

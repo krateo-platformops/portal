@@ -160,7 +160,7 @@ check('duplicate: opens the new-agent form for this agent', jq(template(dup, 'ac
 check('duplicate: disabled without create', jq(template(dup, 'disabled'), cans(duplicate=False)), True)
 dele = named(docs, 'Button', 'agent-detail-delete')
 rest = dele['spec']['widgetData']['actions']['rest'][0]
-check('delete: confirmed, a refusal is one plain sentence, and it lands on the list', (rest['requireConfirmation'], rest['plainRefusal'], rest['onSuccessNavigateTo']), (True, True, '/agents'))
+check('delete: confirmed, it lands on the list, and no opt-in for the plain refusal (the frontend always does it)', (rest['requireConfirmation'], 'plainRefusal' in rest, rest['onSuccessNavigateTo']), (True, False, '/agents'))
 conf = jq(template(dele, 'actions.rest[0].confirmation'), {'name': 'k8s-agent', 'delegatedBy': [{'name': 'autopilot', 'namespace': NS}]})
 check('delete: the person types the agent name', conf['typeToConfirm'], {'value': 'k8s-agent'})
 check('delete: the dialog names who delegates to the agent, with a link', conf['alert']['items'], [{'label': 'autopilot', 'href': '/agents/krateo-system/autopilot'}])
