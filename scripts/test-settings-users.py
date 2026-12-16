@@ -164,8 +164,11 @@ def check_admins_group_asks_a_second_confirmation():
     f = []
     w = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
     options = w['schema']['properties']['group']['enum']
-    admins = [o for o in options if o.split(' ')[0] == 'admins']
-    expect(f, 'one admins option', len(admins), 1)
+    admins = [o for o in options if o == 'admins']
+    expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
+    ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
+    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-'), 'demo' in o['label'] + w['schema']['properties']['group']['description']) for o in ol],
+           [(v, True, True, False) for v in options])
     sel = w['submitActionSelector']
     expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))
     expect(f, 'only the admins option is routed away', sel['map'], {admins[0]: 'submit-admin'})

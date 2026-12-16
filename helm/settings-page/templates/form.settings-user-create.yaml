@@ -30,12 +30,12 @@ spec:
     submitActionId: submit
     {{/* Choosing the admins group submits through `submit-admin`: the same two writes, behind a second */}}
     {{/* confirmation that states what the group means. Every other choice keeps `submit`. The key is the */}}
-    {{/* enum option exactly as the Group field offers it. */}}
+    {{/* enum value exactly as the Group field lists it. */}}
     submitActionSelector:
       field: group
       default: submit
       map:
-        "admins — FULL cluster administrator (ClusterRole/cluster-admin)": submit-admin
+        admins: submit-admin
     buttonConfig:
       primary:
         label: Create user
@@ -44,6 +44,18 @@ spec:
         label: Cancel
         labelKey: app.settings.user-create.cancel
         navigateTo: /settings
+    optionLabels:
+      - name: group
+        options:
+          - value: none
+            label: No group (portal access only)
+            labelKey: app.settings.user-fields.group-option-none
+          - value: devs
+            label: "devs: create compositions where allowed"
+            labelKey: app.settings.user-fields.group-option-devs
+          - value: admins
+            label: "admins: full cluster administrator"
+            labelKey: app.settings.user-fields.group-option-admins
     schema:
       type: object
       required: [username, displayName, password]
@@ -86,23 +98,17 @@ spec:
           title: Group
           titleKey: app.settings.user-fields.group-title
           {{/* Each option states its actual effect, traced to a live ClusterRoleBinding. */}}
-          description: "Least privilege by default. Neither named option is read-only: 'devs' can CREATE compositions in demo-system, and 'admins' grants FULL CLUSTER ADMINISTRATOR rights (Group/admins is bound to ClusterRole/cluster-admin). Pick 'admins' only for someone who should administer the whole cluster."
+          description: "Groups decide what this person can do. 'devs' can create compositions where that group is allowed to. 'admins' is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
           descriptionKey: app.settings.user-fields.group-description
-          {{/* Each option states its REAL effect, traced to a live binding — a review found the
-               'devs' label understated it. Group/devs is bound to
-               Role/devs-create-get-list-any-composition-in-demo-namespace, whose rule is
-               apiGroups [composition.krateo.io] resources [*] verbs [create, get, list]: devs can
-               CREATE compositions, not merely read. Verified on krateo-057 with
-               `kubectl auth can-i create <plural>.composition.krateo.io --as-group=devs
-               -n demo-system` => yes. Probing `compositions.composition.krateo.io` returns NO and
-               is misleading — compositions are per-blueprint plurals, not one kind; that is how
-               the understatement survived the first check.
-               The leading token before the space is what gets submitted (see spec.groups below),
-               so every label must still begin with the bare group name. */}}
+          {{/* The enum holds the bare group names. 'devs' and 'admins' are not read-only choices: admins is bound to
+               ClusterRole cluster-admin, and what devs may do is whatever the install binds that group to (the
+               help text says so without naming a namespace).
+               The enum holds the bare group names: that is what is submitted (see spec.groups below) and what
+               submitActionSelector matches. The words the person reads come from optionLabels. */}}
           enum:
-            - "none — portal access only, no cluster permissions"
-            - "devs — can CREATE compositions in demo-system; reads namespaces, CRDs and widgets"
-            - "admins — FULL cluster administrator (ClusterRole/cluster-admin)"
+            - none
+            - devs
+            - admins
     actions:
       rest:
         - id: submit
@@ -154,7 +160,7 @@ spec:
                      `kubectl auth can-i` = no. Only the leading token of the enum label is
                      sent, so the explanatory text never reaches the CR. */}}
                 - name: spec.groups
-                  value: '${ ((.json.group // "none") | split(" ")[0]) as $g | if $g == "none" or $g == "" then null else [$g] end }'
+                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else [$g] end }'
         - id: submit-admin
           type: rest
           resourceRefId: create-secret
@@ -180,7 +186,7 @@ spec:
           ops: *createOps
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { group: "none — portal access only, no cluster permissions" } }'
+      expression: '${ { group: "none" } }'
   resourcesRefs:
     items:
       - id: create-secret
