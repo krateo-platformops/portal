@@ -7,7 +7,6 @@
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
       "app.blueprints.detail.fact-compositions",
-      "app.blueprints.detail.fact-compositions-count",
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
       "app.blueprints.detail.fact-compositions-state",
