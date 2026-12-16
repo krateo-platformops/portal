@@ -52,7 +52,7 @@ def nd_cards($r; $s):
     ($r.incidents) as $i
     | (if $i.open == 0 then empty
        else nd_card(nd_n($i.open; "open incident"; "open incidents"); "Open"; "bad";
-                    ("from " + nd_n($i.alerts; "alert"; "alerts") + (if $i.oldestOpenedAt != "" then " · oldest opened " + $i.oldestOpenedAt[0:10] else "" end));
+                    ("from " + nd_n($i.alerts; "alert"; "alerts") + (if $i.oldestOpenedAt != "" then " · oldest opened {moment:" + $i.oldestOpenedAt + "}" else "" end));
                     (if $i.open == 1 then "It comes from " + $i.topAlert + "."
                      elif $i.alerts == 1 then "All of them come from " + $i.topAlert + "."
                      elif $i.topAlertCount > 1 then ($i.topAlertCount | tostring) + " of them come from one alert, " + $i.topAlert + "."
