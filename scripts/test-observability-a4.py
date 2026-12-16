@@ -1297,7 +1297,7 @@ def check_slo_keys(c, on):
     expect(f, '30 days: window, note and title by key', (out['window']['labelKey'], out['window']['labelParams']['range'], out['noteKey'], out['availTitleKey']),
            ('app.observability.slo-window.latency', '7d', 'app.observability.slo-note.30d', 'app.observability.slo-avail.title-30d'))
     expect(f, '30 days: the detail, with the burn above the paging line', (av['snowplow']['detailKey'], av['snowplow']['detailParams']['verdict'], av['snowplow']['detailParams']['hot'], av['snowplow']['detailParams']['burn'], av['snowplow']['detailParams']['unit']),
-           ('app.observability.slo-detail.30d', 'meets', 'yes', '15', 'calls'))
+           ('app.observability.slo-line.30d', 'meets', 'yes', '15', 'calls'))
     expect(f, '30 days: the budget, left and spent', (av['snowplow']['budgetKey'], av['snowplow']['budgetParams']['left'], av['krateo-frontend']['budgetKey'], av['krateo-frontend']['detailParams']['burn']),
            ('app.observability.slo-budget.left', '50', 'app.observability.slo-budget.spent', 'none'))
     return f
