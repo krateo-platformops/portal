@@ -546,7 +546,8 @@ def check_cards_and_table():
     closed = resolve(responses(incidents={'items': [incident('c1', 'Closed', ago(30), alert='disk', resolved=ago(2))]}), {'status': 'closed'})
     expect(f, 'a Closed card: the cross', [r['stateIcon'] for r in closed['rows']], ['fa-circle-xmark'])
     table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
-    expect(f, 'the table: every column', [c['valueKey'] for c in table['columns']], ['sev', 'title', 'cause', 'category', 'target', 'state', 'age'])
+    expect(f, 'the table: every column, but Severity while no incident in the list carries one', ([c['valueKey'] for c in table['columns']], [[c['valueKey'] for c in row][0] for row in table['dataSource']][:1]),
+           (['title', 'cause', 'category', 'target', 'state', 'age'], ['title']))
     first = {c['valueKey']: c.get('stringValue') for c in table['dataSource'][0]}
     expect(f, 'the table row', (first['title'], first['category'], first['target'], first['state']), ('A', 'Permission', 'fireworksapps/fw-prod', 'Open'))
     return f
@@ -566,6 +567,7 @@ def check_severity_is_text_and_absent_when_unknown():
     table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
     expect(f, 'the column says Severity', (table['columns'][0]['title'], table['columns'][0]['titleKey']),
            ('Severity', 'app.incidents.table.column-severity'))
+    expect(f, 'with a severity in the list the column is first and every row has its cell', ([c['valueKey'] for c in table['columns']][:2], {row[0]['valueKey'] for row in table['dataSource']}), (['sev', 'title'], {'sev'}))
     got = []
     for row in table['dataSource']:
         cells = {c['valueKey']: c for c in row}

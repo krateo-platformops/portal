@@ -243,7 +243,7 @@ spec:
                    | join("\n\n"))
                + (if $printed != "" and $s.key != "apply" then ("\n\nIt printed:\n\n" + ($printed | fence) + "text\n" + $printed + "\n" + ($printed | fence)) else "" end)
                + $s.note
-               + (if $script != "" then ("\n\n" + ($script | fence) + "bash\n" + $script + "\n" + ($script | fence)) else "\n\n_No " + $s.key + " script._" end)
+               + (if $script != "" then ("\n\n" + ($script | fence) + "bash\n" + $script + "\n" + ($script | fence)) else (if $s.key == "apply" and $aaOk then "" else "\n\n_No " + $s.key + " script._" end) end)
                | ltrimstr("\n\n")) })) as $fixSteps
     # Apply runs: a row per Run apply click, then each run's message, output and, when it is not the apply step's, script.
     | ($runs | map({

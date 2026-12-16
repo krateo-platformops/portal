@@ -440,6 +440,9 @@ def check_copy_fix_is_secondary_and_carries_the_fix(chart):
     out, w = resolve(chart, incident('copy-1b', apply_action=DEPLOYMENT, apply_script=False), 'copy write')
     expect(f, 'with only the write, it copies that write as JSON', sorted(json.loads(w['incident-rem-copy-fix']['actions']['copy'][0]['text'])),
            ['apiVersion', 'name', 'namespace', 'payload', 'resource', 'verb'])
+    expect(f, 'a proposed write above Apply: no "No apply script." line', 'No apply script' in json.dumps(out), False)
+    out_ns, _ = resolve(chart, incident('copy-1c', apply_script=False), 'no write, no script')
+    expect(f, 'with neither a write nor a script the step says there is no script', 'No apply script' in json.dumps(out_ns), True)
     out, w = resolve(chart, incident('copy-2'), 'copy script')
     expect(f, 'script only: it copies the script', w['incident-rem-copy-fix']['actions']['copy'][0]['text'], out['copyFixText'])
     expect(f, 'and that is the apply script', out['copyFixText'].startswith('#!'), True)

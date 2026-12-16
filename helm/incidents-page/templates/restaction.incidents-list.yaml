@@ -324,6 +324,7 @@ spec:
        + (if $q != "" and ($rows | length) > 0 then " These are only the incidents matching the search \"" + ($qRaw | cap(80)) + "\"." else "" end)) as $prompt
     | {
         rows: $shown,
+        hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
         matched: ($shown | length),
         total: ($rows | length),
         status: $sel,
