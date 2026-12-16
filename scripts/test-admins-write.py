@@ -22,7 +22,6 @@ if __name__ == '__main__':
     import _args
     _args.check(valued=('--repo',))
 import copy
-import json
 import sys
 
 import _admin_reads as ar
@@ -71,7 +70,7 @@ def check(docs, derived, nsderived):
     if any(r['resources'] == ['configmaps'] or 'deployments' in r['resources'] for r in cr):
         f.append('ConfigMap/Deployment writes belong in the krateo-system Role, never the ClusterRole')
     if any(set(r['resources']) & {'jobs', 'cronjobs', 'pods', 'deployments', 'daemonsets', 'statefulsets', 'replicasets'} for r in cr):
-        f.append('workload writes (jobs, pods, deployments ...) in the ClusterRole: whoever can create one runs it as ANY service account in ANY namespace or mounts any Secret there and reads it; they belong in the krateo-system Role')
+        f.append('a workload kind (jobs, cronjobs, pods, deployments, statefulsets, daemonsets, replicasets) in the ClusterRole: no cluster-wide rule may give a person create or patch on it; it belongs in the krateo-system Role')
     if cr != aw.rules(derived):
         f.append('ClusterRole rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
@@ -177,22 +176,6 @@ def main():
     want = sorted([(d['kind'], d['metadata']['name']) for d in on if d['metadata']['name'].startswith('x-admins-write')] + [('Role', NAME_R), ('RoleBinding', NAME_R)])
     if both_names != want:
         fails.append(f'both flags must render the write role plus the records Role and RoleBinding, got {both_names}')
-    # The Jobs guard: renders only with adminGroupWriteAccess AND adminGroupWriteJobGuard; it admits an admin's Job only as the manual run
-    guard_on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminGroupWriteJobGuard=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
-    pols = [d for d in guard_on if d['kind'] == 'ValidatingPolicy' and d['metadata']['name'].endswith('admins-job-only-the-manual-review-run')]
-    if len(pols) != 1:
-        fails.append(f'adminGroupWriteJobGuard=true must render exactly one Job guard policy, got {len(pols)}')
-    else:
-        sp = pols[0]['spec']
-        text = json.dumps(sp)
-        if sp.get('failurePolicy') != 'Fail' or sp.get('validationActions') != ['Deny'] or (sp.get('evaluation') or {}).get('background', {}).get('enabled') is not False:
-            fails.append('the Job guard must be Deny, failurePolicy Fail (stated on purpose) and not evaluated in the background (oldObject is null there)')
-        for needle in ('admins\\" in request.userInfo.groups', 'nightly-review', 'cronjob.kubernetes.io/instantiate', 'jobTemplate.spec.template.spec', 'krateo-system'):
-            if needle not in text:
-                fails.append(f'the Job guard must say {needle!r}')
-    for flags in (['adminGroupWriteAccess=true', 'adminGroupWriteJobGuard=false'], ['adminGroupWriteAccess=false', 'adminGroupWriteJobGuard=true']):
-        if any(d['kind'] == 'ValidatingPolicy' and 'job-only' in d['metadata']['name'] for d in ar.render('portal', repo, flags + ['adminGroupReadAccess=false', 'enableAdminUser=false'])):
-            fails.append(f'the Job guard must not render with {flags}')
     neither = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminWriteBlueprintRecords=false', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
     if any(d['metadata']['name'].startswith('x-admins-write') for d in neither):
         fails.append('neither flag must render any admins-write object')

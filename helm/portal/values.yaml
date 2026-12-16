@@ -40,12 +40,6 @@ adminReadDenyCoreResources:
 adminGroupWriteAccess: false
 
 # @schema
-# description: With adminGroupWriteAccess, also render the Kyverno ValidatingPolicy that narrows the `create` on Jobs in krateo-system (the "Run review now" button) to exactly the manual run of the nightly-review CronJob: a Job made by a member of `admins` is admitted only if the CronJob owns it, it is annotated cronjob.kubernetes.io/instantiate=manual and its pod spec equals the CronJob's. Without it an admin who can create a Job there can run it as any service account of that namespace or mount any Secret in it and read it, so turn it on wherever Kyverno (policies.kyverno.io/v1) is installed. failurePolicy is Fail: with Kyverno down the button is refused, nothing is created. No schema default on purpose: it needs Kyverno, so the installer turns it on where it is.
-# type: boolean
-# @schema
-adminGroupWriteJobGuard: false
-
-# @schema
 # description: Render the Role and RoleBinding that let `admins` create and patch the blueprint onboarding records (ConfigMaps in `onboarding.recordsNamespace`, written by /blueprints/onboard). That namespace belongs to acmp's blueprint-rollout chart, which creates it: a Role in a namespace that does not exist yet fails the install, so this is OFF until that chart is installed (the installer turns it on with it). It is grantable on its own: with adminGroupWriteAccess false it renders ONLY this Role and its RoleBinding, none of the admins-write ClusterRole. The rules are generated like the others (scripts/derive-admin-writes.py).
 # type: boolean
 # @schema
