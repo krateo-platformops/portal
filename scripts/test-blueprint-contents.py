@@ -161,7 +161,7 @@ def detail(prog, contents, version='0.0.0-envtest'):
 
 def latest_failures(by, prog):
     """BP-2 / BP-4: the latest version the blueprint page states, and its Details and Metadata rows."""
-    extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extra')
+    extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extraKey')
     info = expr(by[('Descriptions', 'descriptions-blueprint-detail-info')], 'items')
     bad = []
 
@@ -193,14 +193,14 @@ def latest_failures(by, prog):
     out, rows, tag = page(helm_repo, {'acme-feedback': [entry('acme-feedback', '0.1.0')]},
                           live={'acme-feedback': [entry('acme-feedback', '0.1.1', owned=True), entry('acme-feedback', '0.1.0', owned=True)]})
     check('live index read: latest', (out['latestVersion'], rows['Latest version'], out['updateAvailable'], tag),
-          ('0.1.1', '0.1.1', True, 'Update available → 0.1.1'))
+          ('0.1.1', '0.1.1', True, 'app.blueprints.detail.versions-update-available'))
     check('live index read: the picker offers it', out['availableVersions'], ['0.1.0', '0.1.1'])
     # Newest by version number, not by string.
     out, rows, tag = page(dict(helm_repo, version='0.1.9'), {'acme-feedback': [entry('acme-feedback', '0.1.9'), entry('acme-feedback', '0.1.10')]})
-    check('0.1.10 is newer than 0.1.9', (out['latestVersion'], tag), ('0.1.10', 'Update available → 0.1.10'))
+    check('0.1.10 is newer than 0.1.9', (out['latestVersion'], tag), ('0.1.10', 'app.blueprints.detail.versions-update-available'))
     # Installed above the catalog: no "update" to an older version.
     out, rows, tag = page(dict(helm_repo, version='0.2.0'), {'acme-feedback': [entry('acme-feedback', '0.1.0')]})
-    check('installed above the catalog', (out['updateAvailable'], tag), (False, 'Up to date'))
+    check('installed above the catalog', (out['updateAvailable'], tag), (False, 'app.blueprints.detail.versions-uptodate'))
     # An OCI install: nothing here reads its registry, so the latest version is not known.
     oci = {'url': 'oci://ghcr.io/krateo-blueprints/charts/acme-feedback', 'version': '0.1.0'}
     out, rows, tag = page(oci, {'acme-feedback': [entry('acme-feedback', '0.1.1')]})
@@ -214,8 +214,8 @@ def latest_failures(by, prog):
     check('catalog unread', (rows['Latest version'], tag), ('not known: the catalog could not be read', ''))
     out, rows, tag = page(helm_repo, {})
     check('not in the catalog', (rows['Latest version'], tag), ('not known: this chart is not in the catalog', ''))
-    # Created is the header's, said once (BP-4).
-    check('Details has no Created', 'Created' in rows, False)
+    # Created is a row of Details, said once: the header line carries the namespace only. Its value is the time token.
+    check('Details has Created as a time token', str(rows.get('Created', '')).startswith('{ago:'), True)
     return bad
 
 

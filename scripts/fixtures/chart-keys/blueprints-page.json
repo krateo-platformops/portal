@@ -1,9 +1,14 @@
 {
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
-      "app.blueprints.detail.versions-current",
+      "app.blueprints.detail.inputs-title",
+      "app.blueprints.detail.versions-api",
+      "app.blueprints.detail.versions-chart",
+      "app.blueprints.detail.versions-created",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
+      "app.blueprints.detail.versions-installed",
+      "app.blueprints.detail.versions-latest",
       "app.blueprints.detail.versions-pending",
       "app.blueprints.detail.versions-served"
     ],
@@ -82,6 +87,8 @@
       "app.blueprints.detail.fact-version-current",
       "app.blueprints.detail.fact-version-update",
       "app.blueprints.detail.rollup-label",
+      "app.blueprints.detail.update-version-description",
+      "app.blueprints.detail.update-version-title",
       "app.blueprints.detail.verdict-blocked",
       "app.blueprints.detail.verdict-drift",
       "app.blueprints.detail.verdict-failed",
@@ -98,6 +105,9 @@
       "app.blueprints.detail.verdict-ready",
       "app.blueprints.detail.verdict-unknown",
       "app.blueprints.detail.verdict-unobserved",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
       "app.shared.blueprint-contents.extra-from",
@@ -116,6 +126,9 @@
       "app.shared.blueprint-contents.unknown-title"
     ]
   },
+  "emittedPrefixes": [
+    "app.compositions."
+  ],
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -179,6 +192,10 @@
       "title": "app.blueprints.update.impact-title"
     },
     "Card/card-blueprint-detail-info": {
+      "extra": [
+        "app.blueprints.detail.versions-update-available",
+        "app.blueprints.detail.versions-uptodate"
+      ],
       "title": "app.blueprints.detail.versions-title"
     },
     "Card/card-blueprint-detail-inputs": {

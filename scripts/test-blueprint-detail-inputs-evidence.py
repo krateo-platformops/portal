@@ -177,7 +177,7 @@ def main():
           ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
-    check('the Versions card shows the version rows', [l for l in labels if l in ('Current version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['Current version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
+    check('the Versions card shows the version rows', [l for l in labels if l in ('API version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['API version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
