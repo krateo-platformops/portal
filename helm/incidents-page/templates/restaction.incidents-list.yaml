@@ -137,7 +137,7 @@ spec:
             name: (.metadata.name // ""),
             # A namespaced list omits .metadata.namespace per item; these incidents are in the namespace just listed.
             namespace: "{{ $.Release.Namespace }}",
-            title: (if $dn != "" then $dn elif $alert != "" then $alert elif $rc != "" then $rc else (.metadata.name // "") end),
+            title: (if $dn != "" then $dn elif $alert != "" then $alert elif $rc != "" then ($rc | sub("\\.\\s*$"; "")) else (.metadata.name // "") end),
             # An incident no model analyses is not a failed analysis: its alert is analysed by a person
             # (label observability.krateo.io/analysis=human; alert-provider still writes its reason into
             # status.error), or no analysis agent is installed.
