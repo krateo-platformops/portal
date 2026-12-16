@@ -11,6 +11,9 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.ready"
+    ],
     "RESTAction/composition-detail": [
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -88,7 +91,11 @@
       ]
     },
     "Alert/composition-detail-remote-resources": {
-      "description": "app.compositions.detail.remote-note"
+      "description": "app.compositions.detail.remote-note",
+      "title": [
+        "app.compositions.detail.remote-title",
+        "app.compositions.detail.remote-title-unnamed"
+      ]
     },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"
@@ -193,6 +200,15 @@
     "Input/compositions-search": {
       "placeholder": "app.compositions.toolbar.search-placeholder"
     },
+    "Listy/composition-incidents": {
+      "footer": [
+        "app.compositions.incidents.footer",
+        "app.compositions.incidents.footer-resolved"
+      ],
+      "header": [
+        "app.compositions.incidents.header"
+      ]
+    },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
     },
@@ -213,7 +229,18 @@
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
-        "app.compositions.rollout.ready"
+        "app.compositions.rollout.ready",
+        "app.compositions.rollout.ready-since"
+      ]
+    },
+    "Paragraph/composition-detail-status-evidence": {
+      "text": [
+        "app.compositions.status.evidence"
+      ]
+    },
+    "Paragraph/composition-detail-status-no-signal": {
+      "text": [
+        "app.compositions.status.no-signal"
       ]
     },
     "Paragraph/compositions-cluster-label": {

@@ -20,7 +20,10 @@ spec:
     type: info
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ "The resources of this composition run on " + (.cluster.name // "its cluster") }'
+    {{/* The cluster's name is a parameter of the catalog message; a cluster with no name reads "its cluster". The literal title is the fallback for a catalog without the keys. */}}
+    - forPath: titleKey
+      expression: '${ if (.cluster.name // "") != "" then "app.compositions.detail.remote-title" else "app.compositions.detail.remote-title-unnamed" end }'
+    - forPath: titleParams
+      expression: '${ { cluster: (.cluster.name // "") } }'
   resourcesRefs:
     items: []
