@@ -280,6 +280,15 @@
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
     },
+    "PieChart/compositions-by-state": {
+      "legendLabels[0].label": "app.compositions.state.failed",
+      "legendLabels[1].label": "app.compositions.state.degraded",
+      "legendLabels[2].label": "app.compositions.state.drift",
+      "legendLabels[3].label": "app.compositions.state.paused",
+      "legendLabels[4].label": "app.compositions.state.unknown",
+      "legendLabels[5].label": "app.compositions.state.pending",
+      "legendLabels[6].label": "app.compositions.state.healthy"
+    },
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
