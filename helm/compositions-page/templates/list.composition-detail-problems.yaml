@@ -16,15 +16,18 @@ spec:
   widgetData:
     dataSource: []
     hideWhenEmpty: true
+    maxItems: 5
+    footer: ""
     itemLayout: horizontal
     split: false
     itemTemplate:
       iconVariant: dot
-      primaryText: '{kind} {name}'
+      primaryText: '{name}'
+      secondaryText: '{kind}'
       subPrimaryText: '{why}'
-      secondaryText: '{stateLabel}'
-      secondaryTextAsTag: true
-      navigateTo: '{navHref}'
+      linkText: View
+      linkTextKey: app.compositions.status.view
+      linkTo: '{navHref}'
       color:
         value: '{state}'
         map:
@@ -42,5 +45,10 @@ spec:
           + [ $r[] | select((.action // "") != "") | . + { why: (.detail + " " + .action) } ]
           + [ $r[] | select(.state == "drift") | . + { why: "Drifted from the composition's values" } ])
         | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), why: .why, navHref: (.navHref // "") }) }
+    {{/* More than five: the first five, and the sentence that says where the rest are. */}}
+    - forPath: footerKey
+      expression: '${ (.resources // []) as $r | if ([ $r[] | select(.state != "healthy") ] | length) > 5 then "app.compositions.status.more-on-resources" else "" end }'
+    - forPath: footerParams
+      expression: '${ { count: ([ (.resources // [])[] | select(.state != "healthy") ] | length) - 5 } }'
   resourcesRefs:
     items: []
