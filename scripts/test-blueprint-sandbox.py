@@ -233,6 +233,9 @@ def main():
     check('PHASE: a time that is not UTC RFC 3339 is never shown', st(with_pods(pods(pod(phase='testing', at='yesterday')), req=request(), jb=job()))[0]['name'], 'running')
     check('PHASE: a phase with no time is never shown', st(with_pods(pods(pod(phase='testing', at=None)), req=request(), jb=job()))[0]['name'], 'running')
     check('PHASE: the pods could not be read (403): Running, not a phase', st(with_pods(None, req=request(), jb=job(), errors={'sbxPodError': FORBIDDEN}))[0]['name'], 'running')
+    # the guard does not enforce the order (testing may be followed by installing): the page shows the phase as recorded and derives no duration between phases
+    check('PHASE: a phase recorded out of order is shown as recorded, with its own time and no derived duration', st(with_pods(pods(pod(phase='installing', at='2026-12-09T14:40:00Z')), req=request(), jb=job()))[0],
+          {'name': 'installing', 'at': '2026-12-09T14:40:00Z', 'since': '2026-12-09T14:40:00Z'})
     check('PHASE: queued shows no phase even if a stale pod says one', st(with_pods(pods(pod(phase='testing')), req=request()))[0]['name'], 'queued')
     done = with_pods(pods(), req=request(), jb=job(started=True, active=0), rollout=result())
     check('CLEANING UP: the result names the run and the request still exists: since when the result was written', sb(done)['stage'], {'name': 'cleaning-up', 'since': FINISHED})
