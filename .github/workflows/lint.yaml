@@ -66,6 +66,18 @@ jobs:
   # parameterized nav route must declare that route's params in spec.keyExtras,
   # else snowplow's post-F6 guard declines every cache Put for it (permanently
   # uncacheable). See README "Authoring rule: spec.keyExtras".
+  # Every catalog key a page chart pins (scripts/fixtures/chart-keys) is in en.json AND it.json of the frontend release the chart
+  # declares as its floor (requires-frontend), read AT THAT TAG. The other lints let a missing plain `<field>Key` fall back to its
+  # English literal, so an Italian page could ship in English unseen. Its own job: a PR waiting for the frontend tag is red for this reason alone.
+  chart-keys-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: The rule's controls (an in-memory release history)
+        run: python3 scripts/test-chart-keys-floor.py
+      - name: Every pinned key exists in the chart's floor release
+        run: python3 scripts/lint-chart-keys-floor.py
+
   keyextras:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,4 @@
+{
+  "compositions-page": "main's floor (1.8.213) predates 8 of its keys (app.compositions.detail.remote-title*, incidents.*, rollout.ready-since, status.evidence, status.no-signal); the floor is for the owner to raise",
+  "portal": "main's floor (1.8.199) predates the app.compositions.rollout.* keys the shell chart pins (first in 1.8.209 and 1.8.211); the floor is for the owner to raise"
+}
