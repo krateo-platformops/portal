@@ -244,7 +244,7 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Which installed blueprints came from this registry cannot be read, so nothing is claimed about them.'
+          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. We couldn’t check which installed blueprints came from this registry.'
           messageKey: app.settings.registries.remove-message-unread
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
@@ -264,7 +264,7 @@ spec:
          def faint: . + { color: "faint" };
          [ (.rows // [])[] | . as $r | [
             (cell("registry"; $r.name) + { tooltip: $r.name }),
-            (if $r.builtin then keyed("source"; "Built in, set by the installer"; "app.settings.registries.source-builtin")
+            (if $r.builtin then (keyed("source"; "Built in"; "app.settings.registries.source-builtin") + { tooltip: "Set by the installer.", tooltipKey: "app.settings.registries.source-builtin-tooltip" })
              elif $r.addedBy != "" then (keyed("source"; "Added here by " + $r.addedBy; "app.settings.registries.source-added-by") + { stringValueParams: { name: $r.addedBy } })
              else keyed("source"; "Added here"; "app.settings.registries.source-added") end),
             (cell("url"; $r.url) + { tooltip: $r.url }),

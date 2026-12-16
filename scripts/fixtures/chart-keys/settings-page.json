@@ -60,6 +60,7 @@
       "app.settings.registries.source-added",
       "app.settings.registries.source-added-by",
       "app.settings.registries.source-builtin",
+      "app.settings.registries.source-builtin-tooltip",
       "app.settings.registries.type-helm"
     ]
   },
@@ -83,6 +84,9 @@
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
     },
     "Button/registry-save": {
+      "actions.rest[0].confirmation.message": "app.settings.registries.save-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.registries.save-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.settings.registries.save-confirm-title",
       "actions.rest[0].errorMessage": "app.settings.registries.save-failed",
       "actions.rest[0].successMessage": [],
       "label": "app.settings.registries.save"

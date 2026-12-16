@@ -211,6 +211,10 @@ def check_probe_states():
     expect(f, 'Save is on for a probe the install cannot test (no Kyverno): the first fetch comes on the schedule, and the message says so',
            (save(un)['disabled'], save(un)['actions']['rest'][0]['successMessage'], save(un)['actions']['rest'][0]['successMessageKey']),
            (False, 'Registry added. Its first fetch comes on the schedule.', 'app.settings.registries.saved-scheduled'))
+    cf = save(o)['actions']['rest'][0]['confirmation']
+    expect(f, 'Save asks first, naming the registry, saying its blueprints appear in the Marketplace, with its own OK label',
+           (cf['titleKey'], cf['titleParams'], cf['messageKey'], cf['message'], cf['okLabelKey'], cf['okLabel']),
+           ('app.settings.registries.save-confirm-title', {'name': o['registryName']}, 'app.settings.registries.save-confirm-message', 'Its blueprints will appear in the Marketplace.', 'app.settings.registries.save-confirm-ok', 'Save registry'))
     expect(f, 'but not for a probe that is not on file', save(tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal(False)}, {'name': 'nope'}))['disabled'], True)
     expect(f, 'a tested success says it is fetched now', (save(o)['actions']['rest'][0]['successMessage'], save(o)['actions']['rest'][0]['successMessageKey']),
            ('Registry added. It is fetched now.', 'app.settings.registries.saved'))

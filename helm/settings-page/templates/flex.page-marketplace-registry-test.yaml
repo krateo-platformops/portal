@@ -210,11 +210,22 @@ spec:
           errorMessage: '${ if ((.response.code // 0) == 409) then "A registry with this name already exists." else "The registry was not saved. Open Details for the reason." end }'
           errorMessageKey: app.settings.registries.save-failed
           onSuccessNavigateTo: /settings?tab=marketplace
+          confirmation:
+            title: Save the registry?
+            titleKey: app.settings.registries.save-confirm-title
+            titleParams:
+              name: ''
+            message: Its blueprints will appear in the Marketplace.
+            messageKey: app.settings.registries.save-confirm-message
+            okLabel: Save registry
+            okLabelKey: app.settings.registries.save-confirm-ok
           loading:
             display: true
   widgetDataTemplate:
   - forPath: disabled
     expression: '${ (.state == "succeeded" or (.state == "unavailable" and .found)) | not }'
+  - forPath: actions.rest[0].confirmation.titleParams.name
+    expression: '${ .registryName }'
   - forPath: actions.rest[0].successMessage
     expression: '${ if .state == "unavailable" then "Registry added. Its first fetch comes on the schedule." else "Registry added. It is fetched now." end }'
   - forPath: actions.rest[0].successMessageKey
