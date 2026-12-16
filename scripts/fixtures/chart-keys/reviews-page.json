@@ -2,12 +2,26 @@
   "emitted": {
     "RESTAction/platform-reviews": [
       "app.reviews.card.body",
-      "app.reviews.card.cta",
+      "app.reviews.state.all",
+      "app.reviews.state.change-open",
+      "app.reviews.state.failed",
+      "app.reviews.state.merged",
+      "app.reviews.state.rejected",
       "app.reviews.state.waiting",
+      "app.reviews.stats.change-open",
       "app.reviews.stats.decided-24h",
       "app.reviews.stats.decided-30d",
       "app.reviews.stats.decided-7d",
-      "app.reviews.stats.oldest"
+      "app.reviews.stats.last-run",
+      "app.reviews.stats.merged",
+      "app.reviews.stats.new-today",
+      "app.reviews.stats.no-change",
+      "app.reviews.stats.no-run",
+      "app.reviews.stats.oldest",
+      "app.reviews.stats.rejected",
+      "app.reviews.stats.unread",
+      "app.reviews.stats.waiting",
+      "app.reviews.stats.waiting-merge"
     ]
   },
   "fields": {
@@ -64,6 +78,13 @@
     },
     "Button/reviews-ask-agentiko": {
       "label": "app.reviews.ask-agentiko.label"
+    },
+    "Button/reviews-copy-request": {
+      "actions.copy[0].successMessage": "app.reviews.admin-request.copied",
+      "label": "app.reviews.admin-request.label"
+    },
+    "Button/reviews-docs-link": {
+      "label": "app.reviews.docs-link.label"
     },
     "Button/reviews-run-now": {
       "disabledReason": [
@@ -156,6 +177,7 @@
     "Listy/reviews-cards": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
       "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
+      "itemTemplate.cardCta": "app.reviews.card.cta",
       "itemTemplate.rowActions[0].label": "app.reviews.open-pr.label",
       "itemTemplate.rowActions[1].label": "app.reviews.reject.label"
     },
@@ -166,8 +188,14 @@
       ],
       "title": "app.reviews.header.title"
     },
+    "PageHeader/reviews-page-header-plain": {
+      "title": "app.reviews.header.title"
+    },
     "Paragraph/review-open-pr-intro": {
       "text": "app.reviews.open-pr.intro"
+    },
+    "Paragraph/review-open-pr-preview": {
+      "text": "app.reviews.open-pr-preview.title"
     },
     "Paragraph/review-reject-intro": {
       "text": "app.reviews.reject.intro-final"
