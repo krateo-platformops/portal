@@ -1,6 +1,7 @@
 {
   "dataKeys": [
     "Card/obs-slo-avail-card title",
+    "Card/obs-slo-avail-card tooltip",
     "Paragraph/obs-slo-avail-api-budget text",
     "Paragraph/obs-slo-avail-api-detail text",
     "Paragraph/obs-slo-avail-ui-budget text",
@@ -16,6 +17,9 @@
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
           "app.observability.components.restart-confirm-message"
+        ],
+        "Collapse/obs-slo-diagnostics items": [
+          "app.observability.slo-diag.title"
         ],
         "Listy/obs-error-log-list dataSource": [
           "app.observability.tel-card.last-seen",
@@ -244,48 +248,51 @@
           "title": "app.observability.resource-trend.title"
         },
         "Card/obs-slo-abandoned-card": {
-          "headerLeft": "app.observability.slo-trend.abandoned-note",
-          "title": "app.observability.slo-trend.abandoned-title"
+          "title": "app.observability.slo-trend.abandoned-title",
+          "tooltip": "app.observability.slo-trend.abandoned-note"
         },
         "Card/obs-slo-api-fail-card": {
-          "headerLeft": "app.observability.slo-trend.api-fail-note",
-          "title": "app.observability.slo-trend.api-fail-title"
+          "title": "app.observability.slo-trend.api-fail-title",
+          "tooltip": "app.observability.slo-trend.api-fail-note"
         },
         "Card/obs-slo-api-p95-card": {
-          "headerLeft": "app.observability.slo-trend.api-p95-note",
-          "title": "app.observability.slo-trend.api-p95-title"
+          "title": "app.observability.slo-trend.api-p95-title",
+          "tooltip": "app.observability.slo-trend.api-p95-note"
         },
         "Card/obs-slo-attrs-card": {
-          "headerLeft": "app.observability.slo-trend.attrs-note",
-          "title": "app.observability.slo-trend.attrs-title"
+          "title": "app.observability.slo-trend.attrs-title",
+          "tooltip": "app.observability.slo-trend.attrs-note"
         },
         "Card/obs-slo-avail-card": {
           "title": [
             "app.observability.slo-avail.title"
+          ],
+          "tooltip": [
+            "app.observability.slo-note.range"
           ]
         },
         "Card/obs-slo-latency-card": {
           "title": "app.observability.slo.latency-title"
         },
         "Card/obs-slo-names-card": {
-          "headerLeft": "app.observability.slo-trend.names-note",
-          "title": "app.observability.slo-trend.names-title"
+          "title": "app.observability.slo-trend.names-title",
+          "tooltip": "app.observability.slo-trend.names-note"
         },
         "Card/obs-slo-spans-card": {
-          "headerLeft": "app.observability.slo-trend.spans-note",
-          "title": "app.observability.slo-trend.spans-title"
+          "title": "app.observability.slo-trend.spans-title",
+          "tooltip": "app.observability.slo-trend.spans-note"
         },
         "Card/obs-slo-ui-p95-card": {
-          "headerLeft": "app.observability.slo-trend.ui-p95-note",
-          "title": "app.observability.slo-trend.ui-p95-title"
+          "title": "app.observability.slo-trend.ui-p95-title",
+          "tooltip": "app.observability.slo-trend.ui-p95-note"
         },
         "Card/obs-slo-wf-4xx-card": {
-          "headerLeft": "app.observability.slo-trend.wf-4xx-note",
-          "title": "app.observability.slo-trend.wf-4xx-title"
+          "title": "app.observability.slo-trend.wf-4xx-title",
+          "tooltip": "app.observability.slo-trend.wf-4xx-note"
         },
         "Card/obs-slo-wf-fail-card": {
-          "headerLeft": "app.observability.slo-trend.wf-fail-note",
-          "title": "app.observability.slo-trend.wf-fail-title"
+          "title": "app.observability.slo-trend.wf-fail-title",
+          "tooltip": "app.observability.slo-trend.wf-fail-note"
         },
         "Card/obs-traces-by-service-card": {
           "title": "app.observability.by-service.title"
@@ -298,6 +305,9 @@
         },
         "Card/obs-traces-slowest-card": {
           "title": "app.observability.slowest-spans.title"
+        },
+        "Collapse/obs-slo-diagnostics": {
+          "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
           "actions.rest[0].successMessage": "app.observability.component.scaled",
@@ -436,14 +446,12 @@
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
-        "Paragraph/obs-slo-no-console": {
-          "text": "app.observability.slo.no-console"
-        },
-        "Paragraph/obs-slo-note": {
-          "text": []
-        },
-        "Paragraph/obs-slo-trend-note": {
-          "text": "app.observability.slo.trend-note"
+        "Paragraph/obs-slo-trend-none": {
+          "text": [
+            "app.observability.slo-trend.none",
+            "app.observability.slo-trend.none-error",
+            "app.observability.slo-trend.some-none"
+          ]
         },
         "Paragraph/obs-slo-window": {
           "text": []
@@ -592,6 +600,9 @@
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
           "app.observability.components.restart-confirm-message"
+        ],
+        "Collapse/obs-slo-diagnostics items": [
+          "app.observability.slo-diag.title"
         ],
         "Listy/obs-error-log-list dataSource": [
           "app.observability.tel-card.last-seen",
@@ -852,48 +863,51 @@
           "title": "app.observability.resource-trend.title"
         },
         "Card/obs-slo-abandoned-card": {
-          "headerLeft": "app.observability.slo-trend.abandoned-note",
-          "title": "app.observability.slo-trend.abandoned-title"
+          "title": "app.observability.slo-trend.abandoned-title",
+          "tooltip": "app.observability.slo-trend.abandoned-note"
         },
         "Card/obs-slo-api-fail-card": {
-          "headerLeft": "app.observability.slo-trend.api-fail-note",
-          "title": "app.observability.slo-trend.api-fail-title"
+          "title": "app.observability.slo-trend.api-fail-title",
+          "tooltip": "app.observability.slo-trend.api-fail-note"
         },
         "Card/obs-slo-api-p95-card": {
-          "headerLeft": "app.observability.slo-trend.api-p95-note",
-          "title": "app.observability.slo-trend.api-p95-title"
+          "title": "app.observability.slo-trend.api-p95-title",
+          "tooltip": "app.observability.slo-trend.api-p95-note"
         },
         "Card/obs-slo-attrs-card": {
-          "headerLeft": "app.observability.slo-trend.attrs-note",
-          "title": "app.observability.slo-trend.attrs-title"
+          "title": "app.observability.slo-trend.attrs-title",
+          "tooltip": "app.observability.slo-trend.attrs-note"
         },
         "Card/obs-slo-avail-card": {
           "title": [
             "app.observability.slo-avail.title"
+          ],
+          "tooltip": [
+            "app.observability.slo-note.range"
           ]
         },
         "Card/obs-slo-latency-card": {
           "title": "app.observability.slo.latency-title"
         },
         "Card/obs-slo-names-card": {
-          "headerLeft": "app.observability.slo-trend.names-note",
-          "title": "app.observability.slo-trend.names-title"
+          "title": "app.observability.slo-trend.names-title",
+          "tooltip": "app.observability.slo-trend.names-note"
         },
         "Card/obs-slo-spans-card": {
-          "headerLeft": "app.observability.slo-trend.spans-note",
-          "title": "app.observability.slo-trend.spans-title"
+          "title": "app.observability.slo-trend.spans-title",
+          "tooltip": "app.observability.slo-trend.spans-note"
         },
         "Card/obs-slo-ui-p95-card": {
-          "headerLeft": "app.observability.slo-trend.ui-p95-note",
-          "title": "app.observability.slo-trend.ui-p95-title"
+          "title": "app.observability.slo-trend.ui-p95-title",
+          "tooltip": "app.observability.slo-trend.ui-p95-note"
         },
         "Card/obs-slo-wf-4xx-card": {
-          "headerLeft": "app.observability.slo-trend.wf-4xx-note",
-          "title": "app.observability.slo-trend.wf-4xx-title"
+          "title": "app.observability.slo-trend.wf-4xx-title",
+          "tooltip": "app.observability.slo-trend.wf-4xx-note"
         },
         "Card/obs-slo-wf-fail-card": {
-          "headerLeft": "app.observability.slo-trend.wf-fail-note",
-          "title": "app.observability.slo-trend.wf-fail-title"
+          "title": "app.observability.slo-trend.wf-fail-title",
+          "tooltip": "app.observability.slo-trend.wf-fail-note"
         },
         "Card/obs-throughput-card": {
           "extra": [
@@ -973,6 +987,9 @@
         },
         "Card/sp-card-uaf-declines": {
           "title": "app.observability.sp-uaf.declines"
+        },
+        "Collapse/obs-slo-diagnostics": {
+          "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
           "actions.rest[0].successMessage": "app.observability.component.scaled",
@@ -1166,11 +1183,12 @@
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
-        "Paragraph/obs-slo-note": {
-          "text": []
-        },
-        "Paragraph/obs-slo-trend-note": {
-          "text": "app.observability.slo.trend-note"
+        "Paragraph/obs-slo-trend-none": {
+          "text": [
+            "app.observability.slo-trend.none",
+            "app.observability.slo-trend.none-error",
+            "app.observability.slo-trend.some-none"
+          ]
         },
         "Paragraph/obs-slo-window": {
           "text": []

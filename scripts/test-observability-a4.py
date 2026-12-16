@@ -968,8 +968,7 @@ def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
-            'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
+           ['obs-slo-desc', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}
         expect(f, f'{name}: cards only', kinds, {'cards'})
@@ -1299,6 +1298,33 @@ def check_slo_keys(c, on):
     return f
 
 
+def check_slo_trends(c, on):
+    """The trend charts: only those with data, and one line for the rest (none, some, or a failed read)."""
+    f = []
+    def one(states):
+        out = {'charts': {k: {'state': v} for k, v in zip(['uiP95', 'apiP95', 'apiFail', 'wfFail', 'wf4xx'], states)}}
+        return out
+    for label, states, ids, key in [
+            ('none has data', ['noSamples'] * 5, [], 'app.observability.slo-trend.none'),
+            ('some have', ['ok', 'noSamples', 'ok', 'noSamples', 'noSamples'], ['obs-slo-ui-p95-card', 'obs-slo-api-fail-card'], 'app.observability.slo-trend.some-none'),
+            ('a read failed', ['ok', 'error', 'ok', 'noSamples', 'ok'], ['obs-slo-ui-p95-card', 'obs-slo-api-fail-card', 'obs-slo-wf-4xx-card'], 'app.observability.slo-trend.none-error')]:
+        out = one(states)
+        expect(f, f'{label}: the charts shown', items(on, 'Row', 'obs-slo-trend-cards', out), ids)
+        expect(f, f'{label}: the line', wd(on, 'Paragraph', 'obs-slo-trend-none', out)['textKey'], key)
+    expect(f, 'every chart has data: no line', items(on, 'Col', 'obs-slo-trends', one(['ok'] * 5)), ['obs-slo-trend-cards'])
+    expect(f, 'no chart has data: only the line', items(on, 'Col', 'obs-slo-trends', one(['noSamples'] * 5)), ['obs-slo-trend-none'])
+    return f
+
+
+def check_traces_keys(c, on):
+    f = []
+    out = spans(c)
+    st = {x['title']: x for x in out['stats']}
+    expect(f, 'the tiles keep their captions keyed', (st['Errors']['detailKey'], st['Users']['detailKey']),
+           ('app.observability.traces-tile.errors-detail', 'app.observability.traces-tile.users-detail'))
+    return f
+
+
 def check_wired_keys(c, on):
     """Computed text on the Reconciliation, Telemetry and Traces tabs names its catalog key and params next to the English it falls back to."""
     f = []
@@ -1352,6 +1378,8 @@ def main():
         ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
         ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
+        ('The SLO trend charts: only those with data, one line for the rest', lambda: check_slo_trends(c, on)),
+        ('The Traces tiles keep their keys', lambda: check_traces_keys(c, on)),
         ('The SLO sentences name their catalog keys and params', lambda: check_slo_keys(c, on)),
         ('Computed text names its catalog key and params (Reconciliation tiles, bars, cards)', lambda: check_wired_keys(c, on)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
