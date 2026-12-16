@@ -216,7 +216,7 @@ def check_teardown(doc, actions_text):
     if step != {'action': TEARDOWN_ACTION, 'actionKey': 'app.shared.reason-blueprint.ready-false-teardown-awaiting-decision', 'actors': ['admin']}:
         out.append(f'{TEARDOWN} action: got {step}, want only the explain-only action and actors [admin] (no control, no annotation), with its shared catalog key')
     alert = run_defs(actions_text, 'cdReadyFailedAlert', conds)
-    if alert != {'title': TEARDOWN_TITLE, 'action': TEARDOWN_ACTION, 'reason': TEARDOWN, 'message': msg}:
+    if alert != {'title': TEARDOWN_TITLE, 'titleKey': gen.title_key(TEARDOWN), 'action': TEARDOWN_ACTION, 'reason': TEARDOWN, 'message': msg}:
         out.append(f'{TEARDOWN} Alert: got {alert}')
     return out
 

@@ -384,6 +384,16 @@ def reason_key(kind, ctype, status, reason):
     return f'app.shared.reason-{kind}.{kebab(ctype)}-{kebab(status)}-{kebab(reason) if reason else "from"}'
 
 
+def title_key(reason):
+    """THE SHARED CATALOG KEY of a failed CompositionDefinition reason's Alert title: its action's key (reason_key) with -title, so the title and the
+    action of one reason sit side by side in the catalog."""
+    return reason_key('blueprint', 'Ready', 'False', reason) + '-title'
+
+
+# The key of CD_FAILED_TITLE_GENERIC, the title of a failed reason the table does not list.
+CD_FAILED_TITLE_GENERIC_KEY = 'app.shared.reason-blueprint.ready-false-unlisted-title'
+
+
 def row_condition(e):
     return e.get('condition') or e.get('type')
 
@@ -417,6 +427,12 @@ def shared_catalog(tables):
             if key in en:
                 collisions.append(key)
             en[key] = e['action']
+    for reason, title in CD_FAILED_TITLES.items():  # a title for a reason core-provider does not list as failed is refused by cd_failed_titles, which every render runs
+        key = title_key(reason)
+        if key in en:
+            collisions.append(key)
+        en[key] = title
+    en[CD_FAILED_TITLE_GENERIC_KEY] = CD_FAILED_TITLE_GENERIC
     return en, collisions
 
 
@@ -458,9 +474,10 @@ ACTIONS_HEADER = """{{/*
   for its condition and status only, when no listed reason matches.
 
   cdReadyFailedAlert (portal#542): input a CompositionDefinition's status.conditions (array or null);
-  output the blueprint page's error Alert {title, action, reason, message} when Ready is False with a
+  output the blueprint page's error Alert {title, titleKey, action, reason, message} when Ready is False with a
   reason whose verdict is failed, else null. title is the portal's (CD_FAILED_TITLES in the script; a
-  failed reason the table does not list reads the generic title, with action ""); action is the
+  failed reason the table does not list reads the generic title, with action "") and titleKey its shared catalog key (title_key in the script, the action's
+  key with -title; the generic title has its own), so the Alert renders key + fallback; action is the
   entry's; reason and message are the condition's own. A listed Ready=False reason without a title is
   not failed (Creating, Deleting converge), and the script refuses a failed one without a title, so
   "listed and untitled" means "not failed". Ready absent, not False, or with no reason (a
@@ -484,11 +501,12 @@ def actions_tpl(tables):
         defs.append(f'def {prefix}ReasonAction: . as $c | {prefix}ReasonActions[$c.type // ""][$c.status // ""]'
                     f'[$c.reason // ""] // {prefix}ReasonActionFrom[$c.type // ""][$c.status // ""];')
     defs.append(f'def cdReadyFailedTitles: {jq(cd_failed_titles(tables[CD]))};')
+    defs.append(f'def cdReadyFailedTitleKeys: {jq({r: title_key(r) for r in cd_failed_titles(tables[CD])})};')
     defs.append('def cdReadyFailedAlert: ([ (. // [])[]? | objects | select(.type == "Ready") ][0] // {}) as $r '
                 '| ($r.reason // "") as $why '
                 '| if $r.status != "False" or $why == "" '
                 'or ((cdReasonActions.Ready.False[$why] // null) != null and (cdReadyFailedTitles[$why] // null) == null) then null '
-                f'else {{title: (cdReadyFailedTitles[$why] // {jq(CD_FAILED_TITLE_GENERIC)}), '
+                f'else {{title: (cdReadyFailedTitles[$why] // {jq(CD_FAILED_TITLE_GENERIC)}), titleKey: (cdReadyFailedTitleKeys[$why] // {jq(CD_FAILED_TITLE_GENERIC_KEY)}), '
                 'action: ((cdReasonActions.Ready.False[$why] // {}).action // ""), reason: $why, message: ($r.message // "")} end;')
     return ACTIONS_HEADER + '{{- define "portal.reasonActionsDefs" -}}\n' + ' '.join(defs) + '\n{{- end -}}\n'
 

@@ -26,6 +26,8 @@ spec:
   widgetDataTemplate:
     - forPath: title
       expression: '${ .definitionAlert.title // "" }'
+    - forPath: titleKey
+      expression: '${ .definitionAlert.titleKey // "app.shared.reason-blueprint.ready-false-unlisted-title" }'
     - forPath: description
       expression: '${ .definitionAlert.action // "" }'
     - forPath: tag

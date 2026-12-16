@@ -53,6 +53,9 @@ def main():
     rx = re.compile(r'^app\.[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*){2,}$')
     check('...and in the frontend\'s own key rule (chromeKeys)', [x for x in en if not rx.match(x)], [])
     check('English and Italian name the same keys, none empty', (sorted(en) == sorted(it), [x for x in list(en.values()) + list(it.values()) if not x.strip()]), (True, []))
+    titles = [gen.title_key(r) for r in gen.CD_FAILED_TITLES] + [gen.CD_FAILED_TITLE_GENERIC_KEY]
+    check('every Alert title, and the generic one, has a key in the English and the Italian catalog with its own text',
+          ([x for x in titles if x not in en or x not in it], [x for r, t in gen.CD_FAILED_TITLES.items() if en.get(gen.title_key(r)) != t.replace("'", '\u2019')]), ([], []))
     check('no ICU brace in a sentence (they are plain text, never format arguments)', [v for v in list(en.values()) + list(it.values()) if '{' in v or '}' in v], [])
 
     # The defs carry the same keys as the catalog, and the sentence beside each is the catalog's English.
@@ -60,13 +63,15 @@ def main():
     in_defs = {}
     for m in re.finditer(r'\{"action": "((?:[^"\\]|\\.)*)", "actionKey": "([^"]+)"', text):
         in_defs[m.group(2)] = json.loads('"' + m.group(1) + '"')
-    check('the defs name exactly the catalog\'s keys', sorted(in_defs), sorted(en))
+    title_keys = {gen.title_key(r): r for r in gen.CD_FAILED_TITLES}
+    check('the defs name exactly the catalog\'s keys (the action keys, and beside them the Alert titles\')', sorted(set(in_defs) | set(title_keys) | {gen.CD_FAILED_TITLE_GENERIC_KEY}), sorted(en))
+    check('each Alert title key the catalog holds is named in the defs', [x for x in title_keys if '"' + x + '"' not in text], [])
     check('...with the catalog\'s English beside each (the fallback is the source; the catalog spells an apostrophe typographically)', {x: v for x, v in in_defs.items() if en.get(x) != v.replace("'", '\u2019')}, {})
     check('a step with no action has no key', bool(re.search(r'"action": "", "actionKey"', text)), False)
     # Copies stay identical (their own test); here: every copy carries the same keys.
     for rel in ('helm/blueprints-page/templates/_reason-actions.tpl', 'helm/compositions-page/templates/_reason-actions.tpl', 'helm/dashboard-page/templates/_reason-actions.tpl'):
         copy = open(os.path.join(REPO, rel), encoding='utf-8').read()
-        check(f'{rel}: the same keys', sorted(set(re.findall(r'"actionKey": "([^"]+)"', copy))), sorted(en))
+        check(f'{rel}: the same keys', sorted(set(re.findall(r'"actionKey": "([^"]+)"', copy)) | set(title_keys) | {gen.CD_FAILED_TITLE_GENERIC_KEY}), sorted(en))
 
     # No stale draft: every draft is keyed by an English text that core-provider still has.
     drafts = json.load(open(os.path.join(REPO, gen.IT_DRAFTS), encoding='utf-8'))
