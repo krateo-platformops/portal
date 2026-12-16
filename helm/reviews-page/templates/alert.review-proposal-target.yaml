@@ -13,7 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: The proposed repository needs attention
-    description: A change request may not be possible from this proposal. Ask Agentiko to review it.
+    description: A change request may not be possible from this proposal.
     type: warning
     showIcon: true
   widgetDataTemplate:

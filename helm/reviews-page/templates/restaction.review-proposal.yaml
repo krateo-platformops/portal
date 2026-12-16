@@ -206,7 +206,7 @@ spec:
             kindAlertParams: { gv: ($kc.gv // ""), kind: ($kc.kind // "") },
             targetAlert: (if $tc.state == "unverified" then
                             ("The proposed repository " + $repo + " did not resolve: " + $tc.message + " Correct the repository in the change request dialog if it belongs elsewhere.")
-                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.")
+                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.")
                           else "" end),
             targetAlertState: ($tc.state),
             targetAlertParams: { repo: $repo, message: ($tc.message // "") },

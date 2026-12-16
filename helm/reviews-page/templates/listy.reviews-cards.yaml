@@ -42,7 +42,7 @@ spec:
         type: default
         visibleWhenKey: canDecide
         disabledWhenKey: targetBlocked
-        disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.
+        disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.
         disabledReasonKey: app.reviews.open-pr.blocked-target
       - actionId: reject
         label: Reject
