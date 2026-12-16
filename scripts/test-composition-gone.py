@@ -265,6 +265,8 @@ def main():
     check('upgrade: no label and no fleet is not behind (nothing says another version is out there)', up(label='')['behind'], False)
     check('upgrade: no served version (status.apiVersion absent) is not behind, and says unknown', (up(cds_=cdrec(served=''))['behind'], up(cds_=cdrec(served=''))['definition']), (False, 'unknown'))
     check('upgrade: another composition of the blueprint on another version makes it behind, and counts', (up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['behind'], up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['moves']), (True, 2))
+    fl = {'count': 4, 'versions': ['v0-1-10', 'v0-1-10', 'v0-1-9', 'v0-1-9']}
+    check('upgrade: after the approval, how many of the listable compositions are on the served version', (up(fleet=fl)['total'], up(fleet=fl)['onNew'], up()['total']), (4, 2, 0))
     check('upgrade: the target is the definition', u['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
     check('upgrade: approved only when the annotation is the SERVED version; the chart version written by hand is NOT approval', (up(cds_=cdrec(to='v0-1-10'))['approved'], up(cds_=cdrec(to='0.1.10'))['approved'], up(cds_=cdrec(to='v0-1-9'))['approved'], u['approved']), (True, False, False, False))
     check('upgrade: the write carries the resourceVersion that was read', u['resourceVersion'], '77')

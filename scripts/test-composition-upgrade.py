@@ -78,7 +78,7 @@ def main():
     check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='Paused')), key(up(approved=True))],
           ['app.compositions.upgrade.manual-counted', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
     check('text: a Manual approval with nothing counted (a failed or empty read) says no number', (key(up(moves=0)), key(dict(base, upgrade={'policy': 'Manual', 'behind': True}))), ('app.compositions.upgrade.manual',) * 2)
-    check('text params carry the count', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3})
+    check('text params carry the count', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3, 'done': 0, 'total': 0})
     # ONE PRIMARY PER PAGE: while the approval waits for a caller who can give it, the header's buttons are outlined; otherwise nothing changes.
     def btype(name, data, rollout_open=False):
         return run(program(docs, 'Button', name, 'type'), dict(data, rollout={'address': {'open': rollout_open}}))
@@ -92,10 +92,12 @@ def main():
     check('button: merge-patches the annotation to the version the definition serves, with the resourceVersion that was read', (act['payload'], act['headers']),
           ({'metadata': {'resourceVersion': '91', 'annotations': {'krateo.io/upgrade-to-version': 'v1-4-0'}}}, ['Content-Type: application/merge-patch+json']))
     check('button: the annotation is the SERVED version and never the chart version (a write of 1.4.0 is accepted and does nothing)', (act['payload']['metadata']['annotations']['krateo.io/upgrade-to-version'] != '1.4.0'), True)
-    err = run('.rest[0].errorMessage', run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), dict(up(), response={'code': 409, 'reason': 'Conflict'})))
-    check('button: a 409 (the definition changed since it was read) says so and to approve once more', ('changed' in err and 'once more' in err), True)
-    err2 = run('.rest[0].errorMessage', run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), dict(up(), response={'code': 403, 'reason': 'Forbidden'})))
-    check('control: a 403 reads differently from a 409', err2 != err and 'not allowed' in err2, True)
+    # The refusal sentences are NOT evaluated here: `response` exists only in the browser after the click, so the action carries errorMessageCases, plain data the browser picks from.
+    act2 = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]
+    check('button: the refusal sentences are catalog keys chosen by status in the browser (409 changed, 403 forbidden), the rest the general one',
+          ([(c['status'], c['key']) for c in act2['errorMessageCases']], act2['errorMessageKey']),
+          ([('409', 'app.compositions.upgrade.error-changed'), ('403', 'app.compositions.upgrade.error-forbidden')], 'app.compositions.upgrade.error-failed'))
+    check('button: the rendered action holds no jq over `response` (it would be evaluated before any response exists)', '.response' in json.dumps(act2), False)
     btn = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'composition-detail-upgrade-button')
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
@@ -114,6 +116,12 @@ def main():
     wk = lambda st: run(program(docs, 'Paragraph', 'composition-detail-upgrade-waiting', 'textKey'), up(definition=st))  # noqa: E731
     check('waiting: preparing and problem are two different sentences', (wk('preparing'), wk('problem')), ('app.compositions.upgrade.preparing', 'app.compositions.upgrade.problem'))
     check('header: while the definition is not ready no approval is waiting, so Edit values keeps its primary', btype(names[0], up(definition='preparing')), 'primary')
+    check('card: a blueprint with a problem offers Open blueprint (default), others do not',
+          (cids(dict(up(definition='problem'), blueprintOpenable=True)), cids(dict(up(definition='problem'), blueprintOpenable=False)), cids(dict(up(definition='preparing'), blueprintOpenable=True))),
+          (['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting', 'composition-detail-upgrade-open-blueprint'], ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting'], ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']))
+    check('open blueprint: a default button, never primary', run(program(docs, 'Button', 'composition-detail-upgrade-open-blueprint', 'actions'), {'blueprintHref': '/blueprints/ns/bp'})['navigate'][0]['path'], '/blueprints/ns/bp')
+    check('text: after the approval the count of compositions on the new version is said, never "upgraded"', (key(up(approved=True, total=4, onNew=3)), key(up(approved=True))), ('app.compositions.upgrade.approved-progress', 'app.compositions.upgrade.approved'))
+    check('text: the progress params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up(approved=True, total=4, onNew=3))['done'], 3)
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
     row_expr = program(docs, 'Row', 'composition-detail-architecture-row', 'items')

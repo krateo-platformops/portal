@@ -10,7 +10,10 @@
       "app.compositions.upgrade.approved-done",
       "app.compositions.upgrade.confirm-message",
       "app.compositions.upgrade.confirm-ok",
-      "app.compositions.upgrade.confirm-title"
+      "app.compositions.upgrade.confirm-title",
+      "app.compositions.upgrade.error-changed",
+      "app.compositions.upgrade.error-failed",
+      "app.compositions.upgrade.error-forbidden"
     ],
     "Card/card-composition-detail-status items": [
       "app.compositions.install-retry.line"
@@ -494,6 +497,9 @@
       "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"
     },
+    "Button/composition-detail-upgrade-open-blueprint": {
+      "label": "app.compositions.upgrade.open-blueprint"
+    },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
     },
@@ -661,6 +667,7 @@
     "Paragraph/composition-detail-upgrade-text": {
       "text": [
         "app.compositions.upgrade.approved",
+        "app.compositions.upgrade.approved-progress",
         "app.compositions.upgrade.automatic",
         "app.compositions.upgrade.manual",
         "app.compositions.upgrade.manual-counted",

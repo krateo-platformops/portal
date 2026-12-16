@@ -374,6 +374,9 @@ spec:
               resourceVersion: ($cr.resourceVersion // ""),
               mayApprove: (((.mayApprove // {}) | if type == "array" then (.[0] // {}) else . end) as $m | if $m.evaluated == true then ($m.allowed == true) else null end),
               moves: ([ (if $own != "" and $own != $served then 1 else 0 end), $others ] | max),
+              {{/* After the click: how many of the compositions the caller can list are on the served version now. Zero behind is "handed to the new version", not "upgraded"; each composition's own Ready says that. */}}
+              total: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
+              onNew: ((((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0) - $others) | if . < 0 then 0 else . end),
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         {{/* The blueprint's Marketplace entry: /marketplace/<chart>, a link only for a caller who may open the Marketplace and when the chart is a Helm-repo name. */}}
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr

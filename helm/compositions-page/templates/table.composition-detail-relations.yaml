@@ -1,7 +1,7 @@
 {{/* Related resources — the composition's composed children (its managed resources), WITH live reconcile state. */}}
 {{/* Fed by the composition-resources RA (which fetches each managed resource and derives Ready×Synced / Available / */}}
 {{/* ready-by-presence → state). A Table of real columns (Kind, Name, Status): the old list put the name at the far left and */}}
-{{/* the state tag at the far right of a 1208px row, and three short rows were most of the card empty (Diego, 16 Dec). */}}
+{{/* the state tag at the far right of a 1208px row, and three short rows were most of the card empty (decided 2026-12-16). */}}
 {{/* Honest: rows ARE the real .status.managed children, state IS the live object's condition read — no ownerReferences */}}
 {{/* (those point at the parent, usually empty). A healthy resource's Status cell is empty (exception-only: thirteen */}}
 {{/* "Healthy" tags say what no tag says better); anything else is a filled Tag in the status-pill colours, its text the */}}
