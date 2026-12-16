@@ -122,7 +122,7 @@ def main():
         f.append(f'table columns: {cols}')
 
     # The incidents table compares and sorts rows: its Started column is a date ("16 Dec, 11:00"), not "2 days ago".
-    tx = get(docs, 'Table', 'alert-detail-incidents')['spec']['widgetDataTemplate'][0]['expression']
+    tx = get(docs, 'Table', 'alert-detail-incidents-table')['spec']['widgetDataTemplate'][0]['expression']
     if 'valueKey:"started"' not in tx or 'format:"moment"' not in tx or 'format:"ago"' in tx:
         f.append('the incidents table Started column is not a moment')
 
