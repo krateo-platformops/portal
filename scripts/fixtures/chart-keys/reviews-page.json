@@ -54,6 +54,9 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified"
+    ],
+    "Table/platform-proposals dataSource": [
+      "app.reviews.superseded.earlier"
     ]
   },
   "fields": {

@@ -12,13 +12,13 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Proposal
-    description: ""
+    title: The proposed repository needs attention
+    description: A change request may not be possible from this proposal. Ask Agentiko to review it.
     type: info
     showIcon: true
   widgetDataTemplate:
     {{/* The sentence is named by catalog key (the title too), with the repository and the resolver's message as params; the
-         literals beside the keys are the page's blank fallbacks, as on the status banner. platform-reviews returns the English
+         literals beside the keys are a finished sentence true for both states, shown where a frontend has no entry for the key. platform-reviews returns the English
          sentence (.targetAlert) for its other readers. */}}
     - forPath: titleKey
       expression: '${ if .targetAlertState == "invalid" then "app.reviews.target-invalid.title" else "app.reviews.target-unverified.title" end }'

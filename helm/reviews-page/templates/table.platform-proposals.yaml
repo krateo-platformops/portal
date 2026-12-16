@@ -69,8 +69,8 @@ spec:
         {valueKey:"kind",kind:"tag",stringValue:.kind,stringValueKey:(.kindKey // ""),color:"gray"},
         {valueKey:"sources",kind:"jsonSchemaType",type:"string",stringValue:.sources},
         {valueKey:"checks",kind:"conditions",stringValue:.checks},
-        {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,color:.phaseColor},
-        {valueKey:"superseded",kind:"jsonSchemaType",type:"string",stringValue:.superseded},
+        {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,stringValueKey:(.labelKey // ""),color:.phaseColor},
+        {valueKey:"superseded",kind:"jsonSchemaType",type:"string",stringValue:.superseded,stringValueKey:(if (.supersededCount // 0) > 0 then "app.reviews.superseded.earlier" else "" end),stringValueParams:{count:(.supersededCount // 0)}},
         {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"relative"},
         {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"gray"} ] ] }
   apiRef:

@@ -343,6 +343,14 @@ def check_list_groups_by_finding_newest_first(chart):
     expect(f, 'table rows', len(ds), 4)
     expect(f, 'rows navigate by name', w['platform-proposals']['rowNavigateTo'], '/reviews/proposals/{name}')
     expect(f, 'every row carries its name cell', all(cells(r)['name']['stringValue'] for r in ds), True)
+    # The Status tag, the Kind tag and the Superseded count are named by key: a state, a kind, and "{count} earlier" with its count.
+    expect(f, 'a row\'s Status is named by the state key, its Kind by the kind key',
+           [(cells(r)['phase']['stringValue'], cells(r)['phase']['stringValueKey'], cells(r)['kind']['stringValueKey']) for r in ds][:1],
+           [(cells(ds[0])['phase']['stringValue'], 'app.reviews.state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
+             cells(ds[0])['kind']['stringValueKey'])])
+    sup_cells = [cells(r)['superseded'] for r in ds]
+    expect(f, 'Superseded: a count is keyed with its number, none carries no key',
+           all((c2['stringValueKey'], c2['stringValueParams']['count']) == ('app.reviews.superseded.earlier', int(c2['stringValue'].split()[0])) if c2['stringValue'] != '—' else c2['stringValueKey'] == '' for c2 in sup_cells), True)
     expect(f, 'header counter', w['reviews-page-header']['counter'], 4)
     expect(f, 'the superseded line says Refused is not listed', w['reviews-superseded']['text'],
            'Superseded: 2 proposals replaced by a newer one for the same finding. 1 historical Refused record is not listed.')
