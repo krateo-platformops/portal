@@ -280,7 +280,7 @@ def check_empty_and_failed():
     expect(f, 'alerts unread: never "no alert firing"', 'no alert firing' in prompt, False)
     expect(f, 'alerts unread: said', 'an unknown number of alerts firing with no incident (the alerts could not be read)' in prompt, True)
     expect(f, 'alerts unread: the card shows, and says so', (
-        'incidents-awaiting-card' in items_of('Row', 'incidents-main', out),
+        'incidents-awaiting-card' in items_of('Row', 'incidents-charts', out),
         widget_data('Listy', 'incidents-awaiting', out)['header']),
         (True, 'The alerts could not be read, so an alert firing without an incident would not show here.'))
     out = resolve(responses(), {})
@@ -482,19 +482,24 @@ def check_layout():
     f = []
     out = resolve(responses(), {})
     expect(f, 'the page', items_of('Flex', 'page-incidents', out),
-           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-charts', 'incidents-main'])
+           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-charts', 'incidents-list-card'])
     bar = widget_data('Row', 'incidents-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('incidents-range-group', 18, 24), ('incidents-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items_of('Flex', 'incidents-search-wrap', out), ['incidents-search'])
     search = widget_data('Input', 'incidents-search', out)
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
-    row = widget_data('Row', 'incidents-main', out)
-    expect(f, 'with an alert firing without an incident: two thirds and one third, stacked when narrow', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('incidents-list-card', 16, 24), ('incidents-awaiting-card', 8, 24)])
+    row = widget_data('Row', 'incidents-charts', out)
+    expect(f, 'an alert firing without an incident: its card first, then the charts, four across from 1600, two and two below, one under the other when narrow',
+           [(i['resourceRefId'], i['xs'], i['lg'], i['xxl']) for i in row['items']],
+           [('incidents-awaiting-card', 24, 12, 6), ('incidents-by-state-card', 24, 12, 6), ('incidents-trend-card', 24, 12, 6), ('incidents-ttr-card', 24, 12, 6)])
+    expect(f, 'the row\'s cards are the same height', row['alignment'], 'stretch')
     quiet = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}, incidents={'items': []}), {})
-    expect(f, 'none: the incidents take the whole row', [(i['resourceRefId'], i['size'], i['xs']) for i in widget_data('Row', 'incidents-main', quiet)['items']],
-           [('incidents-list-card', 24, 24)])
+    expect(f, 'none firing and nothing resolved: two cards share the row', [(i['resourceRefId'], i['lg']) for i in widget_data('Row', 'incidents-charts', quiet)['items']],
+           [('incidents-by-state-card', 12), ('incidents-trend-card', 12)])
+    three = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}), {})
+    expect(f, 'no alert firing, a week resolved: three in thirds', [(i['resourceRefId'], i['lg'], i['xxl']) for i in widget_data('Row', 'incidents-charts', three)['items']],
+           [('incidents-by-state-card', 8, 8), ('incidents-trend-card', 8, 8), ('incidents-ttr-card', 8, 8)])
     card = widget_data('Card', 'incidents-list-card', out)
     expect(f, 'the incidents card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
@@ -502,12 +507,6 @@ def check_layout():
     tbl = resolve(responses(), {'view': 'table'})
     expect(f, '?view=table: the table instead', items_of('Card', 'incidents-list-card', tbl, {'view': 'table'}),
            ['incidents-status-chips', 'incidents-table'])
-    expect(f, 'nothing resolved: two charts share the row (no empty third)',
-           [(i['resourceRefId'], i['size'], i['xs']) for i in widget_data('Row', 'incidents-charts', quiet)['items']],
-           [('incidents-by-state-card', 12, 24), ('incidents-trend-card', 12, 24)])
-    resolved = resolve(responses(incidents={'items': [incident('t1', 'Resolved', ago(3600), alert='a', cause='c', resolved=ago(600))]}), {})
-    expect(f, 'a week with a median time to resolve: the third chart joins', [(i['resourceRefId'], i['size']) for i in widget_data('Row', 'incidents-charts', resolved)['items']],
-           [('incidents-by-state-card', 8), ('incidents-trend-card', 8), ('incidents-ttr-card', 8)])
     for kind, name in (('Flex', 'incidents-range-group'), ('Paragraph', 'incidents-range-label'), ('Listy', 'incidents-stats'),
                        ('Card', 'incidents-by-state-card'), ('Card', 'incidents-trend-card'), ('Card', 'incidents-awaiting-card'),
                        ('Listy', 'incidents-awaiting')):
