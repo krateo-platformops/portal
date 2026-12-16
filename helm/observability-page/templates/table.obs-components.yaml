@@ -58,14 +58,14 @@ spec:
       labelKey: app.observability.component.restart
       visibleWhenKey: deniedPatch
       disabledWhenKey: deniedPatch
-      disabledReason: You can't change this Deployment.
+      disabledReason: You can’t change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-denied
     - actionId: restart-component
       label: Restart
       labelKey: app.observability.component.restart
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn't check your access to this Deployment.
+      disabledReason: We couldn’t check your access to this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component
       label: Scale…
@@ -76,14 +76,14 @@ spec:
       labelKey: app.observability.components.scale
       visibleWhenKey: deniedPatch
       disabledWhenKey: deniedPatch
-      disabledReason: You can't change this Deployment.
+      disabledReason: You can’t change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-denied
     - actionId: scale-component
       label: Scale…
       labelKey: app.observability.components.scale
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn't check your access to this Deployment.
+      disabledReason: We couldn’t check your access to this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component-zero
       label: Scale to zero…
@@ -96,7 +96,7 @@ spec:
       danger: true
       visibleWhenKey: deniedPatch
       disabledWhenKey: deniedPatch
-      disabledReason: You can't change this Deployment.
+      disabledReason: You can’t change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-denied
     - actionId: scale-component-zero
       label: Scale to zero…
@@ -104,7 +104,7 @@ spec:
       danger: true
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn't check your access to this Deployment.
+      disabledReason: We couldn’t check your access to this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     actions:
       navigate:
