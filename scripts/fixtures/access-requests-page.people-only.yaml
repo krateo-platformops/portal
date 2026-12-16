@@ -1187,13 +1187,14 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
-         def phaseKey: { Onboarded: "app.access-requests.decided.phase-onboarded", Approved: "app.access-requests.decided.phase-approved", UserCreated: "app.access-requests.decided.phase-user-created", EmailQueued: "app.access-requests.decided.phase-email-queued", Conflict: "app.access-requests.decided.phase-conflict", Rejected: "app.access-requests.decided.phase-rejected", Pending: "app.access-requests.decided.phase-pending" }[.];
+         def phaseKey: { Onboarded: "app.access-requests.decided.phase-onboarded", Approved: "app.access-requests.decided.phase-approved", UserCreated: "app.access-requests.decided.phase-user-created", EmailQueued: "app.access-requests.decided.phase-email-queued", Conflict: "app.access-requests.decided.phase-conflict", Rejected: "app.access-requests.decided.phase-rejected", Pending: "app.access-requests.decided.phase-pending", AwaitingPriorTrialChoice: "app.access-requests.decided.phase-awaiting-prior-trial-choice" }[.];
+         def decisionKey: { Approved: "app.access-requests.decided.decision-approved", Rejected: "app.access-requests.decided.decision-rejected" }[.];
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
-            (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
+            (cell("decision"; .decision) + (.decision | decisionKey | if . == null then {} else { stringValueKey: . } end)),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (.phase | phaseKey | if . == null then {} else { stringValueKey: . } end) + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),

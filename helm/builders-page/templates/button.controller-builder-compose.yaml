@@ -15,7 +15,7 @@ spec:
   widgetData:
     {{/* A verb and its object, as the approved mockup has it. No icon: the sparkle is the */}}
     {{/* Autopilot link's. */}}
-    label: Build a controller
+    label: Compose a controller
     labelKey: app.builders.controller.compose
     size: middle
     type: primary

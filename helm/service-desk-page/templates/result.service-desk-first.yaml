@@ -1,0 +1,26 @@
+{{/* The queue when nothing has ever been raised (and nothing is searched or filtered): what a request is for
+     and what happens to it, with "Raise a request" beside it. The Result widget has no button slot, so the
+     page's list card draws service-desk-raise under it. Every other empty queue (a chip with none, a search with
+     no match) is result.service-desk-empty. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-first
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q]
+  identityContext:
+    - username
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No requests yet
+    titleKey: app.service-desk.first.title
+    subTitle: Raise a request when something is broken or you need a change. It is filed with Zendesk, and the support team answers it there. You will find it here with its Zendesk number and status.
+    subTitleKey: app.service-desk.first.body
+  resourcesRefs:
+    items: []
