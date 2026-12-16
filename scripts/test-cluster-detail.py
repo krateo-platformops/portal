@@ -263,10 +263,12 @@ def check_each_reason(chart):
         expect(f, f'{reason}: the message is the detail, verbatim', dx['details'], msg)
         expect(f, f'{reason}: the reason is the tag', dx['tag'], reason)
         expect(f, f'{reason}: steps', len(dx['rows']) >= 2, True)
+        expect(f, f'{reason}: every step names a catalog key of the app.clusters.step.* group',
+               all(r['textKey'].startswith('app.clusters.step.') for r in dx['rowItems']), True)
         expect(f, f'{reason}: the stale line is in the text', '3 compositions on this cluster show the status copied before it went down; it may be out of date.' in dx['description'], True)
         expect(f, f'{reason}: the cause', out['cause'], reason)
         al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis ({reason})')
-        expect(f, f'{reason}: the Alert draws it', (al['type'], al['titleKey'], al['titleParams'], al['details'], al['tag'], al['rows'] == dx['rows'], al['showIcon']),
+        expect(f, f'{reason}: the Alert draws it', (al['type'], al['titleKey'], al['titleParams'], al['details'], al['tag'], al['rowItems'] == dx['rowItems'] and [r['text'] for r in al['rowItems']] == dx['rows'], al['showIcon']),
                (typ, f'app.clusters.diagnosis.{KEBAB[reason]}-title', {'name': 'prod-us'}, msg, reason, True, True))
         expect(f, f'{reason}: the description is a key with its values, the sentence stays as the literal in the data',
                (al['descriptionKey'], al['descriptionParams']['name'], al['descriptionParams']['stale']), (f'app.clusters.diagnosis.{KEBAB[reason]}-description', 'prod-us', 3))
@@ -280,6 +282,10 @@ def check_each_reason(chart):
     expect(f, 'CredentialsUnreadable names the Secret, namespace and key the target holds',
            ('team-secrets/my-kc' in out['diagnosis']['description'], any('kc.yaml' in r for r in out['diagnosis']['rows']),
             any('team-secrets' in r for r in out['diagnosis']['rows'])), (True, True, True))
+    expect(f, 'the keyed steps carry the same Secret namespace and key as their English text',
+           [(r['textKey'], r.get('textParams')) for r in out['diagnosis']['rowItems']],
+           [('app.clusters.step.secret-exists', {'namespace': 'team-secrets'}), ('app.clusters.step.key-holds-kubeconfig', {'key': 'kc.yaml'}),
+            ('app.clusters.step.externalsecret-ready', None)])
     # VersionTooOld: Ready False on a HEALTHY connection, a warning, not an error.
     t = [target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, reason='VersionTooOld', msg='Kubernetes v1.35.5 is below 1.36')]
     out, _ = run(chart, t, name='lab-35')

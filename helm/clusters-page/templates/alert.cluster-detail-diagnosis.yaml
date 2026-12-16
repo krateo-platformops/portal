@@ -34,8 +34,8 @@ spec:
       expression: >-
         ${ (if (.diagnosis.actions.edit // false) then [ { resourceRefId: "cluster-detail-diagnosis-edit" } ] else [] end)
         + (if (.diagnosis.actions.ask // false) then [ { resourceRefId: "cluster-detail-diagnosis-ask" } ] else [] end) }
-    - forPath: rows
-      expression: '${ .diagnosis.rows // [] }'
+    - forPath: rowItems
+      expression: '${ .diagnosis.rowItems // [] }'
     - forPath: details
       expression: '${ .diagnosis.details // "" }'
     - forPath: tag
