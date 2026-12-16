@@ -551,7 +551,7 @@ def check_cards_and_table():
            (['title', 'cause', 'category', 'target', 'state', 'age'], ['title']))
     first = {c['valueKey']: c.get('stringValue') for c in table['dataSource'][0]}
     expect(f, 'the table row', (first['title'], first['category'], first['target'], first['state']), ('A', 'Permission', 'fireworksapps/fw-prod', 'Open'))
-    expect(f, 'the state pill names its word by key', [(c['stringValue'], c.get('stringValueKey')) for c in table['dataSource'][0] if c['valueKey'] == 'state'], [('Open', 'app.incidents.state.open')])
+    expect(f, 'the state pill names its word by key', [(c['stringValue'], c.get('stringValueKey')) for c in table['dataSource'][0] if c['valueKey'] == 'state'], [('Open', 'app.incidents.state-word.open')])
     return f
 
 

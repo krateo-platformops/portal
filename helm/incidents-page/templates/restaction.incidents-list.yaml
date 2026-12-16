@@ -149,8 +149,8 @@ spec:
                     else "—" end),
             state: $state,
             stateKey: ($state | ascii_downcase),
-            # The state word's catalog key (null for a state the page has no word for: the table then shows the state as sent).
-            stateTextKey: ($stateKeys[$state | ascii_downcase] // null),
+            # The state word for ONE incident (singular: Open, not the chips' plural Aperti), by catalog key (null for a state the page has no word for: the table then shows the state as sent).
+            stateTextKey: ({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase] // null),
             age: (.metadata.creationTimestamp // .spec.triggeredAt // ""),
             triggeredAt: $at,
             # "24th": this incident's place among its alert's incidents, the number its own page gives
