@@ -154,12 +154,10 @@ spec:
     items:
       - resourceRefId: registry-save
       - resourceRefId: registry-test-again
-      - resourceRefId: registry-test-back
   resourcesRefs:
     items:
       - { id: registry-save, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-save, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
       - { id: registry-test-again, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-again, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
-      - { id: registry-test-back, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-back, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
 ---
 {{/* SAVE: creates the MarketplaceRegistry from the probe's own spec, so what is saved is exactly what was tested. Off unless the */}}
 {{/* test is a current success. The fetcher Job runs at once (Kyverno), so the new registry's first fetch needs no schedule. */}}
@@ -228,6 +226,7 @@ spec:
   widgetData:
     label: Test again
     labelKey: app.settings.registries.test-again
+    type: default
     clickActionId: test-again
     actions:
       rest:
@@ -258,24 +257,3 @@ spec:
         name: ${ .name }
         namespace: {{ $.Release.Namespace }}
         verb: PATCH
----
-kind: Button
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: registry-test-back
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  widgetData:
-    label: Back to registries
-    labelKey: app.settings.registries.back
-    intent: dismiss
-    clickActionId: back-to-registries
-    actions:
-      navigate:
-        - id: back-to-registries
-          path: /settings?tab=marketplace
-          type: navigate
-  resourcesRefs:
-    items: []

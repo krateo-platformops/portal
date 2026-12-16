@@ -69,9 +69,6 @@
       "actions.rest[0].successMessage": "app.settings.registries.test-started",
       "label": "app.settings.registries.test-again"
     },
-    "Button/registry-test-back": {
-      "label": "app.settings.registries.back"
-    },
     "Button/settings-registry-add-cta": {
       "label": "app.settings.registries.add"
     },
