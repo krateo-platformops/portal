@@ -278,11 +278,11 @@ def main():
     check('control: ready but the resources were not counted keeps the headline (the card must say something)', heads({'rollout': {'phase': 'ready', 'resources': None}}), ['rollout-headline'])
     check('control: converging keeps the headline', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
     check('control: a failed last change (Ready but Synced failing) keeps the headline that says it',
-          heads(dict(ready10, rollout={'phase': 'ready', 'headlineKey': 'app.compositions.rollout.last-change-failed', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
+          heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
     stg = lambda d: 'rollout-stages' in ids(items, d)  # noqa: E731
     check('card: stages only while something is under way or failed (not for a Ready composition)',
           (stg(dict(base, rollout={'phase': 'ready'})), stg(dict(base, rollout={'phase': 'converging'})), stg(dict(base, rollout={'phase': 'failed'})), stg(dict(base, rollout={'phase': 'installing'}))), (False, True, True, True))
-    check('control: a Ready composition whose last change failed keeps its stages', stg(dict(base, rollout={'phase': 'ready', 'headlineKey': 'app.compositions.rollout.last-change-failed'})), True)
+    check('control: a Ready composition whose last change failed keeps its stages', stg(dict(base, rollout={'phase': 'ready', 'syncFailed': True})), True)
     check('the block, ready, every resource evaluated: no no-signal note', 'composition-detail-status-no-signal' in [i['resourceRefId'] for i in run(flex, dict(ready10, noReadinessCount=0, healthyCount=10))], False)
     check('the block, converging with counts: the evidence line is there too', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], True)
     check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)

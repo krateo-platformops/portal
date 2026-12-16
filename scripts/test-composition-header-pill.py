@@ -228,7 +228,7 @@ def main():
         data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available'}]}}, 'workloadHealthy': True, 'rollout': rollout}
         out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
         return json.loads(out.stdout) if out.returncode == 0 else out.stderr
-    FU = {'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed'}
+    FU = {'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed', 'syncFailed': True}
     for label, got, want in [
             ('Ready beside a failed change', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.compositions.rollout.ready'), ('The last change failed', 'red', 'app.compositions.rollout.last-change-failed')]),
             ('a healthy composition has the one pill', [t['label'] for t in tags({'phase': 'ready', 'headline': 'Ready', 'headlineKey': 'app.compositions.rollout.ready'})], ['Ready']),

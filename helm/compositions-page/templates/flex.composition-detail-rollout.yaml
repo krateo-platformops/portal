@@ -26,7 +26,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.readFailed // "") != "" then [ { resourceRefId: "composition-detail-rollout-unreadable" } ] else (.rollout.phase // "") as $ph | (.rollout.resources != null and (.total // 0) > 0 and ($ph == "ready" or $ph == "converging")) as $counted | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (($ph == "ready" and (.rollout.headlineKey // "") != "app.compositions.rollout.last-change-failed") and $counted) as $quiet | (if $quiet then [] else [ { resourceRefId: "composition-detail-rollout-headline" } ] end) + (if $counted then [ { resourceRefId: "composition-detail-status-evidence" } ] else [] end) + (if $counted and $nosig > 0 then [ { resourceRefId: "composition-detail-status-no-signal" } ] else [] end) end }'
+      expression: '${ if (.readFailed // "") != "" then [ { resourceRefId: "composition-detail-rollout-unreadable" } ] else (.rollout.phase // "") as $ph | (.rollout.resources != null and (.total // 0) > 0 and ($ph == "ready" or $ph == "converging")) as $counted | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (($ph == "ready" and (.rollout.syncFailed // false | not)) and $counted) as $quiet | (if $quiet then [] else [ { resourceRefId: "composition-detail-rollout-headline" } ] end) + (if $counted then [ { resourceRefId: "composition-detail-status-evidence" } ] else [] end) + (if $counted and $nosig > 0 then [ { resourceRefId: "composition-detail-status-no-signal" } ] else [] end) end }'
   resourcesRefs:
     items:
       - id: composition-detail-rollout-headline

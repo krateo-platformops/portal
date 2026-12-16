@@ -30,7 +30,6 @@
       "app.compositions.pill.pending",
       "app.compositions.pill.unhealthy",
       "app.compositions.pill.unknown",
-      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready"

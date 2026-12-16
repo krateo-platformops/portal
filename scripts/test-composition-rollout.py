@@ -195,7 +195,8 @@ for label, conds, st in [('Ready=True', [cond('Ready', 'True', 'Available'), UPD
                          ('a message that is not an Update', [cond('Ready', 'True', 'Available'), cond('Synced', 'False', 'ReconcileError', 'observe failed: boom')], {'managed': [{'a': 1}]})]:
     r = rollout(comp(conds, **st))
     check(f'{label} with Synced=False/ReconcileError: the last change failed, the stages stay as the conditions give them',
-          (r['headline'], r['headlineKey'], r['upgrade']), ('The last change failed', 'app.compositions.rollout.last-change-failed', False))
+          (r['headline'], r['headlineKey'], r['upgrade'], r['syncFailed']), ('The last change failed', 'app.compositions.rollout.last-change-failed', False, True))
+check('control: a Ready composition with Synced=True is not syncFailed', rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))['syncFailed'], False)
 r = rollout(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
 check('the stages of a Ready composition stay done', stage_states(r), ['done', 'done', 'done', 'done'])
 r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm'), cond('Synced', 'False', 'ReconcileError', 'create failed: x')]))
