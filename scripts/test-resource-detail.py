@@ -184,12 +184,13 @@ def clear_confirm_checks(docs, failures):
     # The static fallback and the computed actions carry the same words.
     static = b['spec']['widgetData']['actions']['rest'][0]['confirmation']
     expr = [e for e in b['spec']['widgetDataTemplate'] if e['forPath'] == 'actions'][0]['expression'].strip()[2:-1]
-    action = jq(expr, {'kindName': 'LocalResource · release-notes-ticket'})['rest'][0]
+    action = jq(expr, {'kindName': 'LocalResource · release-notes-ticket', 'patchName': 'release-notes-ticket'})['rest'][0]
     computed = action['confirmation']
     for label, c in (('static', static), ('computed', computed)):
         check(f'{label} -> ok label', c['okLabel'], 'Clear and retry the create')
         check(f'{label} -> message repeats the risk', 'second one' in c['message'], True)
         check(f'{label} -> keyed', sorted(k for k in c if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('computed -> asks for the name to be typed', computed.get('typeToConfirm'), {'value': 'release-notes-ticket'})
     check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
     check('computed -> still patches the marker out', action['payload'],
           {'metadata': {'annotations': {'krateo.io/external-create-pending': None}}})
