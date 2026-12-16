@@ -5,6 +5,9 @@ Renders the portal chart and checks the promises: off by default; the rules (wha
 are the API server's own ValidatingAdmissionPolicies, failurePolicy Fail with a Deny binding, so they hold with Kyverno stopped; Kyverno only stamps
 and creates the Job; Kyverno holds `create jobs` in the release namespace only; component-operator is the only holder of `patch deployments`; the
 admins group may create a request and not patch a Deployment. Exit code = failures."""
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os, shutil, subprocess, sys, tempfile
 import yaml
 
