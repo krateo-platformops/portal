@@ -111,8 +111,10 @@ import subprocess
 
 ITEMS = {'type': 'object', 'properties': {'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
     'label': {'type': 'string'}, 'value': {'type': 'string'}}}}}}
-EXPR_SCHEMAS = {'1.8.136': {'Descriptions': {'v1beta1': {'type': 'object', 'properties': {
-    'widgetData': ITEMS, 'widgetDataTemplate': {'type': 'array'}}}}}}
+ITEMS_LATER = {'type': 'object', 'properties': {'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
+    'label': {'type': 'string'}, 'value': {'type': 'string'}, 'foldAfter': {'type': 'integer'}}}}}}
+EXPR_SCHEMAS = {v: {'Descriptions': {'v1beta1': {'type': 'object', 'properties': {
+    'widgetData': items, 'widgetDataTemplate': {'type': 'array'}}}}} for v, items in (('1.8.136', ITEMS), ('1.8.140', ITEMS_LATER))}
 
 
 def desc(expression):
@@ -132,15 +134,17 @@ def traced(expression, body):
     return lint.place(records, {text: {'c'}})[0]
 
 
-def expr_findings(expression, resolved):
+def expr_findings(expression, resolved, shared=(), floors=(('c', '1.8.136'),)):
     tmp = tempfile.mkdtemp()
-    os.makedirs(os.path.join(tmp, 'helm', 'c'))
-    open(os.path.join(tmp, 'helm', 'c', 'Chart.yaml'), 'w').write(
-        f'apiVersion: v2\nname: c\nversion: 1.0.0\nannotations:\n  {lint.FLOOR_KEY}: ">= 1.8.136"\n')
+    for chart, floor in floors:
+        os.makedirs(os.path.join(tmp, 'helm', chart))
+        open(os.path.join(tmp, 'helm', chart, 'Chart.yaml'), 'w').write(
+            f'apiVersion: v2\nname: {chart}\nversion: 1.0.0\nannotations:\n  {lint.FLOOR_KEY}: ">= {floor}"\n')
     old, lint.REPO = lint.REPO, tmp
     stats = {}
     try:
-        found = lint.floor_findings({'c': [desc(expression)]}, lambda v: (EXPR_SCHEMAS[v], None), resolved, stats)[0]
+        found = lint.floor_findings({chart: [desc(expression)] for chart, _ in floors},
+                                    lambda v: (EXPR_SCHEMAS[v], None), resolved, stats, shared)[0]
     finally:
         lint.REPO = old
     return found, stats
@@ -199,21 +203,27 @@ def shared_records(renders, fact):
 
 GOOD, EXTRA = {'label': 'a', 'value': 'b'}, {'label': 'a', 'value': 'b', 'foldAfter': 5}
 OWNERS = lint.expression_owners({'c': [desc(SHARED)], 'other': [desc(SHARED)]})
-for label, records, owners, want_finding, want_unplaced in [
-        ('another chart\'s value for the shared text: not this chart\'s finding',
-         shared_records(['c'], GOOD) + shared_records(['other'], EXTRA), OWNERS, False, 0),
-        ('this chart\'s own value carries the undeclared key: refused',
-         shared_records(['c'], EXTRA) + shared_records(['other'], GOOD), OWNERS, True, 0),
-        ('a test that renders both charts speaks for both: refused', shared_records(['other', 'c'], EXTRA), OWNERS, True, 0),
-        ('a shared text from a test that rendered neither: unplaced, no finding', shared_records([], EXTRA), OWNERS, False, 1),
-        ('a text one chart carries needs no render: refused', shared_records([], EXTRA), {SHARED: {'c'}}, True, 0)]:
-    resolved, unplaced = lint.place(records, owners)
-    found, _ = expr_findings(SHARED, resolved)
-    if bool(found) != want_finding or unplaced != want_unplaced:
+SAME, LATER = (('c', '1.8.136'), ('other', '1.8.136')), (('c', '1.8.136'), ('other', '1.8.140'))
+for label, records, owners, floors, want_charts, want_unplaced, want_undecided in [
+        ('each chart rendered by its own test, only the later one\'s value has the new key: no finding',
+         shared_records(['c'], GOOD) + shared_records(['other'], EXTRA), OWNERS, LATER, [], 0, 0),
+        ('this chart\'s own value carries the undeclared key: refused for it, whatever the other admits',
+         shared_records(['c'], EXTRA) + shared_records(['other'], GOOD), OWNERS, LATER, ['c'], 0, 0),
+        ('a test that renders both, a value neither admits: refused for both',
+         shared_records(['other', 'c'], EXTRA), OWNERS, SAME, ['c', 'other'], 0, 0),
+        ('a test that renders both, a value only the later one admits: no finding, counted',
+         shared_records(['other', 'c'], EXTRA), OWNERS, LATER, [], 0, 1),
+        ('a test that renders both, a value both admit: no finding, nothing to count',
+         shared_records(['other', 'c'], GOOD), OWNERS, LATER, [], 0, 0),
+        ('a shared text from a test that rendered neither: unplaced, no finding', shared_records([], EXTRA), OWNERS, SAME, [], 1, 0),
+        ('a text one chart carries needs no render: refused', shared_records([], EXTRA), {SHARED: {'c'}}, SAME[:1], ['c'], 0, 0)]:
+    resolved, shared, unplaced = lint.place(records, owners)
+    found, stats = expr_findings(SHARED, resolved, shared, floors)
+    if sorted(f.split(':', 1)[0] for f in found) != want_charts or unplaced != want_unplaced or stats.get('undecided', 0) != want_undecided:
         expr_bad += 1
-        print(f'FAIL {label}: findings = {found!r}, unplaced = {unplaced}')
+        print(f'FAIL {label}: findings = {found!r}, unplaced = {unplaced}, stats = {stats!r}')
 bad += expr_bad
-print(f'lint-pinned-crds expressions: 11 cases, {expr_bad} failure(s)')
+print(f'lint-pinned-crds expressions: 13 cases, {expr_bad} failure(s)')
 
 # the real registry: a version that was never published must not pull (helm + network)
 real, why = lint.try_unpack('1.8.999')
