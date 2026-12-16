@@ -111,9 +111,6 @@
     "Input/marketplace-search": {
       "placeholder": "app.marketplace.search.placeholder"
     },
-    "Listy/marketplace-grid": {
-      "itemTemplate.rowActions[1].label": "app.marketplace.grid.details"
-    },
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",
       "title": "app.marketplace.header.title"
@@ -178,9 +175,6 @@
       "text": [
         "app.marketplace.detail.prereq-none"
       ]
-    },
-    "Select/marketplace-keyword": {
-      "placeholder": "app.marketplace.filter.keyword-placeholder"
     }
   },
   "keyPrefix": "app.marketplace.",
