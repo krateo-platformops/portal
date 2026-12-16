@@ -158,7 +158,7 @@
         "app.blueprint-onboarding.expose.stage-2-add-tenants",
         "app.blueprint-onboarding.expose.stage-2-enable"
       ],
-      "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
+      "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-short"
     },
     "Form/blueprint-register-form": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.register.registered",

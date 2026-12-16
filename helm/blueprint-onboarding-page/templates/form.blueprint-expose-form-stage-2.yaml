@@ -22,7 +22,7 @@ spec:
       primary:
         label: Enable Stage 2
         labelKey: app.blueprint-onboarding.expose.stage-2-enable
-    stringSchema: '{"type":"object","required":["tenants"],"properties":{"tenants":{"type":"array","minItems":1,"title":"Tenants in Stage 2","titleKey":"app.blueprint-onboarding.expose-fields.tenants-title","items":{"type":"string"}}}}'
+    stringSchema: '{"type":"object","required":["tenants"],"properties":{"tenants":{"type":"array","minItems":1,"title":"Tenants","titleKey":"app.blueprint-onboarding.expose-fields.tenants-short","items":{"type":"string"}}}}'
     autocomplete:
     - name: tenants
       resourceRefId: tenant-options
