@@ -506,7 +506,7 @@ def check_row_links():
     by = {r['name']: r for r in out['rows']}
     expect(f, 'a row names its blueprint (from the labels the controller stamps), and says so only when the owner is recorded: the menu entry follows it',
            [(by[n]['hasBlueprint'], by[n]['blueprintNs'], by[n]['blueprintName']) for n in ('hub-web', 'unlabelled')],
-           [(True, 'team-a', 'web-bp'), (False, '', '')])
+           [('true', 'team-a', 'web-bp'), ('false', '', '')])
     pg = lambda ex: items(w('Flex', 'page-compositions', fleet(ex), ex))  # noqa: E731
     expect(f, 'the button goes to the notice\'s address', w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}), {'status': 'all', 'cluster': 'prod-us'})['actions']['navigate'][0]['path'], '/clusters/team-a/prod-us')
     cards = w('Listy', 'compositions-cards', fleet())
@@ -557,11 +557,11 @@ def check_row_write_target():
     expect(f, 'a row carries its own write target: apiVersion, the plural its definition reports, name, namespace',
            (by['hub-web']['apiVersion'].startswith('composition.krateo.io/'), by['hub-web']['resource'], by['hub-web']['name'], by['hub-web']['ns']), (True, 'webapps', 'hub-web', 'team-a'))
     expect(f, 'Pause is offered on a running row that has a target, Resume on a paused one, never both',
-           [(by[n]['canPause'], by[n]['canResume']) for n in ('hub-web',)], [(True, False)])
+           [(by[n]['canPause'], by[n]['canResume']) for n in ('hub-web',)], [('true', 'false')])
     expect(f, 'a row whose definition reports no plural, or has no definition, gets neither: the target is never guessed',
-           [(by[n]['resource'], by[n]['canPause'], by[n]['canResume']) for n in ('edge-1', 'unlabelled')], [('', False, False)] * 2)
+           [(by[n]['resource'], by[n]['canPause'], by[n]['canResume']) for n in ('edge-1', 'unlabelled')], [('', 'false', 'false')] * 2)
     paused = {r['name']: r for r in resolve({'status': 'all'}, [placed('stopped', 'WebApp', 'web-bp', ready='False', reason='ReconcilePaused')], cds=CDS, targets=TARGETS)['rows']}
-    expect(f, 'a paused row offers Resume only', (paused['stopped']['canPause'], paused['stopped']['canResume']), (False, True))
+    expect(f, 'a paused row offers Resume only (the flags are the strings a Listy row action reads)', (paused['stopped']['canPause'], paused['stopped']['canResume']), ('false', 'true'))
     return f
 
 

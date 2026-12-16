@@ -400,7 +400,9 @@ spec:
                                 state: (if (.railState | IN("healthy", "pending")) or $atRaw == "" then "created" else .railState end),
                                 at: ("{moment:" + (if (.railState | IN("healthy", "pending")) or $atRaw == "" then (.ts // "") else $atRaw end) + "}"),
                                 coverage: (.coverage // "none" | if . == "" then "none" else . end) },
-                  routeNs: .ns, routeName: .name, route: compRoute } + rowTarget ],
+                  routeNs: .ns, routeName: .name, route: compRoute } + rowTarget
+                  {{/* A Listy row action's visibleWhenKey is shown only on the STRING "true" (the table's cells are strings already), so the cards' flags are strings. */}}
+                  | . + { hasBlueprint: (.hasBlueprint | tostring), canPause: (.canPause | tostring), canResume: (.canResume | tostring) } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
