@@ -25,6 +25,19 @@ spec:
       Denied: orange
       Other: gray
     innerRadius: 60
+    legendLabels:
+    - value: Success
+      label: Success
+      labelKey: app.audit.outcome.success
+    - value: Failure
+      label: Failure
+      labelKey: app.audit.outcome.failure
+    - value: Denied
+      label: Denied
+      labelKey: app.audit.outcome.denied
+    - value: Other
+      label: Other
+      labelKey: app.audit.outcome.other
     legend: true
     legendPosition: right
     height: 180

@@ -373,6 +373,7 @@ spec:
         emptyWarn: (($rejected | length) > 0 or $failed),
         trend: (if ($queried | not) or $trendFailed then [] else $trend end),
         trendUnit: $b.unit,
+        trendUnitKey: ({ minute: "app.audit.cards.activity-per-5-minutes", day: "app.audit.cards.activity-per-day" }[$b.unit] // "app.audit.cards.activity-per-hour"),
         trendFailed: $trendFailed,
         byOutcome: (if ($queried | not) or $bdFailed then [] else $byOutcome end),
         topUsers: (if ($queried | not) or $bdFailed then [] else $topUsers end),

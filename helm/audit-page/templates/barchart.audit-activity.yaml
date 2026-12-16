@@ -29,6 +29,16 @@ spec:
       Success: green
       Failure: red
       Denied: orange
+    legendLabels:
+    - value: Success
+      label: Success
+      labelKey: app.audit.outcome.success
+    - value: Failure
+      label: Failure
+      labelKey: app.audit.outcome.failure
+    - value: Denied
+      label: Denied
+      labelKey: app.audit.outcome.denied
     legend: true
     height: 180
     xTimeUnit: hour
@@ -39,9 +49,12 @@ spec:
         domainMax: 4
         tickCount: 5
     axis:
+      x:
+        tickCount: 6
       "y":
         tickCount: 5
         title: records
+        titleKey: app.audit.cards.activity-axis
     data: []
   widgetDataTemplate:
   - forPath: data

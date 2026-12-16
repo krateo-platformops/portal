@@ -1743,12 +1743,17 @@ def check_cards(c):
     tpl = cards['itemTemplate']
     expect(p, 'card template', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText'],
                                 tpl['subSecondaryText'], tpl['description'], tpl['navigateTo'], tpl['cardCta']),
-           ('card', '{title}', '{outcome}', '{user}', '{where}', '{resource}', '{href}', 'Open trace'))
+           ('card', '{title}', '{outcome}', '{user}', '{ns} · {moment:{iso}}', '{resource}', '{href}', 'Open trace'))
+    expect(p, 'the card\'s words are catalog messages by item field (title, outcome, resource)',
+           [tpl[k] for k in ('primaryTextKeyField', 'primaryTextParamsField', 'secondaryTextKeyField', 'secondaryTextParamsField', 'descriptionKeyField', 'descriptionParamsField')],
+           ['titleKey', 'titleParams', 'outcomeKey', 'outcomeParams', 'resourceKey', 'resourceParams'])
     ds = cards['dataSource']
     expect(p, 'one card per record, newest first', len(ds), 11)
-    expect(p, 'the newest: what, outcome, who, where and when (UTC), the resource, the kept trace', ds[0],
-           {'title': 'Update acmp-new-alert-check', 'outcome': 'success · 200', 'tone': 'success', 'user': 'admin',
-            'where': 'krateo-system · 2026-11-09 10:04:12 UTC', 'resource': 'alerts · observability.krateo.io',
+    expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace', ds[0],
+           {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check'},
+            'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
+            'tone': 'success', 'user': 'admin', 'ns': 'krateo-system', 'iso': '2026-11-09T10:04:12Z',
+            'resource': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
             'href': f'/observability/traces/{TRACE_KEPT_SYS}'})
     by = {(x['title'], x['outcome']): x for x in ds}
     fail = by.get(('Create storefront-web', 'failure · 409'), {})
@@ -1758,7 +1763,10 @@ def check_cards(c):
            [('Create storefront-web', '—', 'Repo · github.krateo.io, on api.github.com')])
     den = by.get(('storefront-web', 'denied'), {})
     expect(p, 'denied is orange; no method, no verb guessed', den.get('tone'), 'denied')
-    expect(p, 'a cluster-scoped record', by.get(('Create audit-reader', 'success · 201'), {}).get('where'), '— · 2026-11-09 05:04:12 UTC')
+    expect(p, 'a cluster-scoped record', [by.get(('Create audit-reader', 'success · 201'), {}).get(k) for k in ('ns', 'iso')], ['—', '2026-11-09T05:04:12Z'])
+    expect(p, 'the rest-dynamic-controller write is worded by message, resource and server as params',
+           [(x['resourceKey'], x['resourceParams']) for x in rdc], [('app.audit.table.resource-on-server', {'server': 'api.github.com', 'resource': 'Repo · github.krateo.io'})])
+    expect(p, 'a word the page does not know stays as the record has it: no key', by.get(('storefront-web', 'denied'), {}).get('titleKey'), '')
     _, ab, _ = records_all(c, {}, TEAM_AB)
     expect(p, 'kept but the trace page is not theirs: no link', {x['href'] for x in wd(c, 'Listy', 'audit-cards', ab)['dataSource']}, {''})
     # The cap: 48 cards, the Full list has the rest (all of them, or the latest 200).
@@ -1800,11 +1808,16 @@ def check_trend(c):
         chart = 'audit-activity-minutes' if unit == 'minute' else 'audit-activity'
         expect(p, f'{rng}: the card draws {chart}', (ids(card['items']), card['extra']),
                ([chart], {'minute': 'per 5 minutes · UTC', 'hour': 'per hour', 'day': 'per day'}[unit]))
+        expect(p, f'{rng}: the card\'s words are a catalog message of the same unit', card['extraKey'],
+               {'minute': 'app.audit.cards.activity-per-5-minutes', 'hour': 'app.audit.cards.activity-per-hour', 'day': 'app.audit.cards.activity-per-day'}[unit])
         lc = wd(c, 'BarChart', chart, out, {'range': rng}, f'{chart} ({rng})')
         expect(p, f'{rng}: the chart\'s data and time unit', (len(lc['data']), lc.get('xTimeUnit')),
                (3 * n, None if unit == 'minute' else unit))
         p += counts.problems(f'{rng}: Activity', lc, title='records', colors={'Success': 'green', 'Failure': 'red', 'Denied': 'orange'},
                              resolve_rows=lambda rows, out=out, chart=chart, rng=rng: wd(c, 'BarChart', chart, dict(out, trend=rows), {'range': rng}, f'{chart} ({rng}, counts)'))
+        expect(p, f'{rng}: the legend and the axis are catalog messages',
+               ([(x['value'], x['labelKey']) for x in lc['legendLabels']], lc['axis']['y']['titleKey']),
+               ([('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied')], 'app.audit.cards.activity-axis'))
         other = wd(c, 'BarChart', 'audit-activity' if unit == 'minute' else 'audit-activity-minutes', out, {'range': rng}, f'other chart ({rng})')
         expect(p, f'{rng}: the other chart is empty', other['data'], [])
     _, out, _ = records_all(c, {'range': '24h'}, ADMIN)
@@ -1825,6 +1838,9 @@ def check_side_charts(c):
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'outcomes donut', wd(c, 'PieChart', 'audit-outcomes', out)['data'],
            [{'outcome': 'Success', 'count': 8}, {'outcome': 'Failure', 'count': 2}, {'outcome': 'Denied', 'count': 1}])
+    expect(p, 'the donut\'s legend is worded by catalog messages, Other included',
+           [(x['value'], x['labelKey']) for x in wd(c, 'PieChart', 'audit-outcomes', out)['legendLabels']],
+           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Other', 'app.audit.outcome.other')])
     expect(p, 'top users: bars against the first, a row filters to the user',
            [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),

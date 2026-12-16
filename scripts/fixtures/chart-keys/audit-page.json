@@ -1,10 +1,21 @@
 {
+  "dataKeys": [
+    "Card/audit-activity-card extra"
+  ],
   "emitted": {
+    "Card/audit-activity-card extra": [
+      "app.audit.cards.activity-per-5-minutes",
+      "app.audit.cards.activity-per-day"
+    ],
     "Listy/audit-cards dataSource": [
       "app.audit.action.create",
       "app.audit.action.delete",
       "app.audit.action.export",
       "app.audit.action.update",
+      "app.audit.cards.title-create",
+      "app.audit.cards.title-delete",
+      "app.audit.cards.title-export",
+      "app.audit.cards.title-update",
       "app.audit.table.on-server",
       "app.audit.table.outcome-denied",
       "app.audit.table.outcome-failure",
@@ -107,6 +118,9 @@
       "app.audit.table.resource-on-server"
     ],
     "RESTAction/audit-records": [
+      "app.audit.cards.activity-per-5-minutes",
+      "app.audit.cards.activity-per-day",
+      "app.audit.cards.activity-per-hour",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
       "app.audit.outcome.success",
@@ -139,6 +153,18 @@
     ]
   },
   "fields": {
+    "BarChart/audit-activity": {
+      "axis.y.title": "app.audit.cards.activity-axis",
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied"
+    },
+    "BarChart/audit-activity-minutes": {
+      "axis.y.title": "app.audit.cards.activity-axis",
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied"
+    },
     "Button/audit-ask-agentiko": {
       "label": "app.audit.header.ask-agentiko"
     },
@@ -156,6 +182,7 @@
       ]
     },
     "Card/audit-activity-card": {
+      "extra": [],
       "title": "app.audit.cards.activity"
     },
     "Card/audit-list-card": {
@@ -261,6 +288,12 @@
     },
     "Paragraph/audit-user-label": {
       "text": "app.audit.toolbar.user-label"
+    },
+    "PieChart/audit-outcomes": {
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied",
+      "legendLabels[3].label": "app.audit.outcome.other"
     },
     "Segmented/audit-range": {
       "ariaLabel": "app.audit.toolbar.range-aria"
