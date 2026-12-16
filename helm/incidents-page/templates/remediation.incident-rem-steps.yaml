@@ -93,6 +93,10 @@ spec:
   widgetDataTemplate:
   - forPath: markdown
     expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).md // "" }'
+  - forPath: markdownKey
+    expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).mdKey // "" }'
+  - forPath: markdownParams
+    expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).mdParams // {} }'
   resourcesRefs:
     items: []
 {{- end }}
