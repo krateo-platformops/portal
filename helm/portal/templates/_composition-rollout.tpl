@@ -11,10 +11,8 @@
     phase       submitted | accepted | installing | converging | ready | failed | paused | unknown
     state       the portal's one composition state (portal.compositionStateDefs): healthy, failed, degraded, ...
     upgrade     true when an install or upgrade is in progress, or failed, on a composition that was installed before
-    updateFailed  true when the last reconcile failed (Synced=False, reason ReconcileError) on a composition that was installed before (status.managed is there) and the message says the Update step failed
-                (core-provider's runtime words a failed Update "update failed: ..."): Ready is not written by it and keeps its last value, so a composition can be Ready=True and have failed its upgrade.
-                `upgrade` is then true, the second stage is Upgrading and failed, the rest not reached, and the headline says "Upgrade failed". A reconcile error that is not an Update, on a Ready or converging
-                composition, says "The last change failed" and leaves the stages as the conditions give them.
+    syncFailed  not a field: when the last reconcile failed (Synced=False, reason ReconcileError) and Ready is not failing, the headline is "The last change failed" (app.compositions.rollout.last-change-failed). core-provider writes a failed
+                upgrade this way and does not write Ready, which keeps its last value, so Ready=True beside it is a real case. Nothing says "upgrade" from the message text; the stages stay as the conditions give them.
     stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed.
                 An UPGRADE in progress or failed (the status.managed key is there, so it was installed before) names the second stage Upgrading and leaves
                 Installed and Ready not reached (pending): the upgrade is what the person is waiting on, and Installed after a cross would read as a contradiction
@@ -79,26 +77,25 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $v.silent then "unknown" elif $v.ready then "ready" elif $installed then "converging" else "accepted" end) as $phase
   | ([ $conds[]? | select(.type == "Synced" and .status == "False" and .reason == "ReconcileError") ] | first) as $sync
   | ($sync != null and ($installing | not) and ($failed | not) and ($paused | not)) as $syncFailed
-  | ($syncFailed and $managedKey and ((($sync.message // "") | tostring) | startswith("update failed:"))) as $updateFailed
-  | (($installing or $failed or $updateFailed) and $managedKey) as $upgrade
-  | ($managedKey and ($installing or $updateFailed or ($failed and ($override or ($installed | not))))) as $upgrading
+  | (($installing or $failed) and $managedKey) as $upgrade
+  | ($managedKey and ($installing or ($failed and ($override or ($installed | not))))) as $upgrading
   | (if (($res | type) == "object") and (($res.ready | type) == "number") and (($res.total | type) == "number") then {ready: $res.ready, total: $res.total}
      elif (($st.healthyChildrenCount | type) == "number") and (($st.managedChildrenCount | type) == "number") then {ready: $st.healthyChildrenCount, total: $st.managedChildrenCount}
      else null end) as $resources
   | (if $phase == "ready" then 100 elif $resources != null and $resources.total > 0 then ([100, ($resources.ready * 100 / $resources.total | floor)] | min) else null end) as $percent
   | (if (($res | type) == "object") and (($res.lagging | type) == "object") then ($res.lagging | {kind, name, ready, desired}) else null end) as $lagging
-  | (if $updateFailed then "installing" elif $failed and ($override or ($installed | not)) then "installing" elif $failed then "ready" else "" end) as $failedAt
+  | (if $failed and ($override or ($installed | not)) then "installing" elif $failed then "ready" else "" end) as $failedAt
   | [ { key: "accepted", label: "Accepted", labelKey: "app.compositions.rollout.stage-accepted", state: (if $accepted then "done" else "current" end) },
       { key: "installing", label: (if $upgrading then "Upgrading" else "Installing" end), labelKey: (if $upgrading then "app.compositions.rollout.stage-upgrading" else "app.compositions.rollout.stage-installing" end),
         state: (if $installing and ($failedAt != "installing") then "current" elif $failedAt == "installing" then "failed" elif $installed then "done" else "pending" end) },
       { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed and ($upgrading | not) then "done" else "pending" end) },
       { key: "ready", label: "Ready", labelKey: "app.compositions.rollout.stage-ready",
-        state: (if $updateFailed then "pending" elif $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
+        state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages
   | (if $phase == "paused" then ["app.compositions.rollout.paused", "Paused", {}]
      elif $phase == "failed" then (if $override and $managedKey then ["app.compositions.rollout.failed-upgrade", "Upgrade failed", {}] elif $override or ($installed | not) then ["app.compositions.rollout.failed-install", "Installation failed", {}] else ["app.compositions.rollout.not-ready", "Not ready", {}] end)
      elif $phase == "installing" then (if $managedKey then ["app.compositions.rollout.upgrading", "Upgrading", {}] else ["app.compositions.rollout.installing", "Installing", {}] end)
-     elif $syncFailed then (if $updateFailed then ["app.compositions.rollout.failed-upgrade", "Upgrade failed", {}] else ["app.compositions.rollout.last-change-failed", "The last change failed", {}] end)
+     elif $syncFailed then ["app.compositions.rollout.last-change-failed", "The last change failed", {}]
      elif $phase == "submitted" then ["app.compositions.rollout.submitted", "Waiting for Krateo to accept it", {}]
      elif $phase == "accepted" then ["app.compositions.rollout.accepted", "Accepted, installation has not started", {}]
      elif $phase == "unknown" then ["app.compositions.rollout.unknown", "Ready cannot be assessed", {}]

@@ -228,10 +228,9 @@ def main():
         data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available'}]}}, 'workloadHealthy': True, 'rollout': rollout}
         out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
         return json.loads(out.stdout) if out.returncode == 0 else out.stderr
-    FU = {'phase': 'ready', 'headline': 'Upgrade failed', 'headlineKey': 'app.compositions.rollout.failed-upgrade'}
+    FU = {'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed'}
     for label, got, want in [
-            ('Ready beside a failed upgrade', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.compositions.rollout.ready'), ('Upgrade failed', 'red', 'app.compositions.rollout.failed-upgrade')]),
-            ('Ready beside a reconcile error that is not an Update', [t['label'] for t in tags({'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed'})], ['Ready', 'The last change failed']),
+            ('Ready beside a failed change', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.compositions.rollout.ready'), ('The last change failed', 'red', 'app.compositions.rollout.last-change-failed')]),
             ('a healthy composition has the one pill', [t['label'] for t in tags({'phase': 'ready', 'headline': 'Ready', 'headlineKey': 'app.compositions.rollout.ready'})], ['Ready']),
             ('a failed phase does not repeat itself', [t['label'] for t in tags({**FU, 'phase': 'failed'}, ready='False')], ['NotReady'])]:
         if got != want:
