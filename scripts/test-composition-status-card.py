@@ -211,7 +211,7 @@ def main():
     check('card, paused: the verdict line stays (it carries since when)', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
     check('card, paused: no rollout block', 'rollout' in ids(items, dict(base, rollout={'phase': 'paused'})), False)
     check('card, a remote composition: no rollout block (its children are not here)', 'rollout' in ids(items, dict(base, rollout={'phase': 'installing'}, cluster={'name': 'spoke', 'hub': False})), False)
-    check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:3], ['rollout', 'failure-label', 'failure'])
+    check('card, failed with a sentence: "what you can do" and the sentence lead the message', ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'}))[:3], ['rollout', 'rollout-stages', 'failure-label', 'failure'])
     check('card, no sentence for the reason (not in the table): the message stands alone', 'failure' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': ''})), False)
     check('card, failed: what the chart creates is said; not for a Ready or converging one', ('creates' in ids(items, dict(base, rollout={'phase': 'failed'}, failure={'sentence': 'x'})), 'creates' in ids(items, dict(base, rollout={'phase': 'ready'})),
           'creates' in ids(items, dict(base, rollout={'phase': 'converging'}))), (True, False, False))
@@ -345,7 +345,7 @@ def main():
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
     check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['ready-failure', 'failure'])
     full = [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'})) if i in ('rollout', 'ready-failure', 'failure-label', 'failure', 'rollout-stages', 'creates')]
-    check('card, failed, the order: what failed (the head), the platform\'s message, what you can do, the stages, then what the blueprint creates', full, ['rollout', 'ready-failure', 'failure-label', 'failure', 'rollout-stages', 'creates'])
+    check('card, failed, the order: what failed (the head), the platform\'s message, what you can do, the stages, then what the blueprint creates', full, ['rollout', 'rollout-stages', 'ready-failure', 'failure-label', 'failure', 'creates'])
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-status')
     check('card: no state badge of its own (the pill beside the name and the sentence say the state once)', ([k for k in card['spec']['widgetData'] if k.startswith('extra')], [t['forPath'] for t in card['spec']['widgetDataTemplate'] if t['forPath'].startswith('extra')]), ([], []))
     check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
