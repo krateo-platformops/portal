@@ -970,6 +970,13 @@ def _():
     check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
           (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
           ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
+    pie = resolved('dashboard-needs-by-source', 'PieChart', out)
+    check('the donut\'s legend words each source by the same message as the card footers (the data keeps the raw name)',
+          [(l['value'], l['label'], l['labelKey'], l['labelParams']['source']) for l in pie['legendLabels']],
+          [('Incidents', 'Incidents', 'app.dashboard.needs.section', 'incidents'), ('Alerts', 'Alerts', 'app.dashboard.needs.section', 'alerts'),
+           ('Agents', 'Agents', 'app.dashboard.needs.section', 'agents'), ('Platform review', 'Platform review', 'app.dashboard.needs.section', 'reviews'),
+           ('Compositions', 'Compositions', 'app.dashboard.needs.section', 'compositions'), ('Clusters', 'Clusters', 'app.dashboard.needs.section', 'clusters')])
+    check('...and every source name in the data has an entry', sorted(set(d['source'] for d in pie['data']) - {l['value'] for l in pie['legendLabels']}), [])
     tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
     check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
         ('2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
