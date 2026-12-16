@@ -2024,6 +2024,7 @@ jobs:
       - pinned-uses
       - lint
       - keyextras
+      - chart-keys-floor
       - blueprints-contract
       - values-schema
       - dashboard-guide

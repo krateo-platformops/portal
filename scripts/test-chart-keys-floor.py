@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Controls for lint-chart-keys-floor.py, over an in-memory release history (no network)."""
 import importlib.util, os, sys
+if __name__ == "__main__":
+    import _args
+    _args.check()
 here = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('floor', os.path.join(here, 'lint-chart-keys-floor.py'))
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)

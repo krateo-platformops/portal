@@ -138,4 +138,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--list-floors',), positionals=100)
     sys.exit(main(sys.argv[1:]))
