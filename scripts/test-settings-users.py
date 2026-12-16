@@ -80,10 +80,10 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 0, 'source': 'User CR'}])
     shown = ('user', 'person', 'grants', 'signin')
     rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
     expect(f, 'table rows', rows, [
@@ -116,7 +116,7 @@ def check_no_secret_is_read():
            [st['name'] for st in ra['spec']['api'] if 'secrets' in (st.get('path') or '')
             or (st.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     cols = [c['valueKey'] for c in CHART.get('Table', RA)['spec']['widgetData']['columns']]
-    expect(f, 'columns', cols, ['person', 'groups', 'signin', 'grants'])  # user, secret, hasAccount ... are cells, not columns
+    expect(f, 'columns', cols, ['person', 'groups', 'signin', 'lastSignin', 'grants'])  # user, secret, hasAccount ... are cells, not columns
     return f
 
 
@@ -276,6 +276,54 @@ def check_reset_password_never_leaks():
     for nav in (wd['buttonConfig'].get('secondary') or {}).get('navigateTo', ''), :
         if '${' in nav or '{' in nav:
             f.append('the Cancel path takes a value from the form')
+    return f
+
+
+def check_last_signin():
+    """Last sign-in (portal#875, authn#203): the latest successful `authn.login.*` record per username, read by ONE fixed query,
+    for platform admins only. Anyone else, a failed read and an audit pipeline that is off give an empty cell (the page still
+    works); a person with no record in the window reads "None in the last year", never "never"."""
+    import urllib.parse
+    f = []
+    ra = CHART.get('RESTAction', RA)
+    steps = {s['name']: s for s in ra['spec']['api']}
+    step = steps['lastSignin']
+    expect(f, 'reads through the portal reader', (step['endpointRef']['name'], step['verb']), ('clickhouse-portal-endpoint', 'GET'))
+    expect(f, 'the admin stage comes first', ra['spec']['api'][0].get('access', {}).get('resource'), '*')
+    if 'allowed' not in step['dependsOn']['iterator']:
+        f.append('the read is not gated on the admin stage')
+    expect(f, 'the read is optional', (step.get('continueOnError'), step.get('errorKey')), (True, 'lastSigninError'))
+    sql = urllib.parse.unquote(step['path'])
+    if '${' in step['path'] or '.extras' in sql or '.json' in sql:
+        f.append('the query takes a value from the caller')
+    for part in ("FROM default.krateo_audit", "ScopeName = 'github.com/krateo-platformops/authn/audit'", "startsWith(LogAttributes['krateo.action'], 'authn.login.')",
+                 "LogAttributes['krateo.audit.outcome'] = 'success'", "GROUP BY username"):
+        if part not in sql:
+            f.append(f'the query lacks {part}')
+    if 'stepup' in sql or 'OR ' in sql:
+        f.append('the query counts more than the sign-in records')
+    admin = [{'allowed': True}]
+    ms = lambda iso: int(__import__('datetime').datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp() * 1000)
+    rows = {'data': [{'username': 'admin', 'ts_ms': str(ms('2026-12-10T08:00:00Z'))}, {'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z')}]}
+    base = {'basicUsers': USERS, 'grantBindings': GRANTS}
+    def cells(responses):
+        out = tbi.resolve(CHART, RA, dict(base, **responses), {})
+        doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (last sign-in)')
+        return {r[0]['stringValue']: next(c for c in r if c['valueKey'] == 'lastSignin') for r in doc['spec']['widgetData']['dataSource']}
+    got = cells({'admin': admin, 'lastSignin': rows})
+    expect(f, 'a time per person, none for the rest', {u: (c.get('stringValue'), c.get('format'), c.get('stringValueKey')) for u, c in got.items()}, {
+        'Jane.Doe@example.com': ('2026-11-02T09:30:00Z', 'ago', None), 'admin': ('2026-12-10T08:00:00Z', 'ago', None),
+        'cyberjoker': ('None in the last year', None, 'app.settings.users.last-signin-none'),
+        's6-harness': ('None in the last year', None, 'app.settings.users.last-signin-none')})
+    twice = {'data': rows['data'] + [{'username': 'admin', 'ts_ms': ms('2026-12-12T08:00:00Z')}]}
+    expect(f, 'the latest of several rows', cells({'admin': admin, 'lastSignin': twice})['admin']['stringValue'], '2026-12-12T08:00:00Z')
+    for label, resp in (('not an admin', {'admin': [{'allowed': False}], 'lastSignin': rows}),
+                        ('no admin answer', {'lastSignin': rows}),
+                        ('read failed', {'admin': admin, 'lastSignin': 'ERROR'}),
+                        ('no object came back (pipeline off)', {'admin': admin, 'lastSignin': 'not an object'})):
+        cs = cells(resp)
+        expect(f, f'{label}: every cell is empty', sorted({c.get('stringValue') for c in cs.values()}), [''])
+    expect(f, 'an admin whose trail is empty: none, not blank', sorted({c['stringValue'] for c in cells({'admin': admin, 'lastSignin': {'data': []}}).values()}), ['None in the last year'])
     return f
 
 
@@ -441,7 +489,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_last_signin,
           check_unread_lists_are_said, check_access_page_is_navigable]
 
 
