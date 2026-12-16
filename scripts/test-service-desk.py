@@ -365,7 +365,7 @@ def check_dashboard(chart):
     out, ex = queue(chart, items)
     expect(f, 'the five figures', [(s_['title'], s_['value'], s_['caption'], s_['tone']) for s_ in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']],
            [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'Zendesk is waiting for a reply', 'pending'),
-            ('Need attention', '1', 'didn’t reach Zendesk', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
+            ('Need attention', '1', 'didn’t reach Zendesk, or in a state the portal doesn’t know', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
     pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
     expect(f, 'the by-status legend lists the statuses that have a request, not the whole vocabulary (PieChart keeps every colorMap key in its legend)',
