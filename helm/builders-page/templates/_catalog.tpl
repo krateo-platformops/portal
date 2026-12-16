@@ -174,10 +174,12 @@ def withLive:
 {{- end -}}
 
 {{/*
-  portal.registriesSteps — the two api steps that read the registries as the CALLER: `registryList` (the MarketplaceRegistry
-  objects: name, address, enabled, the fetcher's last result) and `registryIndex` (the fetcher's aggregated ConfigMap, one JSON
-  key `<name>.json` per enabled registry). Neither is a Secret: the fetcher Job reads a registry's credentials, the RESTAction never
-  does. Both continueOnError, so a cluster without the kinds, or a caller who may not read them, gets exactly today's catalog.
+  portal.registriesSteps — the api step that reads the registries as the CALLER: `registryIndex`, the fetcher's aggregated ConfigMap,
+  one JSON key `<name>.json` per enabled registry plus `_registries.json`, the five facts about every registry (name, enabled, ok,
+  result as one of a fixed set of words, last fetch) and its address. The MarketplaceRegistry objects are NOT read here: they are for
+  administrators, so a signed-in person never sees who added a registry or which credentials it names. Not a Secret either: the fetcher
+  Job reads a registry's credentials, the RESTAction never does. continueOnError, with errorKey registryIndexError: where it cannot be
+  read the catalog says so (`.registriesUnreadable`) instead of passing as one with no registries.
   Renders nothing when portal.registriesEnabled is empty.
 
   args: the root context ($)
@@ -185,13 +187,6 @@ def withLive:
 {{- define "portal.registriesSteps" -}}
 {{- if include "portal.registriesEnabled" . -}}
 {{- $r := .Values.marketplace.registries }}
-- name: registryList
-  path: /apis/marketplace.krateo.io/v1alpha1/namespaces/{{ .Release.Namespace }}/marketplaceregistries
-  verb: GET
-  headers:
-    - 'Accept: application/json'
-  continueOnError: true
-  errorKey: registryListError
 - name: registryIndex
   path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/{{ $r.indexConfigMapName }}
   verb: GET
@@ -218,20 +213,20 @@ def withLive:
                        it has that the catalog also carries: informational, both are listed) }.
                      The built-in registry is not in `.registries`: it is the catalog itself. "From N registries" is
                      1 + the enabled ones with ok. A chart name two registries carry is two entries, one per registry (decided: show both, labelled with the registry).
-    With no registryList step, or one that is unreadable, the input is unchanged and `.registries` is [].
+    With no registryIndex step the input is unchanged and `.registries` is []; where the read failed `.registriesUnreadable` is true.
 */}}
 {{- define "portal.registriesDefs" -}}
 def regListed: ((.[0].annotations // {})["{{ (((.Values.marketplace | default dict).registries) | default dict).listedAnnotation | default "krateo.io/kind" }}"] // "") == "{{ (((.Values.marketplace | default dict).registries) | default dict).listedValue | default "outcome" }}";
 def withRegistries:
-  (((.registryList // {}) | if type == "object" then (.items // []) else [] end) | if type == "array" then . else [] end) as $regs
-  | ((.registryIndex // {}) | if type == "object" then . else {} end) as $idx
+  ((.registryIndex // {}) | if type == "object" then . else {} end) as $idx
+  | ((($idx["_registries.json"] // "") | if type == "string" then (fromjson? // []) else [] end) | if type == "array" then . else [] end) as $regs
   | ((.catalog // {}) | if type == "object" then . else {} end) as $cat
   | ((($cat.entries // {}) | if type == "object" then . else {} end)) as $cur
-  | ([ $regs[] | select(type == "object") | (.metadata.name // "") as $n | select($n != "")
+  | ([ $regs[] | select(type == "object") | (.name // "") as $n | select($n != "")
        | (($idx[$n + ".json"] // "") | if type == "string" then (fromjson? // {}) else {} end) as $i
        | ((($i.entries // {}) | if type == "object" then . else {} end)) as $e
-       | { name: $n, enabled: (.spec.enabled != false), ok: (.status.ok == true), result: (.status.result // ""),
-           lastFetch: (.status.lastFetchTime // ""), url: ((.spec.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
+       | { name: $n, enabled: (.enabled != false), ok: (.ok == true), result: (.result // ""),
+           lastFetch: (.lastFetch // ""), url: ((.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
   | (reduce $rs[] as $r ({ add: {}, per: [] };
       ([ $r.entries | keys[] ]) as $names
       | .add += (if $r.enabled then ($r.entries | with_entries(
@@ -244,5 +239,6 @@ def withRegistries:
                     added: (if $r.enabled then ($names | length) else 0 end),
                     clashes: (if $r.enabled then [ $names[] | . as $k | select($cur | has($k)) ] else [] end) } ])) as $acc
   | .catalog = ($cat | .entries = ($cur + $acc.add))
-  | .registries = $acc.per ;
+  | .registries = $acc.per
+  | .registriesUnreadable = ((.registryIndexError // null) != null) ;
 {{- end -}}

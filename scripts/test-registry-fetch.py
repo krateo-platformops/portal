@@ -444,6 +444,33 @@ def main():
         p, log = run(fix, port, 'probe', 'p-nolabel')
         st = writes(log)[0][1]['status']
         expect(st['phase'] == 'Failed' and st['reason'] == 'CredentialsNotForThisAddress' and not HITS, f'11. a probe with a credential not for the address fails the same way, no request ({st["reason"]})')
+        # 20. the five facts the catalog reads: ONE key of the index ConfigMap, written after a run, fixed words only, nothing private
+        items = []
+        for n, enabled, st in (('s-ok', True, {'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z'}),
+                               ('s-401', True, {'ok': False, 'reason': 'Unauthorized', 'result': '401 Unauthorized', 'lastFetchTime': '2026-12-14T04:31:00Z'}),
+                               ('s-text', True, {'ok': False, 'reason': 'The registry said: <script> and a token', 'result': 'The registry said: <script> and a token', 'lastFetchTime': '2026-12-14T04:32:00Z'}),
+                               ('s-new', True, {}), ('s-off', False, {'ok': False, 'result': 'Disabled'})):
+            o = reg(n, base + '/public/', enabled=enabled, cred='acme-charts')
+            o['metadata']['annotations'] = {'marketplace.krateo.io/created-by': 'someone@example.org'}
+            o['status'] = st
+            items.append(o)
+        w('registries.json', {'items': items})
+        run(fix, port, 'all')
+        p, log = run(fix, port, 'all')
+        keyed = [b for l, b in writes(log) if l.startswith('configmap idx') and '_registries.json' in (b.get('data') or {})]
+        expect(len(keyed) == 1, f'20. one write of _registries.json per run ({len(keyed)})')
+        rec = json.loads(keyed[0]['data']['_registries.json']) if keyed else []
+        got = {r['name']: r for r in rec}
+        expect(sorted(got) == ['s-401', 's-new', 's-off', 's-ok', 's-text'] and all(sorted(r) == ['enabled', 'lastFetch', 'name', 'ok', 'result', 'url'] for r in rec),
+               '20. exactly the five facts and the address per registry, in the order of the list')
+        expect([got[n]['result'] for n in ('s-ok', 's-401', 's-text', 's-new', 's-off')] == ['OK', 'Unauthorized', 'Failed', '', 'Disabled'],
+               f"20. result is a fixed word: the registry's own words never leave the object ({[got[n]['result'] for n in got]})")
+        expect(got['s-ok']['url'] == base + '/public' and got['s-off']['enabled'] is False and got['s-ok']['lastFetch'] == '2026-12-14T04:30:00Z', '20. address without trailing slash, enabled, last fetch')
+        expect('acme-charts' not in json.dumps(keyed) and 'someone@example.org' not in json.dumps(keyed) and '<script>' not in json.dumps(keyed), '20. no credential name, no who-added, no text from a registry')
+        w('index.json', {'data': {'_registries.json': '[]', 'gone.json': '{}'}})
+        p, log = run(fix, port, 'all')
+        pr = [b['data'] for l, b in writes(log) if l.startswith('configmap idx') and 'gone.json' in (b.get('data') or {})]
+        expect(pr and pr[0].get('gone.json', 'x') is None and '_registries.json' not in {k for d in pr for k, v in d.items() if v is None}, '20. the prune removes a registry that is gone and never the status key')
     finally:
         srv.shutdown()
         tls.shutdown()

@@ -1,11 +1,11 @@
-{{/* Every signed-in person may read the Marketplace's registries: the catalog RESTActions list the MarketplaceRegistry */}}
-{{/* objects and read the aggregated index ConfigMap AS THE CALLER (the same shape as rbac.catalog-index-read.yaml, for the */}}
-{{/* same reason: a catalogue that reads empty for the person looking at it is worse than a denial). */}}
+{{/* Every signed-in person may read the aggregated index ConfigMap the catalog RESTActions read AS THE CALLER (the same shape as */}}
+{{/* rbac.catalog-index-read.yaml, for the same reason: a catalogue that reads empty for the person looking at it is worse than a */}}
+{{/* denial). The ConfigMap is `get` only and pinned by resourceNames. */}}
 {{/* */}}
-{{/* NARROW BY CONSTRUCTION. `get` and `list` on marketplaceregistries: what a registry is (its name and address) and when it */}}
-{{/* was fetched is as public as the catalogue it feeds; a credentials Secret is never named in a way that reveals it (only */}}
-{{/* its name is in the spec). The ConfigMap is `get` only and pinned by resourceNames, which cannot restrict `list`. */}}
-{{/* RegistryProbes are NOT readable here: they exist for the admin who is adding a registry. */}}
+{{/* The MarketplaceRegistry objects are NOT readable here: they name the credentials a registry uses and who added it, and are for */}}
+{{/* administrators. What the catalog needs about a registry (name, enabled, ok, one of a fixed set of result words, last fetch, and the */}}
+{{/* address every installable version carries) the fetcher copies into the ConfigMap's `_registries.json` key. */}}
+{{/* RegistryProbes are NOT readable here either: they exist for the admin who is adding a registry. */}}
 {{- if include "registries.enabled" . }}
 {{- $r := include "registries.values" . | fromYaml }}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -14,9 +14,6 @@ metadata:
   name: authenticated-read-marketplace-registries
   namespace: {{ .Release.Namespace }}
 rules:
-- apiGroups: [marketplace.krateo.io]
-  resources: [marketplaceregistries]
-  verbs: [get, list]
 - apiGroups: [""]
   resources: [configmaps]
   resourceNames: [{{ $r.indexConfigMapName | quote }}]

@@ -156,9 +156,9 @@ def main():
     # 4d: the fetcher's service account is for its controllers only
     gd = pick(docs, 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
     gs = gd['spec']
-    kinds = sorted(r['resources'][0] if len(r['resources']) == 1 else tuple(sorted(r['resources'])) for r in gs['matchConstraints']['resourceRules'])
+    kinds = [tuple(sorted(r['resources'])) for r in gs['matchConstraints']['resourceRules']]
     expect(gs['validationActions'] == ['Deny'] and gs.get('failurePolicy') == 'Fail' and (gs.get('evaluation') or {}).get('background', {}).get('enabled') is False
-           and gs['matchConstraints']['namespaceSelector']['matchLabels']['kubernetes.io/metadata.name'] == NS and ('cronjobs', 'jobs') in kinds and 'pods' in kinds,
+           and gs['matchConstraints']['namespaceSelector']['matchLabels']['kubernetes.io/metadata.name'] == NS and ('cronjobs', 'jobs') in kinds and ('pods',) in kinds,
            '4d. the guard denies Job, CronJob and Pod creation in the release namespace, failurePolicy Fail, no background scan')
     mc = gs['matchConditions'][0]['expression']
     expect('marketplace-registry-fetcher' in mc and 'jobTemplate.spec.template.spec.serviceAccountName' in mc and 'object.spec.serviceAccountName' in mc and 'object.spec.template.spec.serviceAccountName' in mc,

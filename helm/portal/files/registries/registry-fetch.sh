@@ -256,6 +256,26 @@ record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/inde
   kubectl patch "marketplaceregistries.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
 }
 
+# publish_status: the five facts the catalog needs about each registry, and nothing else, in ONE key of the index ConfigMap, which every
+# signed-in person may read. `result` is one of a fixed set of words (OK, Disabled, a failure reason of this script, Failed, or empty
+# for a registry not fetched yet), never text that came from the registry. The registry objects themselves are for administrators.
+# The address rides along because every installable version carries it (repoBase); nothing about credentials or who added it does.
+STATUS_KEY="_registries.json"
+publish_status() {
+  kubectl get "marketplaceregistries.$API" -n "$NAMESPACE" -o json > "$WORK/status-list.json" 2> /dev/null || return 0
+  jq -c '[.items[] | { name: .metadata.name, enabled: (.spec.enabled != false),
+           ok: (.status.ok == true),
+           result: (if .spec.enabled == false then "Disabled"
+                    elif .status.ok == true then "OK"
+                    elif ((.status.reason // "") | test("^[A-Za-z]+$")) and ((.status.reason // "") != "") then .status.reason
+                    elif (.status.lastFetchTime // "") != "" then "Failed"
+                    else "" end),
+           lastFetch: (.status.lastFetchTime // ""),
+           url: ((.spec.url // "") | sub("/+$"; "")) }]' "$WORK/status-list.json" > "$WORK/status-value.json" || return 0
+  jq -n --arg k "$STATUS_KEY" --rawfile v "$WORK/status-value.json" '{data: {($k): ($v | rtrimstr("\n"))}}' > "$WORK/status-patch.json"
+  kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/status-patch.json" > /dev/null
+}
+
 do_registry() { # JSON of one MarketplaceRegistry
   obj=$1
   name=$(printf '%s' "$obj" | jq -r '.metadata.name')
@@ -288,7 +308,7 @@ do_probe() {
     kubectl get configmap "$BUILTIN_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
       | jq -r '[.data // {} | to_entries[] | select(.key | endswith("-index.json")) | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
     kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
-      | jq -r '[.data // {} | to_entries[] | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
+      | jq -r '[.data // {} | to_entries[] | select(.key != "_registries.json") | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
     listed_names "$WORK/index.json" > "$WORK/listed"
     jq -n --arg t "$(now)" --argjson gen "$gen" --argjson sk "${SKIPPED:-0}" \
       --rawfile listed "$WORK/listed" --rawfile others "$WORK/others" \
@@ -365,7 +385,7 @@ case "${MODE:?MODE is required}" in
     publish_credential_names
     kubectl get "marketplaceregistries.$API" -n "$NAMESPACE" -o json > "$WORK/list.json"
     # Prune FIRST the keys of a registry that no longer exists or is disabled, so the size guard below counts only live registries.
-    keep=$(jq -c '[.items[] | select(.spec.enabled != false) | .metadata.name + ".json"]' "$WORK/list.json")
+    keep=$(jq -c '[.items[] | select(.spec.enabled != false) | .metadata.name + ".json"] + ["_registries.json"]' "$WORK/list.json")
     kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json \
       | jq -c --argjson keep "$keep" '{data: ([(.data // {}) | keys[] | select(. as $k | $keep | index($k) | not) | {key: ., value: null}] | from_entries)}' > "$WORK/prune.json"
     if [ "$(jq '.data | length' "$WORK/prune.json")" -gt 0 ]; then patch_cm "$(cat "$WORK/prune.json")"; fi
@@ -375,9 +395,11 @@ case "${MODE:?MODE is required}" in
       guarded_registry "$(jq -c ".items[$i]" "$WORK/list.json")"
       i=$((i + 1))
     done
+    publish_status || true
     ;;
   one)
     guarded_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"
+    publish_status || true
     ;;
   probe)
     : "${NAME:?NAME is required}"

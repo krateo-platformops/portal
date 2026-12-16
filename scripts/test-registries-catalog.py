@@ -72,8 +72,8 @@ def ch(name, version='1.0.0', listed=False):
 
 
 def reg(name, url, enabled=True, ok=True, result='OK'):
-    return {'metadata': {'name': name}, 'spec': {'url': url, 'enabled': enabled},
-            'status': {'ok': ok, 'result': result, 'lastFetchTime': '2026-12-14T04:30:00Z'}}
+    """One record of the fetcher's `_registries.json`: the five facts and the address, nothing else."""
+    return {'name': name, 'enabled': enabled, 'ok': ok, 'result': result, 'lastFetch': '2026-12-14T04:30:00Z', 'url': url}
 
 
 def index(**charts):
@@ -92,14 +92,14 @@ def main():
     prog = out['live'] + out['defs'] + ' withRegistries'
     doc = {
         'catalog': {'entries': {'builtin-chart': [ch('builtin-chart')], 'aws-rds': [ch('aws-rds', '2.0.0')]}},
-        'registryList': {'items': [
-            reg('acme', 'https://charts.acme.example/helm/'),
-            reg('other', 'https://other.example'),
-            reg('parked', 'https://parked.example', enabled=False, ok=False, result='Disabled'),
-            reg('fresh', 'https://fresh.example', ok=False, result=''),
-            reg('flaky', 'https://flaky.example', ok=False, result='503 Service Unavailable'),
-        ]},
         'registryIndex': {
+            '_registries.json': json.dumps([
+                reg('acme', 'https://charts.acme.example/helm/'),
+                reg('other', 'https://other.example'),
+                reg('parked', 'https://parked.example', enabled=False, ok=False, result='Disabled'),
+                reg('fresh', 'https://fresh.example', ok=False, result=''),
+                reg('flaky', 'https://flaky.example', ok=False, result='Unreachable'),
+            ]),
             'acme.json': index(**{'aws-rds': [ch('aws-rds', '1.0.0', True)], 'redis-cache': [ch('redis-cache', '0.1.0', True), ch('redis-cache', '0.2.0', True)], 'plain': [ch('plain')]}),
             'other.json': index(**{'redis-cache': [ch('redis-cache', '9.9.9')], 'only-other': [ch('only-other')]}),
             'parked.json': index(**{'ghost': [ch('ghost')]}),
@@ -122,16 +122,21 @@ def main():
     expect(byname['other']['clashes'] == [] and byname['other']['added'] == 2 and byname['other']['listed'] == 0, '4. other: two charts, none clashing with the catalog')
     expect(byname['parked']['enabled'] is False and byname['parked']['added'] == 0 and byname['parked']['result'] == 'Disabled', '3. parked: reported, adds nothing')
     expect(byname['fresh']['total'] == 0 and byname['fresh']['ok'] is False, '3. fresh: never fetched, no charts, not ok')
-    expect(byname['flaky']['ok'] is False and byname['flaky']['added'] == 1 and byname['flaky']['result'] == '503 Service Unavailable',
+    expect(byname['flaky']['ok'] is False and byname['flaky']['added'] == 1 and byname['flaky']['result'] == 'Unreachable',
            '3. flaky: the last fetch failed but left an index; its result says so')
     bare = {'catalog': {'entries': {'a': [ch('a')]}}}
     r2 = jq(bare, prog)
     expect(r2['catalog'] == bare['catalog'] and r2['registries'] == [], '5. no registry steps: the catalog is unchanged, registries is []')
-    r3 = jq({'catalog': bare['catalog'], 'registryList': {'items': 'denied'}, 'registryIndex': 'denied'}, prog)
-    expect(r3['catalog'] == bare['catalog'] and r3['registries'] == [], '5. unreadable steps degrade the same way')
-
+    expect(r['registriesUnreadable'] is False and r2['registriesUnreadable'] is False, '5. readable (or not asked for): registriesUnreadable is false')
+    r3 = jq({'catalog': bare['catalog'], 'registryIndexError': {'code': 403}}, prog)
+    expect(r3['catalog'] == bare['catalog'] and r3['registries'] == [] and r3['registriesUnreadable'] is True,
+           '5. an unreadable index leaves the catalog as it was and SAYS so, so a page can tell it from "no registries"')
+    r4 = jq({'catalog': bare['catalog'], 'registryIndex': {'_registries.json': 'not json'}}, prog)
+    expect(r4['catalog'] == bare['catalog'] and r4['registries'] == [], '5. a status key that is not JSON adds nothing')
+    leak = json.dumps(r)
+    expect('createdBy' not in leak and 'credentials' not in leak.lower() and 'created-by' not in leak, '7. nothing about credentials or who added a registry reaches the catalog')
     steps = yaml.safe_load(out['steps'])
-    expect([s['name'] for s in steps] == ['registryList', 'registryIndex'] and not any('secret' in s['path'] for s in steps), '6. two steps, neither reads a Secret')
+    expect([s['name'] for s in steps] == ['registryIndex'] and not any('secret' in s['path'] or 'marketplaceregistries' in s['path'] for s in steps), '6. one step: the index ConfigMap; no Secret and no registry object is read')
     for sets, why in ((['marketplace.liveIndex=false'], 'liveIndex=false'), (['marketplace.source=external'], 'source=external'), (['marketplace.registries.enabled=false'], 'registries.enabled=false')):
         expect(not (render(sets)['steps'] or '').strip(), f'6. no steps with {why}')
     print(f'\n{len(fails)} failed')
