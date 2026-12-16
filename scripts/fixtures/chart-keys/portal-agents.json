@@ -1,4 +1,17 @@
 {
+  "emitted": {
+    "PageHeader/agent-detail-page-header tags": [
+      "app.agents.journey.awaiting"
+    ],
+    "Steps/agent-detail-journey items": [
+      "app.agents.journey.created",
+      "app.agents.journey.created-detail",
+      "app.agents.journey.reachable",
+      "app.agents.journey.reachable-pending",
+      "app.agents.journey.registered",
+      "app.agents.journey.registered-waiting"
+    ]
+  },
   "fields": {
     "Alert/agents-gateway-notice": {
       "description": [
@@ -16,6 +29,9 @@
     },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
+    },
+    "Button/agent-detail-copy-request": {
+      "label": "app.agents.journey.copy-request"
     },
     "Button/agents-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
@@ -104,7 +120,7 @@
       "title": "app.agents.detail.prompt-title"
     },
     "Card/card-agent-detail-registration": {
-      "title": "app.agents.detail.reachability-title"
+      "title": "app.agents.journey.title"
     },
     "Card/card-agent-detail-skills": {
       "title": "app.agents.detail.card-title"
