@@ -1,9 +1,10 @@
 {{/* The alert chip under the incident title, all from incident-detail: */}}
 {{/* · the alert that opened the incident, a link to /alerts/{ns}/{name} (spec.alertRef, exact), */}}
 {{/*   or inert text when the Alert no longer exists; */}}
-{{/* · its live state (OK / ALERT / PENDING, or "not found"); */}}
+{{/* · its live state (OK / ALERT / PENDING; none when the alert is gone, which the text chip says); */}}
 {{/* · how long it has been OK (Alert.status.okSince), only while OK; */}}
-{{/* · which incident of that alert this is ("3rd incident from this alert"). */}}
+{{/* · which incident of that alert this is ("3rd incident from this alert"); */}}
+{{/* · when it started. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,7 +35,8 @@ spec:
             else [ { resourceRefId: "incident-alert-text" } ] end)
         + (if (.alertStateLabel // "") != "" then [ { resourceRefId: "incident-alert-state" } ] else [] end)
         + (if (.alertOkFor // "") != "" then [ { resourceRefId: "incident-alert-oksince" } ] else [] end)
-        + (if (.ordinalLabel // "") != "" then [ { resourceRefId: "incident-alert-ordinal" } ] else [] end) }
+        + (if (.ordinalLabel // "") != "" then [ { resourceRefId: "incident-alert-ordinal" } ] else [] end)
+        + (if (.startedLabel // "") != "" then [ { resourceRefId: "incident-started" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-alert-link
@@ -42,6 +44,12 @@ spec:
       name: incident-alert-link
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: incident-started
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-started
+      namespace: {{ $.Values.namespace }}
+      resource: tags
       verb: GET
     - id: incident-alert-text
       apiVersion: widgets.templates.krateo.io/v1beta1

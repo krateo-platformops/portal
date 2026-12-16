@@ -415,11 +415,24 @@ spec:
         # The alert chip under the title: a link to the exact alert, its live state, how long it has been OK, and this incident's number among the alert's incidents.
         alertName: (if $alertDisplay != "" then $alertDisplay else $alertName end),
         alertRoute: (if $alert != null then ("/alerts/" + $alertNs + "/" + $alertName) else "" end),
-        alertStateLabel: (if $alert == null then (if $alertName != "" then "not found" else "" end) else ($alert.status.state // "PENDING") end),
+        # The alert that is gone is one statement ("The alert X no longer exists"), not a name beside a "not found" tag.
+        alertGone: ($alert == null and $alertName != ""),
+        alertTextKey: (if $alert == null and $alertName != "" then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
+        alertTextLabel: (if $alert == null and $alertName != "" then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
+        alertTextParams: { name: (if $alertDisplay != "" then $alertDisplay else $alertName end) },
+        alertStateLabel: (if $alert == null then "" else ($alert.status.state // "PENDING") end),
         alertStateColor: (if $alert == null then "gray" else ({ OK: "green", ALERT: "red", PENDING: "orange" }[$alert.status.state // "PENDING"] // "gray") end),
-        alertOkFor: (if $alert != null and ($alert.status.state // "") == "OK" and ($alert.status.okSince // "") != "" then ("since " + ($alert.status.okSince | stamp)) else "" end),
+        alertOkFor: (if $alert != null and ($alert.status.state // "") == "OK" and ($alert.status.okSince // "") != "" then ("since " + ($alert.status.okSince | mom)) else "" end),
+        alertOkKey: "app.incidents.detail.alert-ok-since",
+        alertOkParams: { when: (($alert.status.okSince // "") | mom) },
         # Only earlier incidents count, so the number never changes once the page is cached.
         ordinalLabel: (if $place == null then "" elif $place == 1 then "First incident from this alert" else (($place | nth) + " incident from this alert") end),
+        ordinalKey: (if $place == null then "" elif $place == 1 then "app.incidents.detail.ordinal-first" else "app.incidents.detail.ordinal-nth" end),
+        ordinalParams: { n: ($place // 0) },
+        # When it started, in the line under the title: a time token the browser writes in the viewer's zone.
+        startedLabel: (if ($r | incidentWhen) != "" then ("Started " + ($r | incidentWhen | mom)) else "" end),
+        startedKey: "app.incidents.detail.started",
+        startedParams: { when: (($r | incidentWhen) | mom) },
         diagnoseHref: ("/incidents/" + $ns + "/" + $n + "?ask="
           + (("Diagnose this incident (\"" + $n + "\" in namespace \"" + $ns
              + "\"). Explain what it contains, what happened, the most likely root cause,"
@@ -453,39 +466,53 @@ spec:
           (((($staleCond.message // "") | rtrimstr(".")) | if . == "" then "Apply targets an apiVersion or resource this cluster does not serve" else . end)
            + ". A new analysis has been requested automatically.") else "" end),
         applyAction: (if $aaOk then { verb: $aaVerb, apiVersion: $aa.apiVersion, resource: $aa.resource, namespace: ($aa.namespace // ""), name: $aa.name, payload: (if $aaVerb == "DELETE" then null else $aa.payload end) } else null end),
-        metaItems: ([ (if ($r | incidentWhen) != "" then { label: "Started", value: ($r | incidentWhen | stamp) } else empty end),
+        metaItems: ([ # Started is in the line under the title; times are tokens the browser writes in the viewer's language and zone.
                       # On an Open incident the header's progress line already says "Analyzed at" this
                       # same time (headerProgress), so the row does not say it twice.
-                      (if ($st.completedAt // "") != "" and ($noAnalysis | not) and $state != "Open" then { label: "Analyzed", value: ($st.completedAt | stamp) } else empty end),
-                      (if $reanalysisPending then { label: "Re-analysis", value: "requested, waiting to start" }
-                       elif $reanalysingStale then { label: "Re-analysing", value: "previous fix targeted an unserved version" }
-                       elif $reanalysis != null then { label: "Re-analysis", value: ("#" + (($reanalysis.count // 1) | tostring) + " · " + ($reanalysis.at | stamp)
-                         + (if ($reanalysis.feedback // "") != "" then (" · \"" + ($reanalysis.feedback | if length > 200 then (.[0:200] + "…") else . end) + "\"") else "" end)) }
+                      (if ($st.completedAt // "") != "" and ($noAnalysis | not) and $state != "Open" then { label: "Analyzed", labelKey: "app.incidents.meta.analyzed", value: ($st.completedAt | mom) } else empty end),
+                      (if $reanalysisPending then { label: "Re-analysis", labelKey: "app.incidents.meta.reanalysis", value: "Requested, waiting to start", valueKey: "app.incidents.meta.reanalysis-pending" }
+                       elif $reanalysingStale then { label: "Re-analysing", labelKey: "app.incidents.meta.reanalysing", value: "The previous fix targeted a version the cluster does not serve", valueKey: "app.incidents.meta.reanalysis-stale" }
+                       elif $reanalysis != null then
+                         (($reanalysis.feedback // "") | if length > 200 then (.[0:200] + "…") else . end) as $note
+                         | { label: "Re-analysis", labelKey: "app.incidents.meta.reanalysis",
+                             value: ("#" + (($reanalysis.count // 1) | tostring) + " · " + ($reanalysis.at | mom) + (if $note != "" then (" · \"" + $note + "\"") else "" end)),
+                             valueKey: (if $note != "" then "app.incidents.meta.reanalysis-note" else "app.incidents.meta.reanalysis-count" end),
+                             valueParams: { count: ($reanalysis.count // 1), when: ($reanalysis.at | mom), note: $note } }
                        else empty end),
                       # Who ended it, from status.resolution.by (incident-controller): "verify" proves it fixed (Resolved); every other value closes it.
                       # "alert-gone" (incident-provider 0.8.0) and "analysis-failed" (alert-provider) are automated closes, not a person.
                       # A value this map does not know yet reads as itself in parentheses rather than being attributed to anyone.
                       # On a Resolved incident whose header says who resolved it and when (headerProgress), the row leaves it out.
                       (if ($st.resolution.at // "") == "" or ($state == "Resolved" and $resolvedBy != "") then empty
-                       else { label: (if $st.resolution.by == "verify" then "Resolved" else "Closed" end), value: (($st.resolution.at | stamp) + ({ verify: " by the verify script", user: " by a person", "alert-gone": " automatically: its Alert was deleted", "analysis-failed": " automatically: the analysis failed" }[$st.resolution.by // "" | tostring] // (" (" + (if ($st.resolution.by // "") == "" then "unknown" else ($st.resolution.by | tostring) end) + ")"))) } end) ]),
-        # The Summary card: the root cause, the fix in one line, and whose fix it is.
+                       else ($st.resolution.at | mom) as $when
+                         | (($st.resolution.by // "") | tostring) as $by
+                         | { verify: { k: "app.incidents.meta.resolved-verify", t: " by the verify script" }, user: { k: "app.incidents.meta.resolved-user", t: " by a person" },
+                             "alert-gone": { k: "app.incidents.meta.resolved-alert-gone", t: " automatically: its Alert was deleted" }, "analysis-failed": { k: "app.incidents.meta.resolved-analysis-failed", t: " automatically: the analysis failed" } }[$by] as $m
+                         | { label: (if $by == "verify" then "Resolved" else "Closed" end), labelKey: (if $by == "verify" then "app.incidents.state-word.resolved" else "app.incidents.state-word.closed" end),
+                             value: ($when + (if $m != null then $m.t elif $by == "" then " (unknown)" else (" (" + $by + ")") end)),
+                             valueKey: (if $m != null then $m.k elif $by == "" then "app.incidents.meta.resolved-unknown" else "app.incidents.meta.resolved-other" end),
+                             valueParams: { when: $when, by: $by } } end) ]),
+        # The Summary card: the root cause, the fix in one line, and whose fix it is. Why is left out when it is the title's own sentence.
         summaryItems: ([
-          { label: "Why",
-            value: (if ($rc.statement // "") != "" then $rc.statement
-                    elif $err != "" then "Not determined: the analysis failed."
-                    elif ($st.completedAt // "") != "" then "Not determined."
-                    else "Not determined yet: the analysis may still be running." end) },
-          { label: "Fix",
-            value: (if ($fix.apply // "") != "" then
-                      ((($fix.apply | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) // null) as $c
-                       | if $c != null then ($c | sub("^\\s*#+\\s*"; "")) else "See the apply script under How to fix." end)
-                    elif $err != "" then "None: the analysis failed."
-                    else "None proposed yet." end) } ]
-          + (if $owner == "" then [] else [ { label: "Who fixes it",
-              value: ({ krateo: "Krateo: the fix belongs in a component Krateo ships",
-                        customer: "Your organization: the fix belongs in your own configuration or services",
-                        unknown: "Not determined" }[$owner]) } ] end)),
+          (if ($rc.statement // "") != "" and $rc.statement == $title then empty
+           else { label: "Why", labelKey: "app.incidents.summary.why",
+                  value: (if ($rc.statement // "") != "" then $rc.statement
+                          elif $err != "" then "Not determined: the analysis failed."
+                          elif ($st.completedAt // "") != "" then "Not determined."
+                          else "Not determined yet: the analysis may still be running." end) }
+                + (if ($rc.statement // "") != "" then {}
+                   else { valueKey: (if $err != "" then "app.incidents.summary.why-failed" elif ($st.completedAt // "") != "" then "app.incidents.summary.why-none" else "app.incidents.summary.why-pending" end) } end) end),
+          ({ label: "Fix", labelKey: "app.incidents.summary.fix" }
+           + (if ($fix.apply // "") != "" then
+                ((($fix.apply | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) // null) as $c
+                 | if $c != null then { value: ($c | sub("^\\s*#+\\s*"; "")) } else { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" } end)
+              elif $err != "" then { value: "None: the analysis failed.", valueKey: "app.incidents.summary.fix-failed" }
+              else { value: "None proposed yet.", valueKey: "app.incidents.summary.fix-none" } end)) ]
+          + (if $owner == "" then [] else [ ({ krateo: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Krateo: the fix belongs in a component Krateo ships", valueKey: "app.incidents.summary.owner-krateo" },
+                        customer: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Your organization: the fix belongs in your own configuration or services", valueKey: "app.incidents.summary.owner-customer" },
+                        unknown: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Not determined", valueKey: "app.incidents.summary.owner-unknown" } }[$owner]) ] end)),
         evidenceLabel: ("Evidence · " + (($logRows | length) + ($resourceRows | length) | tostring)),
+        evidenceCount: (($logRows | length) + ($resourceRows | length)),
         logRows: $logRows,
         resourceRows: $resourceRows,
         gapsMd: ([ (if ($gaps | length) > 0 then ("**Could not see**\n\n" + ($gaps | map("- " + tostring) | join("\n"))) else empty end),

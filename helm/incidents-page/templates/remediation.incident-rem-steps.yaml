@@ -32,7 +32,7 @@ spec:
     - flexes
     gap: small
     vertical: true
-    align: flex-start
+    align: stretch
     items:
     - resourceRefId: incident-rem-step-md-{{ $i }}
   {{- if eq $i 1 }}

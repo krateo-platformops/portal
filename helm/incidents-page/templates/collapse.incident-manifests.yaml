@@ -1,0 +1,28 @@
+{{/* The incident page's raw material, folded: the Incident object (and the Alert that opened it,
+     the Apply runs, the Similar incidents) behind one closed panel. People come to this page for the
+     cause and the fix, so what is only there to be checked stays out of the way until it is asked
+     for. No defaultActiveKey: every panel starts closed. The tabs inside are incident-detail-tabs. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-manifests
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    allowedResources:
+    - tabs
+    items:
+    - label: Raw objects
+      labelKey: app.incidents.detail.raw-objects
+      resourceRefId: incident-detail-tabs
+  resourcesRefs:
+    items:
+    - id: incident-detail-tabs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-detail-tabs
+      namespace: {{ $.Values.namespace }}
+      resource: tabs
+      verb: GET

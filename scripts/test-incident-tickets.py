@@ -266,7 +266,7 @@ def check_owner_krateo_and_customer(chart):
     for owner, line in (('krateo', 'Krateo: the fix belongs in a component Krateo ships'),
                         ('customer', 'Your organization: the fix belongs in your own configuration or services')):
         out, _, w = page(chart, incident(owner=owner, evidence=EVIDENCE), EMPTY, owner)
-        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Why', 'Fix', OWNER_LABEL])
+        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Fix', OWNER_LABEL])  # no Why: with no display name the title IS the root cause
         expect(f, f'{owner}: who fixes it', owner_row(w), line)
         expect(f, f'{owner}: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
         expect(f, f'{owner}: no category, confidence or evidence notes on the page',
@@ -277,7 +277,8 @@ def check_owner_krateo_and_customer(chart):
     # The owner shows even when the analysis left nothing else structured.
     out, _, w = page(chart, incident(owner='krateo', evidence=EVIDENCE, statement=False, missing=[]), EMPTY, 'no statement')
     expect(f, 'no statement: the Summary still renders for the owner', 'incident-summary-card' in root_ids(w), True)
-    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0], {'label': 'Why', 'value': 'Not determined.'})
+    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0],
+           {'label': 'Why', 'labelKey': 'app.incidents.summary.why', 'value': 'Not determined.', 'valueKey': 'app.incidents.summary.why-none'})
     return f
 
 

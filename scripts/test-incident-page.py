@@ -122,6 +122,7 @@ EARLIER = [incident(f'{ALERT}-2026111{d}-0900', f'2026-11-1{d}T09:00:00Z') for d
 LATER = [incident(f'{ALERT}-20261112-1600', '2026-11-12T16:00:00Z')]
 
 WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Tag', 'incident-alert-ordinal'),
+           ('Tag', 'incident-alert-text'), ('Tag', 'incident-started'), ('Tag', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
            ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'),
            ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'),
            ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
@@ -146,13 +147,42 @@ def check_chips(chart):
     out, w = page(incident(), 'chips', EARLIER + LATER, alert(), chart)
     expect(f, 'chips: alert link, state, since, ordinal; no composition',
            ids(w['incident-detail-chips']['items']),
-           ['incident-alert-link', 'incident-alert-state', 'incident-alert-oksince', 'incident-alert-ordinal'])
+           ['incident-alert-link', 'incident-alert-state', 'incident-alert-oksince', 'incident-alert-ordinal', 'incident-started'])
     expect(f, 'ordinal counts earlier incidents only', w['incident-alert-ordinal']['label'], '4th incident from this alert')
     out, w = page(incident(), 'first', LATER, alert(), chart)
     expect(f, 'the first one', w['incident-alert-ordinal']['label'], 'First incident from this alert')
     for k in ('ref', 'refRoute'):
         if k in out:
             f.append(f'incident-detail still emits {k}')
+    return f
+
+
+def check_chips_in_the_viewers_language(chart):
+    """The alert that no longer exists is ONE statement, not a name beside a "not found" tag; every chip names its catalog
+    key and its values; the start is a chip in the line under the title, a time the browser writes; the raw objects are a
+    folded panel (a Collapse with no defaultActiveKey), not a tab card that is always open."""
+    f = []
+    out, w = page(incident(), 'gone', EARLIER + LATER, None, chart)
+    expect(f, 'alert gone: the statement, no state tag, no link', ids(w['incident-detail-chips']['items']),
+           ['incident-alert-text', 'incident-alert-ordinal', 'incident-started'])
+    t = w['incident-alert-text']
+    expect(f, 'alert gone: one sentence with its name, by key',
+           (t['label'], t['labelKey'], t['labelParams']),
+           (f'The alert {ALERT} no longer exists', 'app.incidents.detail.alert-gone', {'name': ALERT}))
+    out, w = page(incident(), 'there', EARLIER + LATER, alert(), chart)
+    t = w['incident-alert-text']
+    expect(f, 'alert there: "Alert: name" by key', (t['label'], t['labelKey']), ('Alert: Telemetry pipeline stalled', 'app.incidents.detail.alert-label'))
+    st = w['incident-started']
+    expect(f, 'started: a time token in the viewer\'s zone, by key',
+           (st['label'].startswith('Started {moment:'), st['labelKey'], list(st['labelParams'])), (True, 'app.incidents.detail.started', ['when']))
+    o = w['incident-alert-ordinal']
+    expect(f, 'ordinal: by key with its number', (o['labelKey'], o['labelParams']), ('app.incidents.detail.ordinal-nth', {'n': 4}))
+    ok = w['incident-alert-oksince']
+    expect(f, 'OK since: by key with a time token', (ok['labelKey'], list(ok['labelParams'])), ('app.incidents.detail.alert-ok-since', ['when']))
+    col = w['incident-manifests']
+    expect(f, 'the raw objects are folded: one panel, no defaultActiveKey', ([i['resourceRefId'] for i in col['items']], 'defaultActiveKey' in col),
+           (['incident-detail-tabs'], False))
+    expect(f, 'the page holds the folded panel, not the open tabs card', ids(w['page-incident-detail']['items'])[-1], 'incident-manifests')
     return f
 
 
@@ -182,9 +212,10 @@ def check_summary(chart):
     f = []
     out, w = page(incident(), 'summary', alert_obj=alert(), chart=chart)
     expect(f, 'summary rows', w['incident-summary-desc']['items'],
-           [{'label': 'Why', 'value': 'The dead-man switch fired because the cluster had been up for less than its 15-minute window.'},
-            {'label': 'Fix', 'value': f'Delete the spurious dead-man switch alert {ALERT}.'},
-            {'label': 'Who fixes it', 'value': 'Krateo: the fix belongs in a component Krateo ships'}])
+           [{'label': 'Why', 'labelKey': 'app.incidents.summary.why', 'value': 'The dead-man switch fired because the cluster had been up for less than its 15-minute window.'},
+            {'label': 'Fix', 'labelKey': 'app.incidents.summary.fix', 'value': f'Delete the spurious dead-man switch alert {ALERT}.'},
+            {'label': 'Who fixes it', 'labelKey': 'app.incidents.summary.owner', 'value': 'Krateo: the fix belongs in a component Krateo ships',
+             'valueKey': 'app.incidents.summary.owner-krateo'}])
     expect(f, 'one column', w['incident-summary-desc']['column'], 1)
     return f
 
@@ -247,7 +278,7 @@ def check_evidence(chart):
             {'title': f'4. {SOURCES[6]["ref"]}', 'excerpt': SOURCES[6]['excerpt'], 'kind': 'Events'}])
     if w['incident-evidence-logs']['itemTemplate'].get('ellipsis'):
         f.append('log rows are cut to one line')
-    expect(f, 'resources columns', [c['title'] for c in w['incident-evidence-resources']['columns']], ['#', 'Type', 'Name', 'Namespace'])
+    expect(f, 'resources columns', [c['title'] for c in w['incident-evidence-resources']['columns']], ['#', 'Name', 'Type', 'Namespace'])
     expect(f, 'resource rows: cited objects numbered, then the uncited read', [(r['num'], r['type'], r['name'], r['namespace'], r['route']) for r in rows(w)],
            [('5', 'alerts', ALERT, NS, f'/resources/{NS}/observability.krateo.io/v1alpha1/alerts/{ALERT}'),
             ('6', 'pods', CH, NS, f'/resources/{NS}/core/v1/pods/{CH}'),
@@ -345,7 +376,7 @@ def main():
         version, crds_dir = pinned.floor_crds('incidents-page')
         print(f'validating against frontend-crds {version}, the floor incidents-page declares')
     chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'incidents-page')))
-    runs = [check_chips, check_display_name, check_ordinal_suffixes, check_summary, check_reasoning, check_evidence, check_object_refs,
+    runs = [check_chips, check_chips_in_the_viewers_language, check_display_name, check_ordinal_suffixes, check_summary, check_reasoning, check_evidence, check_object_refs,
             check_how_to_fix, check_bottom_tabs]
     failed = 0
     for check in runs:
