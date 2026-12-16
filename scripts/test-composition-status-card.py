@@ -118,27 +118,26 @@ def main():
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
     # Audit #75: a failed composition's detail page says why, in the Ready condition's own words (the list card already did).
-    why = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'text')
-    tone = program(docs, 'Paragraph', 'composition-detail-ready-failure', 'type')
+    why = program(docs, 'Markdown', 'composition-detail-ready-failure', 'markdown')
+    fb = lambda t: ('```\n' + t + '\n```') if t else ''   # a fenced block: one frame round the whole verbatim text, wrapping inside it
     items = program(docs, 'Card', 'card-composition-detail-status', 'items')
     ready = lambda status, reason, message='': {'type': 'Ready', 'status': status, 'reason': reason, 'message': message}
     comp = lambda *conds, **status: {'detail': {'status': dict(conditions=list(conds), **status)}}
     SCHEMA = 'Helm install failed: values do not match the schema (replicas must be at least 1).'
-    check('not Ready: the condition message, verbatim', run(why, comp(ready('False', 'InstallFailing', SCHEMA))), SCHEMA)
-    check('not Ready: drawn as an error', run(tone, comp(ready('False', 'InstallFailing', SCHEMA))), 'danger')
+    check('not Ready: the condition message, verbatim', run(why, comp(ready('False', 'InstallFailing', SCHEMA))), fb(SCHEMA))
+    check('a message holding backticks gets a longer fence, so it cannot close the block early', run(why, comp(ready('False', 'InstallFailing', 'a ```b``` c'))), '````\na ```b``` c\n````')
     check('Ready Unknown: the message without the prefix the verdict already leads with',
-          (run(why, comp(ready('Unknown', 'ZeroEvidence', 'Composition health is unknown: nothing to judge'))), run(tone, comp(ready('Unknown', 'ZeroEvidence', 'x')))),
-          ('nothing to judge', 'secondary'))
+          run(why, comp(ready('Unknown', 'ZeroEvidence', 'Composition health is unknown: nothing to judge'))), fb('nothing to judge'))
     check('Ready: nothing to say', run(why, comp(ready('True', 'Available', 'all good'))), '')
     check('no Ready condition: nothing to say', run(why, comp()), '')
     check('no message: a bare reason code is not an explanation', run(why, comp(ready('False', 'InstallFailing'))), '')
     # A failed upgrade writes Synced=False/ReconcileError and leaves Ready as it was: the card must still say the change failed, with the error and what to do.
     UPDMSG = 'update failed: upgrading helm chart: cannot patch x'
     synced = lambda message: {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError', 'message': message}
-    check('Ready=True, Synced=False/ReconcileError: the Synced message, verbatim, drawn as an error',
-          (run(why, comp(ready('True', 'Available'), synced(UPDMSG))), run(tone, comp(ready('True', 'Available'), synced(UPDMSG)))), (UPDMSG, 'danger'))
+    check('Ready=True, Synced=False/ReconcileError: the Synced message, verbatim, in the block',
+          run(why, comp(ready('True', 'Available'), synced(UPDMSG))), fb(UPDMSG))
     check('Ready=True, Synced=True: nothing to say', run(why, comp(ready('True', 'Available'), {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'})), '')
-    check('a failing Ready says its own message, not the Synced one', run(why, comp(ready('False', 'Unavailable', 'a child failed'), synced(UPDMSG))), 'a child failed')
+    check('a failing Ready says its own message, not the Synced one', run(why, comp(ready('False', 'Unavailable', 'a child failed'), synced(UPDMSG))), fb('a child failed'))
     sync_card = dict(comp(ready('True', 'Available'), synced(UPDMSG)), rollout={'phase': 'ready'}, failure={'sentence': 'Wait: the pass is retried.', 'condition': {'type': 'Synced'}}, cluster={'name': ''})
     check('the card labels the message (Last error, verbatim), then lists What you can do for a failed change on a Ready composition', [i['resourceRefId'] for i in run(items, sync_card) if i['resourceRefId'] in ('composition-detail-install-error-label', 'composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')],
           ['composition-detail-install-error-label', 'composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure'])

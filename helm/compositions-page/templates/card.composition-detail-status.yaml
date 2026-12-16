@@ -20,6 +20,7 @@ spec:
     allowedResources:
     - flexes
     - paragraphs
+    - markdowns
     - listies
     {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the one place that answers "is it OK, and if
          not, what": the verdict, the desired-vs-actual bar, only the resources that need attention,
@@ -87,7 +88,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: composition-detail-ready-failure
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: markdowns
       verb: GET
     - id: composition-detail-failed-fields
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -105,7 +106,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: composition-detail-install-error
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: markdowns
       verb: GET
     - id: list-composition-detail-rail
       apiVersion: widgets.templates.krateo.io/v1beta1
