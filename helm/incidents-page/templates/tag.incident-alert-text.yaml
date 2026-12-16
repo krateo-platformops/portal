@@ -1,5 +1,5 @@
 {{/* The alert that opened the incident, as inert text: used when the Alert no longer exists, so */}}
-{{/* the name never becomes a broken link. */}}
+{{/* the name never becomes a broken link. It says so in one statement ("The alert X no longer exists"). */}}
 kind: Tag
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,6 +18,10 @@ spec:
     variant: outlined
   widgetDataTemplate:
     - forPath: label
-      expression: '${ "Alert: " + (.alertName // "") }'
+      expression: '${ .alertTextLabel // "Alert" }'
+    - forPath: labelKey
+      expression: '${ .alertTextKey // "app.incidents.detail.alert-label" }'
+    - forPath: labelParams
+      expression: '${ .alertTextParams // { name: "" } }'
   resourcesRefs:
     items: []

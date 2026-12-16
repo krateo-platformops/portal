@@ -366,7 +366,7 @@ def check_apply_step_shows_its_last_result(chart):
     out, w = resolve(chart, inc, 'hand-run apply')
     expect(f, 'hand-run apply', w['incident-rem-step-md-1']['markdown'].split('**Last run:** ')[1].split('\n')[0],
            'applied by hand · at 2026-10-05 09:00 UTC')
-    expect(f, 'meta items', out['metaItems'], [{'label': 'Started', 'value': '2026-10-05 07:00 UTC'}])
+    expect(f, 'meta items: Started is a chip in the line under the title, not a row', out['metaItems'], [])
     tabs = [t['resourceRefId'] for t in w['incident-detail-tabs']['items']]
     if 'incident-checks' in tabs:
         f.append(f'the Check history tab is still offered: {tabs}')
@@ -417,7 +417,7 @@ def check_reanalysing_a_stale_fix_says_so(chart):
         return inc
     out, w = resolve(chart, reanalysing('ra-stale', 'ApplyActionStale'), 'provider re-analysis')
     expect(f, 'provider re-analysis', out['metaItems'][-1],
-           {'label': 'Re-analysing', 'value': 'previous fix targeted an unserved version'})
+           {'label': 'Re-analysing', 'labelKey': 'app.incidents.meta.reanalysing', 'value': 'The previous fix targeted a version the cluster does not serve', 'valueKey': 'app.incidents.meta.reanalysis-stale'})
     expect(f, 'Analyzing: no Apply', items(w), ['incident-rem-step-md-1'])
     for cause in ('Person', None):
         out, w = resolve(chart, reanalysing(f'ra-{cause}', cause), f'cause {cause}')

@@ -43,6 +43,10 @@ spec:
   widgetDataTemplate:
     - forPath: label
       expression: '${ .alertOkFor // " " }'
+    - forPath: labelKey
+      expression: '${ .alertOkKey // "app.incidents.detail.alert-ok-since" }'
+    - forPath: labelParams
+      expression: '${ .alertOkParams // { when: "" } }'
   resourcesRefs:
     items: []
 ---
@@ -64,5 +68,36 @@ spec:
   widgetDataTemplate:
     - forPath: label
       expression: '${ .ordinalLabel // " " }'
+    - forPath: labelKey
+      expression: '${ .ordinalKey // "app.incidents.detail.ordinal-first" }'
+    - forPath: labelParams
+      expression: '${ .ordinalParams // { n: 1 } }'
+  resourcesRefs:
+    items: []
+---
+{{/* When the incident started, the last chip of the line under the title: a time token the browser
+     writes in the viewer's language and time zone ("Started 5 Oct, 09:00"). */}}
+kind: Tag
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-started
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: ' '
+    variant: outlined
+  widgetDataTemplate:
+    - forPath: label
+      expression: '${ .startedLabel // " " }'
+    - forPath: labelKey
+      expression: '${ .startedKey // "app.incidents.detail.started" }'
+    - forPath: labelParams
+      expression: '${ .startedParams // { when: "" } }'
   resourcesRefs:
     items: []
