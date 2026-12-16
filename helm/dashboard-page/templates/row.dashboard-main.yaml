@@ -1,6 +1,5 @@
 {{/* The main row of /dashboard: the MAIN COLUMN on the left two thirds (flex.dashboard-main-left.yaml: "Open issues", or its one calm line, or nothing when the caller can open none
-     of the five pages, and under it Recent changes) and the side column on the right third (flex.dashboard-side.yaml: By source when issues come from two or more pages, Health of
-     compositions, Capacity). When the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both
+     of the five pages, and under it Recent changes) and the side column on the right third (flex.dashboard-side.yaml: By source when issues come from two or more pages, Capacity). When the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both
      take the full width and the side column goes below. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -30,7 +29,7 @@ spec:
       lg: 8
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (((.needs.bySource // []) | length) >= 2 or (.health != null and any((.sources // [])[]; .inView and .key == "compositions")) or .capacity != null) as $sideDraws | if $sideDraws then [ { resourceRefId: "dashboard-main-left", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-side", size: 8, xs: 24, lg: 8 } ] else [ { resourceRefId: "dashboard-main-left", size: 24, xs: 24, lg: 24 } ] end }'
+    expression: '${ (((.needs.bySource // []) | length) >= 2 or .capacity != null) as $sideDraws | if $sideDraws then [ { resourceRefId: "dashboard-main-left", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-side", size: 8, xs: 24, lg: 8 } ] else [ { resourceRefId: "dashboard-main-left", size: 24, xs: 24, lg: 24 } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-main-left
