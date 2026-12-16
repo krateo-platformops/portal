@@ -1,7 +1,17 @@
 {
   "emitted": {
     "RESTAction/platform-reviews": [
-      "app.reviews.card.body",
+      "app.reviews.card.body-checks",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running",
       "app.reviews.state.all",
       "app.reviews.state.change-open",
       "app.reviews.state.failed",

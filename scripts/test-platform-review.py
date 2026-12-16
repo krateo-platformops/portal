@@ -496,7 +496,7 @@ def check_run_review_now(chart):
     expect(f, 'header actions', [i['resourceRefId'] for i in w['reviews-header-actions']['items']],
            ['reviews-ask-agentiko', 'reviews-run-now'])
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'detail': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'valueKey': 'app.reviews.run-phase.completed', 'detail': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
     rs_out = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB), {})
     ws = resolve_widgets(chart, 'review-run-state', rs_out, {}, 'run-now-state')
@@ -1165,6 +1165,19 @@ def check_overview_states_and_cards(chart):
            (c['title'], c['phaseLabel'], c['kind'], c['target'], c['body'].startswith('s/d1 · proposed {ago:' + TODAY) and c['body'].endswith('replaces 1 earlier'), c['cta'], c['canDecide']),
            ('Document the endpoint Secret', 'Waiting for a decision', 'Documentation', 'org/obs', True, 'Open proposal', 'true'))
     expect(f, 'the card says its evidence count', c['evidenceCount'], 3)
+    # A card names what a person reads by catalog key: the kind, and each check that did not pass (as a value of the
+    # body message, since a param cannot be translated). A kind or phase outside the known ones carries no key and shows raw.
+    expect(f, 'a card names its kind and its checks by key', (c['kindKey'], c['bodyKey'], c['bodyParams']['kindCheck'], c['bodyParams']['targetCheck']),
+           ('app.reviews.proposal-kind.documentation', 'app.reviews.card.body-checks', 'na', 'none'))
+    expect(f, 'every proposal kind the CRD allows has a key', sorted({x['kindKey'] for x in w['reviews-cards']['dataSource'] if x['kindKey']}),
+           sorted({'app.reviews.proposal-kind.' + x['kind'].lower() for x in w['reviews-cards']['dataSource'] if x['kind'] in ('Alert', 'Widget', 'Prompt', 'Policy', 'Documentation')}))
+    unk = copy.deepcopy(OVP[0]); unk['spec']['kind'] = 'Brandnew'; unk['metadata']['name'] = 'p-unk'
+    unk_cards = ov(chart, {'projects': 'team-a'}, proposals={'items': [unk]})[1]['reviews-cards']['dataSource']
+    expect(f, 'a kind the chart does not know shows as it is, with no key', [(x['kind'], x['kindKey']) for x in unk_cards], [('Brandnew', None)])
+    for ph, key in (('Pending', 'pending'), ('Running', 'running'), ('Completed', 'completed'), ('PartiallyCompleted', 'partially-completed'), ('Failed', 'failed')):
+        run = {'metadata': {'name': 'rr-x', 'creationTimestamp': '2026-09-30T02:00:00Z'}, 'status': {'phase': ph, 'startedAt': '2026-09-30T02:00:03Z'}}
+        last = ov(chart, {}, runs={'items': [run]})[1]['reviews-stats']['dataSource'][-1]
+        expect(f, f'last run {ph}: the value is named by key', (last['value'], last['valueKey']), (ph, 'app.reviews.run-phase.' + key))
     tpl = w['reviews-cards']['itemTemplate']
     expect(f, 'a card opens the proposal', (tpl['rowVariant'], tpl['navigateTo'], tpl['cardCta'], tpl['secondaryText'], tpl['color']['value']),
            ('card', '/reviews/proposals/{name}', 'Open proposal', '{label}', '{phase}'))

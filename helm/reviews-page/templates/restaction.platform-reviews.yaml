@@ -164,6 +164,7 @@ spec:
             title: (.spec.title // .metadata.name),
             subject: (.spec.subject // "—"),
             kind: (.spec.kind // "—"),
+            kindKey: ({ "Alert": "app.reviews.proposal-kind.alert", "Widget": "app.reviews.proposal-kind.widget", "Prompt": "app.reviews.proposal-kind.prompt", "Policy": "app.reviews.proposal-kind.policy", "Documentation": "app.reviews.proposal-kind.documentation" }[.spec.kind // ""] // null),
             sources: (rv_sources | if . == "" then "—" else . end),
             checks: (rv_pills($served; $kinds) | tojson),
             phase: $ph,
@@ -192,11 +193,12 @@ spec:
                      (if $sup != "—" then "replaces " + $sup else empty end) ] | join(" · ")),
             {{/* The card's two buttons (Open change request, Reject) are drawn on a row that can still be decided: "true", */}}
             {{/* the string the Listy reads, only while Proposed. A change request that is open has no second one to open. */}}
-            bodyKey: "app.reviews.card.body",
+            bodyKey: "app.reviews.card.body-checks",
             bodyParams: { hasSubject: (if (.spec.subject // "") != "" then "yes" else "no" end), subject: (.spec.subject // ""),
                           ago: (if (.metadata.creationTimestamp // "") != "" then "{ago:" + .metadata.creationTimestamp + "}" else "—" end),
                           count: ((.spec.evidence // []) | length),
-                          hasCheck: (if (rv_pills($served; $kinds) | length) > 0 then "yes" else "no" end), check: (rv_pills($served; $kinds) | map(.type) | join(" · ")),
+                          kindCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Kind not served") then "notServed" elif rv_has("Kind check n/a") then "na" else "none" end),
+                          targetCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Target unverified") then "unverified" elif rv_has("Target invalid") then "invalid" else "none" end),
                           hasReplaces: (if $sup != "—" then "yes" else "no" end), replaces: ($under[.metadata.name] // 0) },
             canDecide: (if $ph == "Proposed" then "true" else "false" end),
             cta: "Open proposal",
@@ -251,6 +253,7 @@ spec:
                elif $last == null then { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: "", detail: "no review has run yet", detailKey: "app.reviews.stats.no-run", tone: "none", route: "" }
                else ($last.status.phase // "Pending") as $lp
                  | { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: $lp,
+                     valueKey: ({ "Pending": "app.reviews.run-phase.pending", "Running": "app.reviews.run-phase.running", "Completed": "app.reviews.run-phase.completed", "PartiallyCompleted": "app.reviews.run-phase.partially-completed", "Failed": "app.reviews.run-phase.failed" }[$lp] // null),
                      detail: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when | .[11:])), tone: $lp, route: ("/reviews/runs/" + $last.metadata.name) } end) ]
     # Colour marks an exception (portal.tileDefs): a last run that Failed (red) or PartiallyCompleted
     # (orange) is highlighted. A proposal waiting, a change request open, merged or rejected is work,
