@@ -15,9 +15,13 @@ spec:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   widgetData:
+    {{/* Two cards side by side at the large breakpoints: a card is a name, a tag and a line or two, so one per row left the middle of an 800 px card empty (the list is
+         the left two thirds of the page). Row by row, one column below lg, and a single card keeps the whole width. */}}
     grid:
       gutter: 12
       column: 1
+      lg: 2
+      xl: 2
     split: false
     pagination:
       pageSize: 8

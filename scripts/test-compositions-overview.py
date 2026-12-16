@@ -173,6 +173,8 @@ def check_stats_and_empty():
            [(c['label'], c['labelKey']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']],
            [('My workloads', 'app.compositions.scope.chip-workloads'), ('Platform', 'app.compositions.scope.chip-platform'), ('Everything', 'app.compositions.scope.chip-all')])
     tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
+    grid = w('Listy', 'compositions-cards', out)['grid']
+    expect(f, 'the cards: one column below lg, two side by side at lg and xl (a card is a short block; one per row left the middle of the card empty)', (grid.get('column'), grid.get('lg'), grid.get('xl')), (1, 2, 2))
     cmap = w('Listy', 'compositions-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
