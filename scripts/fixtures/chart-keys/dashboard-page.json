@@ -176,6 +176,10 @@
       "title": "app.dashboard.capacity.title"
     },
     "Card/dashboard-guide-card": {
+      "extra": [
+        "app.dashboard.guide.progress",
+        "app.dashboard.guide.progress-steps"
+      ],
       "title": "app.dashboard.guide.title"
     },
     "Card/dashboard-health": {
