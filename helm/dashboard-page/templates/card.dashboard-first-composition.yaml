@@ -16,7 +16,7 @@ spec:
     title: ""
     titleVariant: eyebrow
     variant: outlined
-    extra: Creating
+    extra: Status
     extraVariant: badge
     extraStatus: processing
     allowedResources:
