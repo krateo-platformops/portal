@@ -121,7 +121,7 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
-      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), displayName: (.spec.displayName // ""), state: (.status.state // "")}]'
+      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // "")}]'
       continueOnError: true
       errorKey: alertsError
     {{/* Platform review: the phase the Reviews page reads (rv_phase in reviews-page/_review.tpl): a
@@ -341,7 +341,8 @@ spec:
     | { total: ($alertRows | length),
         firing: ($firingRows | length),
         ok: ([ $alertRows[] | select(.state == "OK") ] | length),
-        firingNames: [ $firingRows[] | (if .displayName != "" then .displayName else .name end) ] } as $alt
+        firingNames: [ $firingRows[] | (if .displayName != "" then .displayName else .name end) ],
+        firingWhat: (if ($firingRows | length) == 1 then ($firingRows[0].description // "") else "" end) } as $alt
     # ── agents and the gateway ─────────────────────────────────────────────────────────────────
     | errText(.routesError) as $rtErr
     | errText(.policiesError) as $polErr

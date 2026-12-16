@@ -220,8 +220,8 @@ def incident(name, state, alert, at):
             'spec': {'triggeredAt': at}, 'status': {'state': state, 'rootCause': {'statement': 'x' * 400}}}
 
 
-def alert(name, state, display=''):
-    return {'metadata': {'name': name}, 'spec': {'displayName': display}, 'status': {'state': state}}
+def alert(name, state, display='', description=''):
+    return {'metadata': {'name': name}, 'spec': {'displayName': display, 'description': description}, 'status': {'state': state}}
 
 
 def proposal(name, phase=None, created='2026-11-01T10:00:00Z', decision=None):
@@ -952,6 +952,10 @@ def _():
     out = inbox(raw={'alerts': {'items': [alert(f'a{i}', 'ALERT') for i in range(4)]}})
     card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
     check('four firing alerts: three names and 1 more', card['subPrimaryText'], 'a0, a1, a2 and 1 more')
+    check('four firing alerts: the line is the first and how many more', (card['description'], card['descriptionParams'] if 'descriptionParams' in card else None), ('a0 and 3 more', None))
+    out = inbox(raw={'alerts': {'items': [alert('checkout-errors', 'ALERT', description='error log lines from checkout-api'), alert('b', 'OK')]}})
+    card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
+    check('one firing alert with a description: name and what it watches', card['description'], 'checkout-errors · error log lines from checkout-api')
 
 
 # --- 8b'. the Open issues cards and the closing line speak by catalog key ----------------------------------
@@ -970,7 +974,7 @@ def _():
           [(r['text'], r['textKey'], r['textParams']) for r in (inc, alr, agt, rev)],
           [('Incidents', 'app.dashboard.needs.section', {'source': 'incidents'}), ('Alerts', 'app.dashboard.needs.section', {'source': 'alerts'}),
            ('Agents', 'app.dashboard.needs.section', {'source': 'agents'}), ('Platform review', 'app.dashboard.needs.section', {'source': 'reviews'})])
-    check('alerts: the card has no sentence of its own (the stat card already says "1 of 3"); the chip names the alert and why', alr.get('body'), '')
+    check('alerts: the card line says what the stat card cannot: the alert (and what it watches when there is one), never "1 of 3" again', (alr['body'], alr['bodyKey'], alr['bodyParams']), ('Probe failing', 'app.dashboard.needs.alerts-firing-body', {'name': 'Probe failing', 'hasWhat': 'no', 'what': '', 'hasMore': 'no', 'more': 0}))
     check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
           (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
     check('agents: the gap text, and the tool servers beside it, are the arguments',
