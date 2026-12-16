@@ -1,4 +1,7 @@
 {
+  "dataKeys": [
+    "Alert/alert-blueprint-detail-definition-failed title"
+  ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.inputs-title",
@@ -65,7 +68,6 @@
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
       "app.blueprints.detail.fact-compositions-state",
-      "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.fact-conditions",
       "app.blueprints.detail.fact-conditions-attention",
       "app.blueprints.detail.fact-conditions-healthy",
@@ -123,13 +125,30 @@
       "app.shared.blueprint-contents.not-installed-title",
       "app.shared.blueprint-contents.unknown-body",
       "app.shared.blueprint-contents.unknown-hint",
-      "app.shared.blueprint-contents.unknown-title"
+      "app.shared.blueprint-contents.unknown-title",
+      "app.shared.reason-blueprint-title.ready-false-chart-digest-mismatch",
+      "app.shared.reason-blueprint-title.ready-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint-title.ready-false-chart-unreadable",
+      "app.shared.reason-blueprint-title.ready-false-chart-version-mismatch",
+      "app.shared.reason-blueprint-title.ready-false-controller-not-running",
+      "app.shared.reason-blueprint-title.ready-false-controller-rollout-failed",
+      "app.shared.reason-blueprint-title.ready-false-create-withheld-by-policy",
+      "app.shared.reason-blueprint-title.ready-false-derived-name-too-long",
+      "app.shared.reason-blueprint-title.ready-false-remote-chart-unreachable",
+      "app.shared.reason-blueprint-title.ready-false-scaled-to-zero-undeclared",
+      "app.shared.reason-blueprint-title.ready-false-schema-default-contradiction",
+      "app.shared.reason-blueprint-title.ready-false-served-version-refused",
+      "app.shared.reason-blueprint-title.ready-false-unavailable",
+      "app.shared.reason-blueprint-title.ready-false-values-schema-missing"
     ]
   },
   "emittedPrefixes": [
     "app.compositions."
   ],
   "fields": {
+    "Alert/alert-blueprint-detail-definition-failed": {
+      "title": []
+    },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },
@@ -246,11 +265,14 @@
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
     },
+    "Paragraph/blueprint-detail-compositions-denied": {
+      "text": "app.blueprints.detail.compositions-denied"
+    },
     "Paragraph/blueprint-detail-compositions-none": {
       "text": "app.blueprints.detail.fact-compositions-none-detail"
     },
     "Paragraph/blueprint-detail-compositions-unread": {
-      "text": "app.blueprints.detail.fact-compositions-unread"
+      "text": "app.blueprints.detail.compositions-unread-retry"
     },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [

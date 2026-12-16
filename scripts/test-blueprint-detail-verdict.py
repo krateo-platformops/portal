@@ -132,8 +132,12 @@ def main():
           ('3', {'ready': 2, 'other': 1}, 'red'))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
-    unread = run(HEALTHY, compsError=[{'message': 'forbidden'}])
-    check('compositions not listed: no bar, and not "none"', (unread['rollup']['show'], tile(unread, 'Compositions')['detailKey']), (False, 'app.blueprints.detail.fact-compositions-unread'))
+    unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
+    check('compositions not listed: no bar, a dash and no sentence in the tile', (unread['rollup']['show'], tile(unread, 'Compositions')['text'], tile(unread, 'Compositions').get('detail')), (False, '—', None))
+    denied = run(HEALTHY, compsError=[{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}])
+    comps_c = docs[('Card', 'card-blueprint-detail-compositions')]
+    check('compositions: a failed read says try again, a refused read says you cannot see them', ([i['resourceRefId'] for i in jq(expr(comps_c, 'items'), unread)], [i['resourceRefId'] for i in jq(expr(comps_c, 'items'), denied)]),
+          (['blueprint-detail-compositions-unread'], ['blueprint-detail-compositions-denied']))
 
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))

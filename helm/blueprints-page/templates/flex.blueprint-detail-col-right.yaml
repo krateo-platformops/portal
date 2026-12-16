@@ -34,9 +34,16 @@ spec:
       expression: >-
         ${ (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-info" } ]
+        + (if (.about.show // false) and ((.evidence.show // false) | not) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-conditions" } ] }
   resourcesRefs:
     items:
+      - id: card-blueprint-detail-about
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-about
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: card-blueprint-detail-conditions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-conditions

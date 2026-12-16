@@ -34,7 +34,7 @@ spec:
         + (if (.contents.state // "none") != "none" then [ { resourceRefId: "card-blueprint-detail-contents" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-compositions" } ]
         + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end)
-        + (if (.about.show // false) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end) }
+        + (if (.about.show // false) and (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end) }
   resourcesRefs:
     items:
       - id: alert-blueprint-detail-migrated
