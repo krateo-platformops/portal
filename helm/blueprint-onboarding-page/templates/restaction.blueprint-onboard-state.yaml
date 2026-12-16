@@ -229,7 +229,9 @@ spec:
     {{/* A step that did not answer says its CLASS (portal.readFailureDefs), never the message: a transport error carries the whole request. */}}
     def failedSay($e; $what): ($e | errCause) as $c | if $c == "" then "" else $what + " did not answer (" + $c + ")" end;
     {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
-    def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in · no contract.version key on the record" else "Not opted in · contract.version is \"" + $v + "\"" end;
+    def contractText($v): if $v == "v2" then "Opted in to v2" elif $v == "" then "Not opted in" else "Not opted in · the record says \"" + $v + "\"" end;
+    {{/* The same states as message keys (a message for the person, no field names): [key, params]. */}}
+    def contractKey($v; $never): if $v == "v2" then (if $never then ["app.blueprint-onboarding.contract.state-v2-unproven", {}] else ["app.blueprint-onboarding.contract.state-v2", {}] end) elif $v == "" then ["app.blueprint-onboarding.contract.state-none", {}] else ["app.blueprint-onboarding.contract.state-other", { value: $v }] end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
@@ -379,6 +381,8 @@ spec:
              approved: $approved,
              name: $name,
              contract: (proofText($proof) // contractText(($d["contract.version"] // "") | str)),
+             contractKey: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[0] else "" end),
+             contractParams: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[1] else {} end),
              proof: $proof.state,
              opted: $proof.opted,
              version: $cv,
@@ -527,12 +531,17 @@ spec:
          | { value: $cv0,
              optedIn: ($cv0 == "v2"),
              proof: $pr.state,
-             text: (contractText($cv0) + (if $pr.state == "never" then " · Declared, not proven yet: the sandbox test proves it." else "" end)),
+             text: (if $cv0 == "v2" and $pr.state == "never" then "Opted in to v2 · not proven yet, the sandbox test proves it" else contractText($cv0) end),
+             textKey: contractKey($cv0; ($pr.state == "never"))[0],
+             textParams: contractKey($cv0; ($pr.state == "never"))[1],
              retest: { can: ($who == "approver"), payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } },
              who: $who,
              can: ($who == "approver"),
              note: (if $who == "approver" then "" elif $who == "other" then "Only approvers can change this. You are signed in as " + ((.username // "") | str) + "." else "Only approvers can change this." end),
+             noteKey: (if $who == "approver" then "" elif $who == "other" then "app.blueprint-onboarding.contract.note-other" else "app.blueprint-onboarding.contract.note-generic" end),
+             noteParams: { user: ((.username // "") | str) },
              label: (if $cv0 == "v2" then "Switch off" else "Opt in to v2" end),
+             labelKey: (if $cv0 == "v2" then "app.blueprint-onboarding.contract.switch-off" else "app.blueprint-onboarding.contract.opt-in" end),
              optInPatch: { data: { "contract.version": "v2" } },
              offPatch: { data: { "contract.version": null } } }) end) as $contract
     | { state: $state,

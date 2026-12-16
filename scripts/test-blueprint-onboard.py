@@ -209,8 +209,8 @@ def main():
           ("Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", [{'label': 'Details', 'value': 'unauthorized'}]))
     pin = DOCS[('Descriptions', 'blueprint-onboard-pin')]
     items = tpl(pin, state({'name': 'blueprint-a'}, record=record()), 'items')
-    check('the pin shows the digest and who registered it, the time as a browser token', ([i['label'] for i in items], items[2]['value'], items[3]['value']),
-          (['Chart', 'Version', 'Digest', 'Registered', 'Contract'], DIGEST, '{moment:2026-12-03T14:02:00Z} by admin-a'))
+    check('the pin lists chart, version, digest and contract; who and when is the rail step, not a row', ([i['label'] for i in items], items[2]['value'], items[3]['value'], items[3]['valueKey']),
+          (['Chart', 'Version', 'Digest', 'Contract'], DIGEST, 'Not opted in', 'app.blueprint-onboarding.contract.state-none'))
 
     # --- the resolve form opens the page with the chart in the address; it writes nothing
     rf = DOCS[('Form', 'blueprint-resolve-form')]
@@ -330,7 +330,7 @@ def main():
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)

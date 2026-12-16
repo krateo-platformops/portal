@@ -9,6 +9,14 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
     "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.contract.note-generic",
+      "app.blueprint-onboarding.contract.note-other",
+      "app.blueprint-onboarding.contract.opt-in",
+      "app.blueprint-onboarding.contract.state-none",
+      "app.blueprint-onboarding.contract.state-other",
+      "app.blueprint-onboarding.contract.state-v2",
+      "app.blueprint-onboarding.contract.state-v2-unproven",
+      "app.blueprint-onboarding.contract.switch-off",
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
       "app.blueprint-onboarding.sandbox.in-phase",
       "app.blueprint-onboarding.sandbox.status-installing",
@@ -66,9 +74,6 @@
       "description": "app.blueprint-onboarding.expose.withdraw-description",
       "title": "app.blueprint-onboarding.expose.withdraw-title"
     },
-    "Alert/blueprint-onboard-registered": {
-      "title": "app.blueprint-onboarding.register.registered"
-    },
     "Alert/blueprint-sandbox-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
       "title": "app.blueprint-onboarding.sandbox.title"
@@ -94,6 +99,12 @@
     },
     "Button/blueprint-approve-go-sandbox": {
       "label": "app.blueprint-onboarding.approve.go-sandbox"
+    },
+    "Button/blueprint-contract-disabled": {
+      "label": "app.blueprint-onboarding.contract.opt-in"
+    },
+    "Button/blueprint-contract-disabled-off": {
+      "label": "app.blueprint-onboarding.contract.switch-off"
     },
     "Button/blueprint-contract-off": {
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.switch-off",
@@ -194,6 +205,15 @@
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "Paragraph/blueprint-contract-note": {
+      "text": [
+        "app.blueprint-onboarding.contract.note-generic",
+        "app.blueprint-onboarding.contract.note-other"
+      ]
+    },
+    "Paragraph/blueprint-onboard-registered": {
+      "text": "app.blueprint-onboarding.register.pinned-next"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
