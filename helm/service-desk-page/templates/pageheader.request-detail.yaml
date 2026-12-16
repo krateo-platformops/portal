@@ -29,6 +29,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Request
+    subtitle: ""
     allowedResources:
     - buttons
     items:
@@ -38,8 +39,12 @@ spec:
   widgetDataTemplate:
     - forPath: title
       expression: '${ .title // "Request" }'
-    - forPath: subtitle
-      expression: '${ .subtitle // "" }'
+    {{/* The subtitle is named by catalog key (its state, the Zendesk number and when, a time the browser writes), so the literal is empty. */}}
+    - forPath: subtitleKey
+      expression: >-
+        ${ if (.subtitleParams.state // "none") == "none" then "" else "app.service-desk.request-detail.subtitle" end }
+    - forPath: subtitleParams
+      expression: '${ .subtitleParams // {} }'
   resourcesRefs:
     items:
     - id: request-add-note

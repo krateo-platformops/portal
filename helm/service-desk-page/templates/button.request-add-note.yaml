@@ -18,8 +18,8 @@ spec:
     size: middle
     clickActionId: add-note
     disabled: true
-    disabledReason: "Adding a note is not available yet, because the Zendesk provider has no way to send comments."
-    disabledReasonKey: app.service-desk.request-note.disabled
+    disabledReason: "Writing to the support team from here is not available yet. Answer in Zendesk."
+    disabledReasonKey: app.service-desk.request-note.disabled-here
     actions:
       navigate:
         - id: add-note

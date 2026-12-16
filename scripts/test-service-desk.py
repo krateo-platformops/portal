@@ -864,11 +864,12 @@ def check_request_page(chart):
            ['request-detail-header', 'request-detail-pills', 'request-detail-facts', 'request-asked-card', 'request-timeline-card', 'request-replies-card'])
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'detail header (filed)')
     expect(f, 'title is the subject', head['title'], 'Composition authn-crd shows children pending')
-    expect(f, 'subtitle gives the Zendesk number', head['subtitle'], 'Zendesk request #48213, filed 2026-11-13 09:32 UTC.')
+    expect(f, 'subtitle gives the Zendesk number and when it was filed, a time the browser writes', (head['subtitleKey'], head['subtitleParams']),
+           ('app.service-desk.request-detail.subtitle', {'state': 'filed', 'id': '48213', 'when': '{moment:2026-11-13T09:32:00Z}'}))
     facts = widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'detail facts (filed)')['items']
     expect(f, 'facts, in the decided order', [(i['label'], i['value']) for i in facts], [
         ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
-        ('Created', '2026-11-13 09:32 UTC'), ('Updated', '2026-11-13 11:20 UTC'), ('Organisation', 'acme-retail'),
+        ('Created', '2026-11-13T09:32:00Z'), ('Updated', '2026-11-13T11:20:00Z'), ('Organisation', 'acme-retail'),
         ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
     expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference', 'request-add-note'])
     replies = chart.get('Paragraph', 'request-replies-text')['spec']['widgetData']['text']
@@ -888,7 +889,7 @@ def check_request_page(chart):
     expect(f, 'filing: says reload, and does not say the state again (the pill does)',
            (al['type'], d['alert']['title'], 'Filing' in d['alert']['title'] or 'Filing' in d['alert']['description']), ('info', 'Reload in a moment to see its Zendesk number', False))
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'header (filing)')
-    expect(f, 'filing: no number yet', head['subtitle'], 'Raised 2026-11-13 09:00 UTC. No Zendesk number yet.')
+    expect(f, 'filing: no number yet', head['subtitleParams'], {'state': 'raised', 'id': '', 'when': '{moment:2026-11-13T09:00:00Z}'})
     facts = {i['label']: i['value'] for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (filing)')['items']}
     expect(f, 'filing: the status is the pill\'s alone, and a fact with no value is left out, not drawn as a dash',
            ('Status' in facts, [k for k, v in facts.items() if v in ('', '—')], 'Zendesk #' in facts, 'Updated' in facts), (False, [], False, False))
@@ -899,6 +900,13 @@ def check_request_page(chart):
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
     expect(f, 'pending: who it waits for, replies cannot be sent', (d['alert']['title'], 'support account' in d['alert']['description'], 'cannot be read or sent' in d['alert']['description'], al['titleKey']),
            ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request-pending.title'))
+    expect(f, 'pending: the replies sentence is keyed and says unserved', (al['descriptionKey'], al['descriptionParams']), ('app.service-desk.request-pending.body-replies', {'replies': 'unserved'}))
+    served = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'),
+                                                'comments': Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found'))},
+                     {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
+    expect(f, 'pending where the replies kind is served: no claim that replies cannot be read', ('cannot be read or sent' in served['alert']['description'], served['alert']['params']), (False, {'replies': 'served'}))
+    rl = chart.get('Listy', 'request-replies-list')['spec']['widgetData']['itemTemplate']
+    expect(f, 'replies: the author is named by key', rl.get('primaryTextKeyField'), 'whoKey')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
            [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
@@ -949,7 +957,7 @@ def check_request_page(chart):
            ([(i['who'], i['body']) for i in out['replies']['items']], out['replies']['hasMore']),
            ([('Support', 'We rotated the pull secret.'), ('You', 'Please look.')], True))
     note = widget(chart, 'Button', 'request-add-note', d, ex, 'add note')
-    expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled'))
+    expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled-here'))
     cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')
     expect(f, 'Copy reference copies the portal reference', (cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text']), ('copy', 'zr-p'))
     # Token expired, with a number: last known.
@@ -963,7 +971,7 @@ def check_request_page(chart):
            d['alert']['description'], 'Your organisation’s Zendesk token may have expired. Ask an administrator. The portal last read this request at 2026-11-13 06:00 UTC, so the status shown may be out of date.')
     facts = {i['label']: i['value'] for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (expired)')['items']}
     expect(f, 'expired: the update is marked last known; the status is the pill\'s, with Last known beside it',
-           ('Status' in facts, facts['Updated']), (False, '2026-11-12 16:00 UTC (last known)'))
+           ('Status' in facts, 'Updated' in facts, facts['Updated (last known)']), (False, False, '2026-11-12T16:00:00Z'))
     d, ex, _ = detail(chart, zr('zr-a', conditions=UNREACHABLE))
     expect(f, 'expired before filing', d['alert']['description'].endswith('Nothing has reached Zendesk yet.'), True)
     expect(f, 'expired before filing: no Last known', d['lastKnown'], False)
