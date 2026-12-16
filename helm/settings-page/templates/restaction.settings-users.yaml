@@ -25,7 +25,7 @@
 {{/* LAST SIGN-IN (portal#875, authn#203). authn writes one audit record per verified sign-in, which reaches
      the ClickHouse table default.krateo_audit (kept 365 days). The column is that table read by ONE FIXED query:
      the latest successful sign-in per username (`authn.login.<strategy>`; a step-up is not a sign-in and a refused
-     caller writes no record). There is no caller-supplied SQL, filter or limit, and only the answer (a time per
+     caller writes no record). A step-up (`authn.stepup.oidc`) is deliberately NOT counted: it re-authenticates inside a session that already exists, so it is not a sign-in. There is no caller-supplied SQL, filter or limit, and only the answer (a time per
      username) leaves this RESTAction, never the table.
      WHO MAY READ IT: platform admins only, by the admin access stage (portal.adminAccessStage, as the Dashboard's
      Tenants card): the iterator yields one element for an admin and none otherwise, so no ClickHouse request is made

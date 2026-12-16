@@ -98,6 +98,9 @@ spec:
          takes what is left, so the spare width falls at the end instead of inside the name column.
          fitContent stays (no sideways scroll inside the card, P19); a longer cell still ellipsizes
          with the full value on hover.
+         With the Last sign-in column (portal#875) the floors below are set so the spare width is shared by User and Last
+         sign-in as their content asks (shot at 1240px, EN and IT): the time column needs little, so its floor is low and the
+         access-grants floor keeps that header on one line.
 
          FLOORS, NOT FIXED WIDTHS (audit #2). The fixed 320/180/190 summed to 690px, so on a 390px phone the
          table kept the User column and pushed the rest out of sight. A floor keeps each column readable and
@@ -112,23 +115,23 @@ spec:
     - valueKey: person
       title: User
       titleKey: app.settings.users-columns.user
-      minWidth: 160
+      minWidth: 60
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      minWidth: 100
+      minWidth: 90
     - valueKey: signin
       title: Sign-in
       titleKey: app.settings.users-columns.signin
-      minWidth: 100
+      minWidth: 90
     - valueKey: lastSignin
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
-      minWidth: 80
+      minWidth: 110
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
-      minWidth: 80
+      minWidth: 170
     dataSource: []
     actions:
       navigate:
