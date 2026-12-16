@@ -186,6 +186,9 @@ def check_page(c, on):
     hdr = c.get('PageHeader', 'observability-page-header')['spec']['widgetData']
     expect(f, 'the header: no subtitle', 'subtitle' in hdr, False)
     tabs = [i['label'] for i in on.get('Tabs', 'obs-main')['spec']['widgetData']['items']]
+    its = on.get('Tabs', 'obs-main')['spec']['widgetData']['items']
+    expect(f, 'each tab has a stable `key`, its English label in lower case (a link with ?tab=Traces opens the same tab in every language)', [i.get('key') for i in its], [i['label'].lower() for i in its])
+    expect(f, 'the keys are distinct', len({i.get('key') for i in its}), len(its))
     expect(f, 'the tabs', tabs, ['Reconciliation', 'Telemetry', 'Components', 'Traces', 'SLOs',
                                  'SP · Cache', 'SP · Invalidation', 'SP · Informers', 'SP · HTTP & logs'])
     # The range is the same Segmented /alerts, /incidents, /audit and /reviews draw, not a Listy of chips: it writes
