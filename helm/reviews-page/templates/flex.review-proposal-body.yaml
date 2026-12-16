@@ -1,0 +1,42 @@
+{{/* The proposal's body, top to bottom, every card across its row: why and the facts (two short cards,
+     equal height), the change (the proposed file, the long one, the full width), then the evidence and
+     the earlier proposals (the latter only while there are some; alone, the evidence takes the row). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-proposal-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+    - rows
+    - cards
+    items:
+    - resourceRefId: review-proposal-top
+    - resourceRefId: review-proposal-change
+    - resourceRefId: review-proposal-lists
+  resourcesRefs:
+    items:
+    - id: review-proposal-top
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-top
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: review-proposal-change
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-change
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: review-proposal-lists
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-lists
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET

@@ -34,6 +34,6 @@ spec:
         {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
         {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title},
         {valueKey:"run",kind:"jsonSchemaType",type:"string",stringValue:.run},
-        {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"relative"} ] ] }
+        {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"ago"} ] ] }
   resourcesRefs:
     items: []

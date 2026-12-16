@@ -93,7 +93,7 @@ check('every root and alias is an item', paths == sorted(
 check('every item with a ref names the root its ref names', misplaced(out) == [], str(misplaced(out)))
 check('the link-only entry has neither a ref nor a namespace',
       [i for i in out['items'] if i.get('linkOnly')] == [
-          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 100, 'linkOnly': True, 'label': 'Desk'}],
+          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 6100, 'linkOnly': True, 'label': 'Desk'}],
       str([i for i in out['items'] if i.get('linkOnly')]))
 stripped = expr.replace('namespace: $rootNs, ', '')
 check('control: the filter without `namespace` is caught', stripped != expr and len(misplaced(run(stripped))) == 5,
@@ -175,6 +175,72 @@ unguarded = expr.replace('if $a["krateo.io/nav-label"] and $a["krateo.io/nav-lab
 check('control: a filter that emits the key without a label is caught',
       unguarded != expr and label_keys([HIDDEN], unguarded) != {}, str(label_keys([HIDDEN], unguarded)))
 
+
+
+# --- the group order is stated, not an accident of nav-order numbers --------------------------------------------
+def g(name, order, group=None):
+    return page(f'page-{name}', f'krateo-{name}', path=f'/{name}', label=name, order=str(order), **({'group': group} if group else {}))
+
+
+ORDERED = [g('sup', 1, 'Support'), g('ops', 90, 'Operations'), g('new', 2, 'Brand new group'), g('adm', 5, 'Administration'), g('hidden', 3),
+           g('obs', 50, 'Observability'), g('ops2', 10, 'Operations')]
+def order_of(filter_expr=expr, pages=ORDERED):
+    return [i['page'] for i in run_on({'pages': pages}, filter_expr)['items']]
+
+
+check('the groups follow the stated order whatever the nav-order numbers; inside a group by nav-order',
+      order_of() == ['ops2', 'ops', 'obs', 'adm', 'sup', 'new', 'hidden'], str(order_of()))
+check('a group the list does not name comes after the named ones, and an ungrouped entry after that',
+      order_of()[-2:] == ['new', 'hidden'], str(order_of()))
+no_order = expr.replace('+ ($rank * 1000)', '+ 0')
+check('the emitted `order` itself carries the group position (the frontend Menu re-sorts the items by `order`)', [i['page'] for i in sorted(run_on({'pages': ORDERED})['items'], key=lambda i: i['order'])] == order_of(), str(order_of()))
+check('control: a filter that sorts by nav-order alone is caught', no_order != expr and order_of(no_order) != order_of(),
+      str(order_of(no_order)))
+shipped_order = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'sidebar-nav'][0]['spec']['filter']
+check('the shipped order names Support, the support group (not Platform)',
+      "[\"Operations\",\"Observability\",\"Builders\",\"Administration\",\"Support\"]" in shipped_order.replace(' ', '').replace('\n', ''),
+      shipped_order[shipped_order.find('groupOrder') - 80:shipped_order.find('groupOrder') + 120])
+
+
+# --- no two labelled entries share a nav-order (a tie is broken by chance, not by a decision) ---------------------
+_orders = {}
+for _d in tbi.render_portal_and_pages():
+    _a = (_d.get('metadata') or {}).get('annotations') or {}
+    if _a.get('krateo.io/nav-label') and _a.get('krateo.io/nav-path'):
+        _orders.setdefault(_a.get('krateo.io/nav-order'), []).append(_d['metadata']['name'])
+check('every labelled entry has a nav-order below 1000 (the group position is added as thousands)', all(int(n) < 1000 for n in _orders if n), str(sorted(n for n in _orders if n and int(n) >= 1000)))
+check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
+
+
+# --- sidebar badges: nav-badge-ref names a RESTAction returning {count}; nav-badge is a fixed number ---------------------
+steps = {x['name']: x for x in ra['spec']['api']}
+check('the pages step keeps its own filter, and the RESTAction has exactly one top-level filter',
+      ('filter' in steps['pages'], isinstance(ra['spec']['filter'], str)), (True, True))
+badge_step = steps['badges']
+check('the badges step depends on pages, and is the caller\'s (no endpointRef, no userAccessFilter)',
+      (badge_step['dependsOn']['name'], 'endpointRef' in badge_step, 'userAccessFilter' in badge_step, badge_step['continueOnError']), ('pages', False, False, True))
+it = badge_step['dependsOn']['iterator']
+def iterate(pages):
+    return json.loads(subprocess.run([JQ, '-c', it], input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
+ref = lambda v: {'metadata': {'annotations': {'krateo.io/nav-badge-ref': v}}}
+check('the iterator: one element per distinct well-formed reference, none for the rest',
+      iterate([ref('krateo-access/access-requests-badge'), ref('krateo-access/access-requests-badge'), ref('no-slash'), ref('A/b'), {'metadata': {}}, ref('')]),
+      [{'ns': 'krateo-access', 'name': 'access-requests-badge'}])
+def badges(roots, resolved):
+    out = run_on({'pages': roots, 'badges': resolved})
+    return {i['path']: i.get('badge') for i in out['items']}
+B = page('page-b', 'krateo-b', path='/b', label='B', badge_ref='krateo-access/access-requests-badge')
+S = page('page-s', 'krateo-s', path='/s', label='S', badge='3')
+N = page('page-n', 'krateo-n', path='/n', label='N')
+env = lambda n, c: {'metadata': {'name': 'access-requests-badge', 'namespace': 'krateo-access'}, 'status': ({'count': c} if c is not None else {})}
+check('a referenced RESTAction\'s count becomes the item\'s badge', badges([B, N], [env(0, 5)]), {'/b': 5, '/n': None})
+check('a single resolved object (one iteration) works as a list does', badges([B], env(0, 2)), {'/b': 2})
+check('a refused or failed read (nothing resolved) means no badge, not an error', badges([B], []), {'/b': None})
+check('a result with no count, or a count that is not a number, means no badge', (badges([B], [env(0, None)]), badges([B], [{'metadata': env(0, 1)['metadata'], 'status': {'count': 'many'}}])), ({'/b': None}, {'/b': None}))
+check('a fixed number is the static annotation', badges([S], []), {'/s': 3})
+check('a zero is a badge too (the frontend decides to hide it)', badges([B], [env(0, 0)]), {'/b': 0})
+check('control: a filter that drops the badge is caught', badges([B], [env(0, 5)]) == {'/b': 5} and
+      run_on({'pages': [B], 'badges': [env(0, 5)]}, expr.replace('{ badge: $b }', '{}'))['items'][0].get('badge') is None, '')
 
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):

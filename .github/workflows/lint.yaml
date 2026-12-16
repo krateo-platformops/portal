@@ -127,6 +127,19 @@ jobs:
 
       - name: marketplace spotlight probe
         run: python3 scripts/test-marketplace-spotlight.py
+
+      # The Marketplace registry fetcher script, run for real against a local registry with kubectl stubbed.
+      # It needs sh, curl, jq and yq (all on the runner image).
+      - name: registry fetcher script
+        run: python3 scripts/test-registry-fetch.py
+
+      # The fetcher's Kyverno policies, network fence and grants, rendered with helm (the CEL itself is proved on kind in the PR).
+      - name: registry fetcher Kyverno parts
+        run: python3 scripts/test-registry-kyverno.py
+
+      # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
+      - name: registries catalog read
+        run: python3 scripts/test-registries-catalog.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -455,6 +468,17 @@ jobs:
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
+      # A `<field>Key` is resolved by the frontend only beside a field on its translatable list; a key beside `caption`, `who` or `cta` is
+      # silently ignored (Italian shows English). Every chart is checked, not only those with a fixture; the list is vendored from the frontend
+      # (scripts/_translatable_fields.py) and compared with the frontend's own file.
+      - name: Keys sit only beside translatable fields
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          mkdir -p "$RUNNER_TEMP/stems"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
+          python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
+
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
       # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
@@ -632,6 +656,9 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
+          # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
+          python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
@@ -886,6 +913,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+      - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-onboarding-alerts-schema.py
       - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
@@ -1115,6 +1147,28 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-incident-reanalyze.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+  incident-next-step:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Incident Next step and Delete incident, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
+          python3 scripts/test-incident-next-step.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
   # A composition's topology on its detail page is one builder-publish template, one RESTAction of
   # nine jq programs and five widgets of jq, run by CDC's Helm, snowplow's resolver and snowplow's
   # widget resolver — and `helm template` evaluates none of it. Drafts of it read correctly and were
@@ -1186,6 +1240,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
+
+      # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
+      # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
+      - name: dashboard first visit and default guide, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-first-visit.py
 
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
@@ -1262,6 +1324,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The Compositions page's empty state actions and blueprint picker (CMP-2).
+      - name: Compositions empty state and picker, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-compositions-picker.py
+
       # A composition's conditions are coloured by what they mean (a pause is gray on both rows, a
       # converging Ready=False orange), and a paused composition's Conditions card leads with the
       # pause note. Over the chart's own jq; a control colours by raw status again and must fail.
@@ -1330,6 +1399,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
+
+      # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
+      - name: Shell docs links and licence access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-shell-docs-licence.py
 
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
@@ -1427,6 +1503,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
+
+      # The blueprint page's top (BPD-1): one verdict, four facts, the conditions as a checklist and the
+      # compositions' health roll-up. Runs the chart's own jq; only a controller that is not running
+      # disables Create, and a False that core-provider writes on a healthy definition is no problem.
+      - name: Blueprint detail verdict, facts, checklist and roll-up, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-detail-verdict.py
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
@@ -2053,6 +2138,23 @@ jobs:
   # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
   # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
   # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
+  # The Marketplace registries feature installs with the rights of a fresh installation: the ClusterRole of the published core-provider chart
+  # (version in scripts/test-registry-install-rights.sh) is applied on a throwaway kind cluster and the feature's Roles and bindings are created
+  # as the controller's service account, with an empty and with a set credentialsNamespace.
+  registry-install-rights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: The chart installs with the rights of a fresh installation
+        run: bash scripts/test-registry-install-rights.sh
+
   lint-result:
     if: always()
     needs:
@@ -2091,6 +2193,7 @@ jobs:
       - jq-time
       - no-personal-names
       - incident-reanalyze
+      - incident-next-step
       - composition-architecture
       - ra-paths
       - duration-labels
@@ -2100,6 +2203,7 @@ jobs:
       - controller-render-draft
       - public-pages
       - access-requests-page
+      - registry-install-rights
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

@@ -1,5 +1,14 @@
 {
   "allowUnkeyed": {},
+  "emitted": {
+    "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
+      "app.blueprint-onboarding.approve.confirm-alert"
+    ],
+    "Form/blueprint-expose-form-stage-2 actions.rest[0].confirmation.alert": [
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
+    ]
+  },
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -122,10 +131,16 @@
       "title": "app.blueprint-onboarding.validate.recorded-title"
     },
     "Form/blueprint-approve-form": {
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.approve.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.approve.title",
+      "actions.rest[0].confirmation.title": "app.blueprint-onboarding.approve.confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.approve.approved",
       "buttonConfig.primary.label": "app.blueprint-onboarding.approve.title"
     },
     "Form/blueprint-expose-form-stage-2": {
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.stage-2-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.stage-2-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.stage-2-confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.stage-2-saved",
       "notice": "app.blueprint-onboarding.expose.stage-2-notice",
       "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
