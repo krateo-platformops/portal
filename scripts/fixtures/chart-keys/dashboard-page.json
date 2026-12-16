@@ -251,6 +251,9 @@
       ],
       "title": "app.dashboard.recent.title"
     },
+    "Card/dashboard-returning-attention-card": {
+      "title": "app.dashboard.returning.attention-title"
+    },
     "Card/dashboard-returning-compositions": {
       "title": "app.dashboard.returning.compositions-title"
     },
@@ -352,9 +355,6 @@
         "app.dashboard.recent.note-failed",
         "app.dashboard.recent.note-not-shared"
       ]
-    },
-    "Paragraph/dashboard-returning-attention-text": {
-      "text": "app.dashboard.returning.attention-title"
     },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [

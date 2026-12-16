@@ -162,18 +162,18 @@ check('the header has Customize, Ask Agentiko and Create composition', [i['resou
 
 banner = lambda a: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning-attention', {'attention': a})['items']]  # noqa: E731
 check('the banner: drawn only when a composition needs the person', (banner({'name': 'b'}), banner(None)), (['dashboard-returning-attention-card'], []))
-att = lambda **a: resolved('Paragraph', 'dashboard-returning-attention-text', {'attention': a})  # noqa: E731
-check('the banner title names the composition and never carries the platform\'s words (those are English and sit on their own line)',
-      (att(name='b', text='0 of 1')['textKey'], att(name='b', text='')['textKey'], att(name='b', text='0 of 1')['textParams']),
+att = lambda **a: resolved('Card', 'dashboard-returning-attention-card', {'attention': a})  # noqa: E731
+check('the banner title (the Card\'s own title: one gap fewer) names the composition and never carries the platform\'s words (those are English and sit on their own line)',
+      (att(name='b', text='0 of 1')['titleKey'], att(name='b', text='')['titleKey'], att(name='b', text='0 of 1')['titleParams']),
       ('app.dashboard.returning.attention-title', 'app.dashboard.returning.attention-title', {'name': 'b'}))
 detail = lambda t: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', 'text': t}})['items']]  # noqa: E731
 check('what the platform said is its own verbatim line, only when it said something',
       (detail('0 of 1 replicas available'), detail('')),
-      (['dashboard-returning-attention-text', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-text', 'dashboard-returning-attention-actions']))
+      (['dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the Type column has room for its words', [c.get('minWidth') for c in named('Table', 'dashboard-returning-table')['spec']['widgetData']['columns']], [None, 130, 150, None])
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
-      att(name='b', text='0 of 1')['text'], 'A composition is not ready.')
+      att(name='b', text='0 of 1')['title'], 'A composition is not ready.')
 check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',
