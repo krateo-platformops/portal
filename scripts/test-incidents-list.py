@@ -182,18 +182,18 @@ def check_default_is_open():
     expect(f, 'the prompt is about the open ones', prompt,
            'Triage my open incidents: 2 of 5 incidents. They are: 1. "API latency p95" — connection pool exhausted on '
            'orders-db (triggered 2026-11-08) 2. "Disk pressure" — PVC data-pg-0 at 97% (triggered 2026-11-06).' + TAIL)
-    expect(f, 'the chips: Open first, every incident counted, Open active',
+    expect(f, 'the chips: All first (as on the other pages), then Open, every incident counted, Open active',
            [(c['label'], c['count'], c['active']) for c in out['chips']],
-           [('Open', 2, True), ('Analyzing', 1, False), ('Verifying', 1, False), ('Resolved', 1, False),
-            ('All', 5, False)])
+           [('All', 5, False), ('Open', 2, True), ('Analyzing', 1, False), ('Verifying', 1, False),
+            ('Resolved', 1, False)])
     expect(f, 'every chip names its catalog key beside its English label (the frontend shows the key in the viewer language)',
            [(c['label'], c['labelKey']) for c in out['chips']],
-           [('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'), ('Verifying', 'app.incidents.state.verifying'),
-            ('Resolved', 'app.incidents.state.resolved'), ('All', 'app.incidents.state.all')])
+           [('All', 'app.incidents.state.all'), ('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'),
+            ('Verifying', 'app.incidents.state.verifying'), ('Resolved', 'app.incidents.state.resolved')])
     expect(f, 'the chips keep the scope', [c['route'] for c in out['chips']],
-           ['/incidents?projects=team-a', '/incidents?projects=team-a&status=analyzing',
-            '/incidents?projects=team-a&status=verifying', '/incidents?projects=team-a&status=resolved',
-            '/incidents?projects=team-a&status=all'])
+           ['/incidents?projects=team-a&status=all', '/incidents?projects=team-a',
+            '/incidents?projects=team-a&status=analyzing', '/incidents?projects=team-a&status=verifying',
+            '/incidents?projects=team-a&status=resolved'])
     expect(f, 'the per-alert links are untouched', [a['askHref'].split('?ask=')[0] for a in out['awaiting']], ['/incidents'])
     many = [incident(f'i{i}', 'Open', f'2026-11-{i + 10:02d}T00:00:00Z', cause='x' * 200) for i in range(10)]
     _, prompt = ask(resolve(responses(incidents={'items': many}), {})['askHref'])
@@ -448,7 +448,7 @@ def check_routes():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'state chips keep range and view', [c['route'] for c in out['chips']][:2],
-           ['/incidents?projects=team-a&status=open&range=30d&view=table', '/incidents?projects=team-a&status=analyzing&range=30d&view=table'])
+           ['/incidents?projects=team-a&range=30d&view=table', '/incidents?projects=team-a&status=open&range=30d&view=table'])
     href, _ = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=team-a&status=resolved&range=30d&view=table')
     expect(f, 'an unknown range is 7d', resolve(responses(), {'range': '1y'})['range'], '7d')
@@ -467,7 +467,7 @@ def check_search():
            ([r['name'] for r in timed({'q': 'snowplow'})['rows']], [r['name'] for r in resolve(responses(), {'q': 'disk', 'status': 'all'})['rows']]),
            (['o2'], ['inc-disk', 'inc-res']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
-           ['/incidents?q=ORDERS', '/incidents?status=verifying&q=ORDERS'])
+           ['/incidents?status=all&q=ORDERS', '/incidents?q=ORDERS'])
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith(' These are only the incidents matching the search "ORDERS".')),
            ('/incidents?q=ORDERS', True))
@@ -555,6 +555,9 @@ def check_cards_and_table():
            [rows[n]['fixIcon'] for n in ('o1', 'o2', 'o3')], ['fa-wrench', '', 'fa-wrench'])
     ver = widget_data('Listy', 'incidents-cards', timed({'status': 'verifying'}), {'status': 'verifying'})['dataSource']
     expect(f, 'no wrench once it is not Open', [r['fixIcon'] for r in ver], [''])
+    expect(f, 'cards: two columns from xl with several cards, one full-width card with a single one',
+           (widget_data('Listy', 'incidents-cards', timed({}), {})['grid']['xl'],
+            widget_data('Listy', 'incidents-cards', timed({'status': 'verifying'}), {'status': 'verifying'})['grid']['xl']), (2, 1))
     # INC-7: the tile's mark is the state's, so a Resolved card shows no warning triangle.
     expect(f, 'the tile mark is the row\'s', tpl['icon'], '{stateIcon}')
     every = widget_data('Listy', 'incidents-cards', resolve(responses(), {'status': 'all'}), {'status': 'all'})['dataSource']
@@ -646,13 +649,21 @@ def check_awaiting():
                   zip(sorted(out['awaiting'], key=lambda r: r['alertRoute']), sorted([x for x in alerts if x['metadata']['name'] != 'muted'], key=lambda x: '/' + x['metadata']['name']))),
            [True] * len(out['awaiting']))
     tpl = lst['itemTemplate']
-    expect(f, 'two entries in the row menu (the side card is narrow), Open alert first',
-           (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type'], r.get('intent')) for r in tpl['rowActions']], 'secondaryText' in tpl),
-           ('menu', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default', None),
-                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')], False))
-    expect(f, 'Open alert needs no Agentiko, Investigate opens the rail',
-           [(n['id'], n['path']) for n in lst['actions']['navigate']],
-           [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
+    expect(f, 'Investigate is a visible button on the row (the row itself opens the alert), nothing in a menu',
+           (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type'], r.get('intent')) for r in tpl['rowActions']]),
+           ('buttons', [('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
+    expect(f, 'Investigate opens the rail',
+           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('investigate', '${askHref}')])
+    expect(f, 'since-when is a keyed line from the row\'s own fields',
+           (tpl['subSecondaryText'], tpl['subSecondaryTextKeyField'], tpl['subSecondaryTextParamsField']),
+           ('{sinceText}', 'sinceTextKey', 'sinceTextParams'))
+    expect(f, 'an Alert without stateSince has no since line', [a['sinceTextKey'] for a in out['awaiting']], [''] * len(out['awaiting']))
+    timed = [dict(x, status=dict(x['status'], stateSince='2026-11-08T10:00:00Z')) if x['spec']['displayName'] == 'Image pull failing' else x for x in alerts]
+    out2 = resolve(responses(incidents={'items': []}, alerts={'items': timed}), {})
+    row = next(a for a in out2['awaiting'] if a['name'] == 'Image pull failing')
+    expect(f, 'a firing Alert says since when, the time written by the browser',
+           (row['sinceTextKey'], row['sinceTextParams']['when'], row['sinceText']),
+           ('app.incidents.awaiting.firing-since', '{moment:2026-11-08T10:00:00Z}', 'Firing since {moment:2026-11-08T10:00:00Z}'))
     expect(f, 'every row carries the label key Investigate shows',
            [(a['label'], a['labelKey']) for a in out['awaiting']],
            [('Investigate →', 'app.incidents.awaiting.action-investigate')] * len(out['awaiting']))
@@ -706,7 +717,7 @@ def check_resolved_in_range():
                (tile, chip, cards, names, out['matched']), (str(len(want)), len(want), want, want, len(want)))
         expect(f, f'{rng or "7d"}: the live chips and All count every incident; Closed, its range\'s (c1, closed 29 h ago)',
                [(c['label'], c['count']) for c in out['chips'] if c['label'] != 'Resolved'],
-               [('Open', 3), ('Analyzing', 1), ('Verifying', 1)] + ([] if rng == '24h' else [('Closed', 1)]) + [('All', 10)])
+               [('All', 10), ('Open', 3), ('Analyzing', 1), ('Verifying', 1)] + ([] if rng == '24h' else [('Closed', 1)]))
     out = resolve(responses(incidents={'items': TIMED[:5] + TIMED[7:]}, alerts={'items': [alert('a', 'A', 'OK')]}),
                   {'status': 'resolved'})  # only r3, 20 days ago
     expect(f, 'none resolved in the range: zero, the empty line says the range',

@@ -261,6 +261,10 @@ spec:
              label: "Investigate →",
              labelKey: "app.incidents.awaiting.action-investigate",
              alertRoute: ("/alerts/" + (.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")),
+             # Since when it has been firing (status.stateSince), a time token the browser writes in the viewer's zone; absent when the Alert carries none.
+             sinceText: (if (.status.stateSince // "") != "" then "Firing since {moment:" + .status.stateSince + "}" else "" end),
+             sinceTextKey: (if (.status.stateSince // "") != "" then "app.incidents.awaiting.firing-since" else "" end),
+             sinceTextParams: { when: (if (.status.stateSince // "") != "" then "{moment:" + .status.stateSince + "}" else "" end) },
              detail: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "Metric · opens no incidents" else "Value · opens no incidents" end)
                                    else "Opens no incidents" end)
                    elif $c.status == "True" then "Incident not opened yet"
@@ -343,9 +347,9 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: ([ ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }), { key: "all", label: "All", labelKey: $stateKeys.all } ]
+        chips: ([ { key: "all", label: "All", labelKey: $stateKeys.all }, ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }) ]
                 | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })
-                # A state with no incident has no chip (it only lists nothing); the picked one stays so the filter is visible, and All always.
+                # A state with no incident has no chip (it only lists nothing); the picked one stays so the filter is visible, and All always, first as on the other pages.
                 | map(select(.count > 0 or .active or .label == "All"))),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,

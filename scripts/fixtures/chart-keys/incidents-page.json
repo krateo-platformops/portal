@@ -49,6 +49,7 @@
       "app.incidents.awaiting.detail-no-incidents",
       "app.incidents.awaiting.detail-not-opened",
       "app.incidents.awaiting.detail-value-no-incidents",
+      "app.incidents.awaiting.firing-since",
       "app.incidents.cards.opened-ago",
       "app.incidents.cards.opened-nth",
       "app.incidents.severity.critical",
@@ -198,8 +199,7 @@
       "axis.y.title": "app.incidents.chart.minutes"
     },
     "Listy/incidents-awaiting": {
-      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
-      "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
+      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-investigate"
     },
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"
