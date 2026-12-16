@@ -75,10 +75,17 @@
     ],
     "RESTAction/zendesk-requests": [
       "app.service-desk.cards.line",
+      "app.service-desk.cards.meta",
       "app.service-desk.chip-active.label",
       "app.service-desk.chip-all.label",
       "app.service-desk.chip-attention.label",
+      "app.service-desk.chip-closed.label",
+      "app.service-desk.chip-hold.label",
       "app.service-desk.chip-mine.label",
+      "app.service-desk.chip-new.label",
+      "app.service-desk.chip-open.label",
+      "app.service-desk.chip-pending.label",
+      "app.service-desk.chip-solved.label",
       "app.service-desk.kind-bug.label",
       "app.service-desk.kind-feature-request.label",
       "app.service-desk.kind-incident.label",
@@ -89,6 +96,16 @@
       "app.service-desk.priority-low.label",
       "app.service-desk.priority-normal.label",
       "app.service-desk.priority-urgent.label",
+      "app.service-desk.stats-active.caption",
+      "app.service-desk.stats-active.title",
+      "app.service-desk.stats-attention.caption",
+      "app.service-desk.stats-attention.title",
+      "app.service-desk.stats-opened.caption",
+      "app.service-desk.stats-opened.title",
+      "app.service-desk.stats-pending.caption",
+      "app.service-desk.stats-pending.title",
+      "app.service-desk.stats-solved.caption",
+      "app.service-desk.stats-solved.title",
       "app.service-desk.status-attention.label",
       "app.service-desk.status-closed.label",
       "app.service-desk.status-filed.label",
@@ -127,6 +144,11 @@
         "app.service-desk.request-stalled.title",
         "app.service-desk.request-unreachable.title"
       ]
+    },
+    "BarChart/service-desk-trend": {
+      "axis.y.title": "app.service-desk.trend.axis",
+      "legendLabels[0].label": "app.service-desk.stats-opened.title",
+      "legendLabels[1].label": "app.service-desk.stats-solved.title"
     },
     "Button/request-add-note": {
       "disabledReason": "app.service-desk.request-note.disabled-here",
@@ -168,6 +190,7 @@
       "title": "app.service-desk.cards.list"
     },
     "Card/service-desk-trend-card": {
+      "extra": "app.service-desk.stats-opened.caption",
       "title": "app.service-desk.cards.trend"
     },
     "Card/service-desk-waiting-card": {

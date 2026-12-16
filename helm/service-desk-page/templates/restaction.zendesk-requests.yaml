@@ -81,12 +81,12 @@ spec:
     def chips: [
       { key: "active", label: "Active", noun: "active requests", labelKey: "app.service-desk.chip-active.label" },
       { key: "all", label: "All", noun: "requests", labelKey: "app.service-desk.chip-all.label" },
-      { key: "new", label: "New", noun: "new requests", labelKey: statusKey("new") },
-      { key: "open", label: "Open", noun: "open requests", labelKey: statusKey("open") },
-      { key: "pending", label: "Pending", noun: "pending requests", labelKey: statusKey("pending") },
-      { key: "hold", label: "On-hold", noun: "requests on hold", labelKey: statusKey("hold") },
-      { key: "solved", label: "Solved", noun: "requests solved or closed in the range", labelKey: statusKey("solved") },
-      { key: "closed", label: "Closed", noun: "closed requests", labelKey: statusKey("closed") },
+      { key: "new", label: "New", noun: "new requests", labelKey: "app.service-desk.chip-new.label" },
+      { key: "open", label: "Open", noun: "open requests", labelKey: "app.service-desk.chip-open.label" },
+      { key: "pending", label: "Pending", noun: "pending requests", labelKey: "app.service-desk.chip-pending.label" },
+      { key: "hold", label: "On-hold", noun: "requests on hold", labelKey: "app.service-desk.chip-hold.label" },
+      { key: "solved", label: "Solved", noun: "requests solved or closed in the range", labelKey: "app.service-desk.chip-solved.label" },
+      { key: "closed", label: "Closed", noun: "closed requests", labelKey: "app.service-desk.chip-closed.label" },
       { key: "attention", label: "Need attention", noun: "requests that need attention", labelKey: "app.service-desk.chip-attention.label" },
       { key: "mine", label: "Mine", noun: "requests you raised", labelKey: "app.service-desk.chip-mine.label" } ];
     # A request with no Zendesk status yet (filing, refused, held, an unknown reason) is Active and
@@ -269,12 +269,12 @@ spec:
         # A state tile opens the list filtered to its state, by its chip's route (`href`, so it keeps
         # the range, the view and the search); Opened is a total in the range, not a state.
         stats: [
-          { title: "Active", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), tone: "active", key: "active" },
-          { title: "Pending", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", tone: "pending", key: "pending" },
-          { title: "Need attention", value: ($attention | tostring), caption: "refused, held or unknown", tone: "attention", key: "attention" },
-          { title: "Opened", value: ($openedIn | tostring), caption: ("in " + $rangeText), tone: "active", key: "" },
-          { title: "Solved", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), tone: "solved", key: "solved" } ]
-          | map({ title, value, caption, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) })
+          { title: "Active", titleKey: "app.service-desk.stats-active.title", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), captionKey: "app.service-desk.stats-active.caption", captionParams: { total: $total }, tone: "active", key: "active" },
+          { title: "Pending", titleKey: "app.service-desk.stats-pending.title", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", captionKey: "app.service-desk.stats-pending.caption", captionParams: {}, tone: "pending", key: "pending" },
+          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "refused, held or unknown", captionKey: "app.service-desk.stats-attention.caption", captionParams: {}, tone: "attention", key: "attention" },
+          { title: "Opened", titleKey: "app.service-desk.stats-opened.title", value: ($openedIn | tostring), caption: ("in " + $rangeText), captionKey: "app.service-desk.stats-opened.caption", captionParams: { range: $range }, tone: "active", key: "" },
+          { title: "Solved", titleKey: "app.service-desk.stats-solved.title", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), captionKey: "app.service-desk.stats-solved.caption", captionParams: { range: $range }, tone: "solved", key: "solved" } ]
+          | map({ title, titleKey, value, caption, captionKey, captionParams, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) })
           # Colour marks an exception (portal.tileDefs): Pending (waiting for a reply from someone
           # here) orange and Need attention red, highlighted above 0 only; Active, Opened and Solved
           # are neutral.
@@ -291,12 +291,14 @@ spec:
           {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page.
                It is one catalog message (app.service-desk.cards.line) over the kind and priority CODES, so each is worded in the viewer's language;
                the literal below is the fallback. The time is a token the browser writes. */}}
-          line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
+          line: (.kindText + " · " + .priorityText + " priority"),
           lineKey: "app.service-desk.cards.line",
-          lineParams: { kind: (.kind // ""), priority: (.priority // ""), kindText: .kindText, priorityText: .priorityText,
-                        hasNumber: (if .id != "" then "yes" else "no" end), number: .id,
-                        hasBy: (if .raisedBy != "" then "yes" else "no" end), by: .raisedBy,
-                        hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
+          lineParams: { kind: (.kind // ""), priority: (.priority // ""), kindText: .kindText, priorityText: .priorityText },
+          meta2: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),
+          meta2Key: "app.service-desk.cards.meta",
+          meta2Params: { hasNumber: (if .id != "" then "yes" else "no" end), number: .id,
+                         hasBy: (if .raisedBy != "" then "yes" else "no" end), by: .raisedBy,
+                         hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
           markIcon: (if .state | IN("refused", "stalled", "held", "other") then "fa-triangle-exclamation" else "" end),
           markTip: (if .state == "refused" then "Zendesk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
         byStatus: ([ $rows[] | .label ] | group_by(.) | map({ status: .[0], count: length }) | sort_by(-.count, .status)),

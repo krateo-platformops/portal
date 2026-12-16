@@ -255,7 +255,7 @@ ZD_WORDS = [('new', 'New', 'slate'), ('open', 'Open', 'slate'), ('pending', 'Pen
             ('hold', 'On-hold', 'orange'), ('solved', 'Solved', 'faint'), ('closed', 'Closed', 'faint')]
 
 
-def queue(chart, items=None, err=None, state=None, username='claude-user1@krateo.io'):
+def queue(chart, items=None, err=None, state=None, username='alex@example.com'):
     extras = {'username': username}
     if state is not None:
         extras['state'] = state
@@ -298,7 +298,7 @@ def check_state_mapping(chart):
 
 
 def mixed():
-    me = ('claude-user1-krateo.io', 'claude-user1@krateo.io')
+    me = ('alex-example.com', 'alex@example.com')
     return [
         zr('zr-filing', conditions=[], raised_by=me, created='2026-11-13T09:59:00Z'),
         zr('zr-new', conditions=FILED, zid=48236, zstatus='new', updated='2026-11-13T09:50:00Z'),
@@ -332,8 +332,8 @@ def check_chips(chart):
     expect(f, 'a status chip', [r['name'] for r in out['rows']], ['zr-pending'])
     out, _ = queue(chart, mixed(), state='mine')
     expect(f, 'Mine is every status the caller raised', [r['name'] for r in out['rows']], ['zr-filing', 'zr-open', 'zr-solved'])
-    expect(f, 'Raised by shows the identity verbatim', out['rows'][0]['raisedBy'], 'claude-user1@krateo.io')
-    out, _ = queue(chart, mixed(), state='mine', username='someone.else@krateo.io')
+    expect(f, 'Raised by shows the identity verbatim', out['rows'][0]['raisedBy'], 'alex@example.com')
+    out, _ = queue(chart, mixed(), state='mine', username='someone.else@example.com')
     expect(f, 'Mine for someone who raised nothing', (out['rows'], out['emptyTitle']), ([], 'You haven’t raised a request here.'))
     out, _ = queue(chart, mixed(), state='mine', username='')
     expect(f, 'Mine without an identity matches nothing (an unlabelled request is nobody\'s)', out['rows'], [])
@@ -354,7 +354,7 @@ def check_dashboard(chart):
     items = [
         zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1), priority='urgent'),
         zr('zr-pend', conditions=FILED, zid=102, zstatus='pending', created=ago(30), updated=ago(20), priority='high',
-           raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')),
+           raised_by=('alex-example.com', 'alex@example.com')),
         zr('zr-ref', conditions=DOCUMENTED_REASONS[3][2], created=ago(3), priority='normal'),
         zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', created=ago(24 * 9), updated=ago(5)),
         zr('zr-old', conditions=FILED, zid=104, zstatus='closed', created=ago(24 * 40), updated=ago(24 * 20)),
@@ -384,11 +384,11 @@ def check_dashboard(chart):
     ref = [o for o in items if o['metadata']['name'] == 'zr-ref'][0]
     three, _ = queue(chart, [dict(ref, metadata=dict(ref['metadata'], name=f'zr-ref{i}', uid=f'uid-ref{i}')) for i in range(3)])
     expect(f, 'Need attention at 3: red and highlighted', looks(three)[2], ('Need attention', '3', 'red', True))
-    out30, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '30d'})
+    out30, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'alex@example.com', 'range': '30d'})
     expect(f, '?range=30d widens Opened and Solved', [s_['value'] for s_ in out30['stats']][3:], ['4', '2'])
     expect(f, 'the trend: a point per day and series, the newest today',
            (len(out['trend']), sum(p_['v'] for p_ in out['trend'] if p_['series'] == 'Opened'), out['trendUnit']), (14, 3, 'day'))
-    out24, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '24h'})
+    out24, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'alex@example.com', 'range': '24h'})
     expect(f, '?range=24h: per hour', (len(out24['trend']), out24['trendUnit']), (48, 'hour'))
     for label, o, unit in (('7d', out, 'day'), ('24h', out24, 'hour')):
         bars = widget(chart, 'BarChart', 'service-desk-trend', o, ex, f'service-desk-trend ({label})')
@@ -412,7 +412,7 @@ def check_dashboard(chart):
            ('New', 'slate', 'Bug · Urgent priority', '#101', ''))
     expect(f, 'a refused request is marked and not in Zendesk yet', (cards[1]['markIcon'], cards[1]['foot'].split(' · ')[0]),
            ('fa-triangle-exclamation', 'not in Zendesk yet'))
-    expect(f, 'raised by, as recorded', 'raised by claude-user1@krateo.io' in cards[2]['foot'], True)
+    expect(f, 'raised by, as recorded', 'raised by alex@example.com' in cards[2]['foot'], True)
     outT, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'x', 'view': 'table'})
     exT = {'view': 'table'}
     expect(f, '?view=table: the table', ids(widget(chart, 'Card', 'service-desk-list-card', outT, exT, 'list card (table)')['items']),
@@ -527,15 +527,15 @@ def check_search(chart):
     f = []
     items = [zr('zr-new', conditions=FILED, zid=101, zstatus='new', priority='urgent'),
              zr('zr-pend', conditions=FILED, zid=102, zstatus='pending', subject='VPN access for the new office',
-                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')),
+                raised_by=('alex-example.com', 'alex@example.com')),
              zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', subject='VPN certificate expired')]
     ask = lambda st=None, q=None: resolve(chart, 'zendesk-requests', {'requests': {'items': items}},
-                                         dict({'username': 'claude-user1@krateo.io'}, **({'state': st} if st else {}), **({'q': q} if q is not None else {})))[0]
+                                         dict({'username': 'alex@example.com'}, **({'state': st} if st else {}), **({'q': q} if q is not None else {})))[0]
     out = ask(q=' vpn ')
     expect(f, 'subject, case-insensitive, trimmed; the chip still applies', (out['q'], [r['name'] for r in out['rows']]), ('vpn', ['zr-pend']))
     expect(f, 'the counts and figures follow it', (out['counts']['all'], out['counts']['active'], [s_['value'] for s_ in out['stats']][:3]),
            (2, 1, ['1', '1', '0']))
-    expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'claude-user1')['rows']]),
+    expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'alex')['rows']]),
            (['zr-new'], ['zr-pend']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2], ['/service-desk?q=vpn', '/service-desk?state=all&q=vpn'])
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
@@ -636,7 +636,7 @@ def configs(*pairs):
                       for ns, n in pairs]}
 
 
-def raise_ctx(chart, resp, username='claude-user1@krateo.io'):
+def raise_ctx(chart, resp, username='alex@example.com'):
     extras = {'username': username}
     out, _ = resolve(chart, 'request-raise-context', {'configs': resp}, extras)
     return out, extras
@@ -765,7 +765,7 @@ def check_generic_prefill(chart):
     f = []
     cfg = configs(('acme-retail', 'zendesk-acme'))
     def ctx(**extras):
-        ex = dict({'username': 'claude-user1@krateo.io'}, **extras)
+        ex = dict({'username': 'alex@example.com'}, **extras)
         return resolve(chart, 'request-raise-context', {'configs': cfg}, ex)[0], ex
     out, ex = ctx(subject='Request audit read access', body='I need audit read in namespace team-a.\nThanks')
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (prefilled)')
@@ -781,6 +781,11 @@ def check_generic_prefill(chart):
     expect(f, 'blank values pre-fill nothing', widget(chart, 'Form', 'request-new', out, ex, 'form (blank)')['initialValues'], {})
     # Pre-filled text is only DISPLAYED: the one action is the Submit button, and what it sends is read from the form
     # as submitted (`.json`), never from the page's initialValues or the address.
+    out, ex = ctx(subject='<b>bold</b> {moment:2026-01-01T00:00:00Z}', body='<img src=x onerror=alert(1)> {ago:2026-01-01T00:00:00Z}')
+    ivm = widget(chart, 'Form', 'request-new', out, ex, 'form (markup and tokens)')['initialValues']
+    expect(f, 'prefill: markup and a time token stay text, verbatim (an input draws its value as text)', ivm,
+           {'subject': '<b>bold</b> {moment:2026-01-01T00:00:00Z}', 'description': '<img src=x onerror=alert(1)> {ago:2026-01-01T00:00:00Z}'})
+    expect(f, 'prefill: none of it is in any request payload', ('moment:' in json.dumps(widget(chart, 'Form', 'request-new', out, ex, 'form (markup, payload)')['actions']), 'onerror' in json.dumps(widget(chart, 'Form', 'request-new', out, ex, 'form (markup, payload)')['actions'])), (False, False))
     out, ex = ctx(subject='MARKER-SUBJECT', body='MARKER-BODY')
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (prefill is not sent)')
     acts = form['actions']['rest']
@@ -796,14 +801,20 @@ def check_generic_prefill(chart):
 
 def check_empty_keys(chart):
     f = []
-    cases = [('invalid', {'state': 'bogus'}, mixed()), ('mine', {'state': 'mine', 'username': 'nobody@example.test'}, mixed()),
+    cases = [('invalid', {'state': 'bogus'}, mixed()), ('mine', {'state': 'mine', 'username': 'nobody@example.com'}, mixed()),
              ('attention', {'state': 'attention'}, [zr('zr-ok', conditions=FILED, zid=1, zstatus='open')])]
     for kind, ex, items in cases:
-        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'claude-user1@krateo.io'))
+        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'alex@example.com'))
         res = widget(chart, 'Result', 'service-desk-empty', out, extras, f'empty ({kind})')
         expect(f, f'{kind}: the sentence is named by key', (out['emptyKind'], res['titleKey'].startswith('app.service-desk.empty-')), (kind, True))
     out, extras = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
     res = widget(chart, 'Result', 'service-desk-empty', out, extras, 'empty (active, one solved)')
+    qo, _qx = queue(chart, mixed())
+    expect(f, 'the tiles are named by key, with the range as a code', ([x['titleKey'] for x in qo['stats']], qo['stats'][3]['captionParams']),
+           (['app.service-desk.stats-active.title', 'app.service-desk.stats-pending.title', 'app.service-desk.stats-attention.title', 'app.service-desk.stats-opened.title', 'app.service-desk.stats-solved.title'], {'range': qo['range']}))
+    expect(f, 'the status filters are plural, apart from a row\'s own status word', ([c['labelKey'] for c in qo['chips']][2:4], qo['rows'][0]['labelKey'].startswith('app.service-desk.status-')),
+           (['app.service-desk.chip-new.label', 'app.service-desk.chip-open.label'], True))
+    expect(f, 'a card says kind and priority, and number, who and when, in two lines', ([qo['cards'][0]['lineKey'], qo['cards'][0]['meta2Key']]), ['app.service-desk.cards.line', 'app.service-desk.cards.meta'])
     expect(f, 'active empty with one request: its own body', (out['emptyKind'], res['subTitleKey']), ('active-one', 'app.service-desk.empty-active.body-one'))
     return f
 
@@ -821,14 +832,14 @@ def check_form_submit(chart):
            (form.get('initialValues'), form['buttonConfig']['secondary']['navigateTo']), ({}, '/service-desk'))
     body = frontend_body(form, values)
     name = body['metadata'].get('name', '')
-    expect(f, 'name scheme', bool(re.fullmatch(r'zr-claude-user1-krateo-io-[0-9]{9,}', name)), True)
+    expect(f, 'name scheme', bool(re.fullmatch(r'zr-alex-example-com-[0-9]{9,}', name)), True)
     expect(f, 'krateo_reference is the same name', body['spec'].get('krateo_reference'), name)
     expect(f, 'created in the configuration\'s namespace', body['metadata'].get('namespace'), 'acme-retail')
     expect(f, 'configurationRef', body['spec'].get('configurationRef'), {'name': 'zendesk-acme', 'namespace': 'acme-retail'})
     expect(f, 'the fields the person typed', {k: body['spec'].get(k) for k in values}, values)
     expect(f, 'raised-by label (a slug) and annotation (verbatim)',
            (body['metadata'].get('labels'), body['metadata'].get('annotations')),
-           ({'krateo.io/raised-by': 'claude-user1-krateo.io'}, {'krateo.io/raised-by': 'claude-user1@krateo.io'}))
+           ({'krateo.io/raised-by': 'alex-example.com'}, {'krateo.io/raised-by': 'alex@example.com'}))
     expect(f, 'the kind', (body.get('apiVersion'), body.get('kind')), (ZAPI, 'ZendeskRequest'))
     ref = create_ref(chart, out, ex)
     expect(f, 'the POST collection', (ref['apiVersion'], ref['resource'], ref['verb'], ref['id']), (ZAPI, 'zendeskrequests', 'POST', 'create-request'))
@@ -864,7 +875,7 @@ def check_request_page(chart):
     f = []
     html = 'https://acme-retail.zendesk.com/hc/requests/48213'
     obj = zr('zr-a', conditions=FILED, zid=48213, zstatus='open', priority='high', subject='Composition authn-crd shows children pending',
-             updated='2026-11-13T11:20:00Z', html_url=html, raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'))
+             updated='2026-11-13T11:20:00Z', html_url=html, raised_by=('alex-example.com', 'alex@example.com'))
     d, ex, _ = detail(chart, obj)
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filed)')
     expect(f, 'filed: sections', ids(root['items']),
@@ -877,7 +888,7 @@ def check_request_page(chart):
     expect(f, 'facts, in the decided order', [(i['label'], i['value']) for i in facts], [
         ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
         ('Created', '2026-11-13T09:32:00Z'), ('Updated', '2026-11-13T11:20:00Z'), ('Organisation', 'acme-retail'),
-        ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
+        ('Raised by', 'alex@example.com'), ('Portal reference', 'zr-a')])
     expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference', 'request-add-note'])
     replies = chart.get('Paragraph', 'request-replies-text')['spec']['widgetData']['text']
     expect(f, 'replies are a later version, said once', replies, 'Replies cannot be read or sent from here yet. Agents answer in Zendesk.')
@@ -909,7 +920,7 @@ def check_request_page(chart):
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
     # Pending: Zendesk's word, who it waits for, and that replies cannot be sent from here.
     d, ex, _ = detail(chart, zr('zr-p', conditions=FILED, zid=4821, zstatus='pending', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z',
-                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')), name='zr-p')
+                                raised_by=('alex-example.com', 'alex@example.com')), name='zr-p')
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
     expect(f, 'pending: who it waits for, replies cannot be sent', (d['alert']['title'], 'support account' in d['alert']['description'], 'cannot be read or sent' in d['alert']['description'], al['titleKey']),
            ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request-pending.title'))

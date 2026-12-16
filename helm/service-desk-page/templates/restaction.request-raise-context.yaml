@@ -168,7 +168,7 @@ spec:
                             description: "One line that says what the problem is. It’s the title in the list and in Zendesk.", descriptionKey: "app.service-desk.raise-subject.description" }),
          field("description"; { type: "string", title: "Description", titleKey: "app.service-desk.raise-description.title", minLength: 1,
                                 description: "What happened, or what you need. Include names, namespaces and any error text.", descriptionKey: "app.service-desk.raise-description.description" }),
-         field("kind"; { type: "string", title: "What kind of request is this?", titleKey: "app.service-desk.raise-kind.title",
+         field("kind"; { type: "string", title: "Request type", titleKey: "app.service-desk.raise-kind.title",
                          enum: ["Bug", "FeatureRequest"],
                          oneOf: [ { const: "Bug", title: "Something is broken", titleKey: "app.service-desk.raise-kind-bug.title" },
                                   { const: "FeatureRequest", title: "A feature or change I’d like", titleKey: "app.service-desk.raise-kind-feature.title" } ] }),
