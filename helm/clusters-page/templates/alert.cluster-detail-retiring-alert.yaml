@@ -13,17 +13,26 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Retiring
+    titleKey: app.clusters.alert.retiring-title
+    description: This cluster is being removed from the registry.
+    descriptionKey: app.clusters.alert.retiring-description
     type: warning
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .retiringAlert.type // "warning" }'
-    - forPath: title
-      expression: '${ if (.retiringAlert.title // "") != "" then .retiringAlert.title else "Retiring" end }'
-    - forPath: description
-      expression: '${ .retiringAlert.description // "" }'
+    - forPath: titleKey
+      expression: '${ if (.retiringAlert.titleKey // "") != "" then .retiringAlert.titleKey else "app.clusters.alert.retiring-title" end }'
+    - forPath: titleParams
+      expression: '${ .retiringAlert.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.retiringAlert.descriptionKey // "") != "" then .retiringAlert.descriptionKey else "app.clusters.alert.retiring-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .retiringAlert.descriptionParams // {} }'
     - forPath: rows
       expression: '${ .retiringAlert.rows // [] }'
+    - forPath: rowItems
+      expression: '${ .retiringAlert.rowItems // [] }'
     - forPath: details
       expression: '${ .retiringAlert.details // "" }'
     - forPath: tag

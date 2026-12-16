@@ -23,6 +23,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     layout: vertical
+    title: Retire cluster
+    titleKey: app.clusters.retire.title
     submitActionId: retire
     schema: {}
     buttonConfig:
@@ -42,10 +44,13 @@ spec:
           successMessageKey: app.clusters.retire.success
           onSuccessNavigateTo: /clusters
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .retire.title // "Retire cluster" }'
+    - forPath: titleKey
+      expression: '${ if (.retire.titleKey // "") != "" then .retire.titleKey else "app.clusters.retire.title" end }'
+    - forPath: titleParams
+      expression: '${ .retire.titleParams // {} }'
+    {{/* A notice with `paragraphs` (catalog messages) drops its plain `description` lines; the RA keeps both so a reader of the RA sees the English. */}}
     - forPath: notices
-      expression: '${ .retire.notices // [] }'
+      expression: '${ [ (.retire.notices // [])[] | if has("paragraphs") then del(.description) else . end ] }'
     - forPath: schema
       expression: '${ .retire.schema // { type: "object", properties: {} } }'
     - forPath: submitDisabled
@@ -55,7 +60,7 @@ spec:
     - forPath: actions.rest[0].payload
       expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
     - forPath: actions.rest[0].confirmation
-      expression: '${ { title: ("Retire " + .name + "?"), message: "This removes the cluster from the registry. Nothing else is deleted: no blueprint, no composition, and not the kubeconfig Secret.", okLabel: "Retire cluster" } }'
+      expression: '${ { title: ("Retire " + .name + "?"), titleKey: "app.clusters.retire.confirm-title", titleParams: { name: .name }, message: "This removes the cluster from the registry. Nothing else is deleted: no blueprint, no composition, and not the kubeconfig Secret.", messageKey: "app.clusters.retire.confirm-message", okLabel: "Retire cluster", okLabelKey: "app.clusters.retire.submit" } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

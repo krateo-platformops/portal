@@ -19,11 +19,12 @@ spec:
       {{ include "clusters.secretCommand" . | indent 6 | trim }}
       ```
 
-      **2.** The cluster runs Kubernetes 1.36 or later.
+      **2.** The cluster runs Kubernetes {{ include "portal.targetFloorLabel" . }} or later.
 
       **3.** Register it. The cluster’s own page shows the first probe.
     markdownKey: app.clusters.empty.steps
     markdownParams:
+      floor: {{ include "portal.targetFloorLabel" . | quote }}
       command: {{ include "clusters.secretCommand" . | quote }}
   resourcesRefs:
     items: []

@@ -33,8 +33,6 @@ spec:
       secondaryText: '{stateLabel}'
       secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
-      subSecondaryText: '{fix}'
-      subSecondaryTextKeyField: fixKey
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .prerequisites // [] }'

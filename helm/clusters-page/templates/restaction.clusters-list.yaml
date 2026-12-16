@@ -267,7 +267,7 @@ spec:
         # WHY, one short label and, when there is more to say, the full text for the tooltip. A
         # healthy cluster says when it was last probed, or that it is below the floor (a tag).
         | (if $health == "healthy" then
-             (if $below then { label: "Below 1.36", tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below 1.36, the version a remote target needs.") end) }
+             (if $below then { label: ("Below " + targetFloor.label), tag: true, color: "orange", text: (if $msg != "" then $msg else ("Kubernetes " + $version + " is below " + targetFloor.label + ", the version a remote target needs.") end) }
               elif ($t.reason // "") == "TargetIsHub" then { label: "This platform's own cluster", tag: true, color: "orange", text: ((($t.reason // "") | reasonLabel) + (if $msg != "" then ". " + $msg else "" end)) }
               elif ($probed | epoch) != null then { label: ("Probed {ago:" + $probed + "}"), at: $probed, tag: false, color: "", text: "" }
               else { label: "Healthy", tag: false, color: "", text: "" } end)
@@ -283,7 +283,7 @@ spec:
         | { name: $name,
             namespace: $t.namespace,
             health: $health,
-            healthLabel: (if $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
+            healthLabel: (if $health == "healthy" then (if $below then ("Below " + targetFloor.label) else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
             healthPercent: (if $health == "healthy" then 100 elif $health == "failed" then 20 else 50 end),
             healthColor: (if $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
             rank: (if $health == "failed" then 0 elif $health == "unknown" then 1 else 2 end),
