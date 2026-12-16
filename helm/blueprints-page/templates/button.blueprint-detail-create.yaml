@@ -19,6 +19,7 @@ spec:
     {{/* The full label since 2026-12-10, as on the Blueprints cards: a bare "Create" on a */}}
     {{/* blueprint's page read as "create a blueprint". */}}
     label: Create composition
+    labelKey: app.blueprints.detail.create-composition
     icon: fa-plus
     type: primary
     size: middle

@@ -104,10 +104,10 @@ spec:
           resourceRefId: create-agent
           headers:
             - 'Content-Type: application/json'
-          {{/* Back to the inventory: there is no /agents/{namespace}/{name} detail route yet, and a */}}
-          {{/* redirect to a route the Menu does not serve is a dead end. Swap this for the detail */}}
-          {{/* path when that slice lands. */}}
-          onSuccessNavigateTo: /agents
+          {{/* Land on the new agent's own page, not the inventory: that page carries the registration journey */}}
+          {{/* (what happens next and who does it), which is what a person who has just pressed Create needs. The */}}
+          {{/* URL is built from the submitted object, the same way form.register-cluster does for /clusters. */}}
+          onSuccessNavigateTo: '${ "/agents/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Agent created. Nobody can call it until a platform admin registers it at the gateway.
           successMessageKey: app.agents.create.created
           errorMessage: Agent not created — an agent with that name may already exist in that namespace (409), or you may not hold create on agents.kagent.dev there.

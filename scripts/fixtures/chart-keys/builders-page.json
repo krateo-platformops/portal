@@ -25,6 +25,9 @@
       "headerLeft": "app.builders.drafts.subtitle",
       "title": "app.builders.drafts.title"
     },
+    "Card/blueprint-builder-good-card": {
+      "title": "app.builders.good.title"
+    },
     "Card/builder-change-requests-card": {
       "title": "app.builders.changes.title"
     },
@@ -155,6 +158,18 @@
     },
     "Paragraph/blueprint-builder-deliverables-note": {
       "text": "app.builders.blueprint.deliverables-note"
+    },
+    "Paragraph/blueprint-builder-good-contract": {
+      "text": "app.builders.good.contract"
+    },
+    "Paragraph/blueprint-builder-good-outcome": {
+      "text": "app.builders.good.outcome"
+    },
+    "Paragraph/blueprint-builder-good-prereq": {
+      "text": "app.builders.good.prereq"
+    },
+    "Paragraph/blueprint-builder-good-ready": {
+      "text": "app.builders.good.ready"
     },
     "Paragraph/blueprint-builder-published-label": {
       "text": "app.builders.drafts.published-label"

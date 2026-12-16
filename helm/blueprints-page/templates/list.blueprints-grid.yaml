@@ -55,7 +55,7 @@ spec:
       {{/* "Create composition" — a footer action button that opens step 2 of the wizard for THIS */}}
       {{/* blueprint (/compositions/new/{ns}/{name}; its Cancel comes back here through ?from). */}}
       {{/* The full label since 2026-12-10: on a blueprint card a bare "Create" read as "create a */}}
-      {{/* blueprint". The labelKey went with it: the catalog's entry translates "Create". */}}
+      {{/* blueprint". Its catalog key is the detail page's, app.blueprints.detail.create-composition. */}}
       {{/* blueprint. Labelled "Create" (not "Configure") to match the detail page's verb and */}}
       {{/* telegraph that it provisions an instance, not a settings page (CTA-audit B1). */}}
       {{/* PRIMARY (2026-12-04, reverting UX review round 3's secondary): Create is the card's one */}}
@@ -63,8 +63,62 @@ spec:
       rowActions:
         - actionId: configure
           label: Create composition
+          labelKey: app.blueprints.detail.create-composition
           icon: fa-plus
           type: primary
+          visibleWhenKey: creatable
+        {{/* A blueprint that is not Ready cannot create anything yet (BP-1, approved board): the primary Create is replaced, on that tile only,
+             by a disabled "Not ready" with its reason, so a click that would fail is not offered. The reason follows the Ready reason CODE (a closed vocabulary
+             core-provider publishes) through one action per class, each with its own catalog key, so it reads in the viewer's language; any other code keeps the
+             general sentence. The status mark's tooltip still carries core-provider's own words. */}}
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrChart
+          disabledWhenKey: nrChart
+          disabledReason: The platform could not load this blueprint's chart, so nothing can be created from it yet. Open it to see why.
+          disabledReasonKey: app.blueprints.notready.reason-chart
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrController
+          disabledWhenKey: nrController
+          disabledReason: This blueprint's controller is not running, so nothing can be created from it yet. Open it to see why.
+          disabledReasonKey: app.blueprints.notready.reason-controller
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrInstalling
+          disabledWhenKey: nrInstalling
+          disabledReason: This blueprint is still being set up. It can be used once it reports Ready.
+          disabledReasonKey: app.blueprints.notready.reason-installing
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrUnobserved
+          disabledWhenKey: nrUnobserved
+          disabledReason: The platform has not assessed this blueprint since its last change. Try again in a moment.
+          disabledReasonKey: app.blueprints.notready.reason-unobserved
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrPaused
+          disabledWhenKey: nrPaused
+          disabledReason: This blueprint is paused, so nothing can be created from it until it is resumed.
+          disabledReasonKey: app.blueprints.notready.reason-paused
+        - actionId: configure
+          label: Not ready
+          labelKey: app.blueprints.notready.label
+          type: default
+          visibleWhenKey: nrOther
+          disabledWhenKey: nrOther
+          disabledReason: This blueprint is not ready, so nothing can be created from it yet. Open it to see why.
+          disabledReasonKey: app.blueprints.notready.reason
       {{/* The tile, tag included, is tinted by tier (2026-12-04, back from BP-3's one neutral gray): */}}
       {{/* platform amber, observability cyan. An ordinary blueprint is the page's own subject, so it is neutral and */}}
       {{/* carries no tag: a "blueprint" tag on a page that lists only blueprints says nothing, and its magenta on the */}}
@@ -91,6 +145,6 @@ spec:
           path: /compositions/new/${namespace}/${name}?from=%2Fblueprints
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ (.contractActive // false) as $cf | [ .cards[] | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
+      expression: '${ (.contractActive // false) as $cf | [ .cards[] | (.readyCode // "") as $rc | ((.readyCodeStatus // "") == "False") as $rf | (((["ChartUnreadable","RemoteChartUnreachable","ChartDigestMismatch","ChartVersionMismatch","ChartDigestNotEnforceable","ValuesSchemaMissing","SchemaDefaultContradiction","DerivedNameTooLong"] | index($rc)) != null) and $rf) as $nrc | (((["ControllerRolloutFailed","ControllerNotRunning","Unavailable","ScaledToZeroUndeclared"] | index($rc)) != null) and $rf) as $nrk | (.readyState != "ready") as $nr | { name: .metadata.name, namespace: .metadata.namespace, version: .version, tier: (.tier // "blueprint"), tag: (if (.stage // "") != "" and $cf then .stage elif (.tier // "blueprint") == "blueprint" then "" else .tier end), readyIcon: .readyIcon, readyColor: .readyColor, readyReason: .readyReason, creatable: (if .readyState == "ready" then "true" else "false" end), notCreatable: (if .readyState == "ready" then "false" else "true" end), nrChart: (if $nr and $nrc then "true" else "false" end), nrController: (if $nr and ($nrc | not) and $nrk then "true" else "false" end), nrInstalling: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "installing" then "true" else "false" end), nrUnobserved: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "unobserved" then "true" else "false" end), nrPaused: (if $nr and ($nrc | not) and ($nrk | not) and .readyState == "paused" then "true" else "false" end), nrOther: (if $nr and ($nrc | not) and ($nrk | not) and (.readyState | IN("installing","unobserved","paused") | not) then "true" else "false" end), desc: ((.provisions // "") as $p | if $p != "" then ("provisions · " + $p) else .chart end) } ] }'
   resourcesRefs:
     items: []

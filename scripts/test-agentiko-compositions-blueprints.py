@@ -346,7 +346,7 @@ check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
       [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', '')])
 # 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
 check('blueprints grid: Create is a primary button',
-      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create composition', 'primary')])
+      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create composition', 'primary')] + [('Not ready', 'default')] * 6)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']
@@ -454,9 +454,9 @@ _, prompt = ask(run_cat(source='blueprint', category='database')['askHref'])
 check('marketplace: filtered -> counts what is shown', prompt.split(' What should')[0],
       "Help me choose from the Marketplace: this view (blueprints only; category Database) shows 1 of the catalog's 4 charts "
       "(1 blueprints, 0 operators); 1 is installed here, and 1 of those is not at the catalog's latest version (redis 1.1.0 → 1.2.0).")
-href, prompt = ask(run_cat(keyword='queue')['askHref'])
-check('marketplace: a keyword -> kept, and said', (href, prompt.split(' shows')[0]),
-      ('/marketplace?keyword=queue', 'Help me choose from the Marketplace: this view (keyword queue)'))
+href, prompt = ask(run_cat(category='queue')['askHref'])
+check('marketplace: an old ?category=<keyword> -> the search, kept and said', (href, prompt.split(' shows')[0]),
+      ('/marketplace?q=queue', 'Help me choose from the Marketplace: this view (matching "queue")'))
 _, prompt = ask(run_cat(catalog=None, operators=None, catalogError=[{'message': 'dial tcp: i/o timeout'}],
                         operatorsError='503 Service Unavailable')['askHref'])
 check('marketplace: index unreadable -> asks about it, never "offers 0 charts"', prompt,
@@ -635,11 +635,7 @@ def filters_checks():
     check('filters: category chips by catalog count, "Any category" first, none for a chart with none',
           chips(out, 'categoryFacets'), [('Any category', None, True), ('Database', 3, False), ('Network', 2, False),
                                          ('Compute', 1, False), ('Security', 1, False), ('Storage', 1, False)])
-    check('filters: aws (6) and ack (5) pick different charts, so two options',
-          [(o['value'], o['label'], o['count']) for o in out.get('keywordOptions', [])], [('aws', 'aws', 6), ('ack', 'ack', 5)])
-    merged = fx(catalog={'entries': {k: v for k, v in FX['entries'].items() if k != 'aws-dns'}})
-    check('filters: keywords that pick the same charts are one option', [(o['value'], o['label'], o['count']) for o in merged.get('keywordOptions', [])],
-          [('aws', 'aws · ack', 5)])
+    check('filters: no keyword filter, no keyword options', ('keywordOptions' in out, 'selectedKeyword' in out), (False, False))
     out = fx(category='database', source='blueprint')
     check('filters: ?category=database&source=blueprint -> the blueprints of that category', sorted(c['name'] for c in out['cards']), ['aws-rds', 'pg'])
     check('filters: a type chip counts under the category, not under its own type', chips(out, 'sources'),
@@ -651,17 +647,15 @@ def filters_checks():
           qs_of(next(c['route'] for c in out['categoryFacets'] if c['label'] == 'Network')), ('/marketplace', ['category=network', 'source=blueprint']))
     check('filters: "Any category" drops the category only', qs_of(out['categoryFacets'][0]['route']), ('/marketplace', ['source=blueprint']))
     check('filters: a type chip keeps the category', qs_of(out['sources'][2]['route']), ('/marketplace', ['category=database', 'source=operator']))
-    out = fx(keyword='ack', q='ACK s3')
-    check('filters: ?keyword= and ?q= together', [c['name'] for c in out['cards']], ['aws-s3'])
-    check('filters: routes keep keyword and the @uri-encoded q', qs_of(out['sources'][1]['route']), ('/marketplace', ['keyword=ack', 'q=ACK%20s3', 'source=blueprint']))
-    check('filters: a keyword option counts under the other filters, not its own', [(o['value'], o['count']) for o in out.get('keywordOptions', [])], [('aws', 1), ('ack', 1)])
+    out = fx(q='ACK s3')
+    check('filters: ?q= searches the keywords too', [c['name'] for c in out['cards']], ['aws-s3'])
+    check('filters: routes keep the @uri-encoded q', qs_of(out['sources'][1]['route']), ('/marketplace', ['q=ACK%20s3', 'source=blueprint']))
+    check('filters: ?keyword= is ignored', len(fx(keyword='ack')['cards']), len(fx()['cards']))
     old = fx(category='ack')
-    check('filters: an old ?category=<keyword> link filters by that keyword', (len(old['cards']), old['selectedKeyword'], old['selectedCategory']), (5, 'ack', 'all'))
-    check('filters: and its links say keyword=', qs_of(old['sources'][1]['route']), ('/marketplace', ['keyword=ack', 'source=blueprint']))
+    check('filters: an old ?category=<keyword> link is the search for it', (len(old['cards']), old['selectedCategory']), (len(fx(q='ack')['cards']), 'all'))
+    check('filters: and its links say q=', qs_of(old['sources'][1]['route']), ('/marketplace', ['q=ack', 'source=blueprint']))
+    check('filters: an explicit ?q= wins over an old ?category=<keyword>', [c['name'] for c in fx(category='ack', q='ACK s3')['cards']], ['aws-s3'])
     check('filters: ?category= in any case', fx(category='Database')['selectedCategory'], 'database')
-    check('filters: ?keyword= wins over an old ?category=<keyword>', fx(category='rds', keyword='ack')['selectedKeyword'], 'ack')
-    check('filters: an option with no card in view is left out, the selected one kept',
-          [(o['value'], o['count']) for o in fx(keyword='ack', source='operator').get('keywordOptions', [])], [('ack', 0)])
     check('filters: no category at all -> no category row', fx(catalog={'entries': {'plain': FX['entries']['plain']}}, operators=None)['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     check('filters: the old keyword chips are gone', 'categories' in fx(), False)
@@ -672,7 +666,8 @@ def filters_checks():
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the toolbar, filters left and search right',
           [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
-    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips', 'marketplace-keyword'])
+    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-source-toggle', 'marketplace-category-chips'])
+    check('filters: no Keyword select', [d['metadata']['name'] for d in mpage if d.get('kind') == 'Select'], [])
     check('filters: no order select', [d['metadata']['name'] for d in mpage if d.get('kind') == 'Select' and d['spec']['widgetData'].get('queryParam') == 'sort'], [])
     header = named(mpage, 'PageHeader', 'marketplace-page-header')['spec']
     check('filters: no count beside the title', [t['forPath'] for t in header.get('widgetDataTemplate') or [] if t['forPath'] in ('counter', 'counterLabel')], [])
@@ -682,15 +677,12 @@ def filters_checks():
           ('{categoryKey}', ['application', 'compute', 'database', 'network', 'observability', 'security', 'storage'], 'gray', False))
     rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
     check('grid: each row carries its category key', all(r.get('categoryKey') == c.get('categoryKey', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
-    kw_sel = named(mpage, 'Select', 'marketplace-keyword')
-    check('filters: Keyword writes ?keyword=', kw_sel['spec']['widgetData']['queryParam'], 'keyword')
-    check('filters: Keyword options carry the count', jq(expr_of(kw_sel, 'options'), fx()), [{'value': 'aws', 'label': 'aws', 'count': 6}, {'value': 'ack', 'label': 'ack', 'count': 5}])
     check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])
     check('filters: every widget over the catalog partitions by every filter',
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
-          {n: ['category', 'keyword', 'q', 'sort', 'source'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-source-toggle',
-                                                                     'marketplace-keyword', 'marketplace-page-header', 'marketplace-ask-agentiko')})
+          {n: ['category', 'q', 'sort', 'source'] for n in ('marketplace-grid', 'marketplace-category-chips', 'marketplace-source-toggle',
+                                                           'marketplace-page-header', 'marketplace-ask-agentiko')})
 
 
 # Run as one unit: on code without the filters a missing key is one failure, not a traceback.
