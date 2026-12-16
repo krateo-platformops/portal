@@ -155,7 +155,7 @@ spec:
             titleKey: app.settings.users.disable-confirm-title
             titleParams:
               user: ${user}
-            message: "{user} can no longer start a new session. Sessions that are already open keep working until they expire. The password and the access grants are kept, and you can turn sign-in back on."
+            message: "{user} can no longer start a new session. Sessions and kubeconfigs already issued keep working until they expire. The password and the access grants are kept, and you can turn sign-in back on."
             messageKey: app.settings.users.disable-confirm-message
             messageParams:
               user: ${user}
