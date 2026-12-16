@@ -106,10 +106,10 @@ spec:
          table kept the User column and pushed the rest out of sight. A floor keeps each column readable and
          lets the others flex, so a phone shows the User column and at least one more, and the rest scroll in. */}}
     {{/* PLAIN COLUMNS (SET-5): the person (display name, username beneath), their groups as pills, how they sign
-         in, and how many access grants they hold. "Source" ("User CR", "Grant") and "Managed grants" were the
+         in (a person with a User CR: Local account; one with only a Grant: LDAP or Single sign-on from their latest sign-in record, External identity when there is none), and how many access grants they hold. "Source" ("User CR", "Grant") and "Managed grants" were the
          RESTAction's vocabulary; an administrator reads "Local account" and "Access grants". "Last sign-in" is the
          latest successful sign-in from the audit record (authn#203), shown to platform admins only: a time as how
-         long ago (hover for the date), "None in the last year" when the record has none (it is kept 365 days), and an
+         long ago (hover for the date), "No sign-in recorded" when the record has none (authn writes it only since 0.42.0 and the audit record keeps it up to a year, so absence proves nothing: the tooltip says so), and an
          empty cell when it could not be read (the audit pipeline is off, or the caller is not an admin). The
          `user` cell (the username) is not a column: the row actions and the row click read it. */}}
     - valueKey: person
@@ -274,9 +274,11 @@ spec:
            else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
           (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
            elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
-           else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"} end),
+           elif (.signInMethod // "") == "ldap" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"LDAP",stringValueKey:"app.settings.users.signin-ldap"}
+           elif (.signInMethod // "") == "sso" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"}
+           else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"External identity",stringValueKey:"app.settings.users.signin-external"} end),
           (if (.lastSignin // "hidden") == "hidden" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:""}
-           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"None in the last year",stringValueKey:"app.settings.users.last-signin-none"}
+           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"No sign-in recorded",stringValueKey:"app.settings.users.last-signin-none",tooltip:"The audit record keeps sign-ins for up to a year.",tooltipKey:"app.settings.users.last-signin-none-tooltip"}
            else {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",format:"ago",stringValue:.lastSignin} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},

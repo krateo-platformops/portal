@@ -22,7 +22,10 @@
     "Table/settings-users dataSource": [
       "app.settings.users.disabled-tag",
       "app.settings.users.last-signin-none",
+      "app.settings.users.last-signin-none-tooltip",
       "app.settings.users.only-sign-in",
+      "app.settings.users.signin-external",
+      "app.settings.users.signin-ldap",
       "app.settings.users.signin-local",
       "app.settings.users.signin-sso"
     ]
