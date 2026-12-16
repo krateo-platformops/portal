@@ -408,7 +408,7 @@ spec:
                              elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
                              elif $gate == "none" then { type: "warning", text: "Approve is not available yet. This blueprint has no passing sandbox test." }
                              else null end),
-                     beside: (if $unmet != null then $unmet.reason elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
+                     beside: (if $unmet != null then "" elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
                      toSandbox: ($gate == "none" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed"),
                      primary: ($gate == "older" or $gate == "contractNever" or $gate == "contractFailed") },
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },

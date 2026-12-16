@@ -35,6 +35,9 @@ spec:
       primary:
         label: Approve
         labelKey: app.blueprint-onboarding.approve.title
+      {{/* The form has no field, so there is nothing to reset: no Reset beside Approve. */}}
+      secondary:
+        hidden: true
     stringSchema: '{"type":"object","properties":{}}'
     actions:
       rest:
