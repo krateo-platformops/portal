@@ -53,10 +53,6 @@ spec:
           pending: blue
           healthy: green
         default: gray
-      status:
-        icon: '{statusIcon}'
-        color: '{statusColor}'
-        tooltip: '{statusTooltip}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

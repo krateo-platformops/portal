@@ -184,7 +184,7 @@ spec:
                     end),
            detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-detail.30d" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end),
-                           errors: (($row.sli_errors | num // 0) | commas), calls: (($row.calls | num // 0) | commas),
+                           errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn1h[$c.key] != null then (($burn1h[$c.key] * 10 | round) / 10 | tostring) else "none" end),
                            hot: (if $burn1h[$c.key] != null and $burn1h[$c.key] > 14.4 then "yes" else "no" end) },
            burning: ($burn1h[$c.key] != null and $burn1h[$c.key] > 14.4)} ] as $avail30
@@ -202,10 +202,10 @@ spec:
                     end),
            detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-detail.range" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end), range: $r,
-                           errors: (($row.sli_errors | num // 0) | commas), calls: (($row.calls | num // 0) | commas),
+                           errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn[$c.key] != null then (($burn[$c.key] * 100 | round) / 100 | tostring) else "none" end),
                            fetch: (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then "some" else "none" end),
-                           ffailed: (($f.failed | num // 0) | commas), ftotal: (($f.fetches | num // 0) | commas) }} ] as $availRange
+                           ffailed: ($f.failed | num // 0 | round), ftotal: ($f.fetches | num // 0 | round) }} ] as $availRange
     | (if $mode == "range" then $availRange else $avail30 end) as $avail
     | (if failed("apiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", n: 0} else latency(.apiLat // []; 500) end) as $api
     | [ {key: "krateo.page.load", label: "UI · page load"}, {key: "krateo.composition.open", label: "UI · open a composition"},

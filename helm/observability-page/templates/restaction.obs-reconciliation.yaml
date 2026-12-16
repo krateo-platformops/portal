@@ -173,6 +173,7 @@ spec:
     | ((.projects // "") | tostring | split(",") | map(select(. != ""))) as $projects
     | ((($in.status // "") | tostring | ascii_downcase) | if . == "" then "all" else . end) as $sel
     | ((($in.view // "") | tostring) == "table") as $tableView
+    | ((($in.tab // "") | tostring) == "Reconciliation") as $onRecon
     # THE TRACES. Read only when the step answered with an object and no error.
     {{- /* `last` and `lastError` are the dict keys of the last-reconcile stage, rendered only under
            reconcileTracing. With tracing off there is no such stage, so the RESTAction must not read
@@ -261,7 +262,11 @@ spec:
     | def bars($field; $top):
         (group_by(.[$field]) | map({ name: .[0][$field], count: length, attention: (map(select(.attention)) | length), paused: (map(select(.state == "paused")) | length) }) | sort_by(-.count, .name) | .[0:$top]) as $g
         | ($g | .[0].count // 1) as $max
-        | [ $g[] | . as $r | { name, count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+        | [ $g[] | . as $r | { name, count: (.count | tostring),
+                     {{/* The words under the bar: how many need attention and how many are paused, a sentence from the catalog (plural per number). The bar's own label stays the count. */}}
+                     note: ([ (if .attention > 0 then ((.attention | tostring) + (if .attention == 1 then " needs attention" else " need attention" end)) else empty end), (if .paused > 0 then ((.paused | tostring) + " paused") else empty end) ] | join(" · ")),
+                     noteKey: ({ "attention": "app.observability.recon-group.attention", "paused": "app.observability.recon-group.paused", "both": "app.observability.recon-group.attention-paused" }[(if .attention > 0 and .paused > 0 then "both" elif .attention > 0 then "attention" elif .paused > 0 then "paused" else "none" end)]),
+                     noteParams: { attention: .attention, paused: .paused },
                      percent: (.count * 100 / $max | floor), tone: (if .attention > 0 then "bad" else "ok" end),
                      route: ($in | obsHref({ q: $r.name, status: "", view: (if $tableView then "table" else "" end) }; "Reconciliation")) } ];
       (if $telemetry == "unavailable" then "The reconcile traces could not be read, so last-reconcile times can't be shown right now. The compositions themselves are not affected."
@@ -272,8 +277,9 @@ spec:
         {{/* The page's health strip: the compositions that are NotReady (the design's "Compositions not ready"), of all, opening the Reconciliation tab on that state. */}}
         health: ({ title: "Compositions not ready", titleKey: "app.observability.health.compositions-title" }
                  + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: stateRoute("all") }
-                    else ({ value: ($counts.failed | tostring), detail: ("of " + ($counts.all | tostring) + " · open Reconciliation"), detailKey: "app.observability.health.compositions-detail",
-                            detailParams: { total: $counts.all }, tone: "notready", route: stateRoute("failed") } | tilePaint({ notready: "red" }; {})) end)),        telemetry: $telemetry,
+                    else ({ value: ($tc.failed | tostring) } + (if $onRecon then { detail: ("of " + ($tc.all | tostring) + " · not ready only"), detailKey: "app.observability.health.compositions-detail-here", route: "" }
+                                                          else { detail: ("of " + ($tc.all | tostring) + " · open Reconciliation"), detailKey: "app.observability.health.compositions-detail", route: stateRoute("failed") } end)
+                            + { detailParams: { total: $tc.all }, tone: "notready" } | tilePaint({ notready: "red" }; {})) end)),        telemetry: $telemetry,
         failed: $failed,
         listError: $listError,
         readError: $readError,
@@ -290,14 +296,11 @@ spec:
                                        route: stateRoute($k) } ],
         rows: [ $sorted[0:$cardCap][]
                 | { name, ns, kind, route: compRoute, tone: .state, stateLabel, label: .stateLabel, labelKey: ({ "NotReady": "app.observability.recon-state.not-ready", "Degraded": "app.observability.recon-state.degraded", "Drift": "app.observability.recon-state.drift", "Paused": "app.observability.recon-state.paused", "Unknown": "app.observability.recon-state.unknown", "Pending": "app.observability.recon-state.pending", "Ready": "app.observability.recon-state.ready" }[.stateLabel]),
-                    description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
+                    description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync" elif .state == "pending" then "Converging, no verdict yet" else "—" end),
                     descriptionKey: (if .why != "" then .whyKey elif .state == "healthy" then "app.observability.recon-card.healthy" elif .state == "pending" then "app.observability.recon-card.pending" else null end),
                     foot: (.ns + " · " + reconciled),
                     footKey: (if $telemetry != "ok" then "app.observability.recon-card.foot-created" elif .never then "app.observability.recon-card.foot-never" elif .p95 != null and .n > 0 then "app.observability.recon-card.foot-reconciled-p95" else "app.observability.recon-card.foot-reconciled" end),
-                    footParams: ({ namespace: .ns, date: (.created | .[0:10]) } + (if .last != null then { ago: ("{ago:" + (.last | todate) + "}") } else {} end) + (if .p95 != null and .n > 0 then { p95: (.p95 | durationLabel) } else {} end)),
-                    statusIcon: (if .overdue then "fa-clock" else "" end),
-                    statusColor: (if .overdue then "orange" else "" end),
-                    statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Overdue: no reconcile in the last 5 min" end) } ],
+                    footParams: ({ namespace: .ns, date: (.created | .[0:10]) } + (if .last != null then { ago: ("{ago:" + (.last | todate) + "}") } else {} end) + (if .p95 != null and .n > 0 then { p95: (.p95 | durationLabel) } else {} end)) } ],
         table: [ $sorted[] | { name, ns, kind, route: compRoute, state: .stateLabel, tone: .state, never, overdue,
                                lastIso: (if .last != null then (.last | todate) else "" end),
                                p95: (if .p95 != null and .n > 0 then (.p95 | durationLabel) else "—" end),

@@ -250,7 +250,7 @@ def check_recon_figures(c, on):
            (stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')), ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, Needs attention, Pending and Overdue wear their card colour, highlighted; Compositions and Healthy neutral',
            looks(out), [('', False), ('', False), (cmap['failed'], True), (cmap['pending'], True),
-                        (wd(on, 'Listy', 'obs-recon-cards', out)['dataSource'][0]['statusColor'], True)])
+                        ('orange', True)])
     calm = {FW: {'items': [LISTS[FW]['items'][0]]}, PT: LISTS[PT]}
     _, _, quiet = recon_out(on, spans=SPANS[:2], lists=calm)
     expect(f, 'a quiet scope: every 0 neutral and plain, never red or orange; Healthy too',
@@ -265,8 +265,7 @@ def check_recon_figures(c, on):
         s = o['stats'][4]
         expect(f, f'{label}: the overdue figure says why', (s['value'], s['caption'], s['tone']), want)
         expect(f, f'{label}: with no count to show, the overdue figure stays orange and highlighted', looks(o)[4], ('orange', True))
-        expect(f, f'{label}: nothing dated, nothing overdue', (o['counts']['overdue'], [r['statusIcon'] for r in o['rows']]),
-               (0, [''] * 6))
+        expect(f, f'{label}: nothing dated, nothing overdue', o['counts']['overdue'], 0)
         expect(f, f'{label}: the note says it', 'The compositions themselves are not affected.' in o['note'], True)
         expect(f, f'{label}: the note shows', 'obs-recon-note' in items(on, 'Card', 'obs-recon-list-card', o), True)
     _, _, bad = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'compositiondefinitions is forbidden'}}, lists={})
@@ -306,14 +305,20 @@ def check_recon_layout(c, on):
            ['obs-recon-by-state-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     expect(f, 'where reconcile time goes: p50/p95/p99 over the phases', static_items(on, 'Card', 'obs-phases-card'),
            ['obs-perf-stat-row', 'obs-reconcile-phases'])
+    # The strip's tile counts the whole platform, NotReady only; on the Reconciliation tab it links nowhere (it would open the page you are on).
+    _, _, here = recon_out(on, extras={'tab': 'Reconciliation'})
+    _, _, elsewhere = recon_out(on, extras={'tab': 'Telemetry'})
+    expect(f, 'the health tile links to Reconciliation from other tabs only',
+           (here['health']['route'], here['health']['detailKey'], elsewhere['health']['route'] != '', elsewhere['health']['detailKey']),
+           ('', 'app.observability.health.compositions-detail-here', True, 'app.observability.health.compositions-detail'))
     expect(f, 'by state, as /compositions\' donut', wd(on, 'PieChart', 'obs-recon-by-state', out)['data'],
            [{'state': 'NotReady', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
             {'state': 'Pending', 'count': 1}, {'state': 'Ready', 'count': 2}])
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
     expect(f, 'by kind: largest first, attention counted, a row searches for it',
-           [(k['name'], k['count'], k['tone'], k['route']) for k in kinds],
+           [(k['name'], k['count'] + ' · ' + k['note'], k['tone'], k['route']) for k in kinds],
            [('FireworksApp', '5 · 3 need attention', 'bad', '/observability?q=FireworksApp&tab=Reconciliation'),
-            ('Portal', '1', 'ok', '/observability?q=Portal&tab=Reconciliation')])
+            ('Portal', '1 · ', 'ok', '/observability?q=Portal&tab=Reconciliation')])
     expect(f, 'by namespace', [(k['name'], k['percent']) for k in wd(on, 'Listy', 'obs-by-namespace-list', out)['dataSource']],
            [('team-b', 100), ('team-a', 66), ('krateo-system', 33)])
     many = {FW: {'items': [comp('FireworksApp', 'team-a', f'c{i:02d}', '2026-11-01T09:00:00Z', READY) for i in range(30)]}, PT: {'items': []}}
@@ -333,13 +338,12 @@ def check_recon_cards_and_table(c, on):
     expect(f, 'attention first (triage order), then overdue, then pending, then healthy',
            [r['name'] for r in out['rows']], ['broken', 'sick', 'drifted', 'creating', 'portal', 'ok-1'])
     rows = {r['name']: r for r in wd(on, 'Listy', 'obs-recon-cards', out)['dataSource']}
-    expect(f, 'a NotReady card: the reason, the reconcile health, the clock',
-           (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot'], rows['broken']['statusIcon']),
-           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s', 'fa-clock'))
-    expect(f, 'a composition with no span in the window', (rows['creating']['foot'], rows['creating']['statusTooltip']),
-           ('team-b · no reconcile in the trace window', 'No reconcile in the trace window'))
-    expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
-           ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', '', 'Ready and in sync.'))
+    expect(f, 'a NotReady card: the reason, the reconcile health',
+           (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot']),
+           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s'))
+    expect(f, 'a composition with no span in the window', rows['creating']['foot'], 'team-b · no reconcile in the trace window')
+    expect(f, 'a healthy one', (rows['portal']['foot'], rows['portal']['description']),
+           ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', 'Ready and in sync'))
     tpl = wd(on, 'Listy', 'obs-recon-cards', out)['itemTemplate']
     expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '{route}'))
     _, _, off = recon_out(c, spans=None)
@@ -771,7 +775,7 @@ def check_recon_paused(on):
     expect(f, 'Paused, and not overdue although it has no reconcile in the window', (row['state'], row['overdue']), ('Paused', False))
     expect(f, 'the overdue count leaves it out', out['counts']['overdue'], 2)
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
-    expect(f, 'by kind: named apart, neutral', [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] == 'Portal'],
+    expect(f, 'by kind: named apart, neutral', [(k['name'], k['count'] + ' · ' + k['note'], k['tone']) for k in kinds if k['name'] == 'Portal'],
            [('Portal', '2 · 1 paused', 'ok')])
     expect(f, 'not one that needs attention: the count, the figure and its caption are as without it',
            (out['counts']['attention'], out['counts']['paused'], [(s['value'], s['caption']) for s in out['stats'] if s['title'] == 'Needs attention']),
