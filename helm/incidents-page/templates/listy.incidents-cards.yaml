@@ -38,6 +38,7 @@ spec:
       iconVariant: tile
       primaryText: '{title}'
       secondaryText: '{stateText}'
+      secondaryTextKeyField: stateTextKey
       subPrimaryText: '{category}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
       subSecondaryTextKeyField: footerKey
