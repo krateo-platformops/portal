@@ -327,6 +327,8 @@ spec:
     | {
         rows: $shown,
         hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
+        hasCategory: ([ $shown[] | select((.category // "") != "") ] | length > 0),
+        hasTarget: ([ $shown[] | select((.target // "") != "") ] | length > 0),
         matched: ($shown | length),
         total: ($rows | length),
         status: $sel,

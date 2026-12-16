@@ -18,6 +18,13 @@
       "app.incidents.chart.hours",
       "app.incidents.chart.minutes"
     ],
+    "PieChart/incidents-by-state legendLabels": [
+      "app.incidents.state.analyzing",
+      "app.incidents.state.closed",
+      "app.incidents.state.open",
+      "app.incidents.state.resolved",
+      "app.incidents.state.verifying"
+    ],
     "RESTAction/incident-detail": [
       "app.incidents.fix-step.body",
       "app.incidents.fix-step.eyebrow-optional",
@@ -252,13 +259,6 @@
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
     },
-    "PieChart/incidents-by-state": {
-      "legendLabels[0].label": "app.incidents.state.open",
-      "legendLabels[1].label": "app.incidents.state.analyzing",
-      "legendLabels[2].label": "app.incidents.state.verifying",
-      "legendLabels[3].label": "app.incidents.state.resolved",
-      "legendLabels[4].label": "app.incidents.state.closed"
-    },
     "Segmented/incidents-range": {
       "ariaLabel": "app.incidents.toolbar.range-aria"
     },
@@ -280,8 +280,8 @@
       "columns[3].title": "app.incidents.evidence.column-namespace"
     },
     "Table/incidents-table": {
-      "columns[0].title": "app.incidents.table.column-severity",
-      "columns[1].title": "app.incidents.table.column-incident",
+      "columns[0].title": "app.incidents.table.column-incident",
+      "columns[1].title": "app.incidents.table.column-severity",
       "columns[2].title": "app.incidents.table.column-root-cause",
       "columns[3].title": "app.incidents.table.column-category",
       "columns[4].title": "app.incidents.table.column-target",

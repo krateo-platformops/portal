@@ -280,7 +280,7 @@ def check_empty_and_failed():
     expect(f, 'alerts unread: never "no alert firing"', 'no alert firing' in prompt, False)
     expect(f, 'alerts unread: said', 'an unknown number of alerts firing with no incident (the alerts could not be read)' in prompt, True)
     expect(f, 'alerts unread: the card shows, and says so', (
-        'incidents-awaiting-card' in items_of('Row', 'incidents-charts', out),
+        'incidents-awaiting-card' in items_of('Row', 'incidents-awaiting-row', out),
         widget_data('Listy', 'incidents-awaiting', out)['header']),
         (True, 'The alerts could not be read, so an alert firing without an incident would not show here.'))
     out = resolve(responses(), {})
@@ -482,24 +482,33 @@ def check_layout():
     f = []
     out = resolve(responses(), {})
     expect(f, 'the page', items_of('Flex', 'page-incidents', out),
-           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-charts', 'incidents-list-card'])
+           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-awaiting-row', 'incidents-list-card', 'incidents-charts'])
     bar = widget_data('Row', 'incidents-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('incidents-range-group', 18, 24), ('incidents-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items_of('Flex', 'incidents-search-wrap', out), ['incidents-search'])
     search = widget_data('Input', 'incidents-search', out)
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
+    aw = widget_data('Row', 'incidents-awaiting-row', out)
+    expect(f, 'an alert firing without an incident: its card, full width, straight under the figures and above the list',
+           [(i['resourceRefId'], i['size']) for i in aw['items']], [('incidents-awaiting-card', 24)])
+    nothing = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}), {})
+    expect(f, 'no alert firing and none unread: the row has no items, so it is not drawn', widget_data('Row', 'incidents-awaiting-row', nothing)['items'], [])
     row = widget_data('Row', 'incidents-charts', out)
-    expect(f, 'an alert firing without an incident: its card first, then the charts, four across from 1600, two and two below, one under the other when narrow',
-           [(i['resourceRefId'], i['xs'], i['lg'], i['xxl']) for i in row['items']],
-           [('incidents-awaiting-card', 24, 12, 6), ('incidents-by-state-card', 24, 12, 6), ('incidents-trend-card', 24, 12, 6), ('incidents-ttr-card', 24, 12, 6)])
+    expect(f, 'more than one state has incidents: by state, opened vs resolved, time to resolve, in thirds from 992px, one under the other when narrow',
+           [(i['resourceRefId'], i['xs'], i['lg']) for i in row['items']],
+           [('incidents-by-state-card', 24, 8), ('incidents-trend-card', 24, 8), ('incidents-ttr-card', 24, 8)])
     expect(f, 'the row\'s cards are the same height', row['alignment'], 'stretch')
+    pie = widget_data('PieChart', 'incidents-by-state', out)
+    expect(f, 'the donut and its legend name the states that have incidents, and only those',
+           ([d['state'] for d in pie['data']], [l['value'] for l in pie['legendLabels']]),
+           ([d['state'] for d in pie['data']], [d['state'] for d in pie['data']]))
+    one = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}, incidents={'items': [incident('a', 'Open', '2026-11-08T10:00:00Z', alert='disk', cause='x')]}), {})
+    expect(f, 'one state only: no by-state card (the Open tile says it), the others share the row',
+           [(i['resourceRefId'], i['lg']) for i in widget_data('Row', 'incidents-charts', one)['items']], [('incidents-trend-card', 24)])
     quiet = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}, incidents={'items': []}), {})
-    expect(f, 'none firing and nothing resolved: two cards share the row', [(i['resourceRefId'], i['lg']) for i in widget_data('Row', 'incidents-charts', quiet)['items']],
-           [('incidents-by-state-card', 12), ('incidents-trend-card', 12)])
-    three = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}), {})
-    expect(f, 'no alert firing, a week resolved: three in thirds', [(i['resourceRefId'], i['lg'], i['xxl']) for i in widget_data('Row', 'incidents-charts', three)['items']],
-           [('incidents-by-state-card', 8, 8), ('incidents-trend-card', 8, 8), ('incidents-ttr-card', 8, 8)])
+    expect(f, 'nothing at all: the trend alone, the whole width', [(i['resourceRefId'], i['lg']) for i in widget_data('Row', 'incidents-charts', quiet)['items']],
+           [('incidents-trend-card', 24)])
     card = widget_data('Card', 'incidents-list-card', out)
     expect(f, 'the incidents card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
@@ -570,9 +579,9 @@ def check_severity_is_text_and_absent_when_unknown():
     out = resolve(responses(incidents={'items': [with_sev('a', 'critical'), with_sev('b', 'High'), with_sev('c', 'MEDIUM'),
                                                  with_sev('d', 'low'), with_sev('e', None), with_sev('f', 'urgent')]}), {'view': 'table'})
     table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
-    expect(f, 'the column says Severity', (table['columns'][0]['title'], table['columns'][0]['titleKey']),
+    expect(f, 'the column says Severity', (table['columns'][1]['title'], table['columns'][1]['titleKey']),
            ('Severity', 'app.incidents.table.column-severity'))
-    expect(f, 'with a severity in the list the column is first and every row has its cell', ([c['valueKey'] for c in table['columns']][:2], {row[0]['valueKey'] for row in table['dataSource']}), (['sev', 'title'], {'sev'}))
+    expect(f, 'with a severity in the list the column follows the incident (the first column) and every row has its cell', ([c['valueKey'] for c in table['columns']][:2], {row[1]['valueKey'] for row in table['dataSource']}), (['title', 'sev'], {'sev'}))
     got = []
     for row in table['dataSource']:
         cells = {c['valueKey']: c for c in row}
@@ -581,6 +590,25 @@ def check_severity_is_text_and_absent_when_unknown():
     expect(f, 'each word with its key and colour; none or an unknown value reads Not set, never Low', sorted(got),
            sorted([('tag', 'Critical', K + 'critical', 'red'), ('tag', 'High', K + 'high', 'orange'), ('tag', 'Medium', K + 'medium', 'blue'),
                    ('tag', 'Low', K + 'low', 'gray'), ('jsonSchemaType', 'Not set', K + 'unset', 'faint'), ('jsonSchemaType', 'Not set', K + 'unset', 'faint')]))
+    return f
+
+
+def check_columns_without_values_are_absent():
+    """A column in which no incident of the list has a value (Category, Target) is not drawn, as Severity is not:
+    a column that says a dash on every row says nothing. One value brings the column, and its cell on every row."""
+    f = []
+    ex = {'view': 'table'}
+    def cols(items):
+        out = resolve(responses(incidents={'items': items}), ex)
+        t = widget_data('Table', 'incidents-table', out, ex)
+        return [c['valueKey'] for c in t['columns']], {tuple(c['valueKey'] for c in row) for row in t['dataSource']}
+    bare = [incident('a', 'Open', '2026-11-08T10:00:00Z', alert='disk', cause='x'), incident('b', 'Open', '2026-11-08T11:00:00Z', alert='disk', cause='y')]
+    keys, rows = cols(bare)
+    expect(f, 'no category, no target, no severity: the incident, the root cause, the state, the age',
+           (keys, rows), (['title', 'cause', 'state', 'age'], {('title', 'cause', 'state', 'age', 'name', 'namespace')}))
+    withcat = [incident('a', 'Open', '2026-11-08T10:00:00Z', alert='disk', cause='x', category='config'), bare[1]]
+    keys, rows = cols(withcat)
+    expect(f, 'one category brings the column, and a cell on every row', (keys, {r[2] for r in rows}), (['title', 'cause', 'category', 'state', 'age'], {'category'}))
     return f
 
 
@@ -797,7 +825,7 @@ def check_ordinal():
 
 
 CHECKS = [check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
-          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_display_names, check_filter_keys]
+          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_columns_without_values_are_absent, check_display_names, check_filter_keys]
 
 
 def main():

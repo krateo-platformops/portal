@@ -25,17 +25,14 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
-    {{/* The state words are data (colorMap keys them); the legend names them in the viewer's language (frontend #1215). */}}
-    legendLabels:
-      - { value: Open, label: Open, labelKey: app.incidents.state.open }
-      - { value: Analyzing, label: Analyzing, labelKey: app.incidents.state.analyzing }
-      - { value: Verifying, label: Verifying, labelKey: app.incidents.state.verifying }
-      - { value: Resolved, label: Resolved, labelKey: app.incidents.state.resolved }
-      - { value: Closed, label: Closed, labelKey: app.incidents.state.closed }
+    {{/* The state words are data (colorMap keys them); the legend names them in the viewer's language (frontend #1215), only those that have incidents. */}}
+    legendLabels: []
     height: 180
     data: []
   widgetDataTemplate:
   - forPath: data
     expression: '${ if .failed then [] else (.byState // []) end }'
+  - forPath: legendLabels
+    expression: '${ [ (.byState // [])[].state ] as $have | [ { value: "Open", label: "Open", labelKey: "app.incidents.state.open" }, { value: "Analyzing", label: "Analyzing", labelKey: "app.incidents.state.analyzing" }, { value: "Verifying", label: "Verifying", labelKey: "app.incidents.state.verifying" }, { value: "Resolved", label: "Resolved", labelKey: "app.incidents.state.resolved" }, { value: "Closed", label: "Closed", labelKey: "app.incidents.state.closed" } ] | map(select(.value as $v | $have | index($v) != null)) }'
   resourcesRefs:
     items: []

@@ -3,11 +3,13 @@
        - the time range (24h, 7d, 30d): the window of the Resolved and Time to resolve figures, of
          the Resolved and Closed chips, lists and donut slices, and of the opened-vs-resolved chart; the search on the same row, which narrows the whole page;
        - the five figures: Open, Analyzing, Verifying, Resolved, Time to resolve;
-       - one row of cards: the alerts firing with no incident (first, only while there are some or their
-         read failed), by state, opened vs resolved, and time to resolve per week (only once a week has a
-         median);
+       - the alerts firing with no incident ("Firing, not investigated"), full width, only while there are some
+         or their read failed;
        - the incidents (the state chips, default Open, then one card per incident, or with
-         ?view=table the full table), at the full width.
+         ?view=table the full table), at the full width: on a phone the list is what people come for,
+         so it comes before the charts;
+       - one row of cards: by state (only while more than one state has incidents), opened vs
+         resolved, and time to resolve per week (only once a week has a median).
 
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
      fails any widget reachable from here whose keyExtras misses one, because snowplow declines to
@@ -43,8 +45,9 @@ spec:
     - resourceRefId: incidents-toolbar
     - resourceRefId: incidents-active-search
     - resourceRefId: incidents-stats
-    - resourceRefId: incidents-charts
+    - resourceRefId: incidents-awaiting-row
     - resourceRefId: incidents-list-card
+    - resourceRefId: incidents-charts
   resourcesRefs:
     items:
     - id: incidents-page-header
@@ -71,9 +74,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: incidents-charts
+    - id: incidents-awaiting-row
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-charts
+      name: incidents-awaiting-row
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET
@@ -82,4 +85,10 @@ spec:
       name: incidents-list-card
       namespace: {{ $.Values.namespace }}
       resource: cards
+      verb: GET
+    - id: incidents-charts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-charts
+      namespace: {{ $.Values.namespace }}
+      resource: rows
       verb: GET

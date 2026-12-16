@@ -1,7 +1,8 @@
-{{/* One row of cards above the incidents: the alerts firing with no incident (first, only while there are some
-     or their read failed), by state, opened vs resolved, and the median time to resolve per week. A week with
-     nothing resolved has no median, so while there is none that chart is left out (not drawn empty). The cards
-     share the row equally and are the same height: four across from 1600px, two and two below, three in thirds. */}}
+{{/* One row of cards under the incidents: the incidents by state (only while more than one state has
+     incidents: with one, the Open tile already says it), opened vs resolved, and the median time to resolve
+     per week. A week with nothing resolved has no median, so while there is none that chart is left out
+     (not drawn empty). The cards share the row equally and are the same height: three in thirds, two in
+     halves, one across; four-across from 1600px is not used now that the alerts card is its own row. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,14 +25,13 @@ spec:
   widgetDataTemplate:
   - forPath: items
     expression: >-
-      ${ ((if (.awaitingCount // 0) > 0 or (.alertsFailed // false) then [ "incidents-awaiting-card" ] else [] end)
-          + [ "incidents-by-state-card", "incidents-trend-card" ]
+      ${ ((if ((.byState // []) | length) > 1 then [ "incidents-by-state-card" ] else [] end)
+          + [ "incidents-trend-card" ]
           + (if (.hasTtrWeeks // false) then [ "incidents-ttr-card" ] else [] end)) as $ids
          | ($ids | length) as $n
          | [ $ids[] | { resourceRefId: ., xs: 24,
-             size: (if $n == 4 then 12 elif $n == 3 then 8 else 12 end),
-             lg: (if $n == 4 then 12 elif $n == 3 then 8 else 12 end),
-             xxl: (if $n == 4 then 6 elif $n == 3 then 8 else 12 end) } ] }
+             size: (if $n == 3 then 8 elif $n == 2 then 12 else 24 end),
+             lg: (if $n == 3 then 8 elif $n == 2 then 12 else 24 end) } ] }
   resourcesRefs:
     items:
     - id: incidents-by-state-card
@@ -49,12 +49,6 @@ spec:
     - id: incidents-ttr-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incidents-ttr-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: incidents-awaiting-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-awaiting-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
