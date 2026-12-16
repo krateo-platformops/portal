@@ -779,8 +779,15 @@ def check_generic_prefill(chart):
     expect(f, 'a subject alone', widget(chart, 'Form', 'request-new', out, ex, 'form (subject)')['initialValues'], {'subject': 'only a subject'})
     out, ex = ctx(subject=' ', body='')
     expect(f, 'blank values pre-fill nothing', widget(chart, 'Form', 'request-new', out, ex, 'form (blank)')['initialValues'], {})
-    for wname, kind in (('request-new', 'Form'), ('request-new-unavailable', 'Result'), ('page-request-new', 'Flex'), ('request-new', 'PageHeader')):
-        pass
+    # Pre-filled text is only DISPLAYED: the one action is the Submit button, and what it sends is read from the form
+    # as submitted (`.json`), never from the page's initialValues or the address.
+    out, ex = ctx(subject='MARKER-SUBJECT', body='MARKER-BODY')
+    form = widget(chart, 'Form', 'request-new', out, ex, 'form (prefill is not sent)')
+    acts = form['actions']['rest']
+    expect(f, 'prefill: the only action is the submit button, and nothing fires on load', ([a['id'] for a in acts], form['submitActionId']), (['submit'], 'submit'))
+    sent = json.dumps(acts)
+    expect(f, 'prefill: the request payload holds none of the pre-filled text; it reads the submitted form',
+           ('MARKER-SUBJECT' in sent, 'MARKER-BODY' in sent, '${ .json.subject // \\"\\" }' in sent, '${ .json.description // \\"\\" }' in sent), (False, False, True, True))
     for d in chart.docs:
         if d.get('metadata', {}).get('name') in ('request-new', 'request-new-unavailable', 'page-request-new') and d['kind'] in ('Form', 'Result', 'Flex', 'PageHeader'):
             expect(f, f'{d["kind"]} {d["metadata"]["name"]} declares the new params', {'subject', 'body'} <= set(d['spec'].get('keyExtras') or []), True)
