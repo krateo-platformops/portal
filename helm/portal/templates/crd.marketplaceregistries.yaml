@@ -1,0 +1,215 @@
+{{/* MarketplaceRegistry and RegistryProbe — the Marketplace's registries, one object per registry (REG-1, D4). */}}
+{{/* */}}
+{{/* ONE CR PER REGISTRY, not one list: a Form patch replaces an array whole, so two admins editing a list would */}}
+{{/* overwrite each other, and a removal would be a patch of everyone else's entries. The built-in krateo-blueprints */}}
+{{/* registry is NOT one of these: the installer sets it, so the page shows it as a read-only first row. */}}
+{{/* */}}
+{{/* spec is what the admin declares. status is written ONLY by the registry fetcher (templates/marketplace-registries. */}}
+{{/* fetcher.yaml), a Job that may read the registry's credentials Secret, which a RESTAction must never do. */}}
+{{/* A RegistryProbe is a one-off "test fetch" of a registry that does not exist yet: the Add page creates one, the */}}
+{{/* fetcher fills its status, and nothing is stored in the catalog. Both kinds are strongly typed, no open maps. */}}
+{{/* */}}
+{{/* KEEP: the registries are data an admin typed in. Deleting the CRD would delete every registry, and the portal */}}
+{{/* chart is pruned and recreated on a pin bump (scripts/lint-crd-retention.py). The objects live in the RELEASE */}}
+{{/* namespace, which this chart does not create. */}}
+{{- if (.Values.marketplace.registries | default dict).enabled }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: marketplaceregistries.marketplace.krateo.io
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  group: marketplace.krateo.io
+  scope: Namespaced
+  names:
+    kind: MarketplaceRegistry
+    listKind: MarketplaceRegistryList
+    plural: marketplaceregistries
+    singular: marketplaceregistry
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: URL
+          type: string
+          jsonPath: .spec.url
+        - name: Enabled
+          type: boolean
+          jsonPath: .spec.enabled
+        - name: Result
+          type: string
+          jsonPath: .status.result
+        - name: Fetched
+          type: date
+          jsonPath: .status.lastFetchTime
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - rule: self.metadata.name.size() <= 30
+              message: The name is at most 30 characters (a fetch Job is named after it and a Job name is at most 63).
+          properties:
+            spec:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  pattern: '^https?://[^\s?#@\\]+$'
+                  maxLength: 2048
+                  description: The address that serves index.yaml, without the file name.
+                type:
+                  type: string
+                  enum: [helm]
+                  default: helm
+                  description: Only a Helm repository can be listed. An OCI registry has no index to read.
+                enabled:
+                  type: boolean
+                  default: true
+                  description: A disabled registry is kept but not fetched, and its entries leave the Marketplace.
+                credentialsRef:
+                  type: object
+                  description: An existing endpoint Secret, in the registries credentials namespace, that holds the registry's token, or username and password. Never a password or a token itself.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+            status:
+              type: object
+              description: Written by the registry fetcher, never by a person.
+              properties:
+                ok:
+                  type: boolean
+                  description: Whether the last fetch produced a readable index.
+                result:
+                  type: string
+                  description: "OK, or the registry's own refusal, e.g. 401 Unauthorized."
+                reason:
+                  type: string
+                  description: "A short machine-readable cause when result is not OK: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, Redirected, InvalidAddress, HTTPError (what the registry or the network answered), CredentialsMissing, CredentialsNotForThisAddress, IndexTooLarge (the fetcher itself refused)."
+                lastFetchTime:
+                  type: string
+                  format: date-time
+                entriesTotal:
+                  type: integer
+                  description: Charts in the index, before any Marketplace filter.
+                entriesSkipped:
+                  type: integer
+                  description: Charts left out because their entry was not a list of versions with a name and a version (Helm skips such an entry too).
+                indexGenerated:
+                  type: string
+                  description: The `generated` field of the index.
+                observedGeneration:
+                  type: integer
+                  format: int64
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: registryprobes.marketplace.krateo.io
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  group: marketplace.krateo.io
+  scope: Namespaced
+  names:
+    kind: RegistryProbe
+    listKind: RegistryProbeList
+    plural: registryprobes
+    singular: registryprobe
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: URL
+          type: string
+          jsonPath: .spec.url
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - rule: self.metadata.name.size() <= 30
+              message: The name is at most 30 characters (a fetch Job is named after it and a Job name is at most 63).
+          properties:
+            spec:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  pattern: '^https?://[^\s?#@\\]+$'
+                  maxLength: 2048
+                credentialsRef:
+                  type: object
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                registryName:
+                  type: string
+                  maxLength: 30
+                  pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                  description: The name the registry will have if it is saved. The probe's own name is generated, so two tests of the same name never collide.
+                attempt:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Raised to run the test again. A change of spec is what starts a new fetch Job.
+            status:
+              type: object
+              description: Written by the registry fetcher.
+              properties:
+                phase:
+                  type: string
+                  enum: [Succeeded, Failed]
+                message:
+                  type: string
+                  description: "The registry's own refusal when phase is Failed."
+                reason:
+                  type: string
+                  description: "The cause when phase is Failed: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, Redirected, InvalidAddress, HTTPError, CredentialsMissing or CredentialsNotForThisAddress."
+                observedGeneration:
+                  type: integer
+                  format: int64
+                observedAt:
+                  type: string
+                  format: date-time
+                chartsFound:
+                  type: integer
+                chartsSkipped:
+                  type: integer
+                  description: Charts left out because their entry was not a list of versions with a name and a version.
+                indexGenerated:
+                  type: string
+                listedCount:
+                  type: integer
+                  description: How many of the charts the Marketplace would list.
+                notListedCount:
+                  type: integer
+                clashes:
+                  type: array
+                  description: Chart names that another registry, or the built-in catalog, already carries.
+                  items:
+                    type: string
+                listed:
+                  type: array
+                  description: The names of the charts the Marketplace would list, up to 20.
+                  items:
+                    type: string
+{{- end }}

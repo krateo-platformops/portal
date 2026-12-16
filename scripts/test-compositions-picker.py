@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""The Compositions page's empty state actions and blueprint picker (CMP-2), over the chart's OWN jq.
+
+With no composition in the scope the page shows the explained empty state and, under it, two next steps: Create composition (the blueprint
+picker Drawer) and, when the Platform scope has some, Show platform components. The picker lists the blueprints createable-blueprints names, or ONE
+sentence by the reason it has none. A control forces the Platform count on and requires the second action to appear.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+CHART = os.path.join(REPO, 'helm', 'compositions-page')
+JQ = os.environ.get('JQ', 'jq')
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', CHART, copy], check=True)
+        chart = os.path.join(copy, 'Chart.yaml')
+        with open(chart, encoding='utf-8') as handle:
+            text = handle.read().replace('CHART_VERSION', '0.0.0')
+        with open(chart, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=True).stdout
+    return [d for d in yaml.safe_load_all(out) if d]
+
+
+def program(docs, kind, name, path):
+    doc = next(d for d in docs if d.get('kind') == kind and d['metadata']['name'] == name)
+    expr = next(t['expression'] for t in doc['spec']['widgetDataTemplate'] if t['forPath'] == path)
+    return expr.strip().removeprefix('${').removesuffix('}').strip()
+
+
+def run(prog, data):
+    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(f'jq failed: {proc.stderr.strip()}')
+    return json.loads(proc.stdout)
+
+
+
+def main():
+    docs = render()
+    bad = 0
+
+    def check(what, got, want):
+        nonlocal bad
+        if got != want:
+            bad += 1
+            print(f'FAIL {what}: got {got!r}, want {want!r}')
+    page = program(docs, 'Flex', 'page-compositions', 'items')
+    empty = {'failed': False, 'counts': {'all': 0}, 'chips': []}
+    ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
+    check('page: nothing in scope, the empty state then its actions', ids(empty), ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state', 'compositions-empty-actions'])
+    check('page: something in scope, no empty actions', 'compositions-empty-actions' in ids(dict(empty, counts={'all': 3})), False)
+    check('page: a failed read is never the empty state', 'compositions-empty-actions' in ids(dict(empty, failed=True)), False)
+    acts = program(docs, 'Flex', 'compositions-empty-actions', 'items')
+    names = lambda data: [i['resourceRefId'] for i in run(acts, data)]  # noqa: E731
+    check('actions: Create alone when the Platform scope is empty', names(dict(empty, scopeCounts={'platform': 0})), ['compositions-create'])
+    check('actions: Show platform components when it has some', names(dict(empty, scopeCounts={'platform': 4})), ['compositions-create', 'compositions-show-platform'])
+    check('actions: not offered on the Platform scope itself', names(dict(empty, scope='platform', scopeCounts={'platform': 4})), ['compositions-create'])
+    nav = lambda data: run(program(docs, 'Button', 'compositions-show-platform', 'actions'), data)['navigate'][0]['path']  # noqa: E731
+    check('show platform: the Platform chip\'s own address, else the scope param', (nav({'scopeHrefs': {'platform': '/compositions?scope=platform&kind=X'}}), nav({})), ('/compositions?scope=platform&kind=X', '/compositions?scope=platform'))
+    pick = program(docs, 'Flex', 'compositions-picker', 'items')
+    pids = lambda data: [i['resourceRefId'] for i in run(pick, data)]  # noqa: E731
+    check('picker: blueprints, the list; none, the note', (pids({'blueprints': [{'name': 'a'}]}), pids({'blueprints': []})), (['compositions-picker-list'], ['compositions-picker-note']))
+    note = lambda data: run(program(docs, 'Paragraph', 'compositions-picker-note', 'textKey'), data)  # noqa: E731
+    check('picker note: one reason each, a failed read is never none', [note({'readFailed': True, 'none': True}), note({'noNamespace': True}), note({'pending': 2}), note({'none': True})],
+          ['app.compositions.picker.read-failed', 'app.compositions.picker.no-namespace', 'app.compositions.picker.pending', 'app.compositions.picker.none'])
+    rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}]})
+    check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here', rows, [{'name': 'shop', 'description': '', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'}])
+    forced = names(dict(empty, scope='platform', scopeCounts={'platform': 4}))
+    check('control: the platform scope is what suppresses the second action', 'compositions-show-platform' in names(dict(empty, scopeCounts={'platform': 4})) and 'compositions-show-platform' not in forced, True)
+    print(f'compositions picker: {bad} failure(s)')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

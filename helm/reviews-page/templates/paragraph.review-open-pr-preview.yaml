@@ -1,0 +1,17 @@
+{{/* The heading over the change the drawer will commit: the same content as the proposal's Change card, shown before
+     it is committed. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-open-pr-preview
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  widgetData:
+    type: secondary
+    text: What the change request will contain
+    textKey: app.reviews.open-pr-preview.title
+  resourcesRefs:
+    items: []

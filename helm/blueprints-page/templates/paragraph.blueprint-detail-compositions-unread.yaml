@@ -8,8 +8,8 @@ metadata:
 spec:
   keyExtras: [name, namespace]
   widgetData:
-    text: They could not be listed.
-    textKey: app.blueprints.detail.fact-compositions-unread
+    text: The compositions could not be listed. Try again in a moment.
+    textKey: app.blueprints.detail.compositions-unread-retry
     type: secondary
   resourcesRefs:
     items: []

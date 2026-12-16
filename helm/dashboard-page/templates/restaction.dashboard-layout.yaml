@@ -45,6 +45,10 @@ metadata:
 spec:
   api:
   {{- include "dashboard.layoutStage" . | nindent 2 }}
+  {{/* THE COMPOSITIONS THE CALLER MAY SEE (the same two steps as the list, the inbox and the guide: one cached read for all of them), for ONE
+       fact the page root needs: whether this is a FIRST VISIT, the caller owning no composition yet, so it shows the first-visit page
+       (flex.dashboard-first-visit.yaml) instead of the inbox with its zero figures. A failed read is never a first visit. */}}
+  {{- include "dashboard.compositionStages" . | nindent 2 }}
   filter: |
     def ids: [{{ range $i, $s := $sections }}{{ if $i }}, {{ end }}{{ $s.id | quote }}{{ end }}];
     def always: [{{ $alwaysIds }}];
@@ -71,7 +75,11 @@ spec:
        | .[0:20]) as $pinned
     | (((($d.scope // {}) | if type == "object" then .namespaces else [] end) // []) | if type == "array" then . else [] end
        | map(select(type == "string" and length <= 63 and test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))) | unique) as $scope
+    | (((.allCompositions // []) | if type == "array" then . else [] end) | length) as $owned
+    | ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
     | { state: $state,
+        owned: $owned,
+        firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "")),
         available: ($state == "ready"),
         cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),
         raw: $raw,
