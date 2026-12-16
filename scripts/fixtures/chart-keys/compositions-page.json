@@ -87,13 +87,15 @@
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
-      "app.compositions.rollout.installing",
+      "app.compositions.rollout.deleting",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
+      "app.compositions.rollout.pending",
       "app.compositions.rollout.ready",
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
-      "app.compositions.rollout.unknown"
+      "app.compositions.rollout.unknown",
+      "app.compositions.table.owner-not-recorded"
     ]
   },
   "fields": {
