@@ -454,7 +454,7 @@ def _():
           ('Open', 'from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', '3 of them come from one alert, probe.', 'Incidents', 'Open 5 incidents', '/incidents?status=open', 'red'))
     agt = got['cards'][2]
     check('present: the agents card names the gap and the tool servers', (agt['subPrimaryText'], agt['description'], agt['navigateTo']),
-          ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server NotAccepted.', '/agents'))
+          ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server not accepted.', '/agents'))
     rev = got['cards'][3]
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
           ('1 new today · 1 more with a change request open', '2 proposals decided so far.', None))
@@ -676,8 +676,8 @@ def _():
     out = inbox(gates={g: False for g in GATES})
     got = page(out)
     check('no page open: nothing under the row (nobody knows whether something needs them, so no calm line)', got['body'], [])
-    check('no page open: the card is left out and the side column takes the row', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [('dashboard-side', 24)])
-    check('a page open: the card and the side column', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [('dashboard-needs-list', 16), ('dashboard-side', 8)])
+    check('no page open: no card and no sentence, and with nothing in the side column either the main column takes the row', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], resolved('dashboard-needs-slot', 'Flex', out)['items']), ([('dashboard-main-left', 24)], []))
+    check('a page open: the main column and the side column; the slot holds the card', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', inbox())['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-list']))
     check('no page open: the sentence', got['quiet'],
           'None of the pages this inbox reads (Incidents, Alerts, Agents, Platform review, Compositions) is open to you.')
     check('no page open: the prompt asks about access', got['ask'][1].startswith('None of the pages behind my Dashboard inbox'), True)
@@ -973,11 +973,12 @@ def _():
           (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
           ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
     pie = resolved('dashboard-needs-by-source', 'PieChart', out)
-    check('the donut\'s legend words each source by the same message as the card footers (the data keeps the raw name)',
+    check('the donut\'s legend words each source that is in it by the same message as the card footers (the data keeps the raw name)',
           [(l['value'], l['label'], l['labelKey'], l['labelParams']['source']) for l in pie['legendLabels']],
-          [('Incidents', 'Incidents', 'app.dashboard.needs.section', 'incidents'), ('Alerts', 'Alerts', 'app.dashboard.needs.section', 'alerts'),
+          [e for e in [('Incidents', 'Incidents', 'app.dashboard.needs.section', 'incidents'), ('Alerts', 'Alerts', 'app.dashboard.needs.section', 'alerts'),
            ('Agents', 'Agents', 'app.dashboard.needs.section', 'agents'), ('Platform review', 'Platform review', 'app.dashboard.needs.section', 'reviews'),
-           ('Compositions', 'Compositions', 'app.dashboard.needs.section', 'compositions'), ('Clusters', 'Clusters', 'app.dashboard.needs.section', 'clusters')])
+           ('Compositions', 'Compositions', 'app.dashboard.needs.section', 'compositions'), ('Clusters', 'Clusters', 'app.dashboard.needs.section', 'clusters')] if e[0] in {d['source'] for d in pie['data']}])
+    check('the legend lists only the sources that exist (six words for one source made the legend page)', len(pie['legendLabels']), len(pie['data']))
     check('...and every source name in the data has an entry', sorted(set(d['source'] for d in pie['data']) - {l['value'] for l in pie['legendLabels']}), [])
     tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
     check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
@@ -1064,7 +1065,7 @@ def _():
     got = page(out)
     check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
     check('all quiet: nothing counted', got['panel'], None)
-    check('all quiet: the row is one line of calm over the side column, both full width (no short card beside a tall column)', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [('dashboard-needs-calm', 24), ('dashboard-side', 24)])
+    check('all quiet: the main column holds the one line of calm (Recent changes under it), the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-calm']))
     calm = resolved('dashboard-needs-calm', 'Card', out)
     check('all quiet: the card is the one line, no title, no chips, no view switch', ([i['resourceRefId'] for i in calm['items']], 'title' in calm, 'extraRefId' in calm), (['dashboard-needs-calm-text'], False, False))
     check('all quiet: the line is a catalog message, the English beside it', (lambda w: (w['text'], w['textKey']))(resolved('dashboard-needs-calm-text', 'Paragraph', out)), ('Nothing needs you right now.', 'app.dashboard.needs.calm'))
@@ -1153,8 +1154,8 @@ def _():
     _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
-    side = named(DASH, 'Flex', 'dashboard-side')['spec']['widgetData']['items']
-    check('it is the last card of the side column', side[-1]['resourceRefId'], 'dashboard-recent')
+    side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
+    check('it is the last card of the main column, under Open issues', side[-1]['resourceRefId'], 'dashboard-recent')
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------

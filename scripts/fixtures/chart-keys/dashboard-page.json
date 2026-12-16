@@ -49,6 +49,9 @@
       "app.dashboard.trial.monthly-used-up",
       "app.dashboard.trial.title"
     ],
+    "PieChart/dashboard-needs-by-source legendLabels": [
+      "app.dashboard.needs.section"
+    ],
     "RESTAction/dashboard-guide": [
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
@@ -207,6 +210,16 @@
       "app.dashboard.needs.state-fault",
       "app.dashboard.needs.state-todo",
       "app.dashboard.needs.state-warning"
+    ],
+    "Table/dashboard-tenants-table columns": [
+      "app.dashboard.tenants.column-cpu",
+      "app.dashboard.tenants.column-critical",
+      "app.dashboard.tenants.column-memory",
+      "app.dashboard.tenants.column-ok",
+      "app.dashboard.tenants.column-paused",
+      "app.dashboard.tenants.column-tenant",
+      "app.dashboard.tenants.column-unknown",
+      "app.dashboard.tenants.column-warning"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"

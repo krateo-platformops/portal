@@ -83,7 +83,7 @@ def nd_cards($r; $s):
           | nd_card(nd_k(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); "app.dashboard.needs.agents-gaps-title"; { count: ($g.gaps | length) }); ""; "bad";
                   nd_namesk([ $g.gaps[] | .name ]);
                   nd_k(("Gateway: " + $gapText + ".")
-                       + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " NotAccepted." else "" end);
+                       + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " not accepted." else "" end);
                        "app.dashboard.needs.agents-gaps-body"; { gaps: $gapText, hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) });
                   $s; "Open"; (($g.gaps | length) + ($g.notAccepted | length)))
         elif ($g.notAccepted | length) > 0 then

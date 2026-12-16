@@ -96,7 +96,8 @@ spec:
     - valueKey: paused
       title: Paused
       titleKey: app.dashboard.tenants.column-paused
-    {{/* CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
+    {{/* A quota column no tenant has a reading for (every cell a dash) is not drawn: the template below keeps only the quota columns that have a value.
+         CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
          what their cells ask for, a meter asks for almost nothing (its reading is `label`, not the value), and the Tenant column
          took nearly all the room, squeezing the readings to "12.3" and "19.4 o". */}}
     - valueKey: cpu
@@ -109,6 +110,17 @@ spec:
       width: 176
     dataSource: []
   widgetDataTemplate:
+  - forPath: columns
+    expression: >-
+      ${ def has($k): any((.rows // [])[]; (.[$k].state // "") as $st | $st == "used" or $st == "zero" or $st == "unreadable");
+         [ { valueKey: "tenant", title: "Tenant", titleKey: "app.dashboard.tenants.column-tenant" },
+           { valueKey: "ok", title: "OK", titleKey: "app.dashboard.tenants.column-ok" },
+           { valueKey: "warning", title: "Warning", titleKey: "app.dashboard.tenants.column-warning" },
+           { valueKey: "critical", title: "Critical", titleKey: "app.dashboard.tenants.column-critical" },
+           { valueKey: "unknown", title: "Unknown", titleKey: "app.dashboard.tenants.column-unknown" },
+           { valueKey: "paused", title: "Paused", titleKey: "app.dashboard.tenants.column-paused" } ]
+         + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 176 } ] else [] end)
+         + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 176 } ] else [] end) }
   - forPath: dataSource
     expression: >-
       ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }

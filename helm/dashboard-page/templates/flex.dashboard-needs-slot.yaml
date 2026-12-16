@@ -1,0 +1,36 @@
+{{/* The "Open issues" slot of the main column: the open-issues card when something needs the caller, the one calm line when every read worked and nothing is open, and
+     nothing when the caller can open none of the five pages (nobody knows whether something needs them: no card, no sentence). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.sources // []) | length) == 0 then [] elif (.needs.count // 0) == 0 then [ { resourceRefId: "dashboard-needs-calm" } ] else [ { resourceRefId: "dashboard-needs-list" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-list
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: dashboard-needs-calm
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-calm
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

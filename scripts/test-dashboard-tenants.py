@@ -552,10 +552,15 @@ def _():
     check('click: a tenant\'s route is the dashboard scoped to its Namespaces, comma-joined', {r['tenant']['stringValue']: r['route']['stringValue'] for r in cells(out)},
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
-    check('click: the columns, in the order of the mockup', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
+    check('click: with no quota anywhere the columns are the counts only (a CPU and a Memory column of dashes shows nothing)', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused'])
+    qout = tenants(ns, comps('tenant-a1', healthy=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
+    table = resolved('dashboard-tenants-table', 'Table', qout)
+    check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
     cols = {c['valueKey']: c for c in table['columns']}
     check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (176, 176))
     check('columns: the unit is in the header, the readings carry none', (cols['cpu']['title'], cols['memory']['title']), ('CPU (cores)', 'Memory (GiB)'))
+    mout = tenants([ns_obj('tenant-b', 'true', 'braghettos')], [], [quota('tenant-b', {'requests.memory': '16Gi'}, {'requests.memory': '0'})])
+    check('only the quota column that has a reading is drawn', [c['valueKey'] for c in resolved('dashboard-tenants-table', 'Table', mout)['columns']][6:], ['memory'])
 
 
 def strict(schema):
