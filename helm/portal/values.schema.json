@@ -112,7 +112,21 @@
             "blockedCidrs": {
               "type": "array",
               "items": {"type": "string"},
-              "description": "Address ranges (CIDR) the fetcher's pods may not reach, in addition to the link-local range 169.254.0.0/16 (cloud metadata), which is always blocked. Empty by default because a registry may run inside the cluster. Do not list the range of the Kubernetes API server (the fetcher writes its results there). DNS (port 53) is always allowed, whatever the ranges."
+              "description": "Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says."
+            },
+            "apiServerCidrs": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means no special rule: the API server is reachable unless a blockedCidrs entry covers it."
+            },
+            "dns": {
+              "type": "object",
+              "description": "Where the fetcher's pods may send DNS (port 53, UDP and TCP), and only there: the cluster DNS pods (a namespace and pod labels) and, for a node-local cache that lives at a fixed address, cidrs. DNS is not open to any address, so it cannot reach a blocked range.",
+              "properties": {
+                "namespace": {"type": "string", "description": "The namespace of the cluster DNS pods."},
+                "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels of the cluster DNS pods.", "properties": {"k8s-app": {"type": "string", "description": "The label CoreDNS and kube-dns carry. Set it to null and add your own labels where the DNS pods carry others."}}},
+                "cidrs": {"type": "array", "items": {"type": "string"}, "description": "Fixed DNS addresses, such as a node-local cache."}
+              }
             },
             "kyverno": {
               "type": "object",
@@ -120,7 +134,7 @@
               "properties": {
                 "enabled": {
                   "type": "boolean",
-                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the apiserver refuses the install without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run. The installer must not enable it on a cluster without Kyverno."
+                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the apiserver refuses the install without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run. The installer must not enable it on a cluster without Kyverno. With Kyverno OFF nothing stamps or protects the annotation marketplace.krateo.io/created-by: whoever may create or edit a registry can type any name into it, so the Added here by line is then not evidence of who added it. With it ON the stamp is the requester's and a ValidatingPolicy denies any later change of it."
                 },
                 "serviceAccount": {
                   "type": "object",

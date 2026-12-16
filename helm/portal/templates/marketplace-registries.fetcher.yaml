@@ -166,12 +166,22 @@ spec:
           - name: scripts
             configMap: {name: marketplace-registry-fetcher-script}
           - name: tmp
-            emptyDir: {}
+            emptyDir: {medium: Memory}   # the credentials' curl config is written here: never to the node's disk
 ---
-{{/* The fetcher fetches an address a person typed. Its pods may not reach the link-local range (the cloud metadata address, 169.254.169.254), */}}
-{{/* nor any range the install lists in blockedCidrs. DNS (port 53) goes to any address, because a node-local DNS cache is itself link-local. */}}
-{{/* Everything else is open: the Kubernetes API (results are written there) and a registry that runs inside the cluster. Both the CronJob's */}}
-{{/* pods and the Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
+{{/* The fetcher fetches an address a person typed. Its pods may not reach the cloud metadata addresses (always blocked: 169.254.0.0/16, */}}
+{{/* Alibaba 100.100.100.200, AWS IPv6 fd00:ec2::254, link-local fe80::/10), nor any range the install lists in blockedCidrs. Port 53 is */}}
+{{/* open ONLY to the cluster DNS pods (marketplace.registries.dns) and to dns.cidrs (a node-local cache), never to any address, so */}}
+{{/* it cannot be used to reach a blocked range. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
+{{/* to the API server). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
+{{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
+{{/* Each blockedCidrs entry goes in the ipBlock of ITS OWN address family: an IPv6 range under 0.0.0.0/0 (or the reverse) is refused */}}
+{{/* by the apiserver. */}}
+{{- $dns := $r.dns | default dict }}
+{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" }}
+{{- $v6 := list "fe80::/10" "fd00:ec2::254/128" }}
+{{- range ($r.blockedCidrs | default list) }}
+{{- if contains ":" . }}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -183,21 +193,42 @@ spec:
       app.kubernetes.io/name: marketplace-registry-fetch
   policyTypes: [Egress]
   egress:
-  - ports:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $dns.namespace | default "kube-system" | quote }}
+      podSelector:
+        matchLabels:
+          {{- range $k, $v := ($dns.podLabels | default (dict "k8s-app" "kube-dns")) }}
+          {{ $k | quote }}: {{ $v | quote }}
+          {{- end }}
+    {{- range ($dns.cidrs | default list) }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    ports:
     - {port: 53, protocol: UDP}
     - {port: 53, protocol: TCP}
+  {{- if $r.apiServerCidrs }}
+  - to:
+    {{- range $r.apiServerCidrs }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+  {{- end }}
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-        - 169.254.0.0/16
-        {{- range ($r.blockedCidrs | default list) }}
+        {{- range $v4 | uniq }}
         - {{ . | quote }}
         {{- end }}
     - ipBlock:
         cidr: ::/0
         except:
-        - fe80::/10
+        {{- range $v6 | uniq }}
+        - {{ . | quote }}
+        {{- end }}
 {{- if (($r.kyverno | default dict).enabled) }}
 ---
 {{/* Kyverno's background controller creates the Jobs. It gets get, list, create and patch on Jobs in THIS namespace only, by a Role and a */}}
@@ -313,6 +344,39 @@ spec:
           && has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
             ? [JSONPatch{op: "remove", path: "/metadata/annotations/marketplace.krateo.io~1created-by"}]
             : []
+---
+{{/* The same promise as a refusal: an UPDATE that changes or erases who added a registry is denied, even if the stamping policy above */}}
+{{/* is not ready (a MutatingPolicy that is not ready stamps nothing; a ValidatingPolicy that is not ready is the same gap, so both are */}}
+{{/* listed in the proof). Everyone but cluster admins reach this only through /call as themselves. */}}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: marketplace-registry-created-by-immutable
+  annotations:
+    policies.kyverno.io/title: Do not let created-by change on a Marketplace registry
+    policies.kyverno.io/description: >-
+      Denies an UPDATE of a MarketplaceRegistry whose annotation marketplace.krateo.io/created-by differs from the stored one
+      (changed, added where there was none, or removed).
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [marketplace.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [UPDATE]
+        resources: [marketplaceregistries]
+  variables:
+    - name: before
+      expression: >-
+        has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
+          ? oldObject.metadata.annotations["marketplace.krateo.io/created-by"] : ""
+    - name: after
+      expression: >-
+        has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
+          ? object.metadata.annotations["marketplace.krateo.io/created-by"] : ""
+  validations:
+    - expression: variables.before == variables.after
+      message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
 {{- range $kind := list "registry" "probe" }}
 ---
 {{- $isReg := eq $kind "registry" }}
@@ -390,7 +454,7 @@ spec:
                   }]),
                   "volumes": dyn([
                     {"name": dyn("scripts"), "configMap": dyn({"name": dyn("marketplace-registry-fetcher-script")})},
-                    {"name": dyn("tmp"), "emptyDir": dyn({})}
+                    {"name": dyn("tmp"), "emptyDir": dyn({"medium": dyn("Memory")})}
                   ])
                 })
               })

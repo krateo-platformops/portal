@@ -139,6 +139,9 @@ marketplace:
       # @schema
       # Off by default: Kyverno is not an installer component, and a chart that renders a Kyverno kind fails on a cluster without it.
       # Turn it on where Kyverno serves policies.kyverno.io/v1 (the install is refused by the apiserver otherwise). The INSTALLER must not enable it on a cluster without Kyverno.
+      # With Kyverno OFF nothing stamps or protects the annotation marketplace.krateo.io/created-by: whoever may create or edit a registry can type
+      # any name into it, so the "Added here by" line is then not evidence of who added it. With it ON the stamp is the requester's, and a
+      # ValidatingPolicy denies any later change of it.
       enabled: false
       # @schema
       # description: The ServiceAccount of Kyverno's background controller, which is given create on Jobs in THIS namespace only (a Role and RoleBinding, not a ClusterRole). Change it where Kyverno is installed under another name.
@@ -148,12 +151,28 @@ marketplace:
         namespace: kyverno
         name: kyverno-background-controller
     # @schema
-    # description: Address ranges (CIDR) the fetcher's pods may not reach, in addition to the link-local range 169.254.0.0/16 (cloud metadata), which is always blocked. Empty by default because a registry may run inside the cluster. Do not list the range of the Kubernetes API server (the fetcher writes its results there). DNS (port 53) is always allowed, whatever the ranges.
+    # description: Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says.
     # type: array
     # items:
     #   type: string
     # @schema
     blockedCidrs: []
+    # @schema
+    # description: Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means "no special rule": the API server is reachable unless a blockedCidrs entry covers it.
+    # type: array
+    # items:
+    #   type: string
+    # @schema
+    apiServerCidrs: []
+    # @schema
+    # description: Where the fetcher's pods may send DNS (port 53, UDP and TCP), and ONLY there: the cluster DNS pods (a namespace and pod labels) and, for a node-local cache that lives at a fixed address, cidrs. DNS is not open to any address, so it cannot reach a blocked range.
+    # type: object
+    # @schema
+    dns:
+      namespace: kube-system
+      podLabels:
+        k8s-app: kube-dns
+      cidrs: []
 
 # NO LONGER READ BY ANYTHING — kept so installs that set it do not fail schema validation.
 #

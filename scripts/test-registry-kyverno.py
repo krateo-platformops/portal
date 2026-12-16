@@ -8,7 +8,9 @@ What it checks, without a Kyverno (the CEL itself is run by the kind proof in th
   3. the Job is applied only when no Job of that name exists, so an UPDATE that changes nothing in the spec (or a new image) does not
      patch an immutable pod template;
   4. created-by: CREATE stamps the requester, UPDATE puts the stored value back, and a value typed when none was stored is removed;
-  5. the egress NetworkPolicy: link-local always blocked, blockedCidrs added, DNS open, and it selects the label the CronJob's pods AND
+  4b. a ValidatingPolicy denies any change of created-by on UPDATE;
+  5. the egress NetworkPolicy: the metadata addresses always blocked, blockedCidrs split by IP family, DNS only to the cluster DNS pods (+ dns.cidrs),
+     apiServerCidrs allowed by their own rule, tmp memory-backed in the CronJob and both Jobs; and it selects the label the CronJob's pods AND
      the generated Jobs' pods carry;
   6. Kyverno's background controller gets Jobs by a Role in the release namespace (subject from values), never by a ClusterRole;
   7. a fetcher image holding a quote or a backslash stays a valid CEL string literal;
@@ -96,12 +98,41 @@ def main():
     label = cron['spec']['jobTemplate']['spec']['template']['metadata']['labels']
     expect(spec['podSelector']['matchLabels'] == label == {'app.kubernetes.io/name': 'marketplace-registry-fetch'}, '5. the policy selects the label the CronJob pods carry')
     expect(spec['policyTypes'] == ['Egress'], '5. egress only')
-    dns, rest = spec['egress'][0], spec['egress'][1]
-    expect(sorted((p['port'], p['protocol']) for p in dns['ports']) == [(53, 'TCP'), (53, 'UDP')] and 'to' not in dns, '5. DNS goes to any address, on port 53')
-    v4 = next(b['ipBlock'] for b in rest['to'] if b['ipBlock']['cidr'] == '0.0.0.0/0')
-    expect(v4['except'] == ['169.254.0.0/16'], '5. link-local is blocked by default and nothing else is')
-    v4b = next(b['ipBlock'] for b in pick(render('marketplace.registries.blockedCidrs={10.0.0.0/8,192.168.0.0/16}'), 'NetworkPolicy', 'marketplace-registry-fetcher')['spec']['egress'][1]['to'] if b['ipBlock']['cidr'] == '0.0.0.0/0')
-    expect(v4b['except'] == ['169.254.0.0/16', '10.0.0.0/8', '192.168.0.0/16'], '5. blockedCidrs are added to the link-local range')
+    np_of = lambda *sets: pick(render(*sets), 'NetworkPolicy', 'marketplace-registry-fetcher')['spec']['egress']
+    def blocks(egress):
+        rest = egress[-1]
+        return {b['ipBlock']['cidr']: b['ipBlock'].get('except', []) for b in rest['to']}
+    ALWAYS4, ALWAYS6 = ['169.254.0.0/16', '100.100.100.200/32'], ['fe80::/10', 'fd00:ec2::254/128']
+    eg = spec['egress']
+    dns, rest = eg[0], eg[-1]
+    expect(sorted((p['port'], p['protocol']) for p in dns['ports']) == [(53, 'TCP'), (53, 'UDP')] and dns['to'] == [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-system'}}, 'podSelector': {'matchLabels': {'k8s-app': 'kube-dns'}}}],
+           '5. DNS goes to the cluster DNS pods only (kube-system, k8s-app=kube-dns by default), on port 53, UDP and TCP')
+    expect(len(eg) == 2 and all('ports' not in r for r in eg[1:]), '5. nothing else but DNS and the open rule by default (no apiServerCidrs rule)')
+    expect(blocks(eg) == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6}, '5. metadata addresses are always blocked, one set per family (AWS IPv6 fd00:ec2::254, Alibaba 100.100.100.200, 169.254.0.0/16, fe80::/10)')
+    e4 = blocks(np_of('marketplace.registries.blockedCidrs={10.0.0.0/8,192.168.0.0/16}'))
+    expect(e4 == {'0.0.0.0/0': ALWAYS4 + ['10.0.0.0/8', '192.168.0.0/16'], '::/0': ALWAYS6}, '5. IPv4 blockedCidrs go under 0.0.0.0/0 only')
+    e6 = blocks(np_of('marketplace.registries.blockedCidrs={fc00::/7}'))
+    expect(e6 == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6 + ['fc00::/7']}, '5. an IPv6 blockedCidrs entry goes under ::/0 only (under 0.0.0.0/0 the apiserver refuses the policy)')
+    em = blocks(np_of('marketplace.registries.blockedCidrs={10.0.0.0/8,fc00::/7,172.16.0.0/12,2001:db8::/32}'))
+    expect(em == {'0.0.0.0/0': ALWAYS4 + ['10.0.0.0/8', '172.16.0.0/12'], '::/0': ALWAYS6 + ['fc00::/7', '2001:db8::/32']}, '5. a mixed list is split by family, in order')
+    ed = np_of('marketplace.registries.dns.namespace=dns', 'marketplace.registries.dns.podLabels.app=coredns', 'marketplace.registries.dns.podLabels.k8s-app=null', 'marketplace.registries.dns.cidrs={169.254.20.10/32}')[0]
+    expect(ed['to'][0]['namespaceSelector']['matchLabels'] == {'kubernetes.io/metadata.name': 'dns'} and ed['to'][0]['podSelector']['matchLabels'] == {'app': 'coredns'} and ed['to'][1] == {'ipBlock': {'cidr': '169.254.20.10/32'}},
+           '5. the DNS namespace, pod labels and a node-local cache address come from values')
+    ea = np_of('marketplace.registries.blockedCidrs={10.0.0.0/8}', 'marketplace.registries.apiServerCidrs={10.0.0.1/32}')
+    expect(len(ea) == 3 and ea[1] == {'to': [{'ipBlock': {'cidr': '10.0.0.1/32'}}]} and 'ports' not in ea[1], '5. apiServerCidrs are allowed by their own rule, whatever blockedCidrs lists')
+    # 5b: the credentials' curl config never reaches the node's disk
+    for what, pod in (('the CronJob', cron['spec']['jobTemplate']['spec']['template']['spec']),):
+        tmpv = next(v for v in pod['volumes'] if v['name'] == 'tmp')
+        expect(tmpv == {'name': 'tmp', 'emptyDir': {'medium': 'Memory'}}, f'5b. tmp of {what} is memory-backed')
+    gp_text = ' '.join(re.sub(r'\s+', ' ', v['expression']) for gp in docs if gp.get('kind') == 'GeneratingPolicy' for v in gp['spec']['variables'])
+    expect(gp_text.count('"emptyDir": dyn({"medium": dyn("Memory")})') == 2 and '"emptyDir": dyn({})' not in gp_text, '5b. tmp of both generated Jobs is memory-backed')
+    # 4b
+    vp = pick(docs, 'ValidatingPolicy', 'marketplace-registry-created-by-immutable')
+    r4 = vp['spec']['matchConstraints']['resourceRules'][0]
+    expect(vp['spec']['validationActions'] == ['Deny'] and r4['operations'] == ['UPDATE'] and r4['resources'] == ['marketplaceregistries'], '4b. a ValidatingPolicy denies on UPDATE of a registry')
+    ve = {v['name']: v['expression'] for v in vp['spec']['variables']}
+    expect('oldObject.metadata.annotations' in ve['before'] and 'object.metadata.annotations' in ve['after'] and vp['spec']['validations'][0]['expression'] == 'variables.before == variables.after',
+           '4b. it compares the stored created-by with the new one (changed, added and removed all differ)')
     # 6
     role = pick(docs, 'Role', 'marketplace-registries-kyverno-jobs')
     rb = pick(docs, 'RoleBinding', 'marketplace-registries-kyverno-jobs')
