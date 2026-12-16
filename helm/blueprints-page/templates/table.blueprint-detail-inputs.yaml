@@ -12,7 +12,8 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    fitContent: true
+    {{/* Not fitted: a narrow container scrolls sideways and the description is read in full, instead of every column being cut to its first letters. */}}
+    fitContent: false
     allowedResources: []
     bordered: false
     size: small
@@ -32,6 +33,7 @@ spec:
       - valueKey: description
         title: What it does
         titleKey: app.blueprints.detail.inputs-column-description
+        minWidth: 280
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
