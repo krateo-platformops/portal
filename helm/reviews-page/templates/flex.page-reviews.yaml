@@ -46,7 +46,7 @@ spec:
   widgetData:
     allowedResources:
     - pageheaders
-    - alerts
+    - flexes
     - rows
     - listies
     vertical: true
@@ -56,8 +56,8 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "reviews-page-header" } ]
-        + (if (.banner // null) != null then [ { resourceRefId: "reviews-banner" } ] else [] end)
+        ${ [ { resourceRefId: (if (.installed != false) and (.denied != true) then "reviews-page-header" else "reviews-page-header-plain" end) } ]
+        + [ { resourceRefId: "reviews-status" } ]
         + (if (.installed != false) and (.denied != true) then
              [ { resourceRefId: "reviews-toolbar" } ]
              + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "reviews-active-filters" } ] else [] end)
@@ -71,11 +71,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
-    - id: reviews-banner
+    - id: reviews-page-header-plain
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: reviews-banner
+      name: reviews-page-header-plain
       namespace: {{ $.Values.namespace }}
-      resource: alerts
+      resource: pageheaders
+      verb: GET
+    - id: reviews-status
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-status
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: reviews-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1
