@@ -135,8 +135,11 @@ row = {
 }
 rows = jq(source, {'filtered': [row], 'list': [row]})
 # `route` is the one cell that is not a column: the row's complete page route, which rowNavigateTo uses verbatim.
-cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route']
+# The row-menu data rides in hidden cells (no column): the owner blueprint and the write target of Pause and Resume.
+HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canResume']
+cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN]
 check('cells match columns in order', cells, columns)
+check('the row menu\'s data is the hidden cells after them', [c['valueKey'] for c in rows[0] if c['valueKey'] in HIDDEN], HIDDEN)
 routes = lambda rs: [c['stringValue'] for c in rs[0] if c['valueKey'] == 'route']
 check('the row route names the composition kind (URL-encoded)', routes(jq(source, {'filtered': [dict(row, av='composition.krateo.io/v1-0-0')], 'list': []})),
       ['/compositions/krateo-system/portal-agents?apiVersion=composition.krateo.io%2Fv1-0-0&kind=PortalAgents'])
@@ -147,7 +150,7 @@ blank = dict(row, coverage='')
 blank_rows = jq(source, {'filtered': [blank], 'list': [blank]})
 check('coverage cell is empty when the RA says blank',
       [c['stringValue'] for c in blank_rows[0] if c['valueKey'] == 'coverage'], [''])
-check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1)
+check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1 + len(HIDDEN))
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
 # the values core-provider emits, and the paused pair is the shape seen live on krateo-057.
@@ -364,7 +367,7 @@ check('converging with counts: a meter, filled to the percent, with the COMPACT 
 _cell, _all = status_cell(_raw('b', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}]))
 check('converging without counts (an older core-provider): a tag, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey'], _cell['color']),
       ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown', 'orange'))
-check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route'], columns)
+check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN], columns)
 _cell, _ = status_cell(_raw('c', [_c('Ready', 'False', 'HelmOperationInProgress', 'installing')]))
 check('installing: a tag with the catalog key and its params', (_cell['kind'], _cell['stringValueKey'], _cell['stringValueParams'], _cell['stringValue']),
       ('tag', 'app.compositions.rollout.compact-installing', {}, 'Installing'))
@@ -373,13 +376,13 @@ check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (
 _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], managedChildrenCount=4))
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
-check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
+check('failed: a red NotReady tag, the reason is the pill tooltip', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['tooltip']), '. ' in _cell['tooltip']),
       ('tag', 'NotReady', 'red', 'app.compositions.rollout.not-ready', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
-check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
+check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['tooltip'].count(','), 0)
 check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
-check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
-check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
+check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['tooltip'], 'x' * 300 + '.')
+check('failed with a reason the table does not list: the message stands, its first sentence', _cell['tooltip'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
 check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))
 _cell, _ = status_cell(_raw('h', [_c('Ready', 'True', 'ReconcilePaused'), _c('Synced', 'False', 'ReconcilePaused')]))
