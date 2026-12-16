@@ -104,9 +104,9 @@ def main():
 
     def row(name, conds, wh=None):
         return {'name': name, 'ns': 'team-a', 'kind': 'WebApp', 'av': 'composition.krateo.io/v1', 'conditions': conds, 'wh': wh}
-    out = jq(flt, {'q': '', 'comps': [row('ok', [cond('Ready', 'True', 'Available'), cond('Synced', 'True')]),
+    out = jq(flt, {'q': 'o', 'comps': [row('ok', [cond('Ready', 'True', 'Available'), cond('Synced', 'True')]),
                                       row('down', [cond('Ready', 'False', 'InstallFailing')]),
-                                      row('slow', [cond('Ready', 'True', 'Available')], False)], 'compdefs': [], 'catalog': [], 'clusters': [], 'incidents': []})
+                                      row('slow', [cond('Ready', 'True', 'Available')], False)], 'compdefs': [], 'catalog': [], 'clusters': [], 'incidents': [], 'gateCompositions': True})
     by = {i['title']: i for i in out['items']}
     check('#78 each composition result carries its state as the tone',
           {k: v['tone'] for k, v in by.items()}, {'ok': 'healthy', 'down': 'failed', 'slow': 'degraded'})

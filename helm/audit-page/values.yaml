@@ -17,3 +17,9 @@ readerGroups:
 # type: string
 # @schema
 traceNamespace: krateo-observability
+
+# @schema
+# description: The namespace the service-desk page chart installs into (its `namespace` value), where the Raise a request page's root lives. The scope pill offers Request access, which opens /service-desk/new, only for a caller who may `get` that root there (the page is in their menu); anyone else sees no button rather than a link that would answer 403. A namespace name only; anything else fails the render. No schema default: the default lives here.
+# type: string
+# @schema
+serviceDeskNamespace: krateo-service-desk
