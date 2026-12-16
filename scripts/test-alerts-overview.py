@@ -152,7 +152,8 @@ def check_figures():
     expect(f, 'the same tile at 3: red and highlighted', look(three)[0], ('Firing', 'red', True))
     out = resolve({}, incidents='ERROR')
     expect(f, 'incidents unread: that figure is a dash, said, orange and highlighted', out['stats'][4],
-           {'title': 'With unresolved incidents', 'value': '', 'caption': 'the incidents could not be read', 'tone': 'unread', 'route': '',
+           {'title': 'With unresolved incidents', 'titleKey': 'app.alerts.stats.title-open-incidents', 'value': '', 'caption': 'the incidents could not be read',
+            'detail': 'the incidents could not be read', 'detailKey': 'app.alerts.stats.detail-incidents-unread', 'tone': 'unread', 'route': '',
             'color': 'orange', 'highlight': True})
     expect(f, 'incidents unread: no trend, no top list', (out['incidentTrend'], out['topIncidents']), ([], []))
     ra = CH.get('RESTAction', 'obs-alerts')
@@ -196,7 +197,9 @@ def check_charts():
            [{'signal': 'Logs', 'count': 2}, {'signal': 'Metric', 'count': 1}, {'signal': 'Unknown', 'count': 1}])
     cmap = CH.get('PieChart', 'alerts-by-signal')['spec']['widgetData']['colorMap']
     expect(f, 'by signal: every slice has a colour', [x['signal'] for x in sig if x['signal'] not in cmap], [])
-    expect(f, 'the range on the chart cards', w('Card', 'alerts-incident-trend-card', out)['extra'], 'in the last 7 days')
+    # the words are the catalog's (rangeKey, ALR-2); the literal beside is the neutral English fallback
+    expect(f, 'the range on the chart cards', (w('Card', 'alerts-incident-trend-card', out)['extraKey'], w('Card', 'alerts-top-incidents-card', out)['extraKey']),
+           ('app.alerts.cards.range-7d', 'app.alerts.cards.range-7d'))
     return f
 
 
@@ -278,17 +281,17 @@ def check_cards():
     cards = w('Listy', 'alerts-cards', out, {'status': 'all'})
     tpl = cards['itemTemplate']
     expect(f, 'a card per alert, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText']),
-           ('card', '/alerts/{routeNs}/{routeName}', '{stateLabel}'))
+           ('card', '/alerts/{routeNs}/{routeName}', '{tag}'))
     by = {c['routeName']: c for c in cards['dataSource']}
     expect(f, 'triage order', [c['routeName'] for c in cards['dataSource']][:3], ['reconcile-errors', 'orphan', 'fresh'])
-    expect(f, 'labels and tones', [(by[n]['stateLabel'], by[n]['tone']) for n in ('reconcile-errors', 'orphan', 'fresh', 'probe')],
+    expect(f, 'labels and tones', [(by[n]['tag'], by[n]['tone']) for n in ('reconcile-errors', 'orphan', 'fresh', 'probe')],
            [('Firing', 'alert'), ('Not evaluated', 'not-evaluated'), ('Pending', 'pending'), ('OK', 'ok')])
     expect(f, 'a red triangle with the count of unresolved incidents', [(by[n]['incidentIcon'], by[n]['incidentTip']) for n in ('probe', 'oom', 'quiet-logs')],
            [('fa-triangle-exclamation', '5 unresolved incidents'), ('fa-triangle-exclamation', '1 unresolved incident'), ('', '')])
     paused = alert('p', 'ALERT')
     paused['metadata']['annotations'] = {'krateo.io/paused': 'true'}
     c = w('Listy', 'alerts-cards', resolve({}, [paused], incidents=[]))['dataSource'][0]
-    expect(f, 'paused: said, in gray', (c['stateLabel'], c['tone']), ('Firing · paused', 'paused'))
+    expect(f, 'paused: said, in gray', (c['tag'], c['tone']), ('Firing · paused', 'paused'))
     obs = '2026-11-14T08:22:39.886675+00:00'
     for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since 2026-11-13 21:05 UTC'),
                                ('Z', '2026-11-13T21:05:07Z', 'Firing since 2026-11-13 21:05 UTC'),

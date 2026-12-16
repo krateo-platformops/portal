@@ -130,7 +130,18 @@
       "app.dashboard.needs.cta-incidents",
       "app.dashboard.needs.cta-open",
       "app.dashboard.needs.cta-reviews",
-      "app.dashboard.needs.edit-credentials"
+      "app.dashboard.needs.edit-credentials",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
@@ -263,6 +274,9 @@
       ],
       "title": "app.dashboard.recent.title"
     },
+    "Card/dashboard-returning-attention-card": {
+      "title": "app.dashboard.returning.attention-title"
+    },
     "Card/dashboard-returning-compositions": {
       "title": "app.dashboard.returning.compositions-title"
     },
@@ -364,9 +378,6 @@
         "app.dashboard.recent.note-failed",
         "app.dashboard.recent.note-not-shared"
       ]
-    },
-    "Paragraph/dashboard-returning-attention-text": {
-      "text": "app.dashboard.returning.attention-title"
     },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [
