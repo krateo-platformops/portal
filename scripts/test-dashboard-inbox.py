@@ -955,7 +955,7 @@ def _():
     check('four firing alerts: the line is the first and how many more', (card['description'], card['descriptionParams'] if 'descriptionParams' in card else None), ('a0 and 3 more', None))
     out = inbox(raw={'alerts': {'items': [alert('checkout-errors', 'ALERT', description='error log lines from checkout-api'), alert('b', 'OK')]}})
     card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
-    check('one firing alert with a description: name and what it watches', card['description'], 'checkout-errors · error log lines from checkout-api')
+    check('one firing alert with a description: only what it watches (the chip has the name)', card['description'], 'error log lines from checkout-api')
 
 
 # --- 8b'. the Open issues cards and the closing line speak by catalog key ----------------------------------
@@ -974,7 +974,7 @@ def _():
           [(r['text'], r['textKey'], r['textParams']) for r in (inc, alr, agt, rev)],
           [('Incidents', 'app.dashboard.needs.section', {'source': 'incidents'}), ('Alerts', 'app.dashboard.needs.section', {'source': 'alerts'}),
            ('Agents', 'app.dashboard.needs.section', {'source': 'agents'}), ('Platform review', 'app.dashboard.needs.section', {'source': 'reviews'})])
-    check('alerts: the card line says what the stat card cannot: the alert (and what it watches when there is one), never "1 of 3" again', (alr['body'], alr['bodyKey'], alr['bodyParams']), ('Probe failing', 'app.dashboard.needs.alerts-firing-body', {'name': 'Probe failing', 'hasWhat': 'no', 'what': '', 'hasMore': 'no', 'more': 0}))
+    check('alerts: the card line says what the stat card cannot: what the one alert watches (the chip names it), never "1 of 3" again', (alr['body'], alr['bodyKey'], alr['bodyParams']), ('', 'app.dashboard.needs.alerts-firing-body', {'name': 'Probe failing', 'hasMore': 'no', 'more': 0, 'what': ''}))
     check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
           (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
     check('agents: the gap text, and the tool servers beside it, are the arguments',

@@ -75,10 +75,10 @@ def nd_cards($r; $s):
     | (if $a.firing == 0 then empty
        else nd_card(nd_k(nd_n($a.firing; "alert firing"; "alerts firing"); "app.dashboard.needs.alerts-title"; { count: $a.firing });
                     nd_k("Firing"; "app.dashboard.needs.tag-firing"; {}); "bad"; nd_namesk($a.firingNames);
-                    # What the stat card cannot say: which alert, and for one alert what it watches; for several, the first and how many more.
-                    nd_k(($a.firingNames[0] + (if $a.firing == 1 and ($a.firingWhat // "") != "" then " · " + $a.firingWhat elif $a.firing > 1 then " and " + (($a.firing - 1) | tostring) + " more" else "" end));
+                    # What the stat card cannot say: for one alert what it watches (the chip names it); for several, the first and how many more.
+                    nd_k((if $a.firing > 1 then $a.firingNames[0] + " and " + (($a.firing - 1) | tostring) + " more" else ($a.firingWhat // "") end);
                          "app.dashboard.needs.alerts-firing-body";
-                         { name: $a.firingNames[0], hasWhat: nd_yn($a.firing == 1 and ($a.firingWhat // "") != ""), what: ($a.firingWhat // ""), hasMore: nd_yn($a.firing > 1), more: ($a.firing - 1) });
+                         { name: $a.firingNames[0], hasMore: nd_yn($a.firing > 1), more: ($a.firing - 1), what: ($a.firingWhat // "") });
                     $s; "Open"; $a.firing) end)
   elif $s.key == "agents" then
     ($r.agents) as $g
