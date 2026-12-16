@@ -88,9 +88,8 @@ def check_unreadable_names_its_cause_by_key():
         expect(f, f'{slug}: the key for its kind of failure, no value in the sentence', (p['summaryKey'], p['summaryParams']), (KEYS[slug], {}))
         expect(f, f'{slug}: nothing the backend said is in the output', 'boom' in json.dumps(p) or 'forbidden' in json.dumps(p).lower().replace('access was denied', ''), False)
     p = cards(items=[], error={'code': 403, 'reason': 'Forbidden'})
-    para = widget('Paragraph', 'composition-new-count', {'pick': p})
-    expect(f, 'the Details item is the class of the failure', para['detailsItems'], [{'text': 'access was denied', 'textKey': 'app.shared.read-cause.denied'}])
-    expect(f, 'a read that worked has no Details', widget('Paragraph', 'composition-new-count', {'pick': cards(items=[cd('a')])})['detailsItems'], [])
+    # The class of the failure and its key ride in the output for a Details line (Paragraph detailsItems, in the frontend release after 1.8.215):
+    expect(f, 'the failure class and its shared key are emitted for a Details line', (p['summaryDetail'], p['summaryDetailKey']), ('access was denied', 'app.shared.read-cause.denied'))
     p = cards(items=[], error='transport failure')
     expect(f, 'a bare transport string is not denied', p['summaryKey'], KEYS['unexpected'])
     return f
