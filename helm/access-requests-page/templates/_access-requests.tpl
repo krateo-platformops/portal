@@ -32,7 +32,9 @@ Policy identity-lifecycle-access-request-decided-by failed:
      spec.phone, spec.consentNewsletter, spec.consentProcessing, spec.hubspotContactId, spec.submissionUID, status.keycloakUserId and
      the whole status.hubspot block never leave the server. Nothing is copied wholesale (no `.spec`, no `. + {}`).
      `decision` is Pending when absent, as the Kyverno policy reads it. */}}
-{{- define "accessrequests.filter" -}}
+{{/* The jq definitions both reads share: `s` and `row`, the whitelisted shape of ONE request. The review read (restaction.access-request-review) and the list read
+     (accessrequests.filter) rebuild a request the same way, so a request is never shown in the panel with a field the list was not allowed to carry. */}}
+{{- define "accessrequests.rowDefs" -}}
 def s: if type == "string" then . else "" end;
 def phaseTag:
   { Onboarded:   { color: "green",  tooltip: "" },
@@ -42,11 +44,13 @@ def phaseTag:
     Conflict:    { color: "orange", tooltip: "The username is already taken. The person has to ask again with another username." },
     AwaitingPriorTrialChoice: { color: "orange", tooltip: "" },
     Rejected:    { color: "gray",   tooltip: "" } };
+def display: ([ (.spec.firstName | s), (.spec.lastName | s) ] | map(select(. != "")) | join(" ")) as $n | if $n != "" then $n elif (.spec.username | s) != "" then (.spec.username | s) else (.spec.email | s) end;
 def row:
   ((.spec.decision | s) | if . == "" then "Pending" else . end) as $decision
   | ((.status.phase | s) | if . == "" or . == "Pending" then $decision else . end) as $phase
   | ([ (.status.conditions // [])[] | select(.type == "Ready") | (.message | s) ][0] // "") as $readyMsg
   | { name: (.metadata.name | s),
+      display: display,
       username: (.spec.username | s),
       firstName: (.spec.firstName | s),
       lastName: (.spec.lastName | s),
@@ -65,6 +69,9 @@ def row:
       priorResolution: (.status.priorTrial.resolution | s),
       decidedBy: (.status.decidedBy | s),
       decidedAt: (.status.decidedAt | s) };
+{{- end -}}
+{{- define "accessrequests.filter" -}}
+{{ include "accessrequests.rowDefs" . }}
 [ (.requests.items // [])[] | row ] as $all
 | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
 | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
