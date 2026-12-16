@@ -19,7 +19,7 @@ spec:
   widgetDataTemplate:
     - forPath: textKey
       expression: >-
-        ${ { "ready": "app.service-desk.replies-none.text", "start": "app.service-desk.replies-start.text", "loading": "app.service-desk.replies-loading.text",
+        ${ { "ready": "app.service-desk.replies-none.text", "start": "app.service-desk.replies-start.text", "noreply": "app.service-desk.replies-noreply.text", "loading": "app.service-desk.replies-loading.text",
              "unfiled": "app.service-desk.replies-unfiled.text", "denied": "app.service-desk.replies-denied.text",
              "unserved": "app.service-desk.request.replies-cannot" }[.replies.state // ""] // "app.service-desk.request.replies-cannot" }
   resourcesRefs:

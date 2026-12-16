@@ -129,6 +129,7 @@ rules:
   - apiGroups:
     - zendesk.ogen.krateo.io
     resources:
+    - zendeskrequestcomments
     - zendeskrequests
     verbs:
     - create
