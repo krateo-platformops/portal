@@ -28,7 +28,7 @@ annotations:
   # toast takes errorMessageParams ({resource}), which 1.8.133 refused.
   # rowActions[].intent (the locked Investigate action of the awaiting rows, frontend A12, #1242) is first declared by the CRD of 1.8.216
   # (frontend c3552fdb, merged with #1274); 1.8.215 does not have it and its strict schema refuses the field.
-  krateo.io/requires-frontend-crd: ">= 1.8.216"
+  krateo.io/requires-frontend-crd: ">= 1.8.218"
   # PLACEHOLDER, to be set to the frontend release that ships the app.incidents.* catalog entries (frontend PR
   # feat/i18n-batch-c-catalog): the `*Key` siblings name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag after the pilot's placeholder at the time of writing, not a confirmed one.
@@ -38,5 +38,5 @@ annotations:
   # 1.8.214 carries those, but not the five entries added after it (frontend #1220): app.incidents.next.verified,
   # app.incidents.delete.confirm-alert, app.incidents.remediation.copy-fix, app.incidents.remediation.copied and
   # app.incidents.table.column-severity. 1.8.215 is the next release, the first with them.
-  krateo.io/requires-frontend: ">= 1.8.216"
+  krateo.io/requires-frontend: ">= 1.8.218"
   krateo.io/requires-frontend-reason: "the header's Next step line, the Delete incident confirmation and the refused-Apply sentence read from catalog entries a frontend before it does not have (they show the English literals); the Italian text of the incidents page's static labels (list and detail) comes with the app.incidents.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
