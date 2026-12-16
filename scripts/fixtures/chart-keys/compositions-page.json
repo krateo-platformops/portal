@@ -355,6 +355,7 @@
         "app.compositions.upgrade.approved",
         "app.compositions.upgrade.automatic",
         "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.manual-counted",
         "app.compositions.upgrade.paused"
       ]
     },
