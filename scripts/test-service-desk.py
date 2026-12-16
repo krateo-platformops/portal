@@ -808,7 +808,7 @@ def check_form_submit(chart):
     out, ex = raise_ctx(chart, configs(('acme-retail', 'zendesk-acme')))
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (one)')
     expect(f, 'the notice says how Zendesk records the requester',
-           form.get('notice'), 'Zendesk records this request as coming from your organisation’s support account, not from you by name. Agents answer it in Zendesk.')
+           (form.get('noticeKey'), form['notice']), ('app.service-desk.raise-notice.body', 'Zendesk records this request as coming from your organisation’s support account, not from you by name. Agents answer it in Zendesk.'))
     expect(f, 'Description is multi-line through the textareas list', form.get('textareas'), [{'name': 'description', 'rows': 6}])
     expect(f, 'a plain visit: nothing pre-filled, no incident label, Cancel to the queue',
            (form.get('initialValues'), form['buttonConfig']['secondary']['navigateTo']), ({}, '/service-desk'))
@@ -1078,7 +1078,7 @@ def check_raised_from_an_incident(chart):
         f'Incident: {INC_NS}/{INC_NAME}. Started 2026-10-02 19:45 UTC. Root cause (Agentiko, confidence 0.6, category config): '), True)
     expect(f, 'Description: no portal link (Zendesk agents cannot open a customer\'s portal)', '/incidents/' in iv.get('description', ''), False)
     expect(f, 'Kind: Bug', iv.get('kind'), 'Bug')
-    expect(f, 'one line above the standing notice', form['notice'].startswith(f'From incident {INC_NAME} in {INC_NS}. '), True)
+    expect(f, 'one line above the standing notice', form['noticeParams'], {'lead': 'incident', 'name': INC_NAME, 'namespace': INC_NS})
     expect(f, 'Cancel goes back to the incident', form['buttonConfig']['secondary']['navigateTo'], f'/incidents/{INC_NS}/{INC_NAME}')
     body = frontend_body(form, dict(iv, priority='high'))
     expect(f, 'the request carries the incident\'s uid', body['metadata']['labels'],
@@ -1100,7 +1100,7 @@ def check_raised_from_an_incident(chart):
         out, _ = resolve(chart, 'request-raise-context', {'configs': cfg, 'incident': inc}, ex)
         form = widget(chart, 'Form', 'request-new', out, ex, f'form (incident {label})')
         expect(f, f'{label}: empty form', form['initialValues'], {})
-        expect(f, f'{label}: one line says why', form['notice'].startswith(f'Incident {INC_NAME} in {INC_NS} could not be read'), True)
+        expect(f, f'{label}: one line says why', form['noticeParams'], {'lead': 'unread', 'name': INC_NAME, 'namespace': INC_NS})
         expect(f, f'{label}: no incident label', 'krateo.io/incident-uid' in (frontend_body(form, {'subject': 's', 'description': 'd', 'kind': 'Bug', 'priority': 'low'})['metadata'].get('labels') or {}), False)
         root = widget(chart, 'Flex', 'page-request-new', out, ex, f'raise root (incident {label})')
         expect(f, f'{label}: the form still opens', ids(root['items']), ['request-new-header', 'request-new-form'])

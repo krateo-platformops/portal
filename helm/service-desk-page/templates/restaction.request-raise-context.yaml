@@ -160,24 +160,24 @@ spec:
     | (if $absent then "absent" elif $failed and $count == 0 then "failed"
        elif $count == 0 then "none" elif $count == 1 then "one" else "several" end) as $state
     | ([ (if $state == "several" then
-            field("organisation"; { type: "string", title: "Organisation", description: "Whose Zendesk this request goes to.",
+            field("organisation"; { type: "string", title: "Organisation", titleKey: "app.service-desk.raise-organisation.title", description: "Whose Zendesk this request goes to.", descriptionKey: "app.service-desk.raise-organisation.description",
                                     enum: [ $configs[] | .namespace + "/" + .name ],
-                                    oneOf: [ $configs[] | { const: (.namespace + "/" + .name), title: .namespace, description: ("configuration " + .name) } ] })
+                                    oneOf: [ $configs[] | { const: (.namespace + "/" + .name), title: .namespace, description: ("configuration " + .name), descriptionKey: "app.service-desk.raise-organisation.option", descriptionParams: { name: .name } } ] })
           else empty end),
-         field("subject"; { type: "string", title: "Subject", minLength: 1,
-                            description: "One line. The queue and Zendesk show it, so say the thing rather than the category." }),
-         field("description"; { type: "string", title: "Description", minLength: 1,
-                                description: "What happened, or what you need. Include names, namespaces and any error text." }),
-         field("kind"; { type: "string", title: "What kind of request is this?",
+         field("subject"; { type: "string", title: "Subject", titleKey: "app.service-desk.raise-subject.title", minLength: 1,
+                            description: "One line. The queue and Zendesk show it, so say the thing rather than the category.", descriptionKey: "app.service-desk.raise-subject.description" }),
+         field("description"; { type: "string", title: "Description", titleKey: "app.service-desk.raise-description.title", minLength: 1,
+                                description: "What happened, or what you need. Include names, namespaces and any error text.", descriptionKey: "app.service-desk.raise-description.description" }),
+         field("kind"; { type: "string", title: "What kind of request is this?", titleKey: "app.service-desk.raise-kind.title",
                          enum: ["Bug", "FeatureRequest"],
-                         oneOf: [ { const: "Bug", title: "Something is broken" },
-                                  { const: "FeatureRequest", title: "A feature or change I’d like" } ] }),
-         field("priority"; { type: "string", title: "Priority", description: "How much this is holding you up.",
+                         oneOf: [ { const: "Bug", title: "Something is broken", titleKey: "app.service-desk.raise-kind-bug.title" },
+                                  { const: "FeatureRequest", title: "A feature or change I’d like", titleKey: "app.service-desk.raise-kind-feature.title" } ] }),
+         field("priority"; { type: "string", title: "Priority", titleKey: "app.service-desk.raise-priority.title", description: "How much this is holding you up.", descriptionKey: "app.service-desk.raise-priority.description",
                              enum: ["low", "normal", "high", "urgent"], default: "normal",
-                             oneOf: [ { const: "low", title: "Low", description: "No date in mind. Whenever someone gets to it." },
-                                      { const: "normal", title: "Normal", description: "Needed, but nothing has stopped." },
-                                      { const: "high", title: "High", description: "It’s slowing down my work, or my team’s." },
-                                      { const: "urgent", title: "Urgent", description: "Something in production is down or blocked." } ] })
+                             oneOf: [ { const: "low", title: "Low", titleKey: "app.service-desk.raise-priority-low.title", description: "No date in mind. Whenever someone gets to it.", descriptionKey: "app.service-desk.raise-priority-low.description" },
+                                      { const: "normal", title: "Normal", titleKey: "app.service-desk.raise-priority-normal.title", description: "Needed, but nothing has stopped.", descriptionKey: "app.service-desk.raise-priority-normal.description" },
+                                      { const: "high", title: "High", titleKey: "app.service-desk.raise-priority-high.title", description: "It’s slowing down my work, or my team’s.", descriptionKey: "app.service-desk.raise-priority-high.description" },
+                                      { const: "urgent", title: "Urgent", titleKey: "app.service-desk.raise-priority-urgent.title", description: "Something in production is down or blocked.", descriptionKey: "app.service-desk.raise-priority-urgent.description" } ] })
        ] | join(",")) as $props
     # Every field is required, so every field renders up front in this order: the Form collects the
     # optional ones into a collapsed "Advanced" section.
@@ -213,6 +213,9 @@ spec:
         incidentNotice: (if $fromIncident then ("From incident " + $in + " in " + $ins + ". The request goes to your organisation’s Zendesk.")
                          elif $incidentUnread then ("Incident " + $askedName + (if $askedNs != "" then (" in " + $askedNs) else "" end) + " could not be read, so this form is not filled in from it. It may be gone, or you may not have access to it.")
                          else "" end),
+        noticeParams: (if $fromIncident then { lead: "incident", name: $in, namespace: $ins }
+                       elif $incidentUnread then { lead: "unread", name: $askedName, namespace: $askedNs }
+                       else { lead: "none", name: "", namespace: "" } end),
         cancelTo: (if $fromIncident then $incidentPath else "/service-desk" end),
         hasForm: ($state == "one" or $state == "several"),
         stringSchema: $schema,

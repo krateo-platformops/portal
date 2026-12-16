@@ -4,6 +4,28 @@
       "app.service-desk.replies-start.done",
       "app.service-desk.replies-start.failed"
     ],
+    "RESTAction/request-raise-context": [
+      "app.service-desk.raise-description.description",
+      "app.service-desk.raise-description.title",
+      "app.service-desk.raise-kind-bug.title",
+      "app.service-desk.raise-kind-feature.title",
+      "app.service-desk.raise-kind.title",
+      "app.service-desk.raise-organisation.description",
+      "app.service-desk.raise-organisation.option",
+      "app.service-desk.raise-organisation.title",
+      "app.service-desk.raise-priority-high.description",
+      "app.service-desk.raise-priority-high.title",
+      "app.service-desk.raise-priority-low.description",
+      "app.service-desk.raise-priority-low.title",
+      "app.service-desk.raise-priority-normal.description",
+      "app.service-desk.raise-priority-normal.title",
+      "app.service-desk.raise-priority-urgent.description",
+      "app.service-desk.raise-priority-urgent.title",
+      "app.service-desk.raise-priority.description",
+      "app.service-desk.raise-priority.title",
+      "app.service-desk.raise-subject.description",
+      "app.service-desk.raise-subject.title"
+    ],
     "RESTAction/zendesk-request": [
       "app.service-desk.replies-agent.label",
       "app.service-desk.replies-you.label",
@@ -98,7 +120,8 @@
     },
     "Form/request-new": {
       "buttonConfig.primary.label": "app.service-desk.header.raise",
-      "buttonConfig.secondary.label": "app.service-desk.new.cancel"
+      "buttonConfig.secondary.label": "app.service-desk.new.cancel",
+      "notice": "app.service-desk.raise-notice.body"
     },
     "Input/service-desk-search": {
       "placeholder": "app.service-desk.toolbar.search-placeholder"
