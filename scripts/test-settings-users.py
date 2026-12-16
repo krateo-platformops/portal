@@ -315,6 +315,10 @@ def check_result_page_after_add_user():
     sub = lambda r, b: tbi.jq(ra['spec']['filter'], {'username': 'n', 'user': user('n'), 'mayRole': [{'allowed': r}], 'mayBinding': [{'allowed': b}]})['subtitleKey']
     expect(f, 'a person who may not give access is told so under the title (the disabled button alone shows its reason only on hover)',
            [sub(True, True), sub(False, True)], ['app.settings.user-created.next', 'app.settings.user-created.next-no-rights'])
+    subf = lambda m: tbi.jq(ra['spec']['filter'], dict({'username': 'n', 'userError': {'code': 403}}, **m))['subtitleKey']
+    expect(f, 'when the page cannot read the user AND the person may not give access, the sentence adds "ask an administrator"; allowed or not checked keeps the plain one',
+           [subf({'mayRole': [{'allowed': False}], 'mayBinding': [{'allowed': True}]}), subf({'mayRole': [{'allowed': True}], 'mayBinding': [{'allowed': True}]}), subf({})],
+           ['app.settings.user-created.forbidden-ask', 'app.settings.user-created.forbidden', 'app.settings.user-created.forbidden'])
     expect(f, 'a user the list returns under another name is not the one asked for', tbi.jq(ra['spec']['filter'], {'username': 'a', 'user': user('b')})['state'], 'unread')
     path = ra['spec']['api'][0]['path'].strip()[2:-1]   # the jq inside ${ ... }
     expect(f, 'the name goes into the path only if it is a Kubernetes name', [tbi.jq(path, {'username': n}) for n in ('ok-name', 'a/../b', 'X', '')],

@@ -56,6 +56,7 @@ spec:
     expression: >
       ${ if .state == "found" and .subtitleKey == "app.settings.user-created.next-no-rights" then "Giving them access needs a permission you don’t have. Ask an administrator."
          elif .state == "found" then "Next: give them access."
+         elif .state == "forbidden" and .subtitleKey == "app.settings.user-created.forbidden-ask" then "You can’t read users, so this page can’t show more. Ask an administrator to give them access."
          elif .state == "forbidden" then "You can’t read users, so this page can’t show more."
          elif .state == "missing" then "That user does not exist (it may have been deleted)."
          else "The user could not be read right now." end }

@@ -19,6 +19,7 @@
       "app.settings.user-created.give-access-unchecked"
     ],
     "PageHeader/settings-user-created-header subtitle": [
+      "app.settings.user-created.forbidden-ask",
       "app.settings.user-created.next-no-rights"
     ],
     "RESTAction/settings-admins-binding": [
@@ -36,6 +37,7 @@
     ],
     "RESTAction/settings-user-created": [
       "app.settings.user-created.forbidden",
+      "app.settings.user-created.forbidden-ask",
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked",
       "app.settings.user-created.missing",
