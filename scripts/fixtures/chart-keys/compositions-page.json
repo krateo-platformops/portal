@@ -264,6 +264,7 @@
     "Paragraph/composition-detail-relations-empty": {
       "text": [
         "app.compositions.relations.empty-counted",
+        "app.compositions.relations.empty-none",
         "app.compositions.relations.empty-not-installed"
       ]
     },

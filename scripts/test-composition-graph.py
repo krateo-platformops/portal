@@ -159,8 +159,11 @@ def main():
     rel = lambda d: [i['resourceRefId'] for i in run(prog('Card', 'card-composition-detail-relations', 'items'), d, body='')]  # noqa: E731
     check('relations: the list when resources exist, one sentence saying why when none', (rel({'resources': [{'name': 'a'}]}), rel({'resources': []}), rel({})), (['list-composition-detail-relations'], ['composition-detail-relations-empty'], ['composition-detail-relations-empty']))
     rk = lambda d: run(prog('Paragraph', 'composition-detail-relations-empty', 'textKey'), d, body='')  # noqa: E731
-    check('relations: not installed yet vs counted but not recorded', (rk({'rollout': {'resources': None}}), rk({'rollout': {'resources': {'ready': 1, 'total': 3}}})),
+    check('relations: still installing vs counted but not recorded', (rk({'rollout': {'phase': 'installing', 'resources': None}}), rk({'rollout': {'phase': 'installing', 'resources': {'ready': 1, 'total': 3}}})),
           ('app.compositions.relations.empty-not-installed', 'app.compositions.relations.empty-counted'))
+    check('relations: "the install has not finished" only while installing; Ready, failed, paused or unknown with nothing recorded say just that',
+          [rk({'rollout': {'phase': p, 'resources': None}}) for p in ('submitted', 'accepted', 'installing', 'ready', 'failed', 'paused', 'unknown', 'converging')],
+          ['app.compositions.relations.empty-not-installed'] * 3 + ['app.compositions.relations.empty-none'] * 5)
     print(f'composition graph: {bad} failure(s)')
     return 1 if bad else 0
 

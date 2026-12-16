@@ -1,4 +1,4 @@
-{{/* Why the Relations card is empty: no resources are recorded yet (the install has not finished), or the composition counts some but has no record of which. */}}
+{{/* Why the Relations card is empty: the composition counts some resources but has no record of which; or it is still being installed (submitted, accepted, installing), so none are recorded yet; or it is not being installed (Ready, failed, paused, unknown) and nothing is recorded, which is all that is said. "The install has not finished" is only true while installing. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,7 +17,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" else "app.compositions.relations.empty-not-installed" end }'
+      expression: '${ if ((.rollout.resources.total // 0) > 0) then "app.compositions.relations.empty-counted" elif ((.rollout.phase // "") as $p | ["submitted", "accepted", "installing"] | any(. == $p)) then "app.compositions.relations.empty-not-installed" else "app.compositions.relations.empty-none" end }'
     - forPath: textParams
       expression: '${ { count: (.rollout.resources.total // 0) } }'
   resourcesRefs:
