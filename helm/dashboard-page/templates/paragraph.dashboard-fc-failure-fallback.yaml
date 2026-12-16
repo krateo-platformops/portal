@@ -12,7 +12,7 @@ spec:
     name: dashboard-guide
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Creation stopped. The platform’s own message is below.
+    text: The install failed. The platform’s own message is below.
     textKey: app.dashboard.first-composition.failed-fallback
     strong: true
   resourcesRefs:
