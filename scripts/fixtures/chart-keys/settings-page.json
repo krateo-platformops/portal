@@ -2,9 +2,17 @@
   "allowUnkeyed": {},
   "dataKeys": [
     "Alert/registry-test-alert title",
+    "Button/registry-save actions.rest[0].successMessage",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
+    "Alert/registry-test-alert title": [
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable"
+    ],
     "Descriptions/registry-test-facts items": [
       "app.settings.registries.test-charts",
       "app.settings.registries.test-clashes",
@@ -22,6 +30,14 @@
       "app.settings.registries.fetching-on"
     ],
     "RESTAction/registry-probe": [
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-generic",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable",
+      "app.settings.registries.saved",
+      "app.settings.registries.saved-scheduled",
       "app.settings.registries.test-ok",
       "app.settings.registries.test-unavailable",
       "app.settings.registries.test-waiting"
@@ -61,7 +77,7 @@
     },
     "Button/registry-save": {
       "actions.rest[0].errorMessage": "app.settings.registries.save-failed",
-      "actions.rest[0].successMessage": "app.settings.registries.saved",
+      "actions.rest[0].successMessage": [],
       "label": "app.settings.registries.save"
     },
     "Button/registry-test-again": {

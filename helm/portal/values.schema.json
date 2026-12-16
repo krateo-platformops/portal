@@ -103,7 +103,7 @@
             },
             "credentialsNamespace": {
               "type": "string",
-              "description": "The namespace that holds registry credentials Secrets, and nothing else. The fetcher may `get` a Secret there, by the name a registry's credentialsRef gives. Empty means no private registry: a registry that names credentials fails with that reason. The namespace is created by whoever installs the platform; this chart only grants the read."
+              "description": "The namespace that holds registry credentials Secrets, and nothing else. The fetcher may `get` a Secret there, by the name a registry's credentialsRef gives. Empty means no private registry: a registry that names credentials fails with that reason. The namespace is created by whoever installs the platform; this chart only grants the read. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress."
             },
             "listedAnnotation": {
               "type": "string",

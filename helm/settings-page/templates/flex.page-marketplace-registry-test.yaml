@@ -79,11 +79,17 @@ spec:
   - forPath: title
     expression: >
       ${ if .state == "succeeded" then "The registry answered with a readable Helm index."
-         elif .state == "failed" then .message
-         elif .state == "unavailable" then "This test cannot run here: it is not on file, or the policy that starts a fetch is off on this installation."
+         elif .state == "failed" then ({ "app.settings.registries.fail-refused": "The registry refused the request. Check the credentials.",
+                                         "app.settings.registries.fail-no-index": "No Helm index at this address. Check the URL.",
+                                         "app.settings.registries.fail-unreachable": "The registry could not be reached.",
+                                         "app.settings.registries.fail-credentials-missing": "The credentials this registry names were not found, or hold no token or password.",
+                                         "app.settings.registries.fail-credentials-address": "These credentials are not for this address, so they were not sent. The Secret must be labelled and name this address." }[.messageKey] // "The registry could not be read.")
+         elif .state == "unavailable" then "This test cannot run here: it is not on file, or the policy that starts a fetch is off on this installation. You can still save the registry: its first fetch comes on the schedule."
          else "Waiting for the test. It takes a few seconds; reload this page to see the result." end }
   - forPath: titleKey
     expression: '${ .messageKey }'
+  - forPath: description
+    expression: '${ if .state == "failed" then .message else "" end }'
   resourcesRefs:
     items: []
 ---
@@ -109,7 +115,7 @@ spec:
       ${ if .state != "succeeded" then []
          else [
            { label: "Charts in the index", labelKey: "app.settings.registries.test-charts", value: (.chartsFound | tostring) },
-           { label: "Index dated", labelKey: "app.settings.registries.test-index-dated", value: (if .indexGenerated == "" then "—" else .indexGenerated end) },
+           { label: "Index dated", labelKey: "app.settings.registries.test-index-dated", value: (if .indexGenerated == "" then "—" else .indexGenerated end) } + (if .indexGenerated == "" then {} else { format: "date" } end),
            { label: "Would be listed", labelKey: "app.settings.registries.test-would-list", value: (.listedCount | tostring) },
            { label: "Not listed", labelKey: "app.settings.registries.test-not-listed", value: (.notListedCount | tostring) },
            { label: "Name clashes", labelKey: "app.settings.registries.test-clashes", value: (if (.clashes | length) == 0 then "—" else (.clashes | join(", ")) end) }
@@ -159,8 +165,10 @@ spec:
       - { id: registry-save, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-save, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
       - { id: registry-test-again, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-again, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
 ---
-{{/* SAVE: creates the MarketplaceRegistry from the probe's own spec, so what is saved is exactly what was tested. Off unless the */}}
-{{/* test is a current success. The fetcher Job runs at once (Kyverno), so the new registry's first fetch needs no schedule. */}}
+{{/* SAVE: creates the MarketplaceRegistry from the probe's own spec, so what is saved is exactly what was tested. On for a current */}}
+{{/* success, and for a probe the install cannot test (Kyverno is off by default: nothing would ever run a test fetch, so Save must not */}}
+{{/* wait for one). With Kyverno the fetcher Job runs at once; without it the first fetch comes on the CronJob's schedule, and the */}}
+{{/* success message says so. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -188,7 +196,6 @@ spec:
             - 'Content-Type: application/json'
           payload: {}
           successMessage: Registry added. It is fetched now.
-          successMessageKey: app.settings.registries.saved
           errorMessage: '${ if ((.response.code // 0) == 409) then "A registry with this name already exists." else "The registry was not saved. Open Details for the reason." end }'
           errorMessageKey: app.settings.registries.save-failed
           onSuccessNavigateTo: /settings?tab=marketplace
@@ -196,7 +203,11 @@ spec:
             display: true
   widgetDataTemplate:
   - forPath: disabled
-    expression: '${ .state != "succeeded" }'
+    expression: '${ (.state == "succeeded" or (.state == "unavailable" and .found)) | not }'
+  - forPath: actions.rest[0].successMessage
+    expression: '${ if .state == "unavailable" then "Registry added. Its first fetch comes on the schedule." else "Registry added. It is fetched now." end }'
+  - forPath: actions.rest[0].successMessageKey
+    expression: '${ .savedKey }'
   - forPath: actions.rest[0].payload
     expression: >
       ${ { apiVersion: "marketplace.krateo.io/v1alpha1", kind: "MarketplaceRegistry",

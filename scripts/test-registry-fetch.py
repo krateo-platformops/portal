@@ -15,6 +15,13 @@ that plays three registries (public, behind basic auth, missing):
   4. A disabled registry is recorded "Disabled" and its ConfigMap key removed; a key of a registry that no longer
      exists is pruned.
   5. Credentials are not enabled (empty credentials namespace): a registry that names a Secret fails, naming why.
+  11. A credential is tied to an ADDRESS: the Secret is sent only if it carries the label krateo.io/registry-credentials=true and an
+     annotation krateo.io/registry-url with the registry's scheme (https), host and port and a path the registry's is under, compared as
+     parts. No label, no annotation, another host, a lookalike host (…example.evil.com, …example@evil.com), another port, a sibling path or
+     a plain-http registry: no request is made at all, and the registry or probe fails with the reason CredentialsNotForThisAddress.
+     The test registry with credentials is https (a throwaway certificate the Secret's certificate-authority-data carries).
+  12. Every failure has a reason: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, CredentialsMissing, CredentialsNotForThisAddress,
+     IndexTooLarge, HTTPError, on a registry's status and on a probe's.
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
@@ -40,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import ssl
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,11 +67,15 @@ entries:
 SECRET_PASS = 's3cr3t-p4ss'
 
 
+HITS = []   # every path the registries were asked for
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def do_GET(self):
+        HITS.append(self.path)
         if self.path.startswith('/public/'):
             body = PUBLIC.encode()
         elif self.path.startswith('/private/'):
@@ -71,6 +83,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.headers.get('Authorization') != want:
                 self.send_response(401); self.end_headers(); return
             body = PUBLIC.encode()
+        elif self.path.startswith('/forbidden/'):
+            self.send_response(403); self.end_headers(); return
+        elif self.path.startswith('/teapot/'):
+            self.send_response(418); self.end_headers(); return
         elif self.path.startswith('/notindex/'):
             body = b'<html>hello</html>'
         else:
@@ -155,17 +171,32 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{port}'
     fix = tempfile.mkdtemp(prefix='regfetch-')
+    # a second server over https, with a throwaway certificate: the only way a registry with credentials can be fetched
+    key, crt = os.path.join(fix, 'tls.key'), os.path.join(fix, 'tls.crt')
+    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
+                    '-keyout', key, '-out', crt], check=True, capture_output=True)
+    tls = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(crt, key)
+    tls.socket = ctx.wrap_socket(tls.socket, server_side=True)
+    tport = tls.server_address[1]
+    threading.Thread(target=tls.serve_forever, daemon=True).start()
+    sbase = f'https://127.0.0.1:{tport}'
+    ca = b64(open(crt).read())
     try:
         def w(name, obj):
             json.dump(obj, open(os.path.join(fix, name), 'w'))
 
         w('builtin.json', {'data': {'blueprints-index.json': json.dumps({'entries': {'aws-rds-postgres-stack': [{}]}})}})
         w('index.json', {'data': {'stale.json': '{"entries":{}}', 'gone.json': '{"entries":{}}', 'broken.json': '{"entries":{"keep-me":[{}]}}'}})
-        w('secret-acme-charts.json', {'data': {'username': b64('bob'), 'password': b64(SECRET_PASS)}})
+        def secret(name, url=None, label=True, data=None):
+            meta = {'labels': {'krateo.io/registry-credentials': 'true'} if label else {}, 'annotations': {'krateo.io/registry-url': url} if url else {}}
+            w(f'secret-{name}.json', {'metadata': meta, 'data': data or {'username': b64('bob'), 'password': b64(SECRET_PASS), 'certificate-authority-data': ca}})
+        secret('acme-charts', sbase)
         open(os.path.join(fix, 'names'), 'w').write('zeta-cred\nacme-charts\n')
         w('registries.json', {'items': [
             reg('pub', base + '/public'),
-            reg('priv', base + '/private', cred='acme-charts'),
+            reg('priv', sbase + '/private', cred='acme-charts'),
             reg('nosecret', base + '/private', cred='missing'),
             reg('broken', base + '/gone'),
             reg('notindex', base + '/notindex'),
@@ -174,6 +205,7 @@ def main():
         w('probes.json', {'items': [
             {'metadata': {'name': 'p-ok', 'generation': 2}, 'spec': {'url': base + '/public'}},
             {'metadata': {'name': 'p-401', 'generation': 1}, 'spec': {'url': base + '/private'}},
+            {'metadata': {'name': 'p-nocred', 'generation': 1}, 'spec': {'url': sbase + '/private', 'credentialsRef': {'name': 'unlabelled'}}},
         ]})
 
         p, log = run(fix, port, 'all')
@@ -253,8 +285,68 @@ def main():
         p, log = run(fix, port, 'probe', 'p-401')
         st = writes(log)[0][1]['status']
         expect(st['phase'] == 'Failed' and st['message'] == '401 Unauthorized', f'6. probe: a 401 is Failed with the registry\'s words ({st["message"]})')
+        # 12. every failure has a reason, on a registry and on a probe
+        w('registries.json', {'items': [reg('r401', base + '/private'), reg('r403', base + '/forbidden'), reg('r404', base + '/gone'), reg('rni', base + '/notindex'),
+                                        reg('rhttp', base + '/teapot'), reg('rdown', 'http://127.0.0.1:1/x'), reg('rcred', base + '/public', cred='nope')]})
+        p, log = run(fix, port, 'all')
+        got = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io {n} ' in l][0]['status']['reason']
+               for n in ('r401', 'r403', 'r404', 'rni', 'rhttp', 'rdown', 'rcred')}
+        expect(got == {'r401': 'Unauthorized', 'r403': 'Forbidden', 'r404': 'NotFound', 'rni': 'NotAnIndex', 'rhttp': 'HTTPError', 'rdown': 'Unreachable',
+                       'rcred': 'CredentialsMissing'}, f'12. every failure of a registry has its reason ({got})')
+        w('probes.json', {'items': [{'metadata': {'name': f'p-{k}', 'generation': 1}, 'spec': {'url': u}} for k, u in
+                                    (('401', base + '/private'), ('403', base + '/forbidden'), ('404', base + '/gone'), ('ni', base + '/notindex'), ('down', 'http://127.0.0.1:1/x'))]})
+        gotp = {}
+        for k in ('401', '403', '404', 'ni', 'down'):
+            p, log = run(fix, port, 'probe', f'p-{k}')
+            gotp[k] = writes(log)[0][1]['status'].get('reason')
+        expect(gotp == {'401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', 'ni': 'NotAnIndex', 'down': 'Unreachable'}, f'12. every failure of a probe has its reason ({gotp})')
+
+        # 11. a credential is tied to an address
+        secret('good', sbase)
+        secret('nolabel', sbase, label=False)
+        secret('noannot', None)
+        secret('otherhost', f'https://localhost:{tport}')
+        secret('otherport', f'https://127.0.0.1:{tport + 1}')
+        secret('sibling', sbase + '/priv')
+        secret('lookalike', f'https://127.0.0.1.evil.example:{tport}')
+        secret('userinfo', f'https://127.0.0.1@evil.example:{tport}')
+        secret('httpannot', base)
+        cases = [  # (name, registry url, secret, ok)
+            ('c-good', sbase + '/private', 'good', True),
+            ('c-under', sbase + '/private/sub/', 'good', True),
+            ('c-nolabel', sbase + '/private', 'nolabel', False),
+            ('c-noannot', sbase + '/private', 'noannot', False),
+            ('c-otherhost', sbase + '/private', 'otherhost', False),
+            ('c-otherport', sbase + '/private', 'otherport', False),
+            ('c-sibling', sbase + '/private', 'sibling', False),
+            ('c-lookalike', sbase + '/private', 'lookalike', False),
+            ('c-regalike', f'https://127.0.0.1.evil.example:{tport}/private', 'good', False),
+            ('c-reguserinfo', f'https://127.0.0.1@evil.example:{tport}/private', 'good', False),
+            ('c-userinfo', sbase + '/private', 'userinfo', False),
+            ('c-http', base + '/private', 'httpannot', False),
+            ('c-dots', sbase + '/private/../private', 'good', False),
+        ]
+        w('registries.json', {'items': [reg(n, u, cred=sec) for n, u, sec in [(c[0], c[1], c[2]) for c in cases]]})
+        HITS.clear()
+        p, log = run(fix, port, 'all')
+        ws = writes(log)
+        for name, u, sec, ok_ in cases:
+            st = [b for l, b in ws if f'marketplaceregistries.marketplace.krateo.io {name} ' in l][0]['status']
+            if ok_:
+                expect(st['ok'] is True, f'11. {name}: the Secret {sec} is for this address, fetched')
+            else:
+                expect(st['ok'] is False and st['reason'] == 'CredentialsNotForThisAddress', f'11. {name}: refused with its own cause ({st["reason"]}: {st["result"][:70]})')
+        # only the two good cases reached the registry, and nothing but them
+        expect(HITS.count('/private/index.yaml') + HITS.count('/private/sub/index.yaml') == 2 and len(HITS) == 2, f'11. no request is made for a refused credential (hits: {HITS})')
+        expect(SECRET_PASS not in '\n'.join(log) + p.stdout + p.stderr, '11. the password is in no write and not in the output')
+        w('probes.json', {'items': [{'metadata': {'name': 'p-nolabel', 'generation': 1}, 'spec': {'url': sbase + '/private', 'credentialsRef': {'name': 'nolabel'}}}]})
+        HITS.clear()
+        p, log = run(fix, port, 'probe', 'p-nolabel')
+        st = writes(log)[0][1]['status']
+        expect(st['phase'] == 'Failed' and st['reason'] == 'CredentialsNotForThisAddress' and not HITS, f'11. a probe with a credential not for the address fails the same way, no request ({st["reason"]})')
     finally:
         srv.shutdown()
+        tls.shutdown()
         shutil.rmtree(fix, ignore_errors=True)
     print(f'\n{len(fails)} failed')
     return len(fails)

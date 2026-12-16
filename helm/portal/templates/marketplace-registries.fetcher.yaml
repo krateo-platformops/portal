@@ -166,8 +166,9 @@ spec:
             emptyDir: {}
 {{- if (($r.kyverno | default dict).enabled) }}
 ---
-{{/* Kyverno's background controller creates the Jobs, so it needs `create jobs` here and nowhere else. Namespaced ClusterRole */}}
-{{/* aggregation is cluster-wide by nature of Kyverno's RBAC, so the grant is limited by the policy's own namespace match. */}}
+{{/* Kyverno's background controller creates the Jobs, so it needs `create jobs`. Kyverno takes its RBAC only by ClusterRole aggregation, so */}}
+{{/* this grant is cluster-wide: the background controller may create, update and delete Jobs in EVERY namespace, not only this release's. */}}
+{{/* What bounds WHICH Jobs it makes is the GeneratingPolicy's own match (a MarketplaceRegistry or RegistryProbe of this namespace). */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -227,13 +228,14 @@ metadata:
     policies.kyverno.io/title: Stamp who added a Marketplace registry
     policies.kyverno.io/description: >-
       Sets the annotation marketplace.krateo.io/created-by on a new MarketplaceRegistry to the authenticated user of the request,
-      replacing any value the object carried.
+      replacing any value the object carried. On an UPDATE it puts back the value the stored object had (or leaves none), so an edit can
+      neither take over nor erase who added the registry.
 spec:
   matchConstraints:
     resourceRules:
       - apiGroups: [marketplace.krateo.io]
         apiVersions: [v1alpha1]
-        operations: [CREATE]
+        operations: [CREATE, UPDATE]
         resources: [marketplaceregistries]
   mutations:
     - patchType: ApplyConfiguration
@@ -241,7 +243,11 @@ spec:
         expression: >-
           Object{
             metadata: Object.metadata{
-              annotations: {"marketplace.krateo.io/created-by": request.userInfo.username}
+              annotations: request.operation == "CREATE"
+                ? {"marketplace.krateo.io/created-by": request.userInfo.username}
+                : (has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
+                    ? {"marketplace.krateo.io/created-by": oldObject.metadata.annotations["marketplace.krateo.io/created-by"]}
+                    : {})
             }
           }
 {{- range $kind := list "registry" "probe" }}

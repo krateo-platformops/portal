@@ -167,9 +167,9 @@ def check_probe_states():
                listedCount=6, notListedCount=16, clashes=['aws-rds-postgres-stack'], listed=['redis-cache'])
     o = probe_out(ok)
     expect(f, 'succeeded', (o['state'], o['chartsFound'], o['listedCount'], o['clashes']), ('succeeded', 22, 6, ['aws-rds-postgres-stack']))
-    bad = probe('f', phase='Failed', message='401 Unauthorized', observedGeneration=2)
+    bad = probe('f', phase='Failed', message='401 Unauthorized', reason='Unauthorized', observedGeneration=2)
     o2 = probe_out(bad)
-    expect(f, "failed carries the registry's words", (o2['state'], o2['message']), ('failed', '401 Unauthorized'))
+    expect(f, "failed carries the registry's words and its reason", (o2['state'], o2['message'], o2['reason']), ('failed', '401 Unauthorized', 'Unauthorized'))
     stale = probe('s', phase='Succeeded', message='OK', observedGeneration=1, chartsFound=22)
     expect(f, 'a success of an older spec is waiting, not a success', probe_out(stale)['state'], 'waiting')
     expect(f, 'no status yet is waiting', probe_out(probe('n'))['state'], 'waiting')
@@ -187,14 +187,35 @@ def check_probe_states():
     again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'probe-x7k2q'}, 'registry-test-again')['spec']['widgetData']
     expect(f, 'Test again raises spec.attempt', again['actions']['rest'][0]['payload'], {'spec': {'attempt': 2}})
     # The result alert: Alert has `title` (not `message`), validated against the CRD with --crds, in each state.
-    for label, out, want in (('succeeded', o, ('success', 'app.settings.registries.test-ok')), ('failed', o2, ('error', '')),
+    for label, out, want in (('succeeded', o, ('success', 'app.settings.registries.test-ok')), ('failed', o2, ('error', 'app.settings.registries.fail-refused')),
                              ('waiting', probe_out(stale), ('info', 'app.settings.registries.test-waiting')),
                              ('unavailable', probe_out(ok, trigger=False), ('warning', 'app.settings.registries.test-unavailable'))):
         alert = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out, {'name': 'probe-x7k2q'}, f'registry-test-alert ({label})')['spec']['widgetData']
         expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey')), want)
         if not alert.get('title'):
             f.append(f'the alert, {label}, has no title')
-    expect(f, 'failed says the registry\'s words', tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']['title'], '401 Unauthorized')
+    al = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']
+    expect(f, 'failed says what it means and keeps the registry\'s own answer beside it', (al['title'], al['description']), ('The registry refused the request. Check the credentials.', '401 Unauthorized'))
+    causes = {'Unauthorized': 'fail-refused', 'Forbidden': 'fail-refused', 'NotFound': 'fail-no-index', 'NotAnIndex': 'fail-no-index', 'Unreachable': 'fail-unreachable',
+              'CredentialsMissing': 'fail-credentials-missing', 'CredentialsNotForThisAddress': 'fail-credentials-address', 'HTTPError': 'fail-generic', 'Surprise': 'fail-generic'}
+    got = {}
+    for reason in causes:
+        out_r = probe_out(probe('f', phase='Failed', message='x', reason=reason, observedGeneration=2))
+        w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (cause)')['spec']['widgetData']
+        got[reason] = (w_r['titleKey'], bool(w_r['title']) and 'x' != w_r['title'])
+    expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: ('app.settings.registries.' + k, True) for r, k in causes.items()})
+    old = probe_out(probe('f', phase='Failed', message='boom', observedGeneration=2))
+    expect(f, 'a failure with no recorded reason reads as HTTPError, never blank', old['reason'], 'HTTPError')
+    save = lambda out_s: tbi.resolved_widget(CHART, 'Button', 'registry-save', out_s, {'name': 'probe-x7k2q'}, 'registry-save (state)')['spec']['widgetData']
+    un = probe_out(ok, trigger=False)
+    expect(f, 'Save is on for a probe the install cannot test (no Kyverno): the first fetch comes on the schedule, and the message says so',
+           (save(un)['disabled'], save(un)['actions']['rest'][0]['successMessage'], save(un)['actions']['rest'][0]['successMessageKey']),
+           (False, 'Registry added. Its first fetch comes on the schedule.', 'app.settings.registries.saved-scheduled'))
+    expect(f, 'but not for a probe that is not on file', save(tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal(False)}, {'name': 'nope'}))['disabled'], True)
+    expect(f, 'a tested success says it is fetched now', (save(o)['actions']['rest'][0]['successMessage'], save(o)['actions']['rest'][0]['successMessageKey']),
+           ('Registry added. It is fetched now.', 'app.settings.registries.saved'))
+    facts_d = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'facts date')['spec']['widgetData']['items']
+    expect(f, 'the index date is a date, not a raw timestamp', [(i.get('value'), i.get('format')) for i in facts_d if i['labelKey'].endswith('test-index-dated')], [('2026-12-12T09:14:00Z', 'date')])
     facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'registry-test-facts')['spec']['widgetData']['items']
     expect(f, 'facts', [(i['labelKey'], i['value']) for i in facts][:3],
            [('app.settings.registries.test-charts', '22'), ('app.settings.registries.test-index-dated', '2026-12-12T09:14:00Z'), ('app.settings.registries.test-would-list', '6')])

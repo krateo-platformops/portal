@@ -133,7 +133,7 @@ spec:
   - forPath: schema.properties.credentials
     expression: >
       ${ { type: "string", title: "Credentials", titleKey: "app.settings.registries.field-credentials-title",
-           description: (if (.names | length) > 0 then "Pick the endpoint Secret that holds the registry's token, or username and password, or - for a public registry. The portal stores the name only, never a password or a token." else "Leave empty for a public registry. Otherwise the name of an existing endpoint Secret that holds its token, or username and password. The portal stores the name only, never a password or a token." end),
+           description: (if (.names | length) > 0 then "Pick the Secret that holds the registry's token, or username and password, or - for a public registry. The Secret must be labelled krateo.io/registry-credentials=true and name this registry's address in its annotation krateo.io/registry-url, or it is not sent. The portal stores the name only, never a password or a token." else "Leave empty for a public registry. Otherwise the name of an existing endpoint Secret that holds its token, or username and password. The portal stores the name only, never a password or a token." end),
            descriptionKey: (if (.names | length) > 0 then "app.settings.registries.field-credentials-description-pick" else "app.settings.registries.field-credentials-description" end) }
          + (if (.names | length) > 0 then { enum: (["-"] + .names) } else { pattern: "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" } end) }
   resourcesRefs:

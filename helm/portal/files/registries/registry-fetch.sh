@@ -13,6 +13,9 @@
 # A registry's credentials are read from ONE Secret in CREDENTIALS_NAMESPACE, named by credentialsRef:
 # `token` (sent as a bearer token), or `username` and `password` (basic auth), and optionally
 # `certificate-authority-data` (a base64 PEM). The secret never reaches a command line or the log.
+# A Secret is sent ONLY if it carries the label krateo.io/registry-credentials=true and the annotation krateo.io/registry-url, whose
+# scheme (https), host and port equal the registry's and whose path the registry's is under; over https only, redirects included.
+# Otherwise nothing is fetched and the registry or probe fails with the reason CredentialsNotForThisAddress.
 set -eu
 
 API=marketplace.krateo.io
@@ -32,20 +35,76 @@ reason() {
   esac
 }
 
+# url_parts URL -> one JSON line {scheme, host, port, segs} for an http(s) URL whose authority is a plain host (letters, digits, dots,
+# dashes) with an optional port and NO userinfo; fails (non-zero, prints nothing) for anything else: `user@host`, an IPv6 literal, a
+# backslash or a space, a `%` or a dot segment in the path. Compared as PARTS, never as a string prefix, so
+# https://charts.acme.example.evil.com and https://charts.acme.example@evil.com are not https://charts.acme.example.
+url_parts() {
+  jq -cn --arg u "$1" '
+    ($u | capture("^(?<scheme>[hH][tT][tT][pP][sS]?)://(?<auth>[^/?#@\\\\\\s]+)(?<path>/[^?#\\\\\\s]*)?(?:[?#].*)?$")) as $m
+    | ($m.auth | capture("^(?<host>[A-Za-z0-9.-]+)(?::(?<port>[0-9]{1,5}))?$")) as $a
+    | ($m.scheme | ascii_downcase) as $s
+    | (($m.path // "/") | split("/") | map(select(. != ""))) as $segs
+    | if ($segs | map(select(. == "." or . == ".." or contains("%"))) | length) > 0 then empty
+      else { scheme: $s, host: ($a.host | ascii_downcase), port: (($a.port // (if $s == "https" then "443" else "80" end)) | tonumber), segs: $segs } end' 2> /dev/null
+}
+
+# credentials_match REGISTRY_URL SECRET_JSON_FILE -> 0 when the Secret may be sent to REGISTRY_URL; sets FETCH_MSG/FETCH_REASON otherwise.
+# A Secret is a registry credential only if it carries the label krateo.io/registry-credentials=true AND the annotation
+# krateo.io/registry-url naming the address it is for: the same scheme (https), host and port as the registry, and a path the
+# registry's path is under. Anyone who may create a registry could otherwise name any Secret of the credentials namespace beside their
+# own URL and have the fetcher send it there.
+credentials_match() {
+  url=$1 file=$2 cred=$3
+  FETCH_REASON=CredentialsNotForThisAddress
+  if [ "$(jq -r '.metadata.labels["krateo.io/registry-credentials"] // ""' "$file")" != true ]; then
+    FETCH_MSG="The Secret $cred is not marked as a registry credential (label krateo.io/registry-credentials=true), so it is not sent."
+    return 1
+  fi
+  want=$(jq -r '.metadata.annotations["krateo.io/registry-url"] // ""' "$file")
+  if [ -z "$want" ]; then
+    FETCH_MSG="The Secret $cred does not say which address it is for (annotation krateo.io/registry-url), so it is not sent."
+    return 1
+  fi
+  have_p=$(url_parts "$url") || have_p=""
+  want_p=$(url_parts "$want") || want_p=""
+  if [ -z "$have_p" ] || [ -z "$want_p" ]; then
+    FETCH_MSG="The registry address or the Secret's address is not a plain https address, so the Secret is not sent."
+    return 1
+  fi
+  if ! jq -en --argjson h "$have_p" --argjson w "$want_p" \
+    '$h.scheme == "https" and $w.scheme == "https" and $h.host == $w.host and $h.port == $w.port and ($h.segs[0:($w.segs | length)] == $w.segs)' > /dev/null 2>&1; then
+    FETCH_MSG="The Secret $cred is for another address (or the registry is not https), so it is not sent."
+    return 1
+  fi
+  FETCH_REASON=""
+  return 0
+}
+
 # fetch URL CREDENTIALS_NAME -> $WORK/index.json (the trimmed index). Prints nothing; the outcome
-# is in FETCH_OK (true|false) and FETCH_MSG (the registry's own refusal, or OK).
+# is in FETCH_OK (true|false), FETCH_MSG (the registry's own refusal, or OK) and FETCH_REASON (the cause when it failed:
+# Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, CredentialsMissing, CredentialsNotForThisAddress, HTTPError;
+# IndexTooLarge is set by record_registry).
 fetch() {
   url=$1 cred=$2
   FETCH_OK=false FETCH_MSG="" FETCH_REASON=""
   : > "$WORK/curl.cfg"
   rm -f "$WORK/ca.pem"
+  proto='=http,https' redir='=http,https'
   if [ -n "$cred" ]; then
     if [ -z "$CREDENTIALS_NAMESPACE" ]; then
+      FETCH_REASON=CredentialsMissing
       FETCH_MSG="Credentials are not enabled on this installation (marketplace.registries.credentialsNamespace is not set)."
       return 0
     fi
     if ! kubectl get secret "$cred" -n "$CREDENTIALS_NAMESPACE" -o json > "$WORK/secret.json" 2> "$WORK/err"; then
+      FETCH_REASON=CredentialsMissing
       FETCH_MSG="The Secret $cred was not found in $CREDENTIALS_NAMESPACE, or this fetcher may not read it."
+      return 0
+    fi
+    # The decision is on the Secret's labels and annotations and the registry's address, BEFORE any value is read.
+    if ! credentials_match "$url" "$WORK/secret.json" "$cred"; then
+      rm -f "$WORK/secret.json"
       return 0
     fi
     token=$(jq -r '.data.token // empty | @base64d' "$WORK/secret.json")
@@ -59,25 +118,33 @@ fetch() {
     elif [ -n "$user" ]; then
       printf 'user = "%s:%s"\n' "$user" "$pass" > "$WORK/curl.cfg"
     else
+      FETCH_REASON=CredentialsMissing
       FETCH_MSG="The Secret $cred holds neither a token nor a username and password."
       return 0
     fi
+    proto='=https' redir='=https'   # credentials never travel over http, nor follow a redirect to it
   fi
-  set -- -sS -L --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
+  set -- -sS -L --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code}' -K "$WORK/curl.cfg"
   [ -f "$WORK/ca.pem" ] && set -- "$@" --cacert "$WORK/ca.pem"
   if ! code=$(curl "$@" "${url%/}/index.yaml" 2> "$WORK/err"); then
+    FETCH_REASON=Unreachable
     FETCH_MSG=$(head -c 300 "$WORK/err" | tr '\n' ' ')
     return 0
   fi
   case "$code" in
     2??) ;;
-    *) FETCH_MSG=$(reason "$code"); return 0 ;;
+    401) FETCH_REASON=Unauthorized; FETCH_MSG=$(reason "$code"); return 0 ;;
+    403) FETCH_REASON=Forbidden; FETCH_MSG=$(reason "$code"); return 0 ;;
+    404) FETCH_REASON=NotFound; FETCH_MSG=$(reason "$code"); return 0 ;;
+    *) FETCH_REASON=HTTPError; FETCH_MSG=$(reason "$code"); return 0 ;;
   esac
   if ! yq -o=json '.' "$WORK/index.yaml" > "$WORK/raw.json" 2> "$WORK/err"; then
+    FETCH_REASON=NotAnIndex
     FETCH_MSG="The response is not valid YAML, so it is not a Helm index."
     return 0
   fi
   if ! jq -e '(.entries | type) == "object"' "$WORK/raw.json" > /dev/null 2>&1; then
+    FETCH_REASON=NotAnIndex
     FETCH_MSG="The response has no entries, so it is not a Helm index."
     return 0
   fi
@@ -183,8 +250,8 @@ do_probe() {
           clashes: ([$names[] | select(. as $n | $o | index($n))]),
           listed: ($l[:20])}}' > "$WORK/status.json"
   else
-    jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --argjson gen "$gen" \
-      '{status: {phase: "Failed", message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
+    jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --arg why "${FETCH_REASON:-HTTPError}" --argjson gen "$gen" \
+      '{status: {phase: "Failed", reason: $why, message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"
   fi
   kubectl patch "registryprobes.$API" "$name" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null
   echo "probe $name: $FETCH_MSG"

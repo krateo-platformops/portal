@@ -109,7 +109,7 @@ marketplace:
     # @schema
     fetcherImage: alpine/k8s:1.36.8@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
     # @schema
-    # description: The namespace that holds registry credentials Secrets and nothing else. Empty means no private registry.
+    # description: The namespace that holds registry credentials Secrets and nothing else. Empty means no private registry. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress.
     # type: string
     # @schema
     credentialsNamespace: ""

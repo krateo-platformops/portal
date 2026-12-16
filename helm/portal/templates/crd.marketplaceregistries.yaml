@@ -90,7 +90,7 @@ spec:
                   description: "OK, or the registry's own refusal, e.g. 401 Unauthorized."
                 reason:
                   type: string
-                  description: A short machine-readable cause when result is not OK and the fetcher itself, not the registry, refused (IndexTooLarge).
+                  description: "A short machine-readable cause when result is not OK: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, HTTPError (what the registry or the network answered), CredentialsMissing, CredentialsNotForThisAddress, IndexTooLarge (the fetcher itself refused)."
                 lastFetchTime:
                   type: string
                   format: date-time
@@ -172,6 +172,9 @@ spec:
                 message:
                   type: string
                   description: "The registry's own refusal when phase is Failed."
+                reason:
+                  type: string
+                  description: "The cause when phase is Failed: Unauthorized, Forbidden, NotFound, NotAnIndex, Unreachable, HTTPError, CredentialsMissing or CredentialsNotForThisAddress."
                 observedGeneration:
                   type: integer
                   format: int64
