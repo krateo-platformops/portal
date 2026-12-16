@@ -399,7 +399,7 @@ def check_widgets(c):
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     # the tab, in order: the figures stay, the trends follow, Diagnostics last
     tab = [i['resourceRefId'] for i in c.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
-    expect(p, 'the SLOs tab', tab, ['obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
+    expect(p, 'the SLOs tab', tab, ['obs-slos-state', 'obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
                                     'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
     return p
 
@@ -415,7 +415,7 @@ def check_hyperdx_link(c):
         w = traces.render(console=console)
         tab = w.get('Col', 'obs-tab-slos')['spec']
         expect(p, f'{console!r}: the tab items, link right after the description', [i['resourceRefId'] for i in tab['widgetData']['items']][:3],
-               ['obs-slo-desc', 'obs-slo-hyperdx-link', 'obs-slo-window'])
+               ['obs-slos-state', 'obs-slo-desc', 'obs-slo-hyperdx-link'])
         expect(p, f'{console!r}: the ref', [r['id'] for r in tab['resourcesRefs']['items'] if r['name'] == 'obs-slo-hyperdx-link'], ['obs-slo-hyperdx-link'])
         expect(p, f'{console!r}: buttons are allowed in the tab', 'buttons' in tab['widgetData']['allowedResources'], True)
         btn = w.get('Button', 'obs-slo-hyperdx-link')['spec']['widgetData']
