@@ -14,6 +14,10 @@
     "Button/resource-detail-ask-agentiko": {
       "label": "app.resources.ask-agentiko.label"
     },
+    "Button/resource-detail-ask-agentiko-off": {
+      "disabledReason": "app.resources.ask-agentiko.nothing-read",
+      "label": "app.resources.ask-agentiko.label"
+    },
     "Button/resource-detail-clear-create-pending": {
       "actions.rest[0].confirmation.message": "app.resources.create-pending.confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.resources.create-pending.confirm-ok",
@@ -25,6 +29,29 @@
     },
     "Card/card-resource-detail-manifest": {
       "title": "app.resources.manifest.title"
+    },
+    "Card/card-resource-detail-owners": {
+      "title": "app.resources.owners.title"
+    },
+    "Listy/list-resource-detail-owners": {
+      "itemTemplate.linkText": "app.resources.owners.open"
+    },
+    "PageHeader/resource-detail-page-header": {
+      "subtitle": [
+        "app.resources.header.subtitle"
+      ]
+    },
+    "Result/resource-detail-state-forbidden": {
+      "subTitle": "app.resources.state.forbidden-sub",
+      "title": "app.resources.state.forbidden-title"
+    },
+    "Result/resource-detail-state-notfound": {
+      "subTitle": "app.resources.state.notfound-sub",
+      "title": "app.resources.state.notfound-title"
+    },
+    "Result/resource-detail-state-notread": {
+      "subTitle": "app.resources.state.notread-sub",
+      "title": "app.resources.state.notread-title"
     }
   },
   "keyPrefix": "app.resources."

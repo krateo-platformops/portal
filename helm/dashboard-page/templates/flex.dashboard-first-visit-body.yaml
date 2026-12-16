@@ -1,0 +1,51 @@
+{{/* THE FIRST VISIT'S BODY: what a person with no composition yet can do. The blueprints they may create from beside the help and scope cards, or, when
+     there is none to offer, one card that says why: nothing is shared with them yet, no namespace lets them create in, or the list could
+     not be read (said apart: a failed read is never "nothing shared"). From restaction.createable-blueprints (P4).
+     THE GUIDE IS DECIDED HERE, in the same place as the blueprints, so the page cannot contradict itself: blueprints to pick from and the guide
+     not hidden (`guideHidden`, the caller's own layout, read by the same RESTAction; a layout that could not be read counts as not hidden):
+     the guide above the blueprints. No blueprints: only the card that says why, and no guide that tells them to pick one. A failed blueprint
+     read shows neither the guide nor "nothing is shared", only the read-failed text. identityContext: [username], for the layout read. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - rows
+    - cards
+    - flexes
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.blueprints // []) | length) > 0 then (if (.guideHidden // false) then [] else [ { resourceRefId: "dashboard-guide" } ] end) + [ { resourceRefId: "dashboard-first-visit-columns" } ] else [ { resourceRefId: "dashboard-first-visit-empty" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-guide
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: dashboard-first-visit-columns
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-columns
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: dashboard-first-visit-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-empty
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
