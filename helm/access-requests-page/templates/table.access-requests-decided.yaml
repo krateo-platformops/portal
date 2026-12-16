@@ -125,7 +125,7 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
-         def phaseKey: { Onboarded: "onboarded", Approved: "approved", UserCreated: "user-created", EmailQueued: "email-queued", Conflict: "conflict", Rejected: "rejected", Pending: "pending" }[.] as $k | if $k == null then null else "app.access-requests.decided.phase-" + $k end;
+         def phaseKey: { Onboarded: "app.access-requests.decided.phase-onboarded", Approved: "app.access-requests.decided.phase-approved", UserCreated: "app.access-requests.decided.phase-user-created", EmailQueued: "app.access-requests.decided.phase-email-queued", Conflict: "app.access-requests.decided.phase-conflict", Rejected: "app.access-requests.decided.phase-rejected", Pending: "app.access-requests.decided.phase-pending" }[.];
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
