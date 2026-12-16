@@ -384,7 +384,7 @@ def check_recon_chips_and_search(c, on):
     expect(f, '?projects= scopes the tab', scoped['live'], 2)
     _, _, q = recon_out(on, {'q': ' TEAM-B ', 'status': 'attention'})
     expect(f, 'the search: case-insensitive, trimmed, over the namespace too', (q['q'], [r['name'] for r in q['rows']]), ('TEAM-B', ['sick', 'drifted']))
-    expect(f, 'the counts and figures follow it', (q['counts']['all'], [s['value'] for s in q['stats'][:4]]), (3, ['3', '0', '2', '1']))
+    expect(f, 'the chips follow the search, the figures count the platform', (q['counts']['all'], [s['value'] for s in q['stats'][:4]]), (3, ['6', '2', '3', '1']))
     expect(f, 'every route keeps it', (q['chips'][0]['route'], 'viewChips' in q),
            ('/observability?q=TEAM-B&tab=Reconciliation', False))
     _, _, why = recon_out(on, {'q': 'values rejected'})
@@ -420,8 +420,9 @@ def check_recon_query(on):
     _, _, quoted = recon_out(on, spans=[{k: (str(v) if isinstance(v, int) else v) for k, v in r.items()} for r in SPANS])
     _, _, plain = recon_out(on)
     expect(f, 'quoted 64-bit integers read the same', quoted['rows'], plain['rows'])
-    expect(f, 'the trace window, in the caption', (plain['extra'], wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)['text'].split(' Reconcile ')[-1]),
-           ('trace window: since 3 Nov, 14:02 (24 hours)', 'trace window: since 3 Nov, 14:02 (24 hours).'))
+    dw = wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)
+    expect(f, 'the trace window, in the caption, by catalog key with its params', (plain['extra'], dw['textKey'], dw['textParams']['range'], dw['textParams']['since'].startswith('{moment:')),
+           ('trace window: since 3 Nov, 14:02 (24 hours)', 'app.observability.recon-desc.window', '24h', True))
     # OBS-1: the caption named a 7-day window while the 24h chip was on and every other card on the
     # tab read 24 hours. The spans are read over the range the chip names, and the caption says it.
     for rng, iv, words in (('1h', '1 HOUR', '1 hour'), ('6h', '6 HOUR', '6 hours'), ('24h', '24 HOUR', '24 hours'),
@@ -547,8 +548,8 @@ def check_telemetry(c, on):
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
     expect(f, 'the search: the matching groups', [r['msg'] for r in q['rows']], ['context deadline exceeded', 'informer resync slow'])
-    expect(f, 'the figures follow it, and say so', [(s['value'], s['caption']) for s in q['stats'][:2]],
-           [('130', 'matching the search, in the 40 most frequent'), ('2', 'grouped by service and message')])
+    expect(f, 'the figures count the platform, not the search', [(s['value'], s['caption']) for s in q['stats'][:2]],
+           [('1495', 'in the last 24 hours'), ('15', 'grouped by service and message')])
     expect(f, 'the routes keep it', ('viewChips' in q, q['rows'][0]['route']),
            (False, '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
     href, prompt = traces.ask_of(q['askHref'])
@@ -1286,6 +1287,40 @@ def check_sp_current_slot(on):
     return f
 
 
+def check_slo_keys(c, on):
+    """The SLO tab's computed sentences (window, note, detail, budget) name a catalog key and its params beside the English they fall back to."""
+    f = []
+    row = lambda svc, a, errs, calls, left: {'sli_service': svc, 'availability': str(a), 'sli_errors': str(errs), 'calls': str(calls), 'budget_remaining': str(left), 'days_with_data': '30'}
+    resp = {'avail30': ch([row('snowplow', 0.9995, 5, 10000, 0.5), row('krateo-frontend', 0.99, 100, 10000, -1)]), 'burn1h': ch([{'sli_service': 'snowplow', 'burn_rate': '15'}])}
+    _, _, out = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '7d'}, resp)
+    av = {a['key']: a for a in out['availability']}
+    expect(f, '30 days: window, note and title by key', (out['window']['labelKey'], out['window']['labelParams']['range'], out['noteKey'], out['availTitleKey']),
+           ('app.observability.slo-window.latency', '7d', 'app.observability.slo-note.30d', 'app.observability.slo-avail.title-30d'))
+    expect(f, '30 days: the detail, with the burn above the paging line', (av['snowplow']['detailKey'], av['snowplow']['detailParams']['verdict'], av['snowplow']['detailParams']['hot'], av['snowplow']['detailParams']['burn'], av['snowplow']['detailParams']['unit']),
+           ('app.observability.slo-detail.30d', 'meets', 'yes', '15', 'calls'))
+    expect(f, '30 days: the budget, left and spent', (av['snowplow']['budgetKey'], av['snowplow']['budgetParams']['left'], av['krateo-frontend']['budgetKey'], av['krateo-frontend']['detailParams']['burn']),
+           ('app.observability.slo-budget.left', 50.0, 'app.observability.slo-budget.spent', 'none'))
+    return f
+
+
+def check_wired_keys(c, on):
+    """Computed text on the Reconciliation, Telemetry and Traces tabs names its catalog key and params next to the English it falls back to."""
+    f = []
+    _, _, rec = recon_out(on)
+    st = {x['title']: x for x in rec['stats']}
+    expect(f, 'tiles: kinds (plural) and the attention breakdown by key', (st['Compositions']['detailKey'], st['Compositions']['detailParams'], st['Needs attention']['detailKey'], st['Needs attention']['detailParams']),
+           ('app.observability.recon-tile.kinds', {'count': 2}, 'app.observability.recon-tile.attention-failed-degraded-drift', {'failed': 1, 'degraded': 1, 'drift': 1}))
+    expect(f, 'tiles: overdue with none in the window', (st['Reconcile overdue']['detailKey'], st['Reconcile overdue']['detailParams']), ('app.observability.recon-tile.overdue-never', {'count': 1}))
+    expect(f, 'bars: the count text is keyed with its params', [(b['countKey'], b['countParams']) for b in rec['byKind'][:1]],
+           [('app.observability.recon-bar.count-attention', {'count': 5, 'attention': 3, 'paused': 0})])
+    foots = {r['name']: r['footKey'] for r in rec['rows']}
+    expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['broken'], foots['creating']),
+           ('app.observability.recon-card.foot-reconciled-p95', 'app.observability.recon-card.foot-never'))
+    expect(f, 'cards: the healthy sentence is keyed, a condition message from the cluster is data and is not', {r['name']: r['descriptionKey'] for r in rec['rows'] if r['name'] in ('portal', 'creating')},
+           {'portal': 'app.observability.recon-card.healthy', 'creating': None})
+    return f
+
+
 def check_authored(c, on):
     for chart, label in ((c, 'default'), (on, 'every flag')):
         for d in chart.docs:
@@ -1323,6 +1358,8 @@ def main():
         ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
         ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
+        ('The SLO sentences name their catalog keys and params', lambda: check_slo_keys(c, on)),
+        ('Computed text names its catalog key and params (Reconciliation tiles, bars, cards)', lambda: check_wired_keys(c, on)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),
         ('Resource usage: CPU and Memory apart, a replaced pod counted once, the window aligned', lambda: check_resource_usage(c)),

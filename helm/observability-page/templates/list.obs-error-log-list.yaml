@@ -44,6 +44,9 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | { title: (if (.service // "") == "" then "unknown service" else .service end), msg: (.msg // ""), level: (.level // "ERROR"), occ: (.occ // ""), seen: (.seen // ""), route: (.route // "") } ] }'
+    expression: '${ [ (.rows // [])[] | { title: (if (.service // "") == "" then "unknown service" else .service end), msg: (.msg // ""), level: (.level // "ERROR"), occ: (.occ // ""), seen: (.seen // ""), route: (.route // "") }
+         + (if (.service // "") == "" then { titleKey: "app.observability.tel-card.unknown-service" } else {} end)
+         + (if (.occ // "") != "" then { occKey: "app.observability.tel-card.occurrences", occParams: { count: (.occCount // 0) } } else {} end)
+         + (if (.seenIso // "") != "" then { seenKey: "app.observability.tel-card.last-seen", seenParams: { ago: ("{ago:" + .seenIso + "}") } } else {} end) ] }'
   resourcesRefs:
     items: []

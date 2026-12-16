@@ -12,6 +12,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .note // "" }'
+  - forPath: textKey
+    expression: '${ .noteKey }'
+  - forPath: textParams
+    expression: '${ .noteParams }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

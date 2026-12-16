@@ -18,6 +18,8 @@ spec:
   widgetDataTemplate:
   - forPath: title
     expression: '${ .availTitle // "Availability · target ≥ 99.9 %" }'
+  - forPath: titleKey
+    expression: '${ .availTitleKey // "app.observability.slo-avail.title" }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

@@ -31,8 +31,8 @@ spec:
     - resourceRefId: obs-latency-chips
     - resourceRefId: obs-reconcile-by-composition
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ if .latencyBy == "controller" then "p95 · slowest first · exact, from reconcile spans" else "p95 · slowest first" end }'
+  - forPath: extraKey
+    expression: '${ if .latencyBy == "controller" then "app.observability.latency-extra.controller" else "app.observability.latency-extra.composition" end }'
   - forPath: items
     expression: '${ [ { resourceRefId: "obs-latency-chips" } ] + (if .latencyBy == "controller" then [ { resourceRefId: "obs-latency-by-controller" } ] else [ { resourceRefId: "obs-reconcile-by-composition" } ] end) }'
   resourcesRefs:

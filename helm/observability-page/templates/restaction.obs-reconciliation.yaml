@@ -191,7 +191,7 @@ spec:
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
     | ($listError and ($live | length) == 0) as $failed
-    | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end);
+    | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);
     { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
         unknown: "Unknown", pending: "Pending", healthy: "Ready", attention: "Needs attention", overdue: "Overdue", all: "All" } as $names
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
@@ -215,6 +215,9 @@ spec:
       ($base | map(select(inSel))) as $shown
     | ($order | map(. as $s | { key: $s, value: ($base | map(select(.state == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.attention)) | length), overdue: ($base | map(select(.overdue)) | length), all: ($base | length) }) as $counts
+    # The figures count the platform, not the search: a search narrows the cards and the chips, never the tiles.
+    | ($order | map(. as $s | { key: $s, value: ($all | map(select(.state == $s)) | length) }) | from_entries
+       + { attention: ($all | map(select(.attention)) | length), overdue: ($all | map(select(.overdue)) | length), all: ($all | length) }) as $tc
     # Attention first (triage order), then overdue (none in the window first, then the oldest
     # reconcile), then pending, then healthy.
     | ($shown | map(. + { rank: (if .attention then 0 elif .overdue then 1 elif .state == "pending" then 2 else 3 end),
@@ -223,18 +226,22 @@ spec:
     | def reconciled: if $telemetry != "ok" then "created " + (.created | .[0:10])
                       elif .never then "no reconcile in the trace window"
                       else "reconciled {ago:" + (.last | todate) + "}" + (if .p95 != null and .n > 0 then " · p95 " + (.p95 | durationLabel) else "" end) end;
-      ([ $order[] | . as $s | select(($counts[$s] // 0) > 0 and ($s | compositionNeedsAttention)) | ($counts[$s] | tostring) + " " + $names[$s] ] | join(" · ")) as $attnText
-    | ($base | map(select(.never)) | length) as $neverN
+      ([ $order[] | . as $s | select(($tc[$s] // 0) > 0 and ($s | compositionNeedsAttention)) | ($tc[$s] | tostring) + " " + $names[$s] ] | join(" · ")) as $attnText
+    | ($all | map(select(.never)) | length) as $neverN
+    | ([ $order[] | . as $s | select(($tc[$s] // 0) > 0 and ($s | compositionNeedsAttention)) ]) as $attnStates
+    | ({ "failed": "app.observability.recon-tile.attention-failed", "degraded": "app.observability.recon-tile.attention-degraded", "drift": "app.observability.recon-tile.attention-drift", "failed-degraded": "app.observability.recon-tile.attention-failed-degraded", "failed-drift": "app.observability.recon-tile.attention-failed-drift", "degraded-drift": "app.observability.recon-tile.attention-degraded-drift", "failed-degraded-drift": "app.observability.recon-tile.attention-failed-degraded-drift" }[($attnStates | join("-"))] // "") as $attnKey
     # The route a state chip opens, and the figure that counts the same state.
     | def stateRoute($k): $in | obsHref({ status: (if $k == "all" then "" else $k end), q: $qRaw }; "Reconciliation");
-      ([ { title: "Compositions", value: $counts.all, caption: nn($base | map(.kind) | unique | length; "kind"; "kinds"), tone: "total", route: "" },
-         { title: "Healthy", value: $counts.healthy, caption: "Ready and in sync", tone: "healthy", route: stateRoute("healthy") },
-         { title: "Needs attention", value: $counts.attention, caption: (if $attnText == "" then "nothing NotReady, degraded or drifted" else $attnText end), tone: "attention", route: stateRoute("attention") },
-         { title: "Pending", value: $counts.pending, caption: "converging, no verdict yet", tone: "pending", route: stateRoute("pending") } ]
+      ([ { title: "Compositions", value: $tc.all, caption: nn($all | map(.kind) | unique | length; "kind"; "kinds"), captionKey: "app.observability.recon-tile.kinds", captionParams: { count: ($all | map(.kind) | unique | length) }, tone: "total", route: "" },
+         { title: "Healthy", value: $tc.healthy, caption: "Ready and in sync", tone: "healthy", route: stateRoute("healthy") },
+         { title: "Needs attention", value: $tc.attention, caption: (if $attnText == "" then "nothing NotReady, degraded or drifted" else $attnText end),
+           captionKey: (if $attnKey != "" then $attnKey else null end), captionParams: { failed: ($tc.failed // 0), degraded: ($tc.degraded // 0), drift: ($tc.drift // 0) }, tone: "attention", route: stateRoute("attention") },
+         { title: "Pending", value: $tc.pending, caption: "converging, no verdict yet", tone: "pending", route: stateRoute("pending") } ]
        + (if ($tracing | not) then []
-          elif $telemetry == "ok" then [ { title: "Reconcile overdue", value: $counts.overdue,
-              caption: (if $neverN > 0 then ($neverN | tostring) + " with none in the trace window" elif $counts.overdue > 0 then "no reconcile in the last 5 min" else "all reconciled within 5 min" end), tone: "overdue", route: stateRoute("overdue") } ]
-          elif $telemetry == "empty" then [ { title: "Reconcile overdue", value: "", caption: ("no reconcile traces in " + $window), tone: "overdue", route: "" } ]
+          elif $telemetry == "ok" then [ { title: "Reconcile overdue", value: $tc.overdue,
+              captionKey: (if $neverN > 0 then "app.observability.recon-tile.overdue-never" else null end), captionParams: { count: $neverN },
+              caption: (if $neverN > 0 then ($neverN | tostring) + " with none in the trace window" elif $tc.overdue > 0 then "no reconcile in the last 5 min" else "all reconciled within 5 min" end), tone: "overdue", route: stateRoute("overdue") } ]
+          elif $telemetry == "empty" then [ { title: "Reconcile overdue", value: "", caption: ("no reconcile traces in " + $window), captionKey: "app.observability.recon-tile.overdue-notraces", captionParams: { range: $range }, tone: "overdue", route: "" } ]
           else [ { title: "Reconcile overdue", value: "", caption: "traces could not be read", tone: "unread", route: "" } ] end)
        | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
     # Colour marks an exception (portal.tileDefs): Needs attention, Pending and Reconcile overdue in
@@ -248,6 +255,8 @@ spec:
         (group_by(.[$field]) | map({ name: .[0][$field], count: length, attention: (map(select(.attention)) | length), paused: (map(select(.state == "paused")) | length) }) | sort_by(-.count, .name) | .[0:$top]) as $g
         | ($g | .[0].count // 1) as $max
         | [ $g[] | . as $r | { name, count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                     countKey: (if .attention > 0 and .paused > 0 then "app.observability.recon-bar.count-attention-paused" elif .attention > 0 then "app.observability.recon-bar.count-attention" elif .paused > 0 then "app.observability.recon-bar.count-paused" else "app.observability.recon-bar.count" end),
+                     countParams: { count: .count, attention: .attention, paused: .paused },
                      percent: (.count * 100 / $max | floor), tone: (if .attention > 0 then "bad" else "ok" end),
                      route: ($in | obsHref({ q: $r.name, status: "", view: (if $tableView then "table" else "" end) }; "Reconciliation")) } ];
       (if $telemetry == "unavailable" then "The reconcile traces could not be read, so last-reconcile times can't be shown right now. The compositions themselves are not affected."
@@ -277,7 +286,10 @@ spec:
         rows: [ $sorted[0:$cardCap][]
                 | { name, ns, kind, route: compRoute, tone: .state, stateLabel, label: .stateLabel, labelKey: ({ "NotReady": "app.observability.recon-state.not-ready", "Degraded": "app.observability.recon-state.degraded", "Drift": "app.observability.recon-state.drift", "Paused": "app.observability.recon-state.paused", "Unknown": "app.observability.recon-state.unknown", "Pending": "app.observability.recon-state.pending", "Ready": "app.observability.recon-state.ready" }[.stateLabel]),
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
+                    descriptionKey: (if .why != "" then null elif .state == "healthy" then "app.observability.recon-card.healthy" elif .state == "pending" then "app.observability.recon-card.pending" else null end),
                     foot: (.ns + " · " + reconciled),
+                    footKey: (if $telemetry != "ok" then "app.observability.recon-card.foot-created" elif .never then "app.observability.recon-card.foot-never" elif .p95 != null and .n > 0 then "app.observability.recon-card.foot-reconciled-p95" else "app.observability.recon-card.foot-reconciled" end),
+                    footParams: ({ namespace: .ns, date: (.created | .[0:10]) } + (if .last != null then { ago: ("{ago:" + (.last | todate) + "}") } else {} end) + (if .p95 != null and .n > 0 then { p95: (.p95 | durationLabel) } else {} end)),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
                     statusColor: (if .overdue then "orange" else "" end),
                     statusTooltip: (if .overdue | not then "" elif .never then "No reconcile in the trace window" else "Overdue: no reconcile in the last 5 min" end) } ],
@@ -288,6 +300,8 @@ spec:
         byState: (if $failed then [] else [ $order[] | { state: $names[.], count: $counts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else ($base | bars("kind"; 8)) end),
         byNamespace: (if $failed then [] else ($base | bars("ns"; 8)) end),
+        range: $range,
+        windowSince: (if $telemetry == "ok" then ("{moment:" + ($since | todate) + "}") else "" end),
         extra: (if $telemetry == "ok" then "trace window: since " + short($since) + " (" + $window + ")" elif $tracing then "trace window: unavailable" else "" end),
         note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $cause + "), so some compositions may be missing below." else empty end),
                  (if $traceNote != "" then $traceNote else empty end) ] | join(" ")),

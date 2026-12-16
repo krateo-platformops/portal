@@ -1,4 +1,13 @@
 {
+  "dataKeys": [
+    "Card/obs-slo-avail-card title",
+    "Paragraph/obs-slo-avail-api-budget text",
+    "Paragraph/obs-slo-avail-api-detail text",
+    "Paragraph/obs-slo-avail-ui-budget text",
+    "Paragraph/obs-slo-avail-ui-detail text",
+    "Paragraph/obs-slo-note text",
+    "Paragraph/obs-slo-window text"
+  ],
   "keyPrefix": "app.observability.",
   "renders": [
     {
@@ -7,6 +16,11 @@
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
           "app.observability.components.restart-confirm-message"
+        ],
+        "Listy/obs-error-log-list dataSource": [
+          "app.observability.tel-card.last-seen",
+          "app.observability.tel-card.occurrences",
+          "app.observability.tel-card.unknown-service"
         ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
@@ -39,9 +53,11 @@
           "app.observability.health.errors-title",
           "app.observability.health.errors-top",
           "app.observability.health.unread",
+          "app.observability.tel-bar.lines",
           "app.observability.tel-tile.distinct",
           "app.observability.tel-tile.distinct-detail",
           "app.observability.tel-tile.lines",
+          "app.observability.tel-tile.lines-range",
           "app.observability.tel-tile.services",
           "app.observability.tel-tile.services-frequent",
           "app.observability.tel-tile.services-matching",
@@ -53,6 +69,16 @@
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
           "app.observability.health.unread",
+          "app.observability.recon-bar.count",
+          "app.observability.recon-bar.count-attention",
+          "app.observability.recon-bar.count-attention-paused",
+          "app.observability.recon-bar.count-paused",
+          "app.observability.recon-card.foot-created",
+          "app.observability.recon-card.foot-never",
+          "app.observability.recon-card.foot-reconciled",
+          "app.observability.recon-card.foot-reconciled-p95",
+          "app.observability.recon-card.healthy",
+          "app.observability.recon-card.pending",
           "app.observability.recon-chip.all",
           "app.observability.recon-chip.attention",
           "app.observability.recon-chip.degraded",
@@ -71,12 +97,22 @@
           "app.observability.recon-state.ready",
           "app.observability.recon-state.unknown",
           "app.observability.recon-tile.attention",
+          "app.observability.recon-tile.attention-degraded",
+          "app.observability.recon-tile.attention-degraded-drift",
+          "app.observability.recon-tile.attention-drift",
+          "app.observability.recon-tile.attention-failed",
+          "app.observability.recon-tile.attention-failed-degraded",
+          "app.observability.recon-tile.attention-failed-degraded-drift",
+          "app.observability.recon-tile.attention-failed-drift",
           "app.observability.recon-tile.attention-none",
           "app.observability.recon-tile.compositions",
           "app.observability.recon-tile.healthy",
           "app.observability.recon-tile.healthy-detail",
+          "app.observability.recon-tile.kinds",
           "app.observability.recon-tile.overdue",
+          "app.observability.recon-tile.overdue-never",
           "app.observability.recon-tile.overdue-none",
+          "app.observability.recon-tile.overdue-notraces",
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
@@ -86,10 +122,27 @@
           "app.observability.health.availability-detail",
           "app.observability.health.availability-none",
           "app.observability.health.availability-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.slo-avail.title",
+          "app.observability.slo-avail.title-30d",
+          "app.observability.slo-budget.left",
+          "app.observability.slo-budget.partial",
+          "app.observability.slo-budget.spent",
+          "app.observability.slo-detail.30d",
+          "app.observability.slo-detail.error",
+          "app.observability.slo-detail.none-30d",
+          "app.observability.slo-detail.none-range",
+          "app.observability.slo-detail.range",
+          "app.observability.slo-note.30d",
+          "app.observability.slo-note.30d-partial",
+          "app.observability.slo-note.range",
+          "app.observability.slo-window.latency",
+          "app.observability.slo-window.range"
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.traces-bar.count",
+          "app.observability.traces-bar.count-error",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
           "app.observability.traces-state-tag.unset",
@@ -98,9 +151,11 @@
           "app.observability.traces-tile.refused",
           "app.observability.traces-tile.services",
           "app.observability.traces-tile.services-none",
+          "app.observability.traces-tile.services-top",
           "app.observability.traces-tile.spans",
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
+          "app.observability.traces-tile.spans-search",
           "app.observability.traces-tile.users",
           "app.observability.traces-tile.users-detail"
         ],
@@ -194,6 +249,11 @@
         "Card/obs-slo-attrs-card": {
           "headerLeft": "app.observability.slo-trend.attrs-note",
           "title": "app.observability.slo-trend.attrs-title"
+        },
+        "Card/obs-slo-avail-card": {
+          "title": [
+            "app.observability.slo-avail.title"
+          ]
         },
         "Card/obs-slo-latency-card": {
           "title": "app.observability.slo.latency-title"
@@ -343,8 +403,26 @@
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
         },
+        "Paragraph/obs-sec-reconciliation-desc": {
+          "text": [
+            "app.observability.recon-desc.base",
+            "app.observability.recon-desc.window"
+          ]
+        },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
+        },
+        "Paragraph/obs-slo-avail-api-budget": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-api-detail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-ui-budget": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-ui-detail": {
+          "text": []
         },
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
@@ -352,8 +430,14 @@
         "Paragraph/obs-slo-no-console": {
           "text": "app.observability.slo.no-console"
         },
+        "Paragraph/obs-slo-note": {
+          "text": []
+        },
         "Paragraph/obs-slo-trend-note": {
           "text": "app.observability.slo.trend-note"
+        },
+        "Paragraph/obs-slo-window": {
+          "text": []
         },
         "Paragraph/obs-tel-empty": {
           "text": [
@@ -500,6 +584,21 @@
           "app.observability.component.restart-confirm-title-here",
           "app.observability.components.restart-confirm-message"
         ],
+        "Listy/obs-error-log-list dataSource": [
+          "app.observability.tel-card.last-seen",
+          "app.observability.tel-card.occurrences",
+          "app.observability.tel-card.unknown-service"
+        ],
+        "Listy/obs-latency-chips dataSource": [
+          "app.observability.latency-by.composition",
+          "app.observability.latency-by.controller"
+        ],
+        "Listy/obs-reconcile-phases dataSource": [
+          "app.observability.phase-label.get",
+          "app.observability.phase-label.queue-wait",
+          "app.observability.phase-label.rbac-apply",
+          "app.observability.phase-label.rbac-generate"
+        ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
           "app.observability.components-card.ready",
@@ -531,9 +630,11 @@
           "app.observability.health.errors-title",
           "app.observability.health.errors-top",
           "app.observability.health.unread",
+          "app.observability.tel-bar.lines",
           "app.observability.tel-tile.distinct",
           "app.observability.tel-tile.distinct-detail",
           "app.observability.tel-tile.lines",
+          "app.observability.tel-tile.lines-range",
           "app.observability.tel-tile.services",
           "app.observability.tel-tile.services-frequent",
           "app.observability.tel-tile.services-matching",
@@ -545,6 +646,16 @@
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
           "app.observability.health.unread",
+          "app.observability.recon-bar.count",
+          "app.observability.recon-bar.count-attention",
+          "app.observability.recon-bar.count-attention-paused",
+          "app.observability.recon-bar.count-paused",
+          "app.observability.recon-card.foot-created",
+          "app.observability.recon-card.foot-never",
+          "app.observability.recon-card.foot-reconciled",
+          "app.observability.recon-card.foot-reconciled-p95",
+          "app.observability.recon-card.healthy",
+          "app.observability.recon-card.pending",
           "app.observability.recon-chip.all",
           "app.observability.recon-chip.attention",
           "app.observability.recon-chip.degraded",
@@ -563,12 +674,22 @@
           "app.observability.recon-state.ready",
           "app.observability.recon-state.unknown",
           "app.observability.recon-tile.attention",
+          "app.observability.recon-tile.attention-degraded",
+          "app.observability.recon-tile.attention-degraded-drift",
+          "app.observability.recon-tile.attention-drift",
+          "app.observability.recon-tile.attention-failed",
+          "app.observability.recon-tile.attention-failed-degraded",
+          "app.observability.recon-tile.attention-failed-degraded-drift",
+          "app.observability.recon-tile.attention-failed-drift",
           "app.observability.recon-tile.attention-none",
           "app.observability.recon-tile.compositions",
           "app.observability.recon-tile.healthy",
           "app.observability.recon-tile.healthy-detail",
+          "app.observability.recon-tile.kinds",
           "app.observability.recon-tile.overdue",
+          "app.observability.recon-tile.overdue-never",
           "app.observability.recon-tile.overdue-none",
+          "app.observability.recon-tile.overdue-notraces",
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
@@ -578,10 +699,27 @@
           "app.observability.health.availability-detail",
           "app.observability.health.availability-none",
           "app.observability.health.availability-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.slo-avail.title",
+          "app.observability.slo-avail.title-30d",
+          "app.observability.slo-budget.left",
+          "app.observability.slo-budget.partial",
+          "app.observability.slo-budget.spent",
+          "app.observability.slo-detail.30d",
+          "app.observability.slo-detail.error",
+          "app.observability.slo-detail.none-30d",
+          "app.observability.slo-detail.none-range",
+          "app.observability.slo-detail.range",
+          "app.observability.slo-note.30d",
+          "app.observability.slo-note.30d-partial",
+          "app.observability.slo-note.range",
+          "app.observability.slo-window.latency",
+          "app.observability.slo-window.range"
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.traces-bar.count",
+          "app.observability.traces-bar.count-error",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
           "app.observability.traces-state-tag.unset",
@@ -590,9 +728,11 @@
           "app.observability.traces-tile.refused",
           "app.observability.traces-tile.services",
           "app.observability.traces-tile.services-none",
+          "app.observability.traces-tile.services-top",
           "app.observability.traces-tile.spans",
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
+          "app.observability.traces-tile.spans-search",
           "app.observability.traces-tile.users",
           "app.observability.traces-tile.users-detail"
         ],
@@ -668,9 +808,16 @@
           "title": "app.observability.errors-by-service.title"
         },
         "Card/obs-latency-card": {
+          "extra": [
+            "app.observability.latency-extra.composition",
+            "app.observability.latency-extra.controller"
+          ],
           "title": "app.observability.latency.title"
         },
         "Card/obs-phases-card": {
+          "extra": [
+            "app.observability.phases-extra.avg"
+          ],
           "title": "app.observability.phases.title"
         },
         "Card/obs-recon-by-state-card": {
@@ -702,6 +849,11 @@
           "headerLeft": "app.observability.slo-trend.attrs-note",
           "title": "app.observability.slo-trend.attrs-title"
         },
+        "Card/obs-slo-avail-card": {
+          "title": [
+            "app.observability.slo-avail.title"
+          ]
+        },
         "Card/obs-slo-latency-card": {
           "title": "app.observability.slo.latency-title"
         },
@@ -726,6 +878,10 @@
           "title": "app.observability.slo-trend.wf-fail-title"
         },
         "Card/obs-throughput-card": {
+          "extra": [
+            "app.observability.throughput-extra.none",
+            "app.observability.throughput-extra.rate"
+          ],
           "title": "app.observability.throughput.title"
         },
         "Card/obs-traces-by-service-card": {
@@ -968,14 +1124,38 @@
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
         },
+        "Paragraph/obs-sec-reconciliation-desc": {
+          "text": [
+            "app.observability.recon-desc.base",
+            "app.observability.recon-desc.window"
+          ]
+        },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
+        },
+        "Paragraph/obs-slo-avail-api-budget": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-api-detail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-ui-budget": {
+          "text": []
+        },
+        "Paragraph/obs-slo-avail-ui-detail": {
+          "text": []
         },
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
+        "Paragraph/obs-slo-note": {
+          "text": []
+        },
         "Paragraph/obs-slo-trend-note": {
           "text": "app.observability.slo.trend-note"
+        },
+        "Paragraph/obs-slo-window": {
+          "text": []
         },
         "Paragraph/obs-tel-empty": {
           "text": [

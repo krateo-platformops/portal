@@ -78,7 +78,7 @@ spec:
     {{ include "obs.traces.route" . }}
     {{ include "obs.traces.format" . }}
     {{ include "obs.search" . }}
-    def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end);
+    def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);
     . as $x
     | qRaw as $qRaw
     | ($qRaw | ascii_downcase) as $q
@@ -106,9 +106,10 @@ spec:
         more: (if ($rows | length) > 24 then ($rows | length) - 24 else 0 end),
         view: (if $tableView then "table" else "" end),
         stats: (([ { title: "Spans", value: ($rows | length),
+                    captionKey: (if $q != "" then "app.observability.traces-tile.spans-search" else null end), captionParams: { read: ($read | length) },
                     caption: (if $q != "" then "matching the search, of " + (($read | length) | tostring) + " read" elif ($read | length) >= 200 then "the newest 200 in the time range" else "in the time range" end), tone: "spans", route: "" },
                   { title: "Errors", value: $errors, caption: "spans with StatusCode Error", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
-                  { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), tone: "services", route: "" },
+                  { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), captionKey: (if ($svcN | length) > 0 then "app.observability.traces-tile.services-top" else null end), captionParams: { service: (($svcN[0].name) // "") }, tone: "services", route: "" },
                   { title: "Users", value: $users, caption: "with a jwt.sub (AI calls)", tone: "users", route: "" } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                       elif ($rejected | length) > 0 then { title, value: "", caption: "a filter was refused", tone: "unread", route: "" }
@@ -125,7 +126,8 @@ spec:
         byStatus: (if $unread then [] else [ { status: "Error", count: $errors }, { status: "OK", count: ($rows | map(select(.status == "Ok")) | length) },
                                              { status: "Unset", count: ($rows | map(select(.status != "Ok" and .status != "Error")) | length) } ] | map(select(.count > 0)) end),
         byService: (if $unread then [] else ($svcN[0:8] | (.[0].n // 1) as $max
-                    | map(. as $s | { name, count: ((.n | tostring) + (([ $rows[] | select(.service == $s.name and .status == "Error") ] | length) as $e | if $e > 0 then " · " + ($e | tostring) + " in error" else "" end)),
+                    | map(. as $s | ([ $rows[] | select(.service == $s.name and .status == "Error") ] | length) as $e | { name, count: ((.n | tostring) + (if $e > 0 then " · " + ($e | tostring) + " in error" else "" end)),
+                                      countKey: (if $e > 0 then "app.observability.traces-bar.count-error" else "app.observability.traces-bar.count" end), countParams: { count: .n, errors: $e },
                                       percent: (.n * 100 / $max | floor),
                                       tone: (if any($rows[]; .service == $s.name and .status == "Error") then "bad" else "ok" end),
                                       route: ($x | tracesRoute({ traceService: $s.name, q: $qRaw })) })) end),

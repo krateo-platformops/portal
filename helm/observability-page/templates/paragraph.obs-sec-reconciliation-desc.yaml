@@ -17,9 +17,13 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: 'Every live composition, its state and how its reconciles are going — from the cluster, and from the reconcile traces when tracing is on.'
+    textKey: app.observability.recon-desc.base
     type: secondary
+  {{/* The key is computed (the sentence, or the sentence and the trace window it was read over); the literal beside it is the base sentence. */}}
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ "Every live composition, its state and how its reconciles are going — from the cluster, and from the reconcile traces when tracing is on." + (if .telemetry == "ok" then " Reconcile " + .extra + "." else "" end) }'
+  - forPath: textKey
+    expression: '${ if .telemetry == "ok" then "app.observability.recon-desc.window" else "app.observability.recon-desc.base" end }'
+  - forPath: textParams
+    expression: '${ { since: (.windowSince // ""), range: (.range // "24h") } }'
   resourcesRefs:
     items: []

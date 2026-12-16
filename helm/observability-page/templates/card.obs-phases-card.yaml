@@ -36,8 +36,10 @@ spec:
     - resourceRefId: obs-perf-stat-row
     - resourceRefId: obs-reconcile-phases
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ {{ include "duration.label" . }} "avg " + ((.avg // 0) | durationLabel) + " · " + ((.n // 0)|tostring) + " reconciles" }'
+  - forPath: extraKey
+    expression: '${ "app.observability.phases-extra.avg" }'
+  - forPath: extraParams
+    expression: '${ {{ include "duration.label" . }} { avg: ((.avg // 0) | durationLabel), count: (.n // 0) } }'
   apiRef:
     name: obs-reconcile-perf
     namespace: {{ $.Values.namespace }}
