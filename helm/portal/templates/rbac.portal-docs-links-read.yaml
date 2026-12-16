@@ -1,0 +1,32 @@
+{{/* EVERY SIGNED-IN PERSON MAY READ THE DOCS LINKS: ConfigMap portal-docs-links, by name, and nothing else. The Platform review,
+     Settings and Builder pages read it as the caller; the person who sees those pages must be able to see its links, so the grant
+     is not tied to a page group. get only, on one name. Bound to system:authenticated, as portal-language is (rbac.portal-language-read.yaml).
+     Namespaced Role and RoleBinding only (scripts/lint-caller-cluster-reads.py). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authenticated-get-portal-docs-links
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - portal-docs-links
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authenticated-get-portal-docs-links
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authenticated-get-portal-docs-links
+subjects:
+- kind: Group
+  name: system:authenticated
+  apiGroup: rbac.authorization.k8s.io
