@@ -133,6 +133,7 @@
       "app.shared.reason-blueprint-title.ready-false-controller-not-running",
       "app.shared.reason-blueprint-title.ready-false-controller-rollout-failed",
       "app.shared.reason-blueprint-title.ready-false-create-withheld-by-policy",
+      "app.shared.reason-blueprint-title.ready-false-default",
       "app.shared.reason-blueprint-title.ready-false-derived-name-too-long",
       "app.shared.reason-blueprint-title.ready-false-remote-chart-unreachable",
       "app.shared.reason-blueprint-title.ready-false-scaled-to-zero-undeclared",
