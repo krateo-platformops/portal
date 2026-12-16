@@ -69,6 +69,9 @@ def check(docs, derived, nsderived):
     f += check_rules(cr, 'ClusterRole') + check_rules(nr, 'Role')
     if any(r['resources'] == ['configmaps'] or 'deployments' in r['resources'] for r in cr):
         f.append('ConfigMap/Deployment writes belong in the krateo-system Role, never the ClusterRole')
+    for rules, what in ((cr, 'ClusterRole'), (nr, 'Role')):
+        if any(set(r['resources']) & {'jobs', 'cronjobs', 'pods', 'statefulsets', 'daemonsets', 'replicasets'} and set(r['verbs']) & {'create', 'patch', 'update', 'delete'} for r in rules):
+            f.append(f'{what}: no rule of this chart may give create, patch, update or delete on jobs, cronjobs, pods, statefulsets, daemonsets or replicasets')
     if cr != aw.rules(derived):
         f.append('ClusterRole rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')

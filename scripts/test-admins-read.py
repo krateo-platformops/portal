@@ -9,11 +9,14 @@ policy's own discovery queries (the jmesPath of its two apiCalls) over a fixture
 
   1. the seeded ClusterRole has NO `rules` key (the policy owns it; helm's three-way merge never resets it);
   2. the rules the policy writes are exactly two, both get/list/watch: core `""` resources = the policy's
-     `coreResources`, every other group = its `servedGroups`, resources `*`; no write verb ever, no `*` apiGroup, no
-     literal resource or group list in the patch (nothing hand-listed);
+     `coreResources`, every other group = one rule per version of `servedGroupVersions`; no write verb ever, no `*`
+     apiGroup, no literal resource or group list in the patch (nothing hand-listed);
   3. the discovery queries, run on the fixture, drop core `secrets`, every subresource (of core and of each group: a GET-able VM console), every denied group (the five
      credential groups the owner named), and keep pods, configmaps, ExternalSecret's group, a CRD group that appears
      later, and the basic authn group (it holds a passwordRef, a REFERENCE, not the password);
+  3b. the whole computation, run on a served API (DISCOVERY): EVERY kind of a group is covered although each kind is
+     served at its own version and discovery prefers a version that holds only one of them (composition.krateo.io: every
+     blueprint has its own version), and nothing of the deny-list is;
   4. the policy fires on CustomResourceDefinition events (no `operations` key: Kyverno's re-run on policy change evaluates the match with none) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
      policy changes (mutateExistingOnPolicyUpdate), targets only the one ClusterRole, and never blocks a CRD write
      (failurePolicy Ignore);
@@ -79,6 +82,55 @@ GROUP_RES = {'kind': 'APIResourceList', 'groupVersion': 'late.example.com/v1', '
     {'name': 'approvals', 'verbs': ['create']},
 ]}
 KEEP_GROUP_RES = ['widgets']
+
+RW = ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']
+
+
+def _res(*names):
+    return [x for n in names for x in ({'name': n, 'verbs': RW}, {'name': n + '/status', 'verbs': ['get', 'patch', 'update']})]
+
+
+# A served API: {group: (preferred version, {version: [resources]})}. composition.krateo.io is the case that matters: a
+# group whose kinds each live at their own version, so the preferred one lists a single kind. kyverno.io serves one kind
+# at two versions and another only at a version that is not preferred.
+DISCOVERY = {
+    'composition.krateo.io': ('v0-1-107', {'v0-1-107': _res('observabilities'), 'v1-8-304': _res('portals'),
+                                           'v0-3-46': _res('installers'), 'v2-0-1': _res('vclusters', 'tenants')}),
+    'kyverno.io': ('v2', {'v2': _res('policyexceptions'), 'v1': _res('clusterpolicies', 'policies'), 'v2beta1': _res('policyexceptions')}),
+    'apps': ('v1', {'v1': _res('deployments')}),
+    'k8s.keycloak.org': ('v2', {'v2': _res('keycloaks'), 'v1': _res('keycloakrealmimports')}),
+    'oidc.authn.krateo.io': ('v1alpha1', {'v1alpha1': _res('oidcconfigs')}),
+}
+
+
+def computed(rule, fe):
+    """The {(group, resource)} the policy's step 2 grants over DISCOVERY, run the way Kyverno runs it: the list, then per
+    element the apiCall of its urlPath, the precondition (a non-empty list) and the group the patch names."""
+    groups = {'kind': 'APIGroupList', 'groups': [
+        {'name': g, 'preferredVersion': {'groupVersion': f'{g}/{p}', 'version': p},
+         'versions': [{'groupVersion': f'{g}/{v}', 'version': v} for v in vs]} for g, (p, vs) in DISCOVERY.items()]}
+    served = {f'/apis/{g}/{v}': {'kind': 'APIResourceList', 'groupVersion': f'{g}/{v}', 'resources': r}
+              for g, (_, vs) in DISCOVERY.items() for v, r in vs.items()}
+    call = next((c['apiCall'] for c in fe.get('context') or [] if c['name'] == 'groupResources'), {})
+    out = set()
+    for el in query(rule, fe.get('list'), groups) or []:
+        def val(m, el=el):
+            e = m.group(1)
+            sp = re.fullmatch(r"split\(element\.(\w+), '/'\)\[0\]", e)
+            if sp:
+                return str(el.get(sp.group(1))).split('/')[0]
+            return str(el.get(e[len('element.'):])) if e.startswith('element.') else m.group(0)
+        url = re.sub(r'\{\{\s*(.*?)\s*\}\}', val, call.get('urlPath', ''))
+        names = jmespath.search(call['jmesPath'], served[url]) if url in served else call.get('default')
+        group = re.search(r'apiGroups: \["(.*?)"\]', fe.get('patchesJson6902', ''))
+        if names and group:
+            g = re.sub(r'\{\{\s*(.*?)\s*\}\}', val, group.group(1))
+            out |= {(g, n) for n in names}
+    return out
+
+
+WANT_COMPUTED = {(g, r['name']) for g, (_, vs) in DISCOVERY.items() if g not in DENIED_GROUPS
+                 for rs in vs.values() for r in rs if '/' not in r['name']}
 
 
 def role_and_binding(docs, name):
@@ -171,10 +223,10 @@ def check(docs, name):
     else:
         grp = p2[0]['value']
         written.append(grp)
-        if grp.get('apiGroups') != ['@@element.name@@'] or grp.get('resources') != '@@groupResources@@':
-            f.append(f'the group rule must be apiGroups [{{{{ element.name }}}}] with resources {{{{ groupResources }}}}, got {grp}')
-    if fe[1].get('list') != 'servedGroups':
-        f.append(f'step 2 must iterate servedGroups, got {fe[1].get("list")}')
+        if grp.get('apiGroups') != ["@@split(element.groupVersion, '/')[0]@@"] or grp.get('resources') != '@@groupResources@@':
+            f.append(f'the group rule must name the group of element.groupVersion with resources {{{{ groupResources }}}}, got {grp}')
+    if fe[1].get('list') != 'servedGroupVersions':
+        f.append(f'step 2 must iterate servedGroupVersions, got {fe[1].get("list")}')
     for r in written:
         bad = WRITE & set(r.get('verbs', []))
         if bad:
@@ -189,19 +241,25 @@ def check(docs, name):
     core_out = query(rule, 'coreResources', API_V1)
     if core_out != KEEP_CORE:
         f.append(f'coreResources over the fixture must be {KEEP_CORE} (no secrets, no subresource, none without get/list), got {core_out}')
-    groups_out = query(rule, 'servedGroups', APIS)
-    want_groups = sorted(KEPT_GROUPS)
-    if [g['name'] for g in groups_out or []] != want_groups:
-        f.append(f'servedGroups over the fixture must be {want_groups} (no denied credential group), got {groups_out}')
+    groups_out = query(rule, 'servedGroupVersions', APIS)
+    want_groups = [{'groupVersion': g + '/v1'} for g in sorted(KEPT_GROUPS)]
+    if groups_out != want_groups:
+        f.append(f'servedGroupVersions over the fixture must be {want_groups} (no denied credential group), got {groups_out}')
     gctx = next((c['apiCall'] for c in fe[1].get('context') or [] if c['name'] == 'groupResources'), None)
-    if gctx is None or gctx.get('urlPath') != '/apis/{{ element.name }}/{{ element.version }}':
-        f.append(f'step 2 must read each group at /apis/<name>/<version>, got {gctx}')
+    if gctx is None or gctx.get('urlPath') != '/apis/{{ element.groupVersion }}':
+        f.append(f'step 2 must read each group version at /apis/<group>/<version>, got {gctx}')
     else:
         gout = jmespath.search(gctx['jmesPath'], GROUP_RES)
         if gout != KEEP_GROUP_RES:
             f.append(f'a group\'s resources over the fixture must be {KEEP_GROUP_RES} (no subresource, nothing unreadable), got {gout}')
         if gctx.get('default') != []:
             f.append(f'a group that cannot be read must contribute nothing (default []), got {gctx.get("default")}')
+        # (3b) the whole computation over a served API
+        got = computed(rule, fe[1])
+        if WANT_COMPUTED - got:
+            f.append(f'kinds the cluster serves that the role would not cover: {sorted(WANT_COMPUTED - got)}')
+        if got - WANT_COMPUTED:
+            f.append(f'kinds the role would cover that it must not: {sorted(got - WANT_COMPUTED)}')
     # (5) Kyverno's grant
     if kyv is None:
         f.append(f'no ClusterRole {name}-kyverno rendered (Kyverno could not write the role)')
@@ -299,7 +357,7 @@ def main():
             'drop the watch verb': sub(1, '[get, list, watch]', '[get, list]'),
             'hand-list core resources including secrets': sub(0, '{{ coreResources }}', '[pods, secrets]'),
             'hand-list a wildcard of resources in a group': sub(1, '{{ groupResources }}', '["*"]'),
-            'wildcard group in the group rule': sub(1, '["{{ element.name }}"]', '["*"]'),
+            'wildcard group in the group rule': sub(1, '''["{{ split(element.groupVersion, '/')[0] }}"]''', '["*"]'),
             'append to nothing: replace the rules with each group': sub(1, '/rules/-', '/rules'),
             'step 1 appends: stale rules survive': sub(0, 'path: /rules', 'path: /rules/-'),
             'add nonResourceURLs to the core rule': sub(0, 'verbs: [get, list, watch]', 'verbs: [get, list, watch]\n    nonResourceURLs: ["/metrics"]'),
@@ -312,12 +370,18 @@ def main():
             'a group query that returns every name, readable or not': lambda d: gctx(d).update(
                 jmesPath="resources[?!contains(name, '/')].name | sort(@)"),
             'a group that cannot be read breaks the whole run': lambda d: gctx(d).pop('default'),
-            'let a denied group through the query': lambda d: ctx(d, 'servedGroups').update(
-                jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace('"k8s.keycloak.org",', '')),
-            'let another denied group through the query': lambda d: ctx(d, 'servedGroups').update(
-                jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace(',"oauth.authn.krateo.io"', '')),
-            'deny a group that must stay readable': lambda d: ctx(d, 'servedGroups').update(
-                jmesPath=ctx(d, 'servedGroups')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
+            'read only the version each group prefers (kinds served at another version disappear)':
+                lambda d: ctx(d, 'servedGroupVersions').update(jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(
+                    'versions[].{groupVersion: groupVersion}', '{groupVersion: preferredVersion.groupVersion}')),
+            'read only the first version of each group':
+                lambda d: ctx(d, 'servedGroupVersions').update(jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(
+                    'versions[].{', 'versions[:1].{').replace('} | sort_by', '}[] | sort_by')),
+            'let a denied group through the query': lambda d: ctx(d, 'servedGroupVersions').update(
+                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace('"k8s.keycloak.org",', '')),
+            'let another denied group through the query': lambda d: ctx(d, 'servedGroupVersions').update(
+                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(',"oauth.authn.krateo.io"', '')),
+            'deny a group that must stay readable': lambda d: ctx(d, 'servedGroupVersions').update(
+                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
             'drop the CRD trigger': lambda d: pol_rule(d)['match']['any'].pop(0),
             'add an inert APIService trigger': lambda d: pol_rule(d)['match']['any'].append(
                 {'resources': {'kinds': ['APIService']}}),
