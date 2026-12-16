@@ -75,6 +75,7 @@ spec:
            tree row keeps its layout without a state text from frontend 1.8.206. */}}
       secondaryText: '{label}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: labelKey
   widgetDataTemplate:
     - forPath: dataSource
       {{/* stateLabel is taken VERBATIM from the RA, not built by upper-casing the state's first

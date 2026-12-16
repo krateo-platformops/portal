@@ -56,7 +56,14 @@
       "app.dashboard.guide-default.title-creating",
       "app.dashboard.guide-default.title-failed",
       "app.dashboard.guide-default.title-first",
-      "app.dashboard.guide-default.title-ready"
+      "app.dashboard.guide-default.title-ready",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "RESTAction/dashboard-inbox": [
       "app.dashboard.health.detail-critical",
@@ -71,6 +78,13 @@
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -82,6 +96,24 @@
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/dashboard-pinned": [
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ],
+    "RESTAction/dashboard-tenants": [
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"

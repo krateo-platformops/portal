@@ -221,7 +221,7 @@ spec:
          paused composition is not one, it keeps its own chip). No # comments in this
          filter: it is a folded block, which would join them to the code that follows. */}}
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
-    | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "NotReady", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
+    | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "Not ready", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
     | { healthy: "app.compositions.state.healthy", paused: "app.compositions.state.paused", degraded: "app.compositions.state.degraded", drift: "app.compositions.state.drift", failed: "app.compositions.state.failed", unknown: "app.compositions.state.unknown", pending: "app.compositions.state.pending", attention: "app.compositions.state.attention", all: "app.compositions.state.all" } as $stateKeys
     | def inState($sel): . as $c | ($sel | length) == 0 or any($sel[]; . == $c.railState or (. == "attention" and ($c.railState | compositionNeedsAttention)));
       def condAt($t): ((.conditions // []) | map(select(.type == $t)) | .[0].lastTransitionTime // "");

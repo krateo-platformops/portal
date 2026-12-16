@@ -310,10 +310,10 @@ def states(out):
 
 
 check('State: ChildrenForbidden is counted in NotReady, there is no Children unreadable chip, triage order kept',
-      states(out), [('NotReady', 'failed', 2), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
+      states(out), [('Not ready', 'failed', 2), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
 check('State: ?status=failed lists them, and the others stay counted',
       (sorted(i['name'] for i in listing(MIX, status='failed')['filtered']), states(listing(MIX, status='failed'))[0]),
-      (sorted(['unavailable', 'forbidden']), ('NotReady', 'failed', 2)))
+      (sorted(['unavailable', 'forbidden']), ('Not ready', 'failed', 2)))
 
 # /observability's Reconciliation tab reads the compositions itself (obs-reconciliation) and states them
 # as compositions-list does, so its Pending figure is /compositions' Pending: Creating and
@@ -374,7 +374,7 @@ _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
 check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
-      ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
+      ('tag', 'Not ready', 'red', 'app.compositions.state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
 check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])

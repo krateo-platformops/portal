@@ -5,6 +5,14 @@
     }
   },
   "emitted": {
+    "RESTAction/cluster-detail": [
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ],
     "RESTAction/clusters-list": [
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",

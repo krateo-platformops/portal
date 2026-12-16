@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The blueprint header's health pill, over the chart's OWN jq.
 
-THE PILL PRINTS THE KUBERNETES WORD (portal#543): Ready, not "Healthy"; NotReady for a failed Ready,
-NotSynced for a failed pass (red) or a Ready definition whose last pass failed (violet), the Ready
+THE PILL PRINTS WORDS, NOT CONDITION NAMES, each with its catalog key beside it (portal#543 chose
+"Ready", not "Healthy"): "Not ready" for a failed Ready, "Not in sync" for a failed pass (red) or a Ready definition whose last pass failed (violet), the Ready
 reason (Creating, Deleting, NotObserved) while it converges, Pending before any Ready condition,
 Paused, Unknown. Never "Healthy", "Degraded" or "Drift": the composition header's vocabulary.
 
@@ -74,10 +74,10 @@ def c(type_, status, reason=''):
 CASES = [
     ('no conditions', [], 'Unknown', 'gray'),
     ('ready', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess')], 'Ready', 'green'),
-    ('drift', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'violet'),
-    ('ready false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('drift', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError')], 'Not in sync', 'violet'),
+    ('ready false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
     ('ready false, synced false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcileError'),
-                                   c('ApiRefRBACComplete', 'False', 'Missing')], 'NotReady', 'red'),
+                                   c('ApiRefRBACComplete', 'False', 'Missing')], 'Not ready', 'red'),
     ('ready unknown', [c('Ready', 'Unknown', 'NotObserved')], 'NotObserved', 'orange'),
     ('healthy + authn not installed', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'),
                                        c('AuthnMappingApplied', 'False', 'AuthnNotInstalled')], 'Ready', 'green'),
@@ -93,35 +93,35 @@ CASES = [
     ('INFORMATIONAL no Ready yet + delegation unsupported', [c('AuthnDelegation', 'False', 'DelegationUnsupported')], 'Pending', 'orange'),
     # --- core-provider's verdicts (docs/cd-ready-reasons.md) ---
     ('schema default contradiction', [c('Ready', 'False', 'SchemaDefaultContradiction'),
-                                      c('Synced', 'False', 'ReconcileError')], 'NotReady', 'red'),
+                                      c('Synced', 'False', 'ReconcileError')], 'Not ready', 'red'),
     ('remote chart unreachable', [c('Ready', 'False', 'RemoteChartUnreachable'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('values schema missing', [c('Ready', 'False', 'ValuesSchemaMissing'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('derived name too long', [c('Ready', 'False', 'DerivedNameTooLong'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('paused', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
     # core-provider 2.13.164 (portal#728): Ready=Unknown/ReconcilePaused, written with Synced=False/ReconcilePaused when a paused definition has a pending edit.
     ('paused, both rows', [c('Ready', 'Unknown', 'ReconcilePaused'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
     ('paused, Ready row alone', [c('Ready', 'Unknown', 'ReconcilePaused')], 'Paused', 'gray'),
     ('paused over a failed Ready', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
-    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
-    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotReady', 'red'),
-    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotReady', 'red'),
+    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
+    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'Not ready', 'red'),
+    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'Not ready', 'red'),
     # The management-policy reasons (core-provider cd-ready-reasons.md, provider-runtime): a create the
     # policy withholds will not happen by itself (failed); an update it withholds leaves a working
     # definition (healthy); an unparseable policy or deletion policy is a Synced=False like any other.
-    ('create withheld by policy', [c('Ready', 'False', 'CreateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('create withheld by policy', [c('Ready', 'False', 'CreateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
     ('update withheld by policy', [c('Ready', 'True', 'UpdateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'Ready', 'green'),
-    ('management policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotSynced', 'violet'),
-    ('deletion policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotSynced', 'violet'),
+    ('management policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'Not in sync', 'violet'),
+    ('deletion policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'Not in sync', 'violet'),
     ('not observed, error on Synced', [c('Ready', 'Unknown', 'NotObserved'), c('Synced', 'False', 'ReconcileError')],
-     'NotSynced', 'red'),
-    ('a reason this portal does not know, False', [c('Ready', 'False', 'SomethingNew2028')], 'NotReady', 'red'),
+     'Not in sync', 'red'),
+    ('a reason this portal does not know, False', [c('Ready', 'False', 'SomethingNew2028')], 'Not ready', 'red'),
     ('CONVERGING creating', [c('Ready', 'False', 'Creating'), c('Synced', 'True', 'ReconcileSuccess')], 'Creating', 'orange'),
     ('CONVERGING deleting', [c('Ready', 'False', 'Deleting')], 'Deleting', 'orange'),
     # A converging Ready=False whose pass failed is failed by Synced, and says so (portal#543).
-    ('CONVERGING creating, synced false', [c('Ready', 'False', 'Creating'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'red'),
+    ('CONVERGING creating, synced false', [c('Ready', 'False', 'Creating'), c('Synced', 'False', 'ReconcileError')], 'Not in sync', 'red'),
     ('ready unknown, no reason', [c('Ready', 'Unknown')], 'Unknown', 'orange'),
 ]
 

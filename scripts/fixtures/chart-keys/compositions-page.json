@@ -15,6 +15,13 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.compositions.state.degraded",
+      "app.compositions.state.failed",
+      "app.compositions.state.healthy",
+      "app.compositions.state.paused",
+      "app.compositions.state.unknown"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
@@ -42,7 +49,14 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "RESTAction/composition-resources": [
       "app.compositions.resources.state-unread",
@@ -69,7 +83,15 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.compositions.state.failed",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.lagging",
@@ -330,5 +352,8 @@
       "label": "app.compositions.access-plan.ended"
     }
   },
-  "keyPrefix": "app.compositions."
+  "keyPrefix": "app.compositions.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

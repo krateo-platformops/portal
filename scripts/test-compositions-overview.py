@@ -131,7 +131,7 @@ def check_state_chips():
     f = []
     out = resolve({})
     expect(f, 'no ?status: Needs attention, and the chips in triage order with their counts', chips(out),
-           [('Needs attention', 4, True), ('NotReady', 2, False), ('Degraded', 1, False),
+           [('Needs attention', 4, True), ('Not ready', 2, False), ('Degraded', 1, False),
             ('Drift', 1, False), ('Paused', 1, False), ('Unknown', 1, False), ('Pending', 1, False), ('Ready', 18, False), ('All', 25, False)])
     expect(f, 'Needs attention holds the attention states (ChildrenForbidden is failed), not the paused one', sorted(i['name'] for i in out['filtered']),
            ['cache', 'locked', 'orders', 'web'])
@@ -168,7 +168,7 @@ def check_stats_and_empty():
             ('app.compositions.state.drift', 'app.compositions.stats.detail-drift'), ('app.compositions.state.paused', 'app.compositions.stats.detail-paused'), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
     expect(f, 'every state chip names its key beside its English label',
            [(c['label'], c['labelKey']) for c in out['stateChips']][:3],
-           [('Needs attention', 'app.compositions.state.attention'), ('NotReady', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
+           [('Needs attention', 'app.compositions.state.attention'), ('Not ready', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
     expect(f, 'the scope chips name theirs',
            [(c['label'], c['labelKey']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']],
            [('My workloads', 'app.compositions.scope.chip-workloads'), ('Platform', 'app.compositions.scope.chip-platform'), ('Everything', 'app.compositions.scope.chip-all')])
@@ -231,8 +231,8 @@ def check_cards():
            ['locked', 'orders', 'web', 'cache', 'acme', 'silent', 'new-one', 'pub-00'])
     by = {c['name']: c for c in cards}
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
-           (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('NotReady since ')),
-           ('NotReady', 'failed', 'Deployment orders has no ready replica', True))
+           (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('Not ready since ')),
+           ('Not ready', 'failed', 'Deployment orders has no ready replica', True))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
@@ -258,7 +258,7 @@ def check_charts():
     ex = {'projects': 'team-a'}
     out = resolve(ex)
     expect(f, 'by state: a slice per state that has any, triage order', [(s['state'], s['count']) for s in w('PieChart', 'compositions-by-state', out)['data']],
-           [('NotReady', 2), ('Degraded', 1), ('Drift', 1), ('Paused', 1), ('Unknown', 1), ('Pending', 1), ('Ready', 18)])
+           [('Not ready', 2), ('Degraded', 1), ('Drift', 1), ('Paused', 1), ('Unknown', 1), ('Pending', 1), ('Ready', 18)])
     kinds = w('Listy', 'compositions-by-kind', out)['dataSource']
     expect(f, 'by kind: largest first, the attention count, a row narrows to the kind in every state',
            [(k['name'], k['count'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
@@ -268,7 +268,7 @@ def check_charts():
     expect(f, 'needing attention longest: oldest first, Degraded, undated and paused left out',
            [(r['name'], r['why'], r['href']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
            [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
-            ('orders', 'NotReady · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
+            ('orders', 'Not ready · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
            [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])
@@ -384,7 +384,7 @@ def check_full_list_shows_all():
     expect(f, 'Summary with no ?status -> Full list: no ?status, so All', len(resolve(switched({}))['filtered']), len(WORK))
     out = resolve({'view': 'table', 'status': 'failed'})
     expect(f, 'Full list with ?status=failed: the picked state applies, its chip is active',
-           (names(out), [c[0] for c in chips(out) if c[2]]), (['locked', 'orders'], ['NotReady']))
+           (names(out), [c[0] for c in chips(out) if c[2]]), (['locked', 'orders'], ['Not ready']))
     ex = {'view': 'table', 'status': 'failed'}
     expect(f, 'an explicit status is kept across the switch, both ways',
            (names(resolve(switched(ex))), names(resolve(switched(switched(ex))))), (['locked', 'orders'], ['locked', 'orders']))
@@ -463,7 +463,7 @@ def check_down_cluster_is_unknown():
                ('Cluster down', 'prod-us is unreachable. This status may be out of date.'))
     expect(f, 'the real conditions are kept for whoever reads them', [c['status'] for c in by['us-checkout']['conditions'] if c['type'] == 'Ready'], ['False'])
     expect(f, 'a NotReady copy on a Down cluster is not NotReady, and Needs attention is 0 (no NotReady chip at all)',
-           ([i['name'] for i in out['list'] if i['railState'] == 'failed'], [c for c in chips(out) if c[0] in ('NotReady', 'Needs attention')]),
+           ([i['name'] for i in out['list'] if i['railState'] == 'failed'], [c for c in chips(out) if c[0] in ('Not ready', 'Needs attention')]),
            ([], [('Needs attention', 0, False)]))
     expect(f, 'the Unknown chip holds both, the Ready chip neither', ([c[1] for c in chips(out) if c[0] == 'Unknown'], [c[1] for c in chips(out) if c[0] == 'Ready']), ([2], [5]))
     expect(f, 'the card says why in place of the frozen message', [r['description'] for r in out['rows'] if r['name'] == 'us-checkout'],
@@ -621,7 +621,7 @@ def check_paused_never_needs_attention():
     mixed = acme + [c for c in WORK if c['name'] in ('orders', 'pub-00')]
     out = resolve({}, mixed)
     expect(f, 'mixed: Needs attention counts the NotReady one only, Paused apart',
-           chips(out), [('Needs attention', 1, True), ('NotReady', 1, False), ('Paused', 1, False), ('Ready', 1, False), ('All', 3, False)])
+           chips(out), [('Needs attention', 1, True), ('Not ready', 1, False), ('Paused', 1, False), ('Ready', 1, False), ('All', 3, False)])
     expect(f, 'mixed: the default list holds the NotReady one', [i['name'] for i in out['filtered']], ['orders'])
     expect(f, 'mixed: by kind, the paused one is not counted as needing attention',
            sorted((k['name'], k['count'], k['tone']) for k in out['byKind']),
@@ -632,7 +632,7 @@ def check_paused_never_needs_attention():
            '1. WebApp/orders · team-a — failed')
     out = resolve({}, WORK)
     expect(f, 'the full fleet: Needs attention is NotReady (ChildrenForbidden included) + Degraded + Drift',
-           [c[1] for c in chips(out) if c[0] in ('Needs attention', 'NotReady', 'Degraded', 'Drift', 'Paused')],
+           [c[1] for c in chips(out) if c[0] in ('Needs attention', 'Not ready', 'Degraded', 'Drift', 'Paused')],
            [4, 2, 1, 1, 1])
     return f
 

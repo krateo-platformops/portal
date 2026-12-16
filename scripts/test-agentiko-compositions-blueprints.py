@@ -165,7 +165,7 @@ filt = run_comps(status='failed', q='ORD', projects='team-alpha')
 href, prompt = ask(filt['askHref'])
 check('compositions: filtered -> keeps status, q and projects (in the page\'s param order)', href, '/compositions?projects=team-alpha&status=failed&q=ORD')
 check('compositions: filtered -> the filtered view', prompt.split(' The ones that need attention')[0],
-      'Review my compositions (State: NotReady; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
+      'Review my compositions (State: Not ready; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
       '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending.')
 check('compositions: filtered -> only the filtered rows listed', 'web' in prompt.split('The ones that need attention are: ')[1], False)
 check('compositions: filtered -> the prompt counts what the table shows', len(filt['filtered']), 1)
@@ -403,7 +403,7 @@ check('blueprint detail: the fixture reaches both pages', (len(rows), sorted(car
 check('blueprint detail: a running composition reads as on /compositions (label)',
       {n: rows[n]['readyLabel'] for n in rows}, {n: cards[n]['stateLabel'] for n in rows})
 check('blueprint detail: ChildrenForbidden reads NotReady/failed on both pages (portal#719)',
-      (rows['locked']['readyLabel'], rows['locked']['readyColor'], cards['locked']['stateLabel']), ('NotReady', 'failed', 'NotReady'))
+      (rows['locked']['readyLabel'], rows['locked']['readyColor'], cards['locked']['stateLabel']), ('Not ready', 'failed', 'Not ready'))
 check('blueprint detail: the paused one is Paused and gray, not Ready',
       (rows['paused']['readyLabel'], rows['paused']['readyColor']), ('Paused', 'paused'))
 bplist = named(bpage, 'Listy', 'blueprint-detail-compositions')['spec']['widgetData']['itemTemplate']['color']

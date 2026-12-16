@@ -53,7 +53,14 @@
       "app.compositions.stats.detail-kinds",
       "app.compositions.stats.detail-of",
       "app.compositions.stats.detail-paused",
-      "app.compositions.stats.detail-unread"
+      "app.compositions.stats.detail-unread",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ]
   },
   "emittedPrefixes": [
@@ -70,5 +77,8 @@
       "placeholder": "app.portal.namespaces.all"
     }
   },
-  "keyPrefix": "app.portal."
+  "keyPrefix": "app.portal.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

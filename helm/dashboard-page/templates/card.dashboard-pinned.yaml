@@ -56,6 +56,7 @@ spec:
       subPrimaryText: '{namespace}'
       secondaryText: '{state}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: stateKey
       navigateTo: '{href}'
       color:
         value: '{tone}'

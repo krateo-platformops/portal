@@ -282,7 +282,7 @@ spec:
              created: (.metadata.creationTimestamp // ""),
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-             readyLabel: ($state | compositionStateName),
+             readyLabel: ($state | compositionStateName), readyLabelKey: ($state | compositionStateKey),
              readyColor: $state }
        ] | sort_by(.created) | reverse) as $comps
     # ASK AGENTIKO (button.blueprint-detail-ask-agentiko): this page's own route with an ?ask seed
