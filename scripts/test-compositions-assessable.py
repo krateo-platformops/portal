@@ -247,7 +247,8 @@ for reason in ('ObserveFailed', 'SomeNewReason', 'InventoryNotRecorded', 'Childr
     item = compositions_list([synced_false(unknown(f'u-{reason.lower()}', reason))])['list'][0]
     check(f'Unknown/{reason} + Synced=False: failed', (item['state'], item['railState'], item['rail']['state']), ('failed', 'failed', 'failed'))
     item = compositions_list([unknown(f'u-{reason.lower()}', reason)])['list'][0]
-    check(f'Unknown/{reason} + Synced=True: still pending', (item['state'], item['railState']), ('pending', 'pending'))
+    check(f'Unknown/{reason} + Synced=True: ' + ('unevaluated, so Unknown' if reason == 'ObserveFailed' else 'still pending'), (item['state'], item['railState']),
+          ('unknown', 'unknown') if reason == 'ObserveFailed' else ('pending', 'pending'))
 item = synced_false(unknown('u-gracefully-paused', 'ReconcileGracefullyPaused'))
 item['status']['conditions'][1]['reason'] = 'SyncedGracefullyPaused'
 item = compositions_list([item])['list'][0]
@@ -283,8 +284,8 @@ check('the table lists Unknown reasons of every class', sorted({e['verdict'] for
 def table_state(r, v, synced):
     if v == 'failed':
         return 'failed'
-    if r == 'ZeroEvidence':
-        return 'unknown'
+    if r == 'ZeroEvidence' or (v == 'unevaluated' and synced):
+        return 'unknown'  # a reason nothing could be judged on reads Unknown, never Pending (the row says "cannot be assessed")
     if v == 'healthy':
         return None
     return 'pending' if synced else 'failed'
