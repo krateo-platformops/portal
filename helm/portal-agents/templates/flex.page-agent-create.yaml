@@ -27,8 +27,11 @@ metadata:
   annotations:
     "krateo.io/nav-order": "936"
     "krateo.io/nav-path": "/agents/new"
+    "krateo.io/filter-keys": "copyOf"
     "krateo.io/verbose": "true"
 spec:
+  {{/* ?copyOf=<namespace>/<name> (Duplicate) reaches every widget on the page as an extra. */}}
+  keyExtras: [copyOf]
   widgetData:
     allowedResources:
       - pageheaders

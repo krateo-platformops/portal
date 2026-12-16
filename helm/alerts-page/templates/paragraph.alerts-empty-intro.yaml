@@ -1,0 +1,17 @@
+{{/* The empty state of /alerts when there is no alert at all (ALR-2): what an alert is, with the two ways to
+     make the first one under it (flex.alerts-empty-actions). Static text with its catalog key. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    text: No alerts yet. An alert watches one signal, such as errors in a service or a latency, and opens an incident when it fires.
+    textKey: app.alerts.empty.intro
+    type: secondary
+  resourcesRefs:
+    items: []
