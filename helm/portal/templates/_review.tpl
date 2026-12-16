@@ -81,7 +81,7 @@ def rv_pills($served; $kinds):
        else empty end) ];
 def rv_phase_color:
   if . == "PrOpen" then "blue" elif . == "Failed" then "red" else "gray" end;
-def rv_phase_label: if . == "PrOpen" then "Change request open" else . end;
+def rv_phase_label: if . == "PrOpen" then "Change request open" elif . == "Proposed" then "Waiting for a decision" else . end;
 def rv_run_color:
   if . == "PartiallyCompleted" then "orange"
   elif . == "Failed" then "red" elif . == "Running" then "blue" else "gray" end;
