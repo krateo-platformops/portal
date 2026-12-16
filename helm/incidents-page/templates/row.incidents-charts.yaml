@@ -1,10 +1,10 @@
-{{/* The charts, one third of the row (mockup A4), top to bottom: the incidents by state, opened vs
-     resolved in the range, the median time to resolve per week, and the alerts firing with no
-     incident (only while there are such alerts, or their read failed). */}}
-kind: Flex
+{{/* The three charts in one row above the incidents: by state, opened vs resolved, the median time to
+     resolve per week. A week with nothing resolved has no median, so while there is none the third chart
+     is left out (not drawn empty) and the other two share the row. */}}
+kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: incidents-side
+  name: incidents-charts
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -16,15 +16,20 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    vertical: true
-    gap: middle
+    alignment: top
     items:
     - resourceRefId: incidents-by-state-card
-    - resourceRefId: incidents-trend-card
-    - resourceRefId: incidents-ttr-card
+      size: 8
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "incidents-by-state-card" }, { resourceRefId: "incidents-trend-card" }, { resourceRefId: "incidents-ttr-card" } ] + (if (.awaitingCount // 0) > 0 or .alertsFailed then [ { resourceRefId: "incidents-awaiting-card" } ] else [] end) }'
+    expression: >-
+      ${ if (.hasTtrWeeks // false) then
+           [ { resourceRefId: "incidents-by-state-card", size: 8, xs: 24, lg: 8 },
+             { resourceRefId: "incidents-trend-card", size: 8, xs: 24, lg: 8 },
+             { resourceRefId: "incidents-ttr-card", size: 8, xs: 24, lg: 8 } ]
+         else
+           [ { resourceRefId: "incidents-by-state-card", size: 12, xs: 24, lg: 12 },
+             { resourceRefId: "incidents-trend-card", size: 12, xs: 24, lg: 12 } ] end }
   resourcesRefs:
     items:
     - id: incidents-by-state-card
@@ -42,12 +47,6 @@ spec:
     - id: incidents-ttr-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incidents-ttr-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: incidents-awaiting-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-awaiting-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

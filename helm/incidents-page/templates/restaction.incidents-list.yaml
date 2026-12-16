@@ -339,6 +339,8 @@ spec:
                 | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,
+        # Whether any week has a median time to resolve: without one the chart is left out of the page rather than drawn empty.
+        hasTtrWeeks: (($ttrWeekly | length) > 0),
         trendUnit: $b.unit,
         ttrWeekly: $ttrWeekly,
         ttrUnit: $ttrU.unit,

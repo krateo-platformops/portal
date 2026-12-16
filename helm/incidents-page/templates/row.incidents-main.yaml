@@ -1,6 +1,6 @@
-{{/* The /incidents body: the incidents on the left two thirds, the charts on the right third
-     (mockup A4). At narrow widths, or with the Agentiko rail open, both take the full width and
-     the charts go below the list. */}}
+{{/* The /incidents body: the incidents (the cards, or the table) and, beside them, the alerts firing with
+     no incident while there are such alerts or their read failed. With none the incidents take the whole
+     row, so no column is left empty. At narrow widths, or with the Agentiko rail open, both go full width. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,20 +10,24 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
-    - flexes
     alignment: top
     items:
     - resourceRefId: incidents-list-card
-      size: 16
-      xs: 24
-      lg: 16
-    - resourceRefId: incidents-side
-      size: 8
-      xs: 24
-      lg: 8
+      size: 24
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ if (.awaitingCount // 0) > 0 or (.alertsFailed // false) then
+           [ { resourceRefId: "incidents-list-card", size: 16, xs: 24, lg: 16 },
+             { resourceRefId: "incidents-awaiting-card", size: 8, xs: 24, lg: 8 } ]
+         else
+           [ { resourceRefId: "incidents-list-card", size: 24, xs: 24, lg: 24 } ] end }
   resourcesRefs:
     items:
     - id: incidents-list-card
@@ -32,9 +36,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: incidents-side
+    - id: incidents-awaiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incidents-side
+      name: incidents-awaiting-card
       namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: cards
       verb: GET

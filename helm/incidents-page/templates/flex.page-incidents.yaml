@@ -3,10 +3,10 @@
        - the time range (24h, 7d, 30d): the window of the Resolved and Time to resolve figures, of
          the Resolved and Closed chips, lists and donut slices, and of the opened-vs-resolved chart; the search on the same row, which narrows the whole page;
        - the five figures: Open, Analyzing, Verifying, Resolved, Time to resolve;
-       - one row: the incidents on the left two thirds (the state chips, default Open, then one
-         card per incident, or with ?view=table the full table), the charts on the right third
-         (by state, opened vs resolved, time to resolve per week, the alerts firing with no
-         incident).
+       - the charts in one row (by state, opened vs resolved, time to resolve per week);
+       - the incidents (the state chips, default Open, then one card per incident, or with
+         ?view=table the full table), with the alerts firing with no incident beside them while there
+         are some, and the whole row to the incidents when there are none.
 
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
      fails any widget reachable from here whose keyExtras misses one, because snowplow declines to
@@ -41,6 +41,7 @@ spec:
     - resourceRefId: incidents-toolbar
     - resourceRefId: incidents-active-search
     - resourceRefId: incidents-stats
+    - resourceRefId: incidents-charts
     - resourceRefId: incidents-main
   resourcesRefs:
     items:
@@ -67,6 +68,12 @@ spec:
       name: incidents-stats
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: incidents-charts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-charts
+      namespace: {{ $.Values.namespace }}
+      resource: rows
       verb: GET
     - id: incidents-main
       apiVersion: widgets.templates.krateo.io/v1beta1
