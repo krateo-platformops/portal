@@ -6,8 +6,9 @@
      NOT covered, on purpose: writes whose kind is chosen by the data at click time (an incident remediation's
      apply-target, the resource page's clear-create-pending, the controller builder's configuration CR): covering them
      needs `*`. The apiserver answers 403 and the portal shows its refused-action message.
-     ConfigMaps and Deployments are granted as a Role in krateo-system, not here: a cluster-wide patch or delete of
-     either is far wider than any action needs. The dashboard layout (krateo-user-layouts) is a per-person Role
+     ConfigMaps, Deployments and Jobs are granted as a Role in krateo-system, not here: a cluster-wide patch or delete of
+     either is far wider than any action needs, and a cluster-wide `create` on Jobs would let an admin run a Job as any service account or
+     mount any Secret of any namespace and read it (the "Run review now" button is the one action that creates a Job). The dashboard layout (krateo-user-layouts) is a per-person Role
      provisioned elsewhere. Secrets: `create` only, for the two actions that create one; RBAC cannot name a Secret that
      does not exist yet, so that rule has no resourceNames. Creating roles and rolebindings is subject to the apiserver's
      escalation check: an admin can grant only what they hold themselves (no `escalate` or `bind` here). */}}
@@ -39,12 +40,6 @@ rules:
     - basic.authn.krateo.io
     resources:
     - users
-    verbs:
-    - create
-  - apiGroups:
-    - batch
-    resources:
-    - jobs
     verbs:
     - create
   - apiGroups:
@@ -169,6 +164,12 @@ rules:
     - deployments
     verbs:
     - patch
+  - apiGroups:
+    - batch
+    resources:
+    - jobs
+    verbs:
+    - create
 # END GENERATED NAMESPACE RULES
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -184,6 +185,56 @@ roleRef:
   kind: Role
   name: {{ .Release.Name }}-admins-write
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- if and .Values.adminGroupWriteAccess .Values.adminGroupWriteJobGuard }}
+{{/* THE GUARD BEHIND THE Jobs RULE. The krateo-system Role above lets `admins` create a Job there, for one reason: the "Run review now" button copies the
+     nightly-review CronJob's jobTemplate into a Job, as `kubectl create job --from=cronjob/nightly-review` does. RBAC cannot say "only that Job", and a
+     Job created by an admin could name ANY service account of the namespace or mount ANY Secret in it and read it, which breaks "admins never read
+     Secrets". This policy narrows the create to exactly the manual run: a Job made by a member of `admins` is admitted only if it names the
+     nightly-review CronJob as its controller, carries the manual-instantiate annotation, and its pod spec is EQUAL to that CronJob's. Everything
+     else a member of `admins` creates is untouched by it, and so is every request from a controller (they are not in `admins`). Needs Kyverno
+     (policies.kyverno.io/v1, 1.17 or later); failurePolicy Fail: if Kyverno is down the apiserver refuses the Job (the button fails with a refusal,
+     nothing is created). */}}
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: {{ .Release.Name }}-admins-job-only-the-manual-review-run
+  annotations:
+    policies.kyverno.io/title: A Job made by an admin is only the manual nightly-review run
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: krateo-system
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [jobs]
+  matchConditions:
+    - name: by-the-admins-group
+      expression: >-
+        has(request.userInfo.groups) && "admins" in request.userInfo.groups
+  variables:
+    - name: cron
+      expression: >-
+        resource.Get("batch/v1", "cronjobs", "krateo-system", "nightly-review")
+    - name: owner
+      expression: >-
+        has(object.metadata.ownerReferences) ? object.metadata.ownerReferences.filter(o, o.kind == "CronJob" && o.name == "nightly-review" && has(o.controller) && o.controller) : []
+  validations:
+    - expression: >-
+        size(variables.owner) == 1
+          && has(object.metadata.annotations) && "cronjob.kubernetes.io/instantiate" in object.metadata.annotations
+          && object.metadata.annotations["cronjob.kubernetes.io/instantiate"] == "manual"
+          && object.spec.template.spec == variables.cron.spec.jobTemplate.spec.template.spec
+      message: "A Job created by the admins group may only be the manual run of the nightly-review CronJob: owned by it, annotated cronjob.kubernetes.io/instantiate=manual, with its pod spec unchanged."
 {{- end }}
 {{- if .Values.adminWriteBlueprintRecords }}
 {{/* The onboarding records (S10): `blueprint-record-<name>` ConfigMaps in the namespace acmp's blueprint-rollout chart creates and guards.

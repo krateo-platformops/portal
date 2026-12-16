@@ -67,7 +67,11 @@ DATA_DRIVEN = {
 # Kinds whose cluster-wide write is far wider than any action here needs (delete or patch ANY ConfigMap or
 # Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
 # ClusterRole. An action on one of them with a computed namespace makes the derivation fail.
-NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
+NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments'), ('batch', 'jobs')}
+# A namespaced-only write whose namespace is data at click time, but that the page gets from ONE fixed place: widget (chart/name) -> the
+# namespace it is. "Run review now" copies the nightly-review CronJob's jobTemplate into the namespace it reads that CronJob from, which is
+# the release namespace (restaction.review-run-state.yaml reads /namespaces/<release>/cronjobs/nightly-review).
+DYNAMIC_NAMESPACE_IS = {'reviews-page/reviews-run-now': 'krateo-system'}
 # Namespaces whose writes belong to someone else's per-person grant (the dashboard layout ConfigMap of the caller).
 EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned outside these charts'}
 # A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
@@ -147,6 +151,8 @@ def derive(repo=ar.REPO):
             excluded.append((where, ns))
             return
         if (group, res) in NAMESPACED_ONLY:
+            if where in DYNAMIC_NAMESPACE_IS and (not ns or _dyn(ns)):
+                ns = DYNAMIC_NAMESPACE_IS[where]
             if not ns or _dyn(ns):
                 unresolved.append((where, 'namespace of a namespaced-only kind', res))
                 return
