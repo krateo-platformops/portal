@@ -377,7 +377,7 @@ spec:
           | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
           | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0])) as $entry
           | ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
-          | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: .[0], kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
+          | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
           | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}

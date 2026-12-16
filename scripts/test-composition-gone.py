@@ -290,6 +290,8 @@ def main():
     c = creates('1 apps/Deployment\n2 v1/Service\n1 sql.cnrm.cloud.google.com/SQLInstance')
     check('creates: parsed from the entry of the version it RUNS (not the newest), with the total and how many exist now',
           (c['known'], c['items'], c['total'], c['existing']), (True, [{'group': 'apps', 'kind': 'Deployment', 'count': 1}, {'group': 'v1', 'kind': 'Service', 'count': 2}, {'group': 'sql.cnrm.cloud.google.com', 'kind': 'SQLInstance', 'count': 1}], 4, 4))
+    c = creates('1 apps/Deployment\n1 core/ConfigMap\n1 core/Service')
+    check('creates: the core group is written `core` by the publisher (PUBLISHING.md rule 20) and is the group-less core kind here', [(i['group'], i['kind']) for i in c['items']], [('apps', 'Deployment'), ('', 'ConfigMap'), ('', 'Service')])
     check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
