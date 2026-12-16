@@ -1,0 +1,37 @@
+{{/* The actions under the not-installed and refused banners: Copy request for your platform admin, and the docs
+     link when there is one. See restaction.review-status-actions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-status-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  apiRef:
+    name: review-status-actions
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    vertical: false
+    gap: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "reviews-copy-request" } ] + (if (.docsUrl // "") != "" then [ { resourceRefId: "reviews-docs-link" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: reviews-copy-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-copy-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: reviews-docs-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-docs-link
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
