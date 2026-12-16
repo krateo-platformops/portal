@@ -159,13 +159,13 @@ def check_stats_and_empty():
     f = []
     out = resolve({})
     rows = [(t['title'], t['value'], t['detail'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
-    expect(f, 'the figures, as drawn', rows, [('NotReady', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
-                                              ('Drift', '1', 'Synced=False', 'drift'), ('Paused', '1', 'ReconcilePaused', 'paused'),
+    expect(f, 'the figures, as drawn (words for people: no Kubernetes condition names such as Synced=False or ReconcilePaused)', rows, [('Not ready', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
+                                              ('Drift', '1', 'Not in sync with its chart', 'drift'), ('Paused', '1', 'Paused by an administrator', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
     expect(f, 'a tile names its title key and, where the caption is a fixed phrase, its detail key; composed captions have none',
            [(t['titleKey'], t.get('detailKey')) for t in w('Listy', 'compositions-stats', out)['dataSource']],
            [('app.compositions.state.failed', 'app.compositions.stats.detail-of'), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
-            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
+            ('app.compositions.state.drift', 'app.compositions.stats.detail-drift'), ('app.compositions.state.paused', 'app.compositions.stats.detail-paused'), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
     expect(f, 'every state chip names its key beside its English label',
            [(c['label'], c['labelKey']) for c in out['stateChips']][:3],
            [('Needs attention', 'app.compositions.state.attention'), ('NotReady', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
@@ -178,7 +178,7 @@ def check_stats_and_empty():
            ({'value': '{color}'}, '{highlight}'))
     look = lambda o: [(t['title'], t['color'], t['highlight']) for t in o['stats']]
     expect(f, 'above 0, each Needs-attention figure wears its state\'s card colour, highlighted; Ready neutral', look(out),
-           [('NotReady', cmap['failed'], True), ('Degraded', cmap['degraded'], True), ('Drift', cmap['drift'], True),
+           [('Not ready', cmap['failed'], True), ('Degraded', cmap['degraded'], True), ('Drift', cmap['drift'], True),
             ('Paused', cmap['paused'], True), ('Ready', '', False)])
     three = resolve({}, [comp(f'down-{i}', 'WebApp', ready='False', reason='Unavailable') for i in range(3)])
     expect(f, 'NotReady at 3: red and highlighted', (three['stats'][0]['value'], three['stats'][0]['color'], three['stats'][0]['highlight']), ('3', 'red', True))
@@ -189,7 +189,7 @@ def check_stats_and_empty():
                         comp('chart-wh', 'WebApp', ready='False', reason='Degraded', wh=False)])
     tile = next(t for t in both['stats'] if t['title'] == 'Degraded')
     expect(f, 'both kinds of Degraded count in the one tile, orange and highlighted', (tile['value'], tile['color'], tile['highlight']), ('3', 'orange', True))
-    expect(f, 'neither kind is NotReady', next(t['value'] for t in both['stats'] if t['title'] == 'NotReady'), '0')
+    expect(f, 'neither kind is NotReady', next(t['value'] for t in both['stats'] if t['title'] == 'Not ready'), '0')
     expect(f, 'every Degraded composition is the degraded state, never pending or failed',
            {i['name']: (i['railState'], i['state']) for i in both['filtered']},
            {'web': ('degraded', 'degraded'), 'chart': ('degraded', 'degraded'), 'chart-wh': ('degraded', 'degraded')})

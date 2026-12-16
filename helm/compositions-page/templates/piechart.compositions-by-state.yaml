@@ -26,7 +26,7 @@ spec:
     legend: true
     legendLabels:
       - value: NotReady
-        label: NotReady
+        label: Not ready
         labelKey: app.compositions.state.failed
       - value: Degraded
         label: Degraded
