@@ -10,10 +10,12 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
-      - forms
     vertical: false
     gap: small
     {{/* `justify`, not `alignment`. The Flex CRD accepts align / allowedResources / gap / items /
@@ -22,15 +24,15 @@ spec:
          horizontal Flex the main axis is the row, so left-packing is justify: flex-start. */}}
     justify: flex-start
     items:
-      - resourceRefId: component-detail-scale
+      - resourceRefId: component-detail-scale-open
       - resourceRefId: component-detail-restart
   resourcesRefs:
     items:
-      - id: component-detail-scale
+      - id: component-detail-scale-open
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: component-detail-scale
+        name: component-detail-scale-open
         namespace: {{ $.Values.namespace }}
-        resource: forms
+        resource: buttons
         verb: GET
       - id: component-detail-restart
         apiVersion: widgets.templates.krateo.io/v1beta1

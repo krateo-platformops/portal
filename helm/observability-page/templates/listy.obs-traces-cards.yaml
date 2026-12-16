@@ -27,7 +27,7 @@ spec:
       icon: fa-diagram-project
       iconVariant: tile
       primaryText: '{span}'
-      secondaryText: '{stateLabel}'
+      secondaryText: '{label}'
       subPrimaryText: '{service}'
       subSecondaryText: '{foot}'
       description: '{description}'

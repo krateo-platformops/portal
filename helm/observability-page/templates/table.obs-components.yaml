@@ -24,48 +24,160 @@ spec:
     {{/* Row click → the component drill-down ({name} resolves from the visible name */}}
     {{/* cell; rows without a name simply don't navigate — buildRowPath guard). */}}
     rowNavigateTo: /observability/components/{name}
-    columns:
-    - valueKey: name
-      title: Component
-      titleKey: app.observability.columns.component
-    - valueKey: ready
-      title: Ready
-      titleKey: app.observability.columns.ready
-    - valueKey: declared
-      title: Declared
-      titleKey: app.observability.columns.declared
-    - valueKey: running
-      title: Running
-      titleKey: app.observability.columns.running
-    - valueKey: drift
-      title: Drift
-      titleKey: app.observability.columns.drift
-    {{/* The explicit link column: a real, focusable button per row that opens the component (the whole-row click above stays
-         as a convenience). Each row action fires with the row's cells, so ${name} is this row's component. */}}
+    columns: []
+    {{/* THE ROW MENU. Open (the explicit link, keyboard reachable), then the two day-2 changes a person with access may make to a
+         control-plane Deployment: Restart and Scale. Each change is drawn from the access review as the caller in obs-components (`patch`, failing closed): enabled when allowed, DISABLED with "You can't change this Deployment" when the review said no, DISABLED with "We couldn't check your access" when it did not answer; never offered and then refused. One entry per case, shown by visibleWhenKey.
+         Each action fires with the row's cells: ${name} is that row's Deployment. The target is one static ref whose name is a
+         sentinel that is never a Deployment; the row's name replaces it through payloadToOverride, the pattern access-requests uses. */}}
+    rowActionsDisplay: menu
+    rowActions:
+    - actionId: open-component
+      label: Open
+      labelKey: app.observability.components.open
+{{- range $act := list (dict "id" "restart-component" "label" "Restart" "key" "app.observability.component.restart" "danger" false) (dict "id" "scale-component" "label" "Scale…" "key" "app.observability.components.scale" "danger" false) (dict "id" "scale-component-zero" "label" "Scale to zero…" "key" "app.observability.components.scale-zero" "danger" true) }}
+{{- /* One entry per case, shown by the row's cell: allowed is enabled; refused, not answered and "the feature is off" each say their own reason. */}}
+{{- range $case := list (dict "when" "mayPatch" "reason" "" "key" "") (dict "when" "deniedPatch" "reason" "You can’t ask for this change." "key" "app.observability.components.no-request-denied") (dict "when" "unknownPatch" "reason" "We couldn’t check whether you may ask for this change." "key" "app.observability.components.no-request-unknown") (dict "when" "offPatch" "reason" "Restart and Scale are not turned on for this platform." "key" "app.observability.components.no-request-off") }}
+    - actionId: {{ $act.id }}
+      label: {{ $act.label | quote }}
+      labelKey: {{ $act.key }}
+{{- if $act.danger }}
+      danger: true
+{{- end }}
+      visibleWhenKey: {{ $case.when }}
+{{- if $case.reason }}
+      disabledWhenKey: {{ $case.when }}
+      disabledReason: {{ $case.reason | quote }}
+      disabledReasonKey: {{ $case.key }}
+{{- end }}
+{{- end }}
+{{- end }}
     actions:
       navigate:
       - id: open-component
         type: navigate
         path: /observability/components/${name}
-    rowActionsDisplay: buttons
-    rowActions:
-    - actionId: open-component
-      label: Open
-      labelKey: app.observability.components.open
-      type: default
+      openModal:
+      - id: scale-component
+        type: openModal
+        resourceRefId: scale-form
+        extras:
+          name: name
+      rest:
+      - id: restart-component
+        type: rest
+        resourceRefId: request-component
+        headers:
+        - 'Content-Type: application/json'
+        payload:
+          apiVersion: portal.krateo.io/v1alpha1
+          kind: ComponentRequest
+          spec:
+            kind: restart
+        payloadToOverride:
+        - name: metadata.generateName
+          value: 'req-'
+        - name: metadata.namespace
+          value: {{ $.Release.Namespace | quote }}
+        - name: spec.target
+          value: '${ .json.name }'
+        confirmation:
+          title: Restart ${name}?
+          titleKey: app.observability.components.restart-confirm-title
+          titleParams:
+            name: ${name}
+          message: Its pods are replaced one by one (a rolling restart). The component can be briefly unavailable while that happens.
+          messageKey: app.observability.components.restart-confirm-message
+          okLabel: Restart
+          okLabelKey: app.observability.component.restart
+        successMessage: Restart requested. If it fails, the Components tab says so.
+        successMessageKey: app.observability.component.restart-requested
+        loading:
+          display: true
+      - id: scale-component-zero
+        type: rest
+        resourceRefId: request-component
+        headers:
+        - 'Content-Type: application/json'
+        payload:
+          apiVersion: portal.krateo.io/v1alpha1
+          kind: ComponentRequest
+          spec:
+            kind: scale
+            replicas: 0
+        payloadToOverride:
+        - name: metadata.generateName
+          value: 'req-'
+        - name: metadata.namespace
+          value: {{ $.Release.Namespace | quote }}
+        - name: spec.target
+          value: '${ .json.name }'
+        confirmation:
+          title: Scale ${name} to zero?
+          titleKey: app.observability.components.scale-zero-confirm-title
+          titleParams:
+            name: ${name}
+          message: No replica will run, so the component stops serving until it is scaled back up. Type its name to confirm.
+          messageKey: app.observability.components.scale-zero-confirm-message
+          okLabel: Scale to zero
+          okLabelKey: app.observability.components.scale-zero
+          typeToConfirm:
+            value: ${name}
+        successMessage: Scale requested. If it fails, the Components tab says so.
+        successMessageKey: app.observability.component.scale-requested
+        loading:
+          display: true
     dataSource: []
   widgetDataTemplate:
+  {{/* A column that would hold only "—" is not drawn (as on every list): Request when the feature is off or nothing is pending, and Declared, Running, Drift, Tier, */}}
+  {{/* Feature and Custom values when no row has anything to put in. Every cell is still emitted on EVERY row (antd draws only declared columns, a missing cell logs). */}}
+  - forPath: columns
+    expression: >-
+      ${ (.rows // []) as $r
+         | [ {valueKey:"name",title:"Component",titleKey:"app.observability.columns.component",minWidth:150},
+             {valueKey:"ready",title:"Ready",titleKey:"app.observability.columns.ready"},
+             (select([ $r[] | select(.request != "") ] | length > 0) | {valueKey:"request",title:"Request",titleKey:"app.observability.columns.request"}),
+             (select([ $r[] | select(.declared != "") ] | length > 0) | {valueKey:"declared",title:"Declared",titleKey:"app.observability.columns.declared"}),
+             (select([ $r[] | select(.running != "") ] | length > 0) | {valueKey:"running",title:"Running",titleKey:"app.observability.columns.running"}),
+             (select([ $r[] | select(.drift == "sync" or .drift == "drift") ] | length > 0) | {valueKey:"drift",title:"Drift",titleKey:"app.observability.columns.drift"}),
+             (select([ $r[] | select(.tier != "") ] | length > 0) | {valueKey:"tier",title:"Tier",titleKey:"app.observability.columns.tier"}),
+             (select([ $r[] | select(.feature != "") ] | length > 0) | {valueKey:"feature",title:"Feature",titleKey:"app.observability.columns.feature"}),
+             (select([ $r[] | select(.tuned != "") ] | length > 0) | {valueKey:"tuned",title:"Custom values",titleKey:"app.observability.columns.custom-values"}) ] }
   - forPath: dataSource
     expression: >-
       ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
-           {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:.ready},
+           (if .state == "notready" then {valueKey:"ready",kind:"tag",stringValue:(.ready + " not ready"),stringValueKey:"app.observability.components-tag.not-ready",stringValueParams:{ready:.readyN,want:.wantN},color:"red"}
+            elif .state == "scaled" then {valueKey:"ready",kind:"tag",stringValue:"Scaled to zero",stringValueKey:"app.observability.components-chip.scaled",color:"default"}
+            else {valueKey:"ready",kind:"tag",stringValue:(.ready + " ready"),stringValueKey:"app.observability.components-card.replicas",stringValueParams:{ready:.readyN,want:.wantN},color:"green"} end),
+           (if .request == "failed" then {valueKey:"request",kind:"tag",stringValue:"Failed",stringValueKey:"app.observability.request.failed",color:"red"}
+            elif .request == "pending" and .requestUntil == "" then {valueKey:"request",kind:"tag",stringValue:"Requested",stringValueKey:"app.observability.request.pending",color:"blue"}
+            elif .request == "pending" then (.requestUntil as $e | {valueKey:"request",kind:"tag",stringValue:("{until:" + $e + "|Requested}{from:" + $e + "|No answer}"),stringValueKey:("{until:" + $e + "|app.observability.request.pending}{from:" + $e + "|app.observability.request.noanswer}"),color:("{until:" + $e + "|blue}{from:" + $e + "|orange}")})
+            else {valueKey:"request",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
            {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
             elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift",stringValueKey:"app.observability.drift.drift",color:"orange"}
-            else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end) ] ] }
+            else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
+           {valueKey:"tier",kind:"jsonSchemaType",type:"string",stringValue:(if .tier == "" then "—" else .tier end)},
+           {valueKey:"feature",kind:"jsonSchemaType",type:"string",stringValue:(if .feature == "" then "—" else .feature end)},
+           (if .tuned == "" then {valueKey:"tuned",kind:"jsonSchemaType",type:"string",stringValue:"—"}
+            else {valueKey:"tuned",kind:"jsonSchemaType",type:"string",stringValue:.tuned,stringValueKey:(if .tuned == "yes" then "app.observability.pins.custom-yes" else "app.observability.pins.custom-no" end)} end),
+           {valueKey:"mayPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "allowed" then "true" else "false" end)},
+           {valueKey:"deniedPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "denied" then "true" else "false" end)},
+           {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)},
+           {valueKey:"offPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "off" then "true" else "false" end)} ] ] }
   apiRef:
     name: obs-components
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+    - id: request-component
+      apiVersion: portal.krateo.io/v1alpha1
+      resource: componentrequests
+      namespace: {{ $.Release.Namespace }}
+      verb: POST
+    - id: scale-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: component-detail-scale
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

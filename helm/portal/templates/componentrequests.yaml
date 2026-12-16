@@ -1,0 +1,282 @@
+{{/* What turns a ComponentRequest into a change (see crd.componentrequests.yaml). The RULES (what a request may name, that it cannot be edited, */}}
+{{/* who may run a Job or Pod as component-operator) are the API server's own ValidatingAdmissionPolicies (Kubernetes 1.30+), so they hold with */}}
+{{/* Kyverno stopped. Kyverno only STAMPS the request (who asked, when it goes away) and CREATES its Job. Needs policies.kyverno.io/v1; the */}}
+{{/* installer turns componentRequests.enabled on only where Kyverno is. */}}
+{{- if (.Values.componentRequests | default dict).enabled }}
+{{- if semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version }}
+{{- fail "componentRequests.enabled needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy), which enforces who may run as component-operator and what a request may name" }}
+{{- end }}
+{{- $c := .Values.componentRequests }}
+{{- $ns := .Release.Namespace }}
+{{- $kv := $c.kyverno | default dict }}
+{{- $kvsa := $kv.serviceAccount | default dict }}
+---
+{{/* The ServiceAccount a request's Job runs as. It is the only holder of the right to patch a Deployment, and only in THIS namespace. */}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: component-operator
+  namespace: {{ $ns }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: component-operator
+  namespace: {{ $ns }}
+rules:
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, patch]
+{{/* The Job writes the answer on the request: done, or failed and why. It is what the page shows. */}}
+- apiGroups: [portal.krateo.io]
+  resources: [componentrequests/status]
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: component-operator
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: component-operator
+subjects:
+- kind: ServiceAccount
+  name: component-operator
+  namespace: {{ $ns }}
+---
+{{/* Who asked, and when the request goes away: set on admission, never typed. */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: component-request-stamp
+  annotations:
+    policies.kyverno.io/title: Record who made a component request and when it removes itself
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [portal.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [componentrequests]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: {"portal.krateo.io/created-by": request.userInfo.username},
+              labels: {"cleanup.kyverno.io/ttl": {{ $c.ttl | default "1h" | quote }}}
+            }
+          }
+---
+{{/* THE RULES ON A REQUEST: the platform's own namespace, what it names, and never edited afterwards (status, which the Job writes, is a different */}}
+{{/* subresource and leaves spec alone). That the Deployment exists is the Job's to check and report: an admission policy cannot look it up. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: component-request-valid
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [portal.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [componentrequests]
+  validations:
+    - expression: object.metadata.namespace == "{{ $ns }}"
+      message: "A component request is made in the namespace of the platform: {{ $ns }}."
+    - expression: request.operation == "CREATE" || object.spec == oldObject.spec
+      message: "A component request cannot be changed. Make a new one."
+    - expression: object.spec.kind != "scale" || (object.spec.replicas >= 0 && object.spec.replicas <= {{ $c.maxReplicas | default 20 }})
+      message: "The replica count is between 0 and {{ $c.maxReplicas | default 20 }}."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: component-request-valid
+spec:
+  policyName: component-request-valid
+  validationActions: [Deny]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: component-operator-script
+  namespace: {{ $ns }}
+data:
+  run.sh: |
+{{ .Files.Get "files/component-request/run.sh" | indent 4 }}
+---
+{{/* A Job per request: restart (roll the pods one by one) or scale (set the replica count), as the ServiceAccount above. */}}
+{{/* The Job's name carries the request's uid (a name of any length would not fit the 63 of a Job name). synchronize is OFF: a finished Job is not put back. */}}
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: component-request-run
+  annotations:
+    policies.kyverno.io/title: Do what a component request asks
+spec:
+  evaluation:
+    skipBackgroundRequests: false
+    generateExisting:
+      enabled: false
+    synchronize:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [portal.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [componentrequests]
+  matchConditions:
+    - name: in-release-namespace
+      expression: 'object.metadata.namespace == "{{ $ns }}"'
+  variables:
+    - name: jobname
+      expression: >-
+        "component-request-" + string(object.metadata.uid)
+    - name: exists
+      expression: >-
+        dyn(resource.List("batch/v1", "jobs", "{{ $ns }}").items).exists(j, j.metadata.name == variables.jobname)
+    - name: job
+      expression: >-
+        variables.exists ? [] : [
+          {
+            "apiVersion": dyn("batch/v1"),
+            "kind": dyn("Job"),
+            "metadata": dyn({
+              "name": dyn(variables.jobname),
+              "namespace": dyn("{{ $ns }}"),
+              "labels": dyn({"app.kubernetes.io/name": dyn("component-request")})
+            }),
+            "spec": dyn({
+              "backoffLimit": dyn(1),
+              "activeDeadlineSeconds": dyn(120),
+              "ttlSecondsAfterFinished": dyn(3600),
+              "template": dyn({
+                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("component-request")})}),
+                "spec": dyn({
+                  "serviceAccountName": dyn("component-operator"),
+                  "restartPolicy": dyn("Never"),
+                  "securityContext": dyn({"runAsNonRoot": dyn(true), "runAsUser": dyn(65532), "seccompProfile": dyn({"type": dyn("RuntimeDefault")})}),
+                  "containers": dyn([{
+                    "name": dyn("apply"),
+                    "image": dyn({{ $c.image | quote }}),
+                    "command": dyn(["/bin/sh", "/scripts/run.sh"]),
+                    "env": dyn([
+                      {"name": dyn("NAMESPACE"), "value": dyn("{{ $ns }}")},
+                      {"name": dyn("TARGET"), "value": dyn(string(object.spec.target))},
+                      {"name": dyn("KIND"), "value": dyn(string(object.spec.kind))},
+                      {"name": dyn("REQUEST"), "value": dyn(string(object.metadata.name))},
+                      {"name": dyn("REPLICAS"), "value": dyn(object.spec.kind == "scale" ? string(object.spec.replicas) : "0")}
+                    ]),
+                    "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
+                    "volumeMounts": dyn([{"name": dyn("scripts"), "mountPath": dyn("/scripts"), "readOnly": dyn(true)}, {"name": dyn("tmp"), "mountPath": dyn("/tmp")}])
+                  }]),
+                  "volumes": dyn([{"name": dyn("scripts"), "configMap": dyn({"name": dyn("component-operator-script")})}, {"name": dyn("tmp"), "emptyDir": dyn({"medium": dyn("Memory")})}])
+                })
+              })
+            })
+          }
+        ]
+  generate:
+    - expression: generator.Apply("{{ $ns }}", variables.job)
+---
+{{/* Only the Job controller (the Pods of a Job) and Kyverno's background controller (the generated Jobs) may create a Job, Pod or CronJob that runs as */}}
+{{/* component-operator: a person cannot start their own. Enforced by the API server; the check is reached only by a request that names the service */}}
+{{/* account (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: component-operator-only-its-controllers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $ns | quote }}
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchConditions:
+    - name: names-the-operator-service-account
+      expression: >-
+        (object.kind == "Pod"
+          ? (has(object.spec.serviceAccountName) ? object.spec.serviceAccountName : (has(object.spec.serviceAccount) ? object.spec.serviceAccount : ""))
+          : (object.kind == "Job"
+              ? (has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : (has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : ""))
+              : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))) == "component-operator"
+  validations:
+    - expression: >-
+        request.userInfo.username in ["system:serviceaccount:kube-system:job-controller", "system:serviceaccount:{{ $kvsa.namespace | default "kyverno" }}:{{ $kvsa.name | default "kyverno-background-controller" }}"]
+      message: "The service account component-operator belongs to the platform's component requests: only its controllers may run a Job or Pod as it."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: component-operator-only-its-controllers
+spec:
+  policyName: component-operator-only-its-controllers
+  validationActions: [Deny]
+---
+{{/* Kyverno's background controller creates the Jobs of requests, in THIS namespace only: a Role, not the aggregated cluster-wide one. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: component-requests-kyverno-apply
+  namespace: {{ $ns }}
+rules:
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: component-requests-kyverno-apply
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: component-requests-kyverno-apply
+subjects:
+- kind: ServiceAccount
+  name: {{ $kvsa.name | default "kyverno-background-controller" | quote }}
+  namespace: {{ $kvsa.namespace | default "kyverno" | quote }}
+{{- range $agg := list "background" "admission" "reports" }}
+---
+{{/* Kyverno's {{ $agg }} controller must read the kind a policy matches, or the policy is not ready (proved on kind for the registries). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: component-requests-kyverno-{{ $agg }}
+  labels:
+    rbac.kyverno.io/aggregate-to-{{ $agg }}-controller: "true"
+rules:
+- apiGroups: [portal.krateo.io]
+  resources: [componentrequests]
+  verbs: [get, list, watch]
+{{- end }}
+---
+{{/* The cleanup controller deletes a request after the time on its cleanup.kyverno.io/ttl label. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: component-requests-kyverno-cleanup
+  labels:
+    rbac.kyverno.io/aggregate-to-cleanup-controller: "true"
+rules:
+- apiGroups: [portal.krateo.io]
+  resources: [componentrequests]
+  verbs: [get, list, watch, delete]
+{{- end }}

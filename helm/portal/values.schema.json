@@ -245,6 +245,28 @@
         }
       }
     },
+    "componentRequests": {
+      "title": "componentRequests",
+      "type": "object",
+      "description": "Restart and Scale of the platform's own components as REQUESTS. A person creates a ComponentRequest (the CRD this renders) and Kyverno, with its own rights in this namespace, does the change, so nobody holds a right to patch a Deployment. `enabled` renders the CRD and the policies and needs Kyverno (policies.kyverno.io/v1); the installer turns it on only where Kyverno is, and pages offer no Restart or Scale otherwise.",
+      "properties": {
+        "enabled": {"type": "boolean", "description": "Render the ComponentRequest kind, its policies and rights. Needs Kyverno."},
+        "maxReplicas": {"type": "integer", "minimum": 0, "description": "The most replicas a scale request may ask for."},
+        "ttl": {"type": "string", "description": "How long a request lives before it removes itself (a Kyverno cleanup duration, for example 1h)."},
+        "image": {"type": "string", "description": "The image of a request's Job: it needs kubectl and nothing else."},
+        "kyverno": {
+          "type": "object",
+          "description": "Where Kyverno runs.",
+          "properties": {
+            "serviceAccount": {
+              "type": "object",
+              "description": "The ServiceAccount of Kyverno's background controller, which is given create on Jobs in THIS namespace only (a Role and RoleBinding).",
+              "properties": {"namespace": {"type": "string"}, "name": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
     "nav": {
       "title": "nav",
       "type": "object",

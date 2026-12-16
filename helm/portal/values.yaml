@@ -269,6 +269,20 @@ onboarding:
   recordsNamespace: krateo-blueprint-records
 
 # @schema
+# description: Restart and Scale of the platform's own components as REQUESTS. A person creates a ComponentRequest (the CRD this renders) and Kyverno, with its own rights in this namespace, does the change, so nobody holds a right to patch a Deployment. `enabled` renders the CRD and the policies and needs Kyverno (policies.kyverno.io/v1); the installer turns it on only where Kyverno is, and pages offer no Restart or Scale otherwise.
+# type: object
+# @schema
+componentRequests:
+  enabled: false
+  maxReplicas: 20
+  ttl: 1h
+  image: alpine/k8s:1.36.8@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
+  kyverno:
+    serviceAccount:
+      namespace: kyverno
+      name: kyverno-background-controller
+
+# @schema
 # description: The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives here.
 # type: object
 # @schema

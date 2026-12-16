@@ -29,6 +29,18 @@ spec:
       pageSize: 25
       hideOnSinglePage: true
     rowNavigateTo: /observability/traces/{traceId}
+    {{/* The explicit link: an "Open" button in each row (keyboard reachable), beside the whole-row click. It opens the trace. */}}
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: open-row
+      label: Open
+      labelKey: app.observability.open.trace-row
+      type: default
+    actions:
+      navigate:
+      - id: open-row
+        type: navigate
+        path: /observability/traces/${traceId}
     columns:
     - valueKey: time
       title: Time (UTC)
