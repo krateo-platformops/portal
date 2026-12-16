@@ -101,6 +101,128 @@ marketplace:
   # type: boolean
   # @schema
   liveIndex: true
+  # @schema
+  # description: Registries the Marketplace reads besides the built-in one. One MarketplaceRegistry object per registry (Settings > Marketplace), fetched by a Job that records the result.
+  # type: object
+  # @schema
+  registries:
+    # @schema
+    # description: Render the MarketplaceRegistry and RegistryProbe kinds, the fetcher CronJob, its RBAC and the aggregated index ConfigMap.
+    # type: boolean
+    # @schema
+    enabled: true
+    # @schema
+    # description: The ConfigMap the fetcher writes, one JSON key per enabled registry.
+    # type: string
+    # @schema
+    indexConfigMapName: marketplace-registries-index
+    # @schema
+    # description: Cron schedule of the backstop fetch of every enabled registry.
+    # type: string
+    # @schema
+    fetchSchedule: "*/30 * * * *"
+    # @schema
+    # description: The fetcher image (kubectl, curl, jq, yq), pinned by digest, multi-arch (amd64 and arm64). alpine/k8s is the family of the installer's own alpine/kubectl hook image, at the same Kubernetes minor.
+    # type: string
+    # @schema
+    fetcherImage: alpine/k8s:1.36.8@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
+    # @schema
+    # description: The namespace that holds registry credentials Secrets and nothing else. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress. Advice for administrators: the right that decides who may write the fetcher's own CronJob is listing Secrets in the credentials namespace (credentialsNamespace, the release namespace when empty), because whoever can list them can already read the registry credentials. In that namespace, do not give people other rights that let them act as the fetcher's service account: creating serviceaccounts/token, impersonating it, or opening a shell in (exec) or attaching to the fetcher's pods. Empty means no private registry: the chart then renders no Role that reads Secrets. A set value must be a namespace of its own, never the release namespace (the chart refuses to render otherwise), because the fetcher's Role may read every Secret in it. The identity that deploys this chart needs the right to list Secrets in the namespace (the release namespace when empty): that right decides who may change the fetcher's CronJob. Advice for administrators: the rules cover direct writes of the fetcher's Jobs, Pods and CronJob and nothing more. Exec into the fetcher's pods, ephemeral containers and service account tokens are not covered by them, so do not grant them in this namespace or the release namespace to anyone who should not act as the fetcher; the same goes for impersonation.
+    # type: string
+    # @schema
+    credentialsNamespace: ""
+    # @schema
+    # description: The ConfigMap the fetcher writes with the NAMES (never anything else) of the Secrets in credentialsNamespace that carry the label krateo.io/registry-credentials=true. The Add registry page offers them as its credentials choices.
+    # type: string
+    # @schema
+    credentialsListConfigMapName: marketplace-registry-credentials
+    # @schema
+    # description: The chart annotation (on a chart's newest version) that makes the Marketplace list the chart when its value is listedValue.
+    # type: string
+    # @schema
+    listedAnnotation: krateo.io/kind
+    # @schema
+    # description: The value of listedAnnotation that makes the Marketplace list a chart.
+    # type: string
+    # @schema
+    listedValue: outcome
+    # @schema
+    # description: The Kyverno policies that start a fetch Job on a create or edit of a registry, and a test fetch.
+    # type: object
+    # @schema
+    kyverno:
+      # @schema
+      # description: Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1.
+      # type: boolean
+      # @schema
+      # Off by default: Kyverno is not an installer component, and a chart that renders a Kyverno kind fails on a cluster without it.
+      # Turn it on where Kyverno serves policies.kyverno.io/v1 (the install is refused by the apiserver otherwise). The INSTALLER must not enable it on a cluster without Kyverno.
+      # With Kyverno OFF nothing stamps or protects the annotation marketplace.krateo.io/created-by: whoever may create or edit a registry can type
+      # any name into it, so the "Added here by" line is then not evidence of who added it. With it ON the stamp is the requester's, and a
+      # ValidatingPolicy denies any later change of it.
+      enabled: false
+      # @schema
+      # description: The ServiceAccount of Kyverno's background controller, which is given create on Jobs in THIS namespace only (a Role and RoleBinding, not a ClusterRole). Change it where Kyverno is installed under another name.
+      # type: object
+      # @schema
+      serviceAccount:
+        namespace: kyverno
+        name: kyverno-background-controller
+      # @schema
+      # description: The ValidatingAdmissionPolicy (the API server's own, Kubernetes 1.30 or later) that lets only the fetcher's own controllers create or change a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher); the fetcher's own CronJob also needs the right to list Secrets in credentialsNamespace. `enabled` defaults to true. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.
+      # type: object
+      # @schema
+      fetcherGuard:
+        enabled: true
+        allowedUsers: []
+    # @schema
+    # description: Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says.
+    # type: array
+    # items:
+    #   type: string
+    # @schema
+    blockedCidrs: []
+    # @schema
+    # description: Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means "no special rule": the API server is reachable unless a blockedCidrs entry covers it.
+    # type: array
+    # items:
+    #   type: string
+    # @schema
+    apiServerCidrs: []
+    # @schema
+    # description: Requests and limits of the fetcher's container (the CronJob and the Jobs Kyverno generates). The index may be 50 MB and lives in a memory volume, which counts toward the memory limit.
+    # type: object
+    # @schema
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 768Mi
+    # @schema
+    # description: The size limit of the memory volume the fetcher downloads into.
+    # type: string
+    # @schema
+    tmpSizeLimit: 256Mi
+    # @schema
+    # description: Seconds after which a fetch run is stopped. With concurrencyPolicy Forbid a hung run would otherwise block every later one.
+    # type: integer
+    # @schema
+    jobDeadlineSeconds: 600
+    # @schema
+    # description: Where the fetcher's pods may send DNS, and ONLY there: the cluster DNS pods (namespace + podLabels), the node-local DNS pods (nodeLocalPodLabels, same namespace) and the addresses in cidrs, on one port. The defaults cover kube-dns/CoreDNS and node-local-dns (169.254.20.10/32, on port 53 only: the metadata range stays blocked for everything else). On OpenShift set namespace openshift-dns, podLabels dns.operator.openshift.io/daemonset-dns=default and port 5353.
+    # type: object
+    # @schema
+    dns:
+      namespace: kube-system
+      podLabels:
+        k8s-app: kube-dns
+      nodeLocalPodLabels:
+        k8s-app: node-local-dns
+      port: 53
+      cidrs:
+        - 169.254.20.10/32
 
 # NO LONGER READ BY ANYTHING — kept so installs that set it do not fail schema validation.
 #
