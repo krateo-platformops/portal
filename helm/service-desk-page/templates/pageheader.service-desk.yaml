@@ -5,12 +5,9 @@
      sits immediately left of it and does not take that slot (P6). The portal puts it on every data
      page, and the queue is something to reason about (what is waiting, what is stuck).
 
-     ITEMS ARE TEMPLATED for one case only: a cluster that does not serve the ZendeskRequest kind has
-     nothing to raise, so the header keeps "Ask Agentiko →" and drops "Raise a request". Without a
-     configuration the button stays, and the raise page says why (the decided design: the person
-     lands there and reads the reason instead of finding the button missing). `.showRaise == false`
-     and not `.showRaise // true`: jq's `//` replaces false as well as null, so the default would
-     have kept the button on exactly the cluster it is meant to leave.
+     BOTH BUTTONS ARE ALWAYS THERE. On a cluster that does not serve the ZendeskRequest kind nothing can be
+     filed, so "Raise a request" is drawn disabled with the reason (button.service-desk-raise), never
+     removed: the person sees what the page is for and why it cannot be used.
 
      The failure states are said in the content area (result.service-desk-unavailable), not with a
      red tag here as the Ticket page did: one sentence where the queue would be, said once. */}}
@@ -23,11 +20,6 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [state, range, view, q]
-  identityContext:
-    - username
-  apiRef:
-    name: zendesk-requests
-    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Service desk
     titleKey: app.service-desk.header.title
@@ -38,9 +30,6 @@ spec:
     items:
     - resourceRefId: service-desk-ask-agentiko
     - resourceRefId: service-desk-raise
-  widgetDataTemplate:
-    - forPath: items
-      expression: '${ [ { resourceRefId: "service-desk-ask-agentiko" } ] + (if .showRaise == false then [] else [ { resourceRefId: "service-desk-raise" } ] end) }'
   resourcesRefs:
     items:
     - id: service-desk-ask-agentiko

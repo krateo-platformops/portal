@@ -1,5 +1,6 @@
-{{/* "Open cluster", under the cluster-Down warning (CMP-4's data, CMP-2's Comp#8): the warning says statuses are stale and now says where to look. The
-     address is the first Down cluster's link in compositions-list's clusterNotice.links (its page, in the blueprint's namespace). Mounted by the page only when it has one. */}}
+{{/* "View cluster" inside the Down-cluster warning: the picked Down cluster's page. The address is
+     built server-side by compositions-list (clusterNotice.href: /clusters/{namespace}/{name}), so the
+     click is a plain literal navigate. The Alert draws this Button only when there is an address. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,18 +14,19 @@ spec:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   widgetData:
-    label: Open cluster
-    labelKey: app.compositions.cluster-down.open
+    label: View cluster
+    labelKey: app.compositions.detail.view-cluster
     type: default
     size: middle
-    clickActionId: open-cluster
+    icon: fa-server
+    clickActionId: cluster
     actions:
       navigate:
-        - id: open-cluster
+        - id: cluster
           type: navigate
           path: /clusters
   widgetDataTemplate:
     - forPath: actions
-      expression: '${ { navigate: [ { id: "open-cluster", type: "navigate", path: (([ (.clusterNotice.links // [])[] | select((.href // "") != "") | .href ][0]) // "/clusters") } ] } }'
+      expression: '${ { navigate: [ { id: "cluster", type: "navigate", path: (if (.clusterNotice.href // "") != "" then .clusterNotice.href else "/clusters" end) } ] } }'
   resourcesRefs:
     items: []

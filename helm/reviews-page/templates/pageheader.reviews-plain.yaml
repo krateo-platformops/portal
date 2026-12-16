@@ -1,0 +1,27 @@
+{{/* The /reviews header when the nightly review is not installed or its proposals are refused: the title and the
+     Ask Agentiko action, with no counter (there is nothing to count) and no Run review now (there is nothing to
+     run). pageheader.reviews is the one drawn otherwise; the page root picks. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-page-header-plain
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  widgetData:
+    title: Platform review
+    titleKey: app.reviews.header.title
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: reviews-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: reviews-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: reviews-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
