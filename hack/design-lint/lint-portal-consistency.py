@@ -819,36 +819,47 @@ def rule_page_header(crs):
         spec = doc.get('spec') or {}
         by_id = {r['id']: r for r in refs_of(doc) if r.get('id')}
 
-        candidates = []
+        static_first = None
         items = widget_data(doc).get('items')
         if isinstance(items, list) and items and isinstance(items[0], dict):
-            if items[0].get('resourceRefId'):
-                candidates.append(items[0]['resourceRefId'])
-        # The template's own first `resourceRefId` literal — these pages build `items` with jq,
-        # and the head of that list is a literal in the expression.
+            static_first = items[0].get('resourceRefId') or None
+        # The template's own first child. These pages build `items` with jq, and the head of that
+        # list is a literal -- or a conditional choosing between literals (`(if c then "a" else "b"
+        # end)`). Every id literal inside that first `{ ... }` is a possible first child, and ALL
+        # of them are judged: a page whose first child is one of two headers is fine, one of a
+        # header and a banner is not.
+        templated = []
         for entry in (spec.get('widgetDataTemplate') or []):
             if not isinstance(entry, dict) or not str(entry.get('forPath', '')).startswith('items'):
                 continue
-            found = re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', str(entry.get('expression') or ''))
+            found = re.search(r'resourceRefId"?\s*:\s*([^}]*)\}', str(entry.get('expression') or ''))
             if found:
-                candidates.append(found.group(1))
+                templated = [i for i in re.findall(r'"([^"]+)"', found.group(1)) if i in by_id]
                 break
 
+        if static_first and templated and static_first not in templated:
+            return None, (f'its static first child ({static_first}) and its templated first child '
+                          f'({templated[0]}) disagree')
+        candidates = templated or ([static_first] if static_first else [])
         if not candidates:
             if spec.get('resourcesRefsTemplate') or 'items' in templated_paths(doc):
                 return None, 'its `items` are templated and the template names no literal first child'
             return None, 'it declares no items'
-        if len(set(candidates)) > 1:
-            return None, (f'its static first child ({candidates[0]}) and its templated first child '
-                          f'({candidates[1]}) disagree')
 
-        ref = by_id.get(candidates[0])
-        if not ref:
-            return None, f'its first child `{candidates[0]}` has no resourcesRefs entry'
-        target = resolve(ref.get('name'), ref.get('resource'))
-        if not target:
-            return None, f'its first child `{ref.get("name")}` resolves to nothing in this chart'
-        return target[1].get('kind'), ref.get('name')
+        kinds, names = set(), []
+        for cid in dict.fromkeys(candidates):
+            ref = by_id.get(cid)
+            if not ref:
+                return None, f'its first child `{cid}` has no resourcesRefs entry'
+            target = resolve(ref.get('name'), ref.get('resource'))
+            if not target:
+                return None, f'its first child `{ref.get("name")}` resolves to nothing in this chart'
+            kinds.add(target[1].get('kind'))
+            names.append(ref.get('name'))
+        if len(kinds) > 1:
+            # Report the first non-PageHeader kind so the message names the offender.
+            return sorted(kinds - {'PageHeader'})[0], ', '.join(names)
+        return kinds.pop(), ', '.join(names)
 
     out = []
     for root, page_file, page_doc in page_roots(crs):
