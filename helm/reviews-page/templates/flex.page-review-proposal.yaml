@@ -19,7 +19,7 @@ spec:
     allowedResources:
     - pageheaders
     - alerts
-    - rows
+    - flexes
     vertical: true
     gap: middle
     items:
@@ -70,5 +70,5 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: review-proposal-body
       namespace: {{ $.Values.namespace }}
-      resource: rows
+      resource: flexes
       verb: GET
