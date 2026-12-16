@@ -164,8 +164,8 @@ def check_stats_and_empty():
                                               ('Ready', '18', '2 kinds', 'healthy')])
     expect(f, 'a tile names its title key and, where the caption is a fixed phrase, its detail key; composed captions have none',
            [(t['titleKey'], t.get('detailKey')) for t in w('Listy', 'compositions-stats', out)['dataSource']],
-           [('app.compositions.state.failed', None), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
-            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', None)])
+           [('app.compositions.state.failed', 'app.compositions.stats.detail-of'), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
+            ('app.compositions.state.drift', None), ('app.compositions.state.paused', None), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
     expect(f, 'every state chip names its key beside its English label',
            [(c['label'], c['labelKey']) for c in out['stateChips']][:3],
            [('Needs attention', 'app.compositions.state.attention'), ('NotReady', 'app.compositions.state.failed'), ('Degraded', 'app.compositions.state.degraded')])
@@ -208,7 +208,7 @@ def check_stats_and_empty():
     # state in place of the five zero figures and the two empty panels. It is never drawn for a quiet scope that HAS compositions.
     none = resolve({}, [])
     expect(f, 'none in the scope: header, scope, then one empty state; no figures, no list, no charts', items(w('Flex', 'page-compositions', none)),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state'])
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state', 'compositions-empty-actions'])
     expect(f, 'some in the scope, all quiet: the figures and the row stay', items(w('Flex', 'page-compositions', resolve({}, quiet)))[2:],
            ['compositions-stats', 'compositions-main'])
     expect(f, 'a failed read is not "no compositions": the warning in the list card stays', items(w('Flex', 'page-compositions', resolve({}, [], err={'message': 'forbidden'})))[2:],
@@ -237,7 +237,10 @@ def check_cards():
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
-    expect(f, 'Ready: no message, a dash', by['pub-00']['description'], '—')
+    expect(f, 'Ready: nothing to explain, no line at all (not a dash)', (by['pub-00']['description'], by['pub-00']['descriptionKey']), ('', ''))
+    expect(f, 'the footer is a key with its values apart, the time a moment token', (by['pub-00']['footKey'], by['pub-00']['footParams']['placement'], by['pub-00']['footParams']['state'], by['pub-00']['footParams']['at'].startswith('{moment:')),
+           ('app.compositions.card.foot', 'none', 'created', True))
+    expect(f, 'a drifted card says since a moment', (by['cache']['footParams']['state'], by['cache']['footParams']['at'].startswith('{moment:')), ('drift', True))
     expect(f, 'a card opens the composition', (by['acme']['routeNs'], by['acme']['routeName']), ('team-a', 'acme'))
     expect(f, 'a card opens the composition of ITS kind (apiVersion and kind in the link, URL-encoded)', by['acme']['route'],
            '/compositions/team-a/acme?apiVersion=composition.krateo.io%2Fv1-0-0&kind=AcmeFeedback')
@@ -457,14 +460,14 @@ def check_down_cluster_is_unknown():
         i = by[n]
         expect(f, f'{n}: Unknown, not what the last copy said', (i['state'], i['railState'], i['assessable']), ('unknown', 'unknown', False))
         expect(f, f'{n}: the rail says why, with no time', (i['rail']['label'], i['rail']['reason']),
-               ('Cluster down', 'prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'))
+               ('Cluster down', 'prod-us is unreachable. This status may be out of date.'))
     expect(f, 'the real conditions are kept for whoever reads them', [c['status'] for c in by['us-checkout']['conditions'] if c['type'] == 'Ready'], ['False'])
     expect(f, 'a NotReady copy on a Down cluster is not NotReady, and Needs attention is 0 (no NotReady chip at all)',
            ([i['name'] for i in out['list'] if i['railState'] == 'failed'], [c for c in chips(out) if c[0] in ('NotReady', 'Needs attention')]),
            ([], [('Needs attention', 0, False)]))
     expect(f, 'the Unknown chip holds both, the Ready chip neither', ([c[1] for c in chips(out) if c[0] == 'Unknown'], [c[1] for c in chips(out) if c[0] == 'Ready']), ([2], [5]))
     expect(f, 'the card says why in place of the frozen message', [r['description'] for r in out['rows'] if r['name'] == 'us-checkout'],
-           ['prod-us is unreachable. This status was copied from the cluster before it went down and may be out of date.'])
+           ['prod-us is unreachable. This status may be out of date.'])
     expect(f, 'not assessable: out of the dashboard Pending figure', out['assessment']['notAssessable'], 2)
     return f
 
@@ -472,6 +475,15 @@ def check_down_cluster_is_unknown():
 def check_cluster_filter_and_chips():
     f = []
     names = lambda out: sorted(i['name'] for i in out['filtered'])
+    sc = fleet({'status': 'all', 'cluster': 'prod-us'})['scopeCounts']
+    expect(f, 'the Show counts follow the cluster picked (two compositions run on prod-us)', (sc['workloads'], sc['all']), (2, 2))
+    card = {c['name']: c for c in fleet({'status': 'all', 'cluster': 'prod-us'})['rows']}['us-ledger']
+    expect(f, 'a card on a Down cluster: the reason by key with the cluster, the footer names it Down', (card['descriptionKey'], card['descriptionParams'], card['footParams']['placement'], card['footParams']['cluster']),
+           ('app.compositions.card.cluster-down-reason', {'cluster': 'prod-us'}, 'down', 'prod-us'))
+    healthy = {c['name']: c for c in fleet({'status': 'all'})['rows']}['eu-pay']
+    expect(f, 'a card on a healthy cluster: it is named, with no empty parentheses', (healthy['footParams']['placement'], healthy['footParams']['cluster'], healthy['footParams']['label']), ('named', 'prod-eu', ''))
+    expect(f, 'the cluster chips are keyed (All, This platform)', [(c['label'], c.get('labelKey')) for c in fleet({'status': 'all', 'cluster': 'prod-us'})['clusterChips']][:2],
+           [('All', 'app.compositions.cluster.all'), ('This platform', 'app.compositions.cluster.this-platform')])
     expect(f, '?cluster=prod-us', names(fleet({'status': 'all', 'cluster': 'prod-us'})), ['us-checkout', 'us-ledger'])
     expect(f, '?cluster= takes several, and the hub by its name', names(fleet({'status': 'all', 'cluster': 'prod-eu,This platform'})), ['eu-pay', 'hub-web'])
     out = fleet()
@@ -502,13 +514,14 @@ def check_cluster_filter_and_chips():
 def check_cluster_notice():
     f = []
     off = fleet()
-    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': '', 'links': []})
+    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': '', 'href': ''})
     expect(f, 'a Healthy cluster picked: no warning', fleet({'cluster': 'prod-eu'})['clusterNotice']['show'], False)
     one = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
-    expect(f, 'a Down cluster picked: frame 10\'s words', {k: one[k] for k in ('show', 'title', 'description')},
-           {'show': True, 'title': 'Filtered to prod-us, which is Down',
+    expect(f, 'a Down cluster picked: frame 10\'s words', one,
+           {'show': True, 'href': '/clusters/team-a/prod-us', 'title': 'Filtered to prod-us, which is Down',
+            'titleKey': 'app.compositions.filter.cluster-down-title-only', 'titleParams': {'clusters': 'prod-us', 'count': 1},
+            'descriptionKey': 'app.compositions.filter.cluster-down-description-only', 'descriptionParams': {'count': 1},
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
-    expect(f, 'the notice links to the Down cluster\'s own page', [(l['name'], l['href'].startswith('/clusters/') and l['href'].endswith('/prod-us')) for l in one['links']], [('prod-us', True)])
     expect(f, 'every row of a remote composition carries its cluster page', sorted({r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'prod-us'})[0].endswith('/prod-us'), True)
     expect(f, 'a composition that runs here has no cluster page', {r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'This platform'}, {''})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
@@ -520,6 +533,14 @@ def check_cluster_notice():
     alert = w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))
     expect(f, 'the Alert is a warning with the computed words', (alert['type'], alert['title'], alert['description']),
            ('warning', 'Filtered to prod-us, which is Down', 'Statuses below were copied before the cluster went down and may be out of date.'))
+    expect(f, 'the Alert carries View cluster, to the Down cluster\'s page', (alert['actions'], w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}))['actions']['navigate'][0]['path']),
+           ([{'resourceRefId': 'open-cluster'}], '/clusters/team-a/prod-us'))
+    expect(f, 'a Down and a Healthy picked: the keys say the Down one only', (mixed['titleKey'], mixed['descriptionKey'], mixed['titleParams']),
+           ('app.compositions.filter.cluster-down-title-some', 'app.compositions.filter.cluster-down-description-some', {'clusters': 'prod-us', 'count': 1}))
+    expect(f, 'the Alert carries the keys and their values beside the English', [alert[k] for k in ('titleKey', 'titleParams', 'descriptionKey', 'descriptionParams')],
+           ['app.compositions.filter.cluster-down-title-only', {'clusters': 'prod-us', 'count': 1}, 'app.compositions.filter.cluster-down-description-only', {'count': 1}])
+    expect(f, 'a Down and a Healthy picked: the link is to the Down one', mixed['href'], '/clusters/team-a/prod-us')
+    expect(f, 'no Down cluster picked: no button', w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-eu'}))['actions'], [])
     group = w('Flex', 'compositions-scope-group', fleet())
     expect(f, 'the toolbar group carries the Cluster chips after the scope', items(group),
            ['compositions-scope-label', 'compositions-scope-chips', 'compositions-cluster-label', 'compositions-cluster-chips'])
