@@ -52,6 +52,7 @@ spec:
     allowedResources:
     - alerts
     - forms
+    - paragraphs
     items: []
   widgetDataTemplate:
   - forPath: extra
@@ -59,7 +60,7 @@ spec:
   - forPath: extraStatus
     expression: '${ if .stage >= 2 then "success" else "default" end }'
   - forPath: items
-    expression: '${ (if (.gone // []) | length > 0 then [ { resourceRefId: "blueprint-expose-gone" } ] else [] end) + (if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "blueprint-expose-form-stage-2" } ] else [] end) }'
+    expression: '${ (if (.gone // []) | length > 0 then [ { resourceRefId: "blueprint-expose-gone" } ] else [] end) + (if ((.tenants // []) | length) > 0 and (.canStage2 or (.stage == 2 and .tested)) then [ { resourceRefId: "blueprint-expose-stage-2-current" } ] else [] end) + (if .canStage2 or (.stage == 2 and .tested) then [ { resourceRefId: "blueprint-expose-form-stage-2" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: blueprint-expose-gone
@@ -67,6 +68,12 @@ spec:
       name: blueprint-expose-gone
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: blueprint-expose-stage-2-current
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-stage-2-current
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: blueprint-expose-form-stage-2
       apiVersion: widgets.templates.krateo.io/v1beta1

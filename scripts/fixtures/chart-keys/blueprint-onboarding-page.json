@@ -1,5 +1,8 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Paragraph/blueprint-expose-stage-2-current text"
+  ],
   "emitted": {
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
@@ -7,6 +10,9 @@
     "Form/blueprint-expose-form-stage-2 actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
+    ],
+    "RESTAction/blueprint-expose-state": [
+      "app.blueprint-onboarding.expose.stage-2-current"
     ]
   },
   "fields": {
@@ -143,7 +149,6 @@
         "app.blueprint-onboarding.expose.stage-2-add-tenants",
         "app.blueprint-onboarding.expose.stage-2-enable"
       ],
-      "notice": "app.blueprint-onboarding.expose.stage-2-notice",
       "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
     },
     "Form/blueprint-register-form": {
@@ -168,6 +173,9 @@
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "Paragraph/blueprint-expose-stage-2-current": {
+      "text": []
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",

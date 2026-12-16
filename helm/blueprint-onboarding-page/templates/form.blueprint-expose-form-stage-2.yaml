@@ -18,9 +18,6 @@ spec:
   widgetData:
     layout: vertical
     submitActionId: save
-    notice: Tenants already on the list stay on it. Withdrawing a blueprint is not supported yet.
-    noticeKey: app.blueprint-onboarding.expose.stage-2-notice
-    noticeVariant: alert
     buttonConfig:
       primary:
         label: Enable Stage 2
@@ -31,8 +28,6 @@ spec:
       resourceRefId: tenant-options
       closed: true
       fallback: manual
-    initialValues:
-      tenants: []
     actions:
       rest:
       - id: save
@@ -55,8 +50,6 @@ spec:
           okLabel: Offer to these tenants
           okLabelKey: app.blueprint-onboarding.expose.stage-2-confirm-ok
   widgetDataTemplate:
-  - forPath: initialValues
-    expression: '${ { tenants: (.tenants // []) } }'
   - forPath: actions.rest[0].confirmation.alert
     expression: '${ (.tenants // []) as $t | if ($t | length) == 0 then { type: "info", message: "No tenant is on the list yet.", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-none" } else { type: "info", message: "Already on the list:", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-list", items: (($t[0:5] | map({ label: . })) + (if ($t | length) > 5 then [ { label: ("and " + (($t | length) - 5 | tostring) + " more") } ] else [] end)) } end }'
   - forPath: buttonConfig.primary.labelKey
