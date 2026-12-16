@@ -202,7 +202,7 @@ spec:
       {valueKey:"apiVersion",kind:"jsonSchemaType",type:"string",stringValue:(.apiVersion // "")},
       {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:(.resource // "")},
       {valueKey:"canPause",kind:"jsonSchemaType",type:"string",stringValue:(if .canPause then "true" else "" end)},
-      {valueKey:"canResume",kind:"jsonSchemaType",type:"string",stringValue:(if .canResume then "true" else "" end)} ] ] }'
+      {valueKey:"canResume",kind:"jsonSchemaType",type:"string",stringValue:(if .canResume then "true" else "" end)} ] | map(with_entries(select(.value != null))) ] }'
   {{/* Pager needs the TOTAL row count (the full filtered set) so it can render the right */}}
   {{/* number of pages while `dataSource` holds only the current window. `current` mirrors */}}
   {{/* the requested page (`.slice.page`) so the controlled pager stays in sync. */}}
