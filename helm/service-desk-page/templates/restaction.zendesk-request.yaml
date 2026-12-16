@@ -77,6 +77,9 @@ spec:
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     def stamp: (. // "") as $s | ($s | epoch) as $at
       | if $at == null then ($s | tostring | .[0:10]) else ($at | strftime("%Y-%m-%d %H:%M UTC")) end;
+    # The same instant as a token the browser writes, in the viewer's zone and language ("{moment:2026-11-13T09:32:00Z}").
+    def iso: (. // "") as $s | ($s | epoch) as $at | if $at == null then ($s | tostring | .[0:10]) else ($at | strftime("%Y-%m-%dT%H:%M:%SZ")) end;
+    def mom: (. // "") as $s | ($s | epoch) as $at | if $at == null then ($s | tostring | .[0:10]) else "{moment:" + ($at | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}" end;
     def sentence: if . == "" then "" elif test("[.!?]$") then . else . + "." end;
     def errtext: if . == null then ""
       elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ")
@@ -130,11 +133,14 @@ spec:
        elif $state == "filed" and ($v.zendeskStatus // "") == "pending" then
          {{/* Zendesk's own word, and who it waits for: the requester Zendesk records is the organisation's support account. */}}
          { show: true, kind: "pending", type: "warning", title: "Zendesk is waiting for a reply",
-           description: "The requester on record is your organisation’s support account, so the reply goes through whoever reads that mailbox. Replies cannot be read or sent from here yet." }
+           {{/* Whether replies can be read here depends on the replies kind being served, so the sentence says which. */}}
+           params: { replies: (if $c_replies.state == "unserved" then "unserved" else "served" end) },
+           description: ("The requester on record is your organisation’s support account, so the reply goes through whoever reads that mailbox. "
+             + (if $c_replies.state == "unserved" then "Replies cannot be read or sent from here yet. Agents answer in Zendesk." else "Replies are read in the card below; to answer, use Zendesk." end)) }
        elif $state == "unreachable" then
          { show: true, kind: (if ($hasId | not) then "unreachable-none" elif ($v.ready.since // "") != "" then "unreachable-since" else "unreachable-read" end),
            type: "warning", title: "Can’t reach Zendesk for this request",
-           params: { when: (if ($v.ready.since // "") != "" then ($v.ready.since | stamp) else "" end) },
+           params: { when: (if ($v.ready.since // "") != "" then ($v.ready.since | mom) else "" end) },
            description: ("Your organisation’s Zendesk token may have expired. Ask an administrator."
              + (if $hasId then
                   (if ($v.ready.since // "") != "" then " The portal last read this request at " + ($v.ready.since | stamp) + ", so the status shown may be out of date."
@@ -166,18 +172,23 @@ spec:
             "Raised " + ($v.portalCreated | stamp) + ". No Zendesk number yet."
           end)
        else "" end) as $subtitle
+    | (if $found then
+         (if $hasId then { state: (if ($v.created // "") != "" then "filed" else "filed-undated" end), id: $v.id, when: (if ($v.created // "") != "" then ($v.created | mom) else "" end) }
+          else { state: "raised", id: "", when: ($v.portalCreated | mom) } end)
+       else { state: "none", id: "", when: "" } end) as $subtitleParams
     # The facts. The status is NOT one of them: the pill under the header says it (with "Last known" beside it
     # when Zendesk cannot be reached), and a row would say it a third time. A fact with no value is left out
     # rather than drawn as a dash, so a request that is not in Zendesk yet shows what it has, not what it lacks.
     | (if $found then [
-         { label: "Priority", value: $v.priorityText },
-         { label: "Kind", value: $v.kindText },
-         { label: "Zendesk #", value: (if $hasId then "#" + $v.id else "" end) },
-         { label: "Created", value: (if ($v.created // "") != "" then ($v.created | stamp) else ($v.portalCreated | stamp) end) },
-         { label: "Updated", value: (if ($v.updated // "") != "" then ($v.updated | stamp) + (if $lk then " (last known)" else "" end) else "" end) },
-         { label: "Organisation", value: (if ($v.org.namespace // "") != "" then $v.org.namespace else "" end) },
-         { label: "Raised by", value: (if ($v.raisedBy // "") != "" then $v.raisedBy else "" end) },
-         { label: "Portal reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) },
+         { label: "Priority", labelKey: "app.service-desk.table.column-priority", value: $v.priorityText },
+         { label: "Kind", labelKey: "app.service-desk.table.column-kind", value: $v.kindText },
+         { label: "Zendesk #", labelKey: "app.service-desk.request-fact.zendesk-number", value: (if $hasId then "#" + $v.id else "" end) },
+         {{/* Times are ISO values the browser writes (format: moment), in the viewer's zone, with the full date on hover. */}}
+         { label: "Created", labelKey: "app.service-desk.request-fact.created", format: "moment", value: (if ($v.created // "") != "" then ($v.created | iso) else ($v.portalCreated | iso) end) },
+         { label: (if $lk then "Updated (last known)" else "Updated" end), labelKey: (if $lk then "app.service-desk.request-fact.updated-last-known" else "app.service-desk.request-fact.updated" end), format: "moment", value: (if ($v.updated // "") != "" then ($v.updated | iso) else "" end) },
+         { label: "Organisation", labelKey: "app.service-desk.request-fact.organisation", value: (if ($v.org.namespace // "") != "" then $v.org.namespace else "" end) },
+         { label: "Raised by", labelKey: "app.service-desk.table.column-raised-by", value: (if ($v.raisedBy // "") != "" then $v.raisedBy else "" end) },
+         { label: "Portal reference", labelKey: "app.service-desk.request-fact.reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) },
          {{/* Raised from an incident: a link back to it (the form records its namespace/name). */}}
          { label: "Raised from", value: (if $incRef != "" then "Incident " + ($incRef | split("/") | .[1] // "") else "" end), href: (if $incRef != "" then "/incidents/" + $incRef else "" end), labelKey: "app.service-desk.request.raised-from" }
        ] | map(select(.value != "" and .value != "—")) | map(if (.href // "") == "" then del(.href) else . end) else [] end) as $items
@@ -196,6 +207,7 @@ spec:
         reference: (if $found then (if ($v.reference // "") != "" then $v.reference else $v.name end) else "" end),
         title: (if $found and ($v.subject // "") != "" then $v.subject elif $found then $v.name else "Request" end),
         subtitle: $subtitle,
+        subtitleParams: $subtitleParams,
         pill: (if $found then { label: $v.label, color: $v.color } else { label: "", color: "gray" } end),
         lastKnown: $lk,
         alert: $alert,
@@ -215,11 +227,11 @@ spec:
         timeline: (if $found then
           [ { status: "finish", titleKey: "app.service-desk.request-timeline.saved", title: "Saved in the portal",
               descriptionKey: (if ($v.raisedBy // "") != "" then "app.service-desk.request-timeline.saved-by" else "app.service-desk.request-timeline.saved-at" end),
-              descriptionParams: { when: ($v.portalCreated | stamp), by: ($v.raisedBy // "") },
+              descriptionParams: { when: ($v.portalCreated | mom), by: ($v.raisedBy // "") },
               description: (($v.portalCreated | stamp) + (if ($v.raisedBy // "") != "" then " · by " + $v.raisedBy else "" end)) },
             (if $hasId then
                { status: "finish", titleKey: "app.service-desk.request-timeline.filed", title: "Filed with Zendesk",
-                 descriptionKey: "app.service-desk.request-timeline.filed-detail", descriptionParams: { when: (if ($v.created // "") != "" then ($v.created | stamp) else "—" end), id: $v.id },
+                 descriptionKey: "app.service-desk.request-timeline.filed-detail", descriptionParams: { when: (if ($v.created // "") != "" then ($v.created | mom) else "—" end), id: $v.id },
                  description: ((if ($v.created // "") != "" then ($v.created | stamp) else "—" end) + " · request #" + $v.id) }
              else
                { status: "process", titleKey: "app.service-desk.request-timeline.filing", title: "Filing with Zendesk…",
@@ -227,7 +239,7 @@ spec:
              end),
             (if $hasId and ($v.updated // "") != "" then
                { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
-                 descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | stamp) },
+                 descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | mom) },
                  description: ("Zendesk last changed it " + ($v.updated | stamp)) }
              else empty end) ]
           else [] end),

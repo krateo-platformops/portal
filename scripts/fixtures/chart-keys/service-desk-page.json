@@ -7,6 +7,12 @@
     "RESTAction/zendesk-request": [
       "app.service-desk.replies-agent.label",
       "app.service-desk.replies-you.label",
+      "app.service-desk.request-fact.created",
+      "app.service-desk.request-fact.organisation",
+      "app.service-desk.request-fact.reference",
+      "app.service-desk.request-fact.updated",
+      "app.service-desk.request-fact.updated-last-known",
+      "app.service-desk.request-fact.zendesk-number",
       "app.service-desk.request-timeline.filed",
       "app.service-desk.request-timeline.filed-detail",
       "app.service-desk.request-timeline.filing",
@@ -16,7 +22,10 @@
       "app.service-desk.request-timeline.saved-by",
       "app.service-desk.request-timeline.status",
       "app.service-desk.request-timeline.status-detail",
-      "app.service-desk.request.raised-from"
+      "app.service-desk.request.raised-from",
+      "app.service-desk.table.column-kind",
+      "app.service-desk.table.column-priority",
+      "app.service-desk.table.column-raised-by"
     ]
   },
   "fields": {
@@ -25,7 +34,7 @@
         "app.service-desk.request-filing.body",
         "app.service-desk.request-held.body",
         "app.service-desk.request-other.body",
-        "app.service-desk.request-pending.body",
+        "app.service-desk.request-pending.body-replies",
         "app.service-desk.request-refused.body",
         "app.service-desk.request-stalled.body",
         "app.service-desk.request-unreachable.body-none",
@@ -96,6 +105,11 @@
     },
     "Listy/service-desk-cards": {
       "itemTemplate.cardCta": "app.service-desk.cards.open"
+    },
+    "PageHeader/request-detail-header": {
+      "subtitle": [
+        "app.service-desk.request-detail.subtitle"
+      ]
     },
     "PageHeader/request-new-header": {
       "subtitle": "app.service-desk.new.steps",

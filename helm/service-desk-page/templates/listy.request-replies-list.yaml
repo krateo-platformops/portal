@@ -15,6 +15,7 @@ spec:
     itemTemplate:
       rowVariant: default
       primaryText: '{who}'
+      primaryTextKeyField: whoKey
       secondaryText: '{ago:{created}}'
       subPrimaryText: '{body}'
     dataSource: []
