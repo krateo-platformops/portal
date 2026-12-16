@@ -173,16 +173,16 @@ spec:
             emptyDir: {medium: Memory, sizeLimit: {{ $r.tmpSizeLimit | default "256Mi" | quote }}}   # the credentials' curl config is written here: never to the node's disk
 ---
 {{/* The fetcher fetches an address a person typed. Its pods may not reach the cloud metadata addresses (always blocked: 169.254.0.0/16, */}}
-{{/* Alibaba 100.100.100.200, AWS IPv6 fd00:ec2::254, link-local fe80::/10), nor any range the install lists in blockedCidrs. Port 53 is */}}
-{{/* open ONLY to the cluster DNS pods and the node-local DNS pods (marketplace.registries.dns), and to dns.cidrs (169.254.20.10/32, the */}}
-{{/* node-local cache's address, by default; it stays blocked for everything else), never to any address, so */}}
-{{/* it cannot be used to reach a blocked range. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
+{{/* Alibaba 100.100.100.200, Azure 168.63.129.16, AWS IPv6 fd00:ec2::254, link-local fe80::/10), nor any range the install lists in blockedCidrs. */}}
+{{/* The first rule lets DNS reach the cluster DNS pods and the node-local DNS pods (marketplace.registries.dns) and dns.cidrs (169.254.20.10/32, the */}}
+{{/* node-local cache's address, by default), on one port. That is the ONLY way into a blocked address: the last rule opens EVERY port (53 included) */}}
+{{/* to every address outside the blocked ranges, and the blocked ranges are excluded from it whatever the port. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
 {{/* to the API server). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
 {{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
 {{/* Each blockedCidrs entry goes in the ipBlock of ITS OWN address family: an IPv6 range under 0.0.0.0/0 (or the reverse) is refused */}}
 {{/* by the apiserver. */}}
 {{- $dns := $r.dns | default dict }}
-{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" }}
+{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" "168.63.129.16/32" }}
 {{- $v6 := list "fe80::/10" "fd00:ec2::254/128" }}
 {{- range ($r.blockedCidrs | default list) }}
 {{- if contains ":" . }}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end }}
@@ -324,6 +324,9 @@ metadata:
       replacing any value the object carried. On an UPDATE it puts back the value the stored object had, and removes one that was typed
       when the stored object had none, so an edit can neither take over, change nor erase who added the registry.
 spec:
+  {{/* failurePolicy Fail, on purpose, for both policies below: the webhook covers MarketplaceRegistry only. With Kyverno down the apiserver refuses to create or change a registry (it */}}
+  {{/* says so), instead of admitting one nobody stamped. Nothing else is affected: status writes (the fetcher) and every other kind do not match. */}}
+  failurePolicy: Fail
   matchConstraints:
     resourceRules:
       - apiGroups: [marketplace.krateo.io]
@@ -366,6 +369,11 @@ metadata:
       (changed, added where there was none, or removed).
 spec:
   validationActions: [Deny]
+  failurePolicy: Fail
+  {{/* oldObject is null in the background scan: this policy only means something at admission. */}}
+  evaluation:
+    background:
+      enabled: false
   matchConstraints:
     resourceRules:
       - apiGroups: [marketplace.krateo.io]
@@ -384,6 +392,56 @@ spec:
   validations:
     - expression: variables.before == variables.after
       message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
+---
+{{/* THE FETCHER'S SERVICE ACCOUNT IS NOT FOR ANYONE TO USE. Whoever can create a Job or a Pod that names marketplace-registry-fetcher runs code as it: it can write the */}}
+{{/* registries' status and the shared index ConfigMap, and (in this namespace) whatever the namespace's own grants give it. Only the CronJob controller, the Job */}}
+{{/* controller (the pods of those Jobs) and Kyverno's background controller (the generated Jobs) may create one; a CronJob naming it must be the fetcher's own. */}}
+{{/* Nothing else is matched (a match condition on the service account name). failurePolicy Fail: with Kyverno down, a Job, Pod or CronJob that names the fetcher's */}}
+{{/* service account is refused, so the scheduled fetch does not run until Kyverno is back (the last good index stays); the generated Jobs depend on Kyverno anyway. */}}
+{{- $g := (($r.kyverno).fetcherGuard | default dict) }}
+{{- if or (not (hasKey $g "enabled")) $g.enabled }}
+{{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: marketplace-registry-fetcher-sa-only-its-controllers
+  annotations:
+    policies.kyverno.io/title: Only the fetcher's own controllers may use its service account
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $ns | quote }}
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  {{/* The webhook is called ONLY for a request that names the fetcher's service account (a match condition, evaluated by the apiserver), so failurePolicy Fail */}}
+  {{/* cannot stop any other Job, Pod or CronJob of the namespace when Kyverno is down. */}}
+  matchConditions:
+    - name: names-the-fetcher-service-account
+      expression: >-
+        (object.kind == "Pod"
+          ? (has(object.spec.serviceAccountName) ? object.spec.serviceAccountName : (has(object.spec.serviceAccount) ? object.spec.serviceAccount : ""))
+          : (object.kind == "Job"
+              ? (has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : (has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : ""))
+              : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))) == "marketplace-registry-fetcher"
+  validations:
+    - expression: >-
+        (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch")
+          || request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
+      message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only its CronJob, the Job and CronJob controllers and Kyverno's background controller may create a Job or Pod that uses it."
+{{- end }}
 {{- range $kind := list "registry" "probe" }}
 ---
 {{- $isReg := eq $kind "registry" }}

@@ -171,6 +171,14 @@
                     "namespace": {"type": "string"},
                     "name": {"type": "string"}
                   }
+                },
+                "fetcherGuard": {
+                  "type": "object",
+                  "description": "The ValidatingPolicy that lets only the fetcher's own controllers create a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher). `enabled` defaults to true when Kyverno is on. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.",
+                  "properties": {
+                    "enabled": {"type": "boolean", "description": "Render the guard policy."},
+                    "allowedUsers": {"type": "array", "items": {"type": "string"}, "description": "Usernames allowed to create a Job, Pod or CronJob with the fetcher service account; empty means the default list."}
+                  }
                 }
               }
             },

@@ -72,6 +72,9 @@ NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
 EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned outside these charts'}
 # A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
 PLACEHOLDER_NAMES = {'select-a-draft'}
+# Any `select-a-<thing>` is the same kind of sentinel (the table's static ref that the frontend overwrites with the clicked row's name): a rule that
+# named it would refuse every real object (a 403 on Turn off / Turn on / Remove for an admin who is not cluster-admin).
+PLACEHOLDER_PREFIX = 'select-a-'
 # Namespaces a Role rendered by THIS chart may live in (the release namespace always exists). Any other namespace
 # (krateo-preview) would fail the install if absent, so its writes are reported, not rendered. krateo-preview is
 # owned by the frontend chart (previewSandbox.enabled), whose preview-sandbox-author Role already grants configmaps
@@ -153,7 +156,7 @@ def derive(repo=ar.REPO):
             e = nswrites.setdefault(ns, {}).setdefault((group, res), {})
         else:
             e = writes.setdefault((group, res), {})
-        n = name if name and not _dyn(name) and name not in PLACEHOLDER_NAMES and verb != 'create' else None
+        n = name if name and not _dyn(name) and name not in PLACEHOLDER_NAMES and not str(name).startswith(PLACEHOLDER_PREFIX) and verb != 'create' else None
         if verb in e:
             e[verb] = None if (e[verb] is None or n is None) else e[verb] | {n}
         else:

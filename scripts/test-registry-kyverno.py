@@ -103,7 +103,7 @@ def main():
     def blocks(egress):
         rest = egress[-1]
         return {b['ipBlock']['cidr']: b['ipBlock'].get('except', []) for b in rest['to']}
-    ALWAYS4, ALWAYS6 = ['169.254.0.0/16', '100.100.100.200/32'], ['fe80::/10', 'fd00:ec2::254/128']
+    ALWAYS4, ALWAYS6 = ['169.254.0.0/16', '100.100.100.200/32', '168.63.129.16/32'], ['fe80::/10', 'fd00:ec2::254/128']
     eg = spec['egress']
     dns, rest = eg[0], eg[-1]
     NS_KS = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-system'}}}
@@ -111,7 +111,7 @@ def main():
            and dns['to'] == [dict(NS_KS, podSelector={'matchLabels': {'k8s-app': 'kube-dns'}}), dict(NS_KS, podSelector={'matchLabels': {'k8s-app': 'node-local-dns'}}), {'ipBlock': {'cidr': '169.254.20.10/32'}}],
            '5. DNS goes to the kube-dns pods, the node-local-dns pods and 169.254.20.10/32 (node-local cache), on port 53 only, UDP and TCP')
     expect(len(eg) == 2 and all('ports' not in r for r in eg[1:]), '5. nothing else but DNS and the open rule by default (no apiServerCidrs rule)')
-    expect(blocks(eg) == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6}, '5. metadata addresses are always blocked, one set per family (AWS IPv6 fd00:ec2::254, Alibaba 100.100.100.200, 169.254.0.0/16, fe80::/10)')
+    expect(blocks(eg) == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6}, '5. metadata addresses are always blocked, one set per family (AWS IPv6 fd00:ec2::254, Alibaba 100.100.100.200, Azure 168.63.129.16, 169.254.0.0/16, fe80::/10)')
     e4 = blocks(np_of('marketplace.registries.blockedCidrs={10.0.0.0/8,192.168.0.0/16}'))
     expect(e4 == {'0.0.0.0/0': ALWAYS4 + ['10.0.0.0/8', '192.168.0.0/16'], '::/0': ALWAYS6}, '5. IPv4 blockedCidrs go under 0.0.0.0/0 only')
     e6 = blocks(np_of('marketplace.registries.blockedCidrs={fc00::/7}'))
@@ -149,6 +149,28 @@ def main():
     ve = {v['name']: v['expression'] for v in vp['spec']['variables']}
     expect('oldObject.metadata.annotations' in ve['before'] and 'object.metadata.annotations' in ve['after'] and vp['spec']['validations'][0]['expression'] == 'variables.before == variables.after',
            '4b. it compares the stored created-by with the new one (changed, added and removed all differ)')
+    # 4c: failurePolicy is set on purpose on both policies, and the validating one is not evaluated in the background (oldObject is null there)
+    mp = pick(docs, 'MutatingPolicy', 'marketplace-registry-created-by')
+    expect(mp['spec'].get('failurePolicy') == 'Fail' and vp['spec'].get('failurePolicy') == 'Fail', '4c. both created-by policies say failurePolicy Fail on purpose')
+    expect((vp['spec'].get('evaluation') or {}).get('background', {}).get('enabled') is False, '4c. the immutability policy is not evaluated in the background scan (oldObject is null there)')
+    # 4d: the fetcher's service account is for its controllers only
+    gd = pick(docs, 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
+    gs = gd['spec']
+    kinds = sorted(r['resources'][0] if len(r['resources']) == 1 else tuple(sorted(r['resources'])) for r in gs['matchConstraints']['resourceRules'])
+    expect(gs['validationActions'] == ['Deny'] and gs.get('failurePolicy') == 'Fail' and (gs.get('evaluation') or {}).get('background', {}).get('enabled') is False
+           and gs['matchConstraints']['namespaceSelector']['matchLabels']['kubernetes.io/metadata.name'] == NS and ('cronjobs', 'jobs') in kinds and 'pods' in kinds,
+           '4d. the guard denies Job, CronJob and Pod creation in the release namespace, failurePolicy Fail, no background scan')
+    mc = gs['matchConditions'][0]['expression']
+    expect('marketplace-registry-fetcher' in mc and 'jobTemplate.spec.template.spec.serviceAccountName' in mc and 'object.spec.serviceAccountName' in mc and 'object.spec.template.spec.serviceAccountName' in mc,
+           '4d. the webhook is called only for a request that names the fetcher service account (so Fail cannot stop any other workload)')
+    ve = gs['validations'][0]['expression']
+    users = ['system:serviceaccount:kube-system:cronjob-controller', 'system:serviceaccount:kube-system:job-controller', 'system:serviceaccount:kyverno:kyverno-background-controller']
+    expect(all(f'"{u}"' in ve for u in users) and 'object.metadata.name == "marketplace-registry-fetch"' in ve, '4d. allowed: the CronJob and Job controllers, Kyverno\'s background controller, and the fetcher\'s own CronJob name')
+    gd2 = pick(render('marketplace.registries.kyverno.serviceAccount.namespace=policy', 'marketplace.registries.kyverno.serviceAccount.name=bg'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
+    expect('"system:serviceaccount:policy:bg"' in gd2['spec']['validations'][0]['expression'], '4d. Kyverno\'s controller comes from serviceAccount in values')
+    gd3 = pick(render('marketplace.registries.kyverno.fetcherGuard.allowedUsers={u1}'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
+    expect('"u1"' in gd3['spec']['validations'][0]['expression'] and 'job-controller' not in gd3['spec']['validations'][0]['expression'], '4d. allowedUsers replaces the list')
+    expect(pick(render('marketplace.registries.kyverno.fetcherGuard.enabled=false'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers') is None, '4d. the guard can be turned off')
     # 6
     role = pick(docs, 'Role', 'marketplace-registries-kyverno-jobs')
     rb = pick(docs, 'RoleBinding', 'marketplace-registries-kyverno-jobs')

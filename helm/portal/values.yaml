@@ -168,6 +168,13 @@ marketplace:
       serviceAccount:
         namespace: kyverno
         name: kyverno-background-controller
+      # @schema
+      # description: The ValidatingPolicy that lets only the fetcher's own controllers create a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher). `enabled` defaults to true when Kyverno is on. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.
+      # type: object
+      # @schema
+      fetcherGuard:
+        enabled: true
+        allowedUsers: []
     # @schema
     # description: Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says.
     # type: array

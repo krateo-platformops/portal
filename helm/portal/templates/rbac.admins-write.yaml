@@ -73,12 +73,6 @@ rules:
   - apiGroups:
     - marketplace.krateo.io
     resources:
-    - marketplaceregistries
-    verbs:
-    - create
-  - apiGroups:
-    - marketplace.krateo.io
-    resources:
     - registryprobes
     verbs:
     - create
@@ -87,9 +81,8 @@ rules:
     - marketplace.krateo.io
     resources:
     - marketplaceregistries
-    resourceNames:
-    - select-a-registry
     verbs:
+    - create
     - patch
     - delete
   - apiGroups:
