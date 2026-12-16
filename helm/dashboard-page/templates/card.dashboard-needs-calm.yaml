@@ -10,12 +10,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
   widgetData:
     variant: outlined
     allowedResources:
     - paragraphs
     items:
     - resourceRefId: dashboard-needs-calm-text
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-needs-calm-text" } ] + (if ({{ include "dashboard.uncheckedAny" . }}) then [ { resourceRefId: "dashboard-needs-calm-unchecked" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: dashboard-needs-calm-text
@@ -24,7 +30,14 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
+    - id: dashboard-needs-calm-unchecked
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-calm-unchecked
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
 ---
+{{/* The calm line is true only when every source was read: with one not checked it says "in what could be checked". */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,9 +47,38 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
   widgetData:
     text: Nothing needs you right now.
     textKey: app.dashboard.needs.calm
     type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ if ({{ include "dashboard.uncheckedAny" . }}) then "app.dashboard.needs.calm-partial" else "app.dashboard.needs.calm" end }'
+  resourcesRefs:
+    items: []
+---
+{{/* WHAT WAS NOT CHECKED, said beside the calm line: one sentence per source that could not be read (the agent gateway when its registration is not known). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-calm-unchecked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Not checked.
+    textKey: app.dashboard.needs.unchecked
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ {{ include "dashboard.uncheckedFlags" . }} }'
   resourcesRefs:
     items: []

@@ -109,7 +109,7 @@ def nd_cards($r; $s):
     ($r.reviews) as $p
     | (if $p.waiting == 0 then empty
        else nd_card(nd_k(nd_n($p.waiting; "proposal waiting for a decision"; "proposals waiting for a decision"); "app.dashboard.needs.reviews-title"; { count: $p.waiting }); ""; "";
-                    nd_k(("{count:today:" + $p.createdAt + "} new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " more with a change request open" else "" end));
+                    nd_k(("{count:today:" + $p.createdAt + "} new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " with a change request" else "" end));
                          "app.dashboard.needs.reviews-detail"; { today: ("{count:today:" + $p.createdAt + "}"), hasPr: nd_yn($p.prOpen > 0), pr: $p.prOpen });
                     (if $p.decided == 0 then nd_k("Nothing has been merged or rejected yet."; "app.dashboard.needs.reviews-body-none"; {})
                      else nd_k(nd_n($p.decided; "proposal"; "proposals") + " decided so far."; "app.dashboard.needs.reviews-body"; { decided: $p.decided }) end);

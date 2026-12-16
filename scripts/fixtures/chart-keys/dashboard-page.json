@@ -419,7 +419,13 @@
       "text": "app.dashboard.first-visit.help-text"
     },
     "Paragraph/dashboard-needs-calm-text": {
-      "text": "app.dashboard.needs.calm"
+      "text": [
+        "app.dashboard.needs.calm",
+        "app.dashboard.needs.calm-partial"
+      ]
+    },
+    "Paragraph/dashboard-needs-calm-unchecked": {
+      "text": "app.dashboard.needs.unchecked"
     },
     "Paragraph/dashboard-quiet": {
       "text": []

@@ -431,9 +431,9 @@ def _():
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
            '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
-    check('health: the tiles draw the data\'s colour with icons, in the default bordered tile, never highlighted',
-          {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
-          {'tileVariant': None, 'icon': '{icon}', 'highlight': 'false', 'color': {'value': '{color}'}})
+    check('health: four plain rows (title, detail, the number at the right) with the data\'s colour and icon: no frame of their own inside the card',
+          {k: tiles['itemTemplate'].get(k) for k in ('rowVariant', 'icon', 'primaryText', 'secondaryText', 'subPrimaryText')} | {'color': tiles['itemTemplate']['color']},
+          {'rowVariant': None, 'icon': '{icon}', 'primaryText': '{title}', 'secondaryText': '{value}', 'subPrimaryText': '{detail}', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
         ('Open incidents', '5', '2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),
@@ -457,7 +457,7 @@ def _():
           ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server not accepted.', '/agents'))
     rev = got['cards'][3]
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
-          ('1 new today · 1 more with a change request open', '2 proposals decided so far.', None))
+          ('1 new today · 1 with a change request', '2 proposals decided so far.', None))
     check('present: the calm line lists what is fine, beside Open issues; paused apart, never Ready', got['quiet'],
           'The rest is fine: 79 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
     check('present: the source facet, largest first, counted in items', got['options'], [
@@ -1064,12 +1064,18 @@ def _():
 def _():
     out = inbox(raw=QUIET_RAW)
     got = page(out)
-    check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
+    check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health'])
     check('all quiet: nothing counted', got['panel'], None)
     check('all quiet: the main column holds the one line of calm (Recent changes under it), the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-calm']))
     calm = resolved('dashboard-needs-calm', 'Card', out)
     check('all quiet: the card is the one line, no title, no chips, no view switch', ([i['resourceRefId'] for i in calm['items']], 'title' in calm, 'extraRefId' in calm), (['dashboard-needs-calm-text'], False, False))
     check('all quiet: the line is a catalog message, the English beside it', (lambda w: (w['text'], w['textKey']))(resolved('dashboard-needs-calm-text', 'Paragraph', out)), ('Nothing needs you right now.', 'app.dashboard.needs.calm'))
+    check('all quiet with every source read: no "not checked" sentence, and no closing "All quiet" line (Health has the numbers)', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', out)['items']], got['body']), (['dashboard-needs-calm-text'], ['dashboard-strip', 'dashboard-health']))
+    # THE LINE IS TRUE ONLY WHEN EVERY SOURCE WAS READ: an agent gateway that was not checked, or a failed read, is named.
+    nc = copy.deepcopy(out)
+    nc['agents']['gatewayKnown'] = False
+    check('all quiet but the gateway was not checked: "in what could be checked", and the sentence naming it', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', nc)['items']], resolved('dashboard-needs-calm-text', 'Paragraph', nc)['textKey'], resolved('dashboard-needs-calm-unchecked', 'Paragraph', nc)['textParams']),
+          (['dashboard-needs-calm-text', 'dashboard-needs-calm-unchecked'], 'app.dashboard.needs.calm-partial', {'incidents': 'no', 'alerts': 'no', 'gateway': 'yes', 'reviews': 'no', 'compositions': 'no', 'clusters': 'no'}))
     check('all quiet: no donut', resolved('dashboard-side-by-source', 'Flex', out)['items'], [])
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
     check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
