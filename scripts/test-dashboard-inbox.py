@@ -451,7 +451,7 @@ def _():
         '4 proposals waiting for a decision'])
     inc = got['cards'][0]
     check('present: the incidents card', (inc['secondaryText'], inc['subPrimaryText'], inc['description'], inc['subSecondaryText'], inc['cardCta'], inc['navigateTo'], inc['color']),
-          ('Open', 'from 2 alerts · oldest opened 2026-10-02', '3 of them come from one alert, probe.', 'Incidents', 'Open 5 incidents', '/incidents?status=open', 'red'))
+          ('Open', 'from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', '3 of them come from one alert, probe.', 'Incidents', 'Open 5 incidents', '/incidents?status=open', 'red'))
     agt = got['cards'][2]
     check('present: the agents card names the gap and the tool servers', (agt['subPrimaryText'], agt['description'], agt['navigateTo']),
           ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server NotAccepted.', '/agents'))
@@ -1059,8 +1059,8 @@ def _():
     check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
           ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
-    check('a line names who did it first, then the action and target; then where and when', (what, who[:len(f'{NS} · ')], who[-15:]),
-          ('admin Update compositions/c0', f'{NS} · ', '11-12 23:26 UTC'))
+    check('a line names who did it first, then the action and target; then where and when (a {moment:} token, the reader\'s own time)', (what, who[:len(f'{NS} · ')], (lambda t: re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}', t) is not None)(who[len(f'{NS} · '):])),
+          ('admin Update compositions/c0', f'{NS} · ', True))
     it, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
     check('cluster-wide: no namespace predicate', [i['all'] for i in it], [True])
     check('three this week: the list still ends with All changes', (c['footer'][0], c['footer'][2]), ('All changes →', 'app.dashboard.recent.footer-all'))
