@@ -17,6 +17,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import json
+import re
 import os
 import subprocess
 import sys
@@ -130,9 +131,9 @@ out = ret([comp('a', READY, '2026-12-10T10:00:00Z', managed=[]), comp('b', DOWN,
            comp('c', CREATING, '2026-12-14T11:00:00Z', managed=[], healthyChildrenCount=1, managedChildrenCount=3), comp('d', READY, '2026-12-12T10:00:00Z', managed=[])])
 check('counts: how many, how many ready, need a person, on their way', (out['total'], out['ready'], out['needs'], out['progress'], out['namespaces']), (4, 2, 1, 1, ['alex']))
 check('the ones that need a person first, then the ones on their way, then the newest', [r['name'] for r in out['rows']], ['b', 'c', 'd', 'a'])
-check('each status is the list\'s own words and colours, as a catalog message',
+check('each status is ONE composition\'s state (singular: "Pronta", not the chips\' "Pronte"), as a catalog message',
       [(r['status']['label'], r['status']['key'], r['status']['color']) for r in out['rows']],
-      [('NotReady', 'app.compositions.state.failed', 'red'), ('1 of 3 ready', 'app.compositions.rollout.compact-converging', 'orange'), ('Ready', 'app.compositions.state.healthy', 'green'), ('Ready', 'app.compositions.state.healthy', 'green')])
+      [('Not ready', 'app.compositions.rollout.not-ready', 'red'), ('1 of 3 ready', 'app.compositions.rollout.compact-converging', 'orange'), ('Ready', 'app.compositions.rollout.ready', 'green'), ('Ready', 'app.compositions.rollout.ready', 'green')])
 check('only five rows', len(ret([comp(f'x{i}', READY, f'2026-12-0{i + 1}T10:00:00Z', managed=[]) for i in range(8)])['rows']), 5)
 check('the one that needs the person, with the platform\'s own words and a question that names it', (out['attention']['name'], out['attention']['text'], out['attention']['route'].startswith('/compositions/alex/b?'), 'b' in out['attention']['ask'] and 'alex' in out['attention']['ask']),
       ('b', '0 of 1 replicas available for 12 minutes', True, True))
@@ -162,8 +163,17 @@ check('the header has Customize, Ask Agentiko and Create composition', [i['resou
 banner = lambda a: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning-attention', {'attention': a})['items']]  # noqa: E731
 check('the banner: drawn only when a composition needs the person', (banner({'name': 'b'}), banner(None)), (['dashboard-returning-attention-card'], []))
 att = lambda **a: resolved('Paragraph', 'dashboard-returning-attention-text', {'attention': a})  # noqa: E731
-check('the banner says what the platform said, or only that it needs them', (att(name='b', text='0 of 1')['textKey'], att(name='b', text='')['textKey'], att(name='b', text='0 of 1')['textParams']),
-      ('app.dashboard.returning.attention-text', 'app.dashboard.returning.attention-bare', {'name': 'b', 'text': '0 of 1'}))
+check('the banner title names the composition and never carries the platform\'s words (those are English and sit on their own line)',
+      (att(name='b', text='0 of 1')['textKey'], att(name='b', text='')['textKey'], att(name='b', text='0 of 1')['textParams']),
+      ('app.dashboard.returning.attention-title', 'app.dashboard.returning.attention-title', {'name': 'b'}))
+detail = lambda t: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', 'text': t}})['items']]  # noqa: E731
+check('what the platform said is its own verbatim line, only when it said something',
+      (detail('0 of 1 replicas available'), detail('')),
+      (['dashboard-returning-attention-text', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-text', 'dashboard-returning-attention-actions']))
+check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
+check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
+      att(name='b', text='0 of 1')['text'], 'A composition is not ready.')
+check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',
       (btn('dashboard-returning-open', route='/compositions/alex/b')['actions']['navigate'][0]['path'], btn('dashboard-returning-ask', ask='Why is b in alex?')['intent'], btn('dashboard-returning-ask', ask='Why is b in alex?')['type'],
@@ -173,7 +183,7 @@ lst0 = resolved('Listy', 'dashboard-returning-list', out)
 rows0 = lst0['dataSource']
 check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s ago token',
       (len(rows0), rows0[0]['name'], rows0[0]['status'], rows0[0]['statusKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{ago:')),
-      (4, 'b', 'NotReady', 'app.compositions.state.failed', 'red', True, True))
+      (4, 'b', 'Not ready', 'app.compositions.rollout.not-ready', 'red', True, True))
 tpl = named('Listy', 'dashboard-returning-list')['spec']['widgetData']['itemTemplate']
 check('a list, not a table: it reads at any width (a table scrolled sideways on a phone and lost its last column)', (tpl['navigateTo'], tpl['secondaryTextAsTag'], named('Card', 'dashboard-returning-compositions')['spec']['widgetData']['items'][0]['resourceRefId']), ('{route}', True, 'dashboard-returning-list'))
 
@@ -219,6 +229,33 @@ check('three blueprints, each opening its own create page', [(r['name'], r['crea
 check('the returning page has no operator widget: no donut, no tiles, no inbox', sorted(set(i['resourceRefId'] for d in DOCS if d.get('kind') in ('Flex', 'Row', 'Card') and d['metadata']['name'].startswith('dashboard-returning') for i in d['spec']['widgetData'].get('items', []) if isinstance(i, dict))
       & {'dashboard-strip', 'dashboard-main', 'dashboard-needs-by-source-card', 'dashboard-controls', 'dashboard-side-by-source', 'dashboard-side-health'}), [])
 check('no button of the returning page is a primary but Create composition: none of its own is', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-returning-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
+
+# no keyed text on this page may show a brace in its English literal: a person sees the literal whenever the catalog lacks the key.
+# The only braces are the frontend's own tokens ({displayName}, {greeting}, {ago:...}) a row's link ({route}) and a list's own row template (itemTemplate, filled per row).
+SAMPLE = {**out, **REC, 'attention': out['attention'], 'available': True, 'sections': [], 'blueprints': [{'name': 'b', 'createHref': '/x', 'description': 'd', 'kind': 'K', 'version': '1', 'createNs': 'alex'}]}
+TOKENS = re.compile(r'\{(displayName|greeting|route|ago:[^}]*)\}')
+
+
+def strings(o, path=''):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from strings(v, f'{path}.{k}')
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from strings(v, f'{path}[{i}]')
+    elif isinstance(o, str):
+        yield path, o
+
+
+bad = []
+for d in DOCS:
+    n = d.get('metadata', {}).get('name', '')
+    if n.startswith('dashboard-returning') and d.get('apiVersion', '').startswith('widgets') and d['kind'] in ('PageHeader', 'Paragraph', 'Button', 'Card', 'Listy', 'Table'):
+        for pth, sv in strings(resolved(d['kind'], n, SAMPLE)):
+            if '{' in TOKENS.sub('', sv) and not pth.rsplit('.', 1)[-1].endswith(('Key', 'Params')) and 'Params' not in pth and '.itemTemplate.' not in pth:
+                bad.append((n, pth, sv))
+check('no English literal on the returning page shows a placeholder', bad, [])
+
 
 # --- 4. the grant ---------------------------------------------------------------------------------------------------
 GRANT = named('Form', 'access-grant') if any(d.get('kind') == 'Form' and d['metadata']['name'] == 'access-grant' for d in DOCS) else None

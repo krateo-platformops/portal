@@ -24,7 +24,7 @@ spec:
        page-reviews); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   apiRef:
-    name: platform-reviews
+    name: review-run-state
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Run review now
@@ -43,6 +43,13 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* While the latest run is in progress the button reads "Running..." and is off: a second Job
+         would run beside it. The state is read when the page is fetched; a successful write
+         refetches the page. The English label stays the literal beside the computed key. */}}
+    - forPath: labelKey
+      expression: '${ if (.running // false) then "app.reviews.run-now.running" else "app.reviews.run-now.label" end }'
+    - forPath: disabled
+      expression: '${ (.running // false) }'
     - forPath: actions
       expression: >-
         ${ (.reviewCronJob // {}) as $c
