@@ -27,6 +27,13 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request cancels the checks still running or queued for its older commit, and ONLY those: the group is
+# per workflow and per PR number. Every other event (the merge queue, main, a tag, a schedule, a manual run) gets a group of its
+# own, keyed by the run, so it never shares one with a PR and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
