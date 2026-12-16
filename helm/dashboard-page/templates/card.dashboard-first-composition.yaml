@@ -16,7 +16,7 @@ spec:
     title: ""
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: Creating
     extraVariant: badge
     extraStatus: processing
     allowedResources:
@@ -28,8 +28,8 @@ spec:
   widgetDataTemplate:
   - forPath: title
     expression: '${ .first.name // "" }'
-  - forPath: extra
-    expression: '${ if .first.card == "failed" then "NotReady" elif .first.card == "ready" then "Ready" else "Creating" end }'
+  - forPath: extraKey
+    expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
   - forPath: items

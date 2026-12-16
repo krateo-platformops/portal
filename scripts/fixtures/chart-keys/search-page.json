@@ -1,7 +1,37 @@
 {
+  "emitted": {
+    "RESTAction/global-search": [
+      "app.search.hit.blueprint-ask-install",
+      "app.search.hit.blueprint-available",
+      "app.search.hit.blueprint-installed",
+      "app.search.hit.cluster",
+      "app.search.hit.composition",
+      "app.search.hit.composition-state",
+      "app.search.hit.incident",
+      "app.search.hit.no-access"
+    ]
+  },
   "fields": {
+    "Button/search-ask-agentiko": {
+      "label": "app.search.no-results.ask"
+    },
+    "Button/search-clear": {
+      "label": "app.search.no-results.clear"
+    },
     "PageHeader/search-page-header": {
+      "subtitle": [
+        "app.search.header.subtitle-empty",
+        "app.search.header.subtitle-term"
+      ],
       "title": "app.search.header.title"
+    },
+    "Result/search-empty": {
+      "subTitle": "app.search.empty.subtitle",
+      "title": "app.search.empty.title"
+    },
+    "Result/search-no-results": {
+      "subTitle": "app.search.no-results.subtitle",
+      "title": "app.search.no-results.title"
     }
   },
   "keyPrefix": "app.search."

@@ -269,7 +269,8 @@ def main():
     check('card: titled; its body is the platform team\'s steps (acmp) or the default four, and the Hide button', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
           ('Get started', ['dashboard-guide-hide', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps', 'dashboard-guide-steps']))
     e = sec['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
-    x = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extra')['expression'].strip()[2:-1]
+    xp = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extraParams')['expression'].strip()[2:-1]
+    x = '(' + xp + ') | (.done | tostring) + " of " + (.total | tostring) + " steps"'
     tenant = run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL)
     check('section placed for a tenant, with the progress in the card header', ([p['resourceRefId'] for p in jq(e, tenant)[0]], jq(x, tenant)[0]),
           (['dashboard-guide-card'], '6 of 6 steps'))
