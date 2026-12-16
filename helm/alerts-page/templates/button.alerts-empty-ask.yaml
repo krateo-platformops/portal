@@ -1,0 +1,30 @@
+{{/* "Ask Agentiko to suggest alerts" in the empty state (ALR-2): asks the rail, on this page, for first alerts (obs-alerts
+     `suggestAskHref`). intent agentiko: locked when Agentiko is not licensed, disabled with a reason when it cannot be reached. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: obs-alerts
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko to suggest alerts
+    labelKey: app.alerts.empty.ask
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /alerts
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.suggestAskHref // "") != "" then .suggestAskHref else "/alerts" end) } ] } }'
+  resourcesRefs:
+    items: []
