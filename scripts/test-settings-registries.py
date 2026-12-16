@@ -186,6 +186,15 @@ def check_probe_states():
     expect(f, 'the registry keeps the name the person typed, not the probe\'s', o['registryName'], 'acme')
     again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'probe-x7k2q'}, 'registry-test-again')['spec']['widgetData']
     expect(f, 'Test again raises spec.attempt', again['actions']['rest'][0]['payload'], {'spec': {'attempt': 2}})
+    # The result alert: Alert has `title` (not `message`), validated against the CRD with --crds, in each state.
+    for label, out, want in (('succeeded', o, ('success', 'app.settings.registries.test-ok')), ('failed', o2, ('error', '')),
+                             ('waiting', probe_out(stale), ('info', 'app.settings.registries.test-waiting')),
+                             ('unavailable', probe_out(ok, trigger=False), ('warning', 'app.settings.registries.test-unavailable'))):
+        alert = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out, {'name': 'probe-x7k2q'}, f'registry-test-alert ({label})')['spec']['widgetData']
+        expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey')), want)
+        if not alert.get('title'):
+            f.append(f'the alert, {label}, has no title')
+    expect(f, 'failed says the registry\'s words', tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']['title'], '401 Unauthorized')
     facts = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', o, {'name': 'probe-x7k2q'}, 'registry-test-facts')['spec']['widgetData']['items']
     expect(f, 'facts', [(i['labelKey'], i['value']) for i in facts][:3],
            [('app.settings.registries.test-charts', '22'), ('app.settings.registries.test-index-dated', '2026-12-12T09:14:00Z'), ('app.settings.registries.test-would-list', '6')])

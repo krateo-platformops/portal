@@ -1,7 +1,7 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
-    "Alert/registry-test-alert message",
+    "Alert/registry-test-alert title",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
@@ -42,7 +42,7 @@
   },
   "fields": {
     "Alert/registry-test-alert": {
-      "message": []
+      "title": []
     },
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",

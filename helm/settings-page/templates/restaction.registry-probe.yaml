@@ -74,4 +74,4 @@ spec:
         notListedCount: ($s.notListedCount // 0),
         clashes: ($s.clashes // []),
         listed: ($s.listed // []) }
-    | . + { messageKey: ({ succeeded: "app.settings.registries.test-ok", unavailable: "app.settings.registries.test-unavailable", waiting: "app.settings.registries.test-waiting" }[.state]) }
+    | . + { messageKey: ({ succeeded: "app.settings.registries.test-ok", unavailable: "app.settings.registries.test-unavailable", waiting: "app.settings.registries.test-waiting" }[.state] // "") }
