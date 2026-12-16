@@ -236,6 +236,7 @@ spec:
          | ((($lc[$s.key] // {}).output // "") | rtrimstr("\n")) as $printed
          | $s + {
              i: $i,
+             titleKey: ({ "precondition": "app.incidents.detail.fix-step-precondition", "apply": "app.incidents.detail.fix-step-apply", "verify": "app.incidents.detail.fix-step-verify", "rollback": "app.incidents.detail.fix-step-rollback" }[$s.key]),
              # The Steps widget writes "Step N" itself; the rollback is the one step that is no step of the sequence, so its line says when it applies.
              eyebrow: (if $s.key == "rollback" then "Only if needed" else null end),
              eyebrowKey: (if $s.key == "rollback" then "app.incidents.detail.fix-rollback-eyebrow" else null end),
@@ -451,7 +452,7 @@ spec:
                         else "No statement was recorded for this step." end) })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
-        fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, who, whoKey, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) } | with_entries(select(.value != null)))),
+        fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, titleKey, who, whoKey, title, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) } | with_entries(select(.value != null)))),
         applyRunRows: $runRows,
         applyRunsMd: $runsMd,
         applyRunsLabel: ("Apply runs · " + ($runRows | length | tostring)),

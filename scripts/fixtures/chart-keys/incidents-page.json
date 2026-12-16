@@ -9,6 +9,10 @@
     ],
     "RESTAction/incident-detail": [
       "app.incidents.detail.fix-rollback-eyebrow",
+      "app.incidents.detail.fix-step-apply",
+      "app.incidents.detail.fix-step-precondition",
+      "app.incidents.detail.fix-step-rollback",
+      "app.incidents.detail.fix-step-verify",
       "app.shared.steps.who-platform",
       "app.shared.steps.who-you"
     ],
