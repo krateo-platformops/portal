@@ -573,9 +573,7 @@ spec:
                           description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
                                          "This is what your role can see; it may not list everything." ] } ]
                       end)
-                    end),
-          schema: (if ($found | not) or $inUse or $pcHold then { type: "object", properties: {} }
-                   else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", titleKey: "app.clusters.retire.confirm-prompt", pattern: ("^" + ($n | esc) + "$") } } } end)
+                    end)
         },
         edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },
         askHref: (if $found then ("/clusters/" + ($t.namespace | @uri) + "/" + ($n | @uri) + "?ask="

@@ -23,10 +23,16 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     layout: vertical
+    typedConfirmation:
+      prompt: Type the cluster name to confirm
+      promptKey: app.clusters.retire.confirm-prompt
+      text: cluster
     title: Retire cluster
     titleKey: app.clusters.retire.title
     submitActionId: retire
-    schema: {}
+    schema:
+      type: object
+      properties: {}
     buttonConfig:
       primary:
         label: Retire cluster
@@ -51,12 +57,10 @@ spec:
     {{/* A notice with `paragraphs` (catalog messages) drops its plain `description` lines; the RA keeps both so a reader of the RA sees the English. */}}
     - forPath: notices
       expression: '${ [ (.retire.notices // [])[] | if has("paragraphs") then del(.description) else . end ] }'
-    - forPath: schema
-      expression: '${ .retire.schema // { type: "object", properties: {} } }'
     - forPath: submitDisabled
       expression: '${ (.retire.blocked == false | not) }'
-    - forPath: fieldHelp
-      expression: '${ if (.retire.blocked == false | not) then [] else [ { name: "confirm", text: ("Type " + .name + " exactly, as shown, to enable Retire cluster."), textKey: "app.clusters.retire.confirm-help", textParams: { name: .name } } ] end }'
+    - forPath: typedConfirmation
+      expression: '${ { prompt: "Type the cluster name to confirm", promptKey: "app.clusters.retire.confirm-prompt", text: .name } }'
     - forPath: actions.rest[0].payload
       expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
     - forPath: actions.rest[0].confirmation

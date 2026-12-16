@@ -606,7 +606,6 @@ def check_retire_vs_projected_credentials(chart):
            ['krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)', 'krateo-system/pull-b (used by blueprint krateo-system/gamma)',
             'Move or delete these blueprints first, then retire.'])
     expect(f, 'live: no "as of the last check", the cluster is reachable', 'last check' in json.dumps(d), False)
-    expect(f, 'live: no field to type into', r['schema'], {'type': 'object', 'properties': {}})
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex(name='prod-eu'), 'retire form (live copies)')
     expect(f, 'live: the primary is disabled', form['submitDisabled'], True)
     expect(f, 'live: the empty-cluster "Retiring removes it" notice is not shown', [n['title'] for n in r['notices'] if 'no blueprints' in n['title']], [])
@@ -646,7 +645,6 @@ def check_retire_vs_projected_credentials(chart):
     r = out['retire']
     expect(f, 'abandoned: said plainly, with the reason, and not blocked', (r['blocked'], r['notices'][0]['title'], 'Reason given: the cluster is gone for good' in r['notices'][0]['description'][0]),
            (False, 'Credential copies were left on the cluster on purpose', True))
-    expect(f, 'abandoned: the typed-name field is still there', r['schema'].get('required'), ['confirm'])
     t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsAbandoned', abandon='')]
     out, _ = run(chart, t, [], {}, name='prod-eu')
     expect(f, 'abandoned with no reason given: still said, no empty "Reason given"', 'Reason given' in json.dumps(out['retire']['notices']), False)
@@ -817,11 +815,10 @@ def check_retire_in_use(chart):
             lines(r['notices'][0])[2],
             'This is what your role can see; it may not list everything.'])
     expect(f, 'compositions line names a count and names', lines(r['notices'][0])[2].startswith('4 compositions: '), True)
-    expect(f, 'in use: no field to type into', r['schema'], {'type': 'object', 'properties': {}})
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex(), 'retire form (in use)')
     expect(f, 'form: the primary is disabled, and says Retire cluster', (form['submitDisabled'], form['buttonConfig']['primary']['label']), (True, 'Retire cluster'))
     expect(f, 'form: the notice is the impact', [n['title'] for n in form['notices']], ['prod-us is still in use'])
-    expect(f, 'form: no help for a field that is not there', form['fieldHelp'], [])
+    expect(f, 'form: while Retire is refused the primary is disabled whatever is typed', form['submitDisabled'], True)
     expect(f, 'form: the title is a message with the name', (form['titleKey'], form['titleParams']), ('app.clusters.retire.title', {'name': 'prod-us'}))
     # Even a Down cluster with blueprints but no compositions is in use.
     out, _ = run(chart, targets, [cd('only-bp', 'prod-us', 'Down', kind='Api')], {})
@@ -841,22 +838,11 @@ def check_retire_empty(chart):
     expect(f, 'an info notice, and the Secret is left alone', [(n['type'], n['title']) for n in r['notices']],
            [('info', 'edge-milan has no blueprints and no compositions you can see')])
     expect(f, 'it says the Secret is not touched', 'The kubeconfig Secret team-payments/milan-kc is not touched.' in r['notices'][0]['description'][0], True)
-    pat = r['schema']['properties']['confirm']['pattern']
-    expect(f, 'the field is required, and typed', (r['schema']['required'], r['schema']['properties']['confirm']['title']),
-           (['confirm'], 'Type the cluster name to confirm'))
-    expect(f, 'the pattern matches the name and no other', (bool(re.fullmatch(pat, 'edge-milan')), bool(re.fullmatch(pat, 'edge-milan2')),
-                                                          bool(re.fullmatch(pat, 'xedge-milan')), bool(re.fullmatch(pat, '')), bool(re.fullmatch(pat, 'edge milan'))),
-           (True, False, False, False, False))
-    # A dot is a dot.
-    t2 = [target('prod.eu', 'Healthy', 'v1.36.0', probed_ago=60)]
-    out2, _ = run(chart, t2, [], {}, name='prod.eu')
-    pat2 = out2['retire']['schema']['properties']['confirm']['pattern']
-    expect(f, 'a dot in the name is literal in the pattern', (bool(re.fullmatch(pat2, 'prod.eu')), bool(re.fullmatch(pat2, 'prodxeu'))), (True, False))
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex('team-payments', 'edge-milan'), 'retire form (empty)')
-    expect(f, 'form: enabled, with the field and its help', (form['submitDisabled'], form['schema']['required'],
-                                                            [h['name'] for h in form['fieldHelp']]), (False, ['confirm'], ['confirm']))
-    expect(f, 'form: the help says to type the name, as a message with the name', (form['fieldHelp'][0]['text'], form['fieldHelp'][0]['textKey'], form['fieldHelp'][0]['textParams']),
-           ('Type edge-milan exactly, as shown, to enable Retire cluster.', 'app.clusters.retire.confirm-help', {'name': 'edge-milan'}))
+    expect(f, 'form: enabled, and the typed name is the Form\'s own typedConfirmation', (form['submitDisabled'], form['typedConfirmation']),
+           (False, {'prompt': 'Type the cluster name to confirm', 'promptKey': 'app.clusters.retire.confirm-prompt', 'text': 'edge-milan'}))
+    out2, _ = run(chart, [target('prod.eu', 'Healthy', 'v1.36.0', probed_ago=60)], [], {}, name='prod.eu')
+    expect(f, 'a dot in the name is compared as typed', widget_data(chart, 'Form', 'cluster-detail-retire-form', out2, ex(name='prod.eu'), 'retire form (dot)')['typedConfirmation']['text'], 'prod.eu')
     act = form['actions']['rest'][0]
     expect(f, 'the submit is one rest action that navigates to /clusters on success', (act['id'], act['resourceRefId'], act['onSuccessNavigateTo']),
            ('retire', 'delete-target', '/clusters'))

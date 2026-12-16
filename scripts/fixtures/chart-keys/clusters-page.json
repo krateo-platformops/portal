@@ -6,8 +6,8 @@
       "app.clusters.retire.confirm-title",
       "app.clusters.retire.submit"
     ],
-    "Form/cluster-detail-retire-form fieldHelp": [
-      "app.clusters.retire.confirm-help"
+    "Form/cluster-detail-retire-form typedConfirmation": [
+      "app.clusters.retire.confirm-prompt"
     ],
     "RESTAction/cluster-detail": [
       "app.clusters.alert.affected",
@@ -93,7 +93,6 @@
       "app.clusters.prereq.unmet-cred-refused",
       "app.clusters.prereq.unmet-cred-unusable",
       "app.clusters.prereq.unmet-version",
-      "app.clusters.retire.confirm-prompt",
       "app.clusters.retire.copies-abandoned",
       "app.clusters.retire.copies-abandoned-keep",
       "app.clusters.retire.copies-abandoned-title",
@@ -254,7 +253,8 @@
       "buttonConfig.primary.label": "app.clusters.retire.submit",
       "title": [
         "app.clusters.retire.title"
-      ]
+      ],
+      "typedConfirmation.prompt": "app.clusters.retire.confirm-prompt"
     },
     "Form/register-cluster": {
       "actions.rest[0].successMessage": "app.clusters.register.success",
