@@ -69,6 +69,9 @@ def check(docs, derived, nsderived):
     f += check_rules(cr, 'ClusterRole') + check_rules(nr, 'Role')
     if any(r['resources'] == ['configmaps'] or 'deployments' in r['resources'] for r in cr):
         f.append('ConfigMap/Deployment writes belong in the krateo-system Role, never the ClusterRole')
+    for rules, what in ((cr, 'ClusterRole'), (nr, 'Role')):
+        if any(set(r['resources']) & {'jobs', 'cronjobs', 'pods', 'statefulsets', 'daemonsets', 'replicasets'} and set(r['verbs']) & {'create', 'patch', 'update', 'delete'} for r in rules):
+            f.append(f'{what}: no rule of this chart may give create, patch, update or delete on jobs, cronjobs, pods, statefulsets, daemonsets or replicasets')
     if cr != aw.rules(derived):
         f.append('ClusterRole rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
@@ -111,12 +114,15 @@ def check_exemptions(writes):
     import copy
     f = []
     page = ar.render('access-requests-page')
-    for table, item, plural in (('access-requests-waiting', 'decide-access-request', 'accessrequests'),
-                                ('agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
+    for kind, table, item, plural in (('Button', 'access-request-review-approve', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-new-trial', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-standard', 'decide-access-request', 'accessrequests'),
+                                      ('Button', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Table', 'agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
         label = f'{table}: '
         if ('identity.krateo.io', plural) in writes:
             f.append(f'{label}the exempt decision write (patch identity.krateo.io/{plural}) is derived into the admins-write role')
-        w = next(d for d in page if d['kind'] == 'Table' and d['metadata']['name'] == table)
+        w = next(d for d in page if d['kind'] == kind and d['metadata']['name'] == table)
         ids = [i['id'] for i in aw._items(w)]
         if ids != [item] or aw.exemption_of(w, ids)[0] != {item} or aw.exemption_of(w, ids)[2]:
             f.append(f'{label}the page chart\'s exemption is not honoured as declared: items={ids}')
