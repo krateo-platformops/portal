@@ -23,10 +23,11 @@ spec:
     bordered: false
     size: small
     items: []
+  {{/* A row without a value is not shown (the UID is empty when the blueprint could not be read). */}}
   {{/* Created renders as the compact relative age the compositions table uses (Descriptions */}}
   {{/* items have no `format: relative` → derived server-side via `now`; date fallback past ~60d). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Namespace", labelKey: "app.common.blast-radius.fact.namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] }'
+      expression: '${ [ { label: "Namespace", labelKey: "app.common.blast-radius.fact.namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] | map(select(.value != "")) }'
   resourcesRefs:
     items: []
