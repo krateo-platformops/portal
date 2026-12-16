@@ -78,7 +78,7 @@ spec:
     - forPath: actions.rest[0].payload
       expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
     - forPath: actions.rest[0].confirmation
-      expression: '${ { title: ("Change the credentials for " + .name + "?"), message: "core-provider will build its client from the Secret you name, from the next probe on. The Secret is not read here, so a wrong name shows up as a diagnosis on this page.", okLabel: "Save credentials" } }'
+      expression: '${ { title: ("Change the credentials for " + .name + "?"), titleKey: "app.clusters.edit.confirm-title", titleParams: { name: .name }, message: "core-provider will build its client from the Secret you name, from the next probe on. The Secret is not read here, so a wrong name shows up as a diagnosis on this page.", messageKey: "app.clusters.edit.confirm-message", okLabel: "Save credentials", okLabelKey: "app.clusters.edit.save" } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
