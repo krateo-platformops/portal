@@ -352,7 +352,7 @@ spec:
         "registry-{{ $kind }}-" + string(object.metadata.name) + "-" + string(object.metadata.generation) + "-" + string(object.metadata.uid).substring(0, 8)
     - name: exists
       expression: >-
-        resource.List("batch/v1", "jobs", "{{ $ns }}").items.exists(j, j.metadata.name == variables.jobname)
+        dyn(resource.List("batch/v1", "jobs", "{{ $ns }}").items).exists(j, j.metadata.name == variables.jobname)
     - name: job
       expression: >-
         variables.exists ? [] : [
