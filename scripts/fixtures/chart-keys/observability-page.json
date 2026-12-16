@@ -142,6 +142,7 @@
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.traces-chip.all",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
           "app.observability.traces-state-tag.unset",
@@ -727,6 +728,7 @@
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.traces-chip.all",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
           "app.observability.traces-state-tag.unset",

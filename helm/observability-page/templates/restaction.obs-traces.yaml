@@ -105,9 +105,9 @@ spec:
         matched: ($rows | length),
         more: (if ($rows | length) > 24 then ($rows | length) - 24 else 0 end),
         view: (if $tableView then "table" else "" end),
-        stats: (([ { title: "Errors", value: $errors, caption: "spans with StatusCode Error", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
+        stats: (([ { title: "Errors", value: $errors, caption: "spans that failed", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
                   { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), captionKey: (if ($svcN | length) > 0 then "app.observability.traces-tile.services-top" else null end), captionParams: { service: (($svcN[0].name) // "") }, tone: "services", route: "" },
-                  { title: "Users", value: $users, caption: "with a jwt.sub (AI calls)", tone: "users", route: "" } ]
+                  { title: "Users", value: $users, caption: "who made AI calls", tone: "users", route: "" } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                       elif ($rejected | length) > 0 then { title, value: "", caption: "a filter was refused", tone: "unread", route: "" }
                       else . + { value: (.value | tostring) } end)
@@ -117,9 +117,16 @@ spec:
         cards: [ $rows[0:24][] | (.status | traceStatusTag) as $st
                  | { span: (if .span == "" then "—" else .span end), tone: (if .status == "" then "Unset" else .status end), stateLabel: $st.label, label: $st.label, labelKey: ({ "Error": "app.observability.traces-state-tag.error", "OK": "app.observability.traces-state-tag.ok", "Unset": "app.observability.traces-state-tag.unset" }[$st.label]),
                      service: (if .service == "" then "—" else .service end),
-                     foot: ((.tsMs | traceUtc) + " UTC · " + (.durationNs | traceDuration)),
+                     foot: ("{moment:" + ((.tsMs / 1000 | floor) | todate) + "} · " + (.durationNs | traceDuration)),
                      description: ((if .user != "" then "User " + .user + " · " else "" end) + "trace " + (.traceId | traceShort)),
                      traceId } ],
+        chips: (((.traceStatus // "") | tostring) as $sel
+                | [ { key: "", label: "All", labelKey: "app.observability.traces-chip.all", n: ($read | length) },
+                    { key: "Error", label: "Error", labelKey: "app.observability.traces-state-tag.error", n: ($read | map(select(.status == "Error")) | length) },
+                    { key: "Ok", label: "OK", labelKey: "app.observability.traces-state-tag.ok", n: ($read | map(select(.status == "Ok")) | length) },
+                    { key: "Unset", label: "No status", labelKey: "app.observability.traces-state-tag.unset", n: ($read | map(select(.status != "Ok" and .status != "Error")) | length) } ]
+                | map(. as $c | { label, labelKey, active: ($c.key == $sel), route: ($x | tracesRoute({ traceStatus: $c.key })) }
+                      + (if $unread or ($sel != "" and $c.key != $sel) then {} else { count: $c.n } end))),
         byStatus: (if $unread then [] else [ { status: "Error", count: $errors }, { status: "OK", count: ($rows | map(select(.status == "Ok")) | length) },
                                              { status: "Unset", count: ($rows | map(select(.status != "Ok" and .status != "Error")) | length) } ] | map(select(.count > 0)) end),
         byService: (if $unread then [] else ($svcN[0:8] | (.[0].n // 1) as $max

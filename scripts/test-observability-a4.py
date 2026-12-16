@@ -494,10 +494,10 @@ def digest(c, extras=None, rows=DIGEST, tot=TOT):
 
 def check_telemetry(c, on):
     f = []
-    expect(f, 'the tab', static_items(on, 'Col', 'obs-tab-telemetry'), ['obs-sec-logs-desc', 'obs-tel-stats', 'obs-tel-main'])
+    expect(f, 'the tab', static_items(on, 'Col', 'obs-tab-telemetry'), ['obs-sec-logs-desc', 'obs-tel-stats', 'obs-tel-main', 'obs-tel-side'])
     row = c.get('Row', 'obs-tel-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-errors-card', 16, 24), ('obs-tel-side', 8, 24)])
+    expect(f, 'the list over the full width', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-errors-card', 24, 24)])
     out = digest(c, {'range': '7d'})
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Distinct problems', '15', 'grouped by service and message', 'error'),
@@ -537,9 +537,9 @@ def check_telemetry(c, on):
     expect(f, 'a group with no service: named so, inert', (cards['dataSource'][3]['title'], cards['dataSource'][3]['route']), ('unknown service', ''))
     expect(f, 'errors by service', [(s['name'], s['count'], s['percent']) for s in out['byService']],
            [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30), ('unknown service', '5 lines', 3)])
-    expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-tel-usage'])
+    expect(f, 'the side', items(c, 'Row', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-tel-usage'])
     clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
-    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Flex', 'obs-tel-side', clean)),
+    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Row', 'obs-tel-side', clean)),
            ('No error was logged in the last 24 hours.', ['obs-tel-usage']))
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
@@ -687,16 +687,16 @@ def spans(c, extras=None, rows=None):
 
 def check_traces(c):
     f = []
-    expect(f, 'the tab', static_items(c, 'Col', 'obs-tab-traces'), ['obs-sec-traces-desc', 'obs-traces-filters', 'obs-traces-stats', 'obs-traces-main'])
+    expect(f, 'the tab', static_items(c, 'Col', 'obs-tab-traces'), ['obs-sec-traces-desc', 'obs-traces-filters', 'obs-traces-stats', 'obs-traces-main', 'obs-traces-side'])
     expect(f, 'the filter bar: service, user, the hidden note (the range is the page\'s, the status chips the card\'s)',
            static_items(c, 'Flex', 'obs-traces-filters'), ['obs-traces-service-group', 'obs-traces-user-group', 'obs-traces-hidden-note'])
     row = c.get('Row', 'obs-traces-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-traces-list-card', 16, 24), ('obs-traces-side', 8, 24)])
+    expect(f, 'the list over the full width', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-traces-list-card', 24, 24)])
     out = spans(c)
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Errors', '1', 'spans with StatusCode Error', 'error'),
-            ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'with a jwt.sub (AI calls)', 'users')])
+           [('Errors', '1', 'spans that failed', 'error'),
+            ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'who made AI calls', 'users')])
     tpl = wd(c, 'Listy', 'obs-traces-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-traces-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
@@ -726,10 +726,10 @@ def check_traces(c):
     cards = wd(c, 'Listy', 'obs-traces-cards', out)
     first = cards['dataSource'][3]
     expect(f, 'a span card', (first['span'], first['stateLabel'], first['tone'], first['service'], first['foot'], first['description']),
-           ('GET /call restactions/obs-log-stream', 'Error', 'Error', 'snowplow', '2026-11-08 20:50:12.118 UTC · 1.94 s',
+           ('GET /call restactions/obs-log-stream', 'Error', 'Error', 'snowplow', '{moment:2026-11-08T20:50:12Z} · 1.94 s',
             'User cyberjoker · trace 2a88…c3f0'))
     expect(f, 'a card opens the trace', cards['itemTemplate']['navigateTo'], '/observability/traces/{traceId}')
-    expect(f, 'the side', items(c, 'Flex', 'obs-traces-side', out), ['obs-traces-by-status-card', 'obs-traces-by-service-card', 'obs-traces-slowest-card'])
+    expect(f, 'the side', items(c, 'Row', 'obs-traces-side', out), ['obs-traces-by-status-card', 'obs-traces-by-service-card', 'obs-traces-slowest-card'])
     expect(f, 'by service: a row sets the Service filter', [(s['name'], s['count'], s['tone'], s['route']) for s in out['byService']],
            [('agentgateway', '3', 'ok', '/observability?range=24h&traceService=agentgateway&tab=Traces'),
             ('snowplow', '3 · 1 in error', 'bad', '/observability?range=24h&traceService=snowplow&tab=Traces')])
@@ -737,10 +737,10 @@ def check_traces(c):
            [('11.2 s', '71b5'), ('5.81 s', '4f1c')])
     q = spans(c, {'q': ' CYBERJOKER '})
     expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][0]['value']),
-           (['2a88'], 'spans with StatusCode Error', '1'))
+           (['2a88'], 'spans that failed', '1'))
     expect(f, 'the routes keep it', ('viewChips' in q, q['byService'][0]['route']),
            (False, '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
-    st = wd(c, 'Listy', 'obs-traces-status-chips', {}, {'q': 'x', 'view': 'table'})['dataSource']
+    st = wd(c, 'Listy', 'obs-traces-status-chips', spans(c, {'q': 'x', 'view': 'table'}), {'q': 'x', 'view': 'table'})['dataSource']
     expect(f, 'the status chips keep the search and the view', st[1]['route'], '/observability?range=24h&traceStatus=Error&q=x&view=table&tab=Traces')
     none = spans(c, {'q': 'zzz'})
     expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-traces-empty', none)['text'], 'No span matches "zzz".')
@@ -838,7 +838,7 @@ def check_state_tiles(c, on):
            '/observability?range=6h&componentStatus=notready&q=x&view=table&tab=Components')
     expect(f, 'Components, a failed read: no tile routes', {s['route'] for s in comps(c, kc, deps=None)['stats']}, {''})
     # Traces (?traceStatus=): Errors is the Error chip; spans, services, users are metrics
-    st = wd(c, 'Listy', 'obs-traces-status-chips', {}, kx)['dataSource']
+    st = wd(c, 'Listy', 'obs-traces-status-chips', spans(c, kx), kx)['dataSource']
     expect(f, 'Traces: Errors opens the Error chip, q, view and range kept; the rest are metrics',
            [(s['title'], s['route']) for s in spans(c, kx)['stats']],
            [('Errors', st[1]['route']), ('Services', ''), ('Users', '')])
