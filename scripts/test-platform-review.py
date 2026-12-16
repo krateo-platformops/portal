@@ -348,11 +348,11 @@ def check_list_groups_by_finding_newest_first(chart):
            [(cells(r)['phase']['stringValue'], cells(r)['phase']['stringValueKey'], cells(r)['kind']['stringValueKey']) for r in ds][:1],
            [(cells(ds[0])['phase']['stringValue'], 'app.reviews.proposal-state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
              cells(ds[0])['kind']['stringValueKey'])])
-    expect(f, 'a truncated Proposal title and Evidence sources carry the full text as a tooltip (keyboard reachable)',
-           all(cells(r)['sources']['tooltip'] == cells(r)['sources']['stringValue'] and cells(r)['title']['tooltip'] == cells(r)['title']['stringValue'] for r in ds), True)
-    sup_cells = [cells(r)['superseded'] for r in ds]
-    expect(f, 'Superseded: a count is keyed with its number, none carries no key',
-           all((c2['stringValueKey'], c2['stringValueParams']['count']) == ('app.reviews.superseded.earlier', int(c2['stringValue'].split()[0])) if c2['stringValue'] != '—' else c2['stringValueKey'] == '' for c2 in sup_cells), True)
+    expect(f, 'a truncated Proposal title carries the full text as a tooltip (keyboard reachable)',
+           all(cells(r)['title']['tooltip'] == cells(r)['title']['stringValue'] for r in ds), True)
+    # Five columns, so the table fits the list card beside the side panels; the rest is on the cards and the proposal's page.
+    expect(f, 'the full table has the five columns that fit its card', [c['valueKey'] for c in w['platform-proposals']['columns']],
+           ['title', 'kind', 'checks', 'phase', 'created'])
     expect(f, 'header counter', w['reviews-page-header']['counter'], 4)
     expect(f, 'the superseded line is one keyed message with both counts as plural values', (w['reviews-superseded']['textKey'], w['reviews-superseded']['textParams']),
            ('app.reviews.superseded.line', {'superseded': 2, 'inView': 'no', 'refused': 1, 'both': 'yes'}))

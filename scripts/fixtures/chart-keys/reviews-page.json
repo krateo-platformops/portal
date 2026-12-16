@@ -112,9 +112,6 @@
       "app.reviews.run-phase.partially-completed",
       "app.reviews.run-phase.pending",
       "app.reviews.run-phase.running"
-    ],
-    "Table/platform-proposals dataSource": [
-      "app.reviews.superseded.earlier"
     ]
   },
   "fields": {
@@ -384,14 +381,10 @@
     },
     "Table/platform-proposals": {
       "columns[0].title": "app.reviews.columns.proposal",
-      "columns[1].title": "app.reviews.columns.subject",
-      "columns[2].title": "app.reviews.columns.kind",
-      "columns[3].title": "app.reviews.columns.evidence-sources",
-      "columns[4].title": "app.reviews.columns.checks",
-      "columns[5].title": "app.reviews.columns.status",
-      "columns[6].title": "app.reviews.columns.superseded",
-      "columns[7].title": "app.reviews.columns.proposed",
-      "columns[8].title": "app.reviews.columns.proposed-target"
+      "columns[1].title": "app.reviews.columns.kind",
+      "columns[2].title": "app.reviews.columns.checks",
+      "columns[3].title": "app.reviews.columns.status",
+      "columns[4].title": "app.reviews.columns.proposed"
     },
     "Table/review-proposal-earlier-table": {
       "columns[0].title": "app.reviews.columns.proposal",
