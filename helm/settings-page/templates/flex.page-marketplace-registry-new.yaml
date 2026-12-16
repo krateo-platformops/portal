@@ -115,7 +115,7 @@ spec:
           maxLength: 30
         registry:
           type: object
-          title: Registry
+          title: Address and credentials
           titleKey: app.settings.registries.section-registry
           required: [url]
           properties:
