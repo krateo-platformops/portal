@@ -209,13 +209,13 @@ def check_admins_words_follow_the_cluster():
     expect(f, 'the state from the bindings: bound; not bound (wrong role, wrong subject, a Role); empty list; denied; odd shape', [c[1]['state'] for c in cases],
            ['bound', 'notBound', 'notBound', 'unread', 'unread'])
     want = {
-        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'admins: full cluster administrator',
+        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Administrator (admins)',
                   'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description'),
         'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
-                     'admins: not full administrator', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
-                     'app.settings.user-fields.group-option-admins-scoped', 'app.settings.user-fields.group-description-scoped'),
-        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'admins: administrator access', 'app.settings.user-create.admin-confirm-title-platform',
-                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-unknown', 'app.settings.user-fields.group-description-unknown')}
+                     'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
+                     'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-scoped'),
+        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform',
+                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-unknown')}
     for state, out in (cases[0], cases[1], cases[3]):
         w = form_for(out)['spec']['widgetData']
         c = {a['id']: a for a in w['actions']['rest']}['submit-admin']['confirmation']
@@ -223,9 +223,9 @@ def check_admins_words_follow_the_cluster():
         g = w['schema']['properties']['group']
         t, m, o, tk, mk, ok, hk = want[state]
         expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
-        expect(f, f'{state}: the option label and its key', (opt['label'], opt['labelKey']), (o, ok))
+        expect(f, f'{state}: the option reads the same in every state (the qualifier is in the help and the dialog)', (opt['label'], opt['labelKey']), (o, ok))
         expect(f, f'{state}: the Group help follows, and claims cluster-admin only when bound', (g['descriptionKey'], ('cluster-admin' in g['description'])), (hk, state == 'bound'))
-        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster administrator' in o), (state == 'bound', state == 'bound'))
+        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster' in o), (state == 'bound', False))
     return f
 
 

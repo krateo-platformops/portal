@@ -9,7 +9,6 @@
     "Button/registry-save actions.rest[0].successMessage",
     "Form/settings-user-create actions.rest[1].confirmation.message",
     "Form/settings-user-create actions.rest[1].confirmation.title",
-    "Form/settings-user-create optionLabels[0].options[2].label",
     "Form/settings-user-create schema.properties.group.description",
     "Paragraph/registry-test-listed text",
     "Paragraph/settings-marketplace-fetching-note text"
@@ -66,10 +65,7 @@
       "app.settings.user-create.admin-confirm-title-platform",
       "app.settings.user-fields.group-description",
       "app.settings.user-fields.group-description-scoped",
-      "app.settings.user-fields.group-description-unknown",
-      "app.settings.user-fields.group-option-admins",
-      "app.settings.user-fields.group-option-admins-scoped",
-      "app.settings.user-fields.group-option-admins-unknown"
+      "app.settings.user-fields.group-description-unknown"
     ],
     "Table/marketplace-registries dataSource": [
       "app.settings.registries.listed-of",
@@ -297,7 +293,7 @@
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
       "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
       "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
-      "optionLabels[0].options[2].label": [],
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
       "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",
       "schema.properties.avatarURL.title": "app.settings.user-fields.avatar-title",
       "schema.properties.displayName.description": "app.settings.user-fields.display-name-description",
