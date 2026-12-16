@@ -204,7 +204,9 @@ h = head(BP + [dict(BP[0], name='x', createNs='beta')])
 check('several namespaces: all named', (h['subtitleKey'], h['subtitleParams']['namespaces']), ('app.dashboard.first-visit.subtitle-nss', 'alex, beta'))
 check('none: it says nothing about a namespace, never a guess', (head([])['subtitleKey'], head([])['subtitleParams']['namespace']), ('app.dashboard.first-visit.subtitle', ''))
 check('the header\'s Ask Agentiko is secondary, so Create composition is the one primary', named('Button', 'dashboard-ask-agentiko')['spec']['widgetData']['type'], 'default')
-check('the header offers Ask Agentiko and Create composition', [i['resourceRefId'] for i in named('PageHeader', 'dashboard-first-visit-header')['spec']['widgetData']['items']], ['dashboard-ask-agentiko', 'new-composition'])
+ids = lambda hh: [i['resourceRefId'] for i in hh['items']]  # noqa: E731
+check('the header offers Ask Agentiko and Create composition', ids(head(BP)), ['dashboard-ask-agentiko', 'new-composition'])
+check('with no blueprint to create from, Create composition is left out (it would lead nowhere)', ids(head([])), ['dashboard-ask-agentiko'])
 
 empty = lambda **d: resolved('Result', 'dashboard-first-visit-empty-result', d)  # noqa: E731
 check('nothing shared: says so', (empty(none=True)['titleKey'], empty(none=True)['subTitleKey']), ('app.dashboard.first-visit.none-title', 'app.dashboard.first-visit.none-text'))
