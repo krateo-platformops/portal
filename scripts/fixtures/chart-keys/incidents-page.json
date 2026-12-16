@@ -29,8 +29,7 @@
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
       "app.incidents.severity.low",
-      "app.incidents.severity.medium",
-      "app.incidents.severity.unset"
+      "app.incidents.severity.medium"
     ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
