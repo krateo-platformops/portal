@@ -123,7 +123,7 @@ def main():
     check('Cancel is still a Cancel with a static fallback', form['spec']['widgetData']['buttonConfig']['secondary']['navigateTo'], '/blueprints')
     create = docs[('Button', 'blueprint-detail-create')]
     path = jq(expr(create, 'actions'), {'namespace': 'krateo-system', 'name': 'shop'})['navigate'][0]['path']
-    check('the blueprint page Create names itself', path, '/blueprints/krateo-system/shop/new?from=%2Fblueprints%2Fkrateo-system%2Fshop')
+    check('the blueprint page Create names itself', path, '/compositions/new/krateo-system/shop?from=%2Fblueprints%2Fkrateo-system%2Fshop')
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
