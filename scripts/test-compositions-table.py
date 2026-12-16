@@ -136,7 +136,7 @@ row = {
 rows = jq(source, {'filtered': [row], 'list': [row]})
 # `route` is the one cell that is not a column: the row's complete page route, which rowNavigateTo uses verbatim.
 # The row-menu data rides in hidden cells (no column): the owner blueprint and the write target of Pause and Resume.
-HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canResume']
+HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume']
 cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN]
 check('cells match columns in order', cells, columns)
 check('the row menu\'s data is the hidden cells after them', [c['valueKey'] for c in rows[0] if c['valueKey'] in HIDDEN], HIDDEN)
@@ -158,44 +158,43 @@ def pills(conditions, rail='healthy'):
     one = dict(row, conditions=conditions, railState=rail)
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
     cell = next(c for c in got if c['valueKey'] == 'status')
-    tag = next(c for c in got if c['valueKey'] == 'reconcile')
-    return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])], (tag['stringValue'], tag['color'])
+    return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])]
 
 
 PAUSED = [{'reason': 'ReconcilePaused', 'status': 'True', 'type': 'Ready'},
           {'reason': 'ReconcilePaused', 'status': 'False', 'type': 'Synced'}]
 check('paused reads as one Paused pill, not Ready beside NotSynced', pills(PAUSED, 'paused'),
-      ([('Paused', 'gray')], ('Paused', 'gray')))
+      [('Paused', 'gray')])
 # The person paused it: whatever the Synced condition says beside it is not an error, so one grey Paused pill.
 check('a paused row is one grey Paused pill even when Synced carries another reason',
       pills([{'reason': 'ReconcilePaused', 'status': 'Unknown', 'type': 'Ready'}, {'reason': 'Unsynced', 'status': 'False', 'type': 'Synced'}], 'paused'),
-      ([('Paused', 'gray')], ('Paused', 'gray')))
+      [('Paused', 'gray')])
 check('gracefully paused reads the same', pills([{'reason': 'ReconcileGracefullyPaused', 'status': 'True', 'type': 'Ready'},
       {'reason': 'ReconcileGracefullyPaused', 'status': 'False', 'type': 'Synced'}], 'paused'),
-      ([('Paused', 'gray')], ('Paused', 'gray')))
+      [('Paused', 'gray')])
 check('creating is amber, and Synced keeps its own pill',
       pills([{'reason': 'Creating', 'status': 'False', 'type': 'Ready'},
              {'reason': 'ReconcileSuccess', 'status': 'True', 'type': 'Synced'}], 'pending'),
-      ([('Creating', 'orange'), ('Synced', 'green')], ('Pending', 'orange')))
+      [('Creating', 'orange'), ('Synced', 'green')])
 check('a pending helm operation is an amber Pending, not NotReady',
       pills([{'reason': 'PendingHelmOperation', 'status': 'False', 'type': 'Ready'},
              {'reason': 'ReconcileSuccess', 'status': 'True', 'type': 'Synced'}], 'pending'),
-      ([('Pending', 'orange'), ('Synced', 'green')], ('Pending', 'orange')))
+      [('Pending', 'orange'), ('Synced', 'green')])
 check('a helm operation in progress is an amber Pending',
       pills([{'reason': 'HelmOperationInProgress', 'status': 'False', 'type': 'Ready'}], 'pending'),
-      ([('Pending', 'orange')], ('Pending', 'orange')))
+      [('Pending', 'orange')])
 check('deleting is an amber Deleting',
       pills([{'reason': 'Deleting', 'status': 'False', 'type': 'Ready'}], 'pending'),
-      ([('Deleting', 'orange')], ('Pending', 'orange')))
+      [('Deleting', 'orange')])
 check('unavailable is still NotReady',
       pills([{'reason': 'Unavailable', 'status': 'False', 'type': 'Ready'}], 'failed'),
-      ([('NotReady', 'red')], ('Failed', 'red')))
+      [('NotReady', 'red')])
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
-      ([('ReadyUnknown', 'gray')], ('Pending', 'orange')))
+      [('ReadyUnknown', 'gray')])
 check('children forbidden reads Failed, red, in the reconcile tag',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
-      ([('ReadyUnknown', 'gray')], ('Failed', 'red')))
+      [('ReadyUnknown', 'gray')])
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
@@ -208,9 +207,8 @@ def cluster_cells(**kw):
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
     cell = next(c for c in got if c['valueKey'] == 'cluster')
     status = next(c for c in got if c['valueKey'] == 'status')
-    tag = next(c for c in got if c['valueKey'] == 'reconcile')
     return ((cell['kind'], cell['stringValue'], cell.get('color')),
-            [(p['type'], p['color']) for p in json.loads(status['stringValue'])], (tag['stringValue'], tag['color']))
+            [(p['type'], p['color']) for p in json.loads(status['stringValue'])])
 
 
 check('hub: plain text', cluster_cells(cluster='This platform', clusterHub=True, clusterConn='', clusterDown=False)[0],
@@ -222,15 +220,15 @@ check('Unknown connection: a gray Tag', cluster_cells(cluster='edge', clusterHub
 check('no cluster known: blank text', cluster_cells(cluster='', clusterHub=False, clusterConn='', clusterDown=False)[0],
       ('jsonSchemaType', '', None))
 check('rows from before the field: blank text, never a crash', cluster_cells()[0], ('jsonSchemaType', '', None))
-check('Down cluster: a red Tag, Status one gray Unknown pill, Reconcile Unknown',
+check('Down cluster: a red Tag, Status one gray Unknown pill',
       cluster_cells(cluster='prod-us', clusterHub=False, clusterConn='Down', clusterDown=True, clusterTone='red', statusUntrusted=True, railState='unknown', state='unknown'),
-      (('tag', 'prod-us', 'red'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+      (('tag', 'prod-us', 'red'), [('Unknown', 'gray')]))
 # The composition's own placement (core-provider 2.13.155): the tag names the label, its colour is the tone, and a
 # status that is not a current reading (statusUntrusted) is one gray Unknown pill, with or without a Down cluster.
 check('a problem placement: an orange Tag naming it, Status one gray Unknown pill',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='orange', statusUntrusted=True,
                     placeShow=True, placeLabel='Blueprint not on cluster', railState='unknown', state='unknown'),
-      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')], ('Unknown', 'gray')))
+      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')]))
 check('a state with no copy of its own: a gray Tag naming the state, the conditions kept',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='gray', statusUntrusted=False,
                     placeShow=True, placeLabel='Pending')[0:2],

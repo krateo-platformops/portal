@@ -486,6 +486,15 @@ def check_cluster_placement():
     expect(f, 'the hub: "This platform", no connection', got['hub-web'], ('This platform', '', True, False))
     expect(f, 'a Healthy target, read in the CD namespace', got['eu-pay'], ('prod-eu', 'Healthy', False, False))
     expect(f, 'a Down target, not the Healthy prod-us of another namespace', got['us-ledger'], ('prod-us', 'Down', False, True))
+    # On an unreachable cluster the conditions are the last ones read: neither a Ready nor a Not ready is known. The card's tag says "cannot be
+    # assessed" for both, and the filter counts both under Unknown, so a card and its chip agree.
+    cards = {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
+    expect(f, 'unreachable cluster: Ready and Not ready both read cannot be assessed on the card, and Unknown in the filter',
+           [(cards[n]['stateKey'], cards[n]['tone']) for n in ('us-ledger', 'us-checkout')],
+           [('app.compositions.rollout.unknown', 'unknown')] * 2)
+    flags = {c['name']: (c['canPause'], c['canPauseDown']) for c in cards.values()}
+    expect(f, 'Pause on a reachable cluster is the plain one, on an unreachable cluster the one that says it waits for the cluster', (flags['eu-pay'], flags['us-ledger']), (('true', 'false'), ('false', 'true')))
+    expect(f, 'unreachable cluster: the table rows carry the same state', [r['rowState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
     expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
     expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
     expect(f, 'a composition with no CD label leaves it empty too', got['unlabelled'], ('', '', False, False))
@@ -529,13 +538,16 @@ def check_row_links():
            ([('open-blueprint', 'hasBlueprint')], '/blueprints/${blueprintNs}/${blueprintName}'))
     rest = {a['id']: a for a in cards['actions']['rest']}
     expect(f, 'the menu: Pause on a running row, Resume on a paused one', [(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions'] if a['actionId'] in rest],
-           [('pause', 'canPause'), ('resume', 'canResume')])
+           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume')])
     expect(f, 'each action patches the ROW\'s own object (target from the row\'s apiVersion, resource, name, ns), merge-patch, no declared ref',
            [(a['target'], a['headers'], a.get('resourceRefId')) for a in rest.values()],
-           [({'verb': 'PATCH', 'apiVersion': '${apiVersion}', 'resource': '${resource}', 'name': '${name}', 'namespace': '${ns}'}, ['Content-Type: application/merge-patch+json'], None)] * 2)
+           [({'verb': 'PATCH', 'apiVersion': '${apiVersion}', 'resource': '${resource}', 'name': '${name}', 'namespace': '${ns}'}, ['Content-Type: application/merge-patch+json'], None)] * 3)
     expect(f, 'Pause is confirmed and names the composition; Resume is not (as on the detail page)',
            ('confirmation' in rest['pause'], rest['pause']['confirmation']['titleParams'], 'confirmation' in rest['resume']), (True, {'name': '${name}'}, False))
-    expect(f, 'the annotation each one writes (the one the detail page writes)', [a['payload']['metadata']['annotations']['krateo.io/paused'] for a in rest.values()], ['true', 'false'])
+    expect(f, 'on an unreachable cluster Pause says it takes effect when the cluster is reachable again; every card button is the default type (no primary)',
+           (rest['pause-down']['confirmation']['messageKey'], [a.get('type') for a in cards['itemTemplate']['rowActions']]),
+           ('app.compositions.menu.pause-confirm-message-down', ['default'] * 5))
+    expect(f, 'the annotation each one writes (the one the detail page writes)', [a['payload']['metadata']['annotations']['krateo.io/paused'] for a in rest.values()], ['true', 'true', 'false'])
     return f
 
 
@@ -559,9 +571,9 @@ def check_server_sort():
     expect(f, 'the Status and Created columns carry the sortKey the page reads; no other does', {c['valueKey']: c['sortKey'] for c in tbl['columns'] if 'sortKey' in c}, {'status': 'status', 'age': 'created'})
     rows = tbl['dataSource']
     cells = {c['valueKey']: c.get('stringValue') for c in rows[0]} if rows else {}
-    expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 7)
+    expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 8)
     expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a['visibleWhenKey']) for a in tbl['rowActions'] if a['actionId'] != 'pin'],
-           [('pause', 'canPause'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint')])
+           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint')])
     return f
 
 

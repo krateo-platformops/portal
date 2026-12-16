@@ -199,7 +199,8 @@ spec:
     | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
         | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
             apiVersion: (.av // ""), resource: $pl,
-            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != ""),
+            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not)),
+            canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false)),
             canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };
     ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
@@ -212,7 +213,7 @@ spec:
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
         | $r2 + { clusterDown: (if $n.known then $n.down else $r2.clusterDown end), statusUntrusted: (if $n.known then $n.untrusted else $r2.clusterDown end), clusterTone: $tone, placeState: $n.state, placeLabel: $n.label, placeText: $n.text, placeShow: $n.show };
-      def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,
+      def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", rowState: "unknown", assessable: false,
           rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
                   reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status may be out of date.") end),
                   reasonKey: (if .placeShow then "" else "app.compositions.card.cluster-down-reason" end), reasonParams: { cluster: .cluster } } } else . end;
@@ -402,7 +403,7 @@ spec:
                                 coverage: (.coverage // "none" | if . == "" then "none" else . end) },
                   routeNs: .ns, routeName: .name, route: compRoute } + rowTarget
                   {{/* A Listy row action's visibleWhenKey is shown only on the STRING "true" (the table's cells are strings already), so the cards' flags are strings. */}}
-                  | . + { hasBlueprint: (.hasBlueprint | tostring), canPause: (.canPause | tostring), canResume: (.canResume | tostring) } ],
+                  | . + { hasBlueprint: (.hasBlueprint | tostring), canPause: (.canPause | tostring), canPauseDown: (.canPauseDown | tostring), canResume: (.canResume | tostring) } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]

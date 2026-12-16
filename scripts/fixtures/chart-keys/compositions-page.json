@@ -85,7 +85,6 @@
       "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table columns": [
-      "app.compositions.reconcile.title",
       "app.compositions.status.title",
       "app.compositions.table.column-cluster",
       "app.compositions.table.column-coverage",
@@ -96,14 +95,7 @@
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
-      "app.compositions.rollout.deleting",
       "app.compositions.rollout.not-ready",
-      "app.compositions.rollout.paused",
-      "app.compositions.rollout.pending",
-      "app.compositions.rollout.ready",
-      "app.compositions.rollout.ready-degraded",
-      "app.compositions.rollout.ready-drift",
-      "app.compositions.rollout.unknown",
       "app.compositions.table.owner-not-recorded"
     ]
   },
@@ -269,12 +261,17 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused",
-      "actions.rest[1].successMessage": "app.compositions.menu.resumed",
+      "actions.rest[1].confirmation.message": "app.compositions.menu.pause-confirm-message-down",
+      "actions.rest[1].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
+      "actions.rest[1].confirmation.title": "app.compositions.menu.pause-confirm-title",
+      "actions.rest[1].successMessage": "app.compositions.detail.paused",
+      "actions.rest[2].successMessage": "app.compositions.menu.resumed",
       "itemTemplate.cardCta": "app.compositions.cards.open",
       "itemTemplate.rowActions[0].label": "app.compositions.menu.pause",
-      "itemTemplate.rowActions[1].label": "app.compositions.menu.resume",
-      "itemTemplate.rowActions[2].label": "app.compositions.menu.open-blueprint",
-      "itemTemplate.rowActions[3].label": "app.compositions.menu.pin"
+      "itemTemplate.rowActions[1].label": "app.compositions.menu.pause",
+      "itemTemplate.rowActions[2].label": "app.compositions.menu.resume",
+      "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "itemTemplate.rowActions[4].label": "app.compositions.menu.pin"
     },
     "PageHeader/compositions-page-header": {
       "title": "app.compositions.header.title"
@@ -368,19 +365,23 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused",
-      "actions.rest[1].successMessage": "app.compositions.menu.resumed",
+      "actions.rest[1].confirmation.message": "app.compositions.menu.pause-confirm-message-down",
+      "actions.rest[1].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
+      "actions.rest[1].confirmation.title": "app.compositions.menu.pause-confirm-title",
+      "actions.rest[1].successMessage": "app.compositions.detail.paused",
+      "actions.rest[2].successMessage": "app.compositions.menu.resumed",
       "columns[0].title": "app.compositions.table.column-name",
       "columns[1].title": "app.compositions.table.column-kind",
       "columns[2].title": "app.compositions.table.column-namespace",
       "columns[3].title": "app.compositions.table.column-cluster",
       "columns[4].title": "app.compositions.status.title",
       "columns[5].title": "app.compositions.table.column-coverage",
-      "columns[6].title": "app.compositions.reconcile.title",
-      "columns[7].title": "app.compositions.table.column-created",
+      "columns[6].title": "app.compositions.table.column-created",
       "rowActions[0].label": "app.compositions.menu.pause",
-      "rowActions[1].label": "app.compositions.menu.resume",
-      "rowActions[2].label": "app.compositions.menu.open-blueprint",
-      "rowActions[3].label": "app.compositions.menu.pin"
+      "rowActions[1].label": "app.compositions.menu.pause",
+      "rowActions[2].label": "app.compositions.menu.resume",
+      "rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "rowActions[4].label": "app.compositions.menu.pin"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",

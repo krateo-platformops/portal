@@ -46,16 +46,25 @@ spec:
           labelKey: app.compositions.menu.pause
           icon: fa-pause
           visibleWhenKey: canPause
+          type: default
+        - actionId: pause-down
+          label: Pause
+          labelKey: app.compositions.menu.pause
+          icon: fa-pause
+          visibleWhenKey: canPauseDown
+          type: default
         - actionId: resume
           label: Resume
           labelKey: app.compositions.menu.resume
           icon: fa-play
           visibleWhenKey: canResume
+          type: default
         - actionId: open-blueprint
           label: Open blueprint
           labelKey: app.compositions.menu.open-blueprint
           icon: fa-layer-group
           visibleWhenKey: hasBlueprint
+          type: default
         - actionId: pin
           label: Pin to dashboard
           labelKey: app.compositions.menu.pin
@@ -98,6 +107,33 @@ spec:
               name: ${name}
             message: Krateo stops reconciling this composition until you resume it. Changes made to it in the meantime are not applied.
             messageKey: app.compositions.menu.pause-confirm-message
+            okLabel: Pause reconciling
+            okLabelKey: app.compositions.menu.pause-confirm-ok
+          successMessage: Reconciliation paused
+          successMessageKey: app.compositions.detail.paused
+          loading:
+            display: true
+        - id: pause-down
+          type: rest
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            metadata:
+              annotations:
+                krateo.io/paused: "true"
+          target:
+            verb: PATCH
+            apiVersion: ${apiVersion}
+            resource: ${resource}
+            name: ${name}
+            namespace: ${ns}
+          confirmation:
+            title: Pause reconciling ${name}?
+            titleKey: app.compositions.menu.pause-confirm-title
+            titleParams:
+              name: ${name}
+            message: Krateo stops reconciling this composition until you resume it. It takes effect when the cluster can be reached again.
+            messageKey: app.compositions.menu.pause-confirm-message-down
             okLabel: Pause reconciling
             okLabelKey: app.compositions.menu.pause-confirm-ok
           successMessage: Reconciliation paused
