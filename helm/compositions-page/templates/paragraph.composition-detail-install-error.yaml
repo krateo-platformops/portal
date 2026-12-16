@@ -15,7 +15,9 @@ spec:
     text: ""
     code: true
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installErrorLine }'
+    - forPath: textKey
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | if installErrorLine == "" then "" else "app.compositions.failed.last-error-line" end }'
+    - forPath: textParams
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | if installErrorLine == "" then {} else {error: ((.status.installFailures.lastError // "") | tostring)} end }'
   resourcesRefs:
     items: []

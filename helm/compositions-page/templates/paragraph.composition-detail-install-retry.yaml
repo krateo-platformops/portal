@@ -15,7 +15,9 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryLine }'
+    - forPath: textKey
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryKey }'
+    - forPath: textParams
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryParams }'
   resourcesRefs:
     items: []

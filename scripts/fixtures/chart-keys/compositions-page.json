@@ -12,6 +12,9 @@
       "app.compositions.upgrade.confirm-ok",
       "app.compositions.upgrade.confirm-title"
     ],
+    "Card/card-composition-detail-status items": [
+      "app.compositions.install-retry.line"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -32,10 +35,23 @@
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready"
     ],
+    "Paragraph/composition-detail-install-error textParams": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-install-retry textParams": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-ready-failure text": [
+      "app.compositions.install-retry.line"
+    ],
+    "Paragraph/composition-detail-ready-failure type": [
+      "app.compositions.install-retry.line"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
     "RESTAction/composition-detail": [
+      "app.compositions.install-retry.line",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -64,6 +80,7 @@
       "app.compositions.rollout.upgrading"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.install-retry.line",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -281,8 +298,19 @@
     "Paragraph/composition-detail-failure-label": {
       "text": "app.compositions.failed.what-you-can-do"
     },
+    "Paragraph/composition-detail-install-error": {
+      "text": [
+        "app.compositions.failed.last-error-line",
+        "app.compositions.install-retry.line"
+      ]
+    },
     "Paragraph/composition-detail-install-error-label": {
       "text": "app.compositions.failed.last-error"
+    },
+    "Paragraph/composition-detail-install-retry": {
+      "text": [
+        "app.compositions.install-retry.line"
+      ]
     },
     "Paragraph/composition-detail-relations-empty": {
       "text": [

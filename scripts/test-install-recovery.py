@@ -62,7 +62,12 @@ RETRY, ERROR = 'composition-detail-install-retry', 'composition-detail-install-e
 ERRL = 'composition-detail-install-error-label'
 docs = tmv.render(tmv.COMPOSITIONS)
 card = docs[('Card', 'card-composition-detail-status')]
-items, retry, error = template(card, 'items'), template(docs[('Paragraph', RETRY)], 'text'), template(docs[('Paragraph', ERROR)], 'text')
+# The paragraphs carry a catalog key and its parameters (the literal text is the catalog's); the English line is read through the same defs by swapping the final projection.
+items = template(card, 'items')
+RETRY_KEY, RETRY_PARAMS = template(docs[('Paragraph', RETRY)], 'textKey'), template(docs[('Paragraph', RETRY)], 'textParams')
+ERROR_KEY, ERROR_PARAMS = template(docs[('Paragraph', ERROR)], 'textKey'), template(docs[('Paragraph', ERROR)], 'textParams')
+swap = lambda expr, name: expr[:expr.index('(.detail // {})')] + '(.detail // {}) | ' + name + ' }'
+retry, error = swap(RETRY_KEY, 'installRetryLine'), swap(ERROR_KEY, 'installErrorLine')
 
 
 def shown(data):
@@ -96,4 +101,17 @@ broken = items.replace('== "True" then null elif', '== "Never" then null elif')
 check('control: without the not-Ready condition a Ready composition shows its retries',
       broken != items and RETRY in [i['resourceRefId'] for i in jq(broken, comp('True', 'Available', RECOVERY))], True)
 print(f'install recovery: {failures} failure(s)')
+
+# The same line as a catalog key + parameters: the date is a {date:ISO} the browser writes in the viewer's language, never an English month in text.
+def keyed(data):
+    return jq(RETRY_KEY, data), jq(RETRY_PARAMS, data), jq(ERROR_KEY, data), jq(ERROR_PARAMS, data)
+check('failing: the retry line is keyed with count and a {date:} parameter; the error is keyed with its text as a parameter',
+      keyed(comp('False', 'InstallFailing', RECOVERY, FAILS)),
+      ('app.compositions.install-retry.line-failed', {'count': 5, 'at': '{date:2026-11-23T21:59:13Z}'}, 'app.compositions.failed.last-error-line', {'error': ERR}))
+check('interrupted: its own key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, count=1, reason='Interrupted'))), 'app.compositions.install-retry.line-interrupted')
+check('another reason: the plain key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, reason='Other'))), 'app.compositions.install-retry.line')
+check('no usable date: the -nodate key and an empty parameter', (jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, lastAt='soon'))), jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, lastAt='soon')))),
+      ('app.compositions.install-retry.line-nodate-failed', {'count': 5, 'at': ''}))
+check('Ready: no key at all', (jq(RETRY_KEY, comp('True', 'Available', RECOVERY, FAILS)), jq(ERROR_KEY, comp('True', 'Available', RECOVERY, FAILS))), ('', ''))
+
 sys.exit(failures)
