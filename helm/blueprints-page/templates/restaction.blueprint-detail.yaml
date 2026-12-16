@@ -234,6 +234,12 @@ spec:
     # A control is left out only on an explicit no: the probe was evaluated and did not allow.
     # A probe that was skipped or failed keeps the control (see the stages above).
     def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    # A condition that is not True and says nothing about whether the blueprint works: core-provider writes
+    # these False on a healthy definition (no authn CRD on the controller's cluster, an admission policy not
+    # enforced, an idle opted-in controller). They never count as a problem on the page's checklist; they stay
+    # in the collapsed group with their True or False word, so nothing is hidden.
+    def condInformational: (.type | IN("AuthnMappingApplied", "SchemaFullyEnforced", "AuthnDelegation", "ApiRefRBACComplete")) or (.type == "ControllerActive" and (.reason // "") == "ScaledToZero");
+    def condIsProblem: ((.status | tostring) != "True") and (condInformational | not);
     # The catalog as the Marketplace reads it: the ConfigMap catalog with the live index merged in.
     withLive
     | (.name // "") as $n
@@ -288,7 +294,18 @@ spec:
     # WHAT IT CREATES: the CompositionDefinition's status.contents in one of its states
     # (portal.blueprintContentsDefs, _blueprint-contents.tpl). $d is {} when the CD could not be
     # read, which is "Contents not available" here; "not installed" is only the marketplace's case.
-    | ($d | blueprintContents($cur)) as $contents
+    {{/* WHAT IT CREATES is only claimed when it was recorded. core-provider records `kinds` (possibly empty, which is a real
+         "creates nothing") or `unknown`; a contents object with neither is not a render result, and a definition whose chart cannot be loaded
+         (a Ready=False reason about the chart) has no render to speak of: both read "could not be read", never "creates nothing". */}}
+    | ($d.status.contents // null) as $rawCt
+    | (([ ($d.status.conditions // [])[]? | objects | select(.type == "Ready" and .status == "False") ] | first // {}) | (.reason // "")) as $readyWhy
+    | ($readyWhy | IN("ChartUnreadable", "RemoteChartUnreachable", "ChartDigestMismatch", "ChartVersionMismatch", "ChartDigestNotEnforceable", "ValuesSchemaMissing", "SchemaDefaultContradiction", "DerivedNameTooLong")) as $chartUnloadable
+    | ($d | blueprintContents($cur)) as $contents0
+    | (if $contents0.state == "empty" and ((($rawCt | type) != "object") or ($rawCt | has("kinds") | not)) then
+         { state: "none", extra: "—", kinds: [], stale: false, foot: "", title: "Contents not available.", body: "The platform did not record what this blueprint creates." }
+       elif $contents0.state == "empty" and $chartUnloadable then
+         { state: "unknown", extra: "unknown", kinds: [], stale: false, foot: "", title: "Could not be read.", body: "The platform could not load this blueprint\u0027s chart, so what it creates is not known.", hint: "The conditions say why." }
+       else $contents0 end) as $contents
     | (($d.metadata.name // "") != "") as $found
     | ((.compsError // null) | errCause) as $compsError
     | ([ $comps[] | select(.readyLabel != "Ready") ] | length) as $notReady
@@ -338,8 +355,80 @@ spec:
                       + (if $st.state == "failed" then " · not ready: " + (($st.reason // "") | .[0:140]) else "" end)
                       + (if $cls != "" and $cls != "ok" then " · " + $why else "" end)) } ]
        | sort_by([ (if .hub then 0 else 1 end), .cluster, .name ])) as $deployed
+    {{/* THE VERDICT AND THE FOUR FACTS (BPD-1, approved board "Blueprint detail"): "is it healthy, and can I create from
+         it?" before anything else. The state is cdState (the one the header pill reads); the one thing added is the
+         controller: ControllerActive False (other than ScaledToZero, an idle opted-in controller) means no new composition
+         is created, so Create is disabled with that reason in the verdict itself, not in a tooltip. Every sentence is a
+         catalog key (the `*Key` beside its English literal), with its numbers as params. */}}
+    | ($d.status.conditions // [] | map(select(type == "object"))) as $cl
+    | ([ $cl[] | select(.type == "ControllerActive") ] | first // null) as $ca
+    | (($ca != null) and ($ca.status == "False") and (($ca.reason // "") != "ScaledToZero")) as $ctrlDown
+    | ($cl | cdState | .state) as $cst
+    | (if ($found | not) then "unknown" elif $ctrlDown then "blocked" elif $cst == "ready" then "ready" else $cst end) as $vstate
+    | ({ ready: "Healthy. You can create compositions from it now.",
+         blocked: "Not ready. New compositions will not be created until the controller runs.",
+         failed: "Not ready. The platform could not serve this blueprint.",
+         drift: "Serving, but the last reconcile failed.",
+         installing: "Getting ready.",
+         unobserved: "Waiting for the platform to assess it.",
+         paused: "Paused.",
+         unknown: "This blueprint could not be read." }[$vstate]) as $vtitle
+    | ({ ready: "Compositions created from it reconcile as usual.",
+         blocked: "Existing compositions keep their resources but cannot be changed.",
+         failed: "The conditions below say what is wrong and what to do.",
+         drift: "It still serves; the conditions below say what failed.",
+         installing: "It will report Ready when the platform has finished setting it up.",
+         unobserved: "The platform has not assessed it since the last change.",
+         paused: "Nothing changes on this blueprint until it is resumed.",
+         unknown: "Check that it still exists and that you may read it." }[$vstate]) as $vmeaning
+    | ([ $cl[] | select(condIsProblem) | . as $c
+         | ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) as $act
+         | { type: .type,
+             status: (.status | tostring),
+             desc: ((if (.message // "") != "" then .message else (.reason // "") end) + (if $act != "" then " " + $act else "" end)),
+             tone: (if (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) } ]) as $attention
+    | ([ $cl[] | select(condIsProblem | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
+    | ($cl | length) as $nConds
+    | ($comps | length) as $nComps
+    | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
+    | ([ $comps[] | select(.readyColor | compositionNeedsAttention) ] | length) as $nBad
     | {
         askHref: $askHref,
+        verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
+                   titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,
+                   descriptionKey: ({ ready: "app.blueprints.detail.verdict-meaning-ready", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
+                   type: (if $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
+        facts: [
+          ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
+           + (if $nConds == 0 then { text: "—", detail: "The platform reports no conditions yet.", detailKey: "app.blueprints.detail.fact-conditions-none", color: "gray" }
+              elif ($attention | length) == 0 then { text: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy"), textKey: "app.blueprints.detail.fact-conditions-healthy", textParams: { healthy: ($restConds | length), total: $nConds }, detail: "No condition needs attention.", detailKey: "app.blueprints.detail.fact-conditions-ok", color: "green" }
+              else { text: (($attention | length | tostring) + (if ($attention | length) == 1 then " needs attention" else " need attention" end)), textKey: "app.blueprints.detail.fact-conditions-attention", textParams: { count: ($attention | length) }, detail: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy. Details below."), detailKey: "app.blueprints.detail.fact-conditions-rest", detailParams: { healthy: ($restConds | length), total: $nConds }, color: (if any($attention[]; .tone == "failed") then "red" else "orange" end) } end)),
+          ({ title: "Controller", titleKey: "app.blueprints.detail.fact-controller" }
+           + (if $ca == null then { text: "Not reported", textKey: "app.blueprints.detail.fact-controller-unreported", detail: "This platform version does not report the controller.", detailKey: "app.blueprints.detail.fact-controller-unreported-detail", color: "gray" }
+              elif $ca.status == "True" then { text: "Running", textKey: "app.blueprints.detail.fact-controller-running", color: "green" }
+              elif ($ca.reason // "") == "ScaledToZero" then { text: "Scaled to zero", textKey: "app.blueprints.detail.fact-controller-idle", detail: "Idle by design; it starts when it is needed.", detailKey: "app.blueprints.detail.fact-controller-idle-detail", color: "gray" }
+              elif $ca.status == "False" then { text: "Not running", textKey: "app.blueprints.detail.fact-controller-down", detail: (($ca.message // $ca.reason // "") | .[0:160]), color: "red" }
+              else { text: "Unknown", textKey: "app.blueprints.detail.fact-controller-unknown", color: "gray" } end)),
+          ({ title: "Compositions", titleKey: "app.blueprints.detail.fact-compositions" }
+           + (if $compsError != "" then { text: "—", detail: "They could not be listed.", detailKey: "app.blueprints.detail.fact-compositions-unread", color: "orange" }
+              elif $nComps == 0 then { text: "None", textKey: "app.blueprints.detail.fact-compositions-none", detail: "Nothing runs from it yet.", detailKey: "app.blueprints.detail.fact-compositions-none-detail", color: "gray" }
+              else { text: ($nComps | tostring), detail: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"), detailKey: "app.blueprints.detail.fact-compositions-state", detailParams: { ready: $nReady, other: ($nComps - $nReady) }, color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) } end)),
+          ({ title: "Version", titleKey: "app.blueprints.detail.fact-version", text: (if $cur != "" then $cur else "—" end), color: "gray" }
+           + (if ($latest != "" and $cur != "" and ($latest | withLiveVer) > ($cur | withLiveVer)) then { detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest }, color: "orange", route: ("/blueprints/" + $bpNs + "/" + $bpName + "?to=" + ($latest | @uri)) }
+              elif $latest != "" and $latest == $cur then { detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
+              elif $latest == "" then { detail: ("Latest: " + $latestLabel) }
+              else {} end)) ],
+        # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
+        # the generated next step; the rest as one collapsed group, each with its True/False word.
+        conditionsView: { total: $nConds, attention: $attention, rest: $restConds,
+                          attentionCount: ($attention | length), restCount: ($restConds | length),
+                          foldKey: (if ($attention | length) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),
+                          fold: (if ($attention | length) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
+        # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
+        rollup: { show: ($compsError == "" and $nComps > 0), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
+                  color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
+                  labelKey: "app.blueprints.detail.rollup-label", label: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"),
+                  labelParams: { ready: $nReady, other: ($nComps - $nReady) } },
         contents: $contents,
         # After a migration, compositions whose values the served version refuses (core-provider #623):
         # the "Values check" row and the Alert above the Details card (portal.migratedValuesDefs,
