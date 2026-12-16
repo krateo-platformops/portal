@@ -978,6 +978,7 @@ def _():
           [e for e in [('Incidents', 'Incidents', 'app.dashboard.needs.section', 'incidents'), ('Alerts', 'Alerts', 'app.dashboard.needs.section', 'alerts'),
            ('Agents', 'Agents', 'app.dashboard.needs.section', 'agents'), ('Platform review', 'Platform review', 'app.dashboard.needs.section', 'reviews'),
            ('Compositions', 'Compositions', 'app.dashboard.needs.section', 'compositions'), ('Clusters', 'Clusters', 'app.dashboard.needs.section', 'clusters')] if e[0] in {d['source'] for d in pie['data']}])
+    check('the colours (what the legend is drawn from) are only for the sources in the donut', sorted(pie['colorMap']), sorted(d['source'] for d in pie['data']))
     check('the legend lists only the sources that exist (six words for one source made the legend page)', len(pie['legendLabels']), len(pie['data']))
     check('...and every source name in the data has an entry', sorted(set(d['source'] for d in pie['data']) - {l['value'] for l in pie['legendLabels']}), [])
     tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
