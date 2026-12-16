@@ -38,7 +38,7 @@ spec:
       expression: '${ .subtitle // "" }'
     {{/* The pill is one array, so the expression emits the whole shape. */}}
     - forPath: tags
-      expression: '${ [ { label: (.healthLabel // "Unknown"), color: (.healthColor // "gray") } ] }'
+      expression: '${ [ { label: (.healthLabel // "Unknown"), color: (.healthColor // "gray") } + (if (.healthKey // "") != "" then { labelKey: .healthKey } else {} end) ] }'
   resourcesRefs:
     items:
     - id: cluster-detail-actions

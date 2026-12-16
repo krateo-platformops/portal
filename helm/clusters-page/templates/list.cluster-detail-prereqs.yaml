@@ -26,9 +26,15 @@ spec:
           warn: orange
         default: gray
       primaryText: '{label}'
-      subPrimaryText: '{detailFull}'
+      primaryTextKeyField: labelKey
+      subPrimaryText: '{detail}'
+      subPrimaryTextKeyField: detailKey
+      subPrimaryTextParamsField: detailParams
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
+      subSecondaryText: '{fix}'
+      subSecondaryTextKeyField: fixKey
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .prerequisites // [] }'

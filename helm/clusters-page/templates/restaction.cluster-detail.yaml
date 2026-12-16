@@ -382,36 +382,39 @@ spec:
     # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
     # cannot be told from what core-provider records is "not known".
     | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
-    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
+    | ({ met: { color: "green", label: "Met", key: "app.clusters.prereq.state-met" }, unmet: { color: "red", label: "Not met", key: "app.clusters.prereq.state-unmet" }, unknown: { color: "gray", label: "Not known", key: "app.clusters.prereq.state-unknown" }, warn: { color: "orange", label: "Warning", key: "" } }) as $st
     | ([
-        (if $ver == "" then { label: "Kubernetes 1.36 or later", detail: "Not probed yet", state: "unknown" }
-         elif $below then { label: "Kubernetes 1.36 or later", detail: ($ver + " is below 1.36"), state: "unmet" }
-         else { label: "Kubernetes 1.36 or later", detail: $ver, state: "met" } end),
-        (if $tconn == "Healthy" then { label: "API server reachable", detail: "Answered the last probe", state: "met" }
-         elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server", state: "unmet" }
-         elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", state: "met" }
-         elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer", state: "unmet" }
-         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", state: "unknown" }
-         elif $down then { label: "API server reachable", detail: "The last probe failed", state: "unmet" }
-         else { label: "API server reachable", detail: "Not probed yet", state: "unknown" } end),
-        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used", state: "unmet" }
-         elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it", state: "unmet" }
-         elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), state: "met" }
-         elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", state: "unknown" }
-         else { label: "Credential readable and accepted", detail: "Not probed yet", state: "unknown" } end),
-        (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", state: "unknown" }
-         elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
-         elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
-         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
+        (if $ver == "" then { label: "Kubernetes 1.36 or later", detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" }
+         elif $below then { label: "Kubernetes 1.36 or later", detail: ($ver + " is below 1.36"), detailKey: "app.clusters.prereq.detail-version-below", detailParams: { version: $ver }, state: "unmet" }
+         else { label: "Kubernetes 1.36 or later", detail: $ver, detailKey: "app.clusters.prereq.detail-version-value", detailParams: { version: $ver }, state: "met" } end),
+        (if $tconn == "Healthy" then { label: "API server reachable", detail: "Answered the last probe", detailKey: "app.clusters.prereq.detail-api-answered", state: "met" }
+         elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server", detailKey: "app.clusters.prereq.detail-api-none", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", detailKey: "app.clusters.prereq.detail-api-refused", state: "met" }
+         elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer", detailKey: "app.clusters.prereq.detail-api-no-answer", state: "unmet" }
+         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", detailKey: "app.clusters.prereq.detail-api-not-tried", state: "unknown" }
+         elif $down then { label: "API server reachable", detail: "The last probe failed", detailKey: "app.clusters.prereq.detail-api-failed", state: "unmet" }
+         else { label: "API server reachable", detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" } end),
+        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used", detailKey: "app.clusters.prereq.detail-cred-unusable", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it", detailKey: "app.clusters.prereq.detail-cred-refused", state: "unmet" }
+         elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), detailKey: "app.clusters.prereq.detail-cred-used", detailParams: { secretVersion: (if ($t.secretVersion // "") != "" then $t.secretVersion else "none" end) }, state: "met" }
+         elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", detailKey: "app.clusters.prereq.detail-cred-unknown", state: "unknown" }
+         else { label: "Credential readable and accepted", detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" } end),
+        (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", detailKey: "app.clusters.prereq.detail-charts-unread", state: "unknown" }
+         elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", detailKey: "app.clusters.prereq.detail-charts-none", state: "unknown" }
+         elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), detailKey: "app.clusters.prereq.detail-charts-unreach", detailParams: { count: ($unreach | length), total: ($refs | length) }, state: "unmet" }
+         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), detailKey: "app.clusters.prereq.detail-charts-ok", detailParams: { total: ($refs | length) }, state: "met" } end)
       ]) as $prereqRaw
     # WHERE TO FIX an unmet one, said under the fact. Only an unmet one says it: a met or unknown fact has nothing to fix
     # yet. The version is the cluster's, so this page has nothing to change for it.
-    | ({ "Kubernetes 1.36 or later": "Upgrade the cluster; there is nothing to change on this page.",
-         "API server reachable": "Fix it on the cluster side: the API server address and its authorized networks.",
-         "Credential readable and accepted": "Use Edit credentials, or renew the Secret it names.",
-         "Blueprint charts reachable from the cluster": "Fix the chart URL on the blueprints listed below." }) as $fixAt
+    | ({ "Kubernetes 1.36 or later": { text: "Upgrade the cluster; there is nothing to change on this page.", key: "app.clusters.prereq.fix-version" },
+         "API server reachable": { text: "Fix it on the cluster side: the API server address and its authorized networks.", key: "app.clusters.prereq.fix-api" },
+         "Credential readable and accepted": { text: "Use Edit credentials, or renew the Secret it names.", key: "app.clusters.prereq.fix-credential" },
+         "Blueprint charts reachable from the cluster": { text: "Fix the chart URL on the blueprints listed below.", key: "app.clusters.prereq.fix-charts" } }) as $fixAt
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label,
-                              fix: (if .state == "unmet" then ($fixAt[.label] // "") else "" end) }
+                              labelKey: ({ "Kubernetes 1.36 or later": "app.clusters.prereq.label-version", "API server reachable": "app.clusters.prereq.label-api", "Credential readable and accepted": "app.clusters.prereq.label-credential", "Blueprint charts reachable from the cluster": "app.clusters.prereq.label-charts" }[.label] // ""),
+                              stateKey: $st[.state].key,
+                              fix: (if .state == "unmet" then ($fixAt[.label].text // "") else "" end),
+                              fixKey: (if .state == "unmet" then ($fixAt[.label].key // "") else "" end) }
                           | . + { detailFull: (if .fix == "" then .detail else (.detail + ". " + .fix) end) })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
@@ -443,6 +446,7 @@ spec:
         name: (if $found then $t.name else $n end),
         namespace: (if $found then $t.namespace else $ns end),
         health: $health,
+        healthKey: (if ($found | not) then "" elif $health == "healthy" then (if $below then "app.clusters.why.below" else "app.clusters.tile.title-healthy" end) elif $health == "failed" then "app.clusters.tile.title-down" else "app.clusters.tile.title-unknown" end),
         healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
         healthColor: (if ($found | not) then "gray" elif $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
         # The header's second line. Times are tokens the browser writes (a time formatted here would be
@@ -471,13 +475,13 @@ spec:
         blueprintCount: (if $nbpFailed then null else $nbp end),
         compositionCount: (if $cmFailed then null else ($cmRows | length) end),
         overview: [
-          { label: "Namespace", value: (if $found then $t.namespace else "—" end) },
+          { label: "Namespace", labelKey: "app.clusters.column.namespace", value: (if $found then $t.namespace else "—" end) },
           { label: "Kubeconfig Secret", value: (if $sref == "" then "—" else ($secret + " (key " + $skey + ")") end) },
           { label: "K8s version", value: (if $ver != "" then $ver else "—" end) },
           { label: "Last probe", value: (if ($t.probed // "") != "" then $t.probed else "—" end), format: (if ($t.probed // "") != "" then "ago" else "" end) },
           { label: "Probes", value: (if $down then "every 30 s while Down" elif $tconn == "Healthy" then "every 2 min while Healthy" else "—" end) },
-          { label: "Blueprints", value: (if $nbpFailed then "—" else ($nbp | tostring) end) },
-          { label: "Compositions", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
+          { label: "Blueprints", labelKey: "app.clusters.column.blueprints", value: (if $nbpFailed then "—" else ($nbp | tostring) end) },
+          { label: "Compositions", labelKey: "app.clusters.column.compositions-full", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
         blueprints: [ $refs[] | . as $b | (($b.ready == "False" and $b.reason == "RemoteChartUnreachable")) as $chartBad | {
           name: .name,
           namespace: .namespace,

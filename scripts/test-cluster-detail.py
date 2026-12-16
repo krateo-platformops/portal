@@ -368,7 +368,11 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
     expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', ''])
     lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
-    expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detailFull}')
+    tpl = chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']
+    expect(f, 'the row shows the fact, with the fix beside it, each as a catalog message',
+           (tpl['subPrimaryText'], tpl['subPrimaryTextKeyField'], tpl['subSecondaryText'], tpl['subSecondaryTextKeyField'], tpl['primaryTextKeyField'], tpl['secondaryTextKeyField']),
+           ('{detail}', 'detailKey', '{fix}', 'fixKey', 'labelKey', 'stateKey'))
+    expect(f, 'every prerequisite names its label, state and detail keys', all(p['labelKey'] and p['stateKey'] and p['detailKey'] for p in out['prerequisites']), True)
     return f
 
 
