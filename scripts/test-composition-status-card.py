@@ -132,6 +132,18 @@ def main():
     check('Ready: nothing to say', run(why, comp(ready('True', 'Available', 'all good'))), '')
     check('no Ready condition: nothing to say', run(why, comp()), '')
     check('no message: a bare reason code is not an explanation', run(why, comp(ready('False', 'InstallFailing'))), '')
+    # A failed upgrade writes Synced=False/ReconcileError and leaves Ready as it was: the card must still say the change failed, with the error and what to do.
+    UPDMSG = 'update failed: upgrading helm chart: cannot patch x'
+    synced = lambda message: {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError', 'message': message}
+    check('Ready=True, Synced=False/ReconcileError: the Synced message, verbatim, drawn as an error',
+          (run(why, comp(ready('True', 'Available'), synced(UPDMSG))), run(tone, comp(ready('True', 'Available'), synced(UPDMSG)))), (UPDMSG, 'danger'))
+    check('Ready=True, Synced=True: nothing to say', run(why, comp(ready('True', 'Available'), {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'})), '')
+    check('a failing Ready says its own message, not the Synced one', run(why, comp(ready('False', 'Unavailable', 'a child failed'), synced(UPDMSG))), 'a child failed')
+    sync_card = dict(comp(ready('True', 'Available'), synced(UPDMSG)), rollout={'phase': 'ready'}, failure={'sentence': 'Wait: the pass is retried.', 'condition': {'type': 'Synced'}}, cluster={'name': ''})
+    check('the card lists What you can do for a failed change on a Ready composition', [i['resourceRefId'] for i in run(items, sync_card) if i['resourceRefId'] in ('composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')],
+          ['composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure'])
+    ok_card = dict(comp(ready('True', 'Available')), rollout={'phase': 'ready'}, failure=None, cluster={'name': ''})
+    check('control: a healthy Ready composition lists neither', [i['resourceRefId'] for i in run(items, ok_card) if i['resourceRefId'] in ('composition-detail-ready-failure', 'composition-detail-failure-label', 'composition-detail-failure')], [])
     check('the chart error already printed by the install-recovery line is not said twice',
           run(why, comp(ready('False', 'InstallFailing', SCHEMA), installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'boom'})), '')
     listed = lambda d: [i['resourceRefId'] for i in run(items, d)]

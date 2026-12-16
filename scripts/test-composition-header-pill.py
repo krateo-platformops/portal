@@ -223,6 +223,20 @@ def main():
         if not changed:
             failures += 1
             print(f'FAIL mutation: Ready=Unknown/{r} moved {v} -> {to.lower()} in the pill program does not change the pill (the table checks would not catch it)')
+    # A failed upgrade leaves Ready as it was (core-provider 2.13.176: Synced=False/ReconcileError only), so the title says it beside Ready, from the rollout's own headline.
+    def tags(rollout, ready='True'):
+        data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available'}]}}, 'workloadHealthy': True, 'rollout': rollout}
+        out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+        return json.loads(out.stdout) if out.returncode == 0 else out.stderr
+    FU = {'phase': 'ready', 'headline': 'Upgrade failed', 'headlineKey': 'app.compositions.rollout.failed-upgrade'}
+    for label, got, want in [
+            ('Ready beside a failed upgrade', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.compositions.rollout.ready'), ('Upgrade failed', 'red', 'app.compositions.rollout.failed-upgrade')]),
+            ('Ready beside a reconcile error that is not an Update', [t['label'] for t in tags({'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed'})], ['Ready', 'The last change failed']),
+            ('a healthy composition has the one pill', [t['label'] for t in tags({'phase': 'ready', 'headline': 'Ready', 'headlineKey': 'app.compositions.rollout.ready'})], ['Ready']),
+            ('a failed phase does not repeat itself', [t['label'] for t in tags({**FU, 'phase': 'failed'}, ready='False')], ['NotReady'])]:
+        if got != want:
+            failures += 1
+            print(f'FAIL {label}: got {got}, want {want}')
     print(f'{len(CASES)} pill cases, {failures} failure(s) in all')
     return min(failures, 125)
 

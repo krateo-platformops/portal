@@ -186,6 +186,31 @@ check('the second stage reads Upgrading only on an upgrade (in progress or faile
 r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
 check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
 
+# A failed UPGRADE (core-provider 2.13.176): the runtime writes Synced=False/ReconcileError "update failed: upgrading helm chart: ..." and does not write Ready, which keeps its last
+# value. So Ready=True with that Synced is a real case, and "Upgrade failed" is found from Synced, never from Ready.
+UPD = cond('Synced', 'False', 'ReconcileError', 'update failed: upgrading helm chart: cannot patch x')
+r = rollout(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
+check('Ready=True with a failed Update on an installed composition: Upgrade failed, Upgrading failed, the rest not reached',
+      (r['phase'], r['upgrade'], stage_states(r), r['headline'], r['headlineKey']),
+      ('ready', True, ['done', 'failed', 'pending', 'pending'], 'Upgrade failed', 'app.compositions.rollout.failed-upgrade'))
+r = rollout(comp([cond('Ready', 'False', 'Degraded', 'a child is not ready'), UPD], managed=[{'a': 1}]))
+check('a converging Ready does not hide a failed Update', (r['headline'], stage_states(r)), ('Upgrade failed', ['done', 'failed', 'pending', 'pending']))
+r = rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'False', 'ReconcileError', 'observe failed: boom')], managed=[{'a': 1}]))
+check('a reconcile error that is not an Update is not called an upgrade; the stages stay as the conditions give them',
+      (r['headline'], r['headlineKey'], r['upgrade'], stage_states(r)), ('The last change failed', 'app.compositions.rollout.last-change-failed', False, ['done', 'done', 'done', 'done']))
+r = rollout(comp([cond('Ready', 'True', 'Available'), UPD]))
+check('an Update error with no status.managed (never installed) is not an upgrade', (r['headline'], r['upgrade']), ('The last change failed', False))
+r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm'), cond('Synced', 'False', 'ReconcileError', 'create failed: x')]))
+check('a failing first install keeps its own words when Synced fails too', (r['phase'], r['headline']), ('failed', 'Installation failed'))
+r = rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))
+check('control: a healthy Ready and Synced composition says Ready', (r['headline'], r['upgrade']), ('Ready', False))
+f = failure(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
+check('failure: Ready=True with a failed Update names the Synced condition, its table sentence and its message verbatim',
+      (f['condition'], bool(f['sentence']), f['message']), ({'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}, True, 'update failed: upgrading helm chart: cannot patch x'))
+check('control: Ready=True and Synced=True has no failure', failure(comp(READY, managed=[{'a': 1}])), None)
+f = failure(comp([cond('Ready', 'False', 'InstallFailing', 'Install failed 3 times'), UPD]))
+check('failure: a Ready that is failing is the condition, not Synced', f['condition']['type'], 'Ready')
+
 r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healthyChildrenCount=3, managedChildrenCount=5))
 check('headline key, params and English fallback', (r['headlineKey'], r['headlineParams'], r['headline']),
       ('app.compositions.rollout.converging', {'ready': 3, 'total': 5}, 'Installed, 3 of 5 resources ready'))
