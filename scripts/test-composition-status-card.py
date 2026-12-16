@@ -294,7 +294,10 @@ def main():
     d_inst = {'rollout': {'phase': 'installing', 'stages': stg(installing=TT)}}
     d_rdy = {'rollout': {'phase': 'ready', 'stages': []}, 'composition': {'readySince': TT}}
     check('time: the key by state', (tk(d_conv), tk(d_inst), tk(d_rdy)), ('app.compositions.rollout.time-installed', 'app.compositions.rollout.time-started', 'app.compositions.rollout.time-running-since'))
-    check('time: the tokens are written for the browser, not computed here', (tp(d_conv)['age'], tp(d_rdy)['since']), ('{age:' + TT + '}', '{date:' + TT + '}'))
+    check('time: the tokens are written for the browser, not computed here; the relative one is the whole phrase ({ago:}), never wrapped in an "ago" of the sentence', (tp(d_conv)['when'], tp(d_rdy)['since'], 'age' in tp(d_conv)), ('{ago:' + TT + '}', '{date:' + TT + '}', False))
+    # A 0-second age: the browser writes "just now" for {ago:}; the sentence "Started {when}" then reads "Started just now", never "Started just now ago".
+    t0 = {'rollout': {'phase': 'installing', 'stages': stg(installing='2026-12-16T06:08:29Z')}}
+    check('time: a 0-second age is still the whole-phrase token (the sentence cannot say "just now ago")', (tk(t0), tp(t0)['when']), ('app.compositions.rollout.time-started', '{ago:2026-12-16T06:08:29Z}'))
     mounted = lambda d: [i['resourceRefId'] for i in run(line, d)]  # noqa: E731
     check('line: the time is mounted when recorded and absent when not (never a blank or a made-up time)', ('composition-detail-rollout-time' in mounted(d_conv), 'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'converging', 'stages': stg(installed='')}}),
           'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'failed', 'stages': stg(installed=TT)}})), (True, False, False))

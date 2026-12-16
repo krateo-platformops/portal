@@ -1,6 +1,6 @@
 {{/* The small time beside the Status card's sentence (approved layout): "Installed 3 min ago" once the install is done and resources are still coming up, "Started 40 s ago" while it
      installs, "Running since 3 Dec" for a composition that is simply Ready. The times are core-provider's own (firstInstallStartedTime, firstInstalledTime, and the Ready
-     condition's last transition), written as time tokens, {age:...} and {date:...}, that the BROWSER resolves in the viewer's language and zone: an age computed here would be frozen in
+     condition's last transition), written as time tokens, {ago:...} (the whole phrase, "just now" or "3 minutes ago", so the sentence adds no "ago" of its own) and {date:...}, that the BROWSER resolves in the viewer's language and zone: an age computed here would be frozen in
      snowplow's cache. Empty (and not mounted by the line) when the time is not recorded. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -21,6 +21,6 @@ spec:
     - forPath: textKey
       expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | if $ph == "installing" then "app.compositions.rollout.time-started" elif $ph == "converging" then "app.compositions.rollout.time-installed" else "app.compositions.rollout.time-running-since" end }'
     - forPath: textParams
-      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | { age: ("{age:" + $ts + "}"), since: ("{date:" + $ts + "}") } }'
+      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | { when: ("{ago:" + $ts + "}"), since: ("{date:" + $ts + "}") } }'
   resourcesRefs:
     items: []
