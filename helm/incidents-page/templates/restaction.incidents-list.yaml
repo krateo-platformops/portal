@@ -149,6 +149,7 @@ spec:
                     else "—" end),
             state: $state,
             stateKey: ($state | ascii_downcase),
+            stateText: $state,
             # The state word for ONE incident (singular: Open, not the chips' plural Aperti), by catalog key (null for a state the page has no word for: the table then shows the state as sent).
             stateTextKey: ({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase] // null),
             age: (.metadata.creationTimestamp // .spec.triggeredAt // ""),
@@ -158,6 +159,10 @@ spec:
             # this alert", "" with no place, so the footer never reads " ·  from this alert".
             ordinal: (if $place == null then "" else ($place | nth) end),
             fromAlert: (if $place == null then "" else " · " + ($place | nth) + " from this alert" end),
+            # The footer as a catalog message (the viewer's language): "Opened {when}" or, with a place, "Opened {when} · {n} from this alert"
+            # (the ordinal is the message's own selectordinal). `when` is a Listy time token the browser writes ("5 minutes ago", in the viewer's zone).
+            footerKey: (if $place == null then "app.incidents.cards.opened-ago" else "app.incidents.cards.opened-nth" end),
+            footerParams: { when: ("{ago:" + $at + "}"), n: ($place // 0) },
             # Severity (status.severity: Critical, High, Medium or Low, written by alert-provider >= 0.2.94 at open). An incident
             # without it (every incident opened before that, and any from an Alert that carries none) is "Not set", said as such:
             # it is never read as Low. severityKey names the catalog entry of the word shown.
@@ -222,7 +227,8 @@ spec:
       | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.incidents.stats.detail-unread", tone: "unread", route: "" } else (. + { value: (.value | tostring) } | if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Open, Analyzing and Verifying (an incident not
     # resolved yet) in their colour and highlighted above 0 only; Resolved and Time to resolve neutral.
-      | map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) as $stats
+      # A tile with nothing to say is not drawn: Open always (the page's question), the others only above 0, Time to resolve only with a median; a failed read keeps all five, each saying so.
+      | (map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) | map(select($failed or .title == "Open" or ((.value | tostring) != "0" and (.value | tostring) != "—" and (.value | tostring) != "")))) as $stats
     # THE TREND: opened (by triggeredAt) and resolved (by resolution.at) per bucket, the newest
     # bucket the current hour or day, so the chart ends now.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
@@ -338,11 +344,13 @@ spec:
         counts: $counts,
         stats: $stats,
         chips: ([ ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }), { key: "all", label: "All", labelKey: $stateKeys.all } ]
-                | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
+                | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })
+                # A state with no incident has no chip (it only lists nothing); the picked one stays so the filter is visible, and All always.
+                | map(select(.count > 0 or .active or .label == "All"))),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,
-        # Whether any week has a median time to resolve: without one the chart is left out of the page rather than drawn empty.
-        hasTtrWeeks: (($ttrWeekly | length) > 0),
+        # Whether the weekly chart has a line to draw: two weeks with a median. With fewer it is left out of the page (the tile says the median) rather than drawn as an empty plot.
+        hasTtrWeeks: (($ttrWeekly | length) > 1),
         trendUnit: $b.unit,
         ttrWeekly: $ttrWeekly,
         ttrUnit: $ttrU.unit,

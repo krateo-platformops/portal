@@ -32,6 +32,9 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ if .failed then [] else (.byState // []) end }'
+  {{/* The legend lists the colorMap's keys, so the map names only the states that have incidents too. */}}
+  - forPath: colorMap
+    expression: '${ [ (.byState // [])[].state ] as $have | { Open: "red", Analyzing: "blue", Verifying: "orange", Resolved: "green", Closed: "gray" } | with_entries(select(.key as $k | $have | index($k) != null)) }'
   - forPath: legendLabels
     expression: '${ [ (.byState // [])[].state ] as $have | [ { value: "Open", label: "Open", labelKey: "app.incidents.state.open" }, { value: "Analyzing", label: "Analyzing", labelKey: "app.incidents.state.analyzing" }, { value: "Verifying", label: "Verifying", labelKey: "app.incidents.state.verifying" }, { value: "Resolved", label: "Resolved", labelKey: "app.incidents.state.resolved" }, { value: "Closed", label: "Closed", labelKey: "app.incidents.state.closed" } ] | map(select(.value as $v | $have | index($v) != null)) }'
   resourcesRefs:

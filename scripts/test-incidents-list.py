@@ -185,15 +185,15 @@ def check_default_is_open():
     expect(f, 'the chips: Open first, every incident counted, Open active',
            [(c['label'], c['count'], c['active']) for c in out['chips']],
            [('Open', 2, True), ('Analyzing', 1, False), ('Verifying', 1, False), ('Resolved', 1, False),
-            ('Closed', 0, False), ('All', 5, False)])
+            ('All', 5, False)])
     expect(f, 'every chip names its catalog key beside its English label (the frontend shows the key in the viewer language)',
            [(c['label'], c['labelKey']) for c in out['chips']],
            [('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'), ('Verifying', 'app.incidents.state.verifying'),
-            ('Resolved', 'app.incidents.state.resolved'), ('Closed', 'app.incidents.state.closed'), ('All', 'app.incidents.state.all')])
+            ('Resolved', 'app.incidents.state.resolved'), ('All', 'app.incidents.state.all')])
     expect(f, 'the chips keep the scope', [c['route'] for c in out['chips']],
            ['/incidents?projects=team-a', '/incidents?projects=team-a&status=analyzing',
             '/incidents?projects=team-a&status=verifying', '/incidents?projects=team-a&status=resolved',
-            '/incidents?projects=team-a&status=closed', '/incidents?projects=team-a&status=all'])
+            '/incidents?projects=team-a&status=all'])
     expect(f, 'the per-alert links are untouched', [a['askHref'].split('?ask=')[0] for a in out['awaiting']], ['/incidents'])
     many = [incident(f'i{i}', 'Open', f'2026-11-{i + 10:02d}T00:00:00Z', cause='x' * 200) for i in range(10)]
     _, prompt = ask(resolve(responses(incidents={'items': many}), {})['askHref'])
@@ -232,7 +232,7 @@ def check_status_param():
     expect(f, 'empty state: the line says the range', widget_data('Paragraph', 'incidents-empty', out)['text'], 'No incident closed in the last 7 days.')
     out = resolve(responses(), {'status': 'foo', 'projects': 'team-a'})
     href, prompt = ask(out['askHref'])
-    expect(f, 'not a state: no rows, no chip active', (out['rows'], [c['active'] for c in out['chips']]), ([], [False] * 6))
+    expect(f, 'not a state: no rows, no chip active', (out['rows'], [c['active'] for c in out['chips']]), ([], [False] * 5))
     expect(f, 'not a state: kept', href, '/incidents?projects=team-a&status=foo')
     expect(f, 'not a state: the prompt says nothing is in it', prompt,
            'No incident is in the state "foo"; my 5 incidents are in other states, with 1 alert firing with no incident '
@@ -248,9 +248,9 @@ def check_empty_and_failed():
            'There are no incidents on this platform, and 3 alerts firing with no incident (API latency p95, Pod '
            'crashloop, Pod restarts). Tell me which alert to investigate first and why — grounded in the evidence on this page.')
     expect(f, 'no incidents: the line', widget_data('Paragraph', 'incidents-empty', out)['text'], 'There are no incidents.')
-    expect(f, 'no incidents: zeros, not dashes', [s['value'] for s in out['stats']], ['0', '0', '0', '0', '—'])
+    expect(f, 'no incidents: Open alone, a 0 and not a dash; the figures with nothing to say are not drawn', [(s['title'], s['value']) for s in out['stats']], [('Open', '0')])
     expect(f, 'no incidents: every figure neutral and plain, a 0 never red or orange',
-           [(s['color'], s['highlight']) for s in out['stats']], [('', False)] * 5)
+           [(s['color'], s['highlight']) for s in out['stats']], [('', False)])
     _, prompt = ask(resolve(responses(incidents={'items': []}, alerts={'items': []}), {})['askHref'])
     expect(f, 'nothing at all', prompt,
            'There are no incidents on this platform, and no alert firing without an incident. Tell me whether anything '
@@ -327,7 +327,7 @@ def check_figures_and_charts():
     gave_up['status']['conditions'] = [{'type': 'ChecksUnknown', 'status': 'True', 'reason': 'VerifyNoVerdict'}]
     cleared = incident('v3', 'Verifying', ago(6), alert='a', cause='c10', fix={'apply': 'x'})
     cleared['status']['conditions'] = [{'type': 'ChecksUnknown', 'status': 'False', 'reason': 'Verdict'}]
-    caption = lambda items: next(s['detail'] for s in resolve(responses(incidents={'items': items}, alerts={'items': [alert('a', 'A', 'OK')]}), {})['stats'] if s['title'] == 'Verifying')
+    caption = lambda items: next((s['detail'] for s in resolve(responses(incidents={'items': items}, alerts={'items': [alert('a', 'A', 'OK')]}), {})['stats'] if s['title'] == 'Verifying'), '')
     expect(f, 'Verifying: what its checks are doing, never "running" once they gave up',
            [caption([gave_up]), caption([gave_up, TIMED[4]]), caption([cleared]), caption([TIMED[0]])],
            ['fix applied, checks gave no verdict', '1 with checks running, 1 with no verdict', 'fix applied, checks running', ''])
@@ -354,9 +354,9 @@ def check_figures_and_charts():
     out24 = timed({'range': '24h'})
     expect(f, '24h', [(s['value'], s['detail']) for s in out24['stats'][3:]],
            [('1', 'in the last 24 hours'), ('2 h', 'median over the last 24 hours')])
-    expect(f, 'nothing resolved in the range: a dash, said',
-           [(s['value'], s['detail']) for s in resolve(responses(incidents={'items': TIMED[:5]}), {})['stats'][4:]],
-           [('—', 'nothing resolved in the last 7 days')])
+    expect(f, 'nothing resolved in the range: no Resolved figure and no Time to resolve one (nothing to say)',
+           [s['title'] for s in resolve(responses(incidents={'items': TIMED[:5]}), {})['stats']],
+           ['Open', 'Analyzing', 'Verifying'])
     for rng, unit, n in (('24h', 'hour', 24), ('7d', 'day', 7), ('30d', 'day', 30)):
         o = timed({'range': rng})
         pts = o['trend']
@@ -462,12 +462,12 @@ def check_search():
     out = resolve(responses(), {'q': ' ORDERS '})
     expect(f, 'case-insensitive, trimmed: the open ones that match', (out['q'], [r['name'] for r in out['rows']]), ('ORDERS', ['inc-lat']))
     expect(f, 'the counts follow it', (out['counts']['open'], out['counts']['verifying'], out['counts']['analyzing'], out['counts']['all']), (1, 1, 0, 2))
-    expect(f, 'the figures follow it', [s['value'] for s in out['stats'][:3]], ['1', '0', '1'])
+    expect(f, 'the figures follow it (Analyzing 0 is not drawn)', [(s['title'], s['value']) for s in out['stats'][:3]], [('Open', '1'), ('Verifying', '1')])
     expect(f, 'by target and by alert too',
            ([r['name'] for r in timed({'q': 'snowplow'})['rows']], [r['name'] for r in resolve(responses(), {'q': 'disk', 'status': 'all'})['rows']]),
            (['o2'], ['inc-disk', 'inc-res']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
-           ['/incidents?q=ORDERS', '/incidents?status=analyzing&q=ORDERS'])
+           ['/incidents?q=ORDERS', '/incidents?status=verifying&q=ORDERS'])
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith(' These are only the incidents matching the search "ORDERS".')),
            ('/incidents?q=ORDERS', True))
@@ -495,10 +495,15 @@ def check_layout():
     nothing = resolve(responses(alerts={'items': [alert('disk', 'Disk pressure', 'OK')]}), {})
     expect(f, 'no alert firing and none unread: the row has no items, so it is not drawn', widget_data('Row', 'incidents-awaiting-row', nothing)['items'], [])
     row = widget_data('Row', 'incidents-charts', out)
-    expect(f, 'more than one state has incidents: by state, opened vs resolved, time to resolve, in thirds from 992px, one under the other when narrow',
+    expect(f, 'more than one state has incidents, one week has a median: by state and opened vs resolved, in halves from 992px, one under the other when narrow',
            [(i['resourceRefId'], i['xs'], i['lg']) for i in row['items']],
-           [('incidents-by-state-card', 24, 8), ('incidents-trend-card', 24, 8), ('incidents-ttr-card', 24, 8)])
+           [('incidents-by-state-card', 24, 12), ('incidents-trend-card', 24, 12)])
     expect(f, 'the row\'s cards are the same height', row['alignment'], 'stretch')
+    two = timed({})
+    expect(f, 'two weeks with a median: the weekly chart is drawn, the three share the row in thirds',
+           (two['hasTtrWeeks'], [(i['resourceRefId'], i['lg']) for i in widget_data('Row', 'incidents-charts', two)['items']]),
+           (True, [('incidents-by-state-card', 8), ('incidents-trend-card', 8), ('incidents-ttr-card', 8)]))
+    expect(f, 'one week only: no line to draw, so no chart (the tile says the median)', out['hasTtrWeeks'], False)
     pie = widget_data('PieChart', 'incidents-by-state', out)
     expect(f, 'the donut and its legend name the states that have incidents, and only those',
            ([d['state'] for d in pie['data']], [l['value'] for l in pie['legendLabels']]),
@@ -536,7 +541,7 @@ def check_cards_and_table():
     cards = widget_data('Listy', 'incidents-cards', out)
     tpl = cards['itemTemplate']
     expect(f, 'a card per incident, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText'], tpl['description']),
-           ('card', '/incidents/{namespace}/{name}', '{state}', '{cause}'))
+           ('card', '/incidents/{namespace}/{name}', '{stateText}', '{cause}'))
     # INC-3: the footer is when it opened and its number; the target is the table's alone.
     expect(f, 'the footer: opened (a time token, with a fallback path) and the number',
            tpl['subSecondaryText'], 'Opened {ago:{triggeredAt|age}}{fromAlert}')
@@ -701,13 +706,13 @@ def check_resolved_in_range():
                (tile, chip, cards, names, out['matched']), (str(len(want)), len(want), want, want, len(want)))
         expect(f, f'{rng or "7d"}: the live chips and All count every incident; Closed, its range\'s (c1, closed 29 h ago)',
                [(c['label'], c['count']) for c in out['chips'] if c['label'] != 'Resolved'],
-               [('Open', 3), ('Analyzing', 1), ('Verifying', 1), ('Closed', 0 if rng == '24h' else 1), ('All', 10)])
+               [('Open', 3), ('Analyzing', 1), ('Verifying', 1)] + ([] if rng == '24h' else [('Closed', 1)]) + [('All', 10)])
     out = resolve(responses(incidents={'items': TIMED[:5] + TIMED[7:]}, alerts={'items': [alert('a', 'A', 'OK')]}),
                   {'status': 'resolved'})  # only r3, 20 days ago
     expect(f, 'none resolved in the range: zero, the empty line says the range',
-           ({s['title']: s['value'] for s in out['stats']}['Resolved'], out['rows'], items_of('Card', 'incidents-list-card', out, {'status': 'resolved'}),
+           ({s['title']: s['value'] for s in out['stats']}.get('Resolved', 'not drawn'), out['rows'], items_of('Card', 'incidents-list-card', out, {'status': 'resolved'}),
             widget_data('Paragraph', 'incidents-empty', out, {'status': 'resolved'})['text']),
-           ('0', [], ['incidents-status-chips', 'incidents-empty'], 'No incident resolved in the last 7 days.'))
+           ('not drawn', [], ['incidents-status-chips', 'incidents-empty'], 'No incident resolved in the last 7 days.'))
     expect(f, '24h: the empty line follows the range',
            widget_data('Paragraph', 'incidents-empty', resolve(responses(incidents={'items': TIMED[:5]}), {'status': 'resolved', 'range': '24h'}),
                        {'status': 'resolved', 'range': '24h'})['text'], 'No incident resolved in the last 24 hours.')
@@ -766,15 +771,16 @@ def check_tile_routes():
     f = []
     ex = {'projects': 'team-a', 'status': 'verifying', 'range': '30d', 'view': 'table', 'q': 'a b'}
     out = timed(ex)
-    chip = {c['label']: c['route'] for c in out['chips']}
-    expect(f, 'a state figure routes as its chip (q, view, range, projects kept); Time to resolve does not',
-           [(s['title'], s['route']) for s in out['stats']],
-           [(t, chip[t]) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
+    ex_all = {k: v for k, v in ex.items() if k != 'q'}  # with the search nothing matches: no figure but Open is drawn
+    out_all = timed(ex_all)
+    chip = {c['label']: c['route'] for c in out_all['chips']}
+    expect(f, 'a state figure routes as its chip (view, range, projects kept); Time to resolve does not',
+           [(s['title'], s['route']) for s in out_all['stats']],
+           [(t, chip.get(t, '/incidents?projects=team-a&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
     expect(f, 'Open is the Summary default, not the Full list one: it is named in the table view, the rest kept', out['stats'][0]['route'],
            '/incidents?projects=team-a&status=open&range=30d&view=table&q=a%20b')
     zero = resolve(responses(incidents={'items': []}), {})
-    expect(f, 'a zero figure still routes', [s['route'] for s in zero['stats']],
-           ['/incidents', '/incidents?status=analyzing', '/incidents?status=verifying', '/incidents?status=resolved', ''])
+    expect(f, 'a zero Open figure still routes (the others are not drawn at 0)', [s['route'] for s in zero['stats']], ['/incidents'])
     failed = resolve(responses(incidents=['dial tcp: i/o timeout']), ex)
     expect(f, 'a failed read is not clickable', [s['route'] for s in failed['stats']], [''] * 5)
     tpl = widget_data('Listy', 'incidents-stats', out, ex)['itemTemplate']

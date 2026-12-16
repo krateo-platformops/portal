@@ -28,6 +28,7 @@ spec:
     grid:
       gutter: 12
       column: 1
+      xl: 2
     split: false
     pagination:
       pageSize: 8
@@ -36,9 +37,11 @@ spec:
       icon: '{stateIcon}'
       iconVariant: tile
       primaryText: '{title}'
-      secondaryText: '{state}'
+      secondaryText: '{stateText}'
       subPrimaryText: '{category}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
+      subSecondaryTextKeyField: footerKey
+      subSecondaryTextParamsField: footerParams
       description: '{cause}'
       cardCta: Open incident
       cardCtaKey: app.incidents.cards.open
