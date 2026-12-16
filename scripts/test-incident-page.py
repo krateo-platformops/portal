@@ -123,7 +123,7 @@ LATER = [incident(f'{ALERT}-20261112-1600', '2026-11-12T16:00:00Z')]
 
 WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Tag', 'incident-alert-ordinal'),
            ('Tag', 'incident-alert-text'), ('Tag', 'incident-started'), ('Tag', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
-           ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'),
+           ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'), ('Card', 'incident-sec-remediation-card'),
            ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'),
            ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
            ('Paragraph', 'incident-evidence-resources-title'), ('Table', 'incident-evidence-resources'),
@@ -257,6 +257,17 @@ def check_reasoning(chart):
     # Only gaps: the card still renders, with that tab alone.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[]), 'gaps only', alert_obj=alert(), chart=chart)
     expect(f, 'gaps only: one tab', [t['label'] for t in w['incident-why-tabs']['items']], ['Gaps & assumptions'])
+    expect(f, 'a single tab is its content, with no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
+    out, w1 = page(incident(sources=[x for x in SOURCES if x['type'] == 'object'][:1], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
+                   'one resource', alert_obj=alert(), chart=chart)
+    expect(f, 'one resource: the card holds the evidence, and no # column cells', (ids(w1['incident-why-card']['items']), [list(r) for r in rows(w1)][:1]),
+           (['incident-evidence'], [['name', 'type', 'namespace', 'route']]))
+    base = incident()
+    base['status']['rootCause'] = {'statement': base['status']['rootCause']['statement']}
+    out, wf = page(base, 'fix only', alert_obj=None, chart=chart)
+    expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
+           ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
+           ([], ['incident-summary-desc', 'incident-rem-widget']))
     # Nothing to reason with: no card.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                   'none', alert_obj=alert(), chart=chart)

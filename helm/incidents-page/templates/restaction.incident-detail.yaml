@@ -331,6 +331,7 @@ spec:
     # not an owner.
     | (($rc.owner // "") | tostring | if IN("customer", "krateo", "unknown") then . else "" end) as $owner
     | ({ customer: "your organization", krateo: "Krateo" }[$owner] // "") as $ownerNoun
+    | ($owner == "" and $hasFix and ($rc.statement // "") != "" and $rc.statement == $title) as $fixOnly
     # THE EVIDENCE TAB, one numbering shared with the reasoning trace. A source of type object whose
     # ref reads as one object (objref) is a Resources row; every other source is a "Log lines &
     # metrics" row, its ref and excerpt as written. Log rows take the first numbers. $num maps a
@@ -558,7 +559,9 @@ spec:
             else "The analysis produced no report and recorded no error." end),
         sections: {
           # An assessed owner is a Summary row even when the analysis left nothing else structured.
-          summary: ($structured or $owner != ""),
+          # A Summary of the Fix line alone (no Why, no owner) is no card: the line leads How to fix instead (fixLead).
+          summary: (($structured or $owner != "") and ($fixOnly | not)),
+          fixLead: $fixOnly,
           evidence: ((($logRows | length) > 0) or (($resourceRows | length) > 0)),
           evidenceLogs: (($logRows | length) > 0),
           evidenceResources: (($resourceRows | length) > 0),
