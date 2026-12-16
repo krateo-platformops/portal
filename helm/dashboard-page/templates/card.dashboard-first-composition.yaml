@@ -26,7 +26,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: titleParams
-    expression: '${ { name: (.first.name // ""), kind: (.first.kind // ""), namespace: (.first.ns // ""), hasWhen: (if (.first.ts // "") != "" then "yes" else "no" end), when: (if (.first.ts // "") != "" then "{ago:" + .first.ts + "}" else "" end) } }'
+    expression: '${ { name: (.first.name // ""), kind: (.first.kind // ""), namespace: (.first.ns // "") } }'
   - forPath: extraKey
     expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
   - forPath: extraStatus

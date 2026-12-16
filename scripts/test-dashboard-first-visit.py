@@ -268,9 +268,8 @@ check('the foot is one line: the sentence at the left (creating: the note; faile
       [(['note', 'actions'], 'space-between'), (['retry', 'actions'], 'space-between'), (['actions'], 'flex-end'), (['actions'], 'flex-end')])
 check('the stages go across (the widget takes them down on a phone)', named('Steps', 'dashboard-fc-stages')['spec']['widgetData']['orientation'], 'horizontal')
 tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
-check('the title is one line: name, kind and namespace and the age, a catalog message with the browser\'s "ago" token', (tt['titleKey'], tt['titleParams']),
-      ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'yes', 'when': '{ago:2026-12-14T10:00:00Z}'}))
-check('no time, no "created"', resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'ts': ''}})['titleParams']['hasWhen'], 'no')
+check('the title is one line, a catalog message: name, kind and namespace (the age waits for a Card title that carries time tokens: only `extra` does)', (tt['titleKey'], tt['titleParams']),
+      ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex'}))
 check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['address-title', 'address', 'foot'], ['foot']))
 check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
       [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
