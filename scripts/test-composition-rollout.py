@@ -208,6 +208,7 @@ check('control: a healthy Ready and Synced composition says Ready', (r['headline
 f = failure(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
 check('failure: Ready=True with a failed reconcile names the Synced condition, its table sentence and its message verbatim',
       (f['condition'], bool(f['sentence']), f['message']), ({'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}, True, 'update failed: upgrading helm chart: cannot patch x'))
+check('failure: the sentence carries its shared catalog key, so the Italian page shows the Italian sentence', f['sentenceKey'], 'app.shared.reason-composition.synced-false-reconcile-error')
 check('control: Ready=True and Synced=True has no failure', failure(comp(READY, managed=[{'a': 1}])), None)
 f = failure(comp([cond('Ready', 'False', 'InstallFailing', 'Install failed 3 times'), UPD]))
 check('failure: a Ready that is failing is the condition, not Synced', f['condition']['type'], 'Ready')

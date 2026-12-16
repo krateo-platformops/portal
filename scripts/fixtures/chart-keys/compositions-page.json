@@ -1,7 +1,8 @@
 {
   "dataKeys": [
     "Alert/compositions-cluster-down description",
-    "Alert/compositions-cluster-down title"
+    "Alert/compositions-cluster-down title",
+    "Paragraph/composition-detail-failure text"
   ],
   "emitted": {
     "Button/composition-detail-pause actions": [
@@ -638,6 +639,9 @@
     },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
+    },
+    "Paragraph/composition-detail-failure": {
+      "text": []
     },
     "Paragraph/composition-detail-failure-label": {
       "text": "app.compositions.failed.what-you-can-do"
