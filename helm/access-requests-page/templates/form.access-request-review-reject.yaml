@@ -3,6 +3,7 @@
      omitted when empty (identity-lifecycle#89: `spec.rejectReason`, optional, at most 500 characters, plain text, accepted only in the same update as decision Rejected, from a decider).
      Rejections send NO email: the reason is shown to deciders only, in the Decided table's Reason column (status.rejectReason). The submit asks for a named confirmation first, and
      says a rejection is undone only by Reopen on the Decided row. The target is built from the read, as the approvals' is.
+     The submit is drawn as a danger button (Form buttonConfig.primary.danger, frontend#1259), so Reject does not look like the main action beside the approvals.
      NOT in the portal's admins-write ClusterRole, on purpose (the two annotations below). Needs the deciders Role to read `forms` (identity-lifecycle follow-up to #91). */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -38,6 +39,7 @@ spec:
       primary:
         label: Reject
         labelKey: app.access-requests.actions.reject
+        danger: true
     actions:
       rest:
       - id: reject

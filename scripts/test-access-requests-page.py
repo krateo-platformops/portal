@@ -588,6 +588,7 @@ def check_reject_takes_an_optional_reason():
     expect(f, 'one optional text field, at most 500 characters (identity-lifecycle#89), drawn as a text area, named by catalog keys',
            (list(wd['schema']['properties']), field['maxLength'], 'required' in wd['schema'], [t['name'] for t in wd['textareas']], field['titleKey'], field['descriptionKey']),
            (['reason'], 500, False, ['reason'], 'app.access-requests.review.reject-reason-title', 'app.access-requests.review.reject-reason-description'))
+    expect(f, 'the submit is a danger button, so Reject is not drawn as the main action beside the approvals', (wd['buttonConfig']['primary'].get('danger'), wd['buttonConfig']['primary']['labelKey']), (True, 'app.access-requests.actions.reject'))
     expect(f, 'the field says who sees it and that nobody is emailed', 'not emailed' in field['description'], True)
     expect(f, 'the submit is the rest action, a PATCH on THIS request, merge-patch', (wd['submitActionId'], a['id'], target['verb'], target['name'], [h for h in a['headers'] if h.lower().startswith('content-type')]),
            ('reject', 'reject', 'PATCH', 'ar-01', ['Content-Type: application/merge-patch+json']))

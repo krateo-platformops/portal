@@ -17,9 +17,11 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
+    {{/* A composition that is simply Ready says since when: "Ready. Running since 3 Dec 2026, 11 days." The date and the age are time tokens, written by the
+         browser in the viewer's zone and language (an age computed here would be frozen in snowplow's cache). Any other headline is the rollout's own. */}}
     - forPath: textKey
-      expression: '${ .rollout.headlineKey // "app.compositions.rollout.ready" }'
+      expression: '${ if ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then "app.compositions.rollout.ready-since" else (.rollout.headlineKey // "app.compositions.rollout.ready") end }'
     - forPath: textParams
-      expression: '${ .rollout.headlineParams // {} }'
+      expression: '${ if ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then { since: ("{date:" + .composition.readySince + "}"), age: ("{age:" + .composition.readySince + "}") } else (.rollout.headlineParams // {}) end }'
   resourcesRefs:
     items: []
