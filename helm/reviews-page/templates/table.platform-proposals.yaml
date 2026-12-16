@@ -64,10 +64,10 @@ spec:
     expression: >-
       ${ [ (.rows // [])[] | [
         {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
-        {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title},
+        {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title,tooltip:.title},
         {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:.subject},
         {valueKey:"kind",kind:"tag",stringValue:.kind,stringValueKey:(.kindKey // ""),color:"gray"},
-        {valueKey:"sources",kind:"jsonSchemaType",type:"string",stringValue:.sources},
+        {valueKey:"sources",kind:"jsonSchemaType",type:"string",stringValue:.sources,tooltip:.sources},
         {valueKey:"checks",kind:"conditions",stringValue:.checks},
         {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,stringValueKey:(.labelKey // ""),color:.phaseColor},
         {valueKey:"superseded",kind:"jsonSchemaType",type:"string",stringValue:.superseded,stringValueKey:(if (.supersededCount // 0) > 0 then "app.reviews.superseded.earlier" else "" end),stringValueParams:{count:(.supersededCount // 0)}},

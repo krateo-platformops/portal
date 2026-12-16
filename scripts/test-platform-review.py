@@ -348,6 +348,8 @@ def check_list_groups_by_finding_newest_first(chart):
            [(cells(r)['phase']['stringValue'], cells(r)['phase']['stringValueKey'], cells(r)['kind']['stringValueKey']) for r in ds][:1],
            [(cells(ds[0])['phase']['stringValue'], 'app.reviews.proposal-state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
              cells(ds[0])['kind']['stringValueKey'])])
+    expect(f, 'a truncated Proposal title and Evidence sources carry the full text as a tooltip (keyboard reachable)',
+           all(cells(r)['sources']['tooltip'] == cells(r)['sources']['stringValue'] and cells(r)['title']['tooltip'] == cells(r)['title']['stringValue'] for r in ds), True)
     sup_cells = [cells(r)['superseded'] for r in ds]
     expect(f, 'Superseded: a count is keyed with its number, none carries no key',
            all((c2['stringValueKey'], c2['stringValueParams']['count']) == ('app.reviews.superseded.earlier', int(c2['stringValue'].split()[0])) if c2['stringValue'] != '—' else c2['stringValueKey'] == '' for c2 in sup_cells), True)
