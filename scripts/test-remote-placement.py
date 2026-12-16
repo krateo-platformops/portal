@@ -310,8 +310,9 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
         expect(f, f'{label}: the Status card is the whole row (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Row', 'composition-detail-status-row')['spec']['widgetData']['items']],
                ['card-composition-detail-status'])
     out = detail_out(chart)
-    alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'title'), out), chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
-    expect(f, 'the Alert says where they are', alert, ('The resources of this composition run on prod-eu', 'info'))
+    alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleKey'), out), tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleParams'), out),
+             chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
+    expect(f, 'the Alert says where they are, by catalog key with the cluster as its parameter', alert, ('app.compositions.detail.remote-title', {'cluster': 'prod-eu'}, 'info'))
     tbi.resolved_widget(chart, 'Alert', 'composition-detail-remote-resources', out, {'name': 'demo', 'namespace': 'tenant-bob'}, 'remote resources Alert')
     page = chart.get('Flex', 'composition-detail-tab-resources')
     expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'card-composition-detail-relations']))
