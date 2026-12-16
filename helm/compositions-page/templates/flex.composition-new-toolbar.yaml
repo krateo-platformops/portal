@@ -1,4 +1,4 @@
-{{/* /compositions/new: how many blueprints are in view, and the search, on one row. */}}
+{{/* /compositions/new: how many blueprints are in view, and the search, on one row. The search is left out when there is nothing to search (no blueprint at all, no query). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -8,6 +8,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
     - paragraphs
@@ -19,6 +22,9 @@ spec:
     items:
     - resourceRefId: composition-new-count
     - resourceRefId: composition-new-search
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-new-count" } ] + (if (.pick.searchable != false) then [ { resourceRefId: "composition-new-search" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: composition-new-count

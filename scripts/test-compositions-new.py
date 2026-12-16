@@ -119,7 +119,25 @@ def check_browse_all_only_when_the_page_opens():
     return f
 
 
-CHECKS = [check_count_line, check_unreadable_names_its_cause_by_key, check_platform_line, check_browse_all_only_when_the_page_opens]
+def check_nothing_to_search_or_list_is_left_out():
+    f = []
+    ids = lambda name, out: [i['resourceRefId'] for i in widget('Flex', name, out)['items']]
+    some = [cd('web-app'), cd('postgres')]
+    for what, extras, items, error, searchable, grid in (
+            ('some blueprints', {}, some, None, True, True),
+            ('none at all, no search', {}, [], None, False, False),
+            ('none match the search', {'q': 'zzz'}, some, None, True, False),
+            ('unreadable', {}, [], {'code': 503, 'reason': 'ServiceUnavailable'}, False, False)):
+        p = cards(extras, items=items, error=error)
+        expect(f, f'{what}: searchable', p['searchable'], searchable)
+        has = lambda name, ref: ref in ids(name, {'pick': p})
+        expect(f, f'{what}: the search box', has('composition-new-toolbar', 'composition-new-search'), searchable)
+        expect(f, f'{what}: the list', has('page-composition-new', 'composition-new-grid'), grid)
+        expect(f, f'{what}: the count line stays', has('composition-new-toolbar', 'composition-new-count'), True)
+    return f
+
+
+CHECKS = [check_nothing_to_search_or_list_is_left_out, check_count_line, check_unreadable_names_its_cause_by_key, check_platform_line, check_browse_all_only_when_the_page_opens]
 
 
 def main():

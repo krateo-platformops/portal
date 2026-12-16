@@ -28,6 +28,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
     - pageheaders
@@ -42,6 +45,10 @@ spec:
     - resourceRefId: composition-new-toolbar
     - resourceRefId: composition-new-grid
     - resourceRefId: composition-new-footer
+  widgetDataTemplate:
+    {{/* The list is left out when it has no card: the count line already says why (none, no match, unreadable), and an empty list would add a generic "No data" under it. */}}
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-new-page-header" }, { resourceRefId: "composition-new-steps" }, { resourceRefId: "composition-new-toolbar" } ] + (if ((.pick.cards // []) | length) > 0 then [ { resourceRefId: "composition-new-grid" } ] else [] end) + [ { resourceRefId: "composition-new-footer" } ] }'
   resourcesRefs:
     items:
     - id: composition-new-page-header
