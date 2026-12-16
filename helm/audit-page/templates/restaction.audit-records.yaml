@@ -5,7 +5,7 @@
 
      OUTPUT
        rows / counts / check / note / rejected / failed / scope   the table and its note, as before;
-       namespaces   the caller's namespaces when narrowed (audit-scope names them);
+       namespaces   the caller's namespaces when narrowed (audit-scope-pill names them);
        q / view     the search (trimmed) and `table` for the Full list;
        stats        the five figures: Records, Success, Failure, Denied, Untraced, each with the
                     tone of the state it counts (success / failure / denied as the outcome tag,
@@ -154,6 +154,23 @@ spec:
       filter: '((.tracePage // {}) | (.metadata.name // "")) == "page-trace-detail"'
       continueOnError: true
       errorKey: tracePageError
+    {{/* Whether Raise a request is in the caller's menu (AUD-1): the scope pill offers Request access, which opens it, only
+         for a caller who may `get` that page root, as `tracePage` does for the trace page. Only the button reads it; no row does. */}}
+    - name: raisePage
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.serviceDeskNamespace" . }}/flexes/page-request-new
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      dependsOn:
+        name: allNamespaces
+      userAccessFilter:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespaceFrom: .metadata.namespace
+      filter: '((.raisePage // {}) | (.metadata.name // "")) == "page-request-new"'
+      continueOnError: true
+      errorKey: raisePageError
     - name: rows
       dependsOn:
         name: tracePage
@@ -336,6 +353,7 @@ spec:
         scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
         namespaces: (if $a.all then [] else $a.acc end),
         canOpenTraces: $canOpen,
+        canRaiseRequest: (.raisePage == true),
         counts: ($c + {shown: $shown, matched: $matched, classifiedUnread: $classifiedUnread}),
         check: (if $queried and ($failed | not) then $checkOk else null end),
         rejected: $rejected,

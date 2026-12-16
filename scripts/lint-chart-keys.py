@@ -57,6 +57,15 @@ THE RULES, over the rendered chart:
      widget's key, a computed key in its expression and an emitted key may then live under it as well as under `keyPrefix`. A prefix
      that is neither is still refused.
 
+  9. DATA KEYS. A `<field>Key` may be computed from a key a RESTAction EMITS, not from a literal in the widget's own expression: the widget's
+     expression reads a data path ending in `Key` (`.definitionAlert.titleKey`) and the RESTAction's filter holds every key it can emit, each
+     pinned under `emitted` (rule 7) and, with `--catalog`, present in the frontend catalog. Such a field is listed in the fixture's
+     `dataKeys` ("Kind/name <field>"), a reviewed opt-in; the expression must then read a `…Key` data path. The English `<field>` may be a
+     forPath beside it (the fallback for an older catalog or a missing key). A field not listed still needs a literal key in its expression.
+
+  10. RESERVED PARAM NAMES. A `<field>Params` object (in a widget, or written in a RESTAction filter or a widgetDataTemplate expression) never
+     names a param `ns`, `lng`, `defaultValue`, `context`, ...: i18next reads them as its own options and the message shows its raw key.
+
 NOT CHECKED HERE by default: that each key has an entry in the frontend catalog (ui/src/i18n/en.json, it.json). It is
 another repository; a key with no entry shows its literal, which is the designed rollout state. `--catalog DIR` (the
 frontend's ui/src/i18n, or a directory holding en.json and it.json) checks it for the keys of rule 7: every emitted
@@ -81,9 +90,10 @@ spec.loader.exec_module(dangling)
 FIXTURES = os.path.join(HERE, 'fixtures', 'chart-keys')
 
 
-def keyed(docs, prefix, shared=()):
+def keyed(docs, prefix, shared=(), data_keys=()):
     """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget. `shared`: further prefixes a widget's key may
-    live under (the fixture's `sharedPrefixes`): the text of a helper COPIED into several charts has one set of keys, not one per chart."""
+    live under (the fixture's `sharedPrefixes`): the text of a helper COPIED into several charts has one set of keys, not one per chart.
+    `data_keys`: the fixture's `dataKeys`, `Kind/name <field>` entries whose `<field>Key` is computed from a key a RESTAction EMITS (rule 9)."""
     scheme = re.compile('^(?:' + '|'.join(re.escape(x) for x in [prefix] + list(shared)) + r')[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$')
     found, problems = {}, []
     for d in docs:
@@ -137,11 +147,16 @@ def keyed(docs, prefix, shared=()):
             for k in emitted:
                 if not scheme.match(k):
                     problems.append(f'{who} {target}: the expression can emit {k!r}, which is not {prefix}<component>.<purpose>')
-            if not emitted:
+            data_key = f'{who} {field}' in data_keys
+            if data_key and not DATA_KEY_READ.search(str(t.get('expression') or '')):
+                problems.append(f'{who} {target}: listed in dataKeys, but its expression reads no data path ending in Key')
+            if not emitted and not data_key:
                 problems.append(f'{who} {target}: a computed key whose expression holds no "app.…" key')
-            if not isinstance(at(spec.get('widgetData') or {}, field), str):
+            if data_key:
+                pass
+            elif not isinstance(at(spec.get('widgetData') or {}, field), str):
                 problems.append(f'{who} {field}: the literal beside the computed {last} is missing or not a string')
-            if field in overridden:
+            if field in overridden and not data_key:
                 problems.append(f'{who} {field}: computed by a widgetDataTemplate forPath as well as keyed by {last}; the literal is the fallback and stays a literal')
             static = found.get(who, {}).get(field)
             found.setdefault(who, {})[field] = sorted(set(emitted) | ({static} if isinstance(static, str) else set()))
@@ -180,6 +195,36 @@ def emitted(docs, prefixes):
                 if isinstance(step, dict) and step.get('filter'):
                     take(f"{who} api[{step.get('name', i)}]", step.get('filter'))
     return found, problems
+
+
+def reserved_params(docs):
+    """Rule 10: no `<field>Params` object, in a widget or in a RESTAction filter's text, names a param after an i18next option (`ns`, `lng`, ...)."""
+    out = []
+
+    def walk(who, node, path):
+        if isinstance(node, dict):
+            for key, v in node.items():
+                if key.endswith('Params') and isinstance(v, dict):
+                    for name in v:
+                        if name in RESERVED_PARAMS:
+                            out.append(f'{who} {path}{key}: the param {name!r} is an i18next option name, so the message would not resolve')
+                walk(who, v, f'{path}{key}.')
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(who, v, f'{path}[{i}].')
+
+    for d in docs:
+        who = f"{d.get('kind')}/{(d.get('metadata') or {}).get('name')}"
+        spec = d.get('spec') or {}
+        walk(who, spec.get('widgetData') or {}, '')
+        texts = [str(spec.get('filter') or '')] + [str(s.get('filter') or '') for s in (spec.get('api') or []) if isinstance(s, dict)]
+        texts += [str(t.get('expression') or '') for t in (spec.get('widgetDataTemplate') or []) if isinstance(t, dict)]
+        for text in texts:
+            for body in PARAMS_IN_TEXT.findall(text):
+                for name in re.findall(r'(?:^|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:', body):
+                    if name in RESERVED_PARAMS:
+                        out.append(f'{who}: a params object names the param {name!r}, an i18next option name, so the message would not resolve')
+    return sorted(set(out))
 
 
 def catalog_findings(found, catalog):
@@ -246,6 +291,12 @@ def keyable(docs, allow):
 
 LETTERS = re.compile(r'[A-Za-z].*[A-Za-z]')
 KEY_IN_EXPRESSION = re.compile(r'"(app\.[^"\\]*)"')
+# A data path the expression reads that ends in Key (e.g. `.definitionAlert.titleKey`): the key a RESTAction emitted.
+DATA_KEY_READ = re.compile(r'\.[A-Za-z_][A-Za-z0-9_.]*Key\b')
+# i18next options a message cannot use as a param name: i18next reads them as ITS options, so the message silently stops resolving (its raw key shows).
+RESERVED_PARAMS = frozenset({'ns', 'lng', 'lngs', 'defaultValue', 'context', 'replace', 'interpolation', 'returnObjects', 'joinArrays', 'postProcess',
+                             'keySeparator', 'nsSeparator', 'fallbackLng', 'ordinal', 'skipInterpolation', 'returnDetails'})
+PARAMS_IN_TEXT = re.compile(r'[A-Za-z]*[Pp]arams\s*:\s*\{([^{}]*)\}')
 # Rule 7 reads whole programs, where "app.kubernetes.io/name" (a label key) is a string too: a message key has no slash or space.
 EMITTED_KEY = re.compile(r'"(app\.[^"\\/\s]*)"')
 
@@ -350,10 +401,23 @@ def controls():
     assert compare(keyed(doc({'label': 'L'}, pick('${ "app.x.y.z" }')), P)[0], computed[0]), 'a key dropped from the expression must be reported'
     assert keyed(doc({'label': 'L'}, pick('${ "none" }')), P)[1], 'an expression with no key must be reported'
     assert keyed(doc({'label': 'L'}, pick(two) + [{'forPath': 'label', 'expression': '${ "x" }'}]), P)[1], 'a computed key beside a computed literal must be reported'
+    # rule 9: a key computed from a RESTAction-emitted data path
+    dk = lambda expr='${ .a.titleKey }': [{'forPath': 'labelKey', 'expression': expr}, {'forPath': 'label', 'expression': '${ .a.title }'}]
+    assert keyed(doc({'label': ''}, dk()), P)[1], 'a key read from data, not listed in dataKeys, must be reported'
+    listed = keyed(doc({'label': ''}, dk()), P, (), ['Button/b label'])
+    assert listed[1] == [], listed
+    assert keyed(doc({'label': ''}, dk('${ "none" }')), P, (), ['Button/b label'])[1], 'a listed data key whose expression reads no ...Key path must be reported'
+    assert keyed(doc({'label': ''}, dk()), P, (), ['Button/b other'])[1], 'a listing for another field does not cover this one'
+    assert reserved_params(doc({'label': 'L', 'labelKey': 'app.x.y.z', 'labelParams': {'ns': 'a'}})), 'a reserved param name must be reported'
+    assert reserved_params(doc({'label': 'L', 'labelKey': 'app.x.y.z', 'labelParams': {'namespace': 'a'}})) == [], 'an ordinary param name is accepted'
+    assert reserved_params([{'kind': 'RESTAction', 'metadata': {'name': 'r'}, 'spec': {'filter': '{ titleParams: { ns: .a, count: 1 } }'}}]), 'a reserved param in a filter must be reported'
+    assert reserved_params([{'kind': 'RESTAction', 'metadata': {'name': 'r'}, 'spec': {'filter': '{ titleParams: { namespace: .a, count: 1 } }'}}]) == [], 'an ordinary param in a filter is accepted'
     item = lambda expr, kind='Listy', forpath='dataSource': [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': kind, 'metadata': {'name': 'l'},
                                                               'spec': {'widgetDataTemplate': [{'forPath': forpath, 'expression': expr}]}}]
     ra = lambda flt, step=None: [{'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction', 'metadata': {'name': 'r'},
                                   'spec': {'filter': flt, **({'api': [{'name': 's', 'filter': step}]} if step else {})}}]
+    ra_emit = emitted(ra('{a: "app.x.y.z"}'), [P])
+    assert catalog_findings(ra_emit[0], ({}, {'app.x.y.z': 'Tutti'})), 'a data key the RESTAction can emit, missing from a catalog, must be reported'
     em = emitted(item('${ [{label: "All", labelKey: "app.x.y.z"}] }'), [P])
     assert em == ({'Listy/l dataSource': ['app.x.y.z']}, []), em
     assert emitted(item('${ [{label: "All"}] }'), [P]) == ({}, []), 'an expression with no key is not listed'
@@ -419,10 +483,11 @@ def lint(chart, write, catalog=None):
             print(f'FAIL {who}: helm failed to render it', file=sys.stderr)
             count += 1
             continue
-        found, problems = keyed(docs, pinned['keyPrefix'], pinned.get('sharedPrefixes', []))
+        found, problems = keyed(docs, pinned['keyPrefix'], pinned.get('sharedPrefixes', []), pinned.get('dataKeys', []))
         problems += keyable(docs, pinned.get('allowUnkeyed'))
         emits, emit_problems = emitted(docs, [pinned['keyPrefix']] + list(pinned.get('emittedPrefixes', [])) + list(pinned.get('sharedPrefixes', [])))
         problems += emit_problems
+        problems += reserved_params(docs)
         if write:
             # --write pins what the render holds: a finding (a malformed or concatenated key) pinned as if it were right would hide from every later plain run.
             refused = write_findings(who, problems)
@@ -454,6 +519,8 @@ def lint(chart, write, catalog=None):
             body['emittedPrefixes'] = pinned['emittedPrefixes']
         if 'sharedPrefixes' in pinned:
             body['sharedPrefixes'] = pinned['sharedPrefixes']
+        if 'dataKeys' in pinned:
+            body['dataKeys'] = pinned['dataKeys']
         if 'renders' in pinned:
             body['renders'] = out_renders
         else:

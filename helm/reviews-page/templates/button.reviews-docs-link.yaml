@@ -1,0 +1,30 @@
+{{/* The docs link, drawn only when the installer declared an address (docs.platformReviewUrl). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-docs-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  apiRef:
+    name: review-status-actions
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Read the documentation
+    labelKey: app.reviews.docs-link.label
+    icon: fa-book
+    type: link
+    size: middle
+    clickActionId: open-docs
+    actions:
+      navigate:
+        - id: open-docs
+          type: navigate
+          path: /reviews
+  widgetDataTemplate:
+    - forPath: actions.navigate[0].path
+      expression: '${ .docsUrl // "/reviews" }'
+  resourcesRefs:
+    items: []
