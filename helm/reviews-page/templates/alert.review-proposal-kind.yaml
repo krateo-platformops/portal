@@ -15,10 +15,12 @@ spec:
   widgetData:
     title: Kind not served
     titleKey: app.reviews.kind-alert.title
+    description: This cluster serves no such kind, so applying the file here would fail. The change request can still be opened for a reviewer to rework.
+    descriptionKey: app.reviews.kind-alert.body
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: description
-      expression: '${ .kindAlert // "" }'
+    - forPath: descriptionParams
+      expression: '${ .kindAlertParams // {} }'
   resourcesRefs:
     items: []

@@ -51,11 +51,30 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
+      "app.reviews.evidence.counted",
+      "app.reviews.fact-change-request.label",
+      "app.reviews.fact-change-request.value",
+      "app.reviews.fact-decision.label",
+      "app.reviews.fact-decision.value",
+      "app.reviews.fact-error.label",
+      "app.reviews.fact-model-says.label",
+      "app.reviews.fact-model-says.value",
+      "app.reviews.fact-produced-by.label",
+      "app.reviews.fact-produced-by.value",
+      "app.reviews.fact-target-check.label",
+      "app.reviews.fact-target-check.value",
+      "app.reviews.fact-target.label",
+      "app.reviews.fact-target.value",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
       "app.reviews.proposal-kind.prompt",
       "app.reviews.proposal-kind.widget",
+      "app.reviews.proposal-state.change-open",
+      "app.reviews.proposal-state.failed",
+      "app.reviews.proposal-state.merged",
+      "app.reviews.proposal-state.rejected",
+      "app.reviews.proposal-state.waiting",
       "app.reviews.run-phase.completed",
       "app.reviews.run-phase.failed",
       "app.reviews.run-phase.partially-completed",
@@ -100,7 +119,29 @@
   },
   "fields": {
     "Alert/review-proposal-kind": {
+      "description": "app.reviews.kind-alert.body",
       "title": "app.reviews.kind-alert.title"
+    },
+    "Alert/review-proposal-lineage": {
+      "description": [
+        "app.reviews.lineage.replaces",
+        "app.reviews.lineage.superseded-by",
+        "app.reviews.lineage.superseded-by-missing"
+      ],
+      "title": [
+        "app.reviews.lineage.superseded-title",
+        "app.reviews.lineage.supersedes-title"
+      ]
+    },
+    "Alert/review-proposal-missing": {
+      "description": [
+        "app.reviews.proposal-missing.denied-body",
+        "app.reviews.proposal-missing.not-found-body"
+      ],
+      "title": [
+        "app.reviews.proposal-missing.denied-title",
+        "app.reviews.proposal-missing.not-found-title"
+      ]
     },
     "Alert/review-proposal-target": {
       "description": [
@@ -184,12 +225,21 @@
       ]
     },
     "Card/review-proposal-change": {
+      "extra": [
+        "app.reviews.proposal-change.meta"
+      ],
       "title": "app.reviews.proposal-change.title"
     },
     "Card/review-proposal-earlier": {
+      "extra": [
+        "app.reviews.proposal-earlier.count"
+      ],
       "title": "app.reviews.proposal-earlier.title"
     },
     "Card/review-proposal-evidence": {
+      "extra": [
+        "app.reviews.proposal-evidence.count"
+      ],
       "title": "app.reviews.proposal-evidence.title"
     },
     "Card/review-proposal-facts": {
@@ -267,6 +317,13 @@
       "itemTemplate.cardCta": "app.reviews.card.cta",
       "itemTemplate.rowActions[0].label": "app.reviews.open-pr.label",
       "itemTemplate.rowActions[1].label": "app.reviews.reject.label"
+    },
+    "PageHeader/review-proposal-header": {
+      "subtitle": [
+        "app.reviews.proposal-missing.denied-body",
+        "app.reviews.proposal-missing.not-found-body",
+        "app.reviews.proposal.subtitle"
+      ]
     },
     "PageHeader/reviews-page-header": {
       "counterLabel": "app.reviews.header.counter-waiting",

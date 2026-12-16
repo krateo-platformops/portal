@@ -12,13 +12,18 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Proposal
+    title: This proposal is part of a chain
+    description: Proposals for the same finding replace one another; the earlier ones are listed under Earlier proposals.
     type: info
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.supersededByPath // "") != "" then "Superseded" else "Supersedes earlier proposals" end }'
-    - forPath: description
-      expression: '${ .lineageAlert // "" }'
+    - forPath: titleKey
+      expression: '${ if (.supersededByPath // "") != "" then "app.reviews.lineage.superseded-title" else "app.reviews.lineage.supersedes-title" end }'
+    - forPath: descriptionKey
+      expression: >-
+        ${ { "superseded": "app.reviews.lineage.superseded-by", "superseded-missing": "app.reviews.lineage.superseded-by-missing",
+             "replaces": "app.reviews.lineage.replaces" }[.lineageKind // ""] // "" }
+    - forPath: descriptionParams
+      expression: '${ .lineageParams // {} }'
   resourcesRefs:
     items: []
