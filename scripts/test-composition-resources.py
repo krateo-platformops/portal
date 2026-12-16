@@ -531,6 +531,12 @@ PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
 # The row's detail and action reach the widget, and the view says what the warning cannot see.
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+def _order(*states):
+    _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': f'{st}-{i}', 'state': st, 'stateLabel': 'L', 'navHref': ''} for i, st in enumerate(states)]})
+    return [[c for c in r if c['valueKey'] == 'name'][0]['stringValue'] for r in _rows]
+check('the relations table lists failed, then drifted, then still coming up, then healthy, then kinds with no state (each group in the composition\'s own order)',
+      _order('healthy', 'noReadiness', 'converging', 'drift', 'healthy', 'failed', 'pending', 'unread', 'notFound'),
+      ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
 check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
