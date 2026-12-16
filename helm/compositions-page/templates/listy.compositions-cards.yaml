@@ -27,6 +27,7 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
       description: '{description}'

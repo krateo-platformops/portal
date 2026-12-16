@@ -251,7 +251,12 @@ def check_cards():
     by = {c['name']: c for c in cards}
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('NotReady since ')),
-           ('NotReady', 'failed', 'Deployment orders has no ready replica', True))
+           ('Not ready', 'failed', 'Deployment orders has no ready replica', True))
+    expect(f, 'every card\'s tag is a singular rollout key, never a plural filter-chip key',
+           sorted({(c['tone'], c['stateKey']) for c in cards}),
+           sorted({(c['tone'], {'healthy': 'app.compositions.rollout.ready', 'failed': 'app.compositions.rollout.not-ready', 'degraded': 'app.compositions.rollout.ready-degraded',
+                                 'drift': 'app.compositions.rollout.ready-drift', 'paused': 'app.compositions.rollout.paused', 'unknown': 'app.compositions.rollout.unknown',
+                                 'pending': 'app.compositions.rollout.installing'}[c['tone']]) for c in cards}))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')

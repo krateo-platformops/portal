@@ -222,6 +222,8 @@ spec:
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "NotReady", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
     | { healthy: "app.compositions.state.healthy", paused: "app.compositions.state.paused", degraded: "app.compositions.state.degraded", drift: "app.compositions.state.drift", failed: "app.compositions.state.failed", unknown: "app.compositions.state.unknown", pending: "app.compositions.state.pending", attention: "app.compositions.state.attention", all: "app.compositions.state.all" } as $stateKeys
+    | {{/* THE PER-ROW TAG (a card's, the table's): the singular rollout keys, the words the detail page uses for the same state, never the plural filter-chip keys above. A pending row is "Installing". */}}
+      { healthy: ["Ready", "app.compositions.rollout.ready"], paused: ["Paused", "app.compositions.rollout.paused"], degraded: ["Ready, but a workload is not healthy", "app.compositions.rollout.ready-degraded"], drift: ["Ready, but out of sync", "app.compositions.rollout.ready-drift"], failed: ["Not ready", "app.compositions.rollout.not-ready"], unknown: ["Ready cannot be assessed", "app.compositions.rollout.unknown"], pending: ["Installing", "app.compositions.rollout.installing"] } as $rowTag
     | def inState($sel): . as $c | ($sel | length) == 0 or any($sel[]; . == $c.railState or (. == "attention" and ($c.railState | compositionNeedsAttention)));
       def condAt($t): ((.conditions // []) | map(select(.type == $t)) | .[0].lastTransitionTime // "");
       def stateAt: if .railState == "drift" then condAt("Synced") elif .railState == "degraded" then "" else condAt("Ready") end;
@@ -358,7 +360,8 @@ spec:
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | {
                   name, ns, kind, cluster, clusterConn, placeState, placeText,
-                  stateLabel: ($stateNames[.railState] // .railState),
+                  stateLabel: (($rowTag[.railState] // [($stateNames[.railState] // .railState)])[0]),
+                  stateKey: (($rowTag[.railState] // ["", ""])[1]),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "—" else cap(220) end) end),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
