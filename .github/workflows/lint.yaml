@@ -1467,6 +1467,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-clusters-ask.py
 
+      # /search offers no hit the caller cannot open (a hit whose page is not theirs loses its link and says why), asks
+      # for a term when there is none, and says what was searched when nothing matches. Over the chart's own jq, in the
+      # same job as the steps above for the same reason: it needs helm and jq.
+      - name: Search page links and states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-search-page.py
+
       # A test script nobody invokes reports nothing and looks like coverage. Same job as above
       # because it needs the same helm and jq, and runs the chart's own jq the same way.
       - name: Resource detail subtitle, over the chart's own jq

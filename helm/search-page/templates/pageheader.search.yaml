@@ -16,7 +16,7 @@
 {{/* Split by what each part answers instead: */}}
 {{/* title     what this page is            "Search results" */}}
 {{/* counter   how many                     "(12)" — beside the title, on its type step */}}
-{{/* subtitle  what was searched for        "Matching “postgres”" / "All resources" */}}
+{{/* subtitle  what was searched for        "Matching “postgres”" / "Type to search" */}}
 {{/* */}}
 {{/* "Matching" replaces "Results for" — a copy change, and the only one in this migration. It is */}}
 {{/* what removes the third repetition; the query itself is unchanged and still quoted. */}}
@@ -42,13 +42,18 @@ spec:
   widgetData:
     title: Search results
     titleKey: app.search.header.title
-    subtitle: All resources
+    {{/* The fallback of the computed subtitleKey below, shown only by a frontend that lacks the catalog entry. */}}
+    subtitle: Matching your search
   widgetDataTemplate:
-    {{/* The count, lifted out of the old subtitle sentence onto the title line. */}}
+    {{/* The count, lifted out of the old subtitle sentence onto the title line. With no term there is nothing to
+         count: `empty` assigns nothing, so the header carries no "(0)". */}}
     - forPath: counter
-      expression: '${ ((.items // []) | length) }'
-    {{/* Was paragraph.search-subtitle's `forPath: text`, minus the count and the repeated noun. */}}
-    - forPath: subtitle
-      expression: '${ (.q // "") as $q | (if $q == "" then "All resources" else "Matching “" + $q + "”" end) }'
+      expression: '${ if ((.termEmpty // false) | not) then ((.items // []) | length) else empty end }'
+    {{/* What was searched for: "Matching “postgres”", or "Type to search" with no term. The key is computed and the
+         term is its parameter (the literal `subtitle` stays beside as the fallback, and is not itself a forPath). */}}
+    - forPath: subtitleKey
+      expression: '${ if (.termEmpty // false) then "app.search.header.subtitle-empty" else "app.search.header.subtitle-term" end }'
+    - forPath: subtitleParams
+      expression: '${ { term: (.q // "") } }'
   resourcesRefs:
     items: []
