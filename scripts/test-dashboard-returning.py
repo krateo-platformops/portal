@@ -172,7 +172,7 @@ check('what the platform said is its own verbatim line, only when it said someth
       (['dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
-      att(name='b', text='0 of 1')['title'], 'A composition is not ready.')
+      att(name='b', text='0 of 1')['title'], 'A composition is not ready')
 check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',
@@ -181,8 +181,8 @@ check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko bu
       ('/compositions/alex/b', 'agentiko', 'default', True))
 lst0 = resolved('Listy', 'dashboard-returning-list', out)
 rows0 = lst0['dataSource']
-check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s ago token',
-      (len(rows0), rows0[0]['name'], rows0[0]['label'], rows0[0]['labelKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{ago:')),
+check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s localized moment token',
+      (len(rows0), rows0[0]['name'], rows0[0]['label'], rows0[0]['labelKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{moment:')),
       (4, 'b', 'Not ready', 'app.compositions.rollout.not-ready', 'red', True, True))
 tpl = named('Listy', 'dashboard-returning-list')['spec']['widgetData']['itemTemplate']
 check('a list, not a table: it reads at any width (a table scrolled sideways on a phone and lost its last column)', (tpl['navigateTo'], tpl['secondaryTextAsTag'], named('Card', 'dashboard-returning-compositions')['spec']['widgetData']['items'][0]['resourceRefId']), ('{route}', True, 'dashboard-returning-list'))
@@ -195,7 +195,7 @@ REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces':
 lst = resolved('Listy', 'dashboard-returning-recent-list', REC)['dataSource']
 check('recent changes in plain words, never a read, who and when', [(r['description'], r['detail'].split(' · ')[0]) for r in lst],
       [('Updated composition orders-api', 'you'), ('Created composition in alex', 'sam'), ('Deleted configmap env', 'a controller')])
-check('"when" is the browser\'s ago token', lst[0]['detail'].endswith('}') and '{ago:2026-' in lst[0]['detail'], True)
+check('"when" is the browser\'s localized moment token, the same form as the table\'s Created column', lst[0]['detail'].endswith('}') and '{moment:2026-' in lst[0]['detail'], True)
 check('each sentence is a catalog key with its arguments, the English literal the fallback',
       [(r['descriptionKey'], r['descriptionParams']['verb'], r['descriptionParams']['kind'], r['detailKey'], r['detailParams']['actor']) for r in lst],
       [('app.dashboard.returning.change-named', 'update', 'composition', 'app.dashboard.returning.change-who', 'you'),
@@ -233,7 +233,7 @@ check('no button of the returning page is a primary but Create composition: none
 # no keyed text on this page may show a brace in its English literal: a person sees the literal whenever the catalog lacks the key.
 # The only braces are the frontend's own tokens ({displayName}, {greeting}, {ago:...}) a row's link ({route}) and a list's own row template (itemTemplate, filled per row).
 SAMPLE = {**out, **REC, 'attention': out['attention'], 'available': True, 'sections': [], 'blueprints': [{'name': 'b', 'createHref': '/x', 'description': 'd', 'kind': 'K', 'version': '1', 'createNs': 'alex'}]}
-TOKENS = re.compile(r'\{(displayName|greeting|route|ago:[^}]*)\}')
+TOKENS = re.compile(r'\{(displayName|greeting|route|(?:ago|moment):[^}]*)\}')
 
 
 def strings(o, path=''):

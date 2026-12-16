@@ -1,4 +1,4 @@
-{{/* The first composition's card: its name, its status, and the parts of its phase (restaction.dashboard-guide: first, from P1 and P2). */}}
+{{/* The first composition's card: its name, its status, and the parts of its phase (restaction.dashboard-guide: first, from P1 and P2). Ready with no address to show, the one button stands in the header beside the status (extraRefId) and the card has no body: one line, no empty band. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -31,8 +31,10 @@ spec:
     expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
+  - forPath: extraRefId
+    expression: '${ if (.first.card // "") == "ready" and (.first.ro.address.url // "") == "" then "dashboard-fc-actions" else "" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + [ { resourceRefId: "dashboard-fc-foot" } ] }'
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
   resourcesRefs:
     items:
     - id: dashboard-fc-stages
@@ -64,6 +66,12 @@ spec:
       name: dashboard-fc-said
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: dashboard-fc-foot
       apiVersion: widgets.templates.krateo.io/v1beta1
