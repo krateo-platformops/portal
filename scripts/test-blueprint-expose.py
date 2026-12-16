@@ -204,12 +204,14 @@ def main():
     read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
     read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
     read_fe = read_rule.get('mutate', {}).get('foreach') or [{}, {}]
-    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroups'), 'groups[].name')
-    served_groups = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'version': 'v1'}}]})
+    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroupVersions'), 'groups[].name')
+    # every blueprint has its own version: the one that serves selfservicekrateoes need not be the one the group prefers
+    served_gvs = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v-new', 'version': 'v-new'},
+                                                      'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in ('v-new', 'v-old')]}]})
     check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
-          (read_pol is not None, [g['name'] for g in served_groups or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
+          (read_pol is not None, [g['groupVersion'] if isinstance(g, dict) else g for g in served_gvs or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
            'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
-          (True, ['composition.krateo.io'], 'servedGroups', True, True))
+          (True, ['composition.krateo.io/v-new', 'composition.krateo.io/v-old'], 'servedGroupVersions', True, True))
     check('and it is read-only', sorted({v for s in read_fe for line in s.get('patchesJson6902', '').splitlines() if 'verbs:' in line for v in line.split('[')[1].strip(']').replace(' ', '').split(',')}), ['get', 'list', 'watch'])
 
     # --- the widgets
