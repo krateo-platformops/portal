@@ -28,6 +28,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.compositions.detail.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: diagnose
     actions:

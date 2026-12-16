@@ -1,0 +1,35 @@
+{{/* "Copy request for your platform admin": a clipboard copy of the ready-made request (agent-detail
+     `.journey.request`, built server-side from the agent's name, namespace and host). Registering an agent is
+     a platform admin's step the portal cannot take for the person (the gateway policy lives in a chart it
+     cannot write), so the one useful thing it can do is hand over the words to ask with. Nothing is sent
+     anywhere. Shown under the journey only while the agent is waiting for registration
+     (card-agent-detail-registration's items template). Needs the copy action, frontend 1.8.214. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-copy-request
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The request differs per agent, so the extras partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy request for your platform admin
+    labelKey: app.agents.journey.copy-request
+    type: default
+    size: middle
+    clickActionId: copy
+    actions:
+      copy:
+        - id: copy
+          type: copy
+          text: ""
+  widgetDataTemplate:
+    - forPath: actions.copy[0].text
+      expression: '${ (.journey // {}).request // "" }'
+  resourcesRefs:
+    items: []
