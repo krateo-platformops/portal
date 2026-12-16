@@ -350,6 +350,13 @@
         "app.compositions.rollout.ready-since"
       ]
     },
+    "Paragraph/composition-detail-rollout-time": {
+      "text": [
+        "app.compositions.rollout.time-installed",
+        "app.compositions.rollout.time-running-since",
+        "app.compositions.rollout.time-started"
+      ]
+    },
     "Paragraph/composition-detail-rollout-unreadable": {
       "text": "app.compositions.status.unreadable"
     },

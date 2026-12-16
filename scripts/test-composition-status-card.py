@@ -186,7 +186,7 @@ def main():
           [('Deployment', 'api', 'failed'), ('ConfigMap', 'env', 'drift')])
     check('problems broken: each links to its resource', [p['navHref'] for p in got],
           ['/resources/team-a/apps/v1/deployments/api', '/resources/team-a/v1/configmaps/env'])
-    check('problems converging (none: converging is not a problem)', run(problems, CONVERGING), [])
+    check('problems converging (each not-ready resource is a row, as the approved card lists them)', sorted(p['name'] for p in run(problems, CONVERGING)), sorted(r['name'] for r in CONVERGING['resources'] if r['state'] in ('converging', 'pending')))
 
     # Control: with the filter widened to every resource, the healthy case must stop being empty.
     widened = problems.replace('select(.state == "failed")', 'select(true)')
@@ -225,13 +225,9 @@ def main():
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
               {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
     LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
-    # THE COUNT ONCE: in the converging state (12 of 14) the card says the count in exactly one place: the headline. The steps carry the share as `percent` (a bar), the evidence
-    # line is dropped, and the list under the steps names the resources, not a count.
-    conv = {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 12, 'total': 14}, 'resources': {'ready': 12, 'total': 14}, 'stages': STAGES}, 'total': 14, 'healthyCount': 12}
-    said = [i['resourceRefId'] for i in run(program(docs, 'Flex', 'composition-detail-rollout', 'items'), conv)]
-    check('converging 12 of 14: the head is the headline alone (no evidence line, no second count)', said, ['composition-detail-rollout-headline'])
-    st = run(steps, conv)
-    check('converging 12 of 14: no step writes a count (the third carries the share as a bar)', [('titleParams' in i) or ('12' in i['title']) or ('14' in i['title']) for i in st], [False] * 3)
+    # A resource that is not ready yet is listed (the card says "2 of 14 aren't ready", so the two must be there), with a plain reason; the unjudged ones are not.
+    conv_rows = {'resources': [{'name': 'web', 'kind': 'Deployment', 'state': 'converging'}, {'name': 'api', 'kind': 'Deployment', 'state': 'pending'}, {'name': 'x', 'kind': 'ConfigMap', 'state': 'healthy'}, {'name': 'y', 'kind': 'Foo', 'state': 'noReadiness'}]}
+    check('problems: converging and pending resources are listed, healthy and unjudged are not', [(p['name'], p['why']) for p in run(problems, conv_rows)], [('web', 'Still coming up'), ('api', 'Still coming up')])
     # THREE STEPS, title only: Accepted; the install or upgrade (Installing / Installed, or "Install" with a cross when it failed); Ready, which carries the share of ready resources as
     # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
@@ -257,7 +253,7 @@ def main():
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
     check('the head: the calm headline alone (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-headline'], ['composition-detail-rollout-headline']))
+          (['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
     stages = program(docs, 'Flex', 'composition-detail-rollout-stages', 'items')
     check('the stages: drawn with a rollout; with none, or when the composition could not be read, nothing (no empty frame)',
           ([i['resourceRefId'] for i in run(stages, roll)], run(stages, {'rollout': None}), run(stages, {'rollout': None, 'readFailed': 'failed'}), run(stages, dict(roll, readFailed='denied'))),
@@ -278,7 +274,37 @@ def main():
     check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
     check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
     # A READY COMPOSITION IS ONE LINE: the header pill already says Ready, so the card has the resource count and nothing else (no headline, no stages).
-    heads = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in run(flex, d)]  # noqa: E731
+    line = program(docs, 'Flex', 'composition-detail-rollout-line', 'items')
+    def expand(d, items):
+        # the line is the sentence (the headline, or for a simply Ready composition the evidence line) and its time; expand it so the cases read the sentence
+        out = []
+        for i in items:
+            if i['resourceRefId'] == 'composition-detail-rollout-line':
+                out += [x for x in run(line, d) if x['resourceRefId'] != 'composition-detail-rollout-time']
+            else:
+                out.append(i)
+        return out
+    heads = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in expand(d, run(flex, d))]  # noqa: E731
+    # THE TIME beside the sentence: "Installed {age} ago" (converging), "Started {age} ago" (installing), "Running since {date}" (a simply Ready one); mounted only when core-provider recorded it.
+    tk = lambda d: run(program(docs, 'Paragraph', 'composition-detail-rollout-time', 'textKey'), d)  # noqa: E731
+    tp = lambda d: run(program(docs, 'Paragraph', 'composition-detail-rollout-time', 'textParams'), d)  # noqa: E731
+    TT = '2026-12-16T05:50:00Z'
+    stg = lambda **at: [{'key': k, 'at': v} for k, v in at.items()]
+    d_conv = {'rollout': {'phase': 'converging', 'stages': stg(installed=TT)}}
+    d_inst = {'rollout': {'phase': 'installing', 'stages': stg(installing=TT)}}
+    d_rdy = {'rollout': {'phase': 'ready', 'stages': []}, 'composition': {'readySince': TT}}
+    check('time: the key by state', (tk(d_conv), tk(d_inst), tk(d_rdy)), ('app.compositions.rollout.time-installed', 'app.compositions.rollout.time-started', 'app.compositions.rollout.time-running-since'))
+    check('time: the tokens are written for the browser, not computed here', (tp(d_conv)['age'], tp(d_rdy)['since']), ('{age:' + TT + '}', '{date:' + TT + '}'))
+    mounted = lambda d: [i['resourceRefId'] for i in run(line, d)]  # noqa: E731
+    check('line: the time is mounted when recorded and absent when not (never a blank or a made-up time)', ('composition-detail-rollout-time' in mounted(d_conv), 'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'converging', 'stages': stg(installed='')}}),
+          'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'failed', 'stages': stg(installed=TT)}})), (True, False, False))
+    # THE COUNT ONCE: in the converging state (12 of 14) the card says the count in exactly one place: the headline. The steps carry the share as `percent` (a bar), the evidence
+    # line is dropped, and the list under the steps names the resources, not a count.
+    conv = {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 12, 'total': 14}, 'resources': {'ready': 12, 'total': 14}, 'stages': STAGES}, 'total': 14, 'healthyCount': 12}
+    said = [i['resourceRefId'] for i in expand(conv, run(program(docs, 'Flex', 'composition-detail-rollout', 'items'), conv))]
+    check('converging 12 of 14: the head is the headline alone (no evidence line, no second count)', said, ['composition-detail-rollout-headline'])
+    st = run(steps, conv)
+    check('converging 12 of 14: no step writes a count (the third carries the share as a bar)', [('titleParams' in i) or ('12' in i['title']) or ('14' in i['title']) for i in st], [False] * 3)
     check('the head, ready with a resource that has no signal: the evidence line and the note, no headline', heads(ready10), ['status-evidence', 'status-no-signal'])
     check('the head, ready and all healthy: the count line alone', heads({'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}), ['status-evidence'])
     check('control: ready but the resources were not counted keeps the headline (the card must say something)', heads({'rollout': {'phase': 'ready', 'resources': None}}), ['rollout-headline'])
@@ -287,7 +313,7 @@ def main():
           heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
     # THE SLOT: a Ready composition that is simply fine is one sentence under the header with no card; anything else is the card.
     slot = program(docs, 'Flex', 'composition-detail-status-slot', 'items')
-    sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in run(slot, d)]  # noqa: E731
+    sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in expand(d, run(slot, d))]  # noqa: E731
     fine = {'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}
     check('slot: Ready, counted, all healthy, none unjudged: the evidence line and the incidents strip, no card', sl(fine), ['status-evidence', 'composition-incidents'])
     check('control: a resource that is not healthy brings the card back', sl(dict(fine, healthyCount=2)), ['card-composition-detail-status'])
