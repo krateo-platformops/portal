@@ -167,7 +167,7 @@ def check_admins_group_asks_a_second_confirmation():
     admins = [o for o in options if o == 'admins']
     expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
     ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
-    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-'), 'demo' in o['label'] + w['schema']['properties']['group']['description']) for o in ol],
+    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-') and o['descriptionKey'] == o['labelKey'] + '-description' and bool(o['description']), 'demo' in o['label'] + o['description'] + w['schema']['properties']['group']['description']) for o in ol],
            [(v, True, True, False) for v in options])
     sel = w['submitActionSelector']
     expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))

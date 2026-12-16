@@ -48,14 +48,20 @@ spec:
       - name: group
         options:
           - value: none
-            label: No group (portal access only)
+            label: None
             labelKey: app.settings.user-fields.group-option-none
+            description: Can sign in to the portal. No permissions on the cluster.
+            descriptionKey: app.settings.user-fields.group-option-none-description
           - value: devs
-            label: "devs: create compositions where allowed"
+            label: Developer (devs)
             labelKey: app.settings.user-fields.group-option-devs
+            description: Can create compositions where the devs group is allowed to.
+            descriptionKey: app.settings.user-fields.group-option-devs-description
           - value: admins
-            label: "admins: full cluster administrator"
+            label: Administrator (admins)
             labelKey: app.settings.user-fields.group-option-admins
+            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people's access.
+            descriptionKey: app.settings.user-fields.group-option-admins-description
     schema:
       type: object
       required: [username, displayName, password]
