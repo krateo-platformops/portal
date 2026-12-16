@@ -31,9 +31,7 @@ spec:
       expression: '${ .definitionAlert.titleKey // "" }'
     - forPath: description
       expression: '${ .definitionAlert.action // "" }'
-    - forPath: tag
-      expression: '${ .definitionAlert.reason // "" }'
     - forPath: details
-      expression: '${ .definitionAlert.message // "" }'
+      expression: '${ ((.definitionAlert.reason // "") as $r | if $r == "" then "" else $r + ": " end) + (.definitionAlert.message // "") }'
   resourcesRefs:
     items: []

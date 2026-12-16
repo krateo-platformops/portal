@@ -1,6 +1,7 @@
 {
   "dataKeys": [
-    "Alert/alert-blueprint-detail-definition-failed title"
+    "Alert/alert-blueprint-detail-definition-failed title",
+    "Paragraph/blueprint-detail-failed-line text"
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
@@ -89,9 +90,7 @@
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
-      "app.blueprints.detail.fact-version",
-      "app.blueprints.detail.fact-version-current",
-      "app.blueprints.detail.fact-version-update",
+      "app.blueprints.detail.failed-line",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
@@ -143,7 +142,70 @@
       "app.shared.reason-blueprint-title.ready-false-schema-default-contradiction",
       "app.shared.reason-blueprint-title.ready-false-served-version-refused",
       "app.shared.reason-blueprint-title.ready-false-unavailable",
-      "app.shared.reason-blueprint-title.ready-false-values-schema-missing"
+      "app.shared.reason-blueprint-title.ready-false-values-schema-missing",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-detail api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/fleet-rollout-formdef": [
+      "app.blueprints.fleet.field-chart-description",
+      "app.blueprints.fleet.field-chart-repo",
+      "app.blueprints.fleet.field-chart-title",
+      "app.blueprints.fleet.field-chart-url",
+      "app.blueprints.fleet.field-chart-version",
+      "app.blueprints.fleet.field-clusters-description",
+      "app.blueprints.fleet.field-clusters-title",
+      "app.blueprints.fleet.field-name-description",
+      "app.blueprints.fleet.field-name-title",
+      "app.blueprints.fleet.notice-body-one",
+      "app.blueprints.fleet.notice-body-two",
+      "app.blueprints.fleet.notice-title",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed",
+      "app.shared.target.hub-label"
+    ],
+    "RESTAction/fleet-rollout-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ]
   },
   "emittedPrefixes": [
@@ -312,6 +374,9 @@
       "text": [
         "app.shared.blueprint-contents.unknown-title"
       ]
+    },
+    "Paragraph/blueprint-detail-failed-line": {
+      "text": []
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"

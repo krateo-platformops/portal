@@ -28,10 +28,11 @@ spec:
       - resourceRefId: blueprint-detail-ask-agentiko
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
-  {{/* Onboard (ONB-2) sits before Create for a caller who may install a blueprint that is not onboarded yet. */}}
+  {{/* Onboard (ONB-2) sits before Create for a caller who may install a blueprint that is not onboarded yet. A definition the platform cannot serve has
+       its notice on the page, which says why nothing can be created: Create is not drawn then, instead of a greyed one with no reason beside it. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.onboard.show // false) then [ { resourceRefId: "blueprint-detail-onboard" } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" }, { resourceRefId: "blueprint-detail-more" } ] }'
+      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.onboard.show // false) then [ { resourceRefId: "blueprint-detail-onboard" } ] else [] end) + (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "blueprint-detail-create" } ] end) + [ { resourceRefId: "blueprint-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko

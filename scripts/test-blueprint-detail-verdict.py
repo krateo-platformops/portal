@@ -141,9 +141,7 @@ def main():
 
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
-    check('newer version: the tile says so and opens the preview', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['route']),
-          ('1.3.0', {'latest': '1.4.0'}, '/blueprints/krateo-system/shop?to=1.4.0'))
-    check('current version: up to date, no route', ('route' in tile(out, 'Version'), tile(out, 'Version')['detailKey']), (False, 'app.blueprints.detail.fact-version-current'))
+    check('the version is in the Versions card, not a Status tile', ([f['title'] for f in upd['facts']], [f['title'] for f in out['facts']]), (['Conditions', 'Controller', 'Compositions'], ['Conditions', 'Controller', 'Compositions']))
 
     # --- the widgets that read it ---
     create = docs[('Button', 'blueprint-detail-create')]
