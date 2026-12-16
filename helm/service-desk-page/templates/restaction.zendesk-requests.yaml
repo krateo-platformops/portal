@@ -199,16 +199,19 @@ spec:
         # ZendeskRequest kind there is nothing to file. Without a configuration it stays, and the
         # raise page says why (the decided design).
         showRaise: ($absent | not),
+        {{/* True only for an empty queue nobody has filtered or searched: the one case that offers "Raise a request". */}}
+        firstRun: ($total == 0 and ($failed | not) and $q == ""),
         unavailable: (if $absent then
-                        { status: "info", title: "Zendesk requests aren’t served on this cluster",
-                          subTitle: "The portal can’t find the ZendeskRequest kind ({{ include "servicedesk.zendeskRequestAPIVersion" . }}), so it can’t list requests or raise new ones. This isn’t an empty queue. An administrator installs the Zendesk provider." }
+                        { kind: "absent", status: "info", title: "Requests cannot be raised on this cluster",
+                          subTitle: "The Zendesk provider is not installed here. Ask your platform admin to install it, or use the support address your organisation gave you." }
                       elif $denied then
-                        { status: "warning", title: "Your access to Zendesk requests could not be confirmed",
+                        { kind: "denied", status: "warning", title: "Your access to Zendesk requests could not be confirmed",
                           subTitle: "So this is not your organisation’s list of requests: it is nothing at all. Tell an administrator." }
                       elif $failed then
-                        { status: "warning", title: "Zendesk requests could not be read",
+                        { kind: "failed", status: "warning", title: "Zendesk requests could not be read",
                           subTitle: ("The read failed (" + $cause + "), so this says nothing about whether there are any requests.") }
-                      else { status: "info", title: "", subTitle: "" } end),
+                      else { kind: "", status: "info", title: "", subTitle: "" } end),
+        unavailableCause: $cause,
         # Only what the table draws: the request text and the conditions stay on the request's page.
         rows: ($shown | map({ name, namespace, subject, label, color, priorityText, kindText, id, raisedBy, sortKey })),
         counts: $counts,
@@ -243,6 +246,17 @@ spec:
                     elif $sel == "mine" then "Requests other people in your organisation raised, and any raised before the portal recorded who raised them, are under All."
                     elif $total == 1 then "1 request has another status. Choose All to see it."
                     else ($total | tostring) + " requests have other statuses. Choose All to see them." end),
+        {{/* The same sentence by catalog key: which case it is, and the values inside it. */}}
+        emptyKind: (if $failed or ($shown | length) > 0 then ""
+                    elif ($valid | not) then "invalid"
+                    elif $q != "" and $total == 0 then "search"
+                    elif $total == 0 then "none"
+                    elif $sel == "active" then (if $total == 1 then "active-one" else "active-all" end)
+                    elif $sel == "solved" then "solved"
+                    elif $sel == "mine" then "mine"
+                    elif $sel == "attention" then "attention"
+                    elif $total == 1 then "status-one" else "status-many" end),
+        emptyParams: { q: ($qRaw | cap(80)), range: $range, status: ($chip.label // ""), total: $total },
         askHref: ("/service-desk?" + (if $valid and $sel != "active" then "state=" + $sel + "&" else "" end) + "ask=" + ($prompt | @uri)),
         range: $range,
         rangeText: $rangeText,

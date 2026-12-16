@@ -1,0 +1,41 @@
+{{/* What the not-installed and refused states offer: a request to copy for the platform admin and, when the
+     installer declared one, a link to the docs. Separate from review-run-state on purpose: the docs link is read
+     from a ConfigMap that may not exist (a stage error), and a stage error would stop review-run-state's
+     banner and Run review now from being pushed a refresh. Only the two states that need it ask for it. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: review-status-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: proposals
+      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals?limit=1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: proposalsError
+    {{/* The docs links the portal chart publishes (docs.platformReviewUrl). A ConfigMap, never a Secret. */}}
+    - name: docs
+      path: /api/v1/namespaces/{{ $.Values.docsNamespace }}/configmaps/portal-docs-links
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: docsError
+  filter: |
+    ((.proposalsError // null) | if . == null then "" else tostring end) as $perr
+    | (if ($perr | test("404|not found|could not find"; "i")) then "notinstalled"
+       elif ($perr | test("403|forbidden"; "i")) then "denied" else "" end) as $kind
+    | ((.docs.data // {}) | .["platformReviewUrl"] // "" | tostring) as $url
+    | { kind: $kind,
+        {{/* A link opens only when it is an https address: a value anyone could set is never put in a href as it is. */}}
+        docsUrl: (if ($url | test("^https://[^ ]+$")) then $url else "" end),
+        adminRequest: (if $kind == "notinstalled" then
+                         "Please install the nightly review component on this platform. This page lists review.krateo.io proposals and review runs, and the platform serves no such API. The review reads the last 24 hours of telemetry and agent sessions and proposes changes; nothing is applied until a person opens and merges a change request."
+                       elif $kind == "denied" then
+                         "Please grant my account read access to the review.krateo.io proposals and reviewruns in namespace {{ $.Release.Namespace }}, so I can open the Platform review page."
+                       else "" end) }

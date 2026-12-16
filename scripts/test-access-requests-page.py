@@ -1557,7 +1557,27 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 """
 
 
-CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
+def check_decided_words_are_keyed():
+    """Decision and Status of the Decided table are catalog messages for every value the API can return (spec.decision: Approved, Rejected; status.phase: the
+    identity-lifecycle phases), each as `stringValueKey` beside its English `stringValue`; a value the table does not know is shown as it is, with no key."""
+    f = []
+    PH = {'Pending': 'pending', 'Approved': 'approved', 'AwaitingPriorTrialChoice': 'awaiting-prior-trial-choice', 'Conflict': 'conflict', 'UserCreated': 'user-created',
+          'EmailQueued': 'email-queued', 'Onboarded': 'onboarded', 'Rejected': 'rejected'}
+    rows = [{'name': f'r{i}', 'username': f'u{i}', 'firstName': '', 'lastName': '', 'email': 'e@example.com', 'source': '', 'decision': d, 'phase': ph, 'phaseColor': 'gray', 'phaseTooltip': '',
+             'priorResolution': '', 'rejectReason': '', 'decidedBy': '', 'decidedAt': '', 'conflictMax': 0, 'conflictExhausted': False, 'conflictAttempts': 0, 'display': 'x'}
+            for i, (d, ph) in enumerate([('Approved', p) for p in PH] + [('Rejected', 'Rejected'), ('Maybe', 'Frozen')])]
+    got = cells('access-requests-decided', {'decided': rows})
+    pick = lambda row, k: next(c for c in row if c['valueKey'] == k)
+    expect(f, 'every phase is keyed', [pick(r, 'status').get('stringValueKey') for r in got[:len(PH)]], [f'app.access-requests.decided.phase-{v}' for v in PH.values()])
+    expect(f, 'both decisions are keyed', [pick(r, 'decision').get('stringValueKey') for r in got[:1] + got[len(PH):len(PH) + 1]],
+           ['app.access-requests.decided.decision-approved', 'app.access-requests.decided.decision-rejected'])
+    unknown = got[-1]
+    expect(f, 'an unknown decision and phase show as they are, with no key', [(pick(unknown, k)['stringValue'], 'stringValueKey' in pick(unknown, k)) for k in ('decision', 'status')],
+           [('Maybe', False), ('Frozen', False)])
+    return f
+
+
+CHECKS = [check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
