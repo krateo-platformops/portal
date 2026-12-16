@@ -9,8 +9,8 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
-    text: 'Declared versions'
-    textKey: app.observability.pins.label
+    text: 'How each component is pinned'
+    textKey: app.observability.pins.how
     strong: true
   resourcesRefs:
     items: []

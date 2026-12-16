@@ -41,8 +41,7 @@ spec:
       title: Drift
       titleKey: app.observability.columns.drift
     {{/* THE ROW MENU. Open (the explicit link, keyboard reachable), then the two day-2 changes a person with access may make to a
-         control-plane Deployment: Restart and Scale. Each change is drawn DISABLED, with its reason, on a row whose Deployment the caller
-         may not patch (`noPatch`, an access review as the caller in obs-components, failing closed), never offered and then refused.
+         control-plane Deployment: Restart and Scale. Each change is drawn from the access review as the caller in obs-components (`patch`, failing closed): enabled when allowed, DISABLED with "You can't change this Deployment" when the review said no, DISABLED with "We couldn't check your access" when it did not answer; never offered and then refused. One entry per case, shown by visibleWhenKey.
          Each action fires with the row's cells: ${name} is that row's Deployment. The target is one static ref whose name is a
          sentinel that is never a Deployment; the row's name replaces it through payloadToOverride, the pattern access-requests uses. */}}
     rowActionsDisplay: menu
@@ -53,22 +52,60 @@ spec:
     - actionId: restart-component
       label: Restart
       labelKey: app.observability.component.restart
-      disabledWhenKey: noPatch
-      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
-      disabledReasonKey: app.observability.components.no-patch
+      visibleWhenKey: mayPatch
+    - actionId: restart-component
+      label: Restart
+      labelKey: app.observability.component.restart
+      visibleWhenKey: deniedPatch
+      disabledWhenKey: deniedPatch
+      disabledReason: You can't change this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-denied
+    - actionId: restart-component
+      label: Restart
+      labelKey: app.observability.component.restart
+      visibleWhenKey: unknownPatch
+      disabledWhenKey: unknownPatch
+      disabledReason: We couldn't check your access to this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component
       label: Scale…
       labelKey: app.observability.components.scale
-      disabledWhenKey: noPatch
-      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
-      disabledReasonKey: app.observability.components.no-patch
+      visibleWhenKey: mayPatch
+    - actionId: scale-component
+      label: Scale…
+      labelKey: app.observability.components.scale
+      visibleWhenKey: deniedPatch
+      disabledWhenKey: deniedPatch
+      disabledReason: You can't change this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-denied
+    - actionId: scale-component
+      label: Scale…
+      labelKey: app.observability.components.scale
+      visibleWhenKey: unknownPatch
+      disabledWhenKey: unknownPatch
+      disabledReason: We couldn't check your access to this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component-zero
       label: Scale to zero…
       labelKey: app.observability.components.scale-zero
       danger: true
-      disabledWhenKey: noPatch
-      disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
-      disabledReasonKey: app.observability.components.no-patch
+      visibleWhenKey: mayPatch
+    - actionId: scale-component-zero
+      label: Scale to zero…
+      labelKey: app.observability.components.scale-zero
+      danger: true
+      visibleWhenKey: deniedPatch
+      disabledWhenKey: deniedPatch
+      disabledReason: You can't change this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-denied
+    - actionId: scale-component-zero
+      label: Scale to zero…
+      labelKey: app.observability.components.scale-zero
+      danger: true
+      visibleWhenKey: unknownPatch
+      disabledWhenKey: unknownPatch
+      disabledReason: We couldn't check your access to this Deployment.
+      disabledReasonKey: app.observability.components.no-patch-unknown
     actions:
       navigate:
       - id: open-component
@@ -146,7 +183,9 @@ spec:
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
             elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift",stringValueKey:"app.observability.drift.drift",color:"orange"}
             else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
-           {valueKey:"noPatch",kind:"jsonSchemaType",type:"string",stringValue:.noPatch} ] ] }
+           {valueKey:"mayPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "allowed" then "true" else "false" end)},
+           {valueKey:"deniedPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "denied" then "true" else "false" end)},
+           {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)} ] ] }
   {{/* The rolling restart is a `kubectl rollout restart`: a timestamp patched into the pod template annotations, which only has to DIFFER from the
        current one. It is the widget's resolution time (a payload is data); the widget refetches after the action, so a second click carries a fresh one. */}}
   - forPath: actions.rest[0].payload

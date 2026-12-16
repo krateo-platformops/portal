@@ -11,7 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
-    text: "What each component’s pin carries besides the version: its tier, the feature that installs it, and whether it has custom values. Versions change by release: edit the installer chart’s component pins and upgrade."
+    text: "Each component’s tier, the feature that installs it and whether it has custom values. The pinned version is the Declared column above; versions change by release: edit the installer chart’s component pins and upgrade."
     textKey: app.observability.pins.what
     type: secondary
   resourcesRefs:

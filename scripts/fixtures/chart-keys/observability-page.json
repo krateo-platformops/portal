@@ -107,6 +107,10 @@
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
           "app.observability.drift.sync"
+        ],
+        "Table/platform-pins dataSource": [
+          "app.observability.pins.custom-no",
+          "app.observability.pins.custom-yes"
         ]
       },
       "fields": {
@@ -341,7 +345,7 @@
           "text": "app.observability.pins.what"
         },
         "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.label"
+          "text": "app.observability.pins.how"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -438,12 +442,21 @@
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
           "rowActions[0].label": "app.observability.components.open",
-          "rowActions[1].disabledReason": "app.observability.components.no-patch",
           "rowActions[1].label": "app.observability.component.restart",
-          "rowActions[2].disabledReason": "app.observability.components.no-patch",
-          "rowActions[2].label": "app.observability.components.scale",
-          "rowActions[3].disabledReason": "app.observability.components.no-patch",
-          "rowActions[3].label": "app.observability.components.scale-zero"
+          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].label": "app.observability.component.restart",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].label": "app.observability.component.restart",
+          "rowActions[4].label": "app.observability.components.scale",
+          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[5].label": "app.observability.components.scale",
+          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].label": "app.observability.components.scale",
+          "rowActions[7].label": "app.observability.components.scale-zero",
+          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[8].label": "app.observability.components.scale-zero",
+          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
@@ -472,10 +485,9 @@
         },
         "Table/platform-pins": {
           "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.pinned-version",
-          "columns[2].title": "app.observability.columns.tier",
-          "columns[3].title": "app.observability.columns.feature",
-          "columns[4].title": "app.observability.columns.custom-values"
+          "columns[1].title": "app.observability.columns.tier",
+          "columns[2].title": "app.observability.columns.feature",
+          "columns[3].title": "app.observability.columns.custom-values"
         },
         "Tabs/obs-main": {
           "items[0].label": "app.observability.tabs.reconciliation",
@@ -594,6 +606,10 @@
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
           "app.observability.drift.sync"
+        ],
+        "Table/platform-pins dataSource": [
+          "app.observability.pins.custom-no",
+          "app.observability.pins.custom-yes"
         ]
       },
       "fields": {
@@ -961,7 +977,7 @@
           "text": "app.observability.pins.what"
         },
         "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.label"
+          "text": "app.observability.pins.how"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -1105,12 +1121,21 @@
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
           "rowActions[0].label": "app.observability.components.open",
-          "rowActions[1].disabledReason": "app.observability.components.no-patch",
           "rowActions[1].label": "app.observability.component.restart",
-          "rowActions[2].disabledReason": "app.observability.components.no-patch",
-          "rowActions[2].label": "app.observability.components.scale",
-          "rowActions[3].disabledReason": "app.observability.components.no-patch",
-          "rowActions[3].label": "app.observability.components.scale-zero"
+          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].label": "app.observability.component.restart",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].label": "app.observability.component.restart",
+          "rowActions[4].label": "app.observability.components.scale",
+          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[5].label": "app.observability.components.scale",
+          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].label": "app.observability.components.scale",
+          "rowActions[7].label": "app.observability.components.scale-zero",
+          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[8].label": "app.observability.components.scale-zero",
+          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
@@ -1154,10 +1179,9 @@
         },
         "Table/platform-pins": {
           "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.pinned-version",
-          "columns[2].title": "app.observability.columns.tier",
-          "columns[3].title": "app.observability.columns.feature",
-          "columns[4].title": "app.observability.columns.custom-values"
+          "columns[1].title": "app.observability.columns.tier",
+          "columns[2].title": "app.observability.columns.feature",
+          "columns[3].title": "app.observability.columns.custom-values"
         },
         "Table/sp-fallthrough-reasons": {
           "columns[0].title": "app.observability.columns.reason",

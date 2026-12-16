@@ -14,10 +14,7 @@ spec:
   widgetData:
     angleField: count
     colorField: state
-    colorMap:
-      Ready: green
-      Not ready: red
-      Scaled to zero: gray
+    colorMap: {}
     innerRadius: 60
     legend: true
     legendPosition: right
@@ -36,5 +33,11 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byState // [] }'
+  {{/* The legend lists every colour it is given, a slice or not, so the map is cut to the states that have a slice (ten entries beside a one-slice donut said nothing but the vocabulary). */}}
+  - forPath: colorMap
+    expression: >
+      ${ ((.byState // []) | map(.state)) as $present
+         | { "Ready": "green", "Not ready": "red", "Scaled to zero": "gray" }
+         | with_entries(select(.key as $k | $present | index($k) != null)) }
   resourcesRefs:
     items: []

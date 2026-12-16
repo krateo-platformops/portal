@@ -649,8 +649,19 @@ def check_components(c):
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
     expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
-    expect(f, 'replicas ready', [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
-           [('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready'), ('frontend', '0/1', 0, 'notready')])
+    # The pins section no longer repeats the version the table above has (Declared); yes/no are catalog keys.
+    pt = c.get('Table', 'platform-pins')['spec']['widgetData']
+    expect(f, 'the pins table: component, tier, feature, custom values (no version)', [x['valueKey'] for x in pt['columns']], ['name', 'tier', 'feature', 'tuned'])
+    expect(f, 'the pins section is titled by how each component is pinned', (c.get('Paragraph', 'obs-sec-pins-label')['spec']['widgetData']['text'], c.get('Paragraph', 'obs-sec-pins-label')['spec']['widgetData']['textKey']),
+           ('How each component is pinned', 'app.observability.pins.how'))
+    # Degraded and Drift are two slices of one family: two tones, so they can be told apart; the legend lists only what has a slice.
+    rec = recon_out(c)[2]
+    cm = wd(c, 'PieChart', 'obs-recon-by-state', rec)['colorMap']
+    expect(f, 'recon donut: Degraded and Drift have different tones', cm['Degraded'] != cm['Drift'], True)
+    expect(f, 'recon donut: the colour map is cut to the states with a slice', set(cm), {x['state'] for x in rec['byState']})
+    expect(f, 'replicas ready: the ones short of replicas first, then the bigger ones',
+           [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
+           [('frontend', '0/1', 0, 'notready'), ('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready')])
     for kind, name in (('Card', 'obs-components-by-state-card'), ('Card', 'obs-components-readiness-card'), ('Listy', 'obs-components-readiness'),
                        ('Listy', 'obs-components-state-chips'), ('Segmented', 'obs-components-view'), ('Paragraph', 'obs-sec-components-desc')):
         wd(c, kind, name, out)
@@ -905,19 +916,24 @@ def check_row_menu_access(c):
     pa = next(s_ for s_ in stage if s_['name'] == 'patchAccess')
     expect(f, 'the review asks patch on apps/deployments, per Deployment, as the caller',
            ({k: pa['access'][k] for k in ('verb', 'group', 'resource')}, 'name' in pa['access'], 'path' in pa, 'endpointRef' in pa), ({'verb': 'patch', 'group': 'apps', 'resource': 'deployments'}, True, False, False))
-    expect(f, 'allowed: enabled; refused: disabled; not asked (no answer): disabled (fail closed)',
-           {r['name']: r['noPatch'] for r in out['rows']}, {'snowplow': 'false', 'frontend': 'true', 'authn': 'true'})
+    expect(f, 'allowed: enabled; refused: denied; not asked (no answer): unknown, which also disables (fail closed)',
+           {r['name']: r['patch'] for r in out['rows']}, {'snowplow': 'allowed', 'frontend': 'denied', 'authn': 'unknown'})
     _, _, none = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps})
-    expect(f, 'no review answered at all: every row disabled', {r['noPatch'] for r in none['rows']}, {'true'})
+    expect(f, 'no review answered at all: every row is unknown, never allowed', {r['patch'] for r in none['rows']}, {'unknown'})
     tbl = wd(c, 'Table', 'obs-components', out)
     acts = {a['actionId']: a for a in tbl['rowActions']}
     expect(f, 'the row menu', (tbl['rowActionsDisplay'], list(acts)), ('menu', ['open-component', 'restart-component', 'scale-component', 'scale-component-zero']))
     for a in ('restart-component', 'scale-component', 'scale-component-zero'):
-        expect(f, f'{a} is disabled by the row\'s noPatch, with a reason in the catalog',
-               (acts[a]['disabledWhenKey'], bool(acts[a]['disabledReason']), acts[a]['disabledReasonKey']), ('noPatch', True, 'app.observability.components.no-patch'))
+        # One entry per case, shown by the row's cell: allowed is enabled; a refusal and an unanswered review each say their own reason.
+        cases = [e for e in tbl['rowActions'] if e['actionId'] == a]
+        expect(f, f'{a}: allowed / refused / not answered are three entries with their own reason',
+               [(e['visibleWhenKey'], e.get('disabledWhenKey'), e.get('disabledReasonKey')) for e in cases],
+               [('mayPatch', None, None), ('deniedPatch', 'deniedPatch', 'app.observability.components.no-patch-denied'), ('unknownPatch', 'unknownPatch', 'app.observability.components.no-patch-unknown')])
+        expect(f, f'{a}: the two reasons differ and have text', len({e.get('disabledReason') for e in cases[1:]}) == 2 and all(e.get('disabledReason') for e in cases[1:]), True)
     expect(f, 'Open is never disabled', 'disabledWhenKey' in acts['open-component'], False)
     cells = {r[0]['stringValue']: {x['valueKey']: x['stringValue'] for x in r if 'stringValue' in x} for r in tbl['dataSource']}
-    expect(f, 'the row carries noPatch as a cell', {n: v['noPatch'] for n, v in cells.items()}, {'snowplow': 'false', 'frontend': 'true', 'authn': 'true'})
+    expect(f, 'the row carries which case it is as cells', {n: (v['mayPatch'], v['deniedPatch'], v['unknownPatch']) for n, v in cells.items()},
+           {'snowplow': ('true', 'false', 'false'), 'frontend': ('false', 'true', 'false'), 'authn': ('false', 'false', 'true')})
     rest = {a['id']: a for a in tbl['actions']['rest']}
     zero, restart = rest['scale-component-zero'], rest['restart-component']
     expect(f, 'scale to zero asks for the name and patches replicas to 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']), ('${name}', {'spec': {'replicas': 0}}))

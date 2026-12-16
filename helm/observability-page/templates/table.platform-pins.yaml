@@ -19,6 +19,7 @@ spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     allowedResources: []
+    fitContent: true
     bordered: false
     size: middle
     {{/* No rowNavigateTo: a pin row is a declaration, not an object with a detail page. The
@@ -29,9 +30,6 @@ spec:
     - valueKey: name
       title: Component
       titleKey: app.observability.columns.component
-    - valueKey: version
-      title: Pinned version
-      titleKey: app.observability.columns.pinned-version
     - valueKey: tier
       title: Tier
       titleKey: app.observability.columns.tier
@@ -48,10 +46,10 @@ spec:
          server-side so this template only re-keys it into the Table's cell form. */}}
     expression: >
       ${ [ .rows[] | [ {valueKey:"name",    kind:"jsonSchemaType",type:"string",stringValue:.name},
-                       {valueKey:"version", kind:"jsonSchemaType",type:"string",stringValue:.version},
                        {valueKey:"tier",    kind:"jsonSchemaType",type:"string",stringValue:.tier},
                        {valueKey:"feature", kind:"jsonSchemaType",type:"string",stringValue:.feature},
-                       {valueKey:"tuned",   kind:"jsonSchemaType",type:"string",stringValue:.tuned} ] ] }
+                       {valueKey:"tuned",   kind:"jsonSchemaType",type:"string",stringValue:(if .tuned == "yes" then "yes" else "no" end),
+                        stringValueKey:(if .tuned == "yes" then "app.observability.pins.custom-yes" else "app.observability.pins.custom-no" end)} ] ] }
   apiRef:
     name: platform-pins
     namespace: {{ $.Values.namespace }}
