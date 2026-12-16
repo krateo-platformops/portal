@@ -298,8 +298,6 @@ spec:
         byState: (if $failed then [] else [ $order[] | { state: $names[.], count: $counts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else ($base | bars("kind"; 8)) end),
         byNamespace: (if $failed then [] else ($base | bars("ns"; 8)) end),
-        range: $range,
-        windowSince: (if $telemetry == "ok" then ("{moment:" + ($since | todate) + "}") else "" end),
         extra: (if $telemetry == "ok" then "trace window: since " + short($since) + " (" + $window + ")" elif $tracing then "trace window: unavailable" else "" end),
         note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $cause + "), so some compositions may be missing below." else empty end),
                  (if $traceNote != "" then $traceNote else empty end) ] | join(" ")),

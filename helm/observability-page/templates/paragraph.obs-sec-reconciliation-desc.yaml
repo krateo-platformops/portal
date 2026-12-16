@@ -12,18 +12,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
-  apiRef:
-    name: obs-reconciliation
-    namespace: {{ $.Values.namespace }}
   widgetData:
-    text: 'Every live composition, its state and how its reconciles are going — from the cluster, and from the reconcile traces when tracing is on.'
+    text: 'Every composition and whether it matches what was asked for.'
     textKey: app.observability.recon-desc.base
     type: secondary
-  {{/* The key is computed (the sentence, or the sentence and the trace window it was read over); the literal beside it is the base sentence. */}}
-  widgetDataTemplate:
-  - forPath: textKey
-    expression: '${ if .telemetry == "ok" then "app.observability.recon-desc.window" else "app.observability.recon-desc.base" end }'
-  - forPath: textParams
-    expression: '${ { since: (.windowSince // ""), range: (.range // "24h") } }'
   resourcesRefs:
     items: []

@@ -285,12 +285,12 @@ def check_recon_figures(c, on):
 def check_recon_layout(c, on):
     f = []
     expect(f, 'the tab, without tracing', static_items(c, 'Col', 'obs-tab-reconciliation'),
-           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main'])
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side'])
     expect(f, 'the tab, with tracing: the latency card closes it', static_items(on, 'Col', 'obs-tab-reconciliation'),
-           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-latency-row'])
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side', 'obs-latency-row'])
     row = c.get('Row', 'obs-recon-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-recon-list-card', 16, 24), ('obs-recon-side', 8, 24)])
+    expect(f, 'the list over the full width, the charts in a row of their own', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-recon-list-card', 24, 24)])
     _, _, out = recon_out(on)
     card = wd(on, 'Card', 'obs-recon-list-card', out)
     expect(f, 'the list card: chips, then the cards; Summary | Full list top right',
@@ -299,10 +299,10 @@ def check_recon_layout(c, on):
     _, _, tbl = recon_out(on, {'view': 'table'})
     expect(f, '?view=table: the full list', items(on, 'Card', 'obs-recon-list-card', tbl, {'view': 'table'}),
            ['obs-recon-state-chips', 'obs-recon-table'])
-    expect(f, 'the side, with tracing', items(on, 'Flex', 'obs-recon-side', out),
+    expect(f, 'the side, with tracing', items(on, 'Row', 'obs-recon-side', out),
            ['obs-recon-by-state-card', 'obs-throughput-card', 'obs-phases-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     _, _, off = recon_out(c, spans=None)
-    expect(f, 'the side, without tracing', items(c, 'Flex', 'obs-recon-side', off),
+    expect(f, 'the side, without tracing', items(c, 'Row', 'obs-recon-side', off),
            ['obs-recon-by-state-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     expect(f, 'where reconcile time goes: p50/p95/p99 over the phases', static_items(on, 'Card', 'obs-phases-card'),
            ['obs-perf-stat-row', 'obs-reconcile-phases'])
@@ -392,7 +392,7 @@ def check_recon_chips_and_search(c, on):
     _, _, none = recon_out(on, {'q': 'zzz'})
     expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], (none)['emptyText']),
            ('obs-recon-empty', 'No composition matches "zzz".'))
-    expect(f, 'nothing matches: no chart', items(on, 'Flex', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
+    expect(f, 'nothing matches: no chart', items(on, 'Row', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
 
 
@@ -420,9 +420,8 @@ def check_recon_query(on):
     _, _, quoted = recon_out(on, spans=[{k: (str(v) if isinstance(v, int) else v) for k, v in r.items()} for r in SPANS])
     _, _, plain = recon_out(on)
     expect(f, 'quoted 64-bit integers read the same', quoted['rows'], plain['rows'])
-    dw = wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)
-    expect(f, 'the trace window, in the caption, by catalog key with its params', (plain['extra'], dw['textKey'], dw['textParams']['range'], dw['textParams']['since'].startswith('{moment:')),
-           ('trace window: since 3 Nov, 14:02 (24 hours)', 'app.observability.recon-desc.window', '24h', True))
+    expect(f, 'the trace window, in the caption', plain['extra'], 'trace window: since 3 Nov, 14:02 (24 hours)')
+    expect(f, 'the intro does not carry the window: the overdue tile names it', wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)['text'], 'Every composition and whether it matches what was asked for.')
     # OBS-1: the caption named a 7-day window while the 24h chip was on and every other card on the
     # tab read 24 hours. The spans are read over the range the chip names, and the caption says it.
     for rng, iv, words in (('1h', '1 HOUR', '1 hour'), ('6h', '6 HOUR', '6 hours'), ('24h', '24 HOUR', '24 hours'),

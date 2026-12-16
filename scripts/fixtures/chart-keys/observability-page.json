@@ -397,10 +397,7 @@
           "text": "app.observability.logs.description"
         },
         "Paragraph/obs-sec-reconciliation-desc": {
-          "text": [
-            "app.observability.recon-desc.base",
-            "app.observability.recon-desc.window"
-          ]
+          "text": "app.observability.recon-desc.base"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -1111,10 +1108,7 @@
           "text": "app.observability.logs.description"
         },
         "Paragraph/obs-sec-reconciliation-desc": {
-          "text": [
-            "app.observability.recon-desc.base",
-            "app.observability.recon-desc.window"
-          ]
+          "text": "app.observability.recon-desc.base"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
