@@ -51,6 +51,6 @@ spec:
     - forPath: footerKey
       expression: '${ (.resources // []) as $r | if ([ $r[] | select(.state != "healthy" and .state != "noReadiness" and .state != "unread") ] | length) > 5 then "app.compositions.status.more-on-resources" else "" end }'
     - forPath: footerParams
-      expression: '${ { count: ([ (.resources // [])[] | select(.state != "healthy" and .state != "noReadiness" and .state != "unread") ] | length) - 5 } }'
+      expression: '${ { count: (([ (.resources // [])[] | select(.state != "healthy" and .state != "noReadiness" and .state != "unread") ] | length) - 5) } }'
   resourcesRefs:
     items: []
