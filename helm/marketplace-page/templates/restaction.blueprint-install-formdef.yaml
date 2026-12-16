@@ -223,21 +223,25 @@ spec:
                    title: ("A composition of it creates " + ($creates | map(.n) | add | tostring) + " resources of " + ($creates | length | tostring) + " kinds."),
                    titleKey: "app.marketplace.install.creates",
                    titleParams: { count: ($creates | map(.n) | add), kinds: ($creates | length) },
-                   description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)
-       + (if $bUrl != "" or $entry == null then []
-          elif ($reqs | length) == 0 and ($crdRows | length) == 0 then [ { type: "info", title: "This blueprint declares no prerequisites.", titleKey: "app.marketplace.install.prereq-none" } ]
-          else ([ $reqs[] | select(.state == "met") ] | length) as $met
-            | ([ $reqs[] | select(.state == "notmet") ] | length) as $notmet
-            | (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdRows[] | select(.range == "not found here") ] | length)) as $notfound
-            | ([ $reqs[] | select(.state == "unreadable") ] | length) as $unreadable
-            | ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length) as $declared
-            | ([ $crdRows[] | select(.range != "not found here") ] | length) as $crdok
-            | [ { type: (if ($notmet + $notfound) > 0 then "warning" else "info" end),
-                  title: ("Prerequisites: " + ($met + $crdok | tostring) + " met, " + ($notmet | tostring) + " not met, " + ($notfound | tostring) + " not found here, " + ($unreadable | tostring) + " could not be read, " + ($declared | tostring) + " declared and not checked. You can still install."),
-                  titleKey: "app.marketplace.install.prereq-summary",
-                  titleParams: { met: ($met + $crdok), notmet: $notmet, notfound: $notfound, unreadable: $unreadable, declared: $declared },
-                  description: ([ $reqs[] | .name + ": " + .range + (if .state == "met" then " · met, found " + (.found | join(", ")) elif .state == "notmet" then " · not met, found " + (.found | join(", ")) elif .state == "notfound" then " · not found here" elif .state == "unreadable" then " · could not be read" elif .state == "unparsed" then " · range not understood" else " · declared, not checked" end) + (if .why != "" then " (" + .why + ")" else "" end) ]
-                                + [ $crdRows[] | .name + ": " + .range ]) } ] end)) as $intro
+                   description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)) as $intro
+    # THE PREREQUISITES are not a notice of this form: they are `prereq`, read by the page's own Alert (one sentence for the worst state) and list below it (one row per
+    # requirement: what it needs, then its state as a catalog message with the version found as a parameter). Nothing is said when the chart declares none, or when no index entry
+    # was read (no declaration, so "none" would be a claim). A read that failed says so in one sentence and no number.
+    | ([ $reqs[] | { name: .name, need: .range, state: .state, found: (.found | join(", ")) } ]
+       + [ $crdRows[] | { name: .name, need: "", state: (if .range == "not found here" then "notfound" else "crdfound" end), found: "" } ]) as $prereqRows
+    | ([ $prereqRows[] | select(.state == "notmet") ] | length) as $pNotmet
+    | ([ $prereqRows[] | select(.state == "notfound") ] | length) as $pNotfound
+    | ([ $prereqRows[] | select(.state == "unreadable") ] | length) as $pUnread
+    | ([ $prereqRows[] | select(.state == "declared" or .state == "unparsed") ] | length) as $pDeclared
+    | (if $bUrl != "" or $entry == null or ($prereqRows | length) == 0 then null
+       else (if $pNotmet > 0 then { state: "notmet", count: $pNotmet, tone: "warning" }
+             elif $pNotfound > 0 then { state: "notfound", count: $pNotfound, tone: "warning" }
+             elif $pUnread > 0 then { state: "unreadable", count: $pUnread, tone: "info" }
+             elif $pDeclared > 0 then { state: "declared", count: $pDeclared, tone: "info" }
+             else { state: "allmet", count: 0, tone: "success" } end)
+            + { retry: ($pUnread > 0 and $pNotmet == 0 and $pNotfound == 0),
+                rows: [ $prereqRows[] | { name: (if .need == "" then .name else .name + " " + .need end), state: .state, found: .found,
+                                          tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange" }[.state] // "gray") } ] } end) as $prereq
     # THE CLUSTERS LEFT OUT, one notice each so every sentence is a catalog key with its cluster as a parameter (a notice's
     # description lines cannot carry keys). The reason core-provider gave stays verbatim behind Details. More than eight: one
     # notice says how many more.
@@ -318,6 +322,7 @@ spec:
         # The hub's wording (the Form drops the deploy block when it is chosen) and the notices: the
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
+        prereq: $prereq,
         notices: ($intro + (if $hasTargetField then clusterNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",

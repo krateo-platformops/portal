@@ -1,5 +1,13 @@
 {
   "emitted": {
+    "Listy/blueprint-install-prereq-list dataSource": [
+      "app.marketplace.install.prereq-state-declared",
+      "app.marketplace.install.prereq-state-found",
+      "app.marketplace.install.prereq-state-met",
+      "app.marketplace.install.prereq-state-notfound",
+      "app.marketplace.install.prereq-state-notmet",
+      "app.marketplace.install.prereq-state-unreadable"
+    ],
     "RESTAction/blueprint-install-formdef": [
       "app.marketplace.install.cluster-left-out-below",
       "app.marketplace.install.cluster-left-out-down",
@@ -21,8 +29,6 @@
       "app.marketplace.install.field-namespace-blueprint",
       "app.marketplace.install.field-namespace-controller",
       "app.marketplace.install.field-target-cluster",
-      "app.marketplace.install.prereq-none",
-      "app.marketplace.install.prereq-summary",
       "app.marketplace.install.summary-blueprint",
       "app.marketplace.install.summary-controller"
     ],
@@ -50,6 +56,19 @@
     ]
   },
   "fields": {
+    "Alert/blueprint-install-prereq": {
+      "title": [
+        "app.marketplace.install.prereq-allmet",
+        "app.marketplace.install.prereq-declared",
+        "app.marketplace.install.prereq-notfound",
+        "app.marketplace.install.prereq-notmet",
+        "app.marketplace.install.prereq-title",
+        "app.marketplace.install.prereq-unreadable"
+      ]
+    },
+    "Button/blueprint-install-prereq-retry": {
+      "label": "app.marketplace.install.prereq-retry"
+    },
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
     },

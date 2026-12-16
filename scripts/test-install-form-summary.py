@@ -106,15 +106,22 @@ def check_component_ranges_are_checked_as_the_caller(chart):
            'krateo.io/requires-keycloak-config-kog': '>= 0.16.0', 'krateo.io/requires-oasgen-provider-crd': '>= 9', 'krateo.io/maturity': 'stable'}
     deps = [dep('oasgen-provider', 'oasgen-provider-0.70.1'), dep('keycloak-config-kog', 'keycloak-config-kog-0.9.0')]
     out = formdef_c(chart, 'bp', {'bp': [entry('bp', ann)]}, deps)
-    [n] = prereq_notice(out)
-    expect(f, 'counts', n['titleParams'], {'met': 1, 'notmet': 1, 'notfound': 0, 'unreadable': 0, 'declared': 1})
-    expect(f, 'warning when one is not met', n['type'], 'warning')
-    expect(f, 'lines say what was found', n['description'],
-           ['keycloak-config-kog: >= 0.16.0 · not met, found 0.9.0', 'oasgen-provider: >= 0.67.0 · met, found 0.70.1 (the generated CRDs need it)', 'oasgen-provider-crd: >= 9 · declared, not checked'])
+    pr = out['prereq']
+    expect(f, 'the worst state is the sentence, counted: one is not met', (pr['state'], pr['count'], pr['tone']), ('notmet', 1, 'warning'))
+    expect(f, 'a row per requirement: what it needs, then its state with the version found',
+           [(r['name'], r['state'], r['found'], r['tone']) for r in pr['rows']],
+           [('keycloak-config-kog >= 0.16.0', 'notmet', '0.9.0', 'orange'), ('oasgen-provider >= 0.67.0', 'met', '0.70.1', 'green'), ('oasgen-provider-crd >= 9', 'declared', '', 'gray')])
     nf = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, [])
-    expect(f, 'no Deployment -> not found here', prereq_notice(nf)[0]['titleParams']['notfound'], 1)
+    expect(f, 'no Deployment -> not found here', (nf['prereq']['state'], nf['prereq']['count']), ('notfound', 1))
+    two = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1', 'krateo.io/requires-y': '>= 1'})]}, [])
+    expect(f, 'the sentence counts what exists', two['prereq']['count'], 2)
+    allmet = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, [dep('x', 'x-2.0.0')])
+    expect(f, 'everything met is a quiet line', (allmet['prereq']['state'], allmet['prereq']['tone']), ('allmet', 'success'))
     bad = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, failed=True)
-    expect(f, 'a refused list -> could not be read, info not warning', (prereq_notice(bad)[0]['titleParams']['unreadable'], prereq_notice(bad)[0]['type']), (1, 'info'))
+    b = bad['prereq']
+    expect(f, 'a refused list: one sentence, no number, info, with Retry', (b['state'], b['tone'], b['retry']), ('unreadable', 'info', True))
+    expect(f, 'control: a worked read offers no Retry', (out['prereq']['retry'], nf['prereq']['retry'], allmet['prereq']['retry']), (False, False, False))
+    expect(f, 'no notice of the form carries the prerequisites any more', [x.get('titleKey') for x in out['notices'] if 'prereq' in x.get('titleKey', '')], [])
     expect(f, 'the install is never blocked', out['schemaSpec']['required'][:2], ['name', 'namespace'])
     return f
 
@@ -124,10 +131,9 @@ def check_no_declaration_is_said_and_not_guessed(chart):
     for label, bps in (('annotations present, none required', {'bp': [entry('bp', {'krateo.io/maturity': 'stable'})]}),
                        ('no annotations at all', {'bp': [entry('bp')]})):
         out = formdef(chart, 'bp', bps)
-        keys = [n.get('titleKey') for n in out['notices']]
-        expect(f, f'notices when {label}', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
+        expect(f, f'a chart that declares none says nothing about prerequisites ({label})', (out['prereq'], [n.get('titleKey') for n in out['notices']]), (None, ['app.marketplace.install.summary-blueprint']))
     out = formdef(chart, 'bp', {})                      # the name is in no index: nothing was read
-    expect(f, 'notices for a name in no index', [n.get('titleKey') for n in out['notices']], ['app.marketplace.install.summary-blueprint'])
+    expect(f, 'notices for a name in no index', ([n.get('titleKey') for n in out['notices']], out['prereq']), (['app.marketplace.install.summary-blueprint'], None))
     return f
 
 
@@ -136,14 +142,14 @@ def check_what_a_composition_creates_comes_from_the_annotation(chart):
     ann = {'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n1 core/Service\n'}
     out = formdef(chart, 'bp', {'bp': [entry('bp', ann)]})
     keys = [n.get('titleKey') for n in out['notices']]
-    expect(f, 'notices with creates', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.creates', 'app.marketplace.install.prereq-none'])
+    expect(f, 'notices with creates', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.creates'])
     n = out['notices'][1]
     expect(f, 'params', n['titleParams'], {'count': 4, 'kinds': 3})
     expect(f, 'lines', n['description'], ['1 apps/Deployment', '2 core/ConfigMap', '1 core/Service'])
     absent = formdef(chart, 'bp', {'bp': [entry('bp', {})]})
-    expect(f, 'absent is unknown, never zero', [x.get('titleKey') for x in absent['notices']], ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
+    expect(f, 'absent is unknown, never zero', [x.get('titleKey') for x in absent['notices']], ['app.marketplace.install.summary-blueprint'])
     junk = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/creates': 'nothing here'})]})
-    expect(f, 'an unreadable value is unknown too', [x.get('titleKey') for x in junk['notices']], ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.prereq-none'])
+    expect(f, 'an unreadable value is unknown too', [x.get('titleKey') for x in junk['notices']], ['app.marketplace.install.summary-blueprint'])
     return f
 
 
@@ -152,12 +158,11 @@ def check_required_crds_are_checked_as_the_caller(chart):
     est = lambda n, ok: {'metadata': {'name': n}, 'status': {'conditions': [{'type': 'Established', 'status': 'True' if ok else 'False'}]}}
     bp = {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, b.example.io'})]}
     out = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', False)])
-    [n] = prereq_notice(out)
-    expect(f, 'one notice, a warning when one CRD is missing', (n['type'], n['titleParams'], n['description']),
-           ('warning', {'met': 1, 'notmet': 0, 'notfound': 1, 'unreadable': 0, 'declared': 0}, ['CRD a.example.io: found and Established', 'CRD b.example.io: not found here']))
+    pr = out['prereq']
+    expect(f, 'a CRD that is missing is the sentence, counted', (pr['state'], pr['count'], pr['tone']), ('notfound', 1, 'warning'))
+    expect(f, 'a row per CRD', [(r['name'], r['state'], r['tone']) for r in pr['rows']], [('CRD a.example.io', 'crdfound', 'green'), ('CRD b.example.io', 'notfound', 'orange')])
     ok = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', True)])
-    expect(f, 'all met is info', (prereq_notice(ok)[0]['type'], prereq_notice(ok)[0]['titleParams']['met']), ('info', 2))
-    expect(f, 'a declared CRD is not also "none declared"', [x['titleKey'] for x in ok['notices'] if 'prereq-none' in x.get('titleKey', '')], [])
+    expect(f, 'all found is the quiet line', (ok['prereq']['state'], ok['prereq']['tone']), ('allmet', 'success'))
     it = chart.get('RESTAction', 'blueprint-install-formdef')['spec']['api']
     cit = [x for x in it if x['name'] == 'crds'][0]['dependsOn']['iterator']
     cat = {'entries': {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x'})]}}
@@ -195,7 +200,7 @@ def check_the_cluster_notices_follow_the_intro(chart):
     types = [n['type'] for n in out['notices']]
     if 'warning' not in types:
         f.append(f'the cluster left out is not named any more: {out["notices"]}')
-    elif types.index('warning') < 2:
+    elif types.index('warning') < 1:
         f.append(f'the cluster notice comes before the intro: {types}')
     return f
 

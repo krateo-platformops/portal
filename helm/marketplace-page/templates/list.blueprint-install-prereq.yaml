@@ -1,0 +1,35 @@
+{{/* The prerequisites, one row each: what the chart needs (the component and its version range), then its state as a pill. The pill's words are catalog messages
+     (secondaryTextKeyField), with the version that was found as a parameter, so the Italian page says them in Italian. Mounted by blueprint-install-prereq-block only when the chart declares any. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-prereq-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: blueprint-install-formdef
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: true
+    bordered: true
+    size: small
+    hideWhenEmpty: true
+    itemTemplate:
+      primaryText: '{name}'
+      subPrimaryTextMono: true
+      secondaryText: '{stateText}'
+      secondaryTextAsTag: true
+      secondaryTextKeyField: stateKey
+      secondaryTextParamsField: stateParams
+      color:
+        value: '{tone}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.prereq.rows // [])[] | . + { stateKey: ({ "met": "app.marketplace.install.prereq-state-met", "notmet": "app.marketplace.install.prereq-state-notmet", "notfound": "app.marketplace.install.prereq-state-notfound", "unreadable": "app.marketplace.install.prereq-state-unreadable", "crdfound": "app.marketplace.install.prereq-state-found" }[.state] // "app.marketplace.install.prereq-state-declared"), stateParams: { found: .found }, stateText: ({ "met": "Met", "notmet": "Not met", "notfound": "Not found here", "unreadable": "Could not be read", "crdfound": "Found" }[.state] // "Not checked from here") } ] }'
+  resourcesRefs:
+    items: []

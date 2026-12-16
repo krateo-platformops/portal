@@ -411,12 +411,12 @@ def check_install_page_links_the_change_request(chart):
         got = widget(chart, 'Paragraph', note, 'text', out, extras)
         expect(f, f'note for {name}', got, want)
         items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, extras)]
-        expect(f, f'page items for {name}', items, [header, note, form] if want else [header, form])
+        expect(f, f'page items for {name}', items, [header, note, 'blueprint-install-prereq-block', form] if want else [header, 'blueprint-install-prereq-block', form])
     # Every step failing (a person who may read none of it) still renders the page, without a note.
     failing = {k: 'ERROR' for k in ('catalog', 'operators', 'builderCds', 'builderPrs')}
     out = resolve(chart, 'blueprint-install-origin', failing, {'name': 'my-bp'})
     items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, {'name': 'my-bp'})]
-    expect(f, 'page items when every origin step fails', items, [header, form])
+    expect(f, 'page items when every origin step fails', items, [header, 'blueprint-install-prereq-block', form])
     # And the rows keep leading there without a `merged` field: the Install step stays reachable.
     expect(f, 'builder-prs: closed, merge unreported -> install form',
            row(chart, 'builder-prs', CLOSED, 'name', 'publish-my-bp')['url'], '/marketplace/my-bp/install')
