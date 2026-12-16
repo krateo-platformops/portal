@@ -585,6 +585,8 @@ spec:
           state: (if ($managed | length) == 0 then "" else $cv.state end),
           stateLabel: (if ($managed | length) == 0 then "" else ($cv.state | compositionStateName) end),
           pausedSince: (if $pausedAt == null then "" else (try ($pausedAt | fromdateiso8601 | ((strftime("%d") | tonumber | tostring) + " " + strftime("%b %H:%M") + " UTC")) catch "") end),
+          {{/* When Ready last became True (the condition's own transition time), for the headline's "Running since": empty unless Ready is True. */}}
+          readySince: (if ($cv.ready and ($cv.paused | not) and ($cready.status // "") == "True") then (($cready.lastTransitionTime // "") | tostring) else "" end),
           readyReason: (($cready.reason // "") | tostring),
           readyMessage: (($cready.message // "") | tostring | ltrimstr("Composition health is unknown: "))
         }

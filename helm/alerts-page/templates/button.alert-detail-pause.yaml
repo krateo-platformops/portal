@@ -20,6 +20,8 @@ spec:
     icon: fa-circle-pause
     type: default
     size: middle
+    disabledReason: You need edit access to this alert. Ask an admin to grant it.
+    disabledReasonKey: app.alerts.detail.edit-denied
     clickActionId: pause
     actions:
       rest:
@@ -36,6 +38,9 @@ spec:
           successMessageKey: app.alerts.detail.paused
           loading:
             display: true
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .canUpdate == false }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
