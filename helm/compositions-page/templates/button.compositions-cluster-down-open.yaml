@@ -1,0 +1,32 @@
+{{/* "View cluster" inside the Down-cluster warning: the picked Down cluster's page. The address is
+     built server-side by compositions-list (clusterNotice.href: /clusters/{namespace}/{name}), so the
+     click is a plain literal navigate. The Alert draws this Button only when there is an address. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-cluster-down-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: View cluster
+    labelKey: app.compositions.detail.view-cluster
+    type: default
+    size: middle
+    icon: fa-server
+    clickActionId: cluster
+    actions:
+      navigate:
+        - id: cluster
+          type: navigate
+          path: /clusters
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "cluster", type: "navigate", path: (if (.clusterNotice.href // "") != "" then .clusterNotice.href else "/clusters" end) } ] } }'
+  resourcesRefs:
+    items: []
