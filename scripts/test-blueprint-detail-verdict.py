@@ -189,6 +189,17 @@ def main():
           ('app.blueprints.detail.create-blocked-controller', 'app.blueprints.detail.create-blocked-failed'))
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
 
+    # the verdict row shows its sentence and meaning through the keys the RESTAction emits beside the literals
+    vit = docs[('Listy', 'blueprint-detail-verdict')]['spec']['widgetData']['itemTemplate']
+    check('the verdict row reads its sentence and meaning from the key fields', (vit.get('primaryTextKeyField'), vit.get('subPrimaryTextKeyField')), ('titleKey', 'descriptionKey'))
+    out = run([c('Ready', 'True', 'Available')])
+    check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', 'app.blueprints.detail.verdict-meaning-ready'))
+
+    # one filled button on the page: Create composition; Ask Agentiko is the default style
+    check('Ask Agentiko is not filled, Create composition is', (docs[('Button', 'blueprint-detail-ask-agentiko')]['spec']['widgetData'].get('type'), docs[('Button', 'blueprint-detail-create')]['spec']['widgetData'].get('type')), ('default', 'primary'))
+    meta = expr(docs[('Descriptions', 'descriptions-blueprint-detail-metadata')], 'items')
+    check('a metadata row without a value is not shown', [r['label'] for r in jq(meta, {'detail': {'metadata': {'namespace': 'ns', 'uid': ''}}})], ['Namespace'])
+
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
 

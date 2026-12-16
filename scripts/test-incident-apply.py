@@ -155,11 +155,15 @@ def check_apply_patches_a_composition(chart):
     expect(f, 'ops', act['ops'], [{'resourceRefId': 'apply-target-patch', 'payload': COMPOSITION['payload']},
                                    {'resourceRefId': 'apply-mark-incident', 'payload': {'spec': {'applied': True}}}])
     expect(f, 'top-level ref is the first op', act['resourceRefId'], 'apply-target-patch')
-    # The platform admin role does not cover a write to a kind the remediation names, so a refusal must say so
-    # in plain words, naming the kind, rather than surface a bare 'Failure - Forbidden'.
+    # A refusal says in one plain sentence what was not applied and what to do, naming the kind, and never
+    # explains the platform's RBAC model (the status line of the toast already carries the server's word).
     msg = act.get('errorMessage', '')
     expect(f, 'a refused apply says why and what to do',
-           all(x in msg for x in (COMPOSITION['resource'], 'forbidden', 'platform admin role', 'someone with rights')), True)
+           all(x in msg for x in (COMPOSITION['resource'], 'ask someone who is', 'apply the fix yourself')), True)
+    expect(f, 'a refused apply does not explain RBAC', any(x in msg.lower() for x in ('platform admin', 'forbidden', 'rbac')), False)
+    expect(f, 'its text is a catalog key with the kind as a parameter',
+           (act.get('errorMessageKey'), act.get('errorMessageParams')),
+           ('app.incidents.apply.refused', {'resource': COMPOSITION['resource']}))
     r = {x['id']: x for x in refs(chart, 'Button', 'incident-rem-apply', out)}
     expect(f, 'only the patch target and the incident', sorted(r), ['apply-mark-incident', 'apply-target-patch'])
     expect(f, 'target', {k: r['apply-target-patch'][k] for k in ('apiVersion', 'resource', 'name', 'namespace', 'verb')},

@@ -455,6 +455,17 @@ jobs:
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
+      # A `<field>Key` is resolved by the frontend only beside a field on its translatable list; a key beside `caption`, `who` or `cta` is
+      # silently ignored (Italian shows English). Every chart is checked, not only those with a fixture; the list is vendored from the frontend
+      # (scripts/_translatable_fields.py) and compared with the frontend's own file.
+      - name: Keys sit only beside translatable fields
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          mkdir -p "$RUNNER_TEMP/stems"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
+          python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
+
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
       # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
@@ -1114,6 +1125,28 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-incident-reanalyze.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
+  incident-next-step:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Incident Next step and Delete incident, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
+          python3 scripts/test-incident-next-step.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
   # A composition's topology on its detail page is one builder-publish template, one RESTAction of
   # nine jq programs and five widgets of jq, run by CDC's Helm, snowplow's resolver and snowplow's
@@ -2116,6 +2149,7 @@ jobs:
       - jq-time
       - no-personal-names
       - incident-reanalyze
+      - incident-next-step
       - composition-architecture
       - ra-paths
       - duration-labels

@@ -57,7 +57,6 @@
       "app.blueprints.detail.evidence-validated-moved",
       "app.blueprints.detail.evidence-validated-none",
       "app.blueprints.detail.fact-compositions",
-      "app.blueprints.detail.fact-compositions-count",
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
       "app.blueprints.detail.fact-compositions-state",
