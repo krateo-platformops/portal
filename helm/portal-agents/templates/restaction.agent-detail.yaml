@@ -281,6 +281,11 @@ spec:
         else " · and the gateway's Allow rules do not name it at all" end ) as $authzNote
     | ( $routesKnown and $authzKnown ) as $regKnown
     | ( $regKnown and (($aSel == null) or (($allow.card and $allow.call) | not)) ) as $regBroken
+    # AWAITING, not broken: the gateway holds NOTHING for this agent yet (no route and no Allow clause at
+    # all). That is the state of every new agent between Create and the platform admin's registration, so
+    # it is said as a wait, not drawn red. A half-done registration (a route without an Allow clause, or
+    # the reverse) stays a fault. Decided from what exists at the gateway, never from the agent's age.
+    | ( $regBroken and ($aSel == null) and (($allow.card or $allow.call) | not) ) as $awaiting
     | ( if $d == null then [] else ($d.tools // []) end ) as $tools
     | ( [ $tools[] | select(.type == "McpServer") | .mcpServer ] ) as $mcps
     | ( [ $tools[] | select(.type == "Agent") | { name: (.agent.name // ""), namespace: (.agent.namespace // $ans) } ] | unique ) as $delRefs
@@ -463,10 +468,13 @@ spec:
         # exception-only, so a working agent had no state in its header at all (UX audit AGT-4). No
         # conditions: no pill, never "Ready" from the absence of a condition.
         statusLabel: ( if ($exc | length) > 0 then ( [ $exc[] | condLabel ] | join(" · ") )
+                       elif $awaiting then "Awaiting registration"
                        elif ( [ $conds[] | select(.type == "Ready" and .status == "True") ] | length ) > 0 then "Ready"
                        else "" end ),
+        # A pill that says the agent is waiting on someone is neutral (gray), not a warning colour.
         statusColor: ( if ( [ $exc[] | select(.status == "False") ] | length ) > 0 then "red"
                        elif ( $exc | length ) > 0 then "orange"
+                       elif $awaiting then "gray"
                        elif ( [ $conds[] | select(.type == "Ready" and .status == "True") ] | length ) > 0 then "green"
                        else "" end ),
         orchestrator: $isOrchestrator,
@@ -502,6 +510,19 @@ spec:
         # cluster where the reader holds no gateway grants every agent would carry the same warning,
         # and an alarm that fires on every page is one nobody reads. The unknown case is already
         # stated, once, in the identity row above.
+        # The three-step journey of a new agent (steps.agent-detail-journey), built here so the widget only
+        # places it. `registered` is "waiting" (nothing at the gateway yet), "partial" (half done: a fault)
+        # or "done"; `reachable` follows it. `request` is the ready-made text the Copy button puts on the
+        # clipboard for the person to send to their platform admin.
+        journey: {
+          awaiting: $awaiting,
+          registered: ( if $awaiting then "waiting" elif $regBroken then "partial" else "done" end ),
+          reachable: ( if $regBroken then "blocked" else "done" end ),
+          request: ( "Please register the agent \"" + $an + "\" (namespace " + $ans + ") at the agent gateway.\n\n"
+                     + "- Add an HTTPRoute that matches the header x-kagent-host: " + $aHost + ".\n"
+                     + "- Add an Allow rule for that host to the gateway authorization policy, for calls and for the agent-card GET (/.well-known/agent-card.json).\n\n"
+                     + "Until both exist, every call to this agent is refused. It is not a platform component, so the registration is added with componentValues.agentgateway-policies.extraSubAgents on the Installer." )
+        },
         registration: {
           broken: $regBroken,
           title: ( if ($aSel == null) and (($allow.card or $allow.call) | not)

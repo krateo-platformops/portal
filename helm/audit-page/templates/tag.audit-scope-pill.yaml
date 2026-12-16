@@ -1,0 +1,31 @@
+{{/* Whose records these are, at the top of the page (AUD-1): "all namespaces" for a cluster-wide
+     reader, otherwise the namespaces whose audit trail the caller was granted (audit-records'
+     `namespaces`, the list the rows are narrowed to; never widened here), up to eight named, or
+     "no namespace yet". It said this at the bottom of the records card before. The text is a catalog
+     message (app.audit.scope.*) with the count and the names as parameters. */}}
+kind: Tag
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-pill
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Your scope
+    labelKey: app.audit.scope.none
+    color: gray
+  widgetDataTemplate:
+  - forPath: labelKey
+    expression: '${ (.namespaces // []) as $ns | if .scope == "all" then "app.audit.scope.all" elif .scope == "namespaces" then (if ($ns | length) > 8 then "app.audit.scope.namespaces-more" else "app.audit.scope.namespaces" end) else "app.audit.scope.none" end }'
+  - forPath: labelParams
+    expression: '${ (.namespaces // []) as $ns | if .scope == "namespaces" then { count: ($ns | length), names: ($ns[0:8] | join(", ")), more: (($ns | length) - 8 | if . > 0 then . else 0 end) } else {} end }'
+  - forPath: color
+    expression: '${ if .scope == "none" or (.scope // "none") == "none" then "warning" else "gray" end }'
+  resourcesRefs:
+    items: []
