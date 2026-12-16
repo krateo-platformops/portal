@@ -56,5 +56,10 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .rows // [] }'
+  {{/* A lone card keeps the whole width: in a two-column grid it would fill the left half and leave the right half empty. */}}
+  - forPath: grid.lg
+    expression: '${ if ((.rows // []) | length) > 1 then 2 else 1 end }'
+  - forPath: grid.xl
+    expression: '${ if ((.rows // []) | length) > 1 then 2 else 1 end }'
   resourcesRefs:
     items: []
