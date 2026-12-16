@@ -83,7 +83,7 @@ def check_resource_detail_does_not_read_a_secret():
     disco = {'resources': [{'name': 'secrets', 'kind': 'Secret', 'namespaced': True}]}
     requests, _, out = gates.resolve(ra, extras, {'disco': disco, 'object': {'kind': 'Secret', 'metadata': {'name': 'c1-credentials'}}})
     expect(f, 'requests', [(s, p) for s, p, _ in requests], [('disco', '/api/v1')])
-    expect(f, 'header', [out['found'], out['subtitle'], out['manifestJson']], [False, 'Not read: the portal does not read secrets', ''])
+    expect(f, 'header', [out['found'], out['state'], out['manifestJson']], [False, 'notread', ''])
     # A ConfigMap still reads.
     extras = dict(extras, plural='configmaps', name='c1-values')
     requests, _, out = gates.resolve(ra, extras, {'disco': {'resources': [{'name': 'configmaps', 'kind': 'ConfigMap', 'namespaced': True}]},
