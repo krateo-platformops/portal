@@ -4,6 +4,7 @@
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.detail.fact-version",
       "app.blueprints.detail.inputs-title",
       "app.blueprints.detail.versions-api",
       "app.blueprints.detail.versions-chart",
@@ -100,7 +101,6 @@
       "app.blueprints.detail.verdict-meaning-failed",
       "app.blueprints.detail.verdict-meaning-installing",
       "app.blueprints.detail.verdict-meaning-paused",
-      "app.blueprints.detail.verdict-meaning-ready",
       "app.blueprints.detail.verdict-meaning-unknown",
       "app.blueprints.detail.verdict-meaning-unobserved",
       "app.blueprints.detail.verdict-paused",

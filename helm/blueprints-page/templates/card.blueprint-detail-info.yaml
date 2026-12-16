@@ -34,7 +34,7 @@ spec:
     - forPath: items
       expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.updateAvailable // false) and (.may.update != false) then [ { resourceRefId: "blueprint-detail-update-actions" }, { resourceRefId: "blueprint-detail-update-note" } ] else [] end) }'
     - forPath: extraKey
-      expression: '${ if .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
+      expression: '${ if (.definitionAlert // null) != null then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
     - forPath: extraParams
       expression: '${ { latest: (.latestVersion // "") } }'
     - forPath: extraStatus

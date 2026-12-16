@@ -102,7 +102,7 @@ def main():
     out = run(HEALTHY, [comp('a', 'True'), comp('b', 'True')])
     check('healthy: verdict ready, success, Create enabled', (out['verdict']['state'], out['verdict']['type'], out['verdict']['createBlocked']), ('ready', 'success', False))
     check('healthy: the verdict names its catalog keys', (out['verdict']['titleKey'], out['verdict']['descriptionKey']),
-          ('app.blueprints.detail.verdict-ready', 'app.blueprints.detail.verdict-meaning-ready'))
+          ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
     down = run([c('Ready', 'False', 'Unavailable', 'x'), c('ControllerActive', 'False', 'ControllerNotRunning', 'the controller has 0 of 1 replicas')])
     check('controller down: blocked, danger, Create disabled', (down['verdict']['state'], down['verdict']['type'], down['verdict']['createBlocked']), ('blocked', 'danger', True))
     check('controller down: the tile says Not running with the platform message', (tile(down, 'Controller')['textKey'], tile(down, 'Controller')['detail'], tile(down, 'Controller')['color']),
@@ -188,7 +188,7 @@ def main():
     vit = docs[('Listy', 'blueprint-detail-verdict')]['spec']['widgetData']['itemTemplate']
     check('the verdict row reads its sentence and meaning from the key fields', (vit.get('primaryTextKeyField'), vit.get('subPrimaryTextKeyField')), ('titleKey', 'descriptionKey'))
     out = run([c('Ready', 'True', 'Available')])
-    check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', 'app.blueprints.detail.verdict-meaning-ready'))
+    check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
 
     # one filled button on the page: Create composition; Ask Agentiko is the default style
     check('Ask Agentiko is not filled, Create composition is', (docs[('Button', 'blueprint-detail-ask-agentiko')]['spec']['widgetData'].get('type'), docs[('Button', 'blueprint-detail-create')]['spec']['widgetData'].get('type')), ('default', 'primary'))

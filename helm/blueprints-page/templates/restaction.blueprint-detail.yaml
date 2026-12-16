@@ -431,6 +431,7 @@ spec:
     | ([ $cl[] | select(.type == "ControllerActive") ] | first // null) as $ca
     | (($ca != null) and ($ca.status == "False") and (($ca.reason // "") != "ScaledToZero")) as $ctrlDown
     | ($cl | cdState | .state) as $cst
+    | (if $cst != "paused" then ($cl | cdReadyFailedAlert) else null end) as $defAlert
     | (if ($found | not) then "unknown" elif $ctrlDown then "blocked" elif $cst == "ready" then "ready" else $cst end) as $vstate
     | ({ ready: "Healthy. You can create compositions from it now.",
          blocked: "Not ready. New compositions will not be created until the controller runs.",
@@ -440,7 +441,7 @@ spec:
          unobserved: "Waiting for the platform to assess it.",
          paused: "Paused.",
          unknown: "This blueprint could not be read." }[$vstate]) as $vtitle
-    | ({ ready: "Compositions created from it reconcile as usual.",
+    | ({ ready: "",
          blocked: "Existing compositions keep their resources but cannot be changed.",
          failed: "The conditions below say what is wrong and what to do.",
          drift: "It still serves; the conditions below say what failed.",
@@ -592,9 +593,9 @@ spec:
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
                    titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,
-                   descriptionKey: ({ ready: "app.blueprints.detail.verdict-meaning-ready", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
+                   descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
                    type: (if $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
-        facts: [
+        facts: ([
           ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
            + (if $nConds == 0 then { text: "—", detail: "The platform reports no conditions yet.", detailKey: "app.blueprints.detail.fact-conditions-none", color: "gray" }
               elif ($attention | length) == 0 then { text: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy"), textKey: "app.blueprints.detail.fact-conditions-healthy", textParams: { healthy: ($restConds | length), total: $nConds }, detail: "No condition needs attention.", detailKey: "app.blueprints.detail.fact-conditions-ok", color: "green" }
@@ -611,9 +612,9 @@ spec:
               else { text: ($nComps | tostring), detail: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"), detailKey: "app.blueprints.detail.fact-compositions-state", detailParams: { ready: $nReady, other: ($nComps - $nReady) }, color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) } end)),
           ({ title: "Version", titleKey: "app.blueprints.detail.fact-version", text: (if $cur != "" then $cur else "—" end), color: "gray" }
            + (if ($latest != "" and $cur != "" and ($latest | withLiveVer) > ($cur | withLiveVer)) then { detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest }, color: "orange", route: ("/blueprints/" + $bpNs + "/" + $bpName + "?to=" + ($latest | @uri)) }
-              elif $latest != "" and $latest == $cur then { detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
+              elif $latest != "" and $latest == $cur and $defAlert == null then { detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
               elif $latest == "" then { detail: ("Latest: " + $latestLabel) }
-              else {} end)) ],
+              else {} end)) ] | if $defAlert != null then .[1:] else . end),
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         conditionsView: { total: $nConds, attention: $attention, rest: $restConds,

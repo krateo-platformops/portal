@@ -215,7 +215,7 @@ def latest_failures(by, prog):
     out, rows, tag = page(helm_repo, {})
     check('not in the catalog', (rows['Latest version'], tag), ('not known: this chart is not in the catalog', ''))
     # Created is a row of Details, said once: the header line carries the namespace only. Its value is the time token.
-    check('Details has Created as a time token', str(rows.get('Created', '')).startswith('{ago:'), True)
+    check('Details has Created as a time token', str(rows.get('Created', '')).startswith('{moment:'), True)
     return bad
 
 
