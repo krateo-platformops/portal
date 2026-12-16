@@ -29,4 +29,4 @@ annotations:
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
   krateo.io/requires-frontend: ">= 1.8.214"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.builders.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
+  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.builders.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199; the \"what makes a good blueprint\" card is worded by the app.builders.good.* entries, which first shipped in frontend 1.8.214"
