@@ -424,7 +424,9 @@ spec:
                  route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })) as $healthTiles
     | ($comps | map(select(.class == "paused")) | length) as $pausedN
     | { tiles: $healthTiles, paused: $pausedN, total: ($comps | length),
-        summary: ((if $pausedN > 0 then ($pausedN | tostring) + " paused · " else "" end) + ($comps | length | tostring) + " in all") } as $health
+        summary: ((if $pausedN > 0 then ($pausedN | tostring) + " paused · " else "" end) + ($comps | length | tostring) + " in all"),
+        summaryKey: "app.dashboard.health.summary",
+        summaryParams: { hasPaused: (if $pausedN > 0 then "yes" else "no" end), paused: $pausedN, total: ($comps | length) } } as $health
     # ── capacity in use (approved mockup C6, "One tenant chosen") ──────────────────────────────
     # Only with exactly one namespace in scope, the same test the quotas stage's iterator makes, so
     # the card is never drawn over a read that was not made. Per resource, across the namespace's
@@ -629,3 +631,4 @@ spec:
       }
     # ── Open issues, as every overview page's list (_needs.tpl): ?state= and ?view=table ─────────
     | . + { needs: needsBlock($params; $stateSel; $tableView) }
+    | . + { quiet: needsQuiet }

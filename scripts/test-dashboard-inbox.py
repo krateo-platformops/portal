@@ -946,6 +946,53 @@ def _():
     check('four firing alerts: three names and 1 more', card['subPrimaryText'], 'a0, a1, a2 and 1 more')
 
 
+# --- 8b'. the Open issues cards and the closing line speak by catalog key ----------------------------------
+@case('open issues: every card text is a key with its arguments, beside its English literal')
+def _():
+    out = inbox()
+    rows_ = {r['source']: r for r in out['needs']['rows']}
+    inc, alr, agt, rev = rows_['incidents'], rows_['alerts'], rows_['agents'], rows_['reviews']
+    check('incidents: title, tag, detail, body', [(inc[f], inc.get(f + 'Key'), inc.get(f + 'Params')) for f in ('title', 'tag', 'detail', 'body')], [
+        ('5 open incidents', 'app.dashboard.needs.incidents-title', {'count': 5}),
+        ('Open', 'app.dashboard.needs.tag-open', {}),
+        ('from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', 'app.dashboard.needs.incidents-detail',
+         {'alerts': 2, 'hasOldest': 'yes', 'oldest': '{moment:2026-10-02T21:00:09Z}'}),
+        ('3 of them come from one alert, probe.', 'app.dashboard.needs.incidents-body-most', {'count': 3, 'alert': 'probe'})])
+    check('the source name is a message of its own, taking the source as its argument',
+          [(r['text'], r['textKey'], r['textParams']) for r in (inc, alr, agt, rev)],
+          [('Incidents', 'app.dashboard.needs.section', {'source': 'incidents'}), ('Alerts', 'app.dashboard.needs.section', {'source': 'alerts'}),
+           ('Agents', 'app.dashboard.needs.section', {'source': 'agents'}), ('Platform review', 'app.dashboard.needs.section', {'source': 'reviews'})])
+    check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
+          (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
+    check('agents: the gap text, and the tool servers beside it, are the arguments',
+          (agt['titleKey'], agt['bodyKey'], agt['bodyParams']['hasNa'], agt['bodyParams']['na']),
+          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body', 'yes', 1))
+    check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
+          (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
+          ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
+    tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
+    check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
+        ('2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
+        ('of 3', 'app.dashboard.strip.detail-of', {'total': 3}),
+        ('of 82', 'app.dashboard.strip.detail-of', {'total': 82}),
+        ('of 3 agents', 'app.dashboard.strip.detail-of-agents', {'total': 3}),
+        ('review proposals', 'app.dashboard.strip.detail-reviews', None)])
+    check('the health summary is a message: whether some are paused, how many, how many in all',
+          (out['health']['summary'], out['health']['summaryKey'], out['health']['summaryParams']),
+          ('1 paused · 82 in all', 'app.dashboard.health.summary', {'hasPaused': 'yes', 'paused': 1, 'total': 82}))
+    q = out['quiet']
+    check('the closing line: the English literal, then the one message with a flag and a number per clause',
+          (q['text'].startswith('The rest is fine: 79 compositions Ready'), q['textKey'], q['textParams']['lead'], q['textParams']['hasReady'], q['textParams']['ready'],
+           q['textParams']['sepReady'], q['textParams']['hasPaused'], q['textParams']['sepPaused'], q['textParams']['hasNoComps']),
+          (True, 'app.dashboard.quiet.line', 'rest', 'yes', 79, '', 'yes', ' · ', 'no'))
+    check('no pages open to the caller: that sentence has its own key', inbox(gates={g: False for g in ALL_GATES})['quiet']['textKey'], 'app.dashboard.quiet.no-pages')
+    # a failed read says it could not be read, naming its source as an argument
+    failed = inbox(errors={'incidentsError': [{'code': 500, 'message': 'boom'}]})
+    row = next(r for r in failed['needs']['rows'] if r['source'] == 'incidents')
+    check('a failed read: the source is the argument, the tag is Not read', (row['titleKey'], row['titleParams'], row['tagKey']),
+          ('app.dashboard.needs.unread-title', {'source': 'incidents'}, 'app.dashboard.needs.tag-not-read'))
+
+
 # --- 8c. Open issues as every overview page's list ------------------------------------------------------
 def needs_list(out):
     card = resolved('dashboard-needs-list', 'Card', out)
