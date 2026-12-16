@@ -43,7 +43,7 @@ spec:
           [ (.rows // [])[] | [
             {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:(.capability // ""),stringValueKey:(.capabilityKey // "")},
             {valueKey:"scope",kind:"jsonSchemaType",type:"string",stringValue:(.scope // "")},
-            (if (.allowed // false) then {valueKey:"allowed",kind:"tag",stringValue:"Allowed",stringValueKey:"app.settings.preview.allowed",color:"green"}
+            (if (.allowed // false) then {valueKey:"allowed",kind:"jsonSchemaType",type:"string",stringValue:"Allowed",stringValueKey:"app.settings.preview.allowed"}
              else {valueKey:"allowed",kind:"tag",stringValue:"No access",stringValueKey:"app.settings.preview.no-access",color:"red"} end)
           ] ]
         else
