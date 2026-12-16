@@ -15,7 +15,7 @@
 {{/* The click opens a confirmation (the rest action's `confirmation`: the words of the one write gate */}}
 {{/* the engine opens anyway, not a second dialog). It repeats the duplicate-create risk, names the */}}
 {{/* object in its Alert (the object's name is data, so it is not part of the translated sentence), and */}}
-{{/* its confirm button says what it does. Typed-name confirmation follows FE-S1. */}}
+{{/* its confirm button says what it does. The person types the object's name to confirm (`typeToConfirm`, FE-S1): the one write here whose wrong outcome is a duplicate external object. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -68,7 +68,8 @@ spec:
         messageKey: "app.resources.create-pending.confirm-message",
         alert: { type: "warning", message: "Clears the marker on:", messageKey: "app.resources.create-pending.confirm-alert",
         items: [ { label: (.kindName // "") } ] },
-        okLabel: "Clear and retry the create", okLabelKey: "app.resources.create-pending.confirm-ok" },
+        okLabel: "Clear and retry the create", okLabelKey: "app.resources.create-pending.confirm-ok",
+        typeToConfirm: { value: (.patchName // "") } },
         loading: { display: true } } ] } }
   resourcesRefs:
     items: []
