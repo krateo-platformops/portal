@@ -1,8 +1,7 @@
-{{/* The incident's secondary actions under one "⋯", as on the composition detail: Re-run analysis
-     (Open or Verifying only) and Discard (delete the incident, confirmed), so Discard never sits next
-     to Close. Each item is the same Button widget as before, on the same condition, with its own
-     confirmation and permission behaviour; a menu left with nothing renders nothing. Not keepMounted:
-     nothing presses these on the person's behalf. */}}
+{{/* The incident's "⋯" menu: Delete incident (the DELETE of the incident CR, confirmed), and nothing */}}
+{{/* else. It is a menu, not a header button, so the destructive ending never sits beside Close; and */}}
+{{/* the page offers it only when .canDiscard says so (not while the alert still fires on an Open */}}
+{{/* incident). Re-run analysis is a visible header button. A menu left with nothing renders nothing. */}}
 kind: Dropdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -26,16 +25,9 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.canReanalyze // false) then [ { resourceRefId: "incident-detail-reanalyze" } ] else [] end)
-        + (if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end) }
+        ${ if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end }
   resourcesRefs:
     items:
-      - id: incident-detail-reanalyze
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: incident-detail-reanalyze
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
       - id: incident-detail-discard
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: incident-detail-discard

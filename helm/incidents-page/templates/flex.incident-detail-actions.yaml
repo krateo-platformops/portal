@@ -1,7 +1,9 @@
-{{/* The incident page's actions: Diagnose (Autopilot ?ask) · Close (spec.closed, hidden once */}}
-{{/* Resolved or Closed), then "⋯" (incident-detail-more) with Re-run analysis (spec.reanalysis, Open */}}
-{{/* or Verifying only) and Discard (delete the incident, confirmed; hidden when it does not exist), */}}
-{{/* left out when neither applies. The buttons read their target from incident-detail */}}
+{{/* The incident page's actions: Ask Agentiko (?ask) · Re-run analysis (spec.reanalysis, Open or */}}
+{{/* Verifying only, visible: a poor analysis is a reason to ask again, not a hidden chore) · Close */}}
+{{/* (spec.closed, hidden once Closed), then "⋯" (incident-detail-more) holding only */}}
+{{/* Delete incident, which the page withholds while the alert still fires on an Open incident. None */}}
+{{/* of them is the page's primary: that is the step inside How to fix, which the "Next step" line */}}
+{{/* under the title points to. The buttons read their target from incident-detail */}}
 {{/* (.diagnoseHref / .incidentGvr). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -32,13 +34,20 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "incident-detail-diagnose" } ]
+        + (if (.canReanalyze // false) then [ { resourceRefId: "incident-detail-reanalyze" } ] else [] end)
         + (if (.canClose // false) then [ { resourceRefId: "incident-detail-close" } ] else [] end)
-        + (if (.canReanalyze // false) or (.canDiscard // false) then [ { resourceRefId: "incident-detail-more" } ] else [] end) }
+        + (if (.canDiscard // false) then [ { resourceRefId: "incident-detail-more" } ] else [] end) }
   resourcesRefs:
     items:
       - id: incident-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: incident-detail-diagnose
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: incident-detail-reanalyze
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: incident-detail-reanalyze
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
