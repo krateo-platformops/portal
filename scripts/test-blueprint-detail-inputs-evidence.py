@@ -116,16 +116,16 @@ def main():
     check('inputs: enum, integer default and list type', (rows['region']['type'], rows['size']['default'], rows['nets']['type'], rows['name']['required'], rows['name']['default']),
           ('enum a | b', '20', 'list of string', '✓', '—'))
     check('inputs: none without a schema', run(schema=None)['inputsView']['count'], 0)
-    check('inputs: the card mounts only with inputs', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)][:2] ,
-          ['card-blueprint-detail-inputs', 'card-blueprint-detail-contents'])
+    check('inputs: the card mounts only with inputs (and the contents card only with a record)', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)][:2] ,
+          ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions'])
     check('inputs: no card without inputs', 'card-blueprint-detail-inputs' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), run(schema=None))], False)
 
     # about
     about = {r['labelKey']: r for r in out['about']['rows']}
     check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
           ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
-    sparse = {r['labelKey'] for r in run(entry={'version': '1.3.0'})['about']['rows']}
-    check('about: undeclared rows say so in their label', 'app.blueprints.detail.about-maintainers-none' in sparse and 'app.blueprints.detail.about-description-none' in sparse, True)
+    sparse = run(entry={'version': '1.3.0'})['about']
+    check('about: undeclared rows are not shown, and an entry that declares none is no card', (sparse['rows'], sparse['show']), ([], False))
     check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
 
     # evidence
@@ -193,7 +193,7 @@ def main():
           ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
-    check('the Versions card shows the version rows', [l for l in labels if l in ('Current version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['Current version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
+    check('the Versions card shows the version rows', [l for l in labels if l in ('API version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['API version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')

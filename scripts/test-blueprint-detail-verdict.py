@@ -102,7 +102,7 @@ def main():
     out = run(HEALTHY, [comp('a', 'True'), comp('b', 'True')])
     check('healthy: verdict ready, success, Create enabled', (out['verdict']['state'], out['verdict']['type'], out['verdict']['createBlocked']), ('ready', 'success', False))
     check('healthy: the verdict names its catalog keys', (out['verdict']['titleKey'], out['verdict']['descriptionKey']),
-          ('app.blueprints.detail.verdict-ready', 'app.blueprints.detail.verdict-meaning-ready'))
+          ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
     down = run([c('Ready', 'False', 'Unavailable', 'x'), c('ControllerActive', 'False', 'ControllerNotRunning', 'the controller has 0 of 1 replicas')])
     check('controller down: blocked, danger, Create disabled', (down['verdict']['state'], down['verdict']['type'], down['verdict']['createBlocked']), ('blocked', 'danger', True))
     check('controller down: the tile says Not running with the platform message', (tile(down, 'Controller')['textKey'], tile(down, 'Controller')['detail'], tile(down, 'Controller')['color']),
@@ -128,12 +128,16 @@ def main():
 
     # --- compositions ---
     mixed = run(HEALTHY, [comp('a', 'True'), comp('b', 'True'), comp('c', 'False', reason='Unavailable')])
-    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['textParams'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
-          ({'count': 3}, {'ready': 2, 'other': 1}, 'red'))
+    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
+          ('3', {'ready': 2, 'other': 1}, 'red'))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
-    unread = run(HEALTHY, compsError=[{'message': 'forbidden'}])
-    check('compositions not listed: no bar, and not "none"', (unread['rollup']['show'], tile(unread, 'Compositions')['detailKey']), (False, 'app.blueprints.detail.fact-compositions-unread'))
+    unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
+    check('compositions not listed: no bar, a dash and no sentence in the tile', (unread['rollup']['show'], tile(unread, 'Compositions')['text'], tile(unread, 'Compositions').get('detail')), (False, '—', None))
+    denied = run(HEALTHY, compsError=[{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}])
+    comps_c = docs[('Card', 'card-blueprint-detail-compositions')]
+    check('compositions: a failed read says try again, a refused read says you cannot see them', ([i['resourceRefId'] for i in jq(expr(comps_c, 'items'), unread)], [i['resourceRefId'] for i in jq(expr(comps_c, 'items'), denied)]),
+          (['blueprint-detail-compositions-unread'], ['blueprint-detail-compositions-denied']))
 
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
@@ -154,21 +158,12 @@ def main():
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
           ['listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
-    check('compositions card: the bar leads when there are compositions', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
-          ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
-    check('compositions card: no bar for none', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions'])
+    check('compositions card: the list only, no bar (the tile and the rows say it)', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
+          ['blueprint-detail-compositions'])
+    check('the roll-up bar is gone', ('Progress', 'blueprint-detail-compositions-rollup') in docs, False)
+    check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
-    # --- the roll-up caption: the catalog message `rollup-label` ("{ready} Ready, {other} not ready") must be given both numbers ---
-    import re
-    bar = docs[('Progress', 'blueprint-detail-compositions-rollup')]
-    message = '{ready} Ready, {other} not ready'   # the EN catalog entry of app.blueprints.detail.rollup-label (frontend)
-    check('roll-up: the bar names that key', bar['spec']['widgetData']['labelKey'], 'app.blueprints.detail.rollup-label')
-    for label, comps_in, want in (('1 ready, 1 drifting', [comp('a', 'True'), comp('b', 'True', 'False')], '1 Ready, 1 not ready'),
-                                  ('all ready', [comp('a', 'True'), comp('b', 'True')], '2 Ready, 0 not ready')):
-        params = jq(expr(bar, 'labelParams'), run(HEALTHY, comps_in))
-        filled = re.sub(r'\{(\w+)\}', lambda m: str(params.get(m.group(1), m.group(0))), message)
-        check(f'roll-up caption, {label}: every placeholder gets its number', filled, want)
 
     # --- "What it creates" claims only what was recorded ---
     def contents(conds, ct):
@@ -188,6 +183,15 @@ def main():
     check('Create explains itself: controller or failed', (jq(reason, down), jq(reason, run([c('Ready', 'False', 'ChartUnreadable')]))),
           ('app.blueprints.detail.create-blocked-controller', 'app.blueprints.detail.create-blocked-failed'))
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
+
+    # the verdict row shows its sentence and meaning through the keys the RESTAction emits beside the literals
+    vit = docs[('Listy', 'blueprint-detail-verdict')]['spec']['widgetData']['itemTemplate']
+    check('the verdict row reads its sentence and meaning from the key fields', (vit.get('primaryTextKeyField'), vit.get('subPrimaryTextKeyField')), ('titleKey', 'descriptionKey'))
+    out = run([c('Ready', 'True', 'Available')])
+    check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
+
+    # one filled button on the page: Create composition; Ask Agentiko is the default style
+    check('Ask Agentiko is not filled, Create composition is', (docs[('Button', 'blueprint-detail-ask-agentiko')]['spec']['widgetData'].get('type'), docs[('Button', 'blueprint-detail-create')]['spec']['widgetData'].get('type')), ('default', 'primary'))
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

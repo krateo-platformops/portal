@@ -27,6 +27,8 @@ spec:
         default: gray
       primaryText: '{title}'
       subPrimaryText: '{description}'
+      primaryTextKeyField: titleKey
+      subPrimaryTextKeyField: descriptionKey
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
