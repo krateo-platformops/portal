@@ -1,5 +1,5 @@
-{{/* The first visit's columns: the blueprints on the left two thirds, the help and scope cards on the right third (the dashboard's own row, row.dashboard-main.yaml),
-     both full width at narrow widths. */}}
+{{/* The first visit's body: the blueprints across the full width, and under them the help and scope cards side by side (each half; both full width at narrow
+     widths). Not a tall column of cards beside a short list of blueprints, which left a hole under the blueprints. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,17 +12,21 @@ spec:
   widgetData:
     allowedResources:
     - listies
-    - flexes
+    - cards
     alignment: top
     items:
     - resourceRefId: dashboard-blueprints
-      size: 16
+      size: 24
       xs: 24
-      lg: 16
-    - resourceRefId: dashboard-first-visit-side
-      size: 8
+      lg: 24
+    - resourceRefId: dashboard-help
+      size: 12
       xs: 24
-      lg: 8
+      lg: 12
+    - resourceRefId: dashboard-scope
+      size: 12
+      xs: 24
+      lg: 12
   resourcesRefs:
     items:
     - id: dashboard-blueprints
@@ -31,9 +35,15 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: dashboard-first-visit-side
+    - id: dashboard-help
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-first-visit-side
+      name: dashboard-help
       namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: cards
+      verb: GET
+    - id: dashboard-scope
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-scope
+      namespace: {{ $.Values.namespace }}
+      resource: cards
       verb: GET

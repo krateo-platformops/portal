@@ -190,8 +190,7 @@ check('no namespace to create in: only the card', body(blueprints=[], noNamespac
 check('a failed blueprint read: only the read-failed card, not the guide and not "nothing shared"', body(blueprints=[], readFailed=True, guideHidden=False), ['dashboard-first-visit-empty'])
 check('the body carries the username for the layout read', named('Flex', 'dashboard-first-visit-body')['spec'].get('identityContext'), ['username'])
 cols = named('Row', 'dashboard-first-visit-columns')['spec']['widgetData']['items']
-check('the blueprints take two thirds, the side column one', [(i['resourceRefId'], i['lg']) for i in cols], [('dashboard-blueprints', 16), ('dashboard-first-visit-side', 8)])
-check('the side column: the help card, then what they can do here', [i['resourceRefId'] for i in named('Flex', 'dashboard-first-visit-side')['spec']['widgetData']['items']], ['dashboard-help', 'dashboard-scope'])
+check('the blueprints take the full width, the help and scope cards sit side by side under them (no tall column beside a short list), each full width at narrow widths', [(i['resourceRefId'], i['lg'], i['xs']) for i in cols], [('dashboard-blueprints', 24, 24), ('dashboard-help', 12, 24), ('dashboard-scope', 12, 24)])
 
 rows = resolved('Listy', 'dashboard-blueprints', {'blueprints': BP})['dataSource']
 check('a card per blueprint: its name, its description when the catalog has one, kind and version, and its own create page', [(r['name'], r['description'], r['meta'], r['createHref']) for r in rows],
