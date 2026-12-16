@@ -839,7 +839,9 @@ def check_health_strip_and_drift(c, on):
     pins = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74'}, {'name': 'frontend', 'version': 'v1.8.0'}, {'name': 'core-provider', 'version': '0.43.2'}]}}
     deps = {'items': [dep('snowplow', 2, 2, 'ghcr.io/krateoplatformops/snowplow:v1.12.74'), dep('frontend', 1, 0, 'ghcr.io/krateoplatformops/frontend:1.8.1'),
                       dep('core-provider', 1, 1, 'ghcr.io/krateoplatformops/core-provider@sha256:abc'), dep('chart-inspector', 1, 1, 'ghcr.io/krateoplatformops/ci:0.6.0')]}
-    out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'installer': pins})[2]
+    # the claim is found through its CompositionDefinition (the served version changes with every installer release): `cd` names it, `installer` is read there
+    cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
+    out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'cd': cd, 'installer': pins})[2]
     expect(f, 'drift verdicts: in sync (v stripped), drift, no tag (digest), no pin',
            {r['name']: (r['declared'], r['running'], r['drift']) for r in out['rows']},
            {'frontend': ('1.8.0', '1.8.1', 'drift'), 'snowplow': ('1.12.74', '1.12.74', 'sync'),
