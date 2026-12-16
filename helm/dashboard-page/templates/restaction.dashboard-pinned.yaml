@@ -38,12 +38,12 @@ spec:
                 | . as $p
                 | ($all | map(select(.kind == $p.kind and .ns == $p.namespace and .name == $p.name)) | .[0]) as $c
                 | if $c == null then
-                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, meta: ($p.kind + " · " + $p.namespace), state: "Not available", tone: "warn", href: "",
+                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", tone: "warn", href: "",
                       tag: "Not available", tagKey: "app.dashboard.pinned.unavailable",
-                      description: "No longer there, or not visible to you. Remove it with Manage pins.", descriptionKey: "app.dashboard.pinned.unavailable-hint" }
+                      detail: "No longer there, or not visible to you. Remove it with Manage pins.", detailKey: "app.dashboard.pinned.unavailable-hint" }
                   else
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
-                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, meta: ($p.kind + " · " + $p.namespace),
+                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, detail: ($p.kind + " · " + $p.namespace),
                         state: ($v.state | compositionStateName),
                         tag: ($v.state | pinTag).label, tagKey: ($v.state | pinTag).key,
                         tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),

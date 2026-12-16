@@ -61,8 +61,7 @@ spec:
     itemTemplate:
       ellipsis: true
       primaryText: '{name}'
-      subPrimaryText: '{meta}'
-      subPrimaryTextMono: true
+      subPrimaryText: '{detail}'
       secondaryText: '{tag}'
       secondaryTextAsTag: true
       navigateTo: '{href}'
@@ -71,7 +70,6 @@ spec:
         map:
           bad: red
           warn: orange
-      description: '{description}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
