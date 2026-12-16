@@ -26,6 +26,33 @@ spec:
         group: apps
         resource: deployments
         namespaceFrom: .metadata.namespace
+    {{/* The DECLARED pins (the Installer claim), for the Declared and Drift columns. The same two steps platform-pins runs, and for
+         the same reason: the claim's served version changes with every installer release, so it is resolved from the
+         CompositionDefinition's status, not written here. continueOnError + its own errorKey: a claim that cannot be read costs
+         the Declared and Drift columns ("—"), never the Components tab. */}}
+    - name: cd
+      path: /apis/core.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/compositiondefinitions/installer
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: cdError
+      filter: >
+        [ (.cd // {} | if type == "object" then . else null end)
+          | select(. != null)
+          | select((try (.status.apiVersion != null and .status.resource != null) catch false))
+          | { version: ((.status.apiVersion | split("/")[1]) // ""),
+              plural:  .status.resource } ]
+    - name: installer
+      dependsOn:
+        name: cd
+        iterator: .cd
+      path: ${ "/apis/composition.krateo.io/" + .version + "/namespaces/{{ $.Release.Namespace }}/" + .plural + "/installer" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: installerError
   {{/* THE COMPONENTS TAB (the A4 dashboard layout) reads all of it. A Deployment's state: Scaled to
        zero (no replica wanted, gray), Ready (every wanted replica ready, green) or Not ready (red).
        THE PARAMS: ?componentStatus= (all — absent —, ready, notready, scaled; a value that is no
@@ -66,7 +93,34 @@ spec:
     | ($shown | sort_by((if .state == "notready" then 0 elif .state == "ready" then 1 else 2 end), .name)) as $sorted
     | (if $sel == "all" then "" else $sel end) as $selParam
     | def stateRoute($k): $x | obsHref({ componentStatus: (if $k == "all" then "" else $k end), q: $qRaw }; "Components");
-      { list: [ $sorted[] | .dep ],
+      # DECLARED vs RUNNING. The pin is matched to a Deployment by name; the running version is the image tag, both without a
+      # leading "v". A component with no pin, or an image with no tag, has no verdict ("unknown", never "in sync"): the
+      # Drift pill says "Drift" only when both are known and differ, which is a migration that stalled or a rollout under way.
+      def bare: (. // "") | tostring | sub("^v"; "");
+      ((.installer // {} | if type == "object" then . else {} end) | (.spec.components // []) | if type == "array" then . else [] end
+       | map(select(type == "object") | { key: ((.name // "") | tostring), value: ((.version // "") | bare) }) | from_entries) as $pins
+      | ((.installer // null) != null and (.installerError == null)) as $pinsRead
+      | ([ $sorted[] | .name as $n | (.image | if contains(":") and (contains("@") | not) then (split(":") | last | bare) else "" end) as $run
+           | ($pins[$n] // "") as $decl
+           | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), declared: $decl, running: $run,
+               drift: (if $decl == "" or $run == "" then "unknown" elif $decl == $run then "sync" else "drift" end),
+               route: ("/observability/components/" + $n) } ]) as $rows
+      | ($rows | map(select(.drift == "drift")) | length) as $driftN
+      | ((($sorted | map(select(.state == "notready")) | .[0].name) // "") as $firstBad
+         | { title: "Components ready", titleKey: "app.observability.health.components-title" }
+           + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true,
+                                route: ($x | obsHref({ componentStatus: "", q: "" }; "Components")) }
+              elif $counts.notready > 0 then { value: (($counts.ready | tostring) + " / " + (($counts.ready + $counts.notready) | tostring)),
+                                               detail: ($firstBad + " is not ready"), detailKey: "app.observability.health.components-not-ready", detailParams: { name: $firstBad },
+                                               tone: "notready", color: "red", highlight: true, route: stateRoute("notready") }
+              else { value: (($counts.ready | tostring) + " / " + (($counts.ready + $counts.notready) | tostring)),
+                     detail: "every component ready", detailKey: "app.observability.health.components-ok", tone: "ready", color: "", highlight: false,
+                     route: ($x | obsHref({ componentStatus: "", q: "" }; "Components")) } end)) as $health
+      | { list: [ $sorted[] | .dep ],
+        health: $health,
+        rows: $rows,
+        driftCount: $driftN,
+        pinsRead: $pinsRead,
         failed: $failed,
         readError: $err,
         q: $qRaw,
