@@ -75,7 +75,7 @@ def nd_cards($r; $s):
     | (if $a.firing == 0 then empty
        else nd_card(nd_k(nd_n($a.firing; "alert firing"; "alerts firing"); "app.dashboard.needs.alerts-title"; { count: $a.firing });
                     nd_k("Firing"; "app.dashboard.needs.tag-firing"; {}); "bad"; nd_namesk($a.firingNames);
-                    nd_k(("Firing now, of " + nd_n($a.total; "alert"; "alerts") + "."); "app.dashboard.needs.alerts-body"; { total: $a.total }); $s; "Open"; $a.firing) end)
+                    ""; $s; "Open"; $a.firing) end)
   elif $s.key == "agents" then
     ($r.agents) as $g
     | ((if ($g.gaps | length) > 0 then
@@ -148,9 +148,12 @@ def needsQuiet:
   | ([ (.sources // [])[] | select(.inView) ]) as $view
   | ([ $view[] | { key: .key, value: . } ] | from_entries) as $v
   | def ok($k): ($v[$k] != null) and ($v[$k].failed | not);
-    ([ (if ok("compositions") and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
-       (if ok("compositions") and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
-       (if ok("compositions") and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
+    # Health of compositions (the card beside) already says how many are Ready, drifting or paused: said once.
+    (($r.health != null) and ok("compositions")) as $healthShown
+    |
+    ([ (if ok("compositions") and ($healthShown | not) and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
+       (if ok("compositions") and ($healthShown | not) and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
+       (if ok("compositions") and ($healthShown | not) and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
        (if ok("alerts") and $r.alerts.total > 0 then { id: "AlertsOk", lit: nd_n($r.alerts.ok; "alert OK"; "alerts OK"), p: { alertsOk: $r.alerts.ok } } else empty end),
        (if ok("compositions") and (($r.compositions.blueprintsReady // 0) > 0) then { id: "Blueprints", lit: nd_n($r.compositions.blueprintsReady; "blueprint Ready"; "blueprints Ready"), p: { blueprints: $r.compositions.blueprintsReady } } else empty end),
        (if ok("agents") and $r.agents.gatewayKnown and $r.agents.total > 0 then { id: "Agents", lit: (($r.agents.registered | tostring) + " of " + nd_n($r.agents.total; "agent"; "agents") + " registered at the gateway"), p: { registered: $r.agents.registered, agentsTotal: $r.agents.total } } else empty end),

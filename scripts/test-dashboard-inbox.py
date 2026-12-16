@@ -435,7 +435,7 @@ def _():
           {k: tiles['itemTemplate'].get(k) for k in ('rowVariant', 'icon', 'primaryText', 'secondaryText', 'subPrimaryText')} | {'color': tiles['itemTemplate']['color']},
           {'rowVariant': None, 'icon': '{icon}', 'primaryText': '{title}', 'secondaryText': '{value}', 'subPrimaryText': '{detail}', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
-        ('Open incidents', '5', '2 alerts', 'red'),
+        ('Open incidents', '5', 'from 2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),
         ('Compositions not Ready', '0', 'of 82', None),
         ('Agent gateway gaps', '1', 'of 3 agents', 'red'),
@@ -459,7 +459,7 @@ def _():
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
           ('1 new today · 1 with a change request', '2 proposals decided so far.', None))
     check('present: the calm line lists what is fine, beside Open issues; paused apart, never Ready', got['quiet'],
-          'The rest is fine: 79 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
+          'The rest is fine: 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
     check('present: the source facet, largest first, counted in items', got['options'], [
         ('Incidents', 'incidents', 5), ('Platform review', 'reviews', 4), ('Agents', 'agents', 2),
         ('Alerts', 'alerts', 1)])
@@ -602,7 +602,7 @@ def _():
     check('paused only: no Open issues, the strip tile neutral at 0', (got['panel'], got['strip'][2]),
           (None, ('Compositions not Ready', '0', 'of 1', None)))
     check('paused only: the calm line opens All quiet and names it paused', got['quiet'],
-          'All quiet: 0 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'All quiet: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     check('paused only: the prompt lists nothing needing attention', 'no composition needing attention (0 of 1 Ready)' in got['ask'][1], True)
     mixed = paused + [unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False')]
@@ -628,7 +628,7 @@ def _():
     c = out['compositions']
     check('drift: not counted Ready, counted drifting, not not Ready', (c['ready'], c['drift'], c['notReady']), (79, 1, 0))
     check('drift: the calm line names it apart from the Ready ones', got['quiet'],
-          'The rest is fine: 79 compositions Ready · 1 drifting · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'The rest is fine: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
     check('drift: it is in Open issues, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
@@ -967,6 +967,7 @@ def _():
           [(r['text'], r['textKey'], r['textParams']) for r in (inc, alr, agt, rev)],
           [('Incidents', 'app.dashboard.needs.section', {'source': 'incidents'}), ('Alerts', 'app.dashboard.needs.section', {'source': 'alerts'}),
            ('Agents', 'app.dashboard.needs.section', {'source': 'agents'}), ('Platform review', 'app.dashboard.needs.section', {'source': 'reviews'})])
+    check('alerts: the card has no sentence of its own (the stat card already says "1 of 3"); the chip names the alert and why', alr.get('body'), '')
     check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
           (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
     check('agents: the gap text, and the tool servers beside it, are the arguments',
@@ -987,7 +988,7 @@ def _():
     check('...and every source name in the data has an entry', sorted(set(d['source'] for d in pie['data']) - {l['value'] for l in pie['legendLabels']}), [])
     tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
     check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
-        ('2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
+        ('from 2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
         ('of 3', 'app.dashboard.strip.detail-of', {'total': 3}),
         ('of 82', 'app.dashboard.strip.detail-of', {'total': 82}),
         ('of 3 agents', 'app.dashboard.strip.detail-of-agents', {'total': 3}),
@@ -996,10 +997,9 @@ def _():
           (out['health']['summary'], out['health']['summaryKey'], out['health']['summaryParams']),
           ('1 paused · 82 in all', 'app.dashboard.health.summary', {'hasPaused': 'yes', 'paused': 1, 'total': 82}))
     q = out['quiet']
-    check('the closing line: the English literal, then the one message with a flag and a number per clause',
-          (q['text'].startswith('The rest is fine: 79 compositions Ready'), q['textKey'], q['textParams']['lead'], q['textParams']['hasReady'], q['textParams']['ready'],
-           q['textParams']['sepReady'], q['textParams']['hasPaused'], q['textParams']['sepPaused'], q['textParams']['hasNoComps']),
-          (True, 'app.dashboard.quiet.line', 'rest', 'yes', 79, '', 'yes', ' · ', 'no'))
+    check('the closing line says nothing the Health card beside it says (Ready, drifting, paused): the English literal, then the one message with a flag and a number per clause',
+          (q['text'].startswith('The rest is fine: 2 alerts OK'), q['textKey'], q['textParams']['lead'], q['textParams']['hasReady'], q['textParams']['hasPaused'], q['textParams']['hasDrift'], q['textParams']['hasNoComps']),
+          (True, 'app.dashboard.quiet.line', 'rest', 'no', 'no', 'no', 'no'))
     check('no pages open to the caller: that sentence has its own key', inbox(gates={g: False for g in ALL_GATES})['quiet']['textKey'], 'app.dashboard.quiet.no-pages')
     # a failed read says it could not be read, naming its source as an argument
     failed = inbox(errors={'incidentsError': [{'code': 500, 'message': 'boom'}]})
@@ -1085,7 +1085,7 @@ def _():
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
     check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
-          'All quiet: 79 compositions Ready · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'All quiet: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     check('all quiet: the prompt says so per source', 'no open incident; no alert firing (2 of 2 OK)' in got['ask'][1], True)
 
