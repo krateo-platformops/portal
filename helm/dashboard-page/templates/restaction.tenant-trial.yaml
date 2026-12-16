@@ -53,10 +53,10 @@ spec:
       else (. * 100 | round) as $c
         | "\($c / 100 | floor).\(if ($c % 100) < 10 then "0" else "" end)\($c % 100)" end;
     def instant: if type == "string" and . != "" and ((fromdateiso8601? // null) != null) then . else null end;
-    ((.trialInfoError // []) | if type == "array" then . else [.] end | map(select(type == "object") | .code) | .[0]) as $infoCode
+    ((.trialInfoError // []) | if type == "array" then . else [.] end | map(select(. != null and . != {} and . != ""))) as $infoErr
     # The trial data moved to the synced ConfigMap `tenant-trial-info` (same keys); `tenant-trial` is the old name, read only while the new one
-    # does not exist: ONLY a 404 falls back. A refused or failed read of the new one is not "absent": the old one is not used behind it.
-    | (if (.trialInfoCm | type) == "object" then (.trialInfoCm.data // {}) elif $infoCode == null or $infoCode == 404 then (.trialCm.data // {}) else {} end) as $d
+    # does not exist: it falls back when there is NO error entry at all, or the error is a 404. Any other error (a refusal, a failure, a timeout or refused connection with no code) is not "absent": the old one is not used behind it.
+    | (if (.trialInfoCm | type) == "object" then (.trialInfoCm.data // {}) elif ($infoErr | length) == 0 or ($infoErr | all(.[]; type == "object" and .code == 404)) then (.trialCm.data // {}) else {} end) as $d
     | ($d.expiresAt // "") as $exp
     | (if $exp == "" then null
        else

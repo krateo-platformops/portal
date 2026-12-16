@@ -267,6 +267,7 @@ def main():
     check('only the old one (the new is a 404): the old data, as today', ts(**OLD, trialInfoError={'code': 404}), '2026-12-09T10:00:00Z')
     check('both: the new one wins, with its plan', (ts(**NEW, **OLD), jq(ra['spec']['filter'], dict(NEW, **OLD))['trial']['plan']), ('2026-12-20T10:00:00Z', 'pilot'))
     check('neither: no trial, no banner', ts(trialInfoError={'code': 404}, trialError={'code': 404}), None)
+    check('the new one failed with an error that has no code (timeout, connection refused): NOT absent, the old one is not used', ts(**OLD, trialInfoError={'message': 'dial tcp: i/o timeout'}), None)
     for code in (403, 500):
         check(f'the new one refused or failed ({code}): NOT absent, the old one is not used behind it', ts(**OLD, trialInfoError={'code': code}), None)
 
