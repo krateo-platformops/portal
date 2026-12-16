@@ -1,0 +1,30 @@
+{{/* MAY THIS CALLER ACTIVATE THE AGENTIKO LICENCE? The licence is the key `AGENTIKO_AVAILABLE` of the frontend's config
+     ConfigMap (`{{ .Values.licence.frontendConfigMap }}` in the release namespace; the frontend chart names it `<fullname>-config-vars`, helm/frontend/templates/configmap.yaml, where fullname is the release name when it contains "frontend", so `frontend-config-vars` for a release named frontend), so
+     activating it is patching that ConfigMap. The agent rail shows "Activate licence" only to a person who may: this is
+     a SelfSubjectAccessReview as the CALLER (patch configmaps, by that name), never a read of the ConfigMap itself.
+
+     Output: { allowed: bool, evaluated: bool }. `evaluated` is true when the review ran; `allowed` is its answer. The rail HIDES "Activate
+     licence" ONLY for `evaluated: true, allowed: false`. When the review cannot be made (`evaluated: false`, a failed read, an unset
+     key) the rail SHOWS the button, and the apiserver still decides when the person patches (frontend#1178). Not a gate on the write. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agentiko-licence-access
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: mayActivate
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayActivateError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"configmaps","verb":"patch","namespace":"{{ .Release.Namespace }}","name":"{{ .Values.licence.frontendConfigMap }}"}}}'
+      filter: >
+        {allowed: (.mayActivate.status.allowed == true), evaluated: ((.mayActivate.status // null) != null)}
+  filter: >
+    {allowed: (.mayActivate.allowed // false), evaluated: (.mayActivate.evaluated // false)}
