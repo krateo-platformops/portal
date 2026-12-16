@@ -24,6 +24,7 @@
       "app.marketplace.grid.include-community",
       "app.marketplace.grid.need-database",
       "app.marketplace.grid.need-environment",
+      "app.marketplace.grid.need-identity",
       "app.marketplace.grid.need-kubernetes-cluster",
       "app.marketplace.grid.need-network",
       "app.marketplace.grid.need-storage",

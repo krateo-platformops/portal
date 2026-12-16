@@ -681,6 +681,11 @@ def filters_checks():
     check('filters: and its links say q=', qs_of(old['communityToggle'][0]['route']) if old['communityToggle'] else None, qs_of(fx(q='x', community='1')['communityToggle'][0]['route']) if fx(q='x', community='1')['communityToggle'] else None)
     check('filters: an explicit ?q= wins over an old ?category=<keyword>', [c['name'] for c in fx(category='x', q='gke', community='1')['cards']], ['gke'])
     check('filters: ?category= in any case', fx(category='Virtual-Machine', community='1')['selectedCategory'], 'virtual-machine')
+    # A category the page has no key for yet shows its own name, never an empty chip, so the next value in the rule does not break the page.
+    nw = fx(catalog={'entries': {'a': fxentry('a', 'identity', True), 'b': fxentry('b', 'brand-new-thing', True)}})['categoryFacets']
+    check('filters: a known category carries its key; an unknown one shows its own name, readable, and no key (never an empty chip)',
+          [(c['label'], c.get('labelKey')) for c in nw if c['key'] != 'all'], [('Brand new thing', None), ('Identity', 'app.marketplace.grid.need-identity')])
+    check('filters: no chip is empty', [c for c in nw if not c['label']], [])
     check('filters: no category at all -> no what-you-need row', fx(catalog={'entries': {'x': fxentry('x')}}, community='1')['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))

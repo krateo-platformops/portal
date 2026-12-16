@@ -24,6 +24,28 @@ spec:
       Ready: green
     innerRadius: 60
     legend: true
+    legendLabels:
+      - value: NotReady
+        label: NotReady
+        labelKey: app.compositions.state.failed
+      - value: Degraded
+        label: Degraded
+        labelKey: app.compositions.state.degraded
+      - value: Drift
+        label: Drift
+        labelKey: app.compositions.state.drift
+      - value: Paused
+        label: Paused
+        labelKey: app.compositions.state.paused
+      - value: Unknown
+        label: Unknown
+        labelKey: app.compositions.state.unknown
+      - value: Pending
+        label: Pending
+        labelKey: app.compositions.state.pending
+      - value: Ready
+        label: Ready
+        labelKey: app.compositions.state.healthy
     legendPosition: right
     height: 180
     data: []
