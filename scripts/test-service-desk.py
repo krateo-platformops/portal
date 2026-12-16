@@ -317,9 +317,9 @@ def check_chips(chart):
     expect(f, 'no ?state= selects Active', out['state'], 'active')
     expect(f, 'Active hides Solved and Closed, keeps Filing', [r['name'] for r in out['rows']],
            ['zr-filing', 'zr-new', 'zr-open', 'zr-pending', 'zr-hold'])
-    # Solved counts the range's (7d): zr-solved was last updated on a fixed day long gone, so 0.
+    # A chip is not windowed: Solved is the requests whose status is Solved.
     expect(f, 'counts', out['counts'], {'active': 5, 'all': 7, 'new': 1, 'open': 1, 'pending': 1, 'hold': 1,
-                                        'solved': 0, 'closed': 1, 'attention': 0, 'mine': 3})
+                                        'solved': 1, 'closed': 1, 'attention': 0, 'mine': 3})
     chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
     expect(f, 'chip order and words', [c['label'] for c in chips],
            ['Active', 'All', 'New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Need attention', 'Mine'])
@@ -365,7 +365,7 @@ def check_dashboard(chart):
     out, ex = queue(chart, items)
     expect(f, 'the five figures', [(s_['title'], s_['value'], s_['caption'], s_['tone']) for s_ in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']],
            [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'Zendesk is waiting for a reply', 'pending'),
-            ('Need attention', '1', 'refused, held or unknown', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
+            ('Need attention', '1', 'didn’t reach Zendesk', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
     pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
     expect(f, 'the by-status legend lists the statuses that have a request, not the whole vocabulary (PieChart keeps every colorMap key in its legend)',
@@ -444,7 +444,7 @@ def check_dashboard(chart):
     expect(f, 'a state tile routes as its state chip (q, view and range kept); Opened is a total, not a link',
            [(t['title'], t['route']) for t in outx['stats']],
            [('Active', chip['Active']), ('Pending', chip['Pending']), ('Need attention', chip['Need attention']),
-            ('Opened', ''), ('Solved', chip['Solved'])])
+            ('Opened', ''), ('Solved', '')])
     expect(f, 'the routes keep every param', chip['Need attention'], '/service-desk?state=attention&range=30d&view=table&q=subject')
     expect(f, 'a state at 0 is still a link', [t['route'] for t in queue(chart, [items[0]])[0]['stats'] if t['title'] == 'Need attention'],
            ['/service-desk?state=attention'])
@@ -475,10 +475,10 @@ def check_full_list_shows_all(chart):
     out = res({})
     expect(f, 'Summary with no ?state still defaults to Active', (out['state'], shown(out), act(out)), ('active', 1, ['Active']))
     out = res({'view': 'table', 'state': 'solved', 'range': '30d'})
-    expect(f, 'Full list with ?state=solved: the picked state applies and is active', (shown(out), act(out)), (2, ['Solved']))  # solved and closed, both inside 30d
+    expect(f, 'Full list with ?state=solved: the picked state applies and is active', (shown(out), act(out)), (1, ['Solved']))  # status Solved only; Closed is its own chip
     # The view Segmented keeps ?state across the switch: an explicit state applies on both views.
     out_s = res({'state': 'solved', 'range': '30d'})
-    expect(f, 'an explicit state applies on the Summary too', (shown(out_s), act(out_s)), (2, ['Solved']))
+    expect(f, 'an explicit state applies on the Summary too', (shown(out_s), act(out_s)), (1, ['Solved']))
     out = res({'view': 'table', 'state': 'active'})
     expect(f, 'Full list with ?state=active: Active applies and is active', (shown(out), act(out)), (1, ['Active']))
     expect(f, 'Full list -> Summary keeps ?state=active: the Summary default, the same requests',
@@ -502,24 +502,28 @@ def check_solved_in_range(chart):
         zr('zr-open', conditions=FILED, zid=6, zstatus='open', updated=ago(1)),
     ]
     for rng, want in (('24h', ['zr-s-new']), (None, ['zr-s-new', 'zr-c-new']), ('30d', ['zr-s-new', 'zr-c-new', 'zr-s-20d'])):
-        ex = {'username': 'x', 'state': 'solved', **({'range': rng} if rng else {})}
+        ex = {'username': 'x', 'view': 'table', **({'range': rng} if rng else {})}
         out, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, ex)
         tile = {t['title']: t['value'] for t in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']}['Solved']
-        chip = {c['label']: c['count'] for c in widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']}['Solved']
-        cards = [c['name'] for c in widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')['dataSource']]
-        table = widget(chart, 'Table', 'service-desk-requests', out, {**ex, 'view': 'table'}, 'table')['dataSource']
-        subjects = [{c['valueKey']: c.get('stringValue') for c in row}['subject'] for row in table]
-        expect(f, f'{rng or "7d"}: Solved figure == chip count == cards == table rows, solved or closed in the range',
-               (tile, chip, cards, subjects), (str(len(want)), len(want), want, [f'Subject of {n}' for n in want]))
-        expect(f, f'{rng or "7d"}: the other chips are not windowed',
-               {k: v for k, v in out['counts'].items() if k != 'solved'},
-               {'active': 1, 'all': 6, 'new': 0, 'open': 1, 'pending': 0, 'hold': 0, 'closed': 2, 'attention': 0, 'mine': 0})
+        expect(f, f'{rng or "7d"}: the Solved figure is the requests solved or closed in the range', tile, str(len(want)))
+        # A filter's number is exactly the rows its click lists, at every range.
+        for chip in out['chips']:
+            k = chip['route'].split('state=')[1].split('&')[0] if 'state=' in chip['route'] else 'all'
+            exk = {**ex, 'state': k}
+            outk, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, exk)
+            expect(f, f'{rng or "7d"}: the {k} filter says {chip["count"]} and lists as many', (chip['count'], len(outk['rows'])), (chip['count'], chip['count']))
+        expect(f, f'{rng or "7d"}: no filter is windowed',
+               out['counts'], {'active': 1, 'all': 6, 'new': 0, 'open': 1, 'pending': 0, 'hold': 0, 'solved': 3, 'closed': 2, 'attention': 0, 'mine': 0})
+    outT, exT = queue(chart, items, state='all'); exT = {**exT, 'view': 'table'}
+    outT, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, exT)
+    wide = widget(chart, 'Row', 'service-desk-main', outT, exT, 'main row (full list)')['items']
+    narrow = widget(chart, 'Row', 'service-desk-main', *queue(chart, items), 'main row (summary)')['items']
+    expect(f, 'the Full list takes the whole width, the side cards go below; the Summary keeps two thirds and a third',
+           ([(i['resourceRefId'], i['lg']) for i in wide], [(i['resourceRefId'], i['lg']) for i in narrow]),
+           ([('service-desk-list-card', 24), ('service-desk-side', 24)], [('service-desk-list-card', 16), ('service-desk-side', 8)]))
     out, ex = queue(chart, [items[2], items[3], items[5]], state='solved')
-    card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (none solved in range)')
-    expect(f, 'none solved in the range: 0, the empty sentence says the range',
-           ({t['title']: t['value'] for t in out['stats']}['Solved'], ids(card['items']), out['emptyTitle'], out['emptyText']),
-           ('0', ['service-desk-state-chips', 'service-desk-empty'], 'No request solved or closed in the last 7 days.',
-            'Requests solved or closed earlier are under a longer range, or All.'))
+    expect(f, 'none solved or closed in the range: the figure is 0, and the Solved filter still lists the Solved request (a filter is not windowed)',
+           ({t['title']: t['value'] for t in out['stats']}['Solved'], [r['name'] for r in out['rows']], out['emptyTitle']), ('0', ['zr-s-20d'], ''))
     return f
 
 
@@ -1062,7 +1066,7 @@ def check_ticket_desk_is_gone(chart):
     # cannot disagree about Mine.
     readers = [d for d in chart.docs if isinstance(d.get('spec'), dict)
                and (d['spec'].get('apiRef') or {}).get('name') == 'zendesk-requests']
-    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 18)
+    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 19)
     for d in readers:
             expect(f, f'{d["kind"]}/{d["metadata"]["name"]}: identity and the page\'s keys',
                    (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q']))

@@ -10,6 +10,11 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [state, range, view, q]
+  identityContext:
+    - username
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
@@ -24,6 +29,15 @@ spec:
       size: 8
       xs: 24
       lg: 8
+  widgetDataTemplate:
+  {{/* The Full list takes the whole width, so the table is not squeezed to two thirds and its columns are not cut; the side cards go below it. */}}
+  - forPath: items
+    expression: >-
+      ${ if (.view // "") == "table" then
+           [ { resourceRefId: "service-desk-list-card", size: 24, xs: 24, lg: 24 }, { resourceRefId: "service-desk-side", size: 24, xs: 24, lg: 24 } ]
+         else
+           [ { resourceRefId: "service-desk-list-card", size: 16, xs: 24, lg: 16 }, { resourceRefId: "service-desk-side", size: 8, xs: 24, lg: 8 } ]
+         end }
   resourcesRefs:
     items:
     - id: service-desk-list-card

@@ -1,18 +1,18 @@
 {{/* /service-desk data source: one row per ZendeskRequest the CALLER may list, shaped server-side.
 
      rows        : subject, status pill, priority, kind, Zendesk #, raised by, updated; filtered by
-                   the ?state= chip. ?state=solved is the Solved figure's set: every request Solved
-                   OR Closed whose last update is in the ?range= window (solvedin), not every Solved.
+                   the ?state= chip. A chip's number is exactly the rows it lists, at any range: the range
+                   applies to the Opened and Solved figures and the trend, never to a chip.
      ?q=         : the search. A request whose subject, description, Zendesk #, kind, status, raiser
                    or name contains it (case-insensitive) is kept, every other one is left out of
                    the whole page (the chips, the figures, the charts), as on /compositions.
      chips       : the chips themselves (Active · All · New · Open · Pending · On-hold · Solved ·
                    Closed · Need attention · Mine), each with its live count, its route and whether
-                   it is selected. Solved counts what it lists, so it equals the Solved figure.
+                   it is selected. Solved lists the requests whose status is Solved, Closed those that are Closed.
      stats       : the five figures. A tile that counts a state (Active, Pending, Need attention,
                    Solved) carries `route`, its state chip's route, so it opens the list filtered to
-                   that state; Opened is a windowed total and has `route: ""`, as does every tile
-                   when the read failed.
+                   that state; Opened and Solved are windowed totals (solved OR closed in the
+                   range) and have `route: ""`, as does every tile when the read failed.
      unreachable : the ONE warning above the table, naming each organisation whose requests the
                    provider can't read from Zendesk (Ready=Unknown/ObserveFailed). No per-row mark.
      unavailable : what the page says INSTEAD of chips and table when the read did not work.
@@ -85,7 +85,7 @@ spec:
       { key: "open", label: "Open", noun: "open requests", labelKey: "app.service-desk.chip-open.label" },
       { key: "pending", label: "Pending", noun: "pending requests", labelKey: "app.service-desk.chip-pending.label" },
       { key: "hold", label: "On-hold", noun: "requests on hold", labelKey: "app.service-desk.chip-hold.label" },
-      { key: "solved", label: "Solved", noun: "requests solved or closed in the range", labelKey: "app.service-desk.chip-solved.label" },
+      { key: "solved", label: "Solved", noun: "solved requests", labelKey: "app.service-desk.chip-solved.label" },
       { key: "closed", label: "Closed", noun: "closed requests", labelKey: "app.service-desk.chip-closed.label" },
       { key: "attention", label: "Need attention", noun: "requests that need attention", labelKey: "app.service-desk.chip-attention.label" },
       { key: "mine", label: "Mine", noun: "requests you raised", labelKey: "app.service-desk.chip-mine.label" } ];
@@ -95,7 +95,7 @@ spec:
       if $k == "all" then true
       elif $k == "active" then ((.zendeskStatus | IN("solved", "closed")) | not)
       elif $k == "mine" then ($me != "" and .raisedBySlug == $me)
-      elif $k == "attention" then (.state | IN("refused", "held", "other"))
+      elif $k == "attention" then (.state | IN("refused", "stalled", "held", "other"))
       else .zendeskStatus == $k end;
     # THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a
     # message string or, for an HTTP failure, the apiserver's Status object. A bare string is still
@@ -127,8 +127,8 @@ spec:
     | ((.q // "") | str | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # THE DASHBOARD (the /incidents layout, mockup A4). ?range= (24h, 7d, 30d; 7d when absent) sets
-    # the window of the Opened and Solved figures, of the Solved chip and its list, and of the
-    # opened-vs-solved chart; the other chips are not windowed. ?view=table swaps the cards for the
+    # the window of the Opened and Solved figures and of the opened-vs-solved chart; no chip is
+    # windowed. ?view=table swaps the cards for the
     # table. Routes leave the defaults out, so the plain /service-desk is Active, 7d, cards.
     | def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
       def utcstamp: if type != "string" or . == "" then "" else ((capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?<t>[0-9]{2}:[0-9]{2})") // null) as $m | if $m == null then "" else $m.d + " " + $m.t + " UTC" end) end;
@@ -146,11 +146,10 @@ spec:
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start
     | ($now - $b.n * $b.size) as $since
-    # SOLVED IS THE RANGE'S, by the one rule of the Solved figure: a request now Solved or Closed
-    # whose last update (Zendesk keeps no solved_at on a request) is in the window. The Solved chip
-    # counts and lists exactly that, so the figure, the chip and the rows are one number.
+    # THE SOLVED FIGURE IS THE RANGE'S: a request now Solved or Closed whose last update (Zendesk
+    # keeps no solved_at on a request) is in the window. It is a figure, not a chip, so it has no route.
     | def solvedin: (.zendeskStatus | IN("solved", "closed")) and ((.updated | epoch) as $t | $t != null and $t >= $since);
-      def inview($k): if $k == "solved" then solvedin else inChip($k; $me) end;
+      def inview($k): inChip($k; $me);
       .
     | ([ chips[] | select(.key == $sel) ] | .[0]) as $chip
     | ($chip != null) as $valid
@@ -185,7 +184,7 @@ spec:
     | ([ $rows[] | select(.zendeskStatus | IN("solved", "closed")) | .updated | epoch | select(. != null) ]) as $solvedAt
     | ([ $rows[] | select(.state | IN("refused", "stalled", "held", "other")) ] | length) as $attention
     | ([ $openedAt[] | select(. >= $since) ] | length) as $openedIn
-    | ($counts.solved) as $solvedIn
+    | ([ $rows[] | select(solvedin) ] | length) as $solvedIn
     | ([ range(0; $b.n) as $i | ($start + $i * $b.size) as $t
          | { t: $t, series: "Opened", v: ([ $openedAt[] | select(. >= $start) | ((. - $start) / $b.size | floor) | select(. == $i) ] | length) },
            { t: $t, series: "Solved", v: ([ $solvedAt[] | select(. >= $start) | ((. - $start) / $b.size | floor) | select(. == $i) ] | length) } ]) as $trend
@@ -237,14 +236,12 @@ spec:
                      elif $sel == "active" then "No active requests."
                      elif $sel == "mine" then "You haven’t raised a request here."
                      elif $sel == "attention" then "No request needs attention."
-                     elif $sel == "solved" then "No request solved or closed in " + $rangeText + "."
                      else "No request is " + $chip.label + "." end),
         emptyText: (if $failed or ($shown | length) > 0 then ""
                     elif ($valid | not) then "The status in this page’s address is not one a request can have. Choose a status above, or All to see every request."
                     elif $q != "" and $total == 0 then "Clear the search to see every request."
                     elif $total == 0 then "Requests raised here for your organisation go to Zendesk, and appear in this list with their status. Agents answer them in Zendesk."
                     elif $sel == "active" then (if $total == 1 then "The one request here is Solved or Closed. Choose All to see it." else "Every request here is Solved or Closed. Choose All to see them." end)
-                    elif $sel == "solved" then "Requests solved or closed earlier are under a longer range, or All."
                     elif $sel == "mine" then "Requests other people in your organisation raised, and any raised before the portal recorded who raised them, are under All."
                     elif $total == 1 then "1 request has another status. Choose All to see it."
                     else ($total | tostring) + " requests have other statuses. Choose All to see them." end),
@@ -254,7 +251,6 @@ spec:
                     elif $q != "" and $total == 0 then "search"
                     elif $total == 0 then "none"
                     elif $sel == "active" then (if $total == 1 then "active-one" else "active-all" end)
-                    elif $sel == "solved" then "solved"
                     elif $sel == "mine" then "mine"
                     elif $sel == "attention" then "attention"
                     elif $total == 1 then "status-one" else "status-many" end),
@@ -271,9 +267,9 @@ spec:
         stats: [
           { title: "Active", titleKey: "app.service-desk.stats-active.title", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), captionKey: "app.service-desk.stats-active.caption", captionParams: { total: $total }, tone: "active", key: "active" },
           { title: "Pending", titleKey: "app.service-desk.stats-pending.title", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", captionKey: "app.service-desk.stats-pending.caption", captionParams: {}, tone: "pending", key: "pending" },
-          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "refused, held or unknown", captionKey: "app.service-desk.stats-attention.caption", captionParams: {}, tone: "attention", key: "attention" },
+          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "didn’t reach Zendesk", captionKey: "app.service-desk.stats-attention.caption", captionParams: {}, tone: "attention", key: "attention" },
           { title: "Opened", titleKey: "app.service-desk.stats-opened.title", value: ($openedIn | tostring), caption: ("in " + $rangeText), captionKey: "app.service-desk.stats-opened.caption", captionParams: { range: $range }, tone: "active", key: "" },
-          { title: "Solved", titleKey: "app.service-desk.stats-solved.title", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), captionKey: "app.service-desk.stats-solved.caption", captionParams: { range: $range }, tone: "solved", key: "solved" } ]
+          { title: "Solved", titleKey: "app.service-desk.stats-solved.title", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), captionKey: "app.service-desk.stats-solved.caption", captionParams: { range: $range }, tone: "solved", key: "" } ]
           | map({ title, titleKey, value, caption, captionKey, captionParams, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) })
           # Colour marks an exception (portal.tileDefs): Pending (waiting for a reply from someone
           # here) orange and Need attention red, highlighted above 0 only; Active, Opened and Solved

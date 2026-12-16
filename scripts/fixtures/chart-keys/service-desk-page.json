@@ -258,7 +258,6 @@
         "app.service-desk.empty-mine.body",
         "app.service-desk.empty-none.body",
         "app.service-desk.empty-search.body",
-        "app.service-desk.empty-solved.body",
         "app.service-desk.empty-status.body-many",
         "app.service-desk.empty-status.body-one"
       ],
@@ -269,7 +268,6 @@
         "app.service-desk.empty-mine.title",
         "app.service-desk.empty-none.title",
         "app.service-desk.empty-search.title",
-        "app.service-desk.empty-solved.title",
         "app.service-desk.empty-status-named.title"
       ]
     },

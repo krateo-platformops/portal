@@ -29,7 +29,7 @@ spec:
     - forPath: titleKey
       expression: >-
         ${ { "invalid": "app.service-desk.empty-invalid.title", "search": "app.service-desk.empty-search.title", "none": "app.service-desk.empty-none.title",
-             "active-one": "app.service-desk.empty-active.title", "active-all": "app.service-desk.empty-active.title", "solved": "app.service-desk.empty-solved.title",
+             "active-one": "app.service-desk.empty-active.title", "active-all": "app.service-desk.empty-active.title",
              "mine": "app.service-desk.empty-mine.title", "attention": "app.service-desk.empty-attention.title",
              "status-one": "app.service-desk.empty-status-named.title", "status-many": "app.service-desk.empty-status-named.title" }[.emptyKind // ""] // "" }
     - forPath: titleParams
@@ -37,7 +37,7 @@ spec:
     - forPath: subTitleKey
       expression: >-
         ${ { "invalid": "app.service-desk.empty-invalid.body", "search": "app.service-desk.empty-search.body", "none": "app.service-desk.empty-none.body",
-             "active-one": "app.service-desk.empty-active.body-one", "active-all": "app.service-desk.empty-active.body-all", "solved": "app.service-desk.empty-solved.body",
+             "active-one": "app.service-desk.empty-active.body-one", "active-all": "app.service-desk.empty-active.body-all",
              "mine": "app.service-desk.empty-mine.body", "status-one": "app.service-desk.empty-status.body-one", "status-many": "app.service-desk.empty-status.body-many" }[.emptyKind // ""] // "" }
     - forPath: subTitleParams
       expression: '${ .emptyParams // {} }'
