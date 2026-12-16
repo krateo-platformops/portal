@@ -1,6 +1,50 @@
 {
   "emitted": {
+    "Descriptions/descriptions-blueprint-detail-metadata items": [
+      "app.common.blast-radius.fact.namespace"
+    ],
     "RESTAction/blueprint-detail": [
+      "app.blueprints.detail.conditions-fold-all",
+      "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.fact-compositions",
+      "app.blueprints.detail.fact-compositions-none",
+      "app.blueprints.detail.fact-compositions-none-detail",
+      "app.blueprints.detail.fact-compositions-state",
+      "app.blueprints.detail.fact-compositions-unread",
+      "app.blueprints.detail.fact-conditions",
+      "app.blueprints.detail.fact-conditions-attention",
+      "app.blueprints.detail.fact-conditions-healthy",
+      "app.blueprints.detail.fact-conditions-none",
+      "app.blueprints.detail.fact-conditions-ok",
+      "app.blueprints.detail.fact-conditions-rest",
+      "app.blueprints.detail.fact-controller",
+      "app.blueprints.detail.fact-controller-down",
+      "app.blueprints.detail.fact-controller-idle",
+      "app.blueprints.detail.fact-controller-idle-detail",
+      "app.blueprints.detail.fact-controller-running",
+      "app.blueprints.detail.fact-controller-unknown",
+      "app.blueprints.detail.fact-controller-unreported",
+      "app.blueprints.detail.fact-controller-unreported-detail",
+      "app.blueprints.detail.fact-version",
+      "app.blueprints.detail.fact-version-current",
+      "app.blueprints.detail.fact-version-update",
+      "app.blueprints.detail.rollup-label",
+      "app.blueprints.detail.verdict-blocked",
+      "app.blueprints.detail.verdict-drift",
+      "app.blueprints.detail.verdict-failed",
+      "app.blueprints.detail.verdict-installing",
+      "app.blueprints.detail.verdict-meaning-blocked",
+      "app.blueprints.detail.verdict-meaning-drift",
+      "app.blueprints.detail.verdict-meaning-failed",
+      "app.blueprints.detail.verdict-meaning-installing",
+      "app.blueprints.detail.verdict-meaning-paused",
+      "app.blueprints.detail.verdict-meaning-ready",
+      "app.blueprints.detail.verdict-meaning-unknown",
+      "app.blueprints.detail.verdict-meaning-unobserved",
+      "app.blueprints.detail.verdict-paused",
+      "app.blueprints.detail.verdict-ready",
+      "app.blueprints.detail.verdict-unknown",
+      "app.blueprints.detail.verdict-unobserved",
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
       "app.shared.blueprint-contents.extra-from",
@@ -19,12 +63,19 @@
       "app.shared.blueprint-contents.unknown-title"
     ]
   },
+  "emittedPrefixes": [
+    "app.common.blast-radius."
+  ],
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },
     "Button/blueprint-detail-create": {
-      "label": "app.blueprints.actions.create"
+      "disabledReason": [
+        "app.blueprints.detail.create-blocked-controller",
+        "app.blueprints.detail.create-blocked-failed"
+      ],
+      "label": "app.blueprints.detail.create-composition"
     },
     "Button/blueprint-detail-delete": {
       "actions.rest[0].successMessage": "app.blueprints.detail.uninstalled",
@@ -45,6 +96,9 @@
     },
     "Card/card-blueprint-detail-compositions": {
       "title": "app.blueprints.detail.compositions-title"
+    },
+    "Card/card-blueprint-detail-conditions": {
+      "title": "app.blueprints.detail.conditions-title"
     },
     "Card/card-blueprint-detail-contents": {
       "extra": [
@@ -69,6 +123,9 @@
     },
     "Card/card-blueprint-detail-update": {
       "title": "app.blueprints.update.title"
+    },
+    "Card/card-blueprint-detail-verdict": {
+      "title": "app.blueprints.detail.status-title"
     },
     "Card/card-blueprint-impact-picker": {
       "title": "app.blueprints.update.picker-title"
@@ -152,6 +209,9 @@
     },
     "Paragraph/blueprint-impact-hint": {
       "text": "app.blueprints.update.impact-hint"
+    },
+    "Progress/blueprint-detail-compositions-rollup": {
+      "label": "app.blueprints.detail.rollup-label"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [
