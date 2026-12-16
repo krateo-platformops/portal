@@ -10,7 +10,7 @@ metadata:
     "krateo.io/nav-path": "/settings/users/created/{username}"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [username]
+  keyExtras: [username, created]
   widgetData:
     allowedResources:
       - pageheaders
@@ -33,7 +33,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [username]
+  keyExtras: [username, created]
   apiRef:
     name: settings-user-created
     namespace: {{ $.Values.namespace }}
@@ -44,7 +44,8 @@ spec:
   - forPath: title
     expression: >
       ${ if .state == "found" then .name + " can sign in."
-         elif .state == "forbidden" then .name + " was created."
+         elif .state == "forbidden" and .created then .name + " was created."
+         elif .state == "unread" and .created then .name + " was created."
          elif .state == "missing" then "No user named " + .username
          else "Could not read " + .username end }
   - forPath: titleKey
@@ -54,7 +55,7 @@ spec:
   - forPath: subtitle
     expression: >
       ${ if .state == "found" then "Next: give them access."
-         elif .state == "forbidden" then "You are not allowed to read users, so this page cannot show more."
+         elif .state == "forbidden" then "You can’t read users, so this page can’t show more."
          elif .state == "missing" then "That user does not exist (it may have been deleted)."
          else "The user could not be read right now." end }
   - forPath: subtitleKey
@@ -71,7 +72,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [username]
+  keyExtras: [username, created]
   apiRef:
     name: settings-user-created
     namespace: {{ $.Values.namespace }}
@@ -99,7 +100,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [username]
+  keyExtras: [username, created]
   apiRef:
     name: settings-user-created
     namespace: {{ $.Values.namespace }}
@@ -107,6 +108,7 @@ spec:
     label: Give access
     labelKey: app.settings.user-created.give-access
     type: primary
+    disabledReason: Giving access needs permission to create roles and role bindings, which you don’t have.
     clickActionId: give-access
     actions:
       navigate:
@@ -116,6 +118,13 @@ spec:
   widgetDataTemplate:
   - forPath: actions.navigate[0].path
     expression: '${ "/settings/access/" + .username }'
+  {{/* Off, with its reason, unless the caller may create Roles and RoleBindings (the RESTAction's access stages). */}}
+  - forPath: disabled
+    expression: '${ .mayGrant | not }'
+  - forPath: disabledReason
+    expression: '${ { "app.settings.user-created.give-access-denied": "Giving access needs permission to create roles and role bindings, which you don’t have.", "app.settings.user-created.give-access-unchecked": "We couldn’t check whether you may give access." }[.giveKey // ""] // "" }'
+  - forPath: disabledReasonKey
+    expression: '${ .giveKey // "" }'
   resourcesRefs:
     items: []
 ---

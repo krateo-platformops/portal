@@ -20,13 +20,40 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: userError
+    {{/* May the caller give access at all? "Give access" leads to a form that creates a Role and a RoleBinding, so it is offered only to
+         someone who may create both (an access stage: the caller's own RBAC, read-only, cluster scope). A person who can read users often
+         cannot create a binding, and a primary button that ends in a refusal is worse than a disabled one that says why. An answer that is
+         not an explicit true, a failed stage included, leaves the button off ("could not be checked"). */}}
+    - name: mayRole
+      access:
+        verb: create
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ""
+      continueOnError: true
+      errorKey: mayRoleError
+    - name: mayBinding
+      access:
+        verb: create
+        group: rbac.authorization.k8s.io
+        resource: rolebindings
+        namespace: ""
+      continueOnError: true
+      errorKey: mayBindingError
   filter: >
     ((.username // "") | tostring) as $n
     | ((.user | objects | select((.metadata.name // "") == $n)) // null) as $u
     | (.userError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $code
+    | (((.created // "") | tostring) == "1") as $created
+    | (([.mayRole | arrays | .[0] | objects | select(has("allowed")) | .allowed] | .[0]) as $r | ([.mayBinding | arrays | .[0] | objects | select(has("allowed")) | .allowed] | .[0]) as $b
+       | { may: ($r == true and $b == true), checked: (($r | type) == "boolean" and ($b | type) == "boolean") }) as $grant
     | (if $u != null then "found" elif $code == 403 then "forbidden" elif $code == 404 then "missing" else "unread" end) as $state
     | { username: $n,
         state: $state,
+        created: $created,
+        mayGrant: $grant.may,
+        grantChecked: $grant.checked,
+        giveKey: (if $grant.may then "" elif $grant.checked then "app.settings.user-created.give-access-denied" else "app.settings.user-created.give-access-unchecked" end),
         name: (if $u != null and (($u.spec.displayName // "") | length) > 0 then $u.spec.displayName else $n end),
-        titleKey: ({ found: "app.settings.user-created.title", forbidden: "app.settings.user-created.title-unread", missing: "app.settings.user-created.title-missing" }[$state] // "app.settings.user-created.title-unread"),
+        titleKey: ({ found: "app.settings.user-created.title", forbidden: (if $created then "app.settings.user-created.title-forbidden" else "app.settings.user-created.title-unread" end), missing: "app.settings.user-created.title-missing" }[$state] // (if $created then "app.settings.user-created.title-forbidden" else "app.settings.user-created.title-unread" end)),
         subtitleKey: ({ found: "app.settings.user-created.next", forbidden: "app.settings.user-created.forbidden", missing: "app.settings.user-created.missing" }[$state] // "app.settings.user-created.unread") }

@@ -5,6 +5,7 @@
     }
   },
   "dataKeys": [
+    "Button/settings-user-created-give-access disabledReason",
     "Form/settings-user-create actions.rest[1].confirmation.message",
     "Form/settings-user-create actions.rest[1].confirmation.title",
     "Form/settings-user-create optionLabels[0].options[2].description",
@@ -13,6 +14,10 @@
     "PageHeader/settings-user-created-header title"
   ],
   "emitted": {
+    "Button/settings-user-created-give-access disabledReason": [
+      "app.settings.user-created.give-access-denied",
+      "app.settings.user-created.give-access-unchecked"
+    ],
     "RESTAction/settings-admins-binding": [
       "app.settings.user-create.admin-confirm-message",
       "app.settings.user-create.admin-confirm-message-scoped",
@@ -28,9 +33,12 @@
     ],
     "RESTAction/settings-user-created": [
       "app.settings.user-created.forbidden",
+      "app.settings.user-created.give-access-denied",
+      "app.settings.user-created.give-access-unchecked",
       "app.settings.user-created.missing",
       "app.settings.user-created.next",
       "app.settings.user-created.title",
+      "app.settings.user-created.title-forbidden",
       "app.settings.user-created.title-missing",
       "app.settings.user-created.title-unread",
       "app.settings.user-created.unread"
@@ -70,6 +78,7 @@
       "label": "app.settings.user-created.add-another"
     },
     "Button/settings-user-created-give-access": {
+      "disabledReason": [],
       "label": "app.settings.user-created.give-access"
     },
     "Card/access-grant-card": {

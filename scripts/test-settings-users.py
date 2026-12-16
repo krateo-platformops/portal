@@ -286,10 +286,32 @@ def check_result_page_after_add_user():
         got = tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'userError': err})
         expect(f, f'{label}: {want}, and the error text never leaves the RESTAction', (got['state'], 'SECRET-TEXT' in str(got)), (want, False))
     keys = {st: tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'userError': e}) for st, e in (('forbidden', {'code': 403}), ('missing', {'code': 404}), ('unread', {'code': 500}))}
-    expect(f, 'forbidden does not say the user was created: its title is the neutral "could not read", the sentence under it says why',
+    expect(f, 'forbidden, reached by direct address or reload, does not say the user was created: its title is the neutral "could not read", the sentence under it says why',
            {st: (k['titleKey'], k['subtitleKey']) for st, k in keys.items()},
            {'forbidden': ('app.settings.user-created.title-unread', 'app.settings.user-created.forbidden'), 'missing': ('app.settings.user-created.title-missing', 'app.settings.user-created.missing'),
             'unread': ('app.settings.user-created.title-unread', 'app.settings.user-created.unread')})
+    made = {st: tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'created': '1', 'userError': e}) for st, e in (('forbidden', {'code': 403}), ('missing', {'code': 404}), ('unread', {'code': 500}))}
+    expect(f, 'coming from the form (created=1) a page that cannot read the user says it WAS created, then why it cannot say more',
+           {st: (k['titleKey'], k['subtitleKey']) for st, k in made.items()},
+           {'forbidden': ('app.settings.user-created.title-forbidden', 'app.settings.user-created.forbidden'), 'missing': ('app.settings.user-created.title-missing', 'app.settings.user-created.missing'),
+            'unread': ('app.settings.user-created.title-forbidden', 'app.settings.user-created.unread')})
+    expect(f, 'created is only the form\'s own flag: anything but 1 is not it', [tbi.jq(ra['spec']['filter'], {'username': 'a', 'created': c, 'userError': {'code': 403}})['created'] for c in ('1', 'true', '0', '')], [True, False, False, False])
+    # Give access: only for someone who may create Roles AND RoleBindings (the access stages), never a button that ends in a refusal
+    stages = {st['name']: st['access'] for st in ra['spec']['api'] if 'access' in st}
+    expect(f, 'two access stages: create roles and create rolebindings, cluster scope', stages,
+           {'mayRole': {'verb': 'create', 'group': 'rbac.authorization.k8s.io', 'resource': 'roles', 'namespace': ''}, 'mayBinding': {'verb': 'create', 'group': 'rbac.authorization.k8s.io', 'resource': 'rolebindings', 'namespace': ''}})
+    def grant(r, b):
+        d = {'username': 'new-person'}
+        if r is not None: d['mayRole'] = [{'verb': 'create', 'resource': 'roles', 'allowed': r}]
+        if b is not None: d['mayBinding'] = [{'verb': 'create', 'resource': 'rolebindings', 'allowed': b}]
+        o = tbi.jq(ra['spec']['filter'], d)
+        w = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', o, {'username': 'new-person'}, 'give access (rights)')['spec']['widgetData']
+        return (w['disabled'], w.get('disabledReasonKey'), w.get('disabledReason'))
+    expect(f, 'Give access is on only when both are explicitly allowed; denied says so, a check that did not answer says that',
+           [grant(True, True), grant(True, False), grant(False, True), grant(None, True), grant(None, None)],
+           [(False, '', ''), (True, 'app.settings.user-created.give-access-denied', 'Giving access needs permission to create roles and role bindings, which you don’t have.'),
+            (True, 'app.settings.user-created.give-access-denied', 'Giving access needs permission to create roles and role bindings, which you don’t have.'),
+            (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.'), (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.')])
     expect(f, 'a user the list returns under another name is not the one asked for', tbi.jq(ra['spec']['filter'], {'username': 'a', 'user': user('b')})['state'], 'unread')
     path = ra['spec']['api'][0]['path'].strip()[2:-1]   # the jq inside ${ ... }
     expect(f, 'the name goes into the path only if it is a Kubernetes name', [tbi.jq(path, {'username': n}) for n in ('ok-name', 'a/../b', 'X', '')],
@@ -300,7 +322,7 @@ def check_result_page_after_add_user():
     # "only when ALL ops applied" (frontend, not testable from a chart); here, both actions are `ops` sets, never a single write.
     form = CHART.get('Form', 'settings-user-create')['spec']['widgetData']['actions']['rest']
     expect(f, 'both create actions are two-write sets, the Secret first', [[o['resourceRefId'] for o in a['ops']] for a in form], [['create-secret', 'create-user']] * 2)
-    expect(f, 'both create actions navigate to the result page by the form\'s username', [a.get('onSuccessNavigateTo') for a in form], ['/settings/users/created/${username}'] * 2)
+    expect(f, 'both create actions navigate to the result page by the form\'s username', [a.get('onSuccessNavigateTo') for a in form], ['/settings/users/created/${username}?created=1'] * 2)
     page = CHART.get('Flex', 'page-settings-user-created')
     expect(f, 'the page is routed by the username', page['metadata']['annotations']['krateo.io/nav-path'], '/settings/users/created/{username}')
     for state, items, give in (('found', ['settings-user-created-give-access', 'settings-user-created-add-another'], True), ('forbidden', ['settings-user-created-give-access', 'settings-user-created-add-another'], True),
@@ -309,7 +331,7 @@ def check_result_page_after_add_user():
         w = tbi.resolved_widget(CHART, 'Flex', 'settings-user-created-actions', o, {'username': 'new-person'}, f'created actions ({state})')['spec']['widgetData']
         expect(f, f'{state}: the actions offered', [i['resourceRefId'] for i in w['items']], items)
         tbi.resolved_widget(CHART, 'PageHeader', 'settings-user-created-header', o, {'username': 'new-person'}, f'created header ({state})')
-    b = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', {'username': 'new-person'}, {'username': 'new-person'}, 'give access')['spec']['widgetData']
+    b = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', {'username': 'new-person', 'mayGrant': True, 'grantChecked': True}, {'username': 'new-person'}, 'give access')['spec']['widgetData']
     expect(f, 'Give access is the one primary and goes to the person\'s access page', (b['type'], b['actions']['navigate'][0]['path']), ('primary', '/settings/access/new-person'))
     expect(f, 'Add another is not primary (one primary per page)', CHART.get('Button', 'settings-user-created-add-another')['spec']['widgetData']['type'], 'default')
     return f
