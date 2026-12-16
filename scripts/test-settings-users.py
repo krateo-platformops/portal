@@ -80,14 +80,14 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'grants': 0, 'source': 'User CR'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'}])
     shown = ('user', 'person', 'grants', 'signin')
     rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
     expect(f, 'table rows', rows, [
-        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'Single sign-on', 'groups': '—'},
+        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'External identity', 'groups': '—'},
         {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
         {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'},
         {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Local account', 'groups': 'Can only sign in'}])
@@ -282,7 +282,7 @@ def check_reset_password_never_leaks():
 def check_last_signin():
     """Last sign-in (portal#875, authn#203): the latest successful `authn.login.*` record per username, read by ONE fixed query,
     for platform admins only. Anyone else, a failed read and an audit pipeline that is off give an empty cell (the page still
-    works); a person with no record in the window reads "None in the last year", never "never"."""
+    works); a person with no record in the window reads "No sign-in recorded" (the record is only kept for a year and was only written since authn 0.42), never "never"."""
     import urllib.parse
     f = []
     ra = CHART.get('RESTAction', RA)
@@ -304,7 +304,7 @@ def check_last_signin():
         f.append('the query counts more than the sign-in records')
     admin = [{'allowed': True}]
     ms = lambda iso: int(__import__('datetime').datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp() * 1000)
-    rows = {'data': [{'username': 'admin', 'ts_ms': str(ms('2026-12-10T08:00:00Z'))}, {'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z')}]}
+    rows = {'data': [{'username': 'admin', 'ts_ms': str(ms('2026-12-10T08:00:00Z')), 'action': 'authn.login.basic'}, {'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z'), 'action': 'authn.login.ldap'}]}
     base = {'basicUsers': USERS, 'grantBindings': GRANTS}
     def cells(responses):
         out = tbi.resolve(CHART, RA, dict(base, **responses), {})
@@ -313,8 +313,18 @@ def check_last_signin():
     got = cells({'admin': admin, 'lastSignin': rows})
     expect(f, 'a time per person, none for the rest', {u: (c.get('stringValue'), c.get('format'), c.get('stringValueKey')) for u, c in got.items()}, {
         'Jane.Doe@example.com': ('2026-11-02T09:30:00Z', 'ago', None), 'admin': ('2026-12-10T08:00:00Z', 'ago', None),
-        'cyberjoker': ('None in the last year', None, 'app.settings.users.last-signin-none'),
-        's6-harness': ('None in the last year', None, 'app.settings.users.last-signin-none')})
+        'cyberjoker': ('No sign-in recorded', None, 'app.settings.users.last-signin-none'),
+        's6-harness': ('No sign-in recorded', None, 'app.settings.users.last-signin-none')})
+    def signin(responses):
+        out = tbi.resolve(CHART, RA, dict(base, **responses), {})
+        doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (sign-in method)')
+        return {r[0]['stringValue']: next(c for c in r if c['valueKey'] == 'signin')['stringValue'] for r in doc['spec']['widgetData']['dataSource']}
+    for action, want in (('authn.login.ldap', 'LDAP'), ('authn.login.oidc', 'Single sign-on'), ('authn.login.oauth', 'Single sign-on'), ('authn.login.other', 'External identity')):
+        r = {'data': [{'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z'), 'action': action}]}
+        expect(f, f'a person with only a Grant is labelled from the latest record ({action})', signin({'admin': admin, 'lastSignin': r})['Jane.Doe@example.com'], want)
+    expect(f, 'no record, or no read: External identity, never a guess', (signin({'admin': admin, 'lastSignin': {'data': []}})['Jane.Doe@example.com'], signin({})['Jane.Doe@example.com']),
+           ('External identity', 'External identity'))
+    expect(f, 'the query asks for the latest record\'s action', "argMax(LogAttributes['krateo.action'], Timestamp) AS action" in sql, True)
     twice = {'data': rows['data'] + [{'username': 'admin', 'ts_ms': ms('2026-12-12T08:00:00Z')}]}
     expect(f, 'the latest of several rows', cells({'admin': admin, 'lastSignin': twice})['admin']['stringValue'], '2026-12-12T08:00:00Z')
     for label, resp in (('not an admin', {'admin': [{'allowed': False}], 'lastSignin': rows}),
@@ -323,7 +333,7 @@ def check_last_signin():
                         ('no object came back (pipeline off)', {'admin': admin, 'lastSignin': 'not an object'})):
         cs = cells(resp)
         expect(f, f'{label}: every cell is empty', sorted({c.get('stringValue') for c in cs.values()}), [''])
-    expect(f, 'an admin whose trail is empty: none, not blank', sorted({c['stringValue'] for c in cells({'admin': admin, 'lastSignin': {'data': []}}).values()}), ['None in the last year'])
+    expect(f, 'an admin whose trail is empty: none, not blank', sorted({c['stringValue'] for c in cells({'admin': admin, 'lastSignin': {'data': []}}).values()}), ['No sign-in recorded'])
     return f
 
 
