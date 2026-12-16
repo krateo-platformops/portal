@@ -7,6 +7,10 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.filter.cluster-down-description-only",
+      "app.compositions.filter.cluster-down-description-some",
+      "app.compositions.filter.cluster-down-title-only",
+      "app.compositions.filter.cluster-down-title-some",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",

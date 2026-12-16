@@ -1,4 +1,8 @@
 {
+  "dataKeys": [
+    "Alert/compositions-cluster-down description",
+    "Alert/compositions-cluster-down title"
+  ],
   "emitted": {
     "Button/composition-detail-pause actions": [
       "app.compositions.detail.pause-confirm-alert",
@@ -96,6 +100,10 @@
         "app.compositions.detail.remote-title",
         "app.compositions.detail.remote-title-unnamed"
       ]
+    },
+    "Alert/compositions-cluster-down": {
+      "description": [],
+      "title": []
     },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"

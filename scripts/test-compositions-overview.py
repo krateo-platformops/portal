@@ -507,6 +507,8 @@ def check_cluster_notice():
     one = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
     expect(f, 'a Down cluster picked: frame 10\'s words', one,
            {'show': True, 'href': '/clusters/team-a/prod-us', 'title': 'Filtered to prod-us, which is Down',
+            'titleKey': 'app.compositions.filter.cluster-down-title-only', 'titleParams': {'clusters': 'prod-us', 'count': 1},
+            'descriptionKey': 'app.compositions.filter.cluster-down-description-only', 'descriptionParams': {'count': 1},
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
@@ -519,6 +521,10 @@ def check_cluster_notice():
            ('warning', 'Filtered to prod-us, which is Down', 'Statuses below were copied before the cluster went down and may be out of date.'))
     expect(f, 'the Alert carries View cluster, to the Down cluster\'s page', (alert['actions'], w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}))['actions']['navigate'][0]['path']),
            ([{'resourceRefId': 'open-cluster'}], '/clusters/team-a/prod-us'))
+    expect(f, 'a Down and a Healthy picked: the keys say the Down one only', (mixed['titleKey'], mixed['descriptionKey'], mixed['titleParams']),
+           ('app.compositions.filter.cluster-down-title-some', 'app.compositions.filter.cluster-down-description-some', {'clusters': 'prod-us', 'count': 1}))
+    expect(f, 'the Alert carries the keys and their values beside the English', [alert[k] for k in ('titleKey', 'titleParams', 'descriptionKey', 'descriptionParams')],
+           ['app.compositions.filter.cluster-down-title-only', {'clusters': 'prod-us', 'count': 1}, 'app.compositions.filter.cluster-down-description-only', {'count': 1}])
     expect(f, 'a Down and a Healthy picked: the link is to the Down one', mixed['href'], '/clusters/team-a/prod-us')
     expect(f, 'no Down cluster picked: no button', w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-eu'}))['actions'], [])
     group = w('Flex', 'compositions-scope-group', fleet())
