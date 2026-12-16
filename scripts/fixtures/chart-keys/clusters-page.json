@@ -4,6 +4,13 @@
       "schema.properties.namespace.description": "embeds the release namespace (Blueprints can deploy only to clusters in their own namespace; Deploy to clusters uses the Helm release namespace), which a catalog string cannot carry"
     }
   },
+  "emitted": {
+    "Form/cluster-detail-edit-form actions.rest[0].confirmation": [
+      "app.clusters.edit.confirm-message",
+      "app.clusters.edit.confirm-title",
+      "app.clusters.edit.save"
+    ]
+  },
   "fields": {
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
