@@ -1,0 +1,26 @@
+{{/* "Nothing needs you right now.": what the open-issues card is when the caller can open at least one of the five pages, every read worked, and nothing is open. One line in a
+     card with no title, no state chips and no view switch (a filter and a switch over nothing); the card is as high as the line. When no page can be opened there is no card at
+     all (row.dashboard-main.yaml). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-calm
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    variant: outlined
+    allowedResources:
+    - paragraphs
+    items:
+    - resourceRefId: dashboard-needs-empty
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-empty
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

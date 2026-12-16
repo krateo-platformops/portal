@@ -1,7 +1,7 @@
 {{/* The main row of /dashboard, as every root page's (row.alerts-main.yaml, row.compositions-main.yaml):
      "Open issues" on the left two thirds (card.dashboard-needs.yaml), the side column on the right third
      (flex.dashboard-side.yaml). At narrow widths, or with the Agentiko rail open, both take the full
-     width and the side column goes below. WHEN THE CALLER CAN OPEN NONE OF THE FIVE PAGES nobody knows whether something needs them, so the card is left out, and the side column takes the row. */}}
+     width and the side column goes below. WHEN THE CALLER CAN OPEN NONE OF THE FIVE PAGES nobody knows whether something needs them, so the card is left out, and the side column takes the row. WHEN THEY CAN AND NOTHING NEEDS THEM the card is the one line "Nothing needs you right now.", as high as that line, with the side column under it (not a short card beside a tall column). */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -30,12 +30,18 @@ spec:
       lg: 8
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if ((.sources // []) | length) == 0 then [ { resourceRefId: "dashboard-side", size: 24, xs: 24, lg: 24 } ] else [ { resourceRefId: "dashboard-needs-list", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-side", size: 8, xs: 24, lg: 8 } ] end }'
+    expression: '${ if ((.sources // []) | length) == 0 then [ { resourceRefId: "dashboard-side", size: 24, xs: 24, lg: 24 } ] elif (.needs.count // 0) == 0 then [ { resourceRefId: "dashboard-needs-calm", size: 24, xs: 24, lg: 24 }, { resourceRefId: "dashboard-side", size: 24, xs: 24, lg: 24 } ] else [ { resourceRefId: "dashboard-needs-list", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-side", size: 8, xs: 24, lg: 8 } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-needs-list
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-needs-list
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: dashboard-needs-calm
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-calm
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
