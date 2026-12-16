@@ -24,18 +24,18 @@ def contentsPlural($n; $one): ($n | tostring) + " " + $one + (if $n == 1 then ""
 def blueprintContents($cur):
   (if . == null then null else (.status.contents // null) end) as $ct
   | if . == null then
-      { state: "notInstalled", extra: "not installed", extraKey: "app.shared.blueprint-contents.extra-not-installed", kinds: [], stale: false, foot: "",
-        title: "Known once installed.", titleKey: "app.shared.blueprint-contents.not-installed-title",
-        body: "What a blueprint creates is read when it is installed on this cluster, at its default values. Install it to see the list here and on its blueprint page.", bodyKey: "app.shared.blueprint-contents.not-installed-body" }
+      { state: "notInstalled", extra: "not installed", kinds: [], stale: false, foot: "",
+        title: "Known once installed.",
+        body: "What a blueprint creates is read when it is installed on this cluster, at its default values. Install it to see the list here and on its blueprint page." }
     elif ($ct | type) != "object" then
       { state: "none", extra: "—", kinds: [], stale: false, foot: "",
-        title: "Contents not available.", titleKey: "app.shared.blueprint-contents.none-title",
-        body: "This cluster's core-provider doesn't record what a blueprint creates yet.", bodyKey: "app.shared.blueprint-contents.none-body" }
+        title: "Contents not available.",
+        body: "This cluster's core-provider doesn't record what a blueprint creates yet." }
     elif ((($ct.unknown // "") | tostring) != "") then
-      { state: "unknown", extra: "unknown", extraKey: "app.shared.blueprint-contents.extra-unknown", kinds: [], stale: false, foot: "",
-        title: "Not known at default values.", titleKey: "app.shared.blueprint-contents.unknown-title",
-        body: ("core-provider: " + ($ct.unknown | tostring)), bodyKey: "app.shared.blueprint-contents.unknown-body", bodyParams: { reason: ($ct.unknown | tostring) },
-        hint: "A composition shows what it created on its own page.", hintKey: "app.shared.blueprint-contents.unknown-hint" }
+      { state: "unknown", extra: "unknown", kinds: [], stale: false, foot: "",
+        title: "Not known at default values.",
+        body: ("core-provider: " + ($ct.unknown | tostring)),
+        hint: "A composition shows what it created on its own page." }
     else
       ([ ($ct.kinds // [])[] | objects
          | { kind: (.kind // ""), group: (.apiVersion // ""), count: (.count // 0),
@@ -46,20 +46,16 @@ def blueprintContents($cur):
       | (($kinds | length) + $omitted) as $nKinds
       | ([ $kinds[].count ] | add // 0) as $nObjects
       | if $nKinds == 0 then
-          { state: "empty", extra: "0 kinds", extraKey: "app.shared.blueprint-contents.extra-kinds", extraParams: { count: 0 }, kinds: [], stale: $stale, foot: "",
-            title: "Creates nothing at default values.", titleKey: "app.shared.blueprint-contents.empty-title",
-            body: ("Chart " + $cv + " renders no resources until its values ask for some."), bodyKey: "app.shared.blueprint-contents.empty-body", bodyParams: { version: $cv } }
+          { state: "empty", extra: "0 kinds", kinds: [], stale: $stale, foot: "",
+            title: "Creates nothing at default values.",
+            body: ("Chart " + $cv + " renders no resources until its values ask for some.") }
         else
           { state: "known", kinds: $kinds, stale: $stale,
             extra: (if $stale then "from " + $cv else contentsPlural($nKinds; "kind") end),
-            extraKey: (if $stale then "app.shared.blueprint-contents.extra-from" else "app.shared.blueprint-contents.extra-kinds" end),
-            extraParams: (if $stale then { version: $cv } else { count: $nKinds } end),
             foot: ("At default values · "
                    + (if $stale then "read from chart " + $cv + "; the installed chart is " + $cur + " and is being read"
                       elif $omitted > 0 then "chart " + $cv + " · and " + contentsPlural($omitted; "more kind") + " not listed"
-                      else "chart " + $cv + " · " + contentsPlural($nObjects; "resource") + " of " + contentsPlural($nKinds; "kind") end)),
-            footKey: (if $stale then "app.shared.blueprint-contents.foot-stale" elif $omitted > 0 then "app.shared.blueprint-contents.foot-omitted" else "app.shared.blueprint-contents.foot-complete" end),
-            footParams: (if $stale then { version: $cv, installed: $cur } elif $omitted > 0 then { version: $cv, omitted: $omitted } else { version: $cv, resources: $nObjects, kinds: $nKinds } end) }
+                      else "chart " + $cv + " · " + contentsPlural($nObjects; "resource") + " of " + contentsPlural($nKinds; "kind") end)) }
         end
     end;
 {{- end -}}
