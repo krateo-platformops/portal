@@ -1,0 +1,41 @@
+{{/* "Duplicate" on /agents/{namespace}/{name}: opens the new-agent form with this agent's fields filled in
+     (restaction.agent-formdef reads ?copyOf=<namespace>/<name>), under the name "<name>-copy". Nothing is
+     created until the person submits, and that submit is authorised as the caller like any create.
+
+     Drawn disabled, with the reason, when the caller's own access review said they cannot create agents in this
+     namespace (agent-detail `.can.duplicate`). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-duplicate
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Duplicate
+    labelKey: app.agents.action.duplicate
+    icon: fa-copy
+    type: default
+    size: middle
+    {{/* The sentence shown while disabled; the catalog key below is chosen by agent-detail's `can` and says which. */}}
+    disabledReason: You need permission to create agents in this namespace to duplicate this one.
+    clickActionId: duplicate
+    actions:
+      navigate:
+        - id: duplicate
+          type: navigate
+          path: /agents/new
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "duplicate", type: "navigate", path: ("/agents/new?copyOf=" + ((.namespace // "") + "/" + (.name // "") | @uri)) } ] } }'
+    - forPath: disabled
+      expression: '${ ((.can // {}).duplicate) == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if (((.can // {}).duplicate) == false) then "app.agents.action.duplicate-denied" else "" end }'
+  resourcesRefs:
+    items: []

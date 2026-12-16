@@ -38,6 +38,7 @@ spec:
       "y":
         tickCount: 5
         title: incidents
+        titleKey: app.alerts.cards.incident-trend-axis
     data: []
   widgetDataTemplate:
   - forPath: data
