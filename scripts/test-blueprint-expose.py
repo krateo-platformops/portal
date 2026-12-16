@@ -217,9 +217,7 @@ def main():
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
-    check('stage 1: the three stages, the first two side by side in one row', ids(state(rollout=PASSED)), ['blueprint-expose-stages', 'blueprint-expose-stage-3'])
-    check('the row holds Stage 1 and Stage 2, and the cards are declared there', ([i['resourceRefId'] for i in DOCS[('Row', 'blueprint-expose-stages')]['spec']['widgetData']['items']], sorted(r['id'] for r in DOCS[('Row', 'blueprint-expose-stages')]['spec']['resourcesRefs']['items'])),
-          (['blueprint-expose-stage-1', 'blueprint-expose-stage-2'], ['blueprint-expose-stage-1', 'blueprint-expose-stage-2']))
+    check('stage 1: the three stages one under the other, each full width', ids(state(rollout=PASSED)), ['blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
     check('a reason is drawn first', ids(state(rollout={}))[0], 'blueprint-expose-why')
     check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, f'{NAME}.stage': 'selected'}))[-1], 'blueprint-expose-withdraw-note')
     st = lambda n: DOCS[('Card', f'blueprint-expose-stage-{n}')]  # noqa: E731
