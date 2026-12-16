@@ -133,9 +133,7 @@ spec:
             rationale: ($p.spec.rationale // "No rationale recorded."),
             {{/* evidence[].query is historical and model-invented: never read, never rendered. */}}
             evidenceRows: [ ($p.spec.evidence // [])[] | { source: (.source // "unknown"), summary: (.summary // "—"),
-                            counted: (if .observedCount == null then "—" else ("the model counted " + (.observedCount | rv_num)) end),
-                            countedKey: (if .observedCount == null then "" else "app.reviews.evidence.counted" end),
-                            countedParams: { count: (.observedCount // 0) } } ],
+                            counted: (if .observedCount == null then "—" else (.observedCount | rv_num) end) } ],
             evidenceCount: (($p.spec.evidence // []) | length),
             {{/* Each fact is a label and a value, each by catalog key with the page's values as params (the literal beside it is the
                  English text, for the other readers of this RESTAction). What the model wrote (the repository, the path, the agent, the
@@ -191,7 +189,9 @@ spec:
                                number: ($pr.status.number // 0), hasRepo: (if $repo != "" then "yes" else "no" end), repo: $repo,
                                prState: (if $pr == null then "" else ($pr.status.state // "") end) } }
               + (if $pr != null and (($pr.status.html_url // "") | startswith("https://")) then { href: $pr.status.html_url } else {} end) ] else [] end)
-               + (if ($p.status.error // "") != "" then [ { label: "Error", labelKey: "app.reviews.fact-error.label", value: $p.status.error } ] else [] end)),
+               + (if ($p.status.error // "") != "" then [ { label: "Error", labelKey: "app.reviews.fact-error.label", value: $p.status.error } ] else [] end)
+               {{/* The notice above the page already says an unverified or invalid target; the row says it only when the check found nothing to warn about. */}}
+               | map(select(.labelKey != "app.reviews.fact-target-check.label" or (($tc.state // "") != "unverified" and ($tc.state // "") != "invalid")))),
             format: $fmt,
             changeMeta: ("format: " + $fmt + " · " + (($content | utf8bytelength) | tostring) + " bytes"),
             changeMetaParams: { format: $fmt, bytes: ($content | utf8bytelength) },
@@ -212,9 +212,8 @@ spec:
             targetAlertParams: { repo: $repo, message: ($tc.message // "") },
             lineageAlert: (if $byP != null then ("Superseded by " + $by + " (" + ($byP.spec.title // $by) + "), a later run's proposal for the same finding. Nothing here is open.")
                            elif $by != "" then ("Superseded by " + $by + ", which no longer exists.")
-                           elif ($earlier | length) > 0 then ("Replaces " + (($earlier | length) | tostring) + " earlier proposal" + (if ($earlier | length) > 1 then "s" else "" end) + " for the same finding, listed under Earlier proposals.")
                            else "" end),
-            lineageKind: (if $byP != null then "superseded" elif $by != "" then "superseded-missing" elif ($earlier | length) > 0 then "replaces" else "" end),
+            lineageKind: (if $byP != null then "superseded" elif $by != "" then "superseded-missing" else "" end),
             lineageParams: { by: $by, byTitle: (if $byP != null then ($byP.spec.title // $by) else $by end), count: ($earlier | length) },
             supersededByPath: (if $byP != null then "/reviews/proposals/" + $by else "" end),
             earlierRows: [ $earlier[] | { name: .metadata.name, title: (.spec.title // .metadata.name), run: (.spec.producedBy.runRef // "—"),

@@ -565,18 +565,18 @@ def check_proposal_detail(chart):
     ex = {'name': 'p-cccc000000000003'}
     out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
     expect(f, 'found', out['found'], True)
-    expect(f, 'model count labelled and formatted', out['evidenceRows'][0]['counted'], 'the model counted 15,302')
+    expect(f, 'model count is the formatted number alone', out['evidenceRows'][0]['counted'], '15,302')
     expect(f, 'no count invented', out['evidenceRows'][2]['counted'], '—')
     expect(f, 'evidence[].query never reaches the page', 'invented' in json.dumps(out), False)
     facts = {x['label']: x['value'] for x in out['facts']}
     expect(f, 'confidence is the model\'s', facts['Model says'], 'high (unverified)')
     expect(f, 'kind alert', out['kindAlert'].startswith('The change is a monitoring.coreos.com/v1 PrometheusRule.'), True)
-    expect(f, 'replaces two', out['lineageAlert'].startswith('Replaces 2 earlier proposals'), True)
+    expect(f, 'a replacing proposal has no notice (the Earlier proposals card says it)', out['lineageAlert'], '')
     expect(f, 'earlier rows', [r['name'] for r in out['earlierRows']], ['p-bbbb000000000002', 'p-aaaa000000000001'])
     expect(f, 'yaml renders fenced', out['changeMarkdown'].startswith('```yaml\n'), True)
     w = resolve_widgets(chart, 'review-proposal', out, ex, 'proposal')
     expect(f, 'page items', [i['resourceRefId'] for i in w['page-review-proposal']['items']],
-           ['review-proposal-header', 'review-proposal-kind', 'review-proposal-lineage', 'review-proposal-body'])
+           ['review-proposal-header', 'review-proposal-kind', 'review-proposal-body'])
     expect(f, 'actions', [i['resourceRefId'] for i in w['review-proposal-actions']['items']],
            ['review-proposal-ask', 'review-proposal-reject', 'review-proposal-open-pr', 'review-proposal-more'])
     expect(f, 'the run link sits under "⋯"', [i['resourceRefId'] for i in w['review-proposal-more']['items']],
@@ -597,6 +597,7 @@ def check_proposal_detail(chart):
     expect(f, 'markdown renders as markdown', out['changeMarkdown'].startswith('# Troubleshooting'), True)
     expect(f, 'markdown: no kind alert', out['kindAlert'], '')
     expect(f, 'target unverified alert', 'did not resolve' in out['targetAlert'], True)
+    expect(f, 'the notice says it, so no Target check row', 'Target check' in [x['label'] for x in out['facts']], False)
     w_tu = resolve_widgets(chart, 'review-proposal', out, ex, 'target-unverified-alert')['review-proposal-target']
     expect(f, 'the target alert is named by key, with the repository and the resolver message', (w_tu['titleKey'], w_tu['descriptionKey'], sorted(w_tu['descriptionParams'])),
            ('app.reviews.target-unverified.title', 'app.reviews.target-unverified.body', ['message', 'repo']))

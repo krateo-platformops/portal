@@ -36,6 +36,6 @@ spec:
       ${ [ (.evidenceRows // [])[] | [
         {valueKey:"source",kind:"tag",stringValue:.source,color:"gray"},
         {valueKey:"summary",kind:"jsonSchemaType",type:"string",stringValue:.summary},
-        {valueKey:"counted",kind:"jsonSchemaType",type:"string",stringValue:.counted,stringValueKey:(.countedKey // ""),stringValueParams:(.countedParams // {})} ] ] }
+        {valueKey:"counted",kind:"jsonSchemaType",type:"string",stringValue:.counted} ] ] }
   resourcesRefs:
     items: []

@@ -52,7 +52,6 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
-      "app.reviews.evidence.counted",
       "app.reviews.fact-change-request.label",
       "app.reviews.fact-change-request.value",
       "app.reviews.fact-decision.label",
@@ -122,13 +121,11 @@
     },
     "Alert/review-proposal-lineage": {
       "description": [
-        "app.reviews.lineage.replaces",
         "app.reviews.lineage.superseded-by",
         "app.reviews.lineage.superseded-by-missing"
       ],
       "title": [
-        "app.reviews.lineage.superseded-title",
-        "app.reviews.lineage.supersedes-title"
+        "app.reviews.lineage.superseded-title"
       ]
     },
     "Alert/review-proposal-missing": {
