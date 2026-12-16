@@ -9,6 +9,9 @@
     "PageHeader/agent-detail-page-header tags": [
       "app.agents.journey.awaiting"
     ],
+    "RESTAction/agents-list": [
+      "app.agents.gateway.foot"
+    ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
       "app.agents.journey.created-detail",
@@ -16,6 +19,9 @@
       "app.agents.journey.reachable-pending",
       "app.agents.journey.registered",
       "app.agents.journey.registered-waiting"
+    ],
+    "Table/agents-list dataSource": [
+      "app.agents.gateway.gap"
     ]
   },
   "fields": {

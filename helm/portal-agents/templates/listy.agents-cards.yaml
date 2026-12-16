@@ -31,6 +31,8 @@ spec:
       secondaryText: '{tag}'
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{body}'
       cardCta: '{cta}'
       navigateTo: '{href}'

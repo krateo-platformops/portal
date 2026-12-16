@@ -238,7 +238,8 @@ spec:
         # The gateway addresses an agent by `<name>.<namespace>`, carried in x-kagent-host. The cell
         # names the MISSING ARTEFACT (agw_gap), not a verdict, because each one is fixed elsewhere.
         | ( ($a.metadata.name // "") + "." + ($a.metadata.namespace // "") ) as $host
-        | agw_gap($host; $routedHosts; $allowExprs; $gatewayKnown) as $gw
+        | agw_gap_code($host; $routedHosts; $allowExprs; $gatewayKnown) as $gwCode
+        | agw_gap_text($gwCode) as $gw
         | {
             name:        $a.metadata.name,
             namespace:   $a.metadata.namespace,
@@ -284,6 +285,7 @@ spec:
             # carried by the subtitle, not by this cell — a per-row "unknown" would put the same
             # sentence on every line of the table.
             gateway:      $gw,
+            gatewayCode:  $gwCode,
             # An agent the gateway holds NOTHING for yet is waiting for its registration, which is the normal
             # state of a new agent: gray, not a warning colour. A half-done registration stays a fault.
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
@@ -422,6 +424,8 @@ spec:
                    | if (.gateway // "") != "" then "Gateway: " + .gateway + (if $own != "" then " · " + $own else "" end)
                      elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
                      else $own end),
+            footKey: (if (.gateway // "") != "" then "app.agents.gateway.foot" else "" end),
+            footParams: { gap: (.gatewayCode // ""), hasOwner: (if .shipper == .name then "no" else "yes" end), owner: (.shipper // "") },
             cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
