@@ -394,12 +394,12 @@ def check_recent_runs(chart):
     expect(f, 'sources not read', rows['rr-20260928-0849']['notRead'],
            'clickhouse: errorPatternsByService: Read timed out. (read timeout=120) · kagent-sessions: kagent returned an empty session list')
     expect(f, 'no ValidationNotes on the list', any('otes' in k for k in out['recentRuns'][0]), False)
-    expect(f, 'a row\'s caption: what it wrote first (it was the part cut off), when, how long', rows['rr-20260929-1933']['caption'],
-           '2 proposed · 2026-09-29 19:33 UTC · 1 min 19 s')
+    expect(f, 'a row\'s caption: what it wrote first (it was the part cut off), then when; the duration is on the run\'s page', rows['rr-20260929-1933']['caption'],
+           '2 proposed · 2026-09-29 19:33 UTC')
     cp = rows['rr-20260929-1933']
     expect(f, 'the caption is a keyed message with each count a plural value, and the phase is keyed',
            (cp['captionKey'], cp['captionParams']['state'], cp['captionParams']['created'], cp['captionParams']['when'], cp['phaseKey']),
-           ('app.reviews.runs.line', 'done', 2, '{moment:2026-09-29T19:33:39Z}', 'app.reviews.run-phase.completed'))
+           ('app.reviews.runs.summary', 'done', 2, '{moment:2026-09-29T19:33:39Z}', 'app.reviews.run-phase.completed'))
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
@@ -943,6 +943,11 @@ def check_decisions(chart):
     blocked = [r['name'] for r in o_lst['rows'] if r['targetBlocked'] == 'true']
     expect(f, 'list: only the invalid-target proposal is blocked', (blocked, sorted(set(r['targetBlocked'] for r in o_lst['rows']))), ([first_row], ['false', 'true']))
     act = [a2 for a2 in chart.get('Listy', 'reviews-cards')['spec']['widgetData']['itemTemplate']['rowActions'] if a2['actionId'] == 'open-pr'][0]
+    expect(f, 'list: the card actions are outlined, so Run review now stays the page\'s one primary', [a2.get('type') for a2 in chart.get('Listy', 'reviews-cards')['spec']['widgetData']['itemTemplate']['rowActions']], ['default', 'default'])
+    ta = chart.get('Table', 'platform-proposals')['spec']['widgetData']
+    expect(f, 'the full table offers the same two actions, on a row that can be decided; Open change request disabled for an invalid target',
+           ([(a2['actionId'], a2.get('visibleWhenKey'), a2.get('disabledWhenKey')) for a2 in ta['rowActions']], sorted(ta['actions']['openDrawer'][i]['resourceRefId'] for i in (0, 1))),
+           ([('open-pr', 'canDecide', 'targetBlocked'), ('reject', 'canDecide', None)], ['review-open-pr', 'review-reject']))
     expect(f, 'list: the card action reads the flag and says why', (act['disabledWhenKey'], act['disabledReasonKey']), ('targetBlocked', 'app.reviews.open-pr.blocked-target'))
     expect(f, 'earlier proposals say how long ago, as the list does', 'format:"ago"' in chart.get('Table', 'review-proposal-earlier-table')['spec']['widgetDataTemplate'][0]['expression'].replace(' ', ''), True)
     expect(f, 'Reject says it is final', 'cannot be reopened' in chart.get('Paragraph', 'review-reject-intro')['spec']['widgetData']['text'], True)
@@ -1347,7 +1352,7 @@ def check_overview_trend_and_charts(chart):
         lc = w['reviews-trend']
         expect(f, f'{rng}: the chart', (lc['xTimeUnit'], lc['xField'], lc['yField'], lc['colorField'], len(lc['data'])), (unit, 't', 'v', 'series', 3 * n))
         expect(f, f'{rng}: a bar chart', chart.get('BarChart', 'reviews-trend')['kind'], 'BarChart')
-        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='events',
+        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='count',
                              colors={'Proposed': CARD_COLOURS['Proposed'], 'Decided': 'blue', 'Runs failed': RUN_COLOURS['Failed']},
                              resolve_rows=lambda rows, o=o, rng=rng: tbi.resolved_widget(chart, 'BarChart', 'reviews-trend', dict(o, trend=rows), {'range': rng},
                                                                                        f'BarChart reviews-trend ({rng}, counts)')['spec']['widgetData'])

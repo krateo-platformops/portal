@@ -38,7 +38,8 @@ spec:
       - actionId: open-pr
         label: Open change request
         labelKey: app.reviews.open-pr.label
-        type: primary
+        {{/* Outlined: the page's one primary is Run review now; seven filled buttons on one list is noise. */}}
+        type: default
         visibleWhenKey: canDecide
         disabledWhenKey: targetBlocked
         disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.

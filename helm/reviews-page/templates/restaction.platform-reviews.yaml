@@ -376,19 +376,19 @@ spec:
                        phaseKey: ($ph | rv_run_phase_key),
                        started: (.status.startedAt // "" | rv_ts // ""),
                        took: rv_dur(.status.startedAt; .status.finishedAt),
-                       result: (if $ph == "Failed" then ((.status.error // "failed, no error recorded") | tostring | if length > 240 then .[0:239] + "…" else . end)
+                       result: (if $ph == "Failed" then ((.status.error // "failed, no error recorded"))
                                 elif $ph == "Running" or $ph == "Pending" then "in progress"
                                 else (((.status.proposals.created // 0) | tostring) + " proposed"
                                       + (if (.status.proposals.superseded // 0) > 0 then " · " + (.status.proposals.superseded | tostring) + " superseded" else "" end)
                                       + (if (.status.proposals.deduplicated // 0) > 0 then " · " + (.status.proposals.deduplicated | tostring) + " duplicate" else "" end)) end),
                        notRead: (rv_not_read | if . == "" then "—" else . end),
                        nCreated: (.status.proposals.created // 0), nSuperseded: (.status.proposals.superseded // 0), nDuplicate: (.status.proposals.deduplicated // 0) }
-                   | . + { caption: (.result + " · " + (.started | rv_when) + " · " + .took),
-                             captionKey: "app.reviews.runs.line",
+                   | . + { caption: (.result + " · " + (.started | rv_when)),
+                             captionKey: "app.reviews.runs.summary",
                              {{/* The line is a message of its own, so each count takes its plural and the result leads (it was the part cut off). */}}
                              captionParams: { state: (if .phase == "Failed" then "failed" elif .phase == "Running" or .phase == "Pending" then "active" else "done" end),
                                               error: (.result), created: .nCreated, superseded: .nSuperseded, duplicate: .nDuplicate,
-                                              when: (if (.started // "") == "" then "—" else "{moment:" + .started + "}" end), took: .took } } ],
+                                              when: (if (.started // "") == "" then "—" else "{moment:" + .started + "}" end) } } ],
         runCount: ($runs | length),
         lastRun: (if $last == null then null else { name: $last.metadata.name, phase: ($last.status.phase // "Pending"), started: ($last.status.startedAt | rv_when) } end),
         runsFailed: ($rerr != ""),

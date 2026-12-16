@@ -24,7 +24,7 @@
       "app.reviews.run-phase.partially-completed",
       "app.reviews.run-phase.pending",
       "app.reviews.run-phase.running",
-      "app.reviews.runs.line",
+      "app.reviews.runs.summary",
       "app.reviews.state.all",
       "app.reviews.state.change-open",
       "app.reviews.state.failed",
@@ -382,11 +382,16 @@
       "prefix": "app.reviews.repo.prefix"
     },
     "Table/platform-proposals": {
+      "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
       "columns[0].title": "app.reviews.columns.proposal",
       "columns[1].title": "app.reviews.columns.kind",
       "columns[2].title": "app.reviews.columns.checks",
       "columns[3].title": "app.reviews.columns.status",
-      "columns[4].title": "app.reviews.columns.proposed"
+      "columns[4].title": "app.reviews.columns.proposed",
+      "rowActions[0].disabledReason": "app.reviews.open-pr.blocked-target",
+      "rowActions[0].label": "app.reviews.open-pr.label",
+      "rowActions[1].label": "app.reviews.reject.label"
     },
     "Table/review-proposal-earlier-table": {
       "columns[0].title": "app.reviews.columns.proposal",

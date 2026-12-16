@@ -44,19 +44,63 @@ spec:
       title: Proposed
       titleKey: app.reviews.columns.proposed
       minWidth: 90
+    rowActions:
+    - actionId: open-pr
+      label: Open change request
+      labelKey: app.reviews.open-pr.label
+      visibleWhenKey: canDecide
+      disabledWhenKey: targetBlocked
+      disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.
+      disabledReasonKey: app.reviews.open-pr.blocked-target
+    - actionId: reject
+      label: Reject
+      labelKey: app.reviews.reject.label
+      visibleWhenKey: canDecide
+    actions:
+      openDrawer:
+      - id: open-pr
+        type: openDrawer
+        resourceRefId: review-open-pr
+        title: Open a change request
+        titleKey: app.reviews.open-pr.drawer-title
+        size: large
+        extras:
+          name: name
+      - id: reject
+        type: openDrawer
+        resourceRefId: review-reject
+        title: Reject this proposal
+        titleKey: app.reviews.reject.drawer-title
+        size: default
+        extras:
+          name: name
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: >-
       ${ [ (.rows // [])[] | [
         {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
+        {valueKey:"canDecide",kind:"jsonSchemaType",type:"string",stringValue:(.canDecide // "false")},
+        {valueKey:"targetBlocked",kind:"jsonSchemaType",type:"string",stringValue:(.targetBlocked // "false")},
         {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title,tooltip:.title},
         {valueKey:"kind",kind:"tag",stringValue:.kind,stringValueKey:(.kindKey // ""),color:"gray"},
         {valueKey:"checks",kind:"conditions",stringValue:.checks},
         {valueKey:"phase",kind:"tag",stringValue:.phaseLabel,stringValueKey:(.labelKey // ""),color:.phaseColor},
-        {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"relative"} ] ] }
+        {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:.created,format:"ago"} ] ] }
   apiRef:
     name: platform-reviews
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+    - id: review-open-pr
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-open-pr
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-reject
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
