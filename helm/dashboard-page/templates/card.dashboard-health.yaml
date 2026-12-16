@@ -30,6 +30,10 @@ spec:
   widgetDataTemplate:
   - forPath: extra
     expression: '${ .health.summary // "" }'
+  - forPath: extraKey
+    expression: '${ .health.summaryKey // "" }'
+  - forPath: extraParams
+    expression: '${ .health.summaryParams // {} }'
   resourcesRefs:
     items:
     - id: dashboard-health-tiles

@@ -1,6 +1,7 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
+    "Card/dashboard-health extra",
     "Paragraph/dashboard-quiet text"
   ],
   "emitted": {
@@ -21,7 +22,11 @@
       "app.dashboard.returning.change-who"
     ],
     "Listy/dashboard-strip dataSource": [
+      "app.dashboard.strip.detail-incident-alerts",
       "app.dashboard.strip.detail-not-checked",
+      "app.dashboard.strip.detail-of",
+      "app.dashboard.strip.detail-of-agents",
+      "app.dashboard.strip.detail-of-clusters",
       "app.dashboard.strip.detail-reviews",
       "app.dashboard.strip.detail-unread",
       "app.dashboard.strip.title-agents",
@@ -95,6 +100,7 @@
       "app.dashboard.health.detail-ok",
       "app.dashboard.health.detail-unknown",
       "app.dashboard.health.detail-warning",
+      "app.dashboard.health.summary",
       "app.dashboard.health.title-critical",
       "app.dashboard.health.title-ok",
       "app.dashboard.health.title-unknown",
@@ -260,6 +266,7 @@
       "title": "app.dashboard.guide.title"
     },
     "Card/dashboard-health": {
+      "extra": [],
       "title": "app.dashboard.health.title"
     },
     "Card/dashboard-help": {

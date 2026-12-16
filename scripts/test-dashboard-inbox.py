@@ -970,6 +970,16 @@ def _():
     check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
           (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
           ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
+    tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
+    check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
+        ('2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
+        ('of 3', 'app.dashboard.strip.detail-of', {'total': 3}),
+        ('of 82', 'app.dashboard.strip.detail-of', {'total': 82}),
+        ('of 3 agents', 'app.dashboard.strip.detail-of-agents', {'total': 3}),
+        ('review proposals', 'app.dashboard.strip.detail-reviews', None)])
+    check('the health summary is a message: whether some are paused, how many, how many in all',
+          (out['health']['summary'], out['health']['summaryKey'], out['health']['summaryParams']),
+          ('1 paused · 82 in all', 'app.dashboard.health.summary', {'hasPaused': 'yes', 'paused': 1, 'total': 82}))
     q = out['quiet']
     check('the closing line: the English literal, then the one message with a flag and a number per clause',
           (q['text'].startswith('The rest is fine: 79 compositions Ready'), q['textKey'], q['textParams']['lead'], q['textParams']['hasReady'], q['textParams']['ready'],
