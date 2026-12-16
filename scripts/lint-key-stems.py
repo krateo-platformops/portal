@@ -37,6 +37,9 @@ dangling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dangling)
 
 TRANSLATABLE = frozenset(TRANSLATABLE_FIELD_NAMES)
+# Fields that are a message key BY THEIR OWN NAME, read by the widget that declares them (Button `drafts.catalogKey`, Form
+# `preview.catalogKey`: previewSentence), not by the sibling-key rule. Nothing sits beside a `catalog` to be translated.
+OWN_KEY_FIELDS = frozenset({'catalogKey'})
 # `<x>Key: <value without , or }>` where the value holds an "app.…" literal: a computed item naming its own message key (in a widgetDataTemplate).
 # `def fooKey: ...` is a jq function definition, not an object key.
 EMITTED = re.compile(r'(?<!def )"?\b([A-Za-z][A-Za-z0-9]*)Key"?\s*:\s*[^,}]*?"app\.')
@@ -45,7 +48,24 @@ EMITTED = re.compile(r'(?<!def )"?\b([A-Za-z][A-Za-z0-9]*)Key"?\s*:\s*[^,}]*?"ap
 def findings_in(docs, label):
     out = []
 
+    named = set()  # `<x>Key` fields a widget is TOLD to read: `descriptionKeyField: descKey`, `disabledReasonKeyField: …`
+
+    def collect(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k.endswith('KeyField') and isinstance(v, str):
+                    named.add(v)
+                collect(v)
+        elif isinstance(node, list):
+            for v in node:
+                collect(v)
+
+    for d in docs:
+        collect(d.get('spec') or {})
+
     def bad(who, where, stem):
+        if f'{stem}Key' in OWN_KEY_FIELDS or f'{stem}Key' in named:
+            return
         if stem not in TRANSLATABLE:
             out.append(f'{label}: {who} {where}: `{stem}Key` sits beside `{stem}`, which the frontend does not translate (the key is ignored)')
 
@@ -94,7 +114,9 @@ def control():
                        ('a captionKey in a Form stringSchema', w({'stringSchema': json.dumps({'properties': {'a': {'caption': 'c', 'captionKey': 'app.x.y.z'}}})}))):
         if not findings_in(docs, 'control'):
             problems.append(f'control: {name} was NOT refused')
-    ok = (('a nested forPath titleKey, judged by its last segment, not the whole path', w(tpl=[{'forPath': 'actions.rest[0].confirmation.titleKey', 'expression': '${ "app.x.y.z" }'}])),
+    ok = (('a `<x>Key` a `…KeyField` names', w({'descriptionKeyField': 'descKey'}, [{'forPath': 'dataSource', 'expression': '${ [{desc: "a", descKey: "app.x.y.z"}] }'}])),
+          ('catalogKey, a message key by its own name', w({'drafts': {'catalogKey': 'app.x.y.z'}})),
+          ('a nested forPath titleKey, judged by its last segment, not the whole path', w(tpl=[{'forPath': 'actions.rest[0].confirmation.titleKey', 'expression': '${ "app.x.y.z" }'}])),
           ('a translatable titleKey', w({'title': 'a', 'titleKey': 'app.x.y.z'})),
           ('a valueKey holding no message key', w({'columns': [{'valueKey': 'name'}]})),
           ('a data field in a RESTAction filter (not a widget field)', ra('{ rows: [ { caption: "a", captionKey: "app.x.y.z" } ] }')),
