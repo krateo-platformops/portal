@@ -1,10 +1,6 @@
 {
   "allowUnkeyed": {},
   "emitted": {
-    "Descriptions/settings-install-facts items": [
-      "app.settings.install.row-",
-      "app.settings.install.sign-in-page-"
-    ],
     "RESTAction/access-preview": [
       "app.settings.preview.cap-create-compositions",
       "app.settings.preview.cap-delete-compositions",
@@ -18,7 +14,18 @@
       "app.settings.preview.cap-view-secrets"
     ],
     "RESTAction/platform-settings": [
-      "app.settings.install.row-"
+      "app.settings.install.row-agentiko",
+      "app.settings.install.row-change-provenance",
+      "app.settings.install.row-live-refresh",
+      "app.settings.install.row-platform-name",
+      "app.settings.install.row-session-length",
+      "app.settings.install.row-voice-input",
+      "app.settings.install.sign-in-page-headline",
+      "app.settings.install.sign-in-page-highlights",
+      "app.settings.install.sign-in-page-installation-name",
+      "app.settings.install.sign-in-page-logo",
+      "app.settings.install.sign-in-page-request-account-link",
+      "app.settings.install.sign-in-page-subtitle"
     ],
     "Table/access-preview dataSource": [
       "app.settings.preview.allowed",

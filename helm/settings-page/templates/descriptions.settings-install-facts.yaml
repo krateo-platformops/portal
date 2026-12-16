@@ -21,7 +21,7 @@ spec:
     - forPath: items
       expression: >
         ${ [ (.install.signIn // [])[],
-             ((.install.signInPage // [])[] | . + { label: ("Sign-in page · " + .label), labelKey: ("app.settings.install.sign-in-page-" + (.labelKey | ltrimstr("app.settings.install.row-"))) }),
+             ((.install.signInPage // [])[] | . + { label: ("Sign-in page · " + .label) }),
              (.install.portal // [])[] ] }
   resourcesRefs:
     items: []

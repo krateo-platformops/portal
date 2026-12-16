@@ -107,7 +107,8 @@ spec:
             else "Sign-in lasts \(plural($s; "second"))" end
         else na end;
     def read($k): (.[$k] | objects) // null;
-    def row($label; $value): { label: $label, labelKey: ("app.settings.install.row-" + ($label | ascii_downcase | gsub("[^a-z0-9]+"; "-"))), value: $value };
+    def row($label; $key; $value): { label: $label, labelKey: $key, value: $value };
+    def pageRow($label; $key; $value): { label: $label, labelKey: $key, value: $value };
     def section($key; $title; $rows): $rows | map(. + { section: $title, sectionKey: $key });
     def orunset: if . == "" then unset else . end;
     (.theme | if type == "object" and .kind == "Theme" then . else null end) as $t
@@ -153,27 +154,27 @@ spec:
           initialValues: { defaultLocale: (($l.data.defaultLocale // "") | if . == "en" or . == "it" then . else "en" end) }
         },
         install: {
-          signIn: [ row("Session length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],
+          signIn: [ row("Session length"; "app.settings.install.row-session-length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],
           signInPage: (
             if $fe == null then
-              [ row("Installation name"; na), row("Logo"; na), row("Headline"; na), row("Subtitle"; na), row("Highlights"; na), row("Request account link"; na) ]
+              [ pageRow("Installation name"; "app.settings.install.sign-in-page-installation-name"; na), pageRow("Logo"; "app.settings.install.sign-in-page-logo"; na), pageRow("Headline"; "app.settings.install.sign-in-page-headline"; na), pageRow("Subtitle"; "app.settings.install.sign-in-page-subtitle"; na), pageRow("Highlights"; "app.settings.install.sign-in-page-highlights"; na), pageRow("Request account link"; "app.settings.install.sign-in-page-request-account-link"; na) ]
             else
-              [ row("Installation name"; ($login.installationName | v | orunset)),
-                row("Logo"; (($login.logoUrl | v) as $u | ($login.logoAlt | v) as $a
+              [ pageRow("Installation name"; "app.settings.install.sign-in-page-installation-name"; ($login.installationName | v | orunset)),
+                pageRow("Logo"; "app.settings.install.sign-in-page-logo"; (($login.logoUrl | v) as $u | ($login.logoAlt | v) as $a
                   | if $u == "" and $a == "" then unset
                     elif $u == "" then $a
                     else (($u | sub("^https?://"; "")) as $short | if $a == "" then $short else "\($a) (\($short))" end) end)),
-                row("Headline"; ($login.headline | v | orunset)),
-                row("Subtitle"; ($login.subtitle | v | orunset)),
-                row("Highlights"; (($login.highlights // []) | if type == "array" and length > 0 then (map(text) | join(" · ")) else unset end)),
-                row("Request account link"; ($login.requestAccountUrl | v | orunset)) ]
+                pageRow("Headline"; "app.settings.install.sign-in-page-headline"; ($login.headline | v | orunset)),
+                pageRow("Subtitle"; "app.settings.install.sign-in-page-subtitle"; ($login.subtitle | v | orunset)),
+                pageRow("Highlights"; "app.settings.install.sign-in-page-highlights"; (($login.highlights // []) | if type == "array" and length > 0 then (map(text) | join(" · ")) else unset end)),
+                pageRow("Request account link"; "app.settings.install.sign-in-page-request-account-link"; ($login.requestAccountUrl | v | orunset)) ]
             end),
           portal: [
-            row("Platform name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
-            row("Agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then "Off" elif (agk("API_BASE_URL") | text) != "" then "On" else "Off" end),
-            row("Voice input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then "On" else "Off" end),
-            row("Live refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; "On"; "Off")),
-            row("Change provenance"; flag("PROVENANCE_ENABLED"; "On"; "Off"))
+            row("Platform name"; "app.settings.install.row-platform-name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
+            row("Agentiko"; "app.settings.install.row-agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then "Off" elif (agk("API_BASE_URL") | text) != "" then "On" else "Off" end),
+            row("Voice input"; "app.settings.install.row-voice-input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then "On" else "Off" end),
+            row("Live refresh"; "app.settings.install.row-live-refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; "On"; "Off")),
+            row("Change provenance"; "app.settings.install.row-change-provenance"; flag("PROVENANCE_ENABLED"; "On"; "Off"))
           ]
         }
       }
