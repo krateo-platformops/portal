@@ -228,6 +228,7 @@ def main():
     # A resource that is not ready yet is listed (the card says "2 of 14 aren't ready", so the two must be there), with a plain reason; the unjudged ones are not.
     conv_rows = {'resources': [{'name': 'web', 'kind': 'Deployment', 'state': 'converging'}, {'name': 'api', 'kind': 'Deployment', 'state': 'pending'}, {'name': 'x', 'kind': 'ConfigMap', 'state': 'healthy'}, {'name': 'y', 'kind': 'Foo', 'state': 'noReadiness'}]}
     check('problems: converging and pending resources are listed, healthy and unjudged are not', [(p['name'], p['why']) for p in run(problems, conv_rows)], [('web', 'Still coming up'), ('api', 'Still coming up')])
+    check('card, failed: the what-to-do sentence is the same size as the retry line (both the secondary paragraph), not the larger default', tuple(next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == n)['spec']['widgetData'].get('type') for n in ('composition-detail-failure', 'composition-detail-install-retry')), ('secondary', 'secondary'))
     # THREE STEPS, title only: Accepted; the install or upgrade (Installing / Installed, or "Install" with a cross when it failed); Ready, which carries the share of ready resources as
     # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
