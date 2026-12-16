@@ -124,7 +124,7 @@ LATER = [incident(f'{ALERT}-20261112-1600', '2026-11-12T16:00:00Z')]
 WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Paragraph', 'incident-alert-ordinal'),
            ('Paragraph', 'incident-alert-text'), ('Paragraph', 'incident-started'), ('Paragraph', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
            ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'), ('Card', 'incident-sec-remediation-card'),
-           ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'),
+           ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'), ('Descriptions', 'incident-evidence-resource-facts'),
            ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
            ('Paragraph', 'incident-evidence-resources-title'), ('Table', 'incident-evidence-resources'),
            ('Markdown', 'incident-gaps'), ('Tabs', 'incident-detail-tabs'), ('YamlViewer', 'incident-manifest'),
@@ -261,8 +261,7 @@ def check_reasoning(chart):
     expect(f, 'a single tab is its content, with no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
     out, w1 = page(incident(sources=[x for x in SOURCES if x['type'] == 'object'][:1], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                    'one resource', alert_obj=alert(), chart=chart)
-    expect(f, 'one resource: the card holds the evidence, and no # column cells', (ids(w1['incident-why-card']['items']), [list(r) for r in rows(w1)][:1]),
-           (['incident-evidence'], [['name', 'type', 'namespace', 'route']]))
+    expect(f, 'one resource: the card holds the evidence', ids(w1['incident-why-card']['items']), ['incident-evidence'])
     base = incident()
     base['status']['rootCause'] = {'statement': base['status']['rootCause']['statement']}
     out, wf = page(base, 'fix only', alert_obj=None, chart=chart)
@@ -270,7 +269,12 @@ def check_reasoning(chart):
     expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
            ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
            ([], ['incident-summary-desc', 'incident-rem-widget']))
-    expect(f, 'one resource: no # column', [c['valueKey'] for c in w1['incident-evidence-resources']['columns']], ['name', 'type', 'namespace'])
+    out, w2 = page(incident(sources=[x for x in SOURCES if x['type'] == 'object'][:2], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
+                   'two resources', alert_obj=alert(), chart=chart)
+    expect(f, 'two resources: the table, with its # column, and no facts line', (ids(w2['incident-evidence']['items']), [c['valueKey'] for c in w2['incident-evidence-resources']['columns']], out['resourceFacts']),
+           (['incident-evidence-resources'], ['num', 'name', 'type', 'namespace'], []))
+    expect(f, 'one resource: facts, not a table', (ids(w1['incident-evidence']['items']), [i['label'] for i in w1['incident-evidence-resource-facts']['items']]),
+           (['incident-evidence-resource-facts'], ['Name', 'Type', 'Namespace']))
     # Nothing to reason with: no card.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                   'none', alert_obj=alert(), chart=chart)
@@ -326,7 +330,9 @@ def check_object_refs(chart):
     for typ, ref, want in cases:
         out, w = page(incident(sources=[{'type': typ, 'ref': ref, 'excerpt': 'x'}], analyzedResources=[], reasoningTrace=[]),
                       f'ref {ref}', alert_obj=alert(), chart=chart)
-        got = [(r['type'], r['name'], r['namespace'], r['route']) for r in rows(w)] if 'incident-evidence-resources' in ids(w['incident-evidence']['items']) else []
+        # One resource reads as facts (Name with its link, Type, Namespace), not as a one-row table.
+        fx = out['resourceFacts']
+        got = [(fx[1]['value'], fx[0]['value'], fx[2]['value'], fx[0].get('href'))] if fx and 'incident-evidence-resource-facts' in ids(w['incident-evidence']['items']) else []
         expect(f, f'{typ} {ref!r}', got, [want] if want else [])
     return f
 

@@ -517,6 +517,11 @@ spec:
         evidenceCount: (($logRows | length) + ($resourceRows | length)),
         logRows: $logRows,
         resourceRows: $resourceRows,
+        # With exactly one resource the evidence is a facts line (Name, Type, Namespace), not a one-row table; with more, the table stays.
+        resourceFacts: (if ($resourceRows | length) == 1 then ($resourceRows[0] as $x | [
+            ({ label: "Name", labelKey: "app.incidents.evidence.column-name", value: ($x.name // "") } + (if ($x.route // "") != "" then { href: $x.route } else {} end)),
+            { label: "Type", labelKey: "app.incidents.evidence.column-type", value: ($x.type // "") },
+            { label: "Namespace", labelKey: "app.incidents.evidence.column-namespace", value: (if ($x.namespace // "") != "" then $x.namespace else "—" end) } ]) else [] end),
         gapsMd: ([ (if ($gaps | length) > 0 then ("**Could not see**\n\n" + ($gaps | map("- " + tostring) | join("\n"))) else empty end),
                    (if ($assump | length) > 0 then ("**Assumed**\n\n" + ($assump | map("- " + tostring) | join("\n"))) else empty end) ]
                  | join("\n\n")),
@@ -566,6 +571,7 @@ spec:
           evidence: ((($logRows | length) > 0) or (($resourceRows | length) > 0)),
           evidenceLogs: (($logRows | length) > 0),
           evidenceResources: (($resourceRows | length) > 0),
+          evidenceResourceFacts: (($resourceRows | length) == 1),
           gaps: ((($gaps | length) > 0) or (($assump | length) > 0)),
           trace: (($trace | length) > 0),
           # The Reasoning card: any of its three tabs has data.
