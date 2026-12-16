@@ -17,6 +17,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [service]
   apiRef:
     name: alert-formdef
     namespace: {{ $.Values.namespace }}

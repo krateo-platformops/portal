@@ -122,11 +122,11 @@ def check_state_chips():
     ex = {'projects': 'team a'}
     out = resolve(ex)
     expect(f, 'every state, in triage order, with its count, Firing active', states(out, ex),
-           [('Firing', 2, True), ('Not evaluated', 1, False), ('Pending', 1, False), ('OK', 3, False), ('All', 7, False),
+           [('All', 7, False), ('Firing', 2, True), ('Not evaluated', 1, False), ('Pending', 1, False), ('OK', 3, False),
             ('With unresolved incidents', 0, False)])
     expect(f, 'the routes keep the scope and leave the default out', [c['route'] for c in out['chips']],
-           ['/alerts?projects=team%20a', '/alerts?projects=team%20a&status=not-evaluated', '/alerts?projects=team%20a&status=pending',
-            '/alerts?projects=team%20a&status=ok', '/alerts?projects=team%20a&status=all', '/alerts?projects=team%20a&status=open-incidents'])
+           ['/alerts?projects=team%20a&status=all', '/alerts?projects=team%20a', '/alerts?projects=team%20a&status=not-evaluated', '/alerts?projects=team%20a&status=pending',
+            '/alerts?projects=team%20a&status=ok', '/alerts?projects=team%20a&status=open-incidents'])
     ex = {'status': 'firing'}
     expect(f, 'not a state: no chip active', [a for _, _, a in states(resolve(ex), ex)], [False] * 6)
     return f

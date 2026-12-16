@@ -1,5 +1,5 @@
 {{/* One row of cards above the alerts: by state, by signal, the incidents opened in the range, and the alerts that
-     opened the most (only while there are any). The cards share the row equally and are the same height (four
+     opened the most (only while there are any). The cards share the row equally and are as high as their own content (four
      across from 1600px, two and two below, three in thirds), and the alerts below take the full width, as on
      /incidents. With no alert at all, or when the alerts could not be read, there is nothing to draw: the row is
      left out (page-alerts). */}}
@@ -18,7 +18,7 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    alignment: stretch
+    alignment: top
     items:
     - resourceRefId: alerts-by-state-card
       size: 12

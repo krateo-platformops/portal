@@ -120,7 +120,9 @@ spec:
     | {
         suggestions: (if ($whereOptions | length) > 0 then [ { name: "where", options: $whereOptions } ] else [] end),
         stringSchema: $stringSchema,
-        initialValues: { __owner: $draftKey },
+        # A service picked on the empty list ("/alerts/new?service=<name>") fills the log condition with its predicate, the same one the
+        # form offers for it (a name a SQL string literal cannot hold as it is, or none, fills nothing).
+        initialValues: ({ __owner: $draftKey } + (if ((.service // "") | test("^[A-Za-z0-9._/:-]+$")) then { where: ("ServiceName = '" + .service + "'") } else {} end)),
         apiVersion: "observability.krateo.io/v1alpha1",
         kind: "Alert",
         resource: "alerts",

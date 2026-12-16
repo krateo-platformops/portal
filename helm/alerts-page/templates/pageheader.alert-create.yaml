@@ -15,6 +15,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [service]
   widgetData:
     title: New alert
     titleKey: app.alerts.header.new

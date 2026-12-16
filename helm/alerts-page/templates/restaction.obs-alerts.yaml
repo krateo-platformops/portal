@@ -203,7 +203,7 @@ spec:
         { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.ok > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "ok", route: href("ok"; $range; $tableView) },
         (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
          else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
-                caption: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
+                caption: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 or $n == ($withOpen | length) then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
                 route: href("open-incidents"; $range; $tableView) }) end) ]
       | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.alerts.stats.detail-unread", tone: "unread", route: "" } else (if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved
@@ -262,7 +262,7 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: (([ ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }), { key: "all", label: "All", labelKey: "app.alerts.state.all" } ]
+        chips: (([ { key: "all", label: "All", labelKey: "app.alerts.state.all" }, ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }) ]
                  | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", labelKey: "app.alerts.stats.title-open-incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),

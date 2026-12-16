@@ -136,6 +136,10 @@ def check_figures():
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
             ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+    # One unresolved incident per alert: the figure and its second line would say the same number twice, so there is no second line.
+    one = resolve({}, incidents=[incident('r1', 'reconcile-errors', 'Open'), incident('c1', 'cert-expiry', 'Open')])
+    tile = next(x for x in one['stats'] if x['title'] == 'With unresolved incidents')
+    expect(f, 'as many incidents as alerts: no second line', (tile['value'], tile['caption'], tile['detail'], tile.get('detailKey')), ('2', '', '', None))
     # The colour and the border are the data's (portal.tileDefs): the Listy reads `color` with no
     # map and `highlight`, so only a figure above 0 that counts something wrong stands out.
     tpl = w('Listy', 'alerts-stats', out)['itemTemplate']
@@ -215,7 +219,7 @@ def check_search():
     expect(f, 'the incident charts are not searched', (out['incidentTrend'], out['topIncidents']),
            (resolve({'status': 'all'})['incidentTrend'], resolve({'status': 'all'})['topIncidents']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
-           ['/alerts?q=PROBE', '/alerts?status=not-evaluated&q=PROBE'])
+           ['/alerts?status=all&q=PROBE', '/alerts?q=PROBE'])
     ex = {'status': 'ok', 'q': 'cert'}
     path = w('Button', 'alerts-ask-agentiko', resolve(ex), ex)['actions']['navigate'][0]['path']
     params = parse_qs(path.partition('?')[2])
@@ -229,7 +233,7 @@ def check_search():
 def check_layout():
     f = []
     out = resolve({})
-    expect(f, 'the page', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-charts', 'alerts-list-card'])
+    expect(f, 'the page: the alerts directly under the figures, the charts below them', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card', 'alerts-charts'])
     expect(f, 'the header: Ask, drafts, New alert', items('PageHeader', 'alerts-page-header', out), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
     # A failed read: the header and the one card that says so; no figures, no time range, no charts, no New alert.
     unread = tbi.jq(CH.get('RESTAction', 'obs-alerts')['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
@@ -290,6 +294,9 @@ def check_cards():
     out = resolve({'status': 'all'})
     cards = w('Listy', 'alerts-cards', out, {'status': 'all'})
     tpl = cards['itemTemplate']
+    # antd takes the value of the widest matching breakpoint even when it is unset, so every breakpoint is named: two columns from lg, one below.
+    expect(f, 'the cards: two columns from lg, one below, every breakpoint named', {k: cards['grid'].get(k) for k in ('xs', 'sm', 'md', 'lg', 'xl', 'xxl')},
+           {'xs': 1, 'sm': 1, 'md': 1, 'lg': 2, 'xl': 2, 'xxl': 2})
     expect(f, 'a card per alert, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText']),
            ('card', '/alerts/{routeNs}/{routeName}', '{tag}'))
     by = {c['routeName']: c for c in cards['dataSource']}
@@ -398,7 +405,7 @@ def check_tile_routes():
     para = w('Paragraph', 'alerts-empty', unread, ex)
     expect(f, 'open-incidents, incidents unread: said as a warning, no chip, no route',
            (unread['rows'], para['text'], para['type'], [c['label'] for c in unread['chips']][-1], unread['stats'][4]['route']),
-           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'All', ''))
+           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'OK', ''))
     ra = CH.get('RESTAction', 'obs-alerts')
     failed = tbi.jq(ra['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
     expect(f, 'alerts unread: no figure is clickable', [s['route'] for s in failed['stats']], [''] * 5)

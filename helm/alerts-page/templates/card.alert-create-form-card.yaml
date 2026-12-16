@@ -9,6 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [service]
   widgetData:
     title: Configuration
     titleKey: app.alerts.create.configuration-title

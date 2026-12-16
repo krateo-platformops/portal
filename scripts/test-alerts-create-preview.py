@@ -163,6 +163,22 @@ def main():
     if metric != {'metricRef': {'name': 'cpu'}, 'aggregation': 'avg', 'threshold': 5}:
         f.append(f'a metric alert posts: {metric}')
 
+    # A service picked on the empty list opens this form with its predicate filled in (?service=); the list's items go there.
+    base = {'crd': crd, 'namespaces': ['a']}
+    got = jq(formdef, dict(base, service='checkout-api'))['initialValues']
+    if got.get('where') != "ServiceName = 'checkout-api'":
+        f.append(f'a picked service does not fill where: {got}')
+    for odd in ("it's", 'a b', '', None):
+        iv = jq(formdef, dict(base, **({} if odd is None else {'service': odd})))['initialValues']
+        if 'where' in iv:
+            f.append(f'service {odd!r} filled where: {iv}')
+    names = get(docs, 'Listy', 'alerts-empty-service-names')['spec']['widgetData']['itemTemplate']
+    if names.get('navigateTo') != '/alerts/new?service={name}':
+        f.append(f'the services do not open the form with the service: {names.get("navigateTo")!r}')
+    page = get(docs, 'Flex', 'page-alert-create')
+    if page['metadata']['annotations'].get('krateo.io/filter-keys') != 'service':
+        f.append('the create page does not pass ?service= to its widgets')
+
     for x in f:
         print(f'FAIL  {x}')
     print(f'{"PASS" if not f else "FAIL"}: the form reads the rule back in the detail page\'s words; the drafts Button counts the form\'s own key ({len(f)} failure(s))')

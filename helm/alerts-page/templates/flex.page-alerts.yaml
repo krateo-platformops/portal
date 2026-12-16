@@ -47,11 +47,11 @@ spec:
     - resourceRefId: alerts-toolbar
     - resourceRefId: alerts-active-search
     - resourceRefId: alerts-stats
-    - resourceRefId: alerts-charts
     - resourceRefId: alerts-list-card
+    - resourceRefId: alerts-charts
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-charts" } ] + [ { resourceRefId: "alerts-list-card" } ] end }'
+    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-list-card" }, { resourceRefId: "alerts-charts" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-page-header
