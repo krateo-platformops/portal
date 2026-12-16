@@ -112,8 +112,8 @@
       "app.compositions.rollout.upgrading"
     ],
     "Steps/composition-detail-rollout-steps items": [
-      "app.compositions.rollout.lagging",
-      "app.compositions.rollout.resources-ready"
+      "app.compositions.rollout.stage-install",
+      "app.compositions.rollout.stage-upgrade"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
@@ -284,6 +284,12 @@
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
     },
+    "Listy/list-composition-detail-problems": {
+      "footer": [
+        "app.compositions.status.more-on-resources"
+      ],
+      "itemTemplate.linkText": "app.compositions.status.view"
+    },
     "PageHeader/compositions-page-header": {
       "title": "app.compositions.header.title"
     },
@@ -339,6 +345,7 @@
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
+        "app.compositions.rollout.converging-pending",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since"
       ]

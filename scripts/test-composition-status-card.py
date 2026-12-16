@@ -225,27 +225,33 @@ def main():
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},
               {'key': 'installed', 'label': 'Installed', 'labelKey': 'k.n', 'state': 'done'}, {'key': 'ready', 'label': 'Ready', 'labelKey': 'k.r', 'state': 'current'}]
     LAG = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
-    # STAGE TIMES are not drawn yet: the Steps item's `time` (frontend B2) is not in a published CRD, and a "before tracking" line without a time beside it would
-    # claim something about every finished stage. The RA still carries each stage's time (rollout.stages[].at); the follow-up that draws it needs B2.
+    # THE COUNT ONCE: in the converging state (12 of 14) the card says the count in exactly one place: the headline. The steps carry the share as `percent` (a bar), the evidence
+    # line is dropped, and the list under the steps names the resources, not a count.
+    conv = {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 12, 'total': 14}, 'resources': {'ready': 12, 'total': 14}, 'stages': STAGES}, 'total': 14, 'healthyCount': 12}
+    said = [i['resourceRefId'] for i in run(program(docs, 'Flex', 'composition-detail-rollout', 'items'), conv)]
+    check('converging 12 of 14: the head is the headline alone (no evidence line, no second count)', said, ['composition-detail-rollout-headline'])
+    st = run(steps, conv)
+    check('converging 12 of 14: no step writes a count (the third carries the share as a bar)', [('titleParams' in i) or ('12' in i['title']) or ('14' in i['title']) for i in st], [False] * 3)
+    # THREE STEPS, title only: Accepted; the install or upgrade (Installing / Installed, or "Install" with a cross when it failed); Ready, which carries the share of ready resources as
+    # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
-    timed = [dict(STAGES[0], at=T), dict(STAGES[1], at=''), dict(STAGES[2], at='2026-12-03T10:17:00Z'), dict(STAGES[3], state='done', at='2026-12-03T10:19:00Z')]
-    got = run(steps, {'rollout': {'stages': timed, 'resources': None, 'lagging': None}})
-    check('stage times: not drawn yet: no stage carries a time or a description', [(('time' in g), ('description' in g), ('descriptionKey' in g)) for g in got], [(False, False, False)] * 4)
-    lagged = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
-    check('stage times: the lagging workload line is still there', lagged[3].get('descriptionKey'), 'app.compositions.rollout.lagging')
-    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}})
-    check('steps: four stages; the fourth reads Resources ready N of M as a catalog message, with the lagging workload under it',
-          ([(i['title'], i['status']) for i in got], got[3]['titleKey'], got[3]['titleParams'], got[3]['description'], got[3]['descriptionKey'], got[3]['descriptionParams']),
-          ([('Accepted', 'finish'), ('Installing', 'finish'), ('Installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', {'ready': 2, 'total': 3},
-           'deployment/web: 0 of 2 replicas available', 'app.compositions.rollout.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
-    got = run(steps, {'rollout': {'stages': STAGES, 'resources': {'ready': 2, 'total': 3}, 'lagging': None}})
-    check('steps: no lagging workload, no line under the fourth', ('description' in got[3], 'descriptionKey' in got[3]), (False, False))
+    got = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 12, 'total': 14}, 'lagging': LAG}})
+    check('steps: three steps, titles only, the third carries the share (12 of 14 is 85) and no count text',
+          ([(i['title'], i['status']) for i in got], got[2].get('percent'), [('time' in g or 'description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got]),
+          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], 85, [False] * 3))
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
-    check('steps: counts not known: the fourth is plain Ready, never 0 of M', (got[3]['title'], got[3]['titleKey'], 'titleParams' in got[3]), ('Ready', 'k.r', False))
-    check('steps: the current one is the first not done', run(cur, {'rollout': {'stages': STAGES}}), 3)
+    check('steps: counts not known: Ready has no share, never 0 of M', ('percent' in got[2], got[2]['title']), (False, 'Ready'))
+    INSTALLING = [dict(STAGES[0]), dict(STAGES[1], state='current'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
+    got = run(steps, {'rollout': {'stages': INSTALLING, 'resources': {'ready': 0, 'total': 3}}})
+    check('steps: while installing the middle step is the one running and Ready has no share (a plain bar, no invented percentage)', ([(i['title'], i['status']) for i in got], 'percent' in got[2], run(cur, {'rollout': {'stages': INSTALLING}})),
+          ([('Accepted', 'finish'), ('Installing', 'process'), ('Ready', 'wait')], False, 1))
+    check('steps: the current one is the first not done', run(cur, {'rollout': {'stages': STAGES}}), 2)
     FAILED = [dict(STAGES[0]), dict(STAGES[1], state='failed'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
-    check('steps: a failed stage is an error step', [i['status'] for i in run(steps, {'rollout': {'stages': FAILED, 'resources': None}})], ['finish', 'error', 'wait', 'wait'])
-    check('steps: all done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 4)
+    got = run(steps, {'rollout': {'stages': FAILED, 'resources': None}})
+    check('steps: a failed install is one red step called Install', ([(i['title'], i['status']) for i in got], run(cur, {'rollout': {'stages': FAILED}})), ([('Accepted', 'finish'), ('Install', 'error'), ('Ready', 'wait')], 1))
+    UPG = [dict(STAGES[0]), dict(STAGES[1], label='Upgrading', state='failed'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
+    check('steps: a failed upgrade is called Upgrade', [i['title'] for i in run(steps, {'rollout': {'stages': UPG, 'resources': None}})], ['Accepted', 'Upgrade', 'Ready'])
+    check('steps: all done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 3)
     roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
     edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
@@ -276,7 +282,7 @@ def main():
     check('the head, ready with a resource that has no signal: the evidence line and the note, no headline', heads(ready10), ['status-evidence', 'status-no-signal'])
     check('the head, ready and all healthy: the count line alone', heads({'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}), ['status-evidence'])
     check('control: ready but the resources were not counted keeps the headline (the card must say something)', heads({'rollout': {'phase': 'ready', 'resources': None}}), ['rollout-headline'])
-    check('control: converging keeps the headline', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
+    check('control: converging keeps the headline and drops the evidence line (the count is said once, in the headline)', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-no-signal'])
     check('control: a failed last change (Ready but Synced failing) keeps the headline that says it',
           heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
     # THE SLOT: a Ready composition that is simply fine is one sentence under the header with no card; anything else is the card.
@@ -295,7 +301,7 @@ def main():
           (stg(dict(base, rollout={'phase': 'ready'})), stg(dict(base, rollout={'phase': 'converging'})), stg(dict(base, rollout={'phase': 'failed'})), stg(dict(base, rollout={'phase': 'installing'}))), (False, True, True, True))
     check('control: a Ready composition whose last change failed keeps its stages', stg(dict(base, rollout={'phase': 'ready', 'syncFailed': True})), True)
     check('the block, ready, every resource evaluated: no no-signal note', 'composition-detail-status-no-signal' in [i['resourceRefId'] for i in run(flex, dict(ready10, noReadinessCount=0, healthyCount=10))], False)
-    check('the block, converging with counts: the evidence line is there too', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], True)
+    check('the block, converging with counts: no evidence line (the headline says the count)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], False)
     check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)
     hl = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-headline', path), data)  # noqa: E731
     # DET-1 item: a Ready composition's headline says since when, by time tokens the browser writes (never an age computed here).
@@ -306,8 +312,8 @@ def main():
     check('headline: Ready since a time says so, as tokens', (hlk(ready_h), hlp(ready_h)), ('app.compositions.rollout.ready-since', {'since': '{date:' + since + '}', 'age': '{age:' + since + '}'}))
     check('headline: Ready with no known time is the plain word', hlk(dict(ready_h, composition={'readySince': ''})), 'app.compositions.rollout.ready')
     check('headline: a degraded or converging one keeps its own words, never "running since"', hlk(dict(ready_h, rollout={'headlineKey': 'app.compositions.rollout.ready-degraded', 'headlineParams': {}})), 'app.compositions.rollout.ready-degraded')
-    check('headline: a catalog message with its counts, in the secondary tone', (hl('textKey', {'rollout': {'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'headlineParams': {'ready': 1, 'total': 2}}}),
-          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging', {'ready': 1, 'total': 2}, 'secondary'))
+    check('headline: while converging it says how many are NOT ready, of how many, once; secondary tone', (hl('textKey', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}),
+          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging-pending', {'pending': 1, 'total': 2}, 'secondary'))
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
     ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
