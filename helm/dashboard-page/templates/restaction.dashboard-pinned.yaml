@@ -40,7 +40,7 @@ spec:
                 | if $c == null then
                     { kind: $p.kind, namespace: $p.namespace, name: $p.name, meta: ($p.kind + " · " + $p.namespace), state: "Not available", tone: "warn", href: "",
                       tag: "Not available", tagKey: "app.dashboard.pinned.unavailable",
-                      label: "Remove", labelKey: "app.dashboard.pinned.remove" }
+                      description: "No longer there, or not visible to you. Remove it with Manage pins.", descriptionKey: "app.dashboard.pinned.unavailable-hint" }
                   else
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
                     | { kind: $p.kind, namespace: $p.namespace, name: $p.name, meta: ($p.kind + " · " + $p.namespace),

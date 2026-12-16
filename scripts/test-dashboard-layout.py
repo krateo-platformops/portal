@@ -625,8 +625,8 @@ def _():
           [(rows[k]['tag'], rows[k]['tagKey']) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
           [('Ready', 'app.compositions.rollout.ready'), ('Not ready', 'app.compositions.rollout.not-ready'), ('Not available', 'app.dashboard.pinned.unavailable')])
     check('a row names its kind and its namespace together, so the namespace is not read as an owner', rows[('App', 'ready')]['meta'], 'App · team-a')
-    check('only a pin that is gone offers Remove (the Customize drawer, where the list is edited)',
-          [(k[1], rows[k].get('label')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))], [('ready', None), ('broken', None), ('gone', 'Remove')])
+    check('only a pin that is gone says what to do about it (Manage pins is where the list is edited)',
+          [(k[1], rows[k].get('descriptionKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))], [('ready', None), ('broken', None), ('gone', 'app.dashboard.pinned.unavailable-hint')])
     check('the same name under another kind is another composition', rows[('Db', 'ready')]['state'], 'Not available')
     check('the pins keep the person\'s order', [(r['kind'], r['name']) for r in out['rows']], [('App', 'ready'), ('App', 'broken'), ('App', 'gone'), ('Db', 'ready')])
     check('nothing of a composition that is not pinned', 'other' in json.dumps(out), False)

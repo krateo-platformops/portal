@@ -159,8 +159,8 @@
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.unknown",
       "app.compositions.state.pending",
-      "app.dashboard.pinned.remove",
-      "app.dashboard.pinned.unavailable"
+      "app.dashboard.pinned.unavailable",
+      "app.dashboard.pinned.unavailable-hint"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
@@ -342,9 +342,6 @@
     },
     "Listy/dashboard-needs-cards": {
       "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
-    },
-    "Listy/dashboard-pinned-list": {
-      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title"
     },
     "Listy/dashboard-recent-list": {
       "footer": [
