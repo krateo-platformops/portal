@@ -60,8 +60,6 @@ spec:
       - id: scale-component
         type: openModal
         resourceRefId: scale-form
-        title: Scale a component
-        titleKey: app.observability.components.scale-title
         extras:
           name: name
       rest:

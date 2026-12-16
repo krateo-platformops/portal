@@ -16,7 +16,6 @@ spec:
   widgetData:
     allowedResources:
       - buttons
-      - forms
     vertical: false
     gap: small
     {{/* `justify`, not `alignment`. The Flex CRD accepts align / allowedResources / gap / items /
@@ -25,20 +24,15 @@ spec:
          horizontal Flex the main axis is the row, so left-packing is justify: flex-start. */}}
     justify: flex-start
     items:
-      - resourceRefId: component-detail-scale
+      - resourceRefId: component-detail-scale-open
       - resourceRefId: component-detail-restart
-  widgetDataTemplate:
-    {{/* Scale is a typed value that moves the whole component, so it is drawn only for a caller who may patch the Deployment; Restart is always
-         drawn and, without that access, disabled with its reason (button.component-detail-restart). */}}
-    - forPath: items
-      expression: '${ (if (.canPatch // false) then [ { resourceRefId: "component-detail-scale" } ] else [] end) + [ { resourceRefId: "component-detail-restart" } ] }'
   resourcesRefs:
     items:
-      - id: component-detail-scale
+      - id: component-detail-scale-open
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: component-detail-scale
+        name: component-detail-scale-open
         namespace: {{ $.Values.namespace }}
-        resource: forms
+        resource: buttons
         verb: GET
       - id: component-detail-restart
         apiVersion: widgets.templates.krateo.io/v1beta1

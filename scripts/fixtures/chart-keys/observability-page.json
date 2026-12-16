@@ -9,6 +9,9 @@
           "app.observability.component.restart-requested",
           "app.observability.components.restart-confirm-message"
         ],
+        "Form/component-detail-scale schema": [
+          "app.observability.components.replicas"
+        ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
           "app.observability.components-card.ready",
@@ -146,6 +149,14 @@
           ],
           "label": "app.observability.component.restart"
         },
+        "Button/component-detail-scale-open": {
+          "disabledReason": [
+            "app.observability.components.no-request-denied",
+            "app.observability.components.no-request-off",
+            "app.observability.components.no-request-unknown"
+          ],
+          "label": "app.observability.components.scale"
+        },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.label"
         },
@@ -255,7 +266,9 @@
         },
         "Form/component-detail-scale": {
           "actions.rest[0].successMessage": "app.observability.component.scale-requested",
-          "buttonConfig.primary.label": "app.observability.component.scale"
+          "buttonConfig.primary.label": "app.observability.component.scale",
+          "fieldHelp[0].text": "app.observability.components.scale-form-help",
+          "title": "app.observability.components.scale-form-title"
         },
         "Input/obs-search": {
           "placeholder": "app.observability.search.placeholder"
@@ -446,7 +459,6 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
-          "actions.openModal[0].title": "app.observability.components.scale-title",
           "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
           "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
@@ -521,6 +533,9 @@
           "app.observability.component.restart-confirm-title-here",
           "app.observability.component.restart-requested",
           "app.observability.components.restart-confirm-message"
+        ],
+        "Form/component-detail-scale schema": [
+          "app.observability.components.replicas"
         ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
@@ -658,6 +673,14 @@
             "app.observability.components.no-request-unknown"
           ],
           "label": "app.observability.component.restart"
+        },
+        "Button/component-detail-scale-open": {
+          "disabledReason": [
+            "app.observability.components.no-request-denied",
+            "app.observability.components.no-request-off",
+            "app.observability.components.no-request-unknown"
+          ],
+          "label": "app.observability.components.scale"
         },
         "Button/obs-console-link": {
           "label": "app.observability.console.label"
@@ -846,7 +869,9 @@
         },
         "Form/component-detail-scale": {
           "actions.rest[0].successMessage": "app.observability.component.scale-requested",
-          "buttonConfig.primary.label": "app.observability.component.scale"
+          "buttonConfig.primary.label": "app.observability.component.scale",
+          "fieldHelp[0].text": "app.observability.components.scale-form-help",
+          "title": "app.observability.components.scale-form-title"
         },
         "Input/obs-search": {
           "placeholder": "app.observability.search.placeholder"
@@ -1139,7 +1164,6 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
-          "actions.openModal[0].title": "app.observability.components.scale-title",
           "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
           "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",

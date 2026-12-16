@@ -127,7 +127,7 @@ spec:
         canPatch: $canPatch,
         requestState: $requestState,
         dep: {
-          replicas: ($d.spec.replicas // 0),
+          replicas: $d.spec.replicas,
           ready: ($d.status.readyReplicas // 0),
           updated: ($d.status.updatedReplicas // 0),
           available: ($d.status.availableReplicas // 0),

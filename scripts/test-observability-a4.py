@@ -985,10 +985,23 @@ def check_row_menu_access(c):
         _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, dict({'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}, **extra))
         expect(f, f'detail: the state is {state}', (d['requestState'], d['canPatch']), (state, state == 'allowed'))
         expect(f, f'detail: the actions row ({case})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
-               (['component-detail-scale'] if state == 'allowed' else []) + ['component-detail-restart'])
+               ['component-detail-scale-open', 'component-detail-restart'])
+        sb = wd(c, 'Button', 'component-detail-scale-open', d, {'name': 'snowplow'})
+        expect(f, f'detail: Scale is drawn like Restart, disabled unless allowed, with its own reason ({case})', (sb.get('disabled'), sb.get('disabledReasonKey')),
+               (state != 'allowed', {'allowed': 'app.observability.components.no-request-denied', 'denied': 'app.observability.components.no-request-denied', 'off': 'app.observability.components.no-request-off'}[state]))
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
         expect(f, f'detail: Restart disabled unless allowed, the reason always carried and its own ({case})', (b.get('disabled'), bool(b.get('disabledReason')), b.get('disabledReasonKey')),
                (state != 'allowed', True, {'allowed': 'app.observability.components.no-request-denied', 'denied': 'app.observability.components.no-request-denied', 'off': 'app.observability.components.no-request-off'}[state]))
+    # the Scale dialog: names the component, never prefilled with 0, help text and field label from the catalog, no Reset
+    for case, dep_, want_init in (('number read', dep('snowplow', 3, 3), {'replicas': 3}), ('scaled to zero, read', dep('snowplow', 0, 0), {'replicas': 0}), ('could not be read', None, {})):
+        ex = {'dep': dep_} if dep_ is not None else {'dep': {}}
+        _, _, dd = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, dict({'pods': {'items': []}, 'events': {'items': []}, 'requestKind': kind, 'requestAccess': review(True)}, **ex))
+        fm = wd(c, 'Form', 'component-detail-scale', dd, {'name': 'snowplow'})
+        expect(f, f'Scale dialog ({case}): the number it opens with is the real one, and EMPTY (never 0) when it could not be read', fm['initialValues'], want_init)
+        expect(f, f'Scale dialog ({case}): it says which component (the catalog key takes the name; the literal is the fallback)', (fm['title'], fm['titleKey'], fm['titleParams']), ('Scale this component?', 'app.observability.components.scale-form-title', {'name': 'snowplow'}))
+        expect(f, f'Scale dialog ({case}): Scale stays disabled until a number differs from the opening one; no Reset', (fm['submitDisabledWhenPristine'], fm['buttonConfig']['secondary']['hidden']), (True, True))
+        expect(f, f'Scale dialog ({case}): the field label and its help are catalog keys, no English left in the schema', (fm['schema']['properties']['replicas']['titleKey'], 'description' in fm['schema']['properties']['replicas'], fm['fieldHelp'][0]['textKey']),
+               ('app.observability.components.replicas', False, 'app.observability.components.scale-form-help'))
     return f
 
 

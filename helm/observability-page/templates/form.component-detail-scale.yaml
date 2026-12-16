@@ -19,13 +19,25 @@ spec:
     name: component-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    layout: inline
+    layout: vertical
+    title: Scale this component?
+    titleKey: app.observability.components.scale-form-title
     submitActionId: scale
     schema: {}
+    {{/* The button is disabled until a number differs from what the form opened with: with no number read, the field is EMPTY and Scale stays off until one is typed
+         (never a prefilled 0, which stops the component); with the real number read, asking for the same number is a no-op. */}}
+    submitDisabledWhenPristine: true
+    fieldHelp:
+      - name: replicas
+        text: 0 stops the component. The change is requested at once.
+        textKey: app.observability.components.scale-form-help
     buttonConfig:
       primary:
         label: Scale
         labelKey: app.observability.component.scale
+      {{/* Reset has nothing to undo with one field. The dialog is closed with its own close control until the dialog frame offers a Cancel (asked of the frontend). */}}
+      secondary:
+        hidden: true
     actions:
       rest:
         - id: scale
@@ -53,6 +65,8 @@ spec:
   widgetDataTemplate:
     - forPath: actions.rest[0].payload.spec.target
       expression: '${ .name }'
+    - forPath: titleParams
+      expression: '${ { name: (.name // "") } }'
     - forPath: schema
       {{/* maximum is a guard rail, not a policy: a fat-fingered 500 on a control-plane component
            is a cluster event, and nothing in this page needs to express it. */}}
@@ -60,12 +74,11 @@ spec:
         ${ { type: "object",
              required: ["replicas"],
              properties: {
-               replicas: { type: "integer", title: "Replicas", minimum: 0, maximum: 20,
-                           description: "0 stops the component. The rollout is immediate." } } } }
+               replicas: { type: "integer", title: "Replicas", titleKey: "app.observability.components.replicas", minimum: 0, maximum: 20 } } } }
     - forPath: initialValues
-      {{/* Seeded with what it is NOW, so the form opens showing the truth rather than a blank
-           box the user has to fill from memory. */}}
-      expression: '${ { replicas: (.dep.replicas // 0) } }'
+      {{/* Seeded with what it is NOW, so the form opens showing the truth. When the number could not be read the field is EMPTY: never 0,
+           which would stop the component. */}}
+      expression: '${ if (.dep.replicas | type) == "number" then { replicas: .dep.replicas } else {} end }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
