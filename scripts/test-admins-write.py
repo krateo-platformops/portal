@@ -81,7 +81,9 @@ def check(docs, derived, nsderived):
     if not aw.allows(cr, 'authorization.k8s.io', 'subjectaccessreviews', 'create'):
         f.append('the access preview needs create on subjectaccessreviews')
     if not any('secrets' in r['resources'] for r in cr):
-        f.append('no Secret create rule although two actions create a Secret')
+        f.append('no Secret create rule in the ClusterRole although the controller builder creates a Secret in a namespace chosen at click time')
+    if not any('secrets' in r['resources'] for r in nr):
+        f.append('no Secret create rule in the krateo-system Role although user-create creates its Secret there')
     return f
 
 

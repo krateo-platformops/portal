@@ -7,17 +7,20 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  {{/* Reachable from /reviews now (a card's Open change request / Reject open this drawer), so it declares the page's filter keys as well as the proposal's name (lint-keyextras, F6). */}}
+  keyExtras: [name, projects, kind, repo, today, q, view, state, range]
   apiRef:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Kind not served
     titleKey: app.reviews.kind-alert.title
+    description: This cluster serves no such kind, so applying the file here would fail. The change request can still be opened for a reviewer to rework.
+    descriptionKey: app.reviews.kind-alert.body
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: description
-      expression: '${ .kindAlert // "" }'
+    - forPath: descriptionParams
+      expression: '${ .kindAlertParams // {} }'
   resourcesRefs:
     items: []

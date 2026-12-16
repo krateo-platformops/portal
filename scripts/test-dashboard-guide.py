@@ -266,9 +266,11 @@ def main():
     for label, w in (('section', sec), ('card', card)):
         check(f'{label}: per caller, takes the page filter keys, reads the guide', (w['spec'].get('identityContext'), w['spec']['keyExtras'], w['spec']['apiRef']['name']), (['username'], ['projects', 'source', 'state', 'view'], 'dashboard-guide'))
     check('section: places the card, and only it', [r['id'] for r in sec['spec']['resourcesRefs']['items']], ['dashboard-guide-card'])
-    check('card: titled, the steps its body', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]), ('Get started', ['dashboard-guide-steps']))
+    check('card: titled; its body is the platform team\'s steps (acmp) or the default four, and the Hide button', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
+          ('Get started', ['dashboard-guide-hide', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps', 'dashboard-guide-steps']))
     e = sec['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
-    x = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extra')['expression'].strip()[2:-1]
+    xp = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extraParams')['expression'].strip()[2:-1]
+    x = '(' + xp + ') | (.done | tostring) + " of " + (.total | tostring) + " steps"'
     tenant = run(U, [sk_list(sk(U, 'krateo-a', 'True'))], access=FULL)
     check('section placed for a tenant, with the progress in the card header', ([p['resourceRefId'] for p in jq(e, tenant)[0]], jq(x, tenant)[0]),
           (['dashboard-guide-card'], '6 of 6 steps'))
@@ -281,7 +283,10 @@ def main():
     check('a caller the admin check says is not an admin is', shown(run(U, admin=[{**adm[0], 'allowed': False}])), True)
     newbie = run(U, 'UNSET')
     check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', (shown(newbie), jq(x, newbie)[0]), (True, '1 of 6 steps'))
-    check('an unreadable guide: nothing is drawn', jq(e, run(U, 'UNSET', None))[0], [])
+    # ONE GUIDE PER PERSON (dashboard first visit): where acmp's guide is not configured or not readable, the DEFAULT FOUR are the guide, so the card is
+    # placed; the only silence is a failed composition read, which would otherwise say "no composition yet" over a failed read.
+    check('an unreadable acmp guide: the default four are the guide', shown(run(U, 'UNSET', None)), True)
+    check('a failed composition read: nothing is drawn rather than a false "no composition yet"', jq(e, {'isAdmin': False, 'source': 'default', 'compositionsFailed': True})[0], [])
     steps = named('Steps', 'dashboard-guide-steps')
     check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
     se = steps['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
