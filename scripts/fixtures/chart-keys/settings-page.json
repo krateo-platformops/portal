@@ -1,6 +1,73 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Alert/registry-test-alert title",
+    "Button/registry-save actions.rest[0].successMessage",
+    "Paragraph/registry-test-listed text",
+    "Paragraph/settings-marketplace-fetching-note text"
+  ],
+  "emitted": {
+    "Alert/registry-test-alert title": [
+      "app.settings.registries.fail-address",
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable"
+    ],
+    "Descriptions/registry-test-facts items": [
+      "app.settings.registries.test-charts",
+      "app.settings.registries.test-clashes",
+      "app.settings.registries.test-index-dated",
+      "app.settings.registries.test-not-listed",
+      "app.settings.registries.test-skipped",
+      "app.settings.registries.test-would-list"
+    ],
+    "Form/marketplace-registry-test-form schema.properties.registry.properties.credentials": [
+      "app.settings.registries.field-credentials-description",
+      "app.settings.registries.field-credentials-description-pick",
+      "app.settings.registries.field-credentials-title"
+    ],
+    "RESTAction/marketplace-registries": [
+      "app.settings.registries.fetching-off",
+      "app.settings.registries.fetching-on"
+    ],
+    "RESTAction/registry-probe": [
+      "app.settings.registries.fail-address",
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-generic",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable",
+      "app.settings.registries.saved",
+      "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-listed-names",
+      "app.settings.registries.test-listed-names-more",
+      "app.settings.registries.test-ok",
+      "app.settings.registries.test-unavailable",
+      "app.settings.registries.test-waiting"
+    ],
+    "Table/marketplace-registries dataSource": [
+      "app.settings.registries.listed-of",
+      "app.settings.registries.not-fetched",
+      "app.settings.registries.off",
+      "app.settings.registries.on",
+      "app.settings.registries.result-off",
+      "app.settings.registries.result-ok",
+      "app.settings.registries.result-waiting",
+      "app.settings.registries.source-added",
+      "app.settings.registries.source-added-by",
+      "app.settings.registries.source-builtin",
+      "app.settings.registries.type-helm"
+    ]
+  },
   "fields": {
+    "Alert/registry-test-alert": {
+      "title": []
+    },
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
       "title": "app.settings.language-failed.title"
@@ -15,6 +82,25 @@
     "Button/access-revoke": {
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
+    },
+    "Button/registry-change-address": {
+      "label": "app.settings.registries.change-address"
+    },
+    "Button/registry-save": {
+      "actions.rest[0].confirmation.message": "app.settings.registries.save-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.registries.save-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.settings.registries.save-confirm-title",
+      "actions.rest[0].errorMessage": "app.settings.registries.save-failed",
+      "actions.rest[0].successMessage": [],
+      "label": "app.settings.registries.save"
+    },
+    "Button/registry-test-again": {
+      "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
+      "actions.rest[0].successMessage": "app.settings.registries.test-started",
+      "label": "app.settings.registries.test-again"
+    },
+    "Button/settings-registry-add-cta": {
+      "label": "app.settings.registries.add"
     },
     "Button/settings-theme-reset": {
       "actions.rest[0].confirmation.message": "app.settings.theme-reset.confirm-message",
@@ -144,6 +230,19 @@
       "stringSchema.properties.subjectName.title": "app.settings.access-grant-fields.subject-name-title",
       "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
     },
+    "Form/marketplace-registry-test-form": {
+      "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
+      "actions.rest[0].successMessage": "app.settings.registries.test-started",
+      "buttonConfig.primary.label": "app.settings.registries.test-submit",
+      "buttonConfig.secondary.label": "app.settings.registries.cancel",
+      "schema.properties.name.description": "app.settings.registries.field-name-description",
+      "schema.properties.name.title": "app.settings.registries.field-name-title",
+      "schema.properties.registry.properties.credentials.description": "app.settings.registries.field-credentials-description",
+      "schema.properties.registry.properties.credentials.title": "app.settings.registries.field-credentials-title",
+      "schema.properties.registry.properties.url.description": "app.settings.registries.field-url-description",
+      "schema.properties.registry.properties.url.title": "app.settings.registries.field-url-title",
+      "schema.properties.registry.title": "app.settings.registries.section-registry"
+    },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.settings.language.save",
@@ -195,6 +294,13 @@
     "Markdown/settings-audit-trail-link": {
       "markdown": "app.settings.audit-trail.link"
     },
+    "PageHeader/marketplace-registry-new-page-header": {
+      "subtitle": "app.settings.registries.add-subtitle",
+      "title": "app.settings.registries.add-title"
+    },
+    "PageHeader/registry-test-page-header": {
+      "title": "app.settings.registries.test-title"
+    },
     "PageHeader/settings-page-header": {
       "subtitle": "app.settings.header.subtitle",
       "title": "app.settings.header.title"
@@ -203,11 +309,26 @@
       "subtitle": "app.settings.user-create.subtitle",
       "title": "app.settings.users.add"
     },
+    "Paragraph/marketplace-registry-oci-note": {
+      "text": "app.settings.registries.add-oci-note"
+    },
+    "Paragraph/registry-test-listed": {
+      "text": []
+    },
     "Paragraph/settings-language-intro": {
       "text": [
         "app.settings.language.intro",
         "app.settings.language.intro-shared"
       ]
+    },
+    "Paragraph/settings-marketplace-fetching-note": {
+      "text": []
+    },
+    "Paragraph/settings-marketplace-intro": {
+      "text": "app.settings.registries.intro"
+    },
+    "Paragraph/settings-marketplace-outcomes-note": {
+      "text": "app.settings.registries.outcomes-note"
     },
     "Paragraph/settings-platform-footnote": {
       "text": "app.settings.platform.footnote"
@@ -249,6 +370,51 @@
       "columns[1].title": "app.settings.preview-columns.scope",
       "columns[2].title": "app.settings.preview-columns.access"
     },
+    "Table/marketplace-registries": {
+      "actions.rest[0].confirmation.message": "app.settings.registries.turn-off-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.registries.turn-off",
+      "actions.rest[0].confirmation.title": "app.settings.registries.turn-off-title",
+      "actions.rest[0].errorMessage": "app.settings.registries.change-failed",
+      "actions.rest[0].successMessage": "app.settings.registries.turned-off",
+      "actions.rest[1].errorMessage": "app.settings.registries.change-failed",
+      "actions.rest[1].successMessage": "app.settings.registries.turned-on",
+      "actions.rest[2].confirmation.message": "app.settings.registries.remove-message-ok",
+      "actions.rest[2].confirmation.okLabel": "app.settings.registries.remove-ok",
+      "actions.rest[2].confirmation.title": "app.settings.registries.remove-title",
+      "actions.rest[2].errorMessage": "app.settings.registries.remove-failed",
+      "actions.rest[2].successMessage": "app.settings.registries.removed",
+      "actions.rest[3].confirmation.message": "app.settings.registries.remove-message-nocount",
+      "actions.rest[3].confirmation.okLabel": "app.settings.registries.remove-ok",
+      "actions.rest[3].confirmation.title": "app.settings.registries.remove-title",
+      "actions.rest[3].errorMessage": "app.settings.registries.remove-failed",
+      "actions.rest[3].successMessage": "app.settings.registries.removed",
+      "actions.rest[4].confirmation.message": "app.settings.registries.remove-message-none",
+      "actions.rest[4].confirmation.okLabel": "app.settings.registries.remove-ok",
+      "actions.rest[4].confirmation.title": "app.settings.registries.remove-title",
+      "actions.rest[4].errorMessage": "app.settings.registries.remove-failed",
+      "actions.rest[4].successMessage": "app.settings.registries.removed",
+      "actions.rest[5].confirmation.message": "app.settings.registries.remove-message-unread",
+      "actions.rest[5].confirmation.okLabel": "app.settings.registries.remove-ok",
+      "actions.rest[5].confirmation.title": "app.settings.registries.remove-title",
+      "actions.rest[5].errorMessage": "app.settings.registries.remove-failed",
+      "actions.rest[5].successMessage": "app.settings.registries.removed",
+      "columns[0].title": "app.settings.registries.column-registry",
+      "columns[1].title": "app.settings.registries.column-source",
+      "columns[2].title": "app.settings.registries.column-url",
+      "columns[3].title": "app.settings.registries.column-type",
+      "columns[4].title": "app.settings.registries.column-listed",
+      "columns[5].title": "app.settings.registries.column-index-dated",
+      "columns[6].title": "app.settings.registries.column-last-fetch",
+      "columns[7].title": "app.settings.registries.column-fetched",
+      "columns[8].title": "app.settings.registries.column-enabled",
+      "emptyText": "app.settings.registries.empty",
+      "rowActions[0].label": "app.settings.registries.turn-off",
+      "rowActions[1].label": "app.settings.registries.turn-on",
+      "rowActions[2].label": "app.settings.registries.remove",
+      "rowActions[3].label": "app.settings.registries.remove",
+      "rowActions[4].label": "app.settings.registries.remove",
+      "rowActions[5].label": "app.settings.registries.remove"
+    },
     "Table/settings-users": {
       "columns[0].title": "app.settings.users-columns.user",
       "columns[1].title": "app.settings.users-columns.groups",
@@ -257,7 +423,8 @@
     },
     "Tabs/settings-tabs": {
       "items[0].label": "app.settings.tabs.users",
-      "items[1].label": "app.settings.tabs.platform"
+      "items[1].label": "app.settings.tabs.platform",
+      "items[2].label": "app.settings.tabs.marketplace"
     },
     "ThemePreview/settings-theme-preview": {
       "body": "app.settings.theme-preview.body",

@@ -67,6 +67,21 @@ rules:
     - patch
     - delete
   - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - registryprobes
+    verbs:
+    - create
+    - patch
+  - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - marketplaceregistries
+    verbs:
+    - create
+    - patch
+    - delete
+  - apiGroups:
     - observability.krateo.io
     resources:
     - incidentapplies
