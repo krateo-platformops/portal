@@ -169,6 +169,13 @@
       "extra": "app.dashboard.capacity.extra",
       "title": "app.dashboard.capacity.title"
     },
+    "Card/dashboard-fc-card": {
+      "extra": [
+        "app.dashboard.fc.badge-creating",
+        "app.dashboard.fc.badge-not-ready",
+        "app.dashboard.fc.badge-ready"
+      ]
+    },
     "Card/dashboard-guide-card": {
       "extra": [
         "app.dashboard.guide.progress",
