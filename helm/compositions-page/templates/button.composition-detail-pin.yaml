@@ -21,7 +21,7 @@ spec:
   widgetData:
     label: Pin to dashboard
     icon: fa-thumbtack
-    type: text
+    type: default
     size: middle
     tooltip: ""
     disabled: true
