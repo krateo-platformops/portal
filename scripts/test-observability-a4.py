@@ -174,7 +174,7 @@ CARD_MAP = {'failed': 'red', 'degraded': 'orange', 'drift': 'orange', 'paused': 
 
 def check_page(c, on):
     f = []
-    expect(f, 'the page', static_items(c, 'Flex', 'page-observability'), ['observability-page-header', 'obs-toolbar', 'obs-active-search', 'obs-main'])
+    expect(f, 'the page', static_items(c, 'Flex', 'page-observability'), ['observability-page-header', 'obs-toolbar', 'obs-active-search', 'obs-health-strip', 'obs-main'])
     bar = c.get('Row', 'obs-toolbar')['spec']['widgetData']
     expect(f, 'the toolbar: the range left, the search in a quarter, stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']],
@@ -845,6 +845,54 @@ def check_state_tiles(c, on):
     return f
 
 
+def check_health_strip_and_drift(c, on):
+    """The health strip's four tiles read `health` from the RESTActions the page already calls, and the Components list shows
+    Declared vs Running with a Drift verdict (pin matched by name; no pin or no tag is unknown, never in sync)."""
+    f = []
+    expect(f, 'the strip: four tiles, a quarter each', [(i['resourceRefId'], i['size']) for i in c.get('Row', 'obs-health-strip')['spec']['widgetData']['items']],
+           [('obs-health-components', 6), ('obs-health-compositions', 6), ('obs-health-errors', 6), ('obs-health-availability', 6)])
+    pins = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74'}, {'name': 'frontend', 'version': 'v1.8.0'}, {'name': 'core-provider', 'version': '0.43.2'}]}}
+    deps = {'items': [dep('snowplow', 2, 2, 'ghcr.io/krateoplatformops/snowplow:v1.12.74'), dep('frontend', 1, 0, 'ghcr.io/krateoplatformops/frontend:1.8.1'),
+                      dep('core-provider', 1, 1, 'ghcr.io/krateoplatformops/core-provider@sha256:abc'), dep('chart-inspector', 1, 1, 'ghcr.io/krateoplatformops/ci:0.6.0')]}
+    # the claim is found through its CompositionDefinition (the served version changes with every installer release): `cd` names it, `installer` is read there
+    cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
+    out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'cd': cd, 'installer': pins})[2]
+    expect(f, 'drift verdicts: in sync (v stripped), drift, no tag (digest), no pin',
+           {r['name']: (r['declared'], r['running'], r['drift']) for r in out['rows']},
+           {'frontend': ('1.8.0', '1.8.1', 'drift'), 'snowplow': ('1.12.74', '1.12.74', 'sync'),
+            'core-provider': ('0.43.2', '', 'unknown'), 'chart-inspector': ('', '0.6.0', 'unknown')})
+    h = out['health']
+    expect(f, 'components tile: ready of the running, red when one is not', (h['value'], h['detail'], h['color'], h['highlight'], h['route']),
+           ('3 / 4', 'frontend is not ready', 'red', True, '/observability?componentStatus=notready&tab=Components'))
+    tbl = wd(c, 'Table', 'obs-components', out)
+    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']], ['name', 'ready', 'declared', 'running', 'drift'])
+    cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
+    expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
+           (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
+    expect(f, 'the link column: one Open action, navigating to the component', ([a['actionId'] for a in tbl['rowActions']], tbl['actions']['navigate'][0]['path']),
+           (['open-component'], '/observability/components/${name}'))
+    ok = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': {'items': [dep('a', 1, 1)]}})[2]['health']
+    expect(f, 'all ready: neutral and plain', (ok['value'], ok['color'], ok['highlight']), ('1 / 1', '', False))
+    bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {})[2]['health']
+    expect(f, 'unread components: orange, never 0 / 0', (bad['value'], bad['color'], bad['highlight']), ('', 'orange', True))
+    r = recon_out(on)[2]['health']
+    expect(f, 'compositions tile: needing attention of all, opening that state', (r['value'], r['route'], r['color']), ('3', '/observability?status=attention&tab=Reconciliation', 'red'))
+    rb = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]['health']
+    expect(f, 'unread compositions: orange, no figure', (rb['value'], rb['color']), ('', 'orange'))
+    e = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {'range': '1h'}, {'digest': ch([{'service': 'snowplow', 'msg': 'x', 'occurrences': '9', 'last_ts': '2026-11-10T13:00:00Z'}]),
+                                                                                   'tot': ch([{'total': '9', 'distinct_problems': '1'}])})[2]['health']
+    expect(f, 'errors tile: the count in the window, the top service, red', (e['value'], e['titleParams'], e['detailParams'], e['color']), ('9', {'range': '1 h'}, {'service': 'snowplow'}, 'red'))
+    z = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {}, {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})[2]['health']
+    expect(f, 'no errors: neutral', (z['value'], z['color'], z['highlight']), ('0', '', False))
+    eb = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {}, {})[2]['health']
+    expect(f, 'unread errors: orange, never 0', (eb['value'], eb['color']), ('', 'orange'))
+    for t in ('components', 'compositions', 'errors', 'availability'):
+        tpl = c.get('Listy', f'obs-health-{t}')['spec']['widgetData']['itemTemplate']
+        expect(f, f'{t} tile is a statistic that navigates and colours from its data', (tpl['rowVariant'], tpl['navigateTo'], tpl['color']), ('statistic', '{route}', {'value': '{color}'}))
+
+    return f
+
+
 def check_surface_states(c, docs):
     """A failed or missing read on the SLOs tab, the component page and the trace page says what happened, by class (never the backend's
     words), with Retry (that surface's own RESTAction), a way back, Incidents and Ask Agentiko; a healthy read says nothing."""
@@ -900,7 +948,7 @@ def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slos-state', 'obs-slo-desc', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
+           ['obs-slos-state', 'obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
             'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}
@@ -1268,6 +1316,7 @@ def main():
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
+        ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
         ('A failed read draws no filter chips and no view switch', lambda: check_failed_read_draws_no_filters(c, on)),
         ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),

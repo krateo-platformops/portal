@@ -2,6 +2,35 @@
   "keyPrefix": "app.observability.",
   "renders": [
     {
+      "emitted": {
+        "RESTAction/obs-components": [
+          "app.observability.health.components-not-ready",
+          "app.observability.health.components-ok",
+          "app.observability.health.components-title",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-error-log-digest": [
+          "app.observability.health.errors-none",
+          "app.observability.health.errors-title",
+          "app.observability.health.errors-top",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-reconciliation": [
+          "app.observability.health.compositions-detail",
+          "app.observability.health.compositions-title",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-slo": [
+          "app.observability.health.availability-detail",
+          "app.observability.health.availability-none",
+          "app.observability.health.availability-title",
+          "app.observability.health.unread"
+        ],
+        "Table/obs-components dataSource": [
+          "app.observability.drift.drift",
+          "app.observability.drift.sync"
+        ]
+      },
       "fields": {
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
@@ -277,6 +306,9 @@
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
+        "Paragraph/obs-slo-no-console": {
+          "text": "app.observability.slo.no-console"
+        },
         "Paragraph/obs-slo-trend-note": {
           "text": "app.observability.slo.trend-note"
         },
@@ -381,7 +413,10 @@
         "Table/obs-components": {
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
-          "columns[2].title": "app.observability.columns.image"
+          "columns[2].title": "app.observability.columns.declared",
+          "columns[3].title": "app.observability.columns.running",
+          "columns[4].title": "app.observability.columns.drift",
+          "rowActions[0].label": "app.observability.components.open"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
@@ -423,6 +458,35 @@
       "set": {}
     },
     {
+      "emitted": {
+        "RESTAction/obs-components": [
+          "app.observability.health.components-not-ready",
+          "app.observability.health.components-ok",
+          "app.observability.health.components-title",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-error-log-digest": [
+          "app.observability.health.errors-none",
+          "app.observability.health.errors-title",
+          "app.observability.health.errors-top",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-reconciliation": [
+          "app.observability.health.compositions-detail",
+          "app.observability.health.compositions-title",
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-slo": [
+          "app.observability.health.availability-detail",
+          "app.observability.health.availability-none",
+          "app.observability.health.availability-title",
+          "app.observability.health.unread"
+        ],
+        "Table/obs-components dataSource": [
+          "app.observability.drift.drift",
+          "app.observability.drift.sync"
+        ]
+      },
       "fields": {
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
@@ -985,7 +1049,10 @@
         "Table/obs-components": {
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
-          "columns[2].title": "app.observability.columns.image"
+          "columns[2].title": "app.observability.columns.declared",
+          "columns[3].title": "app.observability.columns.running",
+          "columns[4].title": "app.observability.columns.drift",
+          "rowActions[0].label": "app.observability.components.open"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
