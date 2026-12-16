@@ -525,11 +525,11 @@ def check_cluster_filter_and_chips():
 def check_cluster_notice():
     f = []
     off = fleet()
-    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': ''})
+    expect(f, 'no cluster picked: no warning', off['clusterNotice'], {'show': False, 'title': '', 'description': '', 'href': ''})
     expect(f, 'a Healthy cluster picked: no warning', fleet({'cluster': 'prod-eu'})['clusterNotice']['show'], False)
     one = fleet({'status': 'all', 'cluster': 'prod-us'})['clusterNotice']
     expect(f, 'a Down cluster picked: frame 10\'s words', one,
-           {'show': True, 'title': 'Filtered to prod-us, which is Down',
+           {'show': True, 'href': '/clusters/team-a/prod-us', 'title': 'Filtered to prod-us, which is Down',
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
@@ -540,6 +540,10 @@ def check_cluster_notice():
     alert = w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))
     expect(f, 'the Alert is a warning with the computed words', (alert['type'], alert['title'], alert['description']),
            ('warning', 'Filtered to prod-us, which is Down', 'Statuses below were copied before the cluster went down and may be out of date.'))
+    expect(f, 'the Alert carries View cluster, to the Down cluster\'s page', (alert['actions'], w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}))['actions']['navigate'][0]['path']),
+           ([{'resourceRefId': 'open-cluster'}], '/clusters/team-a/prod-us'))
+    expect(f, 'a Down and a Healthy picked: the link is to the Down one', mixed['href'], '/clusters/team-a/prod-us')
+    expect(f, 'no Down cluster picked: no button', w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-eu'}))['actions'], [])
     group = w('Flex', 'compositions-scope-group', fleet())
     expect(f, 'the toolbar group carries the Cluster chips after the scope', items(group),
            ['compositions-scope-label', 'compositions-scope-chips', 'compositions-cluster-label', 'compositions-cluster-chips'])
