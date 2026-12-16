@@ -309,8 +309,8 @@ def main():
     check('the head, ready and all healthy: the count line alone', heads({'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}), ['status-evidence'])
     check('control: ready but the resources were not counted keeps the headline (the card must say something)', heads({'rollout': {'phase': 'ready', 'resources': None}}), ['rollout-headline'])
     check('control: converging keeps the headline and drops the evidence line (the count is said once, in the headline)', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-no-signal'])
-    check('control: a failed last change (Ready but Synced failing) keeps the headline that says it',
-          heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
+    check('a failed last change (Ready but Synced failing): the header pill says it, so the card starts with what it adds (the evidence line), not a second "failed" line',
+          heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['status-evidence', 'status-no-signal'])
     # THE SLOT: a Ready composition that is simply fine is one sentence under the header with no card; anything else is the card.
     slot = program(docs, 'Flex', 'composition-detail-status-slot', 'items')
     sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in expand(d, run(slot, d))]  # noqa: E731
@@ -324,8 +324,8 @@ def main():
     check('control: a failed read never claims health: the card', sl(dict(fine, readFailed='failed')), ['card-composition-detail-status'])
     stg = lambda d: 'rollout-stages' in ids(items, d)  # noqa: E731
     check('card: stages only while something is under way or failed (not for a Ready composition)',
-          (stg(dict(base, rollout={'phase': 'ready'})), stg(dict(base, rollout={'phase': 'converging'})), stg(dict(base, rollout={'phase': 'failed'})), stg(dict(base, rollout={'phase': 'installing'}))), (False, True, True, True))
-    check('control: a Ready composition whose last change failed keeps its stages', stg(dict(base, rollout={'phase': 'ready', 'syncFailed': True})), True)
+          (stg(dict(base, rollout={'phase': 'ready'})), stg(dict(base, rollout={'phase': 'converging', 'stages': [{'state': 'done'}, {'state': 'current'}]})), stg(dict(base, rollout={'phase': 'failed'})), stg(dict(base, rollout={'phase': 'installing', 'stages': [{'state': 'current'}]}))), (False, True, True, True))
+    check('stages that are all done say nothing: a Ready composition whose last change failed shows none (the pill and the message say it)', stg(dict(base, rollout={'phase': 'ready', 'syncFailed': True, 'stages': [{'state': 'done'}, {'state': 'done'}]})), False)
     check('the block, ready, every resource evaluated: no no-signal note', 'composition-detail-status-no-signal' in [i['resourceRefId'] for i in run(flex, dict(ready10, noReadinessCount=0, healthyCount=10))], False)
     check('the block, converging with counts: no evidence line (the headline says the count)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], False)
     check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)
