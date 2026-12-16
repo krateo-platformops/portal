@@ -40,6 +40,9 @@ spec:
         labelKey: app.reviews.open-pr.label
         type: primary
         visibleWhenKey: canDecide
+        disabledWhenKey: targetBlocked
+        disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Ask Agentiko to review it, or reject it.
+        disabledReasonKey: app.reviews.open-pr.blocked-target
       - actionId: reject
         label: Reject
         labelKey: app.reviews.reject.label

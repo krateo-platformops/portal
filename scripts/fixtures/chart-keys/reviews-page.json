@@ -36,6 +36,7 @@
       "app.reviews.stats.decided-30d",
       "app.reviews.stats.decided-7d",
       "app.reviews.stats.last-run",
+      "app.reviews.stats.last-run-detail",
       "app.reviews.stats.merged",
       "app.reviews.stats.new-today",
       "app.reviews.stats.no-change",
@@ -312,6 +313,7 @@
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
       "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
       "itemTemplate.cardCta": "app.reviews.card.cta",
+      "itemTemplate.rowActions[0].disabledReason": "app.reviews.open-pr.blocked-target",
       "itemTemplate.rowActions[0].label": "app.reviews.open-pr.label",
       "itemTemplate.rowActions[1].label": "app.reviews.reject.label"
     },

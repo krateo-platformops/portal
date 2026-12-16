@@ -51,7 +51,7 @@ spec:
     axis:
       "y":
         tickCount: 5
-        title: change requests
+        title: events
         titleKey: app.reviews.trend.axis
     data: []
   widgetDataTemplate:

@@ -156,7 +156,7 @@ spec:
                 valueParams: { state: $tc.state, message: ($tc.message // ""), reason: ($tc.reason // "") } },
               { label: "Model says", labelKey: "app.reviews.fact-model-says.label",
                 value: (($p.spec.confidence // "—") + " (unverified)"),
-                valueKey: "app.reviews.fact-model-says.value", valueParams: { confidence: ($p.spec.confidence // "—") } },
+                valueKey: "app.reviews.fact-model-says.value", valueParams: { confidence: ($p.spec.confidence // "—"), level: (($p.spec.confidence // "") | tostring | ascii_downcase) } },
               { label: "Produced by", labelKey: "app.reviews.fact-produced-by.label",
                 value: (($p.spec.producedBy.runRef // "—") + (if ($p.spec.producedBy.agent // "") != "" then " · " + $p.spec.producedBy.agent else "" end)),
                 valueKey: "app.reviews.fact-produced-by.value",

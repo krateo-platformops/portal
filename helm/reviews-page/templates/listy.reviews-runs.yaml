@@ -36,7 +36,7 @@ spec:
       subPrimaryTextKeyField: captionKey
       subPrimaryTextParamsField: captionParams
       navigateTo: '/reviews/runs/{name}'
-      ellipsis: true
+      ellipsis: false
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

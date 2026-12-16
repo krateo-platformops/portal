@@ -510,7 +510,7 @@ def check_run_review_now(chart):
     expect(f, 'header actions', [i['resourceRefId'] for i in w['reviews-header-actions']['items']],
            ['reviews-ask-agentiko', 'reviews-run-now'])
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'valueKey': 'app.reviews.run-phase.completed', 'detail': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'valueKey': 'app.reviews.run-phase.completed', 'detail': 'rr-20260929-1933 · 2026-09-29 19:33 UTC', 'detailKey': 'app.reviews.stats.last-run-detail', 'detailParams': {'name': 'rr-20260929-1933', 'when': '{moment:2026-09-29T19:33:39Z}'}, 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
     rs_out = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB), {})
     ws = resolve_widgets(chart, 'review-run-state', rs_out, {}, 'run-now-state')
@@ -931,6 +931,20 @@ def check_decisions(chart):
            ('cannot be opened from this proposal' in out_inv['targetAlert'], 'Correct it in the change request dialog' in out_inv['targetAlert']), (True, False))
     _, w_ok2, _ = actions_for(chart, detail_responses(ex['name']), ex)
     expect(f, 'a valid target: enabled', w_ok2['review-proposal-open-pr']['disabled'], False)
+    mp = {p['label']: p for p in out_inv['facts']}['Model says']
+    expect(f, 'the model\'s confidence word is a select value, lower-cased, with the raw word beside it', (mp['valueKey'], mp['valueParams']), ('app.reviews.fact-model-says.value', {'confidence': mp['valueParams']['confidence'], 'level': mp['valueParams']['confidence'].lower()}))
+    # The same rule on the platform review list: the card's Open change request is disabled for an invalid target, with the reason.
+    first_row = resolved(chart, 'platform-reviews', list_responses(), {})['rows'][0]['name']
+    lst_inv = [copy.deepcopy(p) for p in PROPOSALS]
+    pick_i = [i for i, p in enumerate(lst_inv) if p['metadata']['name'] == first_row][0]
+    lst_inv[pick_i].setdefault('status', {})['conditions'] = [{'type': 'TargetResolved', 'status': 'False', 'reason': 'InvalidRepo', 'message': 'x'}]
+    o_lst = resolved(chart, 'platform-reviews', list_responses(proposals={'items': lst_inv}), {})
+    flags = {r['name']: r['targetBlocked'] for r in o_lst['rows']}
+    blocked = [r['name'] for r in o_lst['rows'] if r['targetBlocked'] == 'true']
+    expect(f, 'list: only the invalid-target proposal is blocked', (blocked, sorted(set(r['targetBlocked'] for r in o_lst['rows']))), ([first_row], ['false', 'true']))
+    act = [a2 for a2 in chart.get('Listy', 'reviews-cards')['spec']['widgetData']['itemTemplate']['rowActions'] if a2['actionId'] == 'open-pr'][0]
+    expect(f, 'list: the card action reads the flag and says why', (act['disabledWhenKey'], act['disabledReasonKey']), ('targetBlocked', 'app.reviews.open-pr.blocked-target'))
+    expect(f, 'earlier proposals say how long ago, as the list does', 'format:"ago"' in chart.get('Table', 'review-proposal-earlier-table')['spec']['widgetDataTemplate'][0]['expression'].replace(' ', ''), True)
     expect(f, 'Reject says it is final', 'cannot be reopened' in chart.get('Paragraph', 'review-reject-intro')['spec']['widgetData']['text'], True)
     wdrawer = resolve_widgets(chart, 'review-proposal', out_for_drawer := resolved(chart, 'review-proposal', detail_responses(ex['name']), ex), ex, 'open-pr-drawer')
     expect(f, 'Open change request drawer previews the change it will commit', [i['resourceRefId'] for i in wdrawer['review-open-pr']['items']][:4],
@@ -1112,7 +1126,7 @@ def check_overview_figures(chart):
     expect(f, 'the five figures, no confidence (Q3)', [(t['title'], t['value'], re.sub(r'\{age:[^}]*\}', '{age}', t['detail']), t['tone']) for t in w['reviews-stats']['dataSource']], [
         ('Waiting for a decision', '6', 'oldest waiting: {age}', 'Proposed'), ('Change request open', '1', 'waiting for its merge', 'PrOpen'),
         ('Merged', '1', 'decided in the last 7 days', 'Merged'), ('Rejected', '1', 'decided in the last 7 days', 'Rejected'),
-        ('Last run (all kinds)', 'Completed', 'rr-20260929-1933 · 19:33 UTC', 'Completed')])
+        ('Last run (all kinds)', 'Completed', 'rr-20260929-1933 · 2026-09-29 19:33 UTC', 'Completed')])
     tpl = w['reviews-stats']['itemTemplate']
     cmap = w['reviews-cards']['itemTemplate']['color']['map']
     expect(f, 'statistic tiles', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText']),
@@ -1333,7 +1347,7 @@ def check_overview_trend_and_charts(chart):
         lc = w['reviews-trend']
         expect(f, f'{rng}: the chart', (lc['xTimeUnit'], lc['xField'], lc['yField'], lc['colorField'], len(lc['data'])), (unit, 't', 'v', 'series', 3 * n))
         expect(f, f'{rng}: a bar chart', chart.get('BarChart', 'reviews-trend')['kind'], 'BarChart')
-        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='change requests',
+        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='events',
                              colors={'Proposed': CARD_COLOURS['Proposed'], 'Decided': 'blue', 'Runs failed': RUN_COLOURS['Failed']},
                              resolve_rows=lambda rows, o=o, rng=rng: tbi.resolved_widget(chart, 'BarChart', 'reviews-trend', dict(o, trend=rows), {'range': rng},
                                                                                        f'BarChart reviews-trend ({rng}, counts)')['spec']['widgetData'])

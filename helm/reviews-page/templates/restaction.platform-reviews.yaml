@@ -187,6 +187,8 @@ spec:
             {{/* The card's line: the finding, how long ago it was proposed (the browser writes the age: {ago:}),
                  how many evidence sources it rests on, a check that did not pass, what it replaces. */}}
             evidenceCount: ((.spec.evidence // []) | length),
+            {{/* "true" only for a target that is not an owner/name repository: Open change request is then disabled on the card, as on the proposal's page. */}}
+            targetBlocked: (if (rv_target | .state) == "invalid" then "true" else "false" end),
             checkText: (rv_pills($served; $kinds) | map(.type) | join(" · ")),
             body: ([ (if (.spec.subject // "") != "" then .spec.subject else empty end),
                      (if (.metadata.creationTimestamp // "") != "" then "proposed {ago:" + .metadata.creationTimestamp + "}" else empty end),
@@ -256,7 +258,8 @@ spec:
                else ($last.status.phase // "Pending") as $lp
                  | { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: $lp,
                      valueKey: ($lp | rv_run_phase_key),
-                     detail: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when | .[11:])), tone: $lp, route: ("/reviews/runs/" + $last.metadata.name) } end) ]
+                     detail: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when)), detailKey: "app.reviews.stats.last-run-detail",
+                     detailParams: { name: $last.metadata.name, when: (if ($last.status.startedAt // "") == "" then "—" else "{moment:" + ($last.status.startedAt | rv_ts) + "}" end) }, tone: $lp, route: ("/reviews/runs/" + $last.metadata.name) } end) ]
     # Colour marks an exception (portal.tileDefs): a last run that Failed (red) or PartiallyCompleted
     # (orange) is highlighted. A proposal waiting, a change request open, merged or rejected is work,
     # not a fault, so those four are neutral, as are a run Completed, Running or Pending and no run.
@@ -373,7 +376,7 @@ spec:
                        phaseKey: ($ph | rv_run_phase_key),
                        started: (.status.startedAt // "" | rv_ts // ""),
                        took: rv_dur(.status.startedAt; .status.finishedAt),
-                       result: (if $ph == "Failed" then (.status.error // "failed, no error recorded")
+                       result: (if $ph == "Failed" then ((.status.error // "failed, no error recorded") | tostring | if length > 240 then .[0:239] + "…" else . end)
                                 elif $ph == "Running" or $ph == "Pending" then "in progress"
                                 else (((.status.proposals.created // 0) | tostring) + " proposed"
                                       + (if (.status.proposals.superseded // 0) > 0 then " · " + (.status.proposals.superseded | tostring) + " superseded" else "" end)
