@@ -1,0 +1,25 @@
+{{/* /blueprints when the list could not be read (BP-1): one plain sentence naming the class of the failure (denied, unreachable, unexpected),
+     never the backend's text and never "no blueprints". The class is blueprints-list-state's `cause`. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-refused-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  apiRef:
+    name: blueprints-list-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: The blueprints could not be read
+    titleKey: app.blueprints.refused.title
+    subTitle: Something unexpected went wrong. Try again, and ask an administrator if it keeps happening.
+    subTitleKey: app.blueprints.refused.unexpected
+  widgetDataTemplate:
+    - forPath: subTitleKey
+      expression: '${ if .cause == "denied" then "app.blueprints.refused.denied" elif .cause == "unreachable" then "app.blueprints.refused.unreachable" else "app.blueprints.refused.unexpected" end }'
+  resourcesRefs:
+    items: []
