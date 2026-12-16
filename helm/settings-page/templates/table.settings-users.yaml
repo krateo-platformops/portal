@@ -112,11 +112,11 @@ spec:
     - valueKey: person
       title: User
       titleKey: app.settings.users-columns.user
-      minWidth: 150
+      minWidth: 160
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      minWidth: 110
+      minWidth: 100
     - valueKey: signin
       title: Sign-in
       titleKey: app.settings.users-columns.signin
@@ -124,11 +124,11 @@ spec:
     - valueKey: lastSignin
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
-      minWidth: 90
+      minWidth: 80
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
-      minWidth: 70
+      minWidth: 80
     dataSource: []
     actions:
       navigate:
