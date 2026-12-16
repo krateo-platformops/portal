@@ -270,7 +270,7 @@ def check_detail_page():
     expect(f, 'open first, newest first; # among this alert\'s incidents only',
            [(r['number']['stringValue'], r['name']['stringValue'], r['state']['stringValue']) for r in rows],
            [('3', 'cert-3', 'Analyzing'), ('2', 'cert-2', 'Open'), ('1', 'cert-1', 'Resolved')])
-    expect(f, 'started: the browser\'s age', (rows[0]['started']['stringValue'], rows[0]['started']['format']), ('2026-11-25T17:58:02Z', 'ago'))
+    expect(f, 'started: a date (a table is compared and sorted)', (rows[0]['started']['stringValue'], rows[0]['started']['format']), ('2026-11-25T17:58:02Z', 'moment'))
     expect(f, 'the root cause whole (one line in the table, the full text on hover), or why there is none',
            ([r['cause']['stringValue'] for r in rows], table['fitContent']), (['analyzing', 'a long root cause ' * 20, 'old cause'], True))
     expect(f, 'a row opens its incident', table['rowNavigateTo'], '/incidents/{namespace}/{name}')
