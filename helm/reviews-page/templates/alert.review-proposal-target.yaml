@@ -12,13 +12,19 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Proposal
-    type: info
+    title: The proposed repository needs attention
+    description: A change request may not be possible from this proposal.
+    type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.targetAlert // "") | test("not an owner/name") then "Target invalid" else "Target unverified" end }'
-    - forPath: description
-      expression: '${ .targetAlert // "" }'
+    {{/* The sentence is named by catalog key (the title too), with the repository and the resolver's message as params; the
+         literals beside the keys are a finished sentence true for both states, shown where a frontend has no entry for the key. platform-reviews returns the English
+         sentence (.targetAlert) for its other readers. */}}
+    - forPath: titleKey
+      expression: '${ if .targetAlertState == "invalid" then "app.reviews.target-invalid.title" else "app.reviews.target-unverified.title" end }'
+    - forPath: descriptionKey
+      expression: '${ if .targetAlertState == "invalid" then "app.reviews.target-invalid.body" else "app.reviews.target-unverified.body" end }'
+    - forPath: descriptionParams
+      expression: '${ .targetAlertParams // {} }'
   resourcesRefs:
     items: []
