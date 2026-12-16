@@ -13,6 +13,13 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request cancels the checks still running or queued for its older commit, and ONLY those: the group is
+# per workflow and per PR number. Every other event (the merge queue, main, a tag, a schedule, a manual run) gets a group of its
+# own, keyed by the run, so it never shares one with a PR and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -61,6 +68,22 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+
+  # A Flex a PageHeader mounts that holds buttons or dropdowns must set `wrap: true`: without it the row cannot wrap, and at 390px
+  # it runs off the left edge and cuts its first button. scripts/lint-header-actions-wrap.py renders every chart in every flag state.
+  header-actions-wrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Header action rows wrap
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-header-actions-wrap.py
 
   # Every catalog key a page chart pins (scripts/fixtures/chart-keys) is in en.json AND it.json of the frontend release the chart
   # declares as its floor (requires-frontend), read AT THAT TAG. The other lints let a missing plain `<field>Key` fall back to its
@@ -1324,6 +1347,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
+      - name: Shell docs links and licence access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-shell-docs-licence.py
+
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
       - name: forPath parents exist
@@ -1529,6 +1559,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-audit-copy.py
+
+      # The actions on the agent page (AGT-2): Edit, Duplicate and Delete drawn from the caller's own access reviews,
+      # the typed-name delete naming who delegates to the agent, and the one agent form in its edit and duplicate modes.
+      - name: Agent page actions, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agent-actions.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
@@ -1769,12 +1807,15 @@ jobs:
 
       # The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them
       # (ALR-1): each access review is the request its control makes, the flags are off only on an explicit no, and Delete's
-      # confirmation carries the number of incidents that stay. Runs the chart's own jq.
-      - name: Alert page controls follow the caller's access, over the chart's own jq
+      # confirmation carries the number of incidents that stay (ALR-1); the /alerts empty state offers New alert and Ask Agentiko, and New
+      # alert is disabled with a reason when the caller may create in no namespace (ALR-2). Runs the chart's own jq.
+      - name: Alert page controls and empty state follow the caller's access, over the chart's own jq
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
+          python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-list-keys.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
@@ -2042,6 +2083,7 @@ jobs:
       - lint
       - keyextras
       - chart-keys-floor
+      - header-actions-wrap
       - blueprints-contract
       - values-schema
       - dashboard-guide

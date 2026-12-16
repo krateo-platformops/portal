@@ -68,6 +68,11 @@ DATA_DRIVEN = {
 # Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
 # ClusterRole. An action on one of them with a computed namespace makes the derivation fail.
 NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
+# Writes whose right another chart already grants to the same group, where the thing they act on lives. Not rendered here.
+# (where, group, resource) -> the chart and file that grants it.
+GRANTED_ELSEWHERE = {
+    ('reviews-page/reviews-run-now', 'batch', 'jobs'): 'nightly-review chart (krateo-platformops/nightly-review, helm/nightly-review/templates/rbac.yaml, Role <name>-run-now, in its own namespace)',
+}
 # Namespaces whose writes belong to someone else's per-person grant (the dashboard layout ConfigMap of the caller).
 EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned outside these charts'}
 # A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
@@ -146,6 +151,8 @@ def derive(repo=ar.REPO):
     nswrites, excluded = {}, []
 
     def add(group, res, verb, name, where, ns=None):
+        if (where, group, res) in GRANTED_ELSEWHERE:
+            return
         if ns in EXCLUDED_NAMESPACES:
             excluded.append((where, ns))
             return

@@ -42,12 +42,6 @@ rules:
     verbs:
     - create
   - apiGroups:
-    - batch
-    resources:
-    - jobs
-    verbs:
-    - create
-  - apiGroups:
     - composition.krateo.io
     resources:
     - '*'
@@ -70,6 +64,8 @@ rules:
     - agents
     verbs:
     - create
+    - patch
+    - delete
   - apiGroups:
     - marketplace.krateo.io
     resources:
