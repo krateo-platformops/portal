@@ -56,6 +56,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  {{/* ?copyOf=<namespace>/<name> (Duplicate) reaches every widget on the page as an extra. */}}
+  keyExtras: [copyOf]
   widgetData:
     allowCopy: true
     markdown: |

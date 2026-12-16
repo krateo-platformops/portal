@@ -176,6 +176,60 @@ spec:
             wanted: (.spec.replicas // 1),
             status: (.status // {}),
             containers: [ (.spec.template.spec.containers // [])[] | { name: .name, image: .image, env: (.env // []) } ] } ]
+  {{/* The caller's own patch grant on THIS agent, asked of the apiserver as the caller (a
+       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
+       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
+       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+  - name: mayPatch
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+    verb: POST
+    headers:
+      - 'Content-Type: application/json'
+      - 'Accept: application/json'
+    continueOnError: true
+    errorKey: mayPatchError
+    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
+    filter: >
+      {allowed: (.mayPatch.status.allowed == true), evaluated: ((.mayPatch.status // null) != null)}
+  {{/* The caller's own delete grant on THIS agent, asked of the apiserver as the caller (a
+       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
+       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
+       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+  - name: mayDelete
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+    verb: POST
+    headers:
+      - 'Content-Type: application/json'
+      - 'Accept: application/json'
+    continueOnError: true
+    errorKey: mayDeleteError
+    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
+    filter: >
+      {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+  {{/* The caller's own create grant on THIS agent, asked of the apiserver as the caller (a
+       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
+       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
+       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+  - name: mayCreate
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+    verb: POST
+    headers:
+      - 'Content-Type: application/json'
+      - 'Accept: application/json'
+    continueOnError: true
+    errorKey: mayCreateError
+    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "create", namespace: .namespace}}} | tojson }'
+    filter: >
+      {allowed: (.mayCreate.status.allowed == true), evaluated: ((.mayCreate.status // null) != null)}
   {{/* LITERAL block (|-), not folded (>-). A folded scalar joins consecutive lines with a space, which */}}
   {{/* would splice every `#` comment below into the jq that follows it and comment that jq out. jq */}}
   {{/* itself does not care about newlines, so the literal form parses identically and lets the */}}
@@ -244,6 +298,10 @@ spec:
     | ( ($md.name // "") != "" ) as $found
     | ( $md.name // $rn ) as $an
     | ( $md.namespace // $rns ) as $ans
+    # A write is drawn disabled only when the review RAN and said no; an unevaluated review leaves the control
+    # enabled and the apiserver decides.
+    | ( def denied($m): ($m // {}) as $x | (($x.evaluated // false) and (($x.allowed // false) | not));
+        { edit: (denied(.mayPatch) | not), delete: (denied(.mayDelete) | not), duplicate: (denied(.mayCreate) | not) } ) as $can
     | ( $md.labels // {} ) as $lb
     | ( $md.annotations // {} ) as $ann
     | ( [ ($st.conditions // [])[] ] ) as $conds
@@ -668,5 +726,14 @@ spec:
           # rather than silently dropping the section — which would read as "this agent runs no pod".
           deployment: $found
         },
+        # What the actions on the page need. `can.*` is false only when the caller's own access review said no.
+        # `declarative` is false for a BYO agent, which has no model, tools or standing instructions to edit here.
+        can: ( $can + { declarative: ($d != null) } ),
+        # Agents that hand work to this one (tools[].type=Agent naming it): who loses a tool if it is deleted.
+        delegatedBy: ( [ $allAgents[]
+                         | . as $pa
+                         | select( ((($pa.metadata.name // "") != $an) or (($pa.metadata.namespace // "") != $ans))
+                                   and any((($pa.spec.declarative.tools // [])[]); .type == "Agent" and (.agent.name // "") == $an and ((.agent.namespace // $pa.metadata.namespace // "") == $ans)) )
+                         | { name: ($pa.metadata.name // ""), namespace: ($pa.metadata.namespace // "") } ] | sort_by(.name) ),
         manifestJson: ( $a | if ($md.name // "") != "" then ((del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) | tojson) else "" end )
       }
