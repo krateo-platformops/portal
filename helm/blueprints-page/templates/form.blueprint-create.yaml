@@ -141,6 +141,9 @@ spec:
     {{/* over schema defaults; __owner has no schema field so it stays unrendered. */}}
     - forPath: initialValues
       expression: '${ .initialValues }'
+    {{/* Cancel returns to where the person started (CMP-2): the page named by ?from, else the blueprints list. */}}
+    - forPath: buttonConfig.secondary.navigateTo
+      expression: '${ .cancelTo // "/blueprints" }'
   resourcesRefs:
     {{/* No static resourcesRefs: the create POST target is built per-blueprint in */}}
     {{/* resourcesRefsTemplate below, and the draft no longer writes anything (it lives in the */}}
