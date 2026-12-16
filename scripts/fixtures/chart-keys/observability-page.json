@@ -29,9 +29,7 @@
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
           "app.observability.health.components-title",
-          "app.observability.health.unread",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.health.unread"
         ],
         "RESTAction/obs-error-log-digest": [
           "app.observability.health.errors-none",
@@ -46,9 +44,7 @@
           "app.observability.tel-tile.services-matching",
           "app.observability.tel-tile.window",
           "app.observability.tel-tile.window-note",
-          "app.observability.tel-tile.window-range",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.tel-tile.window-range"
         ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
@@ -74,9 +70,7 @@
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
-          "app.observability.recon-tile.traces-unread",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.recon-tile.traces-unread"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -98,9 +92,7 @@
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
           "app.observability.traces-tile.users",
-          "app.observability.traces-tile.users-detail",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.traces-tile.users-detail"
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
@@ -370,8 +362,47 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "PieChart/obs-components-by-state": {
+          "legendLabels[0].label": "app.observability.components-chip.ready",
+          "legendLabels[1].label": "app.observability.components-chip.not-ready",
+          "legendLabels[2].label": "app.observability.components-chip.scaled"
+        },
+        "PieChart/obs-recon-by-state": {
+          "legendLabels[0].label": "app.observability.recon-chip.not-ready",
+          "legendLabels[1].label": "app.observability.recon-chip.degraded",
+          "legendLabels[2].label": "app.observability.recon-chip.drift",
+          "legendLabels[3].label": "app.observability.recon-chip.paused",
+          "legendLabels[4].label": "app.observability.recon-chip.unknown",
+          "legendLabels[5].label": "app.observability.recon-chip.pending",
+          "legendLabels[6].label": "app.observability.recon-chip.ready"
+        },
+        "PieChart/obs-traces-by-status": {
+          "legendLabels[0].label": "app.observability.traces-state-tag.error",
+          "legendLabels[1].label": "app.observability.traces-state-tag.ok",
+          "legendLabels[2].label": "app.observability.traces-state-tag.unset"
+        },
+        "Segmented/obs-components-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
+        },
+        "Segmented/obs-recon-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-tel-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-traces-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
         },
         "Table/component-detail-pods": {
           "columns[0].title": "app.observability.columns.pod",
@@ -475,9 +506,7 @@
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
           "app.observability.health.components-title",
-          "app.observability.health.unread",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.health.unread"
         ],
         "RESTAction/obs-error-log-digest": [
           "app.observability.health.errors-none",
@@ -492,9 +521,7 @@
           "app.observability.tel-tile.services-matching",
           "app.observability.tel-tile.window",
           "app.observability.tel-tile.window-note",
-          "app.observability.tel-tile.window-range",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.tel-tile.window-range"
         ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
@@ -520,9 +547,7 @@
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
-          "app.observability.recon-tile.traces-unread",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.recon-tile.traces-unread"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -544,9 +569,7 @@
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
           "app.observability.traces-tile.users",
-          "app.observability.traces-tile.users-detail",
-          "app.observability.view.full-list",
-          "app.observability.view.summary"
+          "app.observability.traces-tile.users-detail"
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
@@ -949,6 +972,25 @@
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
         },
+        "PieChart/obs-components-by-state": {
+          "legendLabels[0].label": "app.observability.components-chip.ready",
+          "legendLabels[1].label": "app.observability.components-chip.not-ready",
+          "legendLabels[2].label": "app.observability.components-chip.scaled"
+        },
+        "PieChart/obs-recon-by-state": {
+          "legendLabels[0].label": "app.observability.recon-chip.not-ready",
+          "legendLabels[1].label": "app.observability.recon-chip.degraded",
+          "legendLabels[2].label": "app.observability.recon-chip.drift",
+          "legendLabels[3].label": "app.observability.recon-chip.paused",
+          "legendLabels[4].label": "app.observability.recon-chip.unknown",
+          "legendLabels[5].label": "app.observability.recon-chip.pending",
+          "legendLabels[6].label": "app.observability.recon-chip.ready"
+        },
+        "PieChart/obs-traces-by-status": {
+          "legendLabels[0].label": "app.observability.traces-state-tag.error",
+          "legendLabels[1].label": "app.observability.traces-state-tag.ok",
+          "legendLabels[2].label": "app.observability.traces-state-tag.unset"
+        },
         "Result/obs-latency-controller-message": {
           "subTitle": [
             "app.observability.latency-controller.message-failed-denied",
@@ -963,8 +1005,28 @@
             "app.observability.latency-controller.title-untagged"
           ]
         },
+        "Segmented/obs-components-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
+        },
+        "Segmented/obs-recon-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-tel-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-traces-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
         },
         "Statistic/obs-perf-p50": {
           "title": "app.observability.perf.p50"

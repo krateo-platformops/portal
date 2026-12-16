@@ -21,6 +21,16 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: Ready
+      label: Ready
+      labelKey: app.observability.components-chip.ready
+    - value: Not ready
+      label: Not ready
+      labelKey: app.observability.components-chip.not-ready
+    - value: Scaled to zero
+      label: Scaled to zero
+      labelKey: app.observability.components-chip.scaled
     height: 180
     data: []
   widgetDataTemplate:

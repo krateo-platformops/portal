@@ -292,12 +292,10 @@ def check_recon_layout(c, on):
     card = wd(on, 'Card', 'obs-recon-list-card', out)
     expect(f, 'the list card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title'], card['titleVariant']),
-           (['obs-recon-state-chips', 'obs-recon-cards'], 'obs-recon-view-chips', 'Compositions', 'eyebrow'))
+           (['obs-recon-state-chips', 'obs-recon-cards'], 'obs-recon-view', 'Compositions', 'eyebrow'))
     _, _, tbl = recon_out(on, {'view': 'table'})
     expect(f, '?view=table: the full list', items(on, 'Card', 'obs-recon-list-card', tbl, {'view': 'table'}),
            ['obs-recon-state-chips', 'obs-recon-table'])
-    expect(f, 'the view chips', [(v['label'], v['active'], v['route']) for v in tbl['viewChips']],
-           [('Summary', False, '/observability?tab=Reconciliation'), ('Full list', True, '/observability?view=table&tab=Reconciliation')])
     expect(f, 'the side, with tracing', items(on, 'Flex', 'obs-recon-side', out),
            ['obs-recon-by-state-card', 'obs-throughput-card', 'obs-phases-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     _, _, off = recon_out(c, spans=None)
@@ -384,8 +382,8 @@ def check_recon_chips_and_search(c, on):
     _, _, q = recon_out(on, {'q': ' TEAM-B ', 'status': 'attention'})
     expect(f, 'the search: case-insensitive, trimmed, over the namespace too', (q['q'], [r['name'] for r in q['rows']]), ('TEAM-B', ['sick', 'drifted']))
     expect(f, 'the counts and figures follow it', (q['counts']['all'], [s['value'] for s in q['stats'][:4]]), (3, ['3', '0', '2', '1']))
-    expect(f, 'every route keeps it', (q['chips'][0]['route'], q['viewChips'][1]['route']),
-           ('/observability?q=TEAM-B&tab=Reconciliation', '/observability?status=attention&q=TEAM-B&view=table&tab=Reconciliation'))
+    expect(f, 'every route keeps it', (q['chips'][0]['route'], 'viewChips' in q),
+           ('/observability?q=TEAM-B&tab=Reconciliation', False))
     _, _, why = recon_out(on, {'q': 'values rejected'})
     expect(f, 'the search reads the reason', [r['name'] for r in why['rows']], ['drifted'])
     _, _, none = recon_out(on, {'q': 'zzz'})
@@ -525,14 +523,12 @@ def check_telemetry(c, on):
     card = wd(c, 'Card', 'obs-errors-card', out)
     expect(f, 'the list card: the error cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
-           (['obs-error-log-list'], 'obs-tel-view-chips', 'Recurring errors'))
+           (['obs-error-log-list'], 'obs-tel-view', 'Recurring errors'))
     tbl = digest(c, {'view': 'table'})
     card = wd(c, 'Card', 'obs-errors-card', tbl, {'view': 'table'})
     expect(f, '?view=table: the chronological stream, its service filter and row limit',
            ([i['resourceRefId'] for i in card['items']], card['title']),
            (['obs-svc-filter-note', 'obs-limit-group', 'obs-log-stream'], 'Error & warning stream'))
-    expect(f, 'the view chips', [(v['label'], v['active'], v['route']) for v in tbl['viewChips']],
-           [('Summary', False, '/observability?tab=Telemetry'), ('Full list', True, '/observability?view=table&tab=Telemetry')])
     cards = wd(c, 'Listy', 'obs-error-log-list', out)
     first = cards['dataSource'][0]
     expect(f, 'an error card: service, count, last seen, message; it opens the stream for its service',
@@ -550,8 +546,8 @@ def check_telemetry(c, on):
     expect(f, 'the search: the matching groups', [r['msg'] for r in q['rows']], ['context deadline exceeded', 'informer resync slow'])
     expect(f, 'the figures follow it, and say so', [(s['value'], s['caption']) for s in q['stats'][:2]],
            [('130', 'matching the search, in the 40 most frequent'), ('2', 'grouped by service and message')])
-    expect(f, 'the routes keep it', (q['viewChips'][1]['route'], q['rows'][0]['route']),
-           ('/observability?q=SNOWPLOW&view=table&tab=Telemetry', '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
+    expect(f, 'the routes keep it', ('viewChips' in q, q['rows'][0]['route']),
+           (False, '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
     href, prompt = traces.ask_of(q['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith('these are only the errors that match it, among the 40 most frequent.')),
            ('/observability?q=%20SNOWPLOW%20', True))
@@ -575,7 +571,7 @@ def check_telemetry(c, on):
     narrowed = gates.resolve(c.get('RESTAction', 'obs-resource-usage'), {'q': 'other'}, {'pods': ch([{'ns': 'other', 'pod': 'x-1', 'cpu_m': 1, 'mem_mib': 1},
                                                                                                     {'ns': 'k', 'pod': 'y', 'cpu_m': 1, 'mem_mib': 1}])})[2]
     expect(f, 'the pods follow the search', [p['name'] for p in narrowed['top']], ['x-1'])
-    for kind, name in (('Card', 'obs-errors-by-service-card'), ('Listy', 'obs-errors-by-service'), ('Listy', 'obs-tel-view-chips'),
+    for kind, name in (('Card', 'obs-errors-by-service-card'), ('Listy', 'obs-errors-by-service'), ('Segmented', 'obs-tel-view'),
                        ('Paragraph', 'obs-sec-logs-desc'), ('Col', 'obs-tab-telemetry')):
         wd(c, kind, name, out)
     return f
@@ -628,7 +624,7 @@ def check_components(c):
            ({('', 'unread')}, {('orange', True)}))
     card = wd(c, 'Card', 'obs-components-list-card', out)
     expect(f, 'the list card', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
-           (['obs-components-state-chips', 'obs-components-cards'], 'obs-components-view-chips'))
+           (['obs-components-state-chips', 'obs-components-cards'], 'obs-components-view'))
     expect(f, '?view=table: the runtime table, then the declared versions', items(c, 'Card', 'obs-components-list-card', comps(c, {'view': 'table'}), {'view': 'table'}),
            ['obs-components-state-chips', 'obs-components', 'obs-sec-pins-label', 'obs-sec-pins-desc', 'platform-pins'])
     cards = wd(c, 'Listy', 'obs-components-cards', out)
@@ -643,8 +639,8 @@ def check_components(c):
     nr = comps(c, {'componentStatus': 'notready', 'q': 'f'})
     expect(f, 'a state and a search together, and the table follows', ([x['name'] for x in nr['cards']], [d['metadata']['name'] for d in nr['list']]),
            (['frontend'], ['frontend']))
-    expect(f, 'routes keep both', (nr['chips'][0]['route'], nr['viewChips'][1]['route']),
-           ('/observability?q=f&tab=Components', '/observability?componentStatus=notready&q=f&view=table&tab=Components'))
+    expect(f, 'routes keep both', (nr['chips'][0]['route'], 'viewChips' in nr),
+           ('/observability?q=f&tab=Components', False))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
     expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
@@ -653,7 +649,7 @@ def check_components(c):
     expect(f, 'replicas ready', [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
            [('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready'), ('frontend', '0/1', 0, 'notready')])
     for kind, name in (('Card', 'obs-components-by-state-card'), ('Card', 'obs-components-readiness-card'), ('Listy', 'obs-components-readiness'),
-                       ('Listy', 'obs-components-state-chips'), ('Listy', 'obs-components-view-chips'), ('Paragraph', 'obs-sec-components-desc')):
+                       ('Listy', 'obs-components-state-chips'), ('Segmented', 'obs-components-view'), ('Paragraph', 'obs-sec-components-desc')):
         wd(c, kind, name, out)
     return f
 
@@ -702,7 +698,7 @@ def check_traces(c):
     card = wd(c, 'Card', 'obs-traces-list-card', out)
     expect(f, 'the list card: the status chips, then the cards',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
-           (['obs-traces-status-chips', 'obs-traces-cards'], 'obs-traces-view-chips', 'Spans'))
+           (['obs-traces-status-chips', 'obs-traces-cards'], 'obs-traces-view', 'Spans'))
     expect(f, '?view=table: the span table', items(c, 'Card', 'obs-traces-list-card', spans(c, {'view': 'table'}), {'view': 'table'}),
            ['obs-traces-status-chips', 'obs-traces'])
     cards = wd(c, 'Listy', 'obs-traces-cards', out)
@@ -711,8 +707,6 @@ def check_traces(c):
            ('GET /call restactions/obs-log-stream', 'Error', 'Error', 'snowplow', '2026-11-08 20:50:12.118 UTC · 1.94 s',
             'User cyberjoker · trace 2a88…c3f0'))
     expect(f, 'a card opens the trace', cards['itemTemplate']['navigateTo'], '/observability/traces/{traceId}')
-    expect(f, 'the view chips keep the filters', [v['route'] for v in spans(c, {'traceUser': 'admin'})['viewChips']],
-           ['/observability?range=24h&traceUser=admin&tab=Traces', '/observability?range=24h&traceUser=admin&view=table&tab=Traces'])
     expect(f, 'the side', items(c, 'Flex', 'obs-traces-side', out), ['obs-traces-by-status-card', 'obs-traces-by-service-card', 'obs-traces-slowest-card'])
     expect(f, 'by service: a row sets the Service filter', [(s['name'], s['count'], s['tone'], s['route']) for s in out['byService']],
            [('agentgateway', '3', 'ok', '/observability?range=24h&traceService=agentgateway&tab=Traces'),
@@ -722,8 +716,8 @@ def check_traces(c):
     q = spans(c, {'q': ' CYBERJOKER '})
     expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][1]['value']),
            (['2a88'], 'matching the search, of 6 read', '1'))
-    expect(f, 'the routes keep it', (q['viewChips'][0]['route'], q['byService'][0]['route']),
-           ('/observability?range=24h&q=CYBERJOKER&tab=Traces', '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
+    expect(f, 'the routes keep it', ('viewChips' in q, q['byService'][0]['route']),
+           (False, '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
     st = wd(c, 'Listy', 'obs-traces-status-chips', {}, {'q': 'x', 'view': 'table'})['dataSource']
     expect(f, 'the status chips keep the search and the view', st[1]['route'], '/observability?range=24h&traceStatus=Error&q=x&view=table&tab=Traces')
     none = spans(c, {'q': 'zzz'})
@@ -733,7 +727,7 @@ def check_traces(c):
     expect(f, 'more than 24', (len(big['cards']), items(c, 'Card', 'obs-traces-list-card', big)[-1], wd(c, 'Paragraph', 'obs-traces-more', big)['text']),
            (24, 'obs-traces-more', '24 of 30 shown here. Full list has all 30.'))
     for kind, name in (('Card', 'obs-traces-by-status-card'), ('Card', 'obs-traces-by-service-card'), ('Card', 'obs-traces-slowest-card'),
-                       ('Listy', 'obs-traces-by-service'), ('Listy', 'obs-traces-slowest'), ('Listy', 'obs-traces-view-chips')):
+                       ('Listy', 'obs-traces-by-service'), ('Listy', 'obs-traces-slowest'), ('Segmented', 'obs-traces-view')):
         wd(c, kind, name, out)
     return f
 
@@ -829,6 +823,24 @@ def check_state_tiles(c, on):
     expect(f, 'Traces: the Error chip', (st[1]['label'], st[1]['route']), ('Error', '/observability?range=6h&traceStatus=Error&q=FireworksApp&view=table&tab=Traces'))
     expect(f, 'Traces, a failed read: no tile routes', {s['route'] for s in spans(c, kx, rows=False)['stats']}, {''})
     expect(f, 'Traces, a refused filter: no tile routes', {s['route'] for s in spans(c, dict(kx, traceUser="x' OR 1=1"), rows=[])['stats']}, {''})
+    return f
+
+
+def check_view_switches(c):
+    """Summary | Full list is the Segmented the other pages have, on each of the four tabs: it writes ?view, Summary the default, and every page
+    key is declared (the cache guard); the card mounts it as its extra, and the RESTActions no longer build routes for it."""
+    f = []
+    keys = ['projects', 'range', 'tab', 'serviceName', 'limit', 'traceService', 'traceUser', 'traceStatus', 'latencyBy', 'status', 'componentStatus', 'q', 'view']
+    for k, card in (('recon', 'obs-recon-list-card'), ('tel', 'obs-errors-card'), ('components', 'obs-components-list-card'), ('traces', 'obs-traces-list-card')):
+        seg = c.get('Segmented', f'obs-{k}-view')['spec']
+        w = seg['widgetData']
+        expect(f, f'{k}: writes ?view, Summary is the default', (w['queryParam'], w['defaultValue'], [(o['value'], o['labelKey']) for o in w['options']]),
+               ('view', 'summary', [('summary', 'app.observability.view.summary'), ('table', 'app.observability.view.full-list')]))
+        expect(f, f'{k}: declares every page key', seg['keyExtras'], keys)
+        cw = c.get('Card', card)['spec']['widgetData']
+        expect(f, f'{k}: the card mounts it as its extra', (cw['extraRefId'], 'segmenteds' in cw['allowedResources'],
+                                                          [(r['name'], r['resource']) for r in c.get('Card', card)['spec']['resourcesRefs']['items'] if r['id'] == f'obs-{k}-view']),
+               (f'obs-{k}-view', True, [(f'obs-{k}-view', 'segmenteds')]))
     return f
 
 
@@ -1278,6 +1290,7 @@ def main():
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
+        ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
         ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),

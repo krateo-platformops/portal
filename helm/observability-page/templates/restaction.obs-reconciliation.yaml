@@ -55,7 +55,7 @@
                  too), every other tile and a 0 "" and false, a failed read orange and true;
                  `route` is the matching state chip's (stateRoute), "" on the total, on an Overdue
                  the traces could not date and on a failed read (a plain tile);
-       chips / viewChips   the state chips (label, count, active, route) and Summary | Full list;
+       chips   the state chips (label, count, active, route) and Summary | Full list;
        rows      the cards: the first 24 in the picked state, attention first, then overdue, then
                  pending, then healthy; each with its state, kind, reason and when it last reconciled;
        table     every composition in the picked state, the same order, for the full list;
@@ -274,8 +274,6 @@ spec:
         stats: ($stats | map(keyTile({ "Compositions": "app.observability.recon-tile.compositions", "Healthy": "app.observability.recon-tile.healthy", "Needs attention": "app.observability.recon-tile.attention", "Pending": "app.observability.recon-tile.pending", "Reconcile overdue": "app.observability.recon-tile.overdue" }; { "Ready and in sync": "app.observability.recon-tile.healthy-detail", "converging, no verdict yet": "app.observability.recon-tile.pending-detail", "all reconciled within 5 min": "app.observability.recon-tile.overdue-none", "no reconcile in the last 5 min": "app.observability.recon-tile.overdue-some", "nothing NotReady, degraded or drifted": "app.observability.recon-tile.attention-none", "could not be read": "app.observability.health.unread", "traces could not be read": "app.observability.recon-tile.traces-unread" }))),
         chips: [ $chipKeys[] as $k | { key: $k, label: $names[$k], labelKey: ({ "NotReady": "app.observability.recon-chip.not-ready", "Degraded": "app.observability.recon-chip.degraded", "Drift": "app.observability.recon-chip.drift", "Paused": "app.observability.recon-chip.paused", "Unknown": "app.observability.recon-chip.unknown", "Pending": "app.observability.recon-chip.pending", "Ready": "app.observability.recon-chip.ready", "Needs attention": "app.observability.recon-chip.attention", "Overdue": "app.observability.recon-chip.overdue", "All": "app.observability.recon-chip.all" }[$names[$k]]), count: ($counts[$k] // 0), active: ($k == $sel),
                                        route: stateRoute($k) } ],
-        viewChips: [ { label: "Summary", labelKey: "app.observability.view.summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
-                     { label: "Full list", labelKey: "app.observability.view.full-list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
         rows: [ $sorted[0:$cardCap][]
                 | { name, ns, kind, route: compRoute, tone: .state, stateLabel, label: .stateLabel, labelKey: ({ "NotReady": "app.observability.recon-chip.not-ready", "Degraded": "app.observability.recon-chip.degraded", "Drift": "app.observability.recon-chip.drift", "Paused": "app.observability.recon-chip.paused", "Unknown": "app.observability.recon-chip.unknown", "Pending": "app.observability.recon-chip.pending", "Ready": "app.observability.recon-chip.ready" }[.stateLabel]),
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),

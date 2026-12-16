@@ -76,7 +76,7 @@ spec:
        OUTPUT: `list` (the Deployments in the picked state, for the full table, as before), `stats`
        (Deployments, neutral; Ready, Not ready, Scaled to zero, each its state's colour; a failed read
        is "" captioned "could not be read", orange; `route`: a state tile opens its state chip's route,
-       stateRoute, the total and a failed read ""), `chips` / `viewChips` (routes keep every page
+       stateRoute, the total and a failed read ""), `chips` (routes keep every page
        param, obs.href), `cards` (one per Deployment, Not ready first), `byState` and `readiness`
        (the side charts), `failed`, `emptyText`. */}}
   filter: >
@@ -158,8 +158,6 @@ spec:
         chips: ([ "all", "notready", "ready", "scaled" ] | map(select(. == "all" or . == "notready" or ($counts[.] // 0) > 0 or . == $sel))
                 | map(. as $k | { key: $k, label: $names[$k], labelKey: ({ all: "app.observability.components-chip.all", notready: "app.observability.components-chip.not-ready", ready: "app.observability.components-chip.ready", scaled: "app.observability.components-chip.scaled" }[$k]), count: ($counts[$k] // 0), active: ($k == $sel),
                                   route: stateRoute($k) })),
-        viewChips: [ { label: "Summary", labelKey: "app.observability.view.summary", active: ($tableView | not), route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "" }; "Components")) },
-                     { label: "Full list", labelKey: "app.observability.view.full-list", active: $tableView, route: ($x | obsHref({ componentStatus: $selParam, q: $qRaw, view: "table" }; "Components")) } ],
         {{/* The state word, the "x/y ready" foot and the description are catalog messages with params; a Deployment's own condition message (`why`) is the cluster's, shown as it is.
              A drift (declared differs from running) is said in the description of a card with no condition message. */}}
         cards: [ $sorted[] | .name as $cn | ($rows | map(select(.name == $cn)) | .[0] // {}) as $r

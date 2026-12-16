@@ -23,6 +23,16 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: Error
+      label: Error
+      labelKey: app.observability.traces-state-tag.error
+    - value: OK
+      label: OK
+      labelKey: app.observability.traces-state-tag.ok
+    - value: Unset
+      label: Unset
+      labelKey: app.observability.traces-state-tag.unset
     height: 180
     data: []
   widgetDataTemplate:

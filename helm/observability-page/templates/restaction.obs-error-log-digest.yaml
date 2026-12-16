@@ -75,7 +75,7 @@ spec:
        the SQL read, neutral; a failed read is "" captioned "could not be read", orange; every `route` is "": metrics of an error-only tab, no state filter),
        one card per
        grouped error (`rows`), the errors by service (`byService`) and Summary | Full list
-       (`viewChips`; the full list is the chronological stream, obs-log-stream).
+       (the full list is the chronological stream, obs-log-stream).
        THE SEARCH (?q=, case-insensitive, trimmed) keeps the grouped errors whose service or message
        contains it, and the figures follow: with a search they count the matching groups among the
        40 most frequent, and say so, since the totals step counts the whole window. `emptyText` is
@@ -157,8 +157,6 @@ spec:
         view: (if $tableView then "table" else "" end),
         stats: ($stats | map(keyTile({ "Error lines": "app.observability.tel-tile.lines", "Distinct problems": "app.observability.tel-tile.distinct", "Services erroring": "app.observability.tel-tile.services", "Window read": "app.observability.tel-tile.window" }; { "grouped by service and message": "app.observability.tel-tile.distinct-detail", "among the matching problems": "app.observability.tel-tile.services-matching", "among the 40 most frequent problems": "app.observability.tel-tile.services-frequent", "the time range": "app.observability.tel-tile.window-range", "the logs are read per 1 h, 24 h or 7 d": "app.observability.tel-tile.window-note", "could not be read": "app.observability.health.unread" }))),
         byService: (if $failed then [] else $byService end),
-        viewChips: [ { label: "Summary", labelKey: "app.observability.view.summary", active: ($tableView | not), route: ($x | obsHref({ q: $qRaw, view: "" }; "Telemetry")) },
-                     { label: "Full list", labelKey: "app.observability.view.full-list", active: $tableView, route: ($x | obsHref({ q: $qRaw, view: "table" }; "Telemetry")) } ],
         emptyText: (if $failed then "The telemetry could not be read (" + $cause + "), so nothing on this tab counts errors."
                     elif $qRaw != "" and ($allRows | length) > 0 then "No error matches \"" + $qRaw + "\"."
                     else "No error was logged in the last " + $window + "." end),

@@ -29,6 +29,28 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: NotReady
+      label: NotReady
+      labelKey: app.observability.recon-chip.not-ready
+    - value: Degraded
+      label: Degraded
+      labelKey: app.observability.recon-chip.degraded
+    - value: Drift
+      label: Drift
+      labelKey: app.observability.recon-chip.drift
+    - value: Paused
+      label: Paused
+      labelKey: app.observability.recon-chip.paused
+    - value: Unknown
+      label: Unknown
+      labelKey: app.observability.recon-chip.unknown
+    - value: Pending
+      label: Pending
+      labelKey: app.observability.recon-chip.pending
+    - value: Ready
+      label: Ready
+      labelKey: app.observability.recon-chip.ready
     height: 180
     data: []
   widgetDataTemplate:

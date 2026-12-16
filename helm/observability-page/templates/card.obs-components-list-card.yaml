@@ -19,8 +19,9 @@ spec:
     titleKey: app.observability.components.title
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: obs-components-view-chips
+    extraRefId: obs-components-view
     allowedResources:
+    - segmenteds
     - listies
     - tables
     - paragraphs
@@ -32,11 +33,11 @@ spec:
     expression: '${ [ { resourceRefId: "obs-components-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: obs-components-view-chips
+    - id: obs-components-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-components-view-chips
+      name: obs-components-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: obs-components-state-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
