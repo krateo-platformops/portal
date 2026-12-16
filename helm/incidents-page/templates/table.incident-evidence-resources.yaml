@@ -39,6 +39,13 @@ spec:
       width: '33%'
     dataSource: []
   widgetDataTemplate:
+  {{/* The # column numbers what the trace cites; with at most one piece of evidence there is nothing to cite, so the column is not drawn. */}}
+  - forPath: columns
+    expression: >-
+      ${ [ (if (.evidenceCount // 0) > 1 then {valueKey:"num",title:"#",width:48} else empty end),
+           {valueKey:"name",title:"Name",titleKey:"app.incidents.evidence.column-name",width:"34%"},
+           {valueKey:"type",title:"Type",titleKey:"app.incidents.evidence.column-type",width:"33%"},
+           {valueKey:"namespace",title:"Namespace",titleKey:"app.incidents.evidence.column-namespace",width:"33%"} ] }
   - forPath: dataSource
     expression: '${ ((.evidenceCount // 0) > 1) as $nums | [ (.resourceRows // [])[] | [ {valueKey:"num",kind:"jsonSchemaType",type:"string",stringValue:(.num // ""),color:"gray"}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(if (.namespace // "") != "" then .namespace else "—" end),color:"gray"}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] | map(select($nums or .valueKey != "num")) ] }'
   apiRef:

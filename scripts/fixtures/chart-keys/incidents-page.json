@@ -120,6 +120,11 @@
       "app.incidents.stats.detail-verifying-no-verdict",
       "app.incidents.stats.title-time-to-resolve"
     ],
+    "Table/incident-evidence-resources columns": [
+      "app.incidents.evidence.column-name",
+      "app.incidents.evidence.column-namespace",
+      "app.incidents.evidence.column-type"
+    ],
     "Table/incidents-table columns": [
       "app.incidents.table.column-age",
       "app.incidents.table.column-category",

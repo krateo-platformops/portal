@@ -268,6 +268,7 @@ def check_reasoning(chart):
     expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
            ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
            ([], ['incident-summary-desc', 'incident-rem-widget']))
+    expect(f, 'one resource: no # column', [c['valueKey'] for c in w1['incident-evidence-resources']['columns']], ['name', 'type', 'namespace'])
     # Nothing to reason with: no card.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                   'none', alert_obj=alert(), chart=chart)
@@ -301,7 +302,7 @@ def check_evidence(chart):
     # Only objects, or only log lines: one block, still titled.
     only_logs = [x for x in SOURCES if x['type'] != 'object']
     out, w = page(incident(sources=only_logs, analyzedResources=[], reasoningTrace=[]), 'logs only', alert_obj=alert(), chart=chart)
-    expect(f, 'logs only: one block', ids(w['incident-evidence']['items']), ['incident-evidence-logs-title', 'incident-evidence-logs'])
+    expect(f, 'logs only: one block, no heading of its own', ids(w['incident-evidence']['items']), ['incident-evidence-logs'])
     out, w = page(incident(sources=[], reasoningTrace=[]), 'read only', alert_obj=alert(), chart=chart)
     expect(f, 'no sources: the resources read, numbered from 1',
            ([t['label'] for t in w['incident-why-tabs']['items']][:1], [r['num'] for r in rows(w)]), (['Evidence · 4'], ['1', '2', '3', '4']))
