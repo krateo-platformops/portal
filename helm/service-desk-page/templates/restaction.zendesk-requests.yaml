@@ -78,16 +78,16 @@ spec:
     # every request someone has to act on (refused, held, an unknown reason: the red card mark);
     # Mine is every request the caller raised, whatever its status.
     def chips: [
-      { key: "active", label: "Active", noun: "active requests" },
-      { key: "all", label: "All", noun: "requests" },
-      { key: "new", label: "New", noun: "new requests" },
-      { key: "open", label: "Open", noun: "open requests" },
-      { key: "pending", label: "Pending", noun: "pending requests" },
-      { key: "hold", label: "On-hold", noun: "requests on hold" },
-      { key: "solved", label: "Solved", noun: "requests solved or closed in the range" },
-      { key: "closed", label: "Closed", noun: "closed requests" },
-      { key: "attention", label: "Need attention", noun: "requests that need attention" },
-      { key: "mine", label: "Mine", noun: "requests you raised" } ];
+      { key: "active", label: "Active", noun: "active requests", labelKey: "app.service-desk.chip-active.label" },
+      { key: "all", label: "All", noun: "requests", labelKey: "app.service-desk.chip-all.label" },
+      { key: "new", label: "New", noun: "new requests", labelKey: statusKey("new") },
+      { key: "open", label: "Open", noun: "open requests", labelKey: statusKey("open") },
+      { key: "pending", label: "Pending", noun: "pending requests", labelKey: statusKey("pending") },
+      { key: "hold", label: "On-hold", noun: "requests on hold", labelKey: statusKey("hold") },
+      { key: "solved", label: "Solved", noun: "requests solved or closed in the range", labelKey: statusKey("solved") },
+      { key: "closed", label: "Closed", noun: "closed requests", labelKey: statusKey("closed") },
+      { key: "attention", label: "Need attention", noun: "requests that need attention", labelKey: "app.service-desk.chip-attention.label" },
+      { key: "mine", label: "Mine", noun: "requests you raised", labelKey: "app.service-desk.chip-mine.label" } ];
     # A request with no Zendesk status yet (filing, refused, held, an unknown reason) is Active and
     # All, and under no status chip: it has no status to be filed under.
     def inChip($k; $me):
@@ -131,6 +131,7 @@ spec:
     # table. Routes leave the defaults out, so the plain /service-desk is Active, 7d, cards.
     | def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
       def utcstamp: if type != "string" or . == "" then "" else ((capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?<t>[0-9]{2}:[0-9]{2})") // null) as $m | if $m == null then "" else $m.d + " " + $m.t + " UTC" end) end;
+      def mom: (epoch) as $e | if $e == null then "" else "{moment:" + ($e | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}" end;
       def href($st; $rng; $table):
         ([ (if $st != (if $table then "all" else "active" end) then "state=" + ($st | @uri) else empty end),
            (if $rng != "7d" then "range=" + $rng else empty end),
@@ -213,13 +214,13 @@ spec:
                       else { kind: "", status: "info", title: "", subTitle: "" } end),
         unavailableCause: $cause,
         # Only what the table draws: the request text and the conditions stay on the request's page.
-        rows: ($shown | map({ name, namespace, subject, label, color, priorityText, kindText, id, raisedBy, sortKey })),
+        rows: ($shown | map({ name, namespace, subject, label, labelKey, labelParams, color, priorityText, priorityKey, kindText, kindKey, id, raisedBy, sortKey })),
         counts: $counts,
         total: $total,
         state: $sel,
         q: $qRaw,
         stateValid: $valid,
-        chips: (chips | map({ label: .label, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
+        chips: (chips | map({ label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
         unreachable: (if ($downLabels | length) == 0 then { show: false, title: "", description: "" }
                       else { show: true,
                              title: ("Can’t reach Zendesk for " + ($downLabels | andjoin)),
@@ -256,7 +257,7 @@ spec:
                     elif $sel == "mine" then "mine"
                     elif $sel == "attention" then "attention"
                     elif $total == 1 then "status-one" else "status-many" end),
-        emptyParams: { q: ($qRaw | cap(80)), range: $range, status: ($chip.label // ""), total: $total },
+        emptyParams: { q: ($qRaw | cap(80)), range: $range, status: ($chip.label // ""), statusCode: $sel, total: $total },
         askHref: ("/service-desk?" + (if $valid and $sel != "active" then "state=" + $sel + "&" else "" end) + "ask=" + ($prompt | @uri)),
         range: $range,
         rangeText: $rangeText,
@@ -281,22 +282,31 @@ spec:
         # and its Zendesk number, who raised it and when it last changed. A request someone has to
         # act on (refused, held, an unknown reason) carries a red mark.
         cards: [ $shown[] | {
-          name, namespace, subject, label, color,
+          name, namespace, subject, label, labelKey, labelParams, color,
           meta: (.kindText + " · " + .priorityText + " priority"),
           foot: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end),
                    (if .raisedBy != "" then "raised by " + .raisedBy else empty end),
                    ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),
-          {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page. */}}
+          {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page.
+               It is one catalog message (app.service-desk.cards.line) over the kind and priority CODES, so each is worded in the viewer's language;
+               the literal below is the fallback. The time is a token the browser writes. */}}
           line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
+          lineKey: "app.service-desk.cards.line",
+          lineParams: { kind: (.kind // ""), priority: (.priority // ""), kindText: .kindText, priorityText: .priorityText,
+                        hasNumber: (if .id != "" then "yes" else "no" end), number: .id,
+                        hasBy: (if .raisedBy != "" then "yes" else "no" end), by: .raisedBy,
+                        hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
           markIcon: (if .state | IN("refused", "stalled", "held", "other") then "fa-triangle-exclamation" else "" end),
           markTip: (if .state == "refused" then "Zendesk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
         byStatus: ([ $rows[] | .label ] | group_by(.) | map({ status: .[0], count: length }) | sort_by(-.count, .status)),
         trend: $trend,
         trendUnit: $b.unit,
-        byPriority: [ $prio[] | select(.count > 0) | { name: ({ urgent: "Urgent", high: "High", normal: "Normal", low: "Low" }[.key]), count: (.count | tostring),
+        byPriority: [ $prio[] | select(.count > 0) | { name: ({ urgent: "Urgent", high: "High", normal: "Normal", low: "Low" }[.key]), nameKey: ({ urgent: "app.service-desk.priority-urgent.label", high: "app.service-desk.priority-high.label", normal: "app.service-desk.priority-normal.label", low: "app.service-desk.priority-low.label" }[.key]), count: (.count | tostring),
                       percent: (if $prioMax > 0 then (.count * 100 / $prioMax | floor) else 0 end), tone: .key } ],
         # The requests Zendesk is waiting on someone here for, the longest-waiting first.
         waiting: ([ $rows[] | select(.zendeskStatus == "pending") ] | sort_by(.sortKey) | .[0:5]
                   | map({ name: (.subject | cap(80)), why: ((if .id != "" then "#" + .id + " · " else "" end) + "waiting since " + ((.sortKey | utcstamp) | if . == "" then "unknown" else . end)),
+                          whyKey: "app.service-desk.waiting.why",
+                          whyParams: { hasNumber: (if .id != "" then "yes" else "no" end), number: .id, hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
                           href: ("/service-desk/" + .namespace + "/" + .name) }))
       }

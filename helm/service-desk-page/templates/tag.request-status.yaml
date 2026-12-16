@@ -19,8 +19,12 @@ spec:
     label: Unknown
     color: gray
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ if (.pill.label // "") != "" then .pill.label else "Unknown" end }'
+    {{/* The word is a catalog message by the status' code; a status the portal does not know is "{status}", as Zendesk sends it. */}}
+    - forPath: labelKey
+      expression: >-
+        ${ { "new": "app.service-desk.status-new.label", "open": "app.service-desk.status-open.label", "pending": "app.service-desk.status-pending.label", "hold": "app.service-desk.status-hold.label", "solved": "app.service-desk.status-solved.label", "closed": "app.service-desk.status-closed.label", "filed": "app.service-desk.status-filed.label", "not-filed": "app.service-desk.status-not-filed.label", "filing": "app.service-desk.status-filing.label", "refused": "app.service-desk.status-refused.label", "attention": "app.service-desk.status-attention.label", "held": "app.service-desk.status-held.label", "other": "app.service-desk.status-other.label" }[.pill.code // "other"] // "app.service-desk.status-other.label" }
+    - forPath: labelParams
+      expression: '${ { status: (if (.pill.label // "") != "" then .pill.label else "Unknown" end) } }'
     - forPath: color
       expression: '${ .pill.color // "gray" }'
   resourcesRefs:

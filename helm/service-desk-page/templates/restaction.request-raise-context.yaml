@@ -165,7 +165,7 @@ spec:
                                     oneOf: [ $configs[] | { const: (.namespace + "/" + .name), title: .namespace, description: ("configuration " + .name), descriptionKey: "app.service-desk.raise-organisation.option", descriptionParams: { name: .name } } ] })
           else empty end),
          field("subject"; { type: "string", title: "Subject", titleKey: "app.service-desk.raise-subject.title", minLength: 1,
-                            description: "One line. The queue and Zendesk show it, so say the thing rather than the category.", descriptionKey: "app.service-desk.raise-subject.description" }),
+                            description: "One line that says what the problem is. It’s the title in the list and in Zendesk.", descriptionKey: "app.service-desk.raise-subject.description" }),
          field("description"; { type: "string", title: "Description", titleKey: "app.service-desk.raise-description.title", minLength: 1,
                                 description: "What happened, or what you need. Include names, namespaces and any error text.", descriptionKey: "app.service-desk.raise-description.description" }),
          field("kind"; { type: "string", title: "What kind of request is this?", titleKey: "app.service-desk.raise-kind.title",
@@ -174,10 +174,10 @@ spec:
                                   { const: "FeatureRequest", title: "A feature or change I’d like", titleKey: "app.service-desk.raise-kind-feature.title" } ] }),
          field("priority"; { type: "string", title: "Priority", titleKey: "app.service-desk.raise-priority.title", description: "How much this is holding you up.", descriptionKey: "app.service-desk.raise-priority.description",
                              enum: ["low", "normal", "high", "urgent"], default: "normal",
-                             oneOf: [ { const: "low", title: "Low", titleKey: "app.service-desk.raise-priority-low.title", description: "No date in mind. Whenever someone gets to it.", descriptionKey: "app.service-desk.raise-priority-low.description" },
-                                      { const: "normal", title: "Normal", titleKey: "app.service-desk.raise-priority-normal.title", description: "Needed, but nothing has stopped.", descriptionKey: "app.service-desk.raise-priority-normal.description" },
-                                      { const: "high", title: "High", titleKey: "app.service-desk.raise-priority-high.title", description: "It’s slowing down my work, or my team’s.", descriptionKey: "app.service-desk.raise-priority-high.description" },
-                                      { const: "urgent", title: "Urgent", titleKey: "app.service-desk.raise-priority-urgent.title", description: "Something in production is down or blocked.", descriptionKey: "app.service-desk.raise-priority-urgent.description" } ] })
+                             oneOf: [ { const: "low", title: "Low", titleKey: "app.service-desk.priority-low.label", description: "No date in mind. Whenever someone gets to it.", descriptionKey: "app.service-desk.raise-priority-low.description" },
+                                      { const: "normal", title: "Normal", titleKey: "app.service-desk.priority-normal.label", description: "Needed, but nothing has stopped.", descriptionKey: "app.service-desk.raise-priority-normal.description" },
+                                      { const: "high", title: "High", titleKey: "app.service-desk.priority-high.label", description: "It’s slowing down my work, or my team’s.", descriptionKey: "app.service-desk.raise-priority-high.description" },
+                                      { const: "urgent", title: "Urgent", titleKey: "app.service-desk.priority-urgent.label", description: "Something in production is down or blocked.", descriptionKey: "app.service-desk.raise-priority-urgent.description" } ] })
        ] | join(",")) as $props
     # Every field is required, so every field renders up front in this order: the Form collects the
     # optional ones into a collapsed "Advanced" section.

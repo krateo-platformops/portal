@@ -31,7 +31,7 @@ spec:
         ${ { "invalid": "app.service-desk.empty-invalid.title", "search": "app.service-desk.empty-search.title", "none": "app.service-desk.empty-none.title",
              "active-one": "app.service-desk.empty-active.title", "active-all": "app.service-desk.empty-active.title", "solved": "app.service-desk.empty-solved.title",
              "mine": "app.service-desk.empty-mine.title", "attention": "app.service-desk.empty-attention.title",
-             "status-one": "app.service-desk.empty-status.title", "status-many": "app.service-desk.empty-status.title" }[.emptyKind // ""] // "" }
+             "status-one": "app.service-desk.empty-status-named.title", "status-many": "app.service-desk.empty-status-named.title" }[.emptyKind // ""] // "" }
     - forPath: titleParams
       expression: '${ .emptyParams // {} }'
     - forPath: subTitleKey

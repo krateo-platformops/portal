@@ -180,8 +180,8 @@ spec:
     # when Zendesk cannot be reached), and a row would say it a third time. A fact with no value is left out
     # rather than drawn as a dash, so a request that is not in Zendesk yet shows what it has, not what it lacks.
     | (if $found then [
-         { label: "Priority", labelKey: "app.service-desk.table.column-priority", value: $v.priorityText },
-         { label: "Kind", labelKey: "app.service-desk.table.column-kind", value: $v.kindText },
+         { label: "Priority", labelKey: "app.service-desk.table.column-priority", value: $v.priorityText, valueKey: $v.priorityKey },
+         { label: "Kind", labelKey: "app.service-desk.table.column-kind", value: $v.kindText, valueKey: $v.kindKey },
          { label: "Zendesk #", labelKey: "app.service-desk.request-fact.zendesk-number", value: (if $hasId then "#" + $v.id else "" end) },
          {{/* Times are ISO values the browser writes (format: moment), in the viewer's zone, with the full date on hover. */}}
          { label: "Created", labelKey: "app.service-desk.request-fact.created", format: "moment", value: (if ($v.created // "") != "" then ($v.created | iso) else ($v.portalCreated | iso) end) },
@@ -191,7 +191,7 @@ spec:
          { label: "Portal reference", labelKey: "app.service-desk.request-fact.reference", value: (if ($v.reference // "") != "" then $v.reference else $v.name end) },
          {{/* Raised from an incident: a link back to it (the form records its namespace/name). */}}
          { label: "Raised from", value: (if $incRef != "" then "Incident " + ($incRef | split("/") | .[1] // "") else "" end), href: (if $incRef != "" then "/incidents/" + $incRef else "" end), labelKey: "app.service-desk.request.raised-from" }
-       ] | map(select(.value != "" and .value != "—")) | map(if (.href // "") == "" then del(.href) else . end) else [] end) as $items
+       ] | map(select(.value != "" and .value != "—")) | map(if (.href // "") == "" then del(.href) else . end) | map(if (.valueKey // "") == "" then del(.valueKey) else . end) else [] end) as $items
     | (if ($found | not) then
          (if $err != "" then "My Zendesk request " + $n + " in " + $ns + " could not be read (" + $cause + "). Explain what that error means and what to check."
           else "Explain how I raise a request with the service desk on this platform." end)
@@ -208,7 +208,7 @@ spec:
         title: (if $found and ($v.subject // "") != "" then $v.subject elif $found then $v.name else "Request" end),
         subtitle: $subtitle,
         subtitleParams: $subtitleParams,
-        pill: (if $found then { label: $v.label, color: $v.color } else { label: "", color: "gray" } end),
+        pill: (if $found then { label: $v.label, labelKey: $v.labelKey, labelParams: $v.labelParams, code: $v.statusCode, color: $v.color } else { label: "", code: "", color: "gray" } end),
         lastKnown: $lk,
         alert: $alert,
         items: $items,
@@ -238,7 +238,8 @@ spec:
                  descriptionKey: "app.service-desk.request-timeline.filing-detail", description: "It has not reached Zendesk yet." }
              end),
             (if $hasId and ($v.updated // "") != "" then
-               { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
+               { status: "process", titleKey: (if ["new","open","pending","hold","solved","closed"] | index($v.zendeskStatus) != null then "app.service-desk.request-timeline.status-known" else "app.service-desk.request-timeline.status" end),
+                 title: ($v.label + " in Zendesk"), titleParams: { status: $v.label, code: ($v.zendeskStatus // "") },
                  descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | mom) },
                  description: ("Zendesk last changed it " + ($v.updated | stamp)) }
              else empty end) ]

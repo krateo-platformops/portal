@@ -879,7 +879,13 @@ def check_request_page(chart):
     expect(f, 'status.url and status.html_url are never read', ('api/v2/requests' in json.dumps(d), 'hc/requests' in json.dumps(d)), (False, False))
     expect(f, 'no Zendesk link anywhere in the chart', [x for x in ('html_url', 'Open in Zendesk')
                                                         if x in json.dumps([dd for dd in chart.docs if dd['kind'] != 'RESTAction'])], [])
-    expect(f, 'the pill', widget(chart, 'Tag', 'request-status', d, ex, 'status tag')['label'], 'Open')
+    tag = widget(chart, 'Tag', 'request-status', d, ex, 'status tag')
+    expect(f, 'the pill is the status word by its key, with Zendesk\'s own word as the param', (tag['labelKey'], tag['labelParams']), ('app.service-desk.status-open.label', {'status': 'Open'}))
+    dw, exw, _ = detail(chart, zr('zr-w', conditions=FILED, zid=77, zstatus='waiting-on-moon'), name='zr-w')
+    tagw = widget(chart, 'Tag', 'request-status', dw, exw, 'status tag (unknown)')
+    expect(f, 'an unknown status is shown as Zendesk sends it, through the "other" key', (tagw['labelKey'], tagw['labelParams']), ('app.service-desk.status-other.label', {'status': 'waiting-on-moon'}))
+    fk = {x['label']: x for x in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (keys)')['items']}
+    expect(f, 'priority and kind facts carry their keys', (fk['Priority']['valueKey'], fk['Kind']['valueKey']), ('app.service-desk.priority-high.label', 'app.service-desk.kind-bug.label'))
     # Just filed.
     d, ex, _ = detail(chart, zr('zr-a', conditions=[]))
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filing)')
@@ -909,7 +915,7 @@ def check_request_page(chart):
     expect(f, 'replies: the author is named by key', rl.get('primaryTextKeyField'), 'whoKey')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
-           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
+           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status-known')])
     expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
     # Replies, by state: not enabled (kind absent), not opened yet, loading, ready with an agent and the person, refused.
     def rep(**kw):
