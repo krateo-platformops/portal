@@ -1,0 +1,50 @@
+{{/* THE FOOT OF THE FIRST-COMPOSITION CARD, one line: the sentence at the left (while it is being created, that the person may leave and the card keeps showing where it has got to;
+     when it failed, how many attempts so far) and the card's buttons at the right. Without a sentence the buttons sit at the right alone. Narrow: the line wraps. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - flexes
+    vertical: false
+    justify: space-between
+    align: center
+    gap: middle
+    wrap: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-note" } ] elif ($c == "failed" and (.first.failure.retries // null) != null) then [ { resourceRefId: "dashboard-fc-retry" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] }'
+  - forPath: justify
+    expression: '${ if (.first.card // "") == "creating" or ((.first.card // "") == "failed" and (.first.failure.retries // null) != null) then "space-between" else "flex-end" end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-retry
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

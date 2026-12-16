@@ -150,8 +150,9 @@ check('the card is drawn for the default guide, for acmp\'s with steps to check,
       (gate(source='default'), gate(source='acmp', counts={'checkable': 2}), gate(source='acmp', counts={'checkable': 0}), gate(source='default', isAdmin=True), gate(source='default', compositionsFailed=True)),
       (['dashboard-guide-card'], ['dashboard-guide-card'], [], [], []))
 card = lambda **d: resolved('Card', 'dashboard-guide-card', d)  # noqa: E731
-check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default')['items']]),
+check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': 'x'})['items']]),
       (('app.dashboard.guide.progress', {'done': 2, 'total': 4}), ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
+check('no intro line while it is being created (step 3 says it, once): the paragraph is not placed', [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': ''})['items']], ['dashboard-guide-heading', 'dashboard-guide-default-steps'])
 check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
 dg = {'defaultGuide': {'items': [{'eyebrow': 'e', 'eyebrowKey': 'k', 'eyebrowParams': {'n': 1}, 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
@@ -256,12 +257,21 @@ check('the card is drawn for the default guide only, never for an admin, over a 
       (['dashboard-fc-card'], [], [], [], []))
 fc = lambda card, **ro: resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro.get('ro', {})}, 'failure': ro.get('failure', {})}})  # noqa: E731
 ids_of = lambda c: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in c['items']]  # noqa: E731
-check('creating: meta, the stages, the bar only with counts, the note, the actions',
-      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['meta', 'stages', 'note', 'actions'], ['meta', 'stages', 'bar', 'note', 'actions']))
-check('failed: the sentence when the table has one, the fallback when it has none; the platform\'s words when there are some; retries when there are',
+check('creating: the stages across and the foot (no bar: the stages say the same, no separate meta paragraph: the title says it)',
+      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['stages', 'foot'], ['stages', 'foot']))
+check('failed: the sentence when the table has one, the fallback when it has none; the platform\'s words when there are some; the foot',
       (ids_of(fc('failed', failure={'sentence': 'Fix it.', 'message': 'm', 'retries': {'count': 1, 'line': 'l'}})), ids_of(fc('failed', failure={'sentence': '', 'message': '', 'lastError': ''}))),
-      (['meta', 'failure', 'said-title', 'said', 'retry', 'actions'], ['meta', 'failure-fallback', 'actions']))
-check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['meta', 'address-title', 'address', 'actions'], ['meta', 'actions']))
+      (['failure', 'said-title', 'said', 'foot'], ['failure-fallback', 'foot']))
+foot = lambda card, **f: resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': card, 'failure': f}})  # noqa: E731
+check('the foot is one line: the sentence at the left (creating: the note; failed with attempts: how many), the buttons at the right, alone at the right without a sentence',
+      [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot(c, **f)['items']], foot(c, **f)['justify']) for c, f in (('creating', {}), ('failed', {'retries': {'count': 3}}), ('failed', {}), ('ready', {}))],
+      [(['note', 'actions'], 'space-between'), (['retry', 'actions'], 'space-between'), (['actions'], 'flex-end'), (['actions'], 'flex-end')])
+check('the stages go across (the widget takes them down on a phone)', named('Steps', 'dashboard-fc-stages')['spec']['widgetData']['orientation'], 'horizontal')
+tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
+check('the title is one line: name, kind and namespace and the age, a catalog message with the browser\'s "ago" token', (tt['titleKey'], tt['titleParams']),
+      ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'yes', 'when': '{ago:2026-12-14T10:00:00Z}'}))
+check('no time, no "created"', resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'ts': ''}})['titleParams']['hasWhen'], 'no')
+check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['address-title', 'address', 'foot'], ['foot']))
 check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
       [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
 check('its English fallback is true for every state (a literal cannot follow the state: lint-chart-keys keeps a keyed literal static)', [fc(c)['extra'] for c in ('creating', 'failed', 'ready')], ['Status'] * 3)
@@ -278,10 +288,6 @@ check('the failure sentence is a catalog key when the guide has one (the shared 
       ('app.shared.reason-composition.ready-false-install-failing', ''))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
-mt = resolved('Paragraph', 'dashboard-fc-meta', {'first': FIRST})
-check('meta: a catalog message, kind and namespace as arguments, and the browser\'s "ago" token', (mt['textKey'], mt['textParams']),
-      ('app.dashboard.fc.meta', {'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'yes', 'when': '{ago:2026-12-14T10:00:00Z}'}))
-check('meta: no time, no "created"', resolved('Paragraph', 'dashboard-fc-meta', {'first': {**FIRST, 'ts': ''}})['textParams']['hasWhen'], 'no')
 check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
 acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
 check('actions: Open the address first when it opens (own label or the default), the composition\'s page, Agentiko\'s question while creating or stopped',
