@@ -40,6 +40,15 @@ spec:
     - valueKey: drift
       title: Drift
       titleKey: app.observability.columns.drift
+    - valueKey: tier
+      title: Tier
+      titleKey: app.observability.columns.tier
+    - valueKey: feature
+      title: Feature
+      titleKey: app.observability.columns.feature
+    - valueKey: tuned
+      title: Custom values
+      titleKey: app.observability.columns.custom-values
     {{/* THE ROW MENU. Open (the explicit link, keyboard reachable), then the two day-2 changes a person with access may make to a
          control-plane Deployment: Restart and Scale. Each change is drawn from the access review as the caller in obs-components (`patch`, failing closed): enabled when allowed, DISABLED with "You can't change this Deployment" when the review said no, DISABLED with "We couldn't check your access" when it did not answer; never offered and then refused. One entry per case, shown by visibleWhenKey.
          Each action fires with the row's cells: ${name} is that row's Deployment. The target is one static ref whose name is a
@@ -65,7 +74,7 @@ spec:
       labelKey: app.observability.component.restart
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check your access to this Deployment.
+      disabledReason: We couldn’t check whether you may change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component
       label: Scale…
@@ -83,7 +92,7 @@ spec:
       labelKey: app.observability.components.scale
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check your access to this Deployment.
+      disabledReason: We couldn’t check whether you may change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     - actionId: scale-component-zero
       label: Scale to zero…
@@ -104,7 +113,7 @@ spec:
       danger: true
       visibleWhenKey: unknownPatch
       disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check your access to this Deployment.
+      disabledReason: We couldn’t check whether you may change this Deployment.
       disabledReasonKey: app.observability.components.no-patch-unknown
     actions:
       navigate:
@@ -183,6 +192,10 @@ spec:
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
             elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift",stringValueKey:"app.observability.drift.drift",color:"orange"}
             else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
+           {valueKey:"tier",kind:"jsonSchemaType",type:"string",stringValue:(if .tier == "" then "—" else .tier end)},
+           {valueKey:"feature",kind:"jsonSchemaType",type:"string",stringValue:(if .feature == "" then "—" else .feature end)},
+           (if .tuned == "" then {valueKey:"tuned",kind:"jsonSchemaType",type:"string",stringValue:"—"}
+            else {valueKey:"tuned",kind:"jsonSchemaType",type:"string",stringValue:.tuned,stringValueKey:(if .tuned == "yes" then "app.observability.pins.custom-yes" else "app.observability.pins.custom-no" end)} end),
            {valueKey:"mayPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "allowed" then "true" else "false" end)},
            {valueKey:"deniedPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "denied" then "true" else "false" end)},
            {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)} ] ] }

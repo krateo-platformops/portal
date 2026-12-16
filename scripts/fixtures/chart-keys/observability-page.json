@@ -106,9 +106,7 @@
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync"
-        ],
-        "Table/platform-pins dataSource": [
+          "app.observability.drift.sync",
           "app.observability.pins.custom-no",
           "app.observability.pins.custom-yes"
         ]
@@ -159,7 +157,8 @@
           "title": "app.observability.by-state.title"
         },
         "Card/obs-components-list-card": {
-          "title": "app.observability.components.title"
+          "title": "app.observability.components.title",
+          "tooltip": "app.observability.pins.how-to-change"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -317,6 +316,9 @@
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
+        "Paragraph/obs-pins-unread": {
+          "text": "app.observability.pins.unread"
+        },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
         },
@@ -340,12 +342,6 @@
         },
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
-        },
-        "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.what"
-        },
-        "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.how"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -441,6 +437,9 @@
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
+          "columns[5].title": "app.observability.columns.tier",
+          "columns[6].title": "app.observability.columns.feature",
+          "columns[7].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
           "rowActions[1].label": "app.observability.component.restart",
           "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
@@ -482,12 +481,6 @@
           "columns[5].title": "app.observability.columns.status",
           "columns[6].title": "app.observability.columns.trace",
           "rowActions[0].label": "app.observability.open.trace-row"
-        },
-        "Table/platform-pins": {
-          "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.tier",
-          "columns[2].title": "app.observability.columns.feature",
-          "columns[3].title": "app.observability.columns.custom-values"
         },
         "Tabs/obs-main": {
           "items[0].label": "app.observability.tabs.reconciliation",
@@ -605,9 +598,7 @@
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync"
-        ],
-        "Table/platform-pins dataSource": [
+          "app.observability.drift.sync",
           "app.observability.pins.custom-no",
           "app.observability.pins.custom-yes"
         ]
@@ -667,7 +658,8 @@
           "title": "app.observability.by-state.title"
         },
         "Card/obs-components-list-card": {
-          "title": "app.observability.components.title"
+          "title": "app.observability.components.title",
+          "tooltip": "app.observability.pins.how-to-change"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -949,6 +941,9 @@
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
+        "Paragraph/obs-pins-unread": {
+          "text": "app.observability.pins.unread"
+        },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
         },
@@ -972,12 +967,6 @@
         },
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
-        },
-        "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.what"
-        },
-        "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.how"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -1120,6 +1109,9 @@
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
+          "columns[5].title": "app.observability.columns.tier",
+          "columns[6].title": "app.observability.columns.feature",
+          "columns[7].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
           "rowActions[1].label": "app.observability.component.restart",
           "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
@@ -1176,12 +1168,6 @@
           "columns[5].title": "app.observability.columns.status",
           "columns[6].title": "app.observability.columns.trace",
           "rowActions[0].label": "app.observability.open.trace-row"
-        },
-        "Table/platform-pins": {
-          "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.tier",
-          "columns[2].title": "app.observability.columns.feature",
-          "columns[3].title": "app.observability.columns.custom-values"
         },
         "Table/sp-fallthrough-reasons": {
           "columns[0].title": "app.observability.columns.reason",

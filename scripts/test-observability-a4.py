@@ -628,8 +628,8 @@ def check_components(c):
     card = wd(c, 'Card', 'obs-components-list-card', out)
     expect(f, 'the list card', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
            (['obs-components-state-chips', 'obs-components-cards'], 'obs-components-view'))
-    expect(f, '?view=table: the runtime table, then the declared versions', items(c, 'Card', 'obs-components-list-card', comps(c, {'view': 'table'}), {'view': 'table'}),
-           ['obs-components-state-chips', 'obs-components', 'obs-sec-pins-label', 'obs-sec-pins-desc', 'platform-pins'])
+    expect(f, '?view=table: the one table (and, with no Installer claim in this read, the unread-pins note)', items(c, 'Card', 'obs-components-list-card', comps(c, {'view': 'table'}), {'view': 'table'}),
+           ['obs-components-state-chips', 'obs-components', 'obs-pins-unread'])
     cards = wd(c, 'Listy', 'obs-components-cards', out)
     expect(f, 'Not ready first; each card its state, image, replicas, reason',
            [(x['name'], x['stateLabel'], x['image'], x['foot']) for x in cards['dataSource']],
@@ -649,11 +649,22 @@ def check_components(c):
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
     expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
-    # The pins section no longer repeats the version the table above has (Declared); yes/no are catalog keys.
-    pt = c.get('Table', 'platform-pins')['spec']['widgetData']
-    expect(f, 'the pins table: component, tier, feature, custom values (no version)', [x['valueKey'] for x in pt['columns']], ['name', 'tier', 'feature', 'tuned'])
-    expect(f, 'the pins section is titled by how each component is pinned', (c.get('Paragraph', 'obs-sec-pins-label')['spec']['widgetData']['text'], c.get('Paragraph', 'obs-sec-pins-label')['spec']['widgetData']['textKey']),
-           ('How each component is pinned', 'app.observability.pins.how'))
+    # One table: the pins' tier, feature and custom values are columns of the runtime table, not a second table; the sentence about changing
+    # versions is the card title's tooltip; a pins read that failed is said once.
+    ot = c.get('Table', 'obs-components')['spec']['widgetData']
+    expect(f, 'one table: runtime and pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'declared', 'running', 'drift', 'tier', 'feature', 'tuned'])
+    expect(f, 'no second pins table', [n for n in ('platform-pins', 'obs-sec-pins-label', 'obs-sec-pins-desc') if any(d['metadata']['name'] == n for d in c.docs)], [])
+    expect(f, 'the card title explains how versions change', c.get('Card', 'obs-components-list-card')['spec']['widgetData']['tooltipKey'], 'app.observability.pins.how-to-change')
+    claim = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74', 'tier': 'core', 'feature': 'portal'}, {'name': 'frontend', 'version': '1.8.0', 'tier': 'core', 'feature': 'portal'},
+                                     {'name': 'core-provider', 'version': '0.43.2', 'tier': 'core', 'feature': 'platform'}], 'componentValues': {'frontend': {'a': 1}}}}
+    withpins = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': DEPS, 'cd': {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}, 'installer': claim})[2]
+    cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in wd(c, 'Table', 'obs-components', withpins)['dataSource']}
+    expect(f, 'tier, feature and custom values from the pin; a dash without one', {n: (v['tier']['stringValue'], v['feature']['stringValue'], v['tuned']['stringValue']) for n, v in cells.items()},
+           {'snowplow': ('core', 'portal', 'no'), 'frontend': ('core', 'portal', 'yes'), 'core-provider': ('core', 'platform', 'no'), 'old-thing': ('—', '—', '—')})
+    nopins = comps(c, {})  # no Installer claim read
+    expect(f, 'pins not read: said once, and the columns dash', (nopins['pinsRead'], [x['tier'] for x in nopins['rows']]), (False, [''] * len(nopins['rows'])))
+    card = wd(c, 'Card', 'obs-components-list-card', dict(nopins, view='table'))
+    expect(f, 'the unread note is one widget under the table', [x['resourceRefId'] for x in card['items'] if 'unread' in x['resourceRefId']], ['obs-pins-unread'])
     # Degraded and Drift are two slices of one family: two tones, so they can be told apart; the legend lists only what has a slice.
     rec = recon_out(c)[2]
     cm = wd(c, 'PieChart', 'obs-recon-by-state', rec)['colorMap']
@@ -878,7 +889,7 @@ def check_health_strip_and_drift(c, on):
     expect(f, 'components tile: ready of the running, red when one is not', (h['value'], h['detail'], h['color'], h['highlight'], h['route']),
            ('3 / 4', 'frontend is not ready', 'red', True, '/observability?componentStatus=notready&tab=Components'))
     tbl = wd(c, 'Table', 'obs-components', out)
-    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']], ['name', 'ready', 'declared', 'running', 'drift'])
+    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']][:5], ['name', 'ready', 'declared', 'running', 'drift'])
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
     expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
            (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
