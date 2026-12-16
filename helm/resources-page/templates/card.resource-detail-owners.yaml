@@ -1,0 +1,58 @@
+{{/* "Owned by" (RES-2): the owners the object names in metadata.ownerReferences, each a link when its plural is known */}}
+{{/* (resource-detail `owners`). Nothing new is read for an object with no owner, and the page does not mount the card then. */}}
+{{/* Direct owners only: following the chain further (ReplicaSet to Deployment to Composition) needs one read per hop, and is */}}
+{{/* not done here. A row is a link; an owner whose plural could not be resolved is a line without one. */}}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-resource-detail-owners
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  widgetData:
+    title: Owned by
+    titleKey: app.resources.owners.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: list-resource-detail-owners
+  resourcesRefs:
+    items:
+      - id: list-resource-detail-owners
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-resource-detail-owners
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-resource-detail-owners
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemTemplate:
+      primaryText: '{label}'
+      navigateTo: '{href}'
+      {{/* An owner that can be opened says so at the row's end; one that cannot (its plural is unknown) is the label alone. */}}
+      linkText: Open
+      linkTextKey: app.resources.owners.open
+      linkTo: '{href}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.owners // [])[] | { label: .label, href: .href } ] }'
+  resourcesRefs:
+    items: []

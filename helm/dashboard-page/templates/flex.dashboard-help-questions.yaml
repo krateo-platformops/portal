@@ -1,0 +1,40 @@
+{{/* The three starter questions in one row (a column when the page is narrow). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-help-questions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    allowedResources:
+    - buttons
+    vertical: false
+    wrap: true
+    gap: small
+    items:
+    - resourceRefId: dashboard-help-which
+    - resourceRefId: dashboard-help-diff
+    - resourceRefId: dashboard-help-first
+  resourcesRefs:
+    items:
+    - id: dashboard-help-which
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-help-which
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-help-diff
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-help-diff
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-help-first
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-help-first
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
