@@ -8,8 +8,9 @@ marks, generated into ui/src/i18n/translatableFields.generated.ts and read by re
 THE RULE, over EVERY chart (not only those with a lint-chart-keys fixture), rendered with defaults:
   1. a static widgetData `<x>Key` whose value is an "app.…" key, at any depth and inside a Form's `stringSchema`;
   2. a widgetDataTemplate forPath that ends in `<x>Key`;
-  3. a `<x>Key: "app.…"` a computed item emits inside a jq expression (a widgetDataTemplate or a RESTAction filter);
-each has `<x>` in the translatable list. A `valueKey`, `bodyKey`, `parentKey` and the like hold no "app." key and are left alone.
+  3. a `<x>Key: "app.…"` a computed item emits inside a widgetDataTemplate's jq expression;
+each has `<x>` in the translatable list. A RESTAction's filter is NOT checked: its objects are internal data (a template turns a
+`lineKey` field into the widget's `textKey`), not widget fields, so a `<x>Key` there names nothing the frontend reads. A `valueKey`, `bodyKey`, `parentKey` and the like hold no "app." key and are left alone.
 The list is vendored in scripts/_translatable_fields.py (COPIED FROM the frontend); `--catalog DIR` checks it against
 DIR/translatableFields.generated.ts so it cannot drift.
 
@@ -36,7 +37,7 @@ dangling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dangling)
 
 TRANSLATABLE = frozenset(TRANSLATABLE_FIELD_NAMES)
-# `<x>Key: <value without , or }>` where the value holds an "app.…" literal: a computed item naming its own message key.
+# `<x>Key: <value without , or }>` where the value holds an "app.…" literal: a computed item naming its own message key (in a widgetDataTemplate).
 # `def fooKey: ...` is a jq function definition, not an object key.
 EMITTED = re.compile(r'(?<!def )"?\b([A-Za-z][A-Za-z0-9]*)Key"?\s*:\s*[^,}]*?"app\.')
 
@@ -78,11 +79,6 @@ def findings_in(docs, label):
                     bad(who, f'forPath {target}', last[:-3])
                 for m in EMITTED.finditer(str(t.get('expression') or '')):
                     bad(who, f'expression of {target}', m.group(1))
-        elif d.get('kind') == 'RESTAction':
-            texts = [('filter', spec_.get('filter'))] + [(f"api[{s.get('name', i)}].filter", s.get('filter')) for i, s in enumerate(spec_.get('api') or []) if isinstance(s, dict)]
-            for where, text in texts:
-                for m in EMITTED.finditer(str(text or '')):
-                    bad(who, where, m.group(1))
     return out
 
 
@@ -94,12 +90,12 @@ def control():
     for name, docs in (('a static captionKey', w({'caption': 'a', 'captionKey': 'app.x.y.z'})),
                        ('a forPath captionKey', w(tpl=[{'forPath': 'captionKey', 'expression': '${ "app.x.y.z" }'}])),
                        ('a captionKey in a template expression', w(tpl=[{'forPath': 'dataSource', 'expression': '${ [{caption: "a", captionKey: "app.x.y.z"}] }'}])),
-                       ('a captionKey in a RESTAction filter', ra('{ rows: [ { caption: "a", captionKey: (if .a then "app.x.y.z" else "app.x.y.w" end) } ] }')),
                        ('a captionKey in a Form stringSchema', w({'stringSchema': json.dumps({'properties': {'a': {'caption': 'c', 'captionKey': 'app.x.y.z'}}})}))):
         if not findings_in(docs, 'control'):
             problems.append(f'control: {name} was NOT refused')
     ok = (('a translatable titleKey', w({'title': 'a', 'titleKey': 'app.x.y.z'})),
           ('a valueKey holding no message key', w({'columns': [{'valueKey': 'name'}]})),
+          ('a data field in a RESTAction filter (not a widget field)', ra('{ rows: [ { caption: "a", captionKey: "app.x.y.z" } ] }')),
           ('a translatable key in a filter', ra('{ rows: [ { title: "a", titleKey: "app.x.y.z", detail: "d", detailKey: "app.x.y.w" } ] }')))
     for name, docs in ok:
         if findings_in(docs, 'control'):
@@ -124,7 +120,7 @@ def main():
         for p in problems:
             print(f'[FAIL] {p}')
         return len(problems)
-    print('[PASS] control: a key beside a non-translatable field is refused as a static field, a forPath, in a template expression, in a RESTAction filter and in a Form stringSchema; translatable keys and a valueKey pass')
+    print('[PASS] control: a key beside a non-translatable field is refused as a static field, a forPath, in a template expression and in a Form stringSchema; translatable keys, a valueKey and a RESTAction filter\'s data pass')
     found = []
     if '--catalog' in sys.argv:
         found += sync_findings(sys.argv[sys.argv.index('--catalog') + 1])
