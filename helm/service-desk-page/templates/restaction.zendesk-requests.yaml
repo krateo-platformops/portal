@@ -281,6 +281,8 @@ spec:
         cards: [ $shown[] | {
           name, namespace, subject, label, labelKey, labelParams, color,
           meta: (.kindText + " · " + .priorityText + " priority"),
+          # What was asked, as the card's body (two lines of it). Empty when the request carries no text: the card then has nothing to show there.
+          description: ((.description // "") | tostring | cap(220)),
           foot: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end),
                    (if .raisedBy != "" then "raised by " + .raisedBy else empty end),
                    ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),

@@ -815,6 +815,7 @@ def check_empty_keys(chart):
            (['app.service-desk.stats-active.title', 'app.service-desk.stats-pending.title', 'app.service-desk.stats-attention.title', 'app.service-desk.stats-opened.title', 'app.service-desk.stats-solved.title'], {'range': qo['range']}))
     expect(f, 'the status filters are plural, apart from a row\'s own status word', ([c['labelKey'] for c in qo['chips']][2:4], qo['rows'][0]['labelKey'].startswith('app.service-desk.status-')),
            (['app.service-desk.chip-new.label', 'app.service-desk.chip-open.label'], True))
+    expect(f, 'a card carries what was asked as its body, or nothing', ([c['description'] for c in qo['cards']][:1], 'description' in qo['cards'][0]), (['The authn-crd composition reports Ready=False.'], True))
     expect(f, 'a card says kind and priority, and number, who and when, in two lines', ([qo['cards'][0]['lineKey'], qo['cards'][0]['meta2Key']]), ['app.service-desk.cards.line', 'app.service-desk.cards.meta'])
     expect(f, 'active empty with one request: its own body', (out['emptyKind'], res['subTitleKey']), ('active-one', 'app.service-desk.empty-active.body-one'))
     return f
