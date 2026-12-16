@@ -191,7 +191,7 @@ spec:
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
     | ($listError and ($live | length) == 0) as $failed
-    | { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
+    | { failed: "Not ready", degraded: "Degraded", drift: "Drift", paused: "Paused",
         unknown: "Unknown", pending: "Pending", healthy: "Ready", attention: "Needs attention", overdue: "Overdue", all: "All" } as $names
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | [ $live[]
@@ -228,7 +228,7 @@ spec:
     | def stateRoute($k): $in | obsHref({ status: (if $k == "all" then "" else $k end), q: $qRaw }; "Reconciliation");
       ([ { title: "Compositions", value: $counts.all, caption: nn($base | map(.kind) | unique | length; "kind"; "kinds"), tone: "total", route: "" },
          { title: "Healthy", value: $counts.healthy, caption: "Ready and in sync", tone: "healthy", route: stateRoute("healthy") },
-         { title: "Needs attention", value: $counts.attention, caption: (if $attnText == "" then "nothing NotReady, degraded or drifted" else $attnText end), tone: "attention", route: stateRoute("attention") },
+         { title: "Needs attention", value: $counts.attention, caption: (if $attnText == "" then "nothing not ready, degraded or drifted" else $attnText end), tone: "attention", route: stateRoute("attention") },
          { title: "Pending", value: $counts.pending, caption: "converging, no verdict yet", tone: "pending", route: stateRoute("pending") } ]
        + (if ($tracing | not) then []
           elif $telemetry == "ok" then [ { title: "Reconcile overdue", value: $counts.overdue,

@@ -118,7 +118,7 @@ CASES = [
     # (label, conditions, want state, want stateLabel)
     ('Ready=True, Synced=True',   conds(('Ready', 'True', 'Available'), ('Synced', 'True', 'ReconcileSuccess')), 'healthy', 'Healthy'),
     ('Ready=True, Synced=False',  conds(('Ready', 'True', 'Available'), ('Synced', 'False', 'ReconcileError')),  'drift',   'Drift'),
-    ('Ready=False',               conds(('Ready', 'False', 'Unavailable'),),                                     'failed',  'NotReady'),
+    ('Ready=False',               conds(('Ready', 'False', 'Unavailable'),),                                     'failed',  'Not ready'),
     # THE REGRESSION. Each of these three was "pending" — i.e. rendered as progress.
     ('Unknown/NotObserved + Synced=False',
      conds(('Ready', 'Unknown', 'NotObserved'), ('Synced', 'False', 'ReconcileError')), 'notObserved', 'NotObserved'),
@@ -154,10 +154,10 @@ CASES = [
     # A timer-bounded helm operation reads Pending (portal.readyReasonDefs, decided 2026-11-15).
     ('Ready=False/HelmOperationInProgress',
      conds(('Ready', 'False', 'HelmOperationInProgress'),), 'converging', 'Pending'),
-    ('Ready=False/Unavailable', conds(('Ready', 'False', 'Unavailable'),), 'failed', 'NotReady'),
-    ('Ready=Unknown/Unavailable', conds(('Ready', 'Unknown', 'Unavailable'),), 'failed', 'NotReady'),
-    ('Ready=False/CreateWithheldByPolicy', conds(('Ready', 'False', 'CreateWithheldByPolicy'),), 'failed', 'NotReady'),
-    ('Ready=False/InstallFailing', conds(('Ready', 'False', 'InstallFailing'),), 'failed', 'NotReady'),
+    ('Ready=False/Unavailable', conds(('Ready', 'False', 'Unavailable'),), 'failed', 'Not ready'),
+    ('Ready=Unknown/Unavailable', conds(('Ready', 'Unknown', 'Unavailable'),), 'failed', 'Not ready'),
+    ('Ready=False/CreateWithheldByPolicy', conds(('Ready', 'False', 'CreateWithheldByPolicy'),), 'failed', 'Not ready'),
+    ('Ready=False/InstallFailing', conds(('Ready', 'False', 'InstallFailing'),), 'failed', 'Not ready'),
     # Ready=True/AssumedUpToDate is ASSERTED, not observed (oasgen-provider#709): unevaluated there,
     # so no readiness here — not healthy.
     ('Ready=True/AssumedUpToDate', conds(('Ready', 'True', 'AssumedUpToDate'),), 'noReadiness', 'AssumedUpToDate'),
@@ -296,15 +296,15 @@ GROUP_CASES = [
     ('a Deployment 2 of 2 ready', 'deployments', 'apps', conds(('Available', 'True', 'MinimumReplicasAvailable'),), '',
      {'counts': {'replicas': 2, 'readyReplicas': 2}}, 'healthy', 'Healthy'),
     ('a Deployment 0 of 1 ready, Available=False', 'deployments', 'apps', conds(('Available', 'False', 'MinimumReplicasUnavailable'),), '',
-     {'counts': {'replicas': 1, 'readyReplicas': None, 'unavailableReplicas': 1}}, 'converging', 'NotReady'),
-    ('a Deployment with replicas unset and none ready', 'deployments', 'apps', [], '', {'counts': {}}, 'converging', 'NotReady'),
+     {'counts': {'replicas': 1, 'readyReplicas': None, 'unavailableReplicas': 1}}, 'converging', 'Not ready'),
+    ('a Deployment with replicas unset and none ready', 'deployments', 'apps', [], '', {'counts': {}}, 'converging', 'Not ready'),
     ('a Deployment scaled to 0', 'deployments', 'apps', [], '', {'counts': {'replicas': 0}}, 'healthy', 'Healthy'),
     ('a StatefulSet 3 of 3, 1 unavailable', 'statefulsets', 'apps', [], '',
-     {'counts': {'replicas': 3, 'readyReplicas': 3, 'unavailableReplicas': 1}}, 'converging', 'NotReady'),
+     {'counts': {'replicas': 3, 'readyReplicas': 3, 'unavailableReplicas': 1}}, 'converging', 'Not ready'),
     ('a DaemonSet on every node', 'daemonsets', 'apps', [], '',
      {'counts': {'desiredNumberScheduled': 3, 'numberReady': 3, 'numberUnavailable': 0}}, 'healthy', 'Healthy'),
     ('a DaemonSet short of a node', 'daemonsets', 'apps', [], '',
-     {'counts': {'desiredNumberScheduled': 3, 'numberReady': 2, 'numberUnavailable': 1}}, 'converging', 'NotReady'),
+     {'counts': {'desiredNumberScheduled': 3, 'numberReady': 2, 'numberUnavailable': 1}}, 'converging', 'Not ready'),
     # jobReady (:1498-1507).
     ('a Job that succeeded', 'jobs', 'batch', conds(('Complete', 'True', 'CompletionsReached'),), '',
      {'counts': {'succeeded': 1, 'backoffLimit': 6}}, 'healthy', 'Healthy'),
@@ -315,7 +315,7 @@ GROUP_CASES = [
     ('a Pod that Succeeded', 'pods', 'core', conds(('Ready', 'False', 'PodCompleted'),), 'Succeeded', {}, 'healthy', 'Healthy'),
     ('a Pod that Failed', 'pods', 'core', conds(('Ready', 'False', 'PodFailed'),), 'Failed', {}, 'failed', 'Failed'),
     ('a Running Pod, Ready', 'pods', 'core', conds(('Ready', 'True', ''),), 'Running', {}, 'healthy', 'Healthy'),
-    ('a Running Pod failing its probe', 'pods', 'core', conds(('Ready', 'False', 'ContainersNotReady'),), 'Running', {}, 'converging', 'NotReady'),
+    ('a Running Pod failing its probe', 'pods', 'core', conds(('Ready', 'False', 'ContainersNotReady'),), 'Running', {}, 'converging', 'Not ready'),
     ('a Pending Pod', 'pods', 'core', conds(('PodScheduled', 'False', 'Unschedulable'),), 'Pending', {}, 'converging', 'Pending'),
     # pvcReady reads the phase even when the claim carries conditions (a resize).
     ('a Bound PVC mid-resize', 'persistentvolumeclaims', 'core', conds(('Resizing', 'True', ''),), 'Bound', {}, 'healthy', 'Bound'),

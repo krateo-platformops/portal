@@ -232,7 +232,7 @@ def check_recon_figures(c, on):
     expect(f, 'the five figures, with tracing',
            [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Compositions', '6', '2 kinds', 'total'), ('Healthy', '2', 'Ready and in sync', 'healthy'),
-            ('Needs attention', '3', '1 NotReady · 1 Degraded · 1 Drift', 'attention'),
+            ('Needs attention', '3', '1 Not ready · 1 Degraded · 1 Drift', 'attention'),
             ('Pending', '1', 'converging, no verdict yet', 'pending'),
             ('Reconcile overdue', '2', '1 with none in the trace window', 'overdue')])
     _, _, off = recon_out(c, spans=None)
@@ -304,7 +304,7 @@ def check_recon_layout(c, on):
     expect(f, 'where reconcile time goes: p50/p95/p99 over the phases', static_items(on, 'Card', 'obs-phases-card'),
            ['obs-perf-stat-row', 'obs-reconcile-phases'])
     expect(f, 'by state, as /compositions\' donut', wd(on, 'PieChart', 'obs-recon-by-state', out)['data'],
-           [{'state': 'NotReady', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
+           [{'state': 'Not ready', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
             {'state': 'Pending', 'count': 1}, {'state': 'Ready', 'count': 2}])
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
     expect(f, 'by kind: largest first, attention counted, a row searches for it',
@@ -332,7 +332,7 @@ def check_recon_cards_and_table(c, on):
     rows = {r['name']: r for r in wd(on, 'Listy', 'obs-recon-cards', out)['dataSource']}
     expect(f, 'a NotReady card: the reason, the reconcile health, the clock',
            (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot'], rows['broken']['statusIcon']),
-           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s', 'fa-clock'))
+           ('Not ready', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s', 'fa-clock'))
     expect(f, 'a composition with no span in the window', (rows['creating']['foot'], rows['creating']['statusTooltip']),
            ('team-b · no reconcile in the trace window', 'No reconcile in the trace window'))
     expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
@@ -347,7 +347,7 @@ def check_recon_cards_and_table(c, on):
     first = {x['valueKey']: x for x in t['dataSource'][0]}
     expect(f, 'its first row', (first['composition']['stringValue'], first['state']['stringValue'], first['state']['color'],
                                 first['last']['stringValue'], first['p95']['stringValue']),
-           ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
+           ('team-a/broken', 'Not ready', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
     for row in t['dataSource']:
         # Two cells are not columns: the namespace and name (hidden) and, since the link names the kind, the row's whole route.
         if len(row) - 3 != len(t['columns']):
@@ -365,7 +365,7 @@ def check_recon_chips_and_search(c, on):
     _, _, out = recon_out(on, {'projects': 'team-a,team-b,krateo-system'})
     expect(f, 'the chips: All, Needs attention, Overdue, then the states some composition is in',
            [(x['label'], x['count'], x['active']) for x in out['chips']],
-           [('All', 6, True), ('Needs attention', 3, False), ('Overdue', 2, False), ('NotReady', 1, False),
+           [('All', 6, True), ('Needs attention', 3, False), ('Overdue', 2, False), ('Not ready', 1, False),
             ('Degraded', 1, False), ('Drift', 1, False), ('Pending', 1, False), ('Ready', 2, False)])
     expect(f, 'a chip keeps the scope', out['chips'][1]['route'],
            '/observability?projects=team-a%2Cteam-b%2Ckrateo-system&status=attention&tab=Reconciliation')
@@ -757,7 +757,7 @@ def check_recon_paused(on):
            [('Portal', '2 · 1 paused', 'ok')])
     expect(f, 'not one that needs attention: the count, the figure and its caption are as without it',
            (out['counts']['attention'], out['counts']['paused'], [(s['value'], s['caption']) for s in out['stats'] if s['title'] == 'Needs attention']),
-           (3, 1, [('3', '1 NotReady · 1 Degraded · 1 Drift')]))
+           (3, 1, [('3', '1 Not ready · 1 Degraded · 1 Drift')]))
     _, _, att = recon_out(on, {'status': 'attention'}, lists=lists)
     expect(f, 'the Needs attention chip does not hold it', 'held' in [r['name'] for r in att['table']], False)
     only = {FW: {'items': []}, PT: {'items': [paused]}}
@@ -766,7 +766,7 @@ def check_recon_paused(on):
            (out['counts']['attention'], out['counts']['paused'], out['matched'], out['emptyText'],
             [s['caption'] for s in out['stats'] if s['title'] == 'Needs attention']),
            (0, 1, 0, 'No composition needs attention. 1 paused composition is under the Paused chip.',
-            ['nothing NotReady, degraded or drifted']))
+            ['nothing not ready, degraded or drifted']))
     expect(f, 'paused only: the Paused chip is there to point to', [(c['label'], c['count']) for c in out['chips'] if c['key'] == 'paused'], [('Paused', 1)])
     held2 = comp('Portal', 'krateo-system', 'held-2', '2026-09-01T10:00:00Z',
                  [cond('Ready', 'True', 'ReconcileGracefullyPaused'), cond('Synced', 'True', 'ReconcileSuccess')])
