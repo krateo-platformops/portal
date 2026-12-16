@@ -145,7 +145,12 @@ def main():
                                     ('composition metadata', comp, 'Descriptions', 'descriptions-composition-detail-metadata'), ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec')):
         wd = get(docs, kind, name)['spec']['widgetData']
         looks[label] = (wd.get('variant'), wd.get('bordered'))
-    check('#90 one Descriptions look on the detail pages', sorted(set(looks.values())), [('form', False)])
+    # The blueprint detail's two fact cards (Versions, About) are the default variant (short label : value pairs, About in two columns; the
+    # form variant ignores `column`), ruled in the BPD-2 review; every other detail page keeps the form variant.
+    check('#90 one Descriptions look on the detail pages, the blueprint facts excepted', {k: v for k, v in looks.items() if not k.startswith('blueprint ')},
+          {k: ('form', False) for k in looks if not k.startswith('blueprint ')})
+    check('#90 the blueprint detail facts are the default variant, not bordered', {k: v for k, v in looks.items() if k.startswith('blueprint ')},
+          {k: (None, False) for k in looks if k.startswith('blueprint ')})
 
     # #92
     check('#92 the trial notice list has no frame of its own around its card rows',
