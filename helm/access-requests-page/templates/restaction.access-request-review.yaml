@@ -1,0 +1,40 @@
+{{/* ACCESS REQUEST REVIEW: the ONE waiting request the review panel shows, read as the CALLER.
+
+     The panel is a Drawer a Table row action opens (table.access-requests-waiting, action `review`). The row hands the drawer the request's name as the
+     extra `reviewName` (the action's `extras`), which every widget in the drawer reads at the top level of its template data and declares in `keyExtras`.
+     This read lists the same accessrequests the page's list reads, with the same step, and keeps the one named `reviewName` that is still waiting:
+     Pending, or Approved and awaiting the prior-trial choice. A request that was decided (by someone else, or in another tab) or deleted since the
+     list loaded is `found: false`, and the panel says so instead of offering a decision that would be refused.
+
+     THE READ IS NOT continueOnError, for the reason access-requests' is not (a person who may not look must not be told there is nothing to decide), and the
+     whitelist is the same one: the request is rebuilt by accessrequests.rowDefs, so phone, consent, CRM ids and the keycloak id never leave the server.
+     It returns, for a waiting request:
+       found, view   "plain" (Approve, Reject) or "choice" (an expired trial, or already awaiting the choice: New trial, Standard plan, Reject)
+       name          the AccessRequest's name: what the decision's PATCH addresses
+       display       what the confirmation calls the person: first and last name, else the username, else the email
+       username, email, company, country, source, createdAt, useCase, priorExpiredAt */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-request-review
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    {{- include "accessrequests.rowDefs" $ | nindent 4 }}
+    ((.reviewName // "") | s) as $want
+    | [ (.requests.items // [])[] | row | select($want != "" and .name == $want and (.decision == "Pending" or .awaitingChoice)) ] as $hit
+    | if ($hit | length) == 0 then { found: false, view: "gone" }
+      else $hit[0] as $r
+      | { found: true,
+          view: (if ($r.priorExpiredAt != "" or $r.awaitingChoice) then "choice" else "plain" end),
+          name: $r.name, display: $r.display, username: $r.username, email: $r.email, company: $r.company, country: $r.country,
+          source: $r.source, createdAt: $r.createdAt, useCase: $r.useCase, priorExpiredAt: $r.priorExpiredAt }
+      end

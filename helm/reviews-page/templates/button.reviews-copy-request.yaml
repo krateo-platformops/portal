@@ -1,0 +1,32 @@
+{{/* Copy request for your platform admin: the sentence to send, on the clipboard (the copy action, frontend FE-D5). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: reviews-copy-request
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
+  apiRef:
+    name: review-status-actions
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy request for your platform admin
+    labelKey: app.reviews.admin-request.label
+    icon: fa-copy
+    type: default
+    size: middle
+    clickActionId: copy-request
+    actions:
+      copy:
+        - id: copy-request
+          type: copy
+          text: ""
+          successMessage: Request copied
+          successMessageKey: app.reviews.admin-request.copied
+  widgetDataTemplate:
+    - forPath: actions.copy[0].text
+      expression: '${ .adminRequest // "" }'
+  resourcesRefs:
+    items: []
