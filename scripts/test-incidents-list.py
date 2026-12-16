@@ -317,7 +317,7 @@ def check_figures_and_charts():
             ('Time to resolve', '1 h 20 min', 'median over the last 7 days', 'resolved')])
     expect(f, '7d: a tile names its title key and its detail key; the Open one carries the count',
            [(s['title'], s['titleKey'], s.get('detailKey')) for s in out['stats']],
-           [('Open', 'app.incidents.state.open', 'app.incidents.stats.detail-opened'), ('Analyzing', 'app.incidents.state.analyzing', 'app.incidents.stats.detail-analyzing'),
+           [('Open', 'app.incidents.state.open', 'app.incidents.stats.detail-opened-n'), ('Analyzing', 'app.incidents.state.analyzing', 'app.incidents.stats.detail-analyzing'),
             ('Verifying', 'app.incidents.state.verifying', 'app.incidents.stats.detail-verifying'),
             ('Resolved', 'app.incidents.state.resolved', 'app.incidents.stats.detail-resolved-7d'),
             ('Time to resolve', 'app.incidents.stats.title-time-to-resolve', 'app.incidents.stats.detail-median-7d')])
