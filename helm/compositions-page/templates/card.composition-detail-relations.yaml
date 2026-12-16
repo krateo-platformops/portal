@@ -22,13 +22,14 @@ spec:
     allowedResources:
       - listies
       - paragraphs
+      - buttons
     items:
       - resourceRefId: list-composition-detail-relations
   widgetDataTemplate:
     {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
-         counts some but has no record of them says so). */}}
+         counts some but has no record of them says so; one whose own read failed says that, with Retry unless access was refused). */}}
     - forPath: items
-      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "list-composition-detail-relations" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
+      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "list-composition-detail-relations" } ] elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-relations-empty
@@ -36,6 +37,12 @@ spec:
         name: composition-detail-relations-empty
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: composition-detail-relations-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
         verb: GET
       - id: list-composition-detail-relations
         apiVersion: widgets.templates.krateo.io/v1beta1

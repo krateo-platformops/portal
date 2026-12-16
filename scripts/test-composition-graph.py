@@ -164,6 +164,12 @@ def main():
     check('relations: "the install has not finished" only while installing; Ready, failed, paused or unknown with nothing recorded say just that',
           [rk({'rollout': {'phase': p, 'resources': None}}) for p in ('submitted', 'accepted', 'installing', 'ready', 'failed', 'paused', 'unknown', 'converging')],
           ['app.compositions.relations.empty-not-installed'] * 3 + ['app.compositions.relations.empty-none'] * 5)
+    check('relations: a failed read of the composition says so, a refused one says ask; neither says "no resources are recorded"',
+          (rk({'readFailed': 'failed', 'rollout': None}), rk({'readFailed': 'denied', 'rollout': None}), rk({'readFailed': None, 'rollout': None})),
+          ('app.compositions.relations.read-failed', 'app.compositions.relations.read-denied', 'app.compositions.relations.empty-none'))
+    check('relations: Retry only when the read failed and was not refused, and only with nothing listed',
+          (rel({'readFailed': 'failed', 'resources': []}), rel({'readFailed': 'denied', 'resources': []}), rel({'resources': []}), rel({'readFailed': 'failed', 'resources': [{'name': 'a'}]})),
+          (['composition-detail-relations-empty', 'composition-detail-relations-retry'], ['composition-detail-relations-empty'], ['composition-detail-relations-empty'], ['list-composition-detail-relations']))
     print(f'composition graph: {bad} failure(s)')
     return 1 if bad else 0
 

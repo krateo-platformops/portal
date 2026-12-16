@@ -17,6 +17,20 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.compositions.pill.created-by",
+      "app.compositions.pill.creating",
+      "app.compositions.pill.degraded",
+      "app.compositions.pill.deleting",
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.pill.pending",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.pill.unknown",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
@@ -137,6 +151,10 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
+    },
+    "Button/composition-detail-relations-retry": {
+      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
+      "label": "app.compositions.relations.retry"
     },
     "Button/composition-detail-sync": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
@@ -265,7 +283,9 @@
       "text": [
         "app.compositions.relations.empty-counted",
         "app.compositions.relations.empty-none",
-        "app.compositions.relations.empty-not-installed"
+        "app.compositions.relations.empty-not-installed",
+        "app.compositions.relations.read-denied",
+        "app.compositions.relations.read-failed"
       ]
     },
     "Paragraph/composition-detail-resources-graph-note": {
@@ -288,7 +308,8 @@
     },
     "Paragraph/composition-detail-status-evidence": {
       "text": [
-        "app.compositions.status.evidence"
+        "app.compositions.status.evidence",
+        "app.compositions.status.evidence-all"
       ]
     },
     "Paragraph/composition-detail-status-no-signal": {

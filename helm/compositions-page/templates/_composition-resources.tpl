@@ -51,12 +51,14 @@
   headers:
     - 'Accept: application/json'
   continueOnError: true
+  errorKey: foundErr
 {{- else }}
   path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
   verb: GET
   headers:
     - 'Accept: application/json'
   continueOnError: true
+  errorKey: foundErr
   userAccessFilter:
     verb: list
     group: composition.krateo.io
@@ -547,6 +549,12 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
      stage then has no time and the page says so ("before tracking"), never an invented one. */}}
 | (if $rollout == null then null else ($rollout | .stages |= map(. as $s | . + { at: (($meta._st.times // {})[$s.key] // "") })) end) as $rollout
 | {
+    {{/* WHY THERE IS NO ROLLOUT when the composition's own read failed: "denied" (a 403) or "failed" (anything else), null when the read worked (or nothing was asked
+         for). errorKey is a list of strings and Status objects (snowplow accumulates every failure of the step); only the class is emitted, never the backend's words. */}}
+    readFailed: (if $meta != null then null else ((.foundErr // []) | if type == "array" then . else [.] end | map(select(. != null and . != "")) ) as $e
+      | if ($e | length) == 0 then null
+        elif ($e | any(if type == "object" then (((.code // 0) | tonumber? // 0) == 403 or (.reason // "") == "Forbidden") else (tostring | test("forbidden|403"; "i")) end)) then "denied"
+        else "failed" end end),
     rollout: $rollout,
     failure: (if $meta == null then null else ({status: $meta._st} | compositionFailure) end),
     resources: $rows,

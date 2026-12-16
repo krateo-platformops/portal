@@ -245,6 +245,11 @@ def main():
     ns = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-no-signal', path), data)  # noqa: E731
     ready10 = {'rollout': {'phase': 'ready', 'percent': 100, 'resources': {'ready': 9, 'total': 10}}, 'total': 10, 'healthyCount': 9, 'noReadinessCount': 1}
     check('evidence: 9 of 10 report their health, 9 healthy', (ev('textKey', ready10), ev('textParams', ready10)), ('app.compositions.status.evidence', {'evaluated': 9, 'total': 10, 'healthy': 9}))
+    allhealthy = lambda t, h, **k: {'rollout': {'phase': 'ready'}, 'total': t, 'healthyCount': h, **k}  # noqa: E731
+    check('evidence: every resource reports and all are healthy says it once; any difference keeps the long form',
+          [ev('textKey', d) for d in (allhealthy(4, 4), allhealthy(1, 1), allhealthy(4, 3), allhealthy(4, 3, noReadinessCount=1), allhealthy(4, 4, noReadinessCount=1), allhealthy(0, 0))],
+          ['app.compositions.status.evidence-all', 'app.compositions.status.evidence-all', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence'])
+    check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
     check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
     check('the block, ready with a resource that has no signal: headline, evidence, note, bar, stages', [i['resourceRefId'].removeprefix('composition-detail-') for i in run(flex, ready10)],
           ['rollout-headline', 'status-evidence', 'status-no-signal', 'rollout-resources', 'rollout-steps'])

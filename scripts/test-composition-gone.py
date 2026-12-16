@@ -88,6 +88,11 @@ def template(doc, path):
 FORBIDDEN = {'message': 'namespaces is forbidden: User "tenant" cannot list resource "namespaces"', 'code': 403}
 
 
+def plain(tags):
+    """The tags without their catalog keys: the cases above are about the words and colours; the keys have their own cases."""
+    return [{k: v for k, v in t.items() if k not in ('labelKey', 'labelParams')} for t in tags]
+
+
 def main():
     docs = render()
     ra = named(docs, 'RESTAction', 'composition-detail')['spec']
@@ -140,7 +145,7 @@ def main():
     header = named(docs, 'PageHeader', 'composition-detail-page-header')
     for label, out, tag in (('deleted', deleted, 'Not found'), ('refused', refused, 'Not readable')):
         check(f'{label}: title is the name from the link', jq(template(header, 'title'), out), 'demo-1125')
-        check(f'{label}: one grey tag', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'gray'}])
+        check(f'{label}: one grey tag', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'gray'}])
         check(f'{label}: no actions', jq(template(header, 'items'), out), [])
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
     check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
@@ -148,11 +153,14 @@ def main():
     meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items'), present)
     check('present: the Metadata card carries Kind and Created (ago)',
           [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'ago')])
-    check('present: tags', jq(template(header, 'tags'), present), [{'label': 'Ready', 'color': 'green'}])
+    check('present: tags', plain(jq(template(header, 'tags'), present)), [{'label': 'Ready', 'color': 'green'}])
     check('present: the actions stay', jq(template(header, 'items'), present), [{'resourceRefId': 'composition-detail-actions'}])
     walk = cases['no name or namespace asked for (the Phase-1 walk)']
     check('no extras: the title stays the old word', jq(template(header, 'title'), walk), 'composition')
-    check('no extras: the tag stays Unknown', jq(template(header, 'tags'), walk), [{'label': 'Unknown', 'color': 'gray'}])
+    check('every pill word carries its catalog key, and Created by its name as a parameter',
+          ([t.get('labelKey') for t in jq(template(header, 'tags'), present)], [(t.get('labelKey'), t.get('labelParams')) for t in jq(template(header, 'tags'), dict(present, detail=dict(present['detail'], metadata=dict(present['detail'].get('metadata', {}), labels={'krateo.io/created-by': 'autopilot'}))))]),
+          (['app.compositions.rollout.ready'], [('app.compositions.rollout.ready', None), ('app.compositions.pill.created-by', {'name': 'autopilot'})]))
+    check('no extras: the tag stays Unknown', plain(jq(template(header, 'tags'), walk)), [{'label': 'Unknown', 'color': 'gray'}])
     check('no extras: the actions stay', jq(template(header, 'items'), walk), [{'resourceRefId': 'composition-detail-actions'}])
 
     # The page root.
@@ -208,8 +216,8 @@ def main():
           ('kubernetestargets', '.metadata.namespace', True, 'targetsError'))
     check('cluster: the crds stage carries the targetRef name', 'spec.deploy.targetRef.name' in steps['crds']['filter'], True)
     for label, out, tag in (('hub', hub, 'Ready'), ('Healthy', healthy, 'Ready')):
-        check(f'cluster {label}: the pill is the conditions\'', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'green'}])
-    check('cluster Down: the pill is Unknown, gray', jq(template(header, 'tags'), down), [{'label': 'Unknown', 'color': 'gray'}])
+        check(f'cluster {label}: the pill is the conditions\'', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'green'}])
+    check('cluster Down: the pill is Unknown, gray', plain(jq(template(header, 'tags'), down)), [{'label': 'Unknown', 'color': 'gray'}])
     check('cluster: the page draws the warning only when Down',
           [items(o) for o in (hub, healthy, down)],
           [['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],

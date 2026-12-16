@@ -936,6 +936,17 @@ for label, st, want in [('no status.managed key (installing)', {'conditions': co
 _roll = jq(prog, {'found': [meta(conditions=conds(('Ready', 'False', 'Unavailable')), managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
 check('rollout: a failed reason carries the reason table sentence in failure', (_roll['failure']['reason'], bool(_roll['failure']['sentence'])), ('Unavailable', True))
 check('rollout: no composition read, none made up', jq(prog, {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'})['rollout'], None)
+# WHY THERE IS NO ROLLOUT: the composition's own read failed. errorKey (foundErr) is a LIST of strings and Status objects; only the class comes out.
+_none = {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'}
+_rf = lambda **k: jq(prog, {**_none, **k})['readFailed']  # noqa: E731
+check('readFailed: the found step keeps its errors under foundErr', [st.get('errorKey') for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found'], ['foundErr'])
+check('readFailed: a refusal is denied (a Status with code 403, its reason, or a bare string); any other failure is failed; no error is null',
+      [_rf(foundErr=[{'kind': 'Status', 'code': 403, 'message': 'x'}]), _rf(foundErr=[{'reason': 'Forbidden'}]), _rf(foundErr=['forbidden: user cannot get']),
+       _rf(foundErr=[{'kind': 'Status', 'code': 500}]), _rf(foundErr=['dial tcp: connection refused']), _rf(foundErr=[{'code': 404}, {'code': 403}]), _rf(), _rf(foundErr=[]), _rf(foundErr=None)],
+      ['denied', 'denied', 'denied', 'failed', 'failed', 'denied', None, None, None])
+check('readFailed: the composition WAS read: an error of another kind does not make the read a failure; the backend words are never in the output',
+      (jq(prog, {'found': [meta(conditions=READY_TRUE, managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns', 'foundErr': [{'code': 403}]})['readFailed'],
+       'connection refused' in json.dumps(jq(prog, {**_none, 'foundErr': ['dial tcp: connection refused']}))), (None, False))
 # The classification moved to the shared define (_composition-resources.tpl); the comment travels with it.
 with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
