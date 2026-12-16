@@ -2,6 +2,7 @@
 {{/* from the detail route params (?extras) via alert-editdef, pre-fills its current spec, and submits */}}
 {{/* a merge-PATCH. No apiRef/.gvr needed on the button itself — it just points the drawer at the form */}}
 {{/* (the form owns the per-alert resolution + the PATCH target). Mirrors button.composition-detail-edit. */}}
+{{/* ALR-1: drawn disabled, with the reason, when the caller may not PATCH this alert (alert-detail's canUpdate). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,6 +13,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: alert-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Edit
     labelKey: app.alerts.detail.edit
@@ -19,6 +23,8 @@ spec:
     type: default
     size: middle
     clickActionId: open-edit
+    disabledReason: You need edit access to this alert. Ask an admin to grant it.
+    disabledReasonKey: app.alerts.detail.edit-denied
     actions:
       openDrawer:
         - id: open-edit
@@ -27,6 +33,9 @@ spec:
           title: Edit alert
           titleKey: app.alerts.detail.edit-drawer-title
           size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .canUpdate == false }'
   resourcesRefs:
     items:
       - id: edit-form

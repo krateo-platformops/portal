@@ -17,6 +17,8 @@ spec:
     vertical: false
     gap: small
     align: center
+    {{/* Wraps on a narrow screen: seen at 390px, the row ran off the left edge and cut the Open button. */}}
+    wrap: true
     allowedResources:
       - buttons
       - dropdowns
