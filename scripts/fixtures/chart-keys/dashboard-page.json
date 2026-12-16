@@ -79,7 +79,6 @@
       "app.dashboard.guide-default.eyebrow-platform-now",
       "app.dashboard.guide-default.eyebrow-you",
       "app.dashboard.guide-default.eyebrow-you-now",
-      "app.dashboard.guide-default.intro-creating",
       "app.dashboard.guide-default.intro-failed",
       "app.dashboard.guide-default.intro-first",
       "app.dashboard.guide-default.intro-ready",
@@ -237,9 +236,6 @@
     "Button/dashboard-fc-open": {
       "label": "app.dashboard.first-composition.open"
     },
-    "Button/dashboard-fc-open-address": {
-      "label": "app.dashboard.first-composition.open-address"
-    },
     "Button/dashboard-guide-hide": {
       "label": "app.dashboard.guide.hide"
     },
@@ -280,7 +276,8 @@
         "app.dashboard.fc.badge-creating",
         "app.dashboard.fc.badge-not-ready",
         "app.dashboard.fc.badge-ready"
-      ]
+      ],
+      "title": "app.dashboard.fc.title"
     },
     "Card/dashboard-guide-card": {
       "extra": [
@@ -325,9 +322,6 @@
         "app.dashboard.returning.recent-title-ns",
         "app.dashboard.returning.recent-title-nss"
       ]
-    },
-    "Card/dashboard-scope": {
-      "title": "app.dashboard.first-visit.scope-title"
     },
     "Card/dashboard-tenants-card": {
       "extra": "app.dashboard.tenants.summary",
@@ -383,17 +377,11 @@
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
     },
-    "Paragraph/dashboard-fc-address-title": {
-      "text": "app.dashboard.first-composition.address-title"
-    },
     "Paragraph/dashboard-fc-failure": {
       "text": []
     },
     "Paragraph/dashboard-fc-failure-fallback": {
       "text": "app.dashboard.first-composition.failed-fallback"
-    },
-    "Paragraph/dashboard-fc-meta": {
-      "text": "app.dashboard.fc.meta"
     },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"
