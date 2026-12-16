@@ -6,11 +6,14 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  {{/* Reachable from /reviews now (a card's Open change request / Reject open this drawer), so it declares the page's filter keys as well as the proposal's name (lint-keyextras, F6). */}}
+  keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
     type: secondary
     text: >-
-      Rejecting records the decision on the proposal, with your reason. The cluster records who
-      decided and when. Nothing is applied or removed anywhere else.
-    textKey: app.reviews.reject.intro
+      Rejecting records the decision on the proposal, with your reason. A rejected proposal cannot
+      be reopened, and the next nightly review may propose the same change again. Nothing is applied
+      or removed anywhere else.
+    textKey: app.reviews.reject.intro-final
   resourcesRefs:
     items: []

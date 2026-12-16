@@ -16,14 +16,14 @@ spec:
     titleKey: app.alerts.cards.incident-trend
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: in the selected range
     allowedResources:
     - barcharts
     items:
     - resourceRefId: alerts-incident-trend
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ "in " + (.rangeText // "the last 7 days") }'
+  - forPath: extraKey
+    expression: '${ .rangeKey // "app.alerts.cards.range-7d" }'
   resourcesRefs:
     items:
     - id: alerts-incident-trend

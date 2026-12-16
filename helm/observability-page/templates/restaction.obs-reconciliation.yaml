@@ -254,6 +254,11 @@ spec:
        else "" end) as $traceNote
     | {
         tracing: $tracing,
+        {{/* The page's health strip: needs-attention compositions of all, opening the Reconciliation tab on that state. */}}
+        health: ({ title: "Compositions needing attention", titleKey: "app.observability.health.compositions-title" }
+                 + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: stateRoute("all") }
+                    else ({ value: ($counts.attention | tostring), detail: ("of " + ($counts.all | tostring) + " · open Reconciliation"), detailKey: "app.observability.health.compositions-detail",
+                            detailParams: { total: $counts.all }, tone: "attention", route: stateRoute("attention") } | tilePaint({ attention: "red" }; {})) end)),
         telemetry: $telemetry,
         failed: $failed,
         listError: $listError,

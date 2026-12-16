@@ -42,12 +42,6 @@ rules:
     verbs:
     - create
   - apiGroups:
-    - batch
-    resources:
-    - jobs
-    verbs:
-    - create
-  - apiGroups:
     - composition.krateo.io
     resources:
     - '*'
@@ -70,6 +64,8 @@ rules:
     - agents
     verbs:
     - create
+    - patch
+    - delete
   - apiGroups:
     - observability.krateo.io
     resources:
@@ -154,6 +150,12 @@ metadata:
   namespace: krateo-system
 # BEGIN GENERATED NAMESPACE RULES (scripts/derive-admin-writes.py --write)
 rules:
+  - apiGroups:
+    - ''
+    resources:
+    - secrets
+    verbs:
+    - create
   - apiGroups:
     - ''
     resources:

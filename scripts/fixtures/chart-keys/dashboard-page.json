@@ -111,7 +111,18 @@
       "app.dashboard.needs.chip-all",
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
-      "app.dashboard.needs.chip-warning"
+      "app.dashboard.needs.chip-warning",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
@@ -240,6 +251,9 @@
       ],
       "title": "app.dashboard.recent.title"
     },
+    "Card/dashboard-returning-attention-card": {
+      "title": "app.dashboard.returning.attention-title"
+    },
     "Card/dashboard-returning-compositions": {
       "title": "app.dashboard.returning.compositions-title"
     },
@@ -342,9 +356,6 @@
         "app.dashboard.recent.note-not-shared"
       ]
     },
-    "Paragraph/dashboard-returning-attention-text": {
-      "text": "app.dashboard.returning.attention-title"
-    },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
@@ -402,5 +413,8 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard."
+  "keyPrefix": "app.dashboard.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
