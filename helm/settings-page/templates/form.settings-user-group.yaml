@@ -25,7 +25,7 @@ spec:
       field: group
       default: submit
       map:
-        {{ include "settings.userGroup.adminsLabel" . | quote }}: submit-admin
+        admins: submit-admin
     propertiesToHide: [username, otherGroups]
     buttonConfig:
       primary:
@@ -35,6 +35,17 @@ spec:
         label: Cancel
         labelKey: app.settings.user-create.cancel
         navigateTo: /settings
+    optionLabels:
+      - name: group
+        options:
+          - value: none
+            label: No group (portal access only)
+            labelKey: app.settings.user-fields.group-option-none
+          - value: devs
+            label: "devs: create compositions where allowed"
+            labelKey: app.settings.user-fields.group-option-devs
+          - value: admins
+            label: "admins: full cluster administrator"
     schema:
       type: object
       required: [group]
@@ -49,10 +60,11 @@ spec:
           type: string
           title: Group
           titleKey: app.settings.user-fields.group-title
-          description: "Least privilege by default. Neither named option is read-only: 'devs' can CREATE compositions in demo-system, and 'admins' grants FULL CLUSTER ADMINISTRATOR rights (Group/admins is bound to ClusterRole/cluster-admin). Pick 'admins' only for someone who should administer the whole cluster."
-          descriptionKey: app.settings.user-fields.group-description
+          description: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
           enum:
-{{ include "settings.userGroup.options" . | indent 12 }}
+            - none
+            - devs
+            - admins
     actions:
       rest:
         - id: submit
@@ -82,9 +94,7 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           confirmation:
             title: Make this person a cluster administrator?
-            titleKey: app.settings.user-create.admin-confirm-title
             message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people's access. Give it only to someone who should administer the whole cluster.
-            messageKey: app.settings.user-create.admin-confirm-message
             alert:
               type: warning
               message: You can take the access back later by removing the group from the user.
@@ -101,7 +111,34 @@ spec:
 {{ include "settings.userGroup.ops" . | indent 12 }}
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { username: .username, otherGroups: (.otherGroups // []), group: (if .group == "admins" then {{ include "settings.userGroup.adminsLabel" . | quote }} elif .group == "devs" then {{ include "settings.userGroup.devsLabel" . | quote }} else {{ include "settings.userGroup.noneLabel" . | quote }} end) } }'
+      expression: '${ { username: .username, otherGroups: (.otherGroups // []), group: (.group // "none") } }'
+    {{/* What the admins group means is read from the cluster (settings-admins-binding), not claimed: three states, bound to */}}
+    {{/* cluster-admin / not bound / could not be read. The literal beside each key is the English the catalog lacks. */}}
+    - forPath: actions.rest[1].confirmation.title
+      expression: >
+        ${ ({ bound: "Make this person a cluster administrator?" }[.state]) // "Make this person an administrator?" }
+    - forPath: actions.rest[1].confirmation.titleKey
+      expression: '${ .titleKey }'
+    - forPath: actions.rest[1].confirmation.message
+      expression: >
+        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.",
+              notBound: "On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group." }[.state])
+           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it." }
+    - forPath: actions.rest[1].confirmation.messageKey
+      expression: '${ .dialogKey }'
+    - forPath: schema.properties.group.description
+      expression: >
+        ${ ({ bound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster.",
+              notBound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. On this platform “admins” isn’t full administrator: its members get only the rights the platform gives that group." }[.state])
+           // "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” gives administrator access; we couldn’t check how far it reaches on this installation." }
+    - forPath: schema.properties.group.descriptionKey
+      expression: '${ .helpKey }'
+    - forPath: optionLabels[0].options[2].label
+      expression: >
+        ${ ({ bound: "admins: full cluster administrator",
+              notBound: "admins: not full administrator" }[.state]) // "admins: administrator access" }
+    - forPath: optionLabels[0].options[2].labelKey
+      expression: '${ .optionKey }'
   resourcesRefs:
     items:
       - id: patch-user
