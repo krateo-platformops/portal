@@ -33,6 +33,12 @@
       "app.compositions.status.why-missing",
       "app.compositions.status.why-pending"
     ],
+    "Markdown/composition-detail-install-error markdown": [
+      "app.compositions.install-retry.line"
+    ],
+    "Markdown/composition-detail-ready-failure markdown": [
+      "app.compositions.install-retry.line"
+    ],
     "PageHeader/composition-detail-page-header tags": [
       "app.compositions.pill.created-by",
       "app.compositions.pill.creating",
@@ -47,16 +53,7 @@
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready"
     ],
-    "Paragraph/composition-detail-install-error text": [
-      "app.compositions.install-retry.line"
-    ],
     "Paragraph/composition-detail-install-retry textParams": [
-      "app.compositions.install-retry.line"
-    ],
-    "Paragraph/composition-detail-ready-failure text": [
-      "app.compositions.install-retry.line"
-    ],
-    "Paragraph/composition-detail-ready-failure type": [
       "app.compositions.install-retry.line"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [

@@ -13,6 +13,7 @@
       "app.dashboard.strip.title-reviews"
     ],
     "RESTAction/dashboard-guide": [
+      "app.compositions.install-retry.line",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -25,6 +26,7 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
@@ -34,6 +36,7 @@
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
       "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
