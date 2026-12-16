@@ -28,6 +28,7 @@ spec:
     - valueKey: name
       title: Component
       titleKey: app.observability.columns.component
+      minWidth: 150
     - valueKey: ready
       title: Ready
       titleKey: app.observability.columns.ready
