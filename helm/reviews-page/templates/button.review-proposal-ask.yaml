@@ -13,14 +13,13 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     {{/* A4: every agent entry point is the same object — a button (never a link) labelled */}}
-    {{/* "Ask Agentiko →" with `intent: agentiko`. The intent draws it filled with the Agentiko */}}
-    {{/* gradient and mark (outlined with a lock when the agent is not licensed) and ignores */}}
-    {{/* type/icon/color, so those are not set here. (Until 2026-11-09: type: primary and the wand, */}}
-    {{/* spelled out per CR.) The arrow says the button takes you into the agent rail. Enforced by */}}
-    {{/* the design lint (autopilot-button). */}}
+    {{/* "Ask Agentiko →" with `intent: agentiko`. The intent draws the Agentiko mark; type: default draws it */}}
+    {{/* outlined, so it does not compete with this page's primary button (Open change request). The arrow */}}
+    {{/* says the button takes you into the agent rail. */}}
     label: Ask Agentiko →
     labelKey: app.reviews.ask-agentiko.label
     intent: agentiko
+    type: default
     clickActionId: ask
     actions:
       navigate:
