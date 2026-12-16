@@ -1,4 +1,4 @@
-{{/* "Open by kind": the open proposals per kind (listy.reviews-by-kind). reviews-side shows it only
+{{/* "Waiting, by kind": the proposals waiting for a decision per kind (listy.reviews-by-kind). reviews-side shows it only
      while there are open proposals. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -10,8 +10,8 @@ metadata:
 spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
-    title: Open by kind
-    titleKey: app.reviews.by-kind.title
+    title: Waiting, by kind
+    titleKey: app.reviews.by-kind.title-waiting
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

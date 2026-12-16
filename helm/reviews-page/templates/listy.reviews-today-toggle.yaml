@@ -21,6 +21,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ (.todayToggle // {}) as $t | [ { label: "New today", count: ($t.count // 0), active: ($t.active // false), href: ($t.href // "/reviews?today=1") } ] }'
+    expression: '${ (.todayToggle // {}) as $t | [ { label: "New today", labelKey: "app.reviews.filters.new-today", count: ($t.count // 0), active: ($t.active // false), href: ($t.href // "/reviews?today=1") } ] }'
   resourcesRefs:
     items: []
